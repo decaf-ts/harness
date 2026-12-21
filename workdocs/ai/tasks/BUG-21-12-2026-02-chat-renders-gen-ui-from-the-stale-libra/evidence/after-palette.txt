@@ -1,0 +1,73 @@
+# AFTER — palette measurements (button fill/border/radius, table row hover)
+
+Measured on the run-2 two-block reply in the workspace chat.
+
+## Light palette (`dcf-palette-dark` absent, root bg white)
+
+```
+{"darkPaletteEls":0,
+ "rootBg":"rgb(255, 255, 255)",
+ "rootColor":"oklch(0.21 0.034 264.665)",
+ "btnBg":"rgb(37, 99, 235)",
+ "btnBorder":"0px solid rgb(255, 255, 255)",
+ "btnRadius":"8px",
+ "btnW":68,"btnH":35,
+ "rowBg":"rgba(0, 0, 0, 0)",
+ "tdBg":"rgba(0, 0, 0, 0)"}
+```
+
+Table row hover (pointer over first row, `row.matches(':hover') === true`):
+
+```
+{"hoverLightRowBg":"rgba(0, 0, 0, 0)","hoverLightTdBg":"rgba(0, 0, 0, 0)","hoverMatched":true}
+```
+
+## Dark palette (`.dcf-palette-dark` applied: 31 elements, html class ends `dcf-palette-dark`)
+
+```
+{"darkPaletteEls":31,
+ "rootBg":"oklab(0.999994 0.0000455678 0.0000200868 / 0.03)",
+ "rootColor":"rgb(255, 255, 255)",
+ "btnBg":"oklch(0.799606 0.100365 254.634)",
+ "btnBorder":"0px solid oklch(0.13 0.028 261.692)",
+ "btnRadius":"8px",
+ "rowBg":"rgba(0, 0, 0, 0)",
+ "tdBg":"rgba(0, 0, 0, 0)",
+ "tdBorder":"oklch(0.373 0.034 259.733)"}
+```
+
+Table row hover in dark (pointer over first row, `row.matches(':hover') === true`):
+
+```
+{"hoverDarkRowBg":"rgba(0, 0, 0, 0)","hoverDarkTdBg":"rgba(0, 0, 0, 0)","hoverMatched":true}
+```
+
+Finding: the `src/ui/gen-ui` table theme (`genui-node/theme.ts:397-398`, `:545-553`)
+and the table template (`genui-node.component.html:274-277`) carry no hover rule, so
+the row hover background is transparent in both palettes. Filed as
+`BUG-21-12-2026-09-gen-ui-table-rows-have-no-hover-backgrou.md`.
+
+## Screenshots (scratch, never committed; owner override)
+
+- `/home/demerson/.claude/jobs/a1eaa4be/tmp/repro/screens/after-light-wide.png` (1280x900)
+- `/home/demerson/.claude/jobs/a1eaa4be/tmp/repro/screens/after-dark-wide.png` (1280x900; dark verified: `dcf-palette-dark` 30-31 elements, root dark)
+- `/home/demerson/.claude/jobs/a1eaa4be/tmp/repro/screens/after-light-390.png` (390x844, scrollWidth 390)
+- `/home/demerson/.claude/jobs/a1eaa4be/tmp/repro/screens/after-dark-390.png` (390x844, dark verified, scrollWidth 390)
+
+BEFORE screenshots: none were captured by the planner (REPRO.md recorded the broken
+state as measured values only); this worktree is already fixed, so no BEFORE shot was
+taken from the base revision.
+
+## Keyboard walk (Tab from body, wide viewport)
+
+```
+BUTTON:New session|focusVisible=true
+DIV:Reply with exactly two separat|focusVisible=true
+BUTTON:Copy message|focusVisible=true
+BUTTON:skill genui|focusVisible=true
+BUTTON:Ran 2 tool calls|focusVisible=true
+BUTTON:Pick A|focusVisible=true
+```
+
+The focused "Pick A" button shows its `focus-visible:outline-2` ring in the dark
+wide screenshot.

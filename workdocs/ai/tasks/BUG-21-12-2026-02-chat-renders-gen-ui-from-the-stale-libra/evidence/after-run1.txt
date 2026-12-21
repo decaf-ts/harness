@@ -1,0 +1,47 @@
+# AFTER — Run 1 (single gen-ui block, real model custom/pdm)
+
+Prompt: `Show me a choice UI with a gen-ui block: a short table with two rows (Alpha 1, Beta 2) and two buttons labelled "Pick A" and "Pick B". Render it as a dsh-ui fenced block. Do not ask questions.`
+
+Before fix (from REPRO.md, base f14c39f):
+
+```
+{"btnClass":"genui-button","w":68,"h":35,"bg":"rgb(37, 99, 235)","border":"0px none","radius":"8px","blockRootClass":"genui-block","dswCount":0,"dcfGenuiCount":0}
+170. [POST] http://127.0.0.1:4281/genui/actions => [404] Not Found
+request body: {"sessionId":"","name":"pick-a","payload":{"label":"Pick A"},"specId":"text:5:inline","blockId":"text:5"}
+```
+
+After fix (measured in browser, same prompt, fresh workspace `genui-repro`, API 3681, web 4281):
+
+```
+{"blocks":1,
+ "roots":["bg-white border border-gray-200 dark:bg-white/[0.03] dark:border-gray-700 dark:text-white dcf-genui-block flex flex-col gap-3 p-[0.85rem] rounded-lg text-gray-900"],
+ "dcfGenuiCount":6,
+ "libBlockCount":0,
+ "libButtonCount":0,
+ "buttons":[
+   {"text":"Pick A","cls":"bg-secondary-light-500 cursor-pointer dark:bg-secondary-light-400 dark:focus-visible:outline-primary-400 dark:text-gray-950 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 font-[inherit] px-3 py-[0.4rem] rounded-lg text-white"},
+   {"text":"Pick B","cls":"bg-transparent border border-gray-200 cursor-pointer dark:border-gray-700 dark:focus-visible:outline-primary-400 dark:text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 font-[inherit] px-3 py-[0.4rem] rounded-lg text-gray-900"}],
+ "btnStyle":{"bg":"rgb(37, 99, 235)","border":"0px solid rgb(255, 255, 255)","radius":"8px","w":68,"h":35},
+ "blockIds":[{"block":"text:5","spec":"text:5:inline"}]}
+```
+
+Model turn: `provider: custom`, `model: pdm` (`turn/start`, `step/start`, `assistant/message` events).
+
+After clicking "Pick A":
+
+```
+190. [POST] http://127.0.0.1:3681/genui/actions => [201] Created
+request body: {"sessionId":"agent-chat-1797816629939-1","name":"pick-a","payload":{"label":"Pick A"},"specId":"text:5:inline","blockId":"text:5"}
+response body: {"accepted":true,"sessionId":"agent-chat-1797816629939-1","name":"pick-a","queuedAt":1797816831980}
+provenance box: Action: pick-a | Sent to the model | {"label":"Pick A"}
+```
+
+Session event log after the action (real model turn continued):
+
+```
+25 genui/action {"sessionId":"agent-chat-1797816629939-1","name":"pick-a","payload":{"label":"Pick A"},"specId":"text:5:inline","blockId":"text:5","source":"plugin:@decaf-ts/harness-genui"}
+26 turn/start {provider: custom, model: pdm}
+29 user/message [genui-action] pick-a
+32 assistant/message "Picked A. Alpha → 1." | model=pdm provider=custom
+34 turn/end
+```

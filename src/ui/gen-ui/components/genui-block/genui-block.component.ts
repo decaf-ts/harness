@@ -25,7 +25,8 @@ import { GenuiNodeComponent } from '../genui-node/genui-node.component';
  * {@link GenuiBlockState}, restores/persists state through
  * {@link loadBlockState}/{@link saveBlockState}, collects password field ids via
  * {@link collectSecretIds}, and forwards actions to both the host `action`
- * output and {@link GenuiActionService}. A change of session/block/spec identity
+ * output and its own block-scoped {@link GenuiActionService}, so the action
+ * status/provenance box is per block. A change of session/block/spec identity
  * rehydrates state for the new key.
  *
  * The component renders through an external template and stylesheet, takes its
@@ -48,6 +49,7 @@ import { GenuiNodeComponent } from '../genui-node/genui-node.component';
   templateUrl: './genui-block.component.html',
   styleUrl: './genui-block.component.scss',
   imports: [NgStyle, DcfBadgeComponent, GenuiNodeComponent, GenuiActionProvenanceComponent],
+  providers: [GenuiActionService],
   standalone: true,
 })
 export class GenuiBlockComponent implements IDecafComponent {

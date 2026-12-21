@@ -476,8 +476,12 @@ durable transcript keeps the user's plain `@path` prose.
   turn-stopping hook, `/genui` controller) stay in the `genuiBundle` escape
   hatch because they are not model metadata.
 - Activation posture: allowlist-only, identical to `terminal`, `workflow`, and
-  `files`. The client renderer is a separate `for-angular` subpath export
-  (`@decaf-ts/for-angular/gen-ui`), built before the web app consumes it. The
+  `files`. The client renderer lives in `src/ui/gen-ui` (`@harness/gen-ui`;
+  `src/ui` is the only copy, per `AGENTS.md`). The web app bootstrap provides
+  `actionUrl` and `assetBaseUrl` from `resolveHarnessApiBase()` (`/genui/actions`
+  and `/genui/assets`), the chat message passes the chat `sessionId` into the
+  GenUI context, and each `GenuiBlockComponent` provides its own
+  `GenuiActionService` so action status/provenance is per block. The
   plugin `ui/` entry re-exports the shared decorated model so the client
   contribution plane resolves it by manifest id.
 
@@ -489,14 +493,14 @@ durable transcript keeps the user's plain `@path` prose.
 | `src/plugin/fence-feedback.ts` (turn steering, budget 2, per-fence ledger, plugin source) | `backend/fences/feedback.ts` + `GenuiFenceFeedbackService` on `agent/turn-stopping` | The decaf boundary is emit-only, so a failed final fence enqueues one serialized repair turn on the same session instead of re-entering the current one. Caps survive as two consecutive corrections and one correction per fence body per repair sequence; each request is a durable `genui/fence-repair` event with plugin provenance. Misplaced-fence (inline-opener) detection is dropped with the mdast dependency. |
 | `src/plugin/index.ts` prompt sections + skill provider | `backend/prompts.ts`, `GenuiSkillProvider` | `genui:fence` and `genui:reference` sections register at order `900/901`; the audited `SKILL.md` ships under `skills/genui` and the provider wins catalog ties with rank `50` (bundled precedence). The async skill-availability swap is simplified to a static quick reference because the decaf prompt section API is synchronous. |
 | `src/plugin/index.ts` asset route | `GenuiAssetService` + `GenuiController` (`GET /genui/assets/:file`) | Flat-name regex, ETag/`If-None-Match`, versioned immutable cache, explicit content type; adds `X-Content-Type-Options: nosniff` (A-2). |
-| Action loop (`client/index.tsx` conversation send, panel relay) | `GenuiActionService` + `GenuiController` (`POST /genui/actions`) | One server-side intake validates the request, checks the session, appends `genui/action` with plugin provenance, and enqueues `[genui-action]` through `SessionsApiService.sendMessage` — the same serialized seam as the composer. The 16 KiB payload cap and JSON-only shape bound the channel (A-5). |
+| Action loop (`client/index.tsx` conversation send, panel relay) | `GenuiActionService` + `GenuiController` (`POST /genui/actions`) | One server-side intake validates the request, checks the session, appends `genui/action` with plugin provenance, and enqueues `[genui-action]` through `SessionsApiService.sendMessage` — the same serialized seam as the composer. The client posts to the API-base `actionUrl` with the chat `sessionId`; each block provides its own `GenuiActionService` instance for per-block provenance. The 16 KiB payload cap and JSON-only shape bound the channel (A-5). |
 | `src/client/i18n/{en,zh,runtime}` | `shared/genui/i18n/**` | Ported for the server-side computed-text lookup; the Angular renderer owns the browser i18n binding. |
 | Host-side plugin index registration (`src/plugin/index.ts`) | `shared/models/genui-settings.model.ts` (`@panel` contribution) + `backend/bundle.ts` (`genuiBundle` escape hatch) | The plugin now exposes a decorator-driven `genui.settings` panel for the sidebar through loader v2, while the capability registrations that are not model metadata remain in the imperative bundle. |
 | dsh-go native projection, standalone artifact export, gallery/demo/site, achievements, installers/e2e/acceptance scripts | **Dropped** | Explicitly excluded by SAA-2026; each is an entire second surface with no decaf counterpart, and dropping them removes A-3/A-4 exposure wholesale. |
 
 Mandatory security requirements carried by the port: A-1
 (allowlist-based SVG sanitization before every innerHTML-equivalent sink) and
-A-4/A-5 client-side provenance display belong to the `for-angular/gen-ui`
+A-4/A-5 client-side provenance display belong to the `src/ui/gen-ui`
 renderer; A-2 (`nosniff`) and the unchanged allowlists, secret-field
 invariants, map trust boundary, and resource limits live here. A-3 is dropped
 with the gallery. One residual: the decaf harness has no generic subagent
@@ -1028,8 +1032,8 @@ as the remaining audit-gated parity gap.**
 ### gen-ui `90c36178` → `28c4509b` (0.16.0 → 0.17.0)
 
 **Outcome: existing-capability fixes reconciled; the server-side additive
-component contract is ported in phase 10, and the matching `for-angular/gen-ui`
-DOM renderers are the remaining follow-up.**
+component contract is ported in phase 10, and the matching `@harness/gen-ui`
+(`src/ui/gen-ui`) DOM renderers are the remaining follow-up.**
 
 - Reconciled:
   - `src/shared/fence-repair.ts` — invalid JSON escape sequences are healed in
@@ -1055,7 +1059,7 @@ DOM renderers are the remaining follow-up.**
   bundled `skills/genui/SKILL.md` and `backend/prompts.ts`. These fences are now
   accepted, deterministically repaired, and semantically validated instead of
   rejected.
-- Still unported (follow-up, needs `for-angular/gen-ui` DOM renderer work):
+- Still unported (follow-up, needs `@harness/gen-ui` (`src/ui/gen-ui`) DOM renderer work):
   the four renderers themselves (`blocks/schedule`, `blocks/gantt`,
   `blocks/social-post`), the `social-text` counting/fold helper and its
   `twitter-text` dependency, the renderer i18n keys (`block.schedule*`,

@@ -10,6 +10,7 @@ import {
 } from '@decaf-ts/for-angular';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_API } from '@harness/ui';
+import { provideGenui } from '@harness/gen-ui';
 import { SLOT_REGISTRY } from '@harness/slots';
 import { SHELL_SLOTS } from './components/shell/slot.directive';
 import { PageSlotsService } from './services/page-slots.service';
@@ -45,6 +46,10 @@ export const appConfig: ApplicationConfig = {
     provideDecafRoutes(AppRoutes, { reuseStrategy: IonicRouteStrategy }),
     provideHttpClient(withInterceptors([harnessApiBaseInterceptor])),
     { provide: HARNESS_UI_API_BASE, useFactory: () => resolveHarnessApiBase() },
+    ...provideGenui({
+      actionUrl: `${resolveHarnessApiBase()}/genui/actions`,
+      assetBaseUrl: `${resolveHarnessApiBase()}/genui/assets`,
+    }),
     { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
     { provide: AGENT_CHAT_TRANSPORT, useExisting: HarnessAgentChatTransport },
     AgentChatService,

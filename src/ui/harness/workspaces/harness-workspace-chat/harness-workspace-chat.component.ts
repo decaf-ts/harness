@@ -138,6 +138,11 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   private readonly composer = viewChild(DcfChatComposerComponent);
   private readonly picker = viewChild(HarnessAtFilePickerComponent);
 
+  /** Active chat session id, used as the GenUI action scope for inline blocks. */
+  protected get sessionId(): string {
+    return this.chat.sessionId;
+  }
+
   /** Transcript messages. */
   protected readonly messages = this.chat.messages;
   /** Whether a response is running. */

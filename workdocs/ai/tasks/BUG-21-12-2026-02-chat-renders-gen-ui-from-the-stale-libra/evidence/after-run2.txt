@@ -1,0 +1,56 @@
+# AFTER — Run 2 (two separate dsh-ui fences in one reply, click only "Pick A")
+
+Prompt: `Reply with exactly two separate dsh-ui fenced blocks, one after the other. Block 1: a table with rows Alpha 1 and Beta 2 plus a button "Pick A". Block 2: a table with rows Gamma 3 and Delta 4 plus a button "Pick B". Do not ask questions.`
+
+Before fix (from REPRO.md, base f14c39f):
+
+```
+{"blocks":2,"buttons":["Pick A","Pick B"],"rootClasses":["genui-block","genui-block"]}
+after clicking only "Pick A": {"provenanceBoxes":["failed","failed"],"blocks":2}
+184. [POST] http://127.0.0.1:4281/genui/actions => [404] Not Found
+request body: {"sessionId":"","name":"pick-a","payload":{"label":"Pick A"},"specId":"text:6:inline","blockId":"text:6"}
+```
+
+After fix, before click:
+
+```
+{"blocks":2,
+ "roots":["bg-white border border-gray-200 dark:bg-white/[0.03] dark:border-gray-700 dark:text-white dcf-genui-block flex flex-col gap-3 p-[0.85rem] rounded-lg text-gray-900",
+          "bg-white border border-gray-200 dark:bg-white/[0.03] dark:border-gray-700 dark:text-white dcf-genui-block flex flex-col gap-3 p-[0.85rem] rounded-lg text-gray-900"],
+ "identities":[{"block":"text:6","spec":"text:6:inline"},{"block":"text:6","spec":"text:6:inline"}],
+ "buttons":["Pick A","Pick B"],
+ "dcfGenuiCount":7,
+ "libBlockCount":0,
+ "libButtonCount":0,
+ "provenanceBefore":0}
+```
+
+After clicking only "Pick A" (DOM position: index 0 = first block):
+
+```
+{"perBlock":[
+  {"index":0,"provCount":1,"text":"Action:pick_aSent to the modelPayload{\n  \"label\": \"Pick A\"\n}{\"label\":\"Pick A\"}","dataStatus":"sent"},
+  {"index":1,"provCount":0,"text":"","dataStatus":null}],
+ "totalProvenance":1,
+ "failedBoxes":0}
+```
+
+Request and response:
+
+```
+376. [POST] http://127.0.0.1:3681/genui/actions => [201] Created
+request body: {"sessionId":"2c23862c-9358-4e79-96ee-5e508888f0e8","name":"pick_a","payload":{"label":"Pick A"},"specId":"text:6:inline","blockId":"text:6"}
+response body: {"accepted":true,"sessionId":"2c23862c-9358-4e79-96ee-5e508888f0e8","name":"pick_a","queuedAt":1797816960308}
+```
+
+`GET /sessions` lists `2c23862c-9358-4e79-96ee-5e508888f0e8`: the request sessionId is the real chat session.
+
+Session event log after the action (real model turn continued):
+
+```
+29 genui/action {"sessionId":"2c23862c-9358-4e79-96ee-5e508888f0e8","name":"pick_a","payload":{"label":"Pick A"},"specId":"text:6:inline","blockId":"text:6","source":"plugin:@decaf-ts/harness-genui"}
+30 turn/start {provider: custom, model: pdm}
+33 user/message [genui-action] pick_a
+36 assistant/message (text reply) | model=pdm provider=custom
+38 turn/end
+```
