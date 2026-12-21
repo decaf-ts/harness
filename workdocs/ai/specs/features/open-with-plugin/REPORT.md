@@ -1,0 +1,174 @@
+# open-with-plugin - report
+
+**Base commit:** d306d51428287367e66fe9ddb0716c3e10ecb624
+
+(The planner started when HEAD was `840909d49513887acfb148ce3e491cbbe452d9f6`; the sibling task
+`BUG-21-12-2026-17` landed `e9f609b`, `b9ed5f6` and `d306d51` on the shared branch
+`task/f49ca29c` while this planner was reading. `d306d51` is the clean HEAD before this task's
+first commit. Other uncommitted changes in the worktree belong to that sibling task
+and were not touched.)
+
+## Playbook
+
+`feature` (spec route, `spec-fast`). Route: the task is a new capability (a default-enabled plugin
+with backend detection/launch routes, a workspace settings field and a workspace topbar action),
+no existing spec, no data migration or breaking public contract; it touches more than 10 files not
+counting tests, docs and generated files. Source ticket `TICKET-21-12-2026-14` in
+`workdocs/ai/artifacts/` (main checkout, read-only here; the orchestrator moves it to `.history/`
+on close). Spec folder name `open-with-plugin` follows the owner's dispatch path, not the
+artifact-name rule.
+
+## Decision
+
+P1 minimal and local, judged against `evidence/PROPOSALS.md` (written by the planner itself;
+specification-only run, no subagent): a new plugin package `@decaf-ts/harness-open-with`
+(`plugins/open-with`) owns its catalog (file manager, terminal, `vscode`, `cursor`, `zed`,
+`sublime`), resolver, launcher wrapper, `OpenWithService` and `OpenWithController`
+(`GET /open-with/apps`, `POST /open-with/launch`). The host `/host/open` service and its catalog
+stay untouched (parity-tested), and the plugin duplicates only the small executable resolver /
+detached launcher shape already present in `plugins/files/src/backend/open.ts` and
+`src/server/host/open-in-app/resolver.ts`, because a plugin package cannot import host internals.
+
+- Rejected P2 (extend host `OpenInAppService`/catalog and delegate from the plugin): changes the
+  parity-tested host catalog (`["vscode","cursor","file-manager"]`) and couples the plugin to a
+  host service key; larger blast radius for no user-visible gain.
+- Rejected P3 (neutral core local-app launcher service + provider registry): new abstraction and
+  plugin context surface for one consumer.
+- Settings: the owner's "workspace settings gain Default editor" puts the field in the shared
+  `workspace` settings group (`WorkspacePreferences.defaultEditor: string | null`), not a plugin
+  settings section; the settings form select is non-required so the library's empty choice clears
+  it to `null`.
+- Topbar action: the client plugin plane is static (`browser-panel.registration.ts` imported by
+  `WorkspacePageModel`, `right-panel.registration.ts` signal registry); a new
+  `workspace-topbar.registration.ts` + `WorkspaceTopbarHostComponent` wrapper mirrors
+  `WorkspaceSidebarHostComponent`, and `HarnessWorkspaceTopbarComponent` gains a projected
+  `<ng-content>` after the new-session button.
+- Regression guard: the shared settings normalizer (`workspace-preferences.test.ts`), the boot
+  default plugin list (`boot-config.test.ts`) and the host open-in-app catalog test are updated or
+  kept as guards.
+
+DECISION FLAGGED FOR REVIEW: P1 plugin-owned backend (catalog/resolver/service/controller inside
+`plugins/open-with`) vs P2 extending host `OpenInAppService`/`OpenInAppCatalog` and delegating
+from the plugin — P1 leaves the parity-tested host surface untouched and matches the files plugin
+precedent; P2 would share detection code but change the host app list and couple the plugin to a
+host service key.
+
+DECISION FLAGGED FOR REVIEW: the split button goes in the Workspace page (`/workspace/:workspaceId`)
+topbar as its rightmost control, after the existing new-session `+` button, vs the Home page
+workspaces list toolbar (or before `+`) — the workspace screen's top slot is
+`HarnessWorkspaceTopbarComponent`, the only topbar with a top-right action, and the owner said
+"the button sits at the top right of the workspaces"; the existing `+` stays unchanged.
+
+DECISION FLAGGED FOR REVIEW: `defaultEditor` lives in the global `Settings.values.workspace` group
+(`WorkspacePreferences`, shared by server validation and client) vs a per-workspace `WorkspaceRecord`
+field or a plugin-owned settings row — the owner said "workspace settings gain Default editor",
+which is the existing Settings > Workspace section backed by the global workspace group; note the
+existing PUT replaces the whole workspace group, so a client omitting the field resets it to
+`null`, consistent with the other workspace fields today.
+
+DECISION FLAGGED FOR REVIEW: launch statuses — unknown `workspaceId` `404`, unknown/uninstalled
+`appId` `400`, non-loopback peer `403`, missing/invalid bearer token `401` (existing REST guard
+runs first), launcher failure or an unavailable workspace folder `502` naming the application and
+reason — vs returning `404` for a missing workspace folder or `409` for an unavailable app; the
+`502` choice keeps the ticket's rule that a failed launch names the application and why (existing
+host open failure is also `502`).
+
+## Throughput
+
+- Blocking first steps: the plugin package (`@decaf-ts/harness-open-with`) must exist and be built
+  before the server integration proofs and default-enabled check can run; the shared settings
+  shape (`defaultEditor`) must land before the settings registry, preferences service and topbar
+  host read it.
+- Independent workstreams: backend plugin package (catalog/resolver/service/controller and unit
+  tests) and frontend settings/topbar wiring (shared settings shape, settings model/registry,
+  topbar host, plugin UI, Angular spec) touch disjoint files except the shared
+  `workspace-preferences.ts` contract and the integration test wiring; run them in sequence on one
+  implementer: first the shared settings + plugin backend slice, then the frontend slice, then
+  docs and integration proofs.
+- Shared mutable state: `tests/unit/shared/settings/workspace-preferences.test.ts` and
+  `tests/unit/server/boot-config.test.ts` are shared with the baseline; one implementer owns them.
+- Smallest safe decomposition: one implementer, one worktree; slices end in checks (S1-S2 backend,
+  S3 settings, S4 UI, S5 packaging/docs).
+
+## Planner steps
+
+### Trace and data shape
+
+- Traced plugin loading/registration (`src/plugins/PluginLoaderService.ts`,
+  `src/plugins/PluginHttpRegistry.ts:675-725`, `src/server/bootstrap.ts:1639-1704`), the default
+  allowlist (`src/core/config.ts:249-251`), workspace id resolution
+  (`src/core/workspace/WorkspaceRegistry.ts:370-384`, service key `harness-workspace-registry`),
+  the settings row (`src/server/services/SettingsService.ts:60-110`,
+  `src/shared/settings/workspace-preferences.ts:22-130`), the client settings registry
+  (`src/frontend/src/app/pages/settings/plugin-settings.registry.ts:83-143`), the preferences
+  store (`src/ui/harness/settings/harness-preferences.service.ts:138-154`), the workspace topbar
+  (`src/ui/harness/workspaces/harness-workspace-topbar/harness-workspace-topbar.component.html:1-22`,
+  `.../harness-workspace-topbar.component.ts:74-120`), the plugin client registration pattern
+  (`src/frontend/src/app/plugins/right-panel.registration.ts:1-60`,
+  `src/frontend/src/app/plugins/browser-panel.registration.ts:1-27`), the host wrapper pattern
+  (`src/frontend/src/app/components/workspace-sidebar-host/workspace-sidebar-host.component.ts:43-70`),
+  the library dropdown pattern
+  (`src/ui/harness/workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component.html:1-53`)
+  and the existing host/files open logic (`src/server/host/open-in-app/*.ts`,
+  `plugins/files/src/backend/open.ts`).
+- Data shape named: `WorkspacePreferences.defaultEditor: string | null` (stored in the
+  `Settings` singleton row); `OpenWithApp` rows `{ id, name, kind, icon }` with kinds
+  `file-manager | terminal | editor`; `OpenWithLaunchRequest` `{ workspaceId, appId }`; the
+  backend catalog entry `{ id, name, kind, icon, platforms: { darwin|linux|win32: locator } }`
+  where a locator is a bin, bundle or command plus argv tokens `{path}` / `{dir}`; the client pure
+  model (`open-with-model.ts`) computes the main target and menu rows.
+
+### Live scenario
+
+Open `/workspace/<registered id>` in the running client: the split button is the rightmost topbar
+control; its menu lists File Manager, Terminal, installed editors and Copy path; clicking the main
+part invokes `POST /open-with/launch` with the stored Default editor (or `file-manager` when none
+is chosen/installed); Settings > Workspace lists only installed editors and saving one persists it;
+a failed launcher shows an alert naming the application and reason. Pass predicate: the checks C1,
+C5, C11, C12, C14-C18 are green and the live walk shows the same sequence.
+
+### Already there
+
+The behaviour does not exist at HEAD. The host `/host/open` surface opens an arbitrary absolute
+path (`src/server/host/open-in-app/OpenInAppService.ts:120-200`) and is not a plugin; the files
+plugin opens one workspace-relative path (`plugins/files/src/backend/open.ts:93-145`); the
+topbar has only tabs and the new-session button; Settings > Workspace has no Default editor field.
+
+## Baseline gates
+
+Recorded in `evidence/BASELINE.md`. Summary at base `b9ed5f6`:
+
+| Gate | Result |
+| --- | --- |
+| `npx tsc -p tsconfig.json --noEmit` | exit 0 (2.8 s) |
+| frontend typecheck, canonical filtered (`cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`, non-TS6059 count) | raw exit 2, 348 `TS6059` only; filtered count 0 (3.0 s) |
+| `npx eslint` on the touched area | exit 0, no issues (0.5 s) |
+| `jest` workspace preferences + boot config | 2 suites, 16 tests passed (3.6 s) |
+| `jest` integration workspace settings | 1 suite, 4 tests passed (3.6 s) |
+| `npm run test:frontend -- src/app/components/shell/top/top.component.spec.ts` | 1 file, 2 tests passed (11 s) |
+
+## Complexity
+
+- Score: 8
+- Justification: 22 checks in 5 slices, 4 one-way doors, new default-enabled plugin package
+  (backend catalog/resolver/service/controller + UI component), shared settings contract change
+  and frontend topbar/settings wiring across ~35 files; above the single-builder comfort band and
+  likely requiring a fresh-context handoff between slices, but following established plugin,
+  settings and registration patterns with no data migration.
+
+## Regression test
+
+required: extend `tests/unit/shared/settings/workspace-preferences.test.ts` to guard
+`normalizeWorkspacePreferences` for the new `defaultEditor` field (omitted/null/empty -> `null`,
+valid id accepted, non-string and malformed ids rejected with 400) and keep the existing
+`sidebarCollapse`/`sidebarActions`/`workFolder` cases; extend `tests/unit/server/boot-config.test.ts`
+to guard that `DEFAULT_ENABLED_PLUGINS` contains `@decaf-ts/harness-open-with` while an explicit
+`enabledPlugins` list still replaces defaults and `PLUGINS__ENABLED__N` appends after the
+defaults; keep `tests/unit/server/host/open-in-app.test.ts` green as the guard that the
+parity-tested host open-in-app catalog is unchanged; extend
+`tests/integration/server/settings-workspace-branding.test.ts` with the `defaultEditor`
+round-trip and invalid-value rejection.
+
+## Tokens
+
+- planner: not available
