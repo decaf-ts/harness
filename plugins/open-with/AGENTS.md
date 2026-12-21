@@ -16,8 +16,8 @@ a registered workspace folder.
   (`launcher.ts`), the loopback decision (`loopback.ts`), `OpenWithService`
   and `OpenWithController`. Backend code must not import `src/server`,
   `src/frontend` or `src/ui`; discovery probes stay injectable.
-- `src/ui/` holds the client split button, the pure `open-with-model.ts` helper
-  and its Tailwind class map.
+- The package ships no UI: the client split button, its `open-with-model.ts`
+  helper and class map live in the harness `src/ui/harness/open-with/`.
 - Do not import host internals. Use `@decaf-ts/*` packages only. Every
   registration goes through `ctx.effect(...)`. Failures are `OpenWithError`
   subclasses (never raw `Error`), and services use `@service(...)` with

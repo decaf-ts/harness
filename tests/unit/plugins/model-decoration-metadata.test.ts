@@ -40,7 +40,7 @@ describe("plugin persistence model decoration metadata", () => {
 
     it("resolves @uielement metadata and hides the primary key", () => {
       expect(Model.uiElementOf(FilesSettings, "enabled")?.tag).toBe(
-        "ngx-decaf-crud-field"
+        "ngx-decaf-checkbox"
       );
       expect(Model.uiElementOf(FilesSettings, "id")?.tag).toBe(
         "ngx-decaf-crud-field"
@@ -113,7 +113,7 @@ describe("plugin persistence model decoration metadata", () => {
 
     it("resolves @uielement metadata and hides the primary key", () => {
       expect(Model.uiElementOf(WorkflowPreferences, "potetoDefault")?.tag).toBe(
-        "ngx-decaf-crud-field"
+        "ngx-decaf-checkbox"
       );
       expect(Model.uiElementOf(WorkflowPreferences, "id")?.tag).toBe(
         "ngx-decaf-crud-field"

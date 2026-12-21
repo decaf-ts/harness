@@ -12,8 +12,8 @@
 import { access, readdir, readFile, stat } from "node:fs/promises";
 import { constants } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, isAbsolute, join } from "node:path";
-import { discoverLinuxApps } from "./linux.desktop.js";
+import { basename, delimiter, isAbsolute, join } from "node:path";
+import { discoverLinuxApps, tokenizeDesktopExec } from "./linux.desktop.js";
 import { discoverMacApps } from "./macos.apps.js";
 import { discoverWindowsApps } from "./windows.apps.js";
 import type {
@@ -336,5 +336,40 @@ export async function discoverApps(
   } else if (resolved.platform === "win32") {
     apps = await discoverWindowsApps(resolved);
   }
-  return orderDiscoveredApps(apps);
+  return uniqueExecutables(orderDiscoveredApps(apps));
+}
+
+/**
+ * Program an `Exec=` line starts: skips the `env VAR=value` prefix and, for
+ * `flatpak run`, names the flatpak application instead of `flatpak` itself.
+ */
+function execProgram(exec: string): string {
+  const tokens = tokenizeDesktopExec(exec);
+  if (/(^|\/)env$/.test(tokens[0] ?? "")) tokens.shift();
+  while (tokens[0]?.includes("=")) tokens.shift();
+  const [program = "", verb, ...rest] = tokens;
+  return /(^|\/)flatpak$/.test(program) && verb === "run"
+    ? `flatpak:${rest.find((token) => !token.startsWith("-"))}`
+    : program;
+}
+
+/** A bare command (`code`) is the same program as a path ending in it. */
+function sameProgram(left: string, right: string): boolean {
+  if (left === right) return true;
+  if (left.includes("/") && right.includes("/")) return false;
+  return basename(left) === basename(right);
+}
+
+/** Keeps the first Linux entry in menu order for each kind and program. */
+function uniqueExecutables(apps: readonly DiscoveredApp[]): DiscoveredApp[] {
+  const seen: [OpenWithKind, string][] = [];
+  return apps.filter((app) => {
+    if (app.launch.kind !== "linux-desktop") return true;
+    const program = execProgram(app.launch.exec);
+    if (seen.some(([kind, other]) => kind === app.kind && sameProgram(other, program))) {
+      return false;
+    }
+    seen.push([app.kind, program]);
+    return true;
+  });
 }

@@ -74,15 +74,18 @@ function requireOwner(owner: unknown): string {
 /**
  * Load the packaged PTY registry from `@decaf-ts/integrations`.
  *
- * A variable specifier keeps the terminal plugin buildable and testable before
- * the integrations release that exports `pty` is installed; the bundle supplies
- * a working-tree runtime in tests instead.
+ * The specifier stays a string literal: the plugin loader rewrites literal
+ * imports only, and the plugin runs from a module-cache snapshot where a bare
+ * specifier held in a variable cannot be resolved.
  */
 export async function loadPackagedTerminalPtyRuntime(): Promise<TerminalPtyRuntime> {
-  const specifier: string = "@decaf-ts/integrations";
+  const specifier = "@decaf-ts/integrations";
   let module: Record<string, unknown>;
   try {
-    module = (await import(specifier)) as Record<string, unknown>;
+    module = (await import("@decaf-ts/integrations")) as unknown as Record<
+      string,
+      unknown
+    >;
   } catch (error: unknown) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new TerminalError(

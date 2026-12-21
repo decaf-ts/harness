@@ -18,10 +18,6 @@
       "types": "./dist/backend/index.d.ts",
       "default": "./dist/backend/index.js"
     },
-    "./ui": {
-      "types": "./dist/ui/index.d.ts",
-      "default": "./dist/ui/index.js"
-    },
     "./package.json": "./package.json"
   },
   "files": [

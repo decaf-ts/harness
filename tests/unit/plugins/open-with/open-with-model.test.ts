@@ -7,7 +7,7 @@ import {
   kindFallbackIcon,
   orderMenuApps,
   resolveMainTarget,
-} from "../../../../plugins/open-with/src/ui/open-with-model.js";
+} from "../../../../src/ui/harness/open-with/open-with-model";
 import type { OpenWithApp } from "../../../../plugins/open-with/src/shared/contracts.js";
 
 const apps: OpenWithApp[] = [

@@ -20,8 +20,8 @@ every request (no cache).
 ## Machine discovery
 
 The editor and terminal lists come from the machine, never a fixed catalog.
-Any installed editor or terminal classified by its own metadata appears with
-its own display name and icon:
+Each application is classified by its own metadata and shown with its own
+display name and icon:
 
 - **Linux** — `[Desktop Entry]` files from `$XDG_DATA_HOME/applications`,
   `$XDG_DATA_DIRS/applications`, the flatpak export directories
@@ -30,11 +30,14 @@ its own display name and icon:
   (`/var/lib/snapd/desktop/applications`) and the JetBrains Toolbox
   directories (`~/.local/share/JetBrains/Toolbox` and generated
   `~/.local/share/applications/jetbrains-*.desktop` entries). `Categories`
-  decide the kind: `TerminalEmulator` -> `terminal`; `Development`, `IDE` or
-  `TextEditor` -> `editor`; `FileManager` or the `inode/directory` mime default
-  in `mimeapps.list` -> `file-manager`. `Hidden=true`, `NoDisplay=true` and
+  decide the kind: `TerminalEmulator` -> `terminal`; `IDE` -> `editor`
+  (plain `Development` or `TextEditor` is not enough); `FileManager` or the
+  `inode/directory` mime default in `mimeapps.list` -> `file-manager`. `Hidden=true`, `NoDisplay=true` and
   unresolved `TryExec` entries are skipped; the user data directory wins over
-  system duplicates. `Icon=` resolves through the icon theme and pixmap paths.
+  system duplicates. Entries of one kind that start the same program (ignoring
+  an `env VAR=value` prefix; a bare command matches a path ending in the same
+  name; flatpaks compare by application id) are listed once, the first in menu
+  order. `Icon=` resolves through the icon theme and pixmap paths.
 - **macOS** — `.app` bundles in `/Applications`, `/System/Applications` and
   `~/Applications`; `Info.plist` `CFBundleDisplayName`/`CFBundleName`,
   identifier and `LSApplicationCategoryType` choose name and kind, and

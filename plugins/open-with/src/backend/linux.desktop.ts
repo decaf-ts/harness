@@ -263,14 +263,7 @@ function classifyDesktopEntry(
   ) {
     return "file-manager";
   }
-  if (
-    categories.has("Development") ||
-    categories.has("IDE") ||
-    categories.has("TextEditor")
-  ) {
-    return "editor";
-  }
-  return null;
+  return categories.has("IDE") ? "editor" : null;
 }
 
 /**

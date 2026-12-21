@@ -55,7 +55,7 @@ function fixtureFs(withWorkspace = true): MemoryFs {
     `${dir}/noicon.desktop`,
     desktopEntry({
       name: "No Icon Editor",
-      categories: "TextEditor;",
+      categories: "Development;IDE;",
       exec: "noicon %f",
       icon: "missing-icon",
     })

@@ -277,7 +277,7 @@ short contract.
   `PageSlotsService` (`src/frontend/src/app/slots/slot.decorator.ts`,
   `src/frontend/src/app/services/page-slots.service.ts`), and the workspace
   right panel is the separate `registerRightPanelEntry` registry
-  (`src/frontend/src/app/plugins/right-panel.registration.ts`).
+  (`src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`).
 - **Panel body = decorated model.** `@uimodel`/`@uilayout`/`@uielement`/
   `@uilayoutprop` metadata is rendered by `ModelRendererComponent` →
   `Renderable.render` → `NgxRenderingEngine`. There is no `DynamicModelBuilding`

@@ -107,6 +107,16 @@ function fixtureFs(): MemoryFs {
     add(system, `term-${index}.desktop`, name, categories);
   }
   add(system, "acme-editor.desktop", "Acme Editor", "Development;IDE;");
+  add(system, "plain-text.desktop", "Plain Text Editor", "Utility;TextEditor;");
+  add(system, "dev-tool.desktop", "Development Tool", "Development;");
+  // Same program twice (kept once), and two flatpaks behind one `flatpak` binary.
+  const twin = (file: string, name: string, exec: string): void =>
+    add(system, file, name, "Development;IDE;", { exec });
+  twin("twin.desktop", "Twin", "env BAMF=1 /snap/bin/twin %F");
+  twin("twin-agents.desktop", "Twin - Agents", "twin --agents");
+  twin("twin-ide.desktop", "Twin IDE", "/snap/bin/twin-ide %F");
+  twin("flat-a.desktop", "Flat A", "/usr/bin/flatpak run --branch=stable org.example.A %U");
+  twin("flat-b.desktop", "Flat B", "/usr/bin/flatpak run --branch=stable org.example.B %U");
   // Skipped entries.
   add(system, "hidden-editor.desktop", "Hidden Editor", "Development;IDE;", { hidden: true });
   add(system, "nodisplay-editor.desktop", "NoDisplay Editor", "Development;IDE;", {
@@ -159,6 +169,10 @@ describe("Linux machine application discovery", () => {
     }
     expect(names).toContain("Acme Editor");
     expect(names).toContain("User Duplicate Editor");
+    expect(names).not.toContain("Plain Text Editor");
+    expect(names).not.toContain("Development Tool");
+    expect(names).toEqual(expect.arrayContaining(["Twin", "Twin IDE", "Flat A", "Flat B"]));
+    expect(names).not.toContain("Twin - Agents");
     expect(names).not.toContain("System Duplicate");
     expect(names).not.toContain("System Code");
     expect(names).not.toContain("Hidden Editor");
