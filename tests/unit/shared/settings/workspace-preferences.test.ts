@@ -43,7 +43,19 @@ describe("workspace preferences rules", () => {
       sidebarCollapse: "icons",
       sidebarActions: "icons",
       workFolder: "workdocs/ai",
+      turnRailThreshold: 5,
     });
+  });
+
+  test("the turn rail threshold takes whole numbers from 0, also as text", () => {
+    const read = (turnRailThreshold: unknown) =>
+      normalizeWorkspacePreferences({ turnRailThreshold }).turnRailThreshold;
+    expect(read(0)).toBe(0);
+    expect(read("8")).toBe(8);
+    expect(read("")).toBe(5);
+    for (const invalid of [-1, 1.5, "abc", true]) {
+      expect(() => read(invalid)).toThrow("Turn rail threshold");
+    }
   });
 
   test("server validation messages map to their settings row field", () => {
@@ -86,11 +98,13 @@ describe("workspace preferences rules", () => {
         sidebarCollapse: "hidden",
         sidebarActions: "list",
         workFolder: "docs\\ai",
+        turnRailThreshold: 5,
       })
     ).toEqual({
       sidebarCollapse: "hidden",
       sidebarActions: "list",
       workFolder: "docs/ai",
+      turnRailThreshold: 5,
     });
     expect(() =>
       normalizeWorkspacePreferences({ sidebarCollapse: "floating" })

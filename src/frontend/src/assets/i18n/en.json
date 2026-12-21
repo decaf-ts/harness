@@ -255,7 +255,10 @@
         "retry": "Retry"
       },
       "footer": {
-        "branch": "Branch"
+        "branch": "Branch",
+        "turns": "Turns: {{count}}",
+        "input": "Input tokens: {{count}}",
+        "output": "Output tokens: {{count}}"
       },
       "chat": {
         "error": {
@@ -2001,6 +2004,10 @@
       "workFolder": {
         "label": "Work folder",
         "description": "Relative folder inside the repository that holds project documents, skills and specs."
+      },
+      "turnRailThreshold": {
+        "label": "Turn rail after",
+        "description": "The turn marks beside the chat show once a session has more turns than this. 0 always shows them."
       }
     },
     "branding": {

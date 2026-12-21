@@ -143,6 +143,7 @@ export class HarnessPreferencesService {
       sidebarCollapse: values.sidebarCollapse ?? current.sidebarCollapse,
       sidebarActions: values.sidebarActions ?? current.sidebarActions,
       workFolder: values.workFolder ?? current.workFolder,
+      turnRailThreshold: values.turnRailThreshold ?? current.turnRailThreshold,
     };
     // The server validates the group; an invalid value rejects with 400 here.
     const document = await this.api.updateSettings({ workspace: payload });

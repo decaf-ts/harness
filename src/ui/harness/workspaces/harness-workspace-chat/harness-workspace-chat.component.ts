@@ -48,6 +48,7 @@ import {
   DcfChatTelemetryComponent,
   DcfChatThinkingMessageComponent,
   formatMessageTimestamp,
+  formatTokenCount,
 } from "@harness/agent";
 import type { TerminalInteractionSnapshot } from "@decaf-ts/for-angular/terminal";
 import { DcfTranslatePipe, NgxTranslateService } from "@decaf-ts/for-angular";
@@ -141,6 +142,22 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     this.page.activeSessionId() ? this.page.contextReading() : null
   );
 
+  /**
+   * Footer counters of the open session. Tokens sum the provider-reported `usage` of its
+   * `assistant/message` events; a zero total means nothing was reported and is hidden.
+   */
+  protected readonly footerCounters = computed(() => {
+    const turns = this.page.turns();
+    const counters = [
+      { id: "turns", icon: "messages-square", value: turns.length },
+      { id: "input", icon: "arrow-up", value: turns.reduce((sum, turn) => sum + turn.usage.inputTokens, 0) },
+      { id: "output", icon: "arrow-down", value: turns.reduce((sum, turn) => sum + turn.usage.outputTokens, 0) },
+    ];
+    return counters
+      .filter((counter) => counter.value > 0)
+      .map((counter) => ({ ...counter, label: formatTokenCount(counter.value) }));
+  });
+
   /** Shared chat state provided at the application root. */
   private readonly chat = inject(AgentChatService);
   private readonly translateService = inject(TranslateService, { optional: true });
@@ -206,6 +223,11 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
       this.transcriptScroller?.removeEventListener("scroll", this.onTranscriptScroll);
     });
   }
+
+  /** Whether the session has more turns than the configured rail threshold. */
+  protected readonly showTurnRail = computed(
+    () => this.navigationItems().length > this.preferences.workspace().turnRailThreshold,
+  );
 
   /** Active chat session id, used as the GenUI action scope for inline blocks. */
   protected get sessionId(): string {

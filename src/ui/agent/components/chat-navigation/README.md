@@ -12,7 +12,7 @@ Import `DcfChatNavigationComponent` from `@harness/agent` (`src/ui/agent/index.t
 
 | Member | Kind | Purpose |
 | --- | --- | --- |
-| `items` | input signal | `ChatNavigationItem[]` in transcript order; fewer than 2 items renders nothing. |
+| `items` | input signal | `ChatNavigationItem[]` in transcript order; an empty list renders nothing; the host decides when the rail is worth showing. |
 | `activeId` | input signal | Id of the active mark; drives `aria-current="true"` and the active mark styling. |
 | `navigate` | output | Emits the item id when a mark is activated by click, Enter or Space. |
 | `className`, `uid`, `locale`, `refreshing`, `enableDarkMode` | component contract signals | Shared Decaf component values. |
@@ -24,7 +24,8 @@ text and may be empty (the preview card then shows only the title).
 
 - Rhythm: one mark per item at a fixed 10 px pitch; each mark line is 20 x 2 px. The inactive
   line scales to 60% in the muted token; the active line is full width in the foreground token.
-- Visibility: renders only with at least two items. The host (`:host`) is `display: none` until
+- Visibility: renders whenever it has items (the workspace chat mounts it only after the
+  configured number of turns), at 50% opacity until hovered or focused. The host (`:host`) is `display: none` until
   the nearest `@container` ancestor is at least 900 px wide, which keeps the rail hidden when
   the right panel leaves only a narrow gutter at 1440 px and at 390 px.
 - Preview card: shown while a mark is hovered or focused; hidden when the pointer leaves and
@@ -39,8 +40,8 @@ text and may be empty (the preview card then shows only the title).
 
 - Do not regress `data-testid="chat-navigation-mark"` on the inner button, `chat-navigation` on
   the rail and `chat-navigation-preview` on the card; the workspace walks select them.
-- The rail is positioned by the component host (`position: absolute` top/right in its stylesheet);
-  the host chat root must be positioned (the workspace chat root is `relative`).
+- The component host is a full-height flex column (`position: absolute`, `pointer-events: none`)
+  that centres the rail; mount it inside a positioned wrapper of the transcript area.
 - The 900 px container threshold encodes the usable gutter beside the centred 768 px column; a
   narrower container hides the rail instead of overflowing the column.
 - Preview cards are `pointer-events-none` so moving toward them cannot steal the mark hover.

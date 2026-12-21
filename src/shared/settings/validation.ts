@@ -9,6 +9,7 @@
 /** Maps a server validation message prefix to its settings model property. */
 const VALIDATION_FIELD_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ["workFolder", "Work folder"],
+  ["turnRailThreshold", "Turn rail threshold"],
   ["heroHeadline", "Hero headline"],
   ["heroBadge", "Hero badge"],
   ["harnessName", "Harness name"],

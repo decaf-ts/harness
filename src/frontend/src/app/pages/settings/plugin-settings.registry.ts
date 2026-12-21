@@ -116,6 +116,7 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
         sidebarCollapse: workspace.sidebarCollapse,
         sidebarActions: workspace.sidebarActions,
         workFolder: workspace.workFolder,
+        turnRailThreshold: workspace.turnRailThreshold,
       };
     },
     save: async (api, values, preferences) => {
@@ -123,6 +124,7 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
         sidebarCollapse: values["sidebarCollapse"] as WorkspacePreferences["sidebarCollapse"],
         sidebarActions: values["sidebarActions"] as WorkspacePreferences["sidebarActions"],
         workFolder: String(values["workFolder"] ?? ""),
+        turnRailThreshold: values["turnRailThreshold"] as number,
       };
       if (preferences) {
         await preferences.saveWorkspace(workspace);

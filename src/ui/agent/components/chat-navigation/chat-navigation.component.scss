@@ -6,13 +6,18 @@
 :host {
   display: none;
   position: absolute;
-  top: 16px;
+  top: 0;
+  bottom: 0;
   right: 12px;
+  flex-direction: column;
+  justify-content: center;
+  /* The full-height strip must not swallow scroll or clicks; the rail itself re-enables them. */
+  pointer-events: none;
   z-index: 20;
 }
 
 @container (min-width: 900px) {
   :host {
-    display: block;
+    display: flex;
   }
 }

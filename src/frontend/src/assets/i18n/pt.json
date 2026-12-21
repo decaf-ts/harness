@@ -255,7 +255,10 @@
         "retry": "Tentar novamente"
       },
       "footer": {
-        "branch": "Branch"
+        "branch": "Branch",
+        "turns": "Turnos: {{count}}",
+        "input": "Tokens de entrada: {{count}}",
+        "output": "Tokens de saída: {{count}}"
       },
       "chat": {
         "error": {
@@ -1906,6 +1909,10 @@
       "workFolder": {
         "label": "Pasta de trabalho",
         "description": "Pasta relativa dentro do repositório que contém documentos, skills e especificações do projeto."
+      },
+      "turnRailThreshold": {
+        "label": "Marcas de turnos após",
+        "description": "As marcas de turnos ao lado da conversa aparecem quando a sessão tem mais turnos do que este número. 0 mostra sempre."
       }
     },
     "branding": {

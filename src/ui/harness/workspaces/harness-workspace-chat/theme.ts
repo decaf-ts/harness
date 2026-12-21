@@ -22,6 +22,7 @@ import type {
 export interface IHarnessWorkspaceChatTheme {
   readonly root: string;
   readonly error: string;
+  readonly transcriptArea: string;
   readonly conversation: string;
   readonly messageColumn: string;
   readonly userTurn: string;
@@ -54,6 +55,7 @@ export const harnessWorkspaceChatTheme = {
   root: '@container relative flex h-full min-h-0 w-full flex-col gap-3 overflow-hidden',
   error:
     'rounded-lg border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] px-3 py-2 text-sm text-[var(--dcf-harness-color-text-danger)]',
+  transcriptArea: 'relative flex min-h-0 flex-1 flex-col',
   conversation: 'min-h-0 flex-1',
   messageColumn:
     'mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-[var(--dcf-harness-space-4_5)]',
@@ -83,7 +85,7 @@ export const harnessWorkspaceChatTheme = {
   selectors: 'flex min-w-0 items-center gap-0.5',
   endSelectors: 'flex min-w-0 items-center justify-end gap-1.5',
   footer:
-    'mx-auto mt-1 flex h-6 w-full min-w-0 max-w-[768px] items-center gap-5 text-[13px] leading-5 text-[var(--dcf-harness-fg-muted)]',
+    'mx-auto flex min-h-6 w-full min-w-0 max-w-[768px] flex-wrap items-center gap-x-5 text-[13px] leading-5 text-[var(--dcf-harness-fg-muted)]',
   footerItem: 'inline-flex min-w-0 items-center gap-2',
   footerIcon: 'inline-flex size-3.5 shrink-0 items-center justify-center',
   footerLabel: 'whitespace-nowrap',

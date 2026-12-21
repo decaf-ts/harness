@@ -31,7 +31,7 @@ export interface IChatNavigationTheme {
  * @memberOf module:agent/components/chat-navigation/theme
  */
 export const chatNavigationTheme = {
-  rail: 'flex flex-col items-end',
+  rail: 'pointer-events-auto flex flex-col items-end opacity-50 transition-opacity duration-150 ease-out hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none',
   markWrap: 'relative flex h-2.5 items-center justify-end',
   markButton:
     'flex h-2.5 w-5 min-h-0 shrink-0 cursor-pointer items-center justify-end rounded-none border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] dark:focus-visible:outline-[var(--dcf-harness-color-brand-logo)] forced-colors:focus-visible:outline-[Highlight]',

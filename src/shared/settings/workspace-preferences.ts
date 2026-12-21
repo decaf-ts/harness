@@ -26,16 +26,22 @@ export interface WorkspacePreferences {
   sidebarActions: SidebarActionsMode;
   /** Repository-relative folder that holds project documents, skills and specs. */
   workFolder: string;
+  /** The chat turn rail shows once a session has more turns than this; `0` always shows it. */
+  turnRailThreshold: number;
 }
 
 /** Default work folder when the setting is absent or empty. */
 export const DEFAULT_WORK_FOLDER = "workdocs/ai";
+
+/** Default turn count the chat turn rail waits for. */
+export const DEFAULT_TURN_RAIL_THRESHOLD = 5;
 
 /** Default workspace preferences read when the group is absent. */
 export const DEFAULT_WORKSPACE_PREFERENCES: Readonly<WorkspacePreferences> = {
   sidebarCollapse: "icons",
   sidebarActions: "icons",
   workFolder: DEFAULT_WORK_FOLDER,
+  turnRailThreshold: DEFAULT_TURN_RAIL_THRESHOLD,
 };
 
 function validationError(message: string): HarnessError {
@@ -74,6 +80,18 @@ export function normalizeWorkFolder(value: unknown): string {
     );
   }
   return segments.join("/");
+}
+
+function normalizeTurnRailThreshold(value: unknown): number {
+  if (value === undefined || value === null || value === "") {
+    return DEFAULT_TURN_RAIL_THRESHOLD;
+  }
+  // The number input of the settings form may submit its value as text.
+  const count = typeof value === "string" ? Number(value) : value;
+  if (typeof count === "number" && Number.isInteger(count) && count >= 0) {
+    return count;
+  }
+  throw validationError("Turn rail threshold must be a whole number, 0 or higher");
 }
 
 function normalizeMode<T extends string>(
@@ -124,5 +142,6 @@ export function normalizeWorkspacePreferences(
       DEFAULT_WORKSPACE_PREFERENCES.sidebarActions
     ),
     workFolder: normalizeWorkFolder(record["workFolder"]),
+    turnRailThreshold: normalizeTurnRailThreshold(record["turnRailThreshold"]),
   };
 }

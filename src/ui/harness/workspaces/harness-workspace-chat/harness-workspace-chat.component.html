@@ -4,135 +4,139 @@
       <div [class]="theme.error" role="alert" data-testid="workspace-chat-error">{{ message }}</div>
     }
   }
-  <ngx-decaf-chat-conversation
-    [className]="theme.conversation"
-    [theme]="conversationTheme"
-    [messages]="messages()"
-    [running]="running()"
-    [downloadEnabled]="false"
-    [showEmptyMessage]="false"
-    [scrollLabel]="'component.agent.conversation.jump_to_latest'"
-  >
-    <div chatConversationEmpty class="mx-auto w-full max-w-2xl">
-      <ngx-decaf-chat-greeting
-        [theme]="greetingTheme"
-        [title]="greetingTitle() || ('harness.workspace.greeting.title' | translate)"
-        [badge]="greetingBadge()"
-        [showMessage]="false"
-      />
-    </div>
-    <div [class]="theme.messageColumn">
-      @for (message of messages(); track message.id) {
-        @if (shouldRenderMessage(message)) {
-        @if (message.role === 'error') {
-          <div [class]="theme.errorBlock" role="alert" data-testid="workspace-error-turn">
-            <div [class]="theme.errorTitleRow">
-              <ngx-decaf-chat-icon name="alert-circle" [size]="16" />
-              <span [class]="theme.errorTitle">{{ 'harness.workspace.chat.error.title' | translate }}</span>
+  <div [class]="theme.transcriptArea">
+    <ngx-decaf-chat-conversation
+      [className]="theme.conversation"
+      [theme]="conversationTheme"
+      [messages]="messages()"
+      [running]="running()"
+      [downloadEnabled]="false"
+      [showEmptyMessage]="false"
+      [scrollLabel]="'component.agent.conversation.jump_to_latest'"
+    >
+      <div chatConversationEmpty class="mx-auto w-full max-w-2xl">
+        <ngx-decaf-chat-greeting
+          [theme]="greetingTheme"
+          [title]="greetingTitle() || ('harness.workspace.greeting.title' | translate)"
+          [badge]="greetingBadge()"
+          [showMessage]="false"
+        />
+      </div>
+      <div [class]="theme.messageColumn">
+        @for (message of messages(); track message.id) {
+          @if (shouldRenderMessage(message)) {
+          @if (message.role === 'error') {
+            <div [class]="theme.errorBlock" role="alert" data-testid="workspace-error-turn">
+              <div [class]="theme.errorTitleRow">
+                <ngx-decaf-chat-icon name="alert-circle" [size]="16" />
+                <span [class]="theme.errorTitle">{{ 'harness.workspace.chat.error.title' | translate }}</span>
+              </div>
+              <pre [class]="theme.errorMessage" data-slot="error-message">{{ errorText(message.content) }}</pre>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.errorRetry"
+                [ariaLabel]="'harness.workspace.chat.error.retry' | translate"
+                data-testid="workspace-error-retry"
+                (clickEvent)="retryFailedTurn()"
+              >
+                <ngx-decaf-chat-icon name="refresh" [size]="14" />
+                <span>{{ 'harness.workspace.chat.error.retry' | translate }}</span>
+              </ngx-decaf-button>
             </div>
-            <pre [class]="theme.errorMessage" data-slot="error-message">{{ errorText(message.content) }}</pre>
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [className]="theme.errorRetry"
-              [ariaLabel]="'harness.workspace.chat.error.retry' | translate"
-              data-testid="workspace-error-retry"
-              (clickEvent)="retryFailedTurn()"
-            >
-              <ngx-decaf-chat-icon name="refresh" [size]="14" />
-              <span>{{ 'harness.workspace.chat.error.retry' | translate }}</span>
-            </ngx-decaf-button>
-          </div>
-        } @else {
-        <div [class]="message.role === 'user' ? theme.userTurn : theme.assistantTurn" [attr.data-role]="message.role" [attr.data-nav-id]="message.role === 'user' ? message.id : null">
-          <ngx-decaf-chat-message
-            [theme]="messageTheme"
-            [role]="message.role"
-            [content]="message.content"
-            [createdAt]="message.createdAt"
-            [timestampMode]="'hover'"
-            [attachments]="message.attachments"
-            [parts]="message.parts ?? []"
-            [actions]="message.actions ?? []"
-            [streaming]="isStreamingMessage(message)"
-            [pending]="message.pending ?? false"
-            [avatar]="'none'"
-            [showMeta]="false"
-            [hideReasoning]="true"
-            [renderMarkdown]="true"
-            [markdownTheme]="markdownTheme"
-            [codeBlockTheme]="codeBlockTheme"
-            [groupTools]="true"
-            [toolTheme]="toolTheme"
-            [sessionId]="sessionId"
-          />
-          <div [class]="message.role === 'user' ? theme.userActions : theme.assistantActions" data-slot="message-actions">
-            @if (message.role !== 'user') {
-              <ngx-decaf-chat-message-actions
-                [theme]="messageActionsTheme"
-                [actionsMode]="messageActionsMode(message)"
-                [messageId]="message.id"
-                [role]="message.role"
-                [copyText]="message.content"
-                [running]="running()"
-                [canVote]="false"
-                [canEdit]="false"
-                [canDelete]="false"
-                [canCopy]="true"
-                [canRollback]="rollbackTargets().has(message.id)"
-                [canFork]="true"
-                [persistent]="true"
-                [copyLabelKey]="'component.agent.message.copy_assistant'"
-                (rollback)="handleRollback(message)"
-                (fork)="handleFork(message)"
-              />
-            }
-            @if (timestampOf(message.createdAt); as stamp) {
-              <span [class]="message.role === 'user' ? theme.timestamp : theme.timestampAssistant">{{ stamp }}</span>
-            }
-            @if (message.role === 'user') {
-              <ngx-decaf-chat-message-actions
-                [theme]="messageActionsTheme"
-                [actionsMode]="'hover'"
-                [messageId]="message.id"
-                [role]="message.role"
-                [copyText]="message.content"
-                [running]="running()"
-                [canVote]="false"
-                [canEdit]="false"
-                [canDelete]="false"
-                [canCopy]="true"
-                [persistent]="true"
-                [copyLabelKey]="'component.agent.message.copy_user'"
-              />
-            }
-          </div>
-        </div>
-        @if (message.role === 'user') {
-          @if (turnByMessage().get(message.id); as turn) {
-            <ngx-decaf-chat-telemetry
-              variant="turn"
-              [turn]="turn"
-              (retryEvent)="retryFailedTurn()"
+          } @else {
+          <div [class]="message.role === 'user' ? theme.userTurn : theme.assistantTurn" [attr.data-role]="message.role" [attr.data-nav-id]="message.role === 'user' ? message.id : null">
+            <ngx-decaf-chat-message
+              [theme]="messageTheme"
+              [role]="message.role"
+              [content]="message.content"
+              [createdAt]="message.createdAt"
+              [timestampMode]="'hover'"
+              [attachments]="message.attachments"
+              [parts]="message.parts ?? []"
+              [actions]="message.actions ?? []"
+              [streaming]="isStreamingMessage(message)"
+              [pending]="message.pending ?? false"
+              [avatar]="'none'"
+              [showMeta]="false"
+              [hideReasoning]="true"
+              [renderMarkdown]="true"
+              [markdownTheme]="markdownTheme"
+              [codeBlockTheme]="codeBlockTheme"
+              [groupTools]="true"
+              [toolTheme]="toolTheme"
+              [sessionId]="sessionId"
             />
+            <div [class]="message.role === 'user' ? theme.userActions : theme.assistantActions" data-slot="message-actions">
+              @if (message.role !== 'user') {
+                <ngx-decaf-chat-message-actions
+                  [theme]="messageActionsTheme"
+                  [actionsMode]="messageActionsMode(message)"
+                  [messageId]="message.id"
+                  [role]="message.role"
+                  [copyText]="message.content"
+                  [running]="running()"
+                  [canVote]="false"
+                  [canEdit]="false"
+                  [canDelete]="false"
+                  [canCopy]="true"
+                  [canRollback]="rollbackTargets().has(message.id)"
+                  [canFork]="true"
+                  [persistent]="true"
+                  [copyLabelKey]="'component.agent.message.copy_assistant'"
+                  (rollback)="handleRollback(message)"
+                  (fork)="handleFork(message)"
+                />
+              }
+              @if (timestampOf(message.createdAt); as stamp) {
+                <span [class]="message.role === 'user' ? theme.timestamp : theme.timestampAssistant">{{ stamp }}</span>
+              }
+              @if (message.role === 'user') {
+                <ngx-decaf-chat-message-actions
+                  [theme]="messageActionsTheme"
+                  [actionsMode]="'hover'"
+                  [messageId]="message.id"
+                  [role]="message.role"
+                  [copyText]="message.content"
+                  [running]="running()"
+                  [canVote]="false"
+                  [canEdit]="false"
+                  [canDelete]="false"
+                  [canCopy]="true"
+                  [persistent]="true"
+                  [copyLabelKey]="'component.agent.message.copy_user'"
+                />
+              }
+            </div>
+          </div>
+          @if (message.role === 'user') {
+            @if (turnByMessage().get(message.id); as turn) {
+              <ngx-decaf-chat-telemetry
+                variant="turn"
+                [turn]="turn"
+                (retryEvent)="retryFailedTurn()"
+              />
+            }
+          }
+          }
           }
         }
+        @for (entry of page.queued(); track entry.id) {
+          <div [class]="theme.queuedBubble" data-testid="workspace-queued-message" [attr.aria-label]="'harness.workspace.composer.queued' | translate">{{ entry.text }}</div>
         }
+        @if (showThinking()) {
+          <ngx-decaf-chat-thinking-message [theme]="thinkingTheme" [variant]="'inline'" />
         }
-      }
-      @for (entry of page.queued(); track entry.id) {
-        <div [class]="theme.queuedBubble" data-testid="workspace-queued-message" [attr.aria-label]="'harness.workspace.composer.queued' | translate">{{ entry.text }}</div>
-      }
-      @if (showThinking()) {
-        <ngx-decaf-chat-thinking-message [theme]="thinkingTheme" [variant]="'inline'" />
-      }
-    </div>
-  </ngx-decaf-chat-conversation>
-  <ngx-decaf-chat-navigation
-    [items]="navigationItems()"
-    [activeId]="activeNavigationId()"
-    (navigate)="handleNavigateToMessage($event)"
-  />
+      </div>
+    </ngx-decaf-chat-conversation>
+    @if (showTurnRail()) {
+      <ngx-decaf-chat-navigation
+        [items]="navigationItems()"
+        [activeId]="activeNavigationId()"
+        (navigate)="handleNavigateToMessage($event)"
+      />
+    }
+  </div>
   <div
     [class]="theme.composer"
     data-testid="workspace-composer"
@@ -245,6 +249,12 @@
           >
             <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon name="git-branch" [size]="14" /></span>
             <span [class]="theme.footerBranch" data-slot="branch" [attr.title]="branch">{{ truncatedBranch(branch) }}</span>
+          </span>
+        }
+        @for (counter of footerCounters(); track counter.id) {
+          <span [class]="theme.footerItem" [attr.data-testid]="'workspace-footer-' + counter.id">
+            <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon [name]="counter.icon" [size]="14" /></span>
+            <span [class]="theme.footerLabel">{{ 'harness.workspace.footer.' + counter.id | translate: { count: counter.label } }}</span>
           </span>
         }
       </div>

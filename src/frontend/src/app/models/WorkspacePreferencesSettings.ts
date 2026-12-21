@@ -158,4 +158,14 @@ export class WorkspacePreferencesSettings extends Model {
     helperText: "settings.workspace.workFolder.description",
   })
   workFolder: string = "workdocs/ai";
+
+  /** Turns a session must exceed before the chat turn rail shows. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "settings.workspace.turnRailThreshold.label",
+    type: "number",
+    helperText: "settings.workspace.turnRailThreshold.description",
+    min: 0,
+  })
+  turnRailThreshold: number = 5;
 }

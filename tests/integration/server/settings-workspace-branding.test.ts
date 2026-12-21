@@ -56,6 +56,7 @@ describe("settings workspace and branding validation", () => {
           sidebarCollapse: "hidden",
           sidebarActions: "icons",
           workFolder: "workdocs/ai",
+          turnRailThreshold: 5,
         },
       },
     });
@@ -73,6 +74,7 @@ describe("settings workspace and branding validation", () => {
           sidebarCollapse: "icons",
           sidebarActions: "list",
           workFolder: "docs\\ai",
+          turnRailThreshold: 5,
         },
       },
     });
@@ -97,6 +99,7 @@ describe("settings workspace and branding validation", () => {
               sidebarCollapse: "hidden",
               sidebarActions: "list",
               workFolder: invalid,
+              turnRailThreshold: 5,
             },
           },
         }
