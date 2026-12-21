@@ -254,6 +254,7 @@
         "error_unknown": "The turn ended without a result.",
         "retry": "Retry"
       },
+      "mock_notice": "Mock provider: answers are not real",
       "footer": {
         "branch": "Branch",
         "turns": "Turns: {count}",

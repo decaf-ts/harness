@@ -29,7 +29,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { Router } from "@angular/router";
-import { DcfButtonComponent, DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
+import { DcfBadgeComponent, DcfButtonComponent, DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
 import {
   AgentChatService,
   DcfChatAttachmentInputComponent,
@@ -97,6 +97,7 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
     DcfChatThinkingMessageComponent,
     DcfChatComposerComponent,
     DcfChatIconComponent,
+    DcfBadgeComponent,
     DcfButtonComponent,
     DcfIconComponent,
     DcfChatAttachmentInputComponent,

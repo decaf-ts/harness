@@ -254,6 +254,7 @@
         "error_unknown": "O turno terminou sem resultado.",
         "retry": "Tentar novamente"
       },
+      "mock_notice": "Provedor mock: as respostas não são reais",
       "footer": {
         "branch": "Branch",
         "turns": "Turnos: {count}",

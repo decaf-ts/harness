@@ -22,6 +22,7 @@ const IMAGE_MARKS: Readonly<Record<string, { label: string; light: string; dark?
   copilot: { label: 'copilot', light: 'copilot-light.svg', dark: 'copilot-dark.svg' },
   grok: { label: 'grok', light: 'grok-light.svg', dark: 'grok-dark.svg' },
   gemini: { label: 'gemini', light: 'gemini.svg' },
+  mock: { label: 'mock', light: 'decaf.svg' },
 };
 
 /** Host-name rules: a URL host matches a rule when it equals it or is a subdomain of it. */
@@ -64,7 +65,7 @@ function hostMatches(host: string, rule: string): boolean {
 
 /**
  * Resolves the provider mark from the provider id and its base URL host.
- * `mock` has no mark; `deepseek` uses the DeepSeek mark; other providers match the host table
+ * `mock` uses the decaf brand mark; `deepseek` uses the DeepSeek mark; other providers match the host table
  * and fall back to the Tabler `cloud-code` sprite icon.
  * @param providerId - stable provider id, when known.
  * @param baseUrl - provider base URL, when known.
@@ -75,7 +76,7 @@ export function resolveProviderMark(
   baseUrl?: string
 ): ProviderMark {
   const id = (providerId ?? '').trim().toLowerCase();
-  if (id === 'mock') return { kind: 'none', label: 'none' };
+  if (id === 'mock') return imageMark('mock');
   if (id === 'deepseek') return imageMark('deepseek');
   const host = baseHost(baseUrl);
   if (host) {

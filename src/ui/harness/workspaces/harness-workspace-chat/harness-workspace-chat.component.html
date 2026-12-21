@@ -264,5 +264,10 @@
         }
       </div>
     }
+    <div [class]="theme.mockNotice" role="status" data-testid="workspace-mock-notice">
+      @if (selectedModel()?.providerId === 'mock') {
+        <ngx-decaf-badge size="small" shape="rounded" fill="light" color="warning">{{ 'harness.workspace.mock_notice' | translate }}</ngx-decaf-badge>
+      }
+    </div>
   </div>
 </section>
