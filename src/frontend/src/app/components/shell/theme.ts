@@ -70,6 +70,7 @@ export const SHELL_CONTENT_ID = 'dcf-shell-main';
  * @property {string} menuActionsRail - Collapsed rail actions area stacked between the icon logo and the pin button.
  * @property {string} menuPinButton - Collapse/pin button, same look as the library imenu button; no colour transition, so the palette swaps with the sidebar in the same frame.
  * @property {string} menuPinButtonRail - Collapse/pin button in the 48px rail, sized to fit the inner rail width without overflow.
+ * @property {string} expandSidebarButton - Icon-only button at the top-left of the content shown while the collapsed sidebar is hidden.
  * @interface IRootShellTheme
  * @memberOf module:components/root-shell/theme
  */
@@ -84,6 +85,7 @@ export interface IRootShellTheme {
   readonly menuActionsRail: string;
   readonly menuPinButton: string;
   readonly menuPinButtonRail: string;
+  readonly expandSidebarButton: string;
 }
 
 /**
@@ -105,4 +107,6 @@ export const rootShellTheme = {
     'relative flex shrink-0 items-center gap-3 rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300',
   menuPinButtonRail:
     'relative flex size-8 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300',
+  expandSidebarButton:
+    'absolute left-3 top-3 z-20 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 shadow-theme-xs hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400',
 } as const satisfies IRootShellTheme;

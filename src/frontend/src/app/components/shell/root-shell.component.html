@@ -11,19 +11,19 @@
     'dcf-fixed': menuService.fixed(),
   }"
 >
-  @if (menuService.visible() && menuReady()) {
+  @if (menuService.visible() && menuReady() && !sidebarHidden()) {
     <ng-template #menuLogo>
       <ngx-decaf-logo
         [collapsed]="menuService.collapsed()"
-        [title]="shellModel().logo.title"
+        [title]="logoText(shellModel().logo.title)"
         [subtitle]="shellModel().logo.subtitle"
-        [iconSrc]="shellModel().logo.iconSrc"
-        [logoSrc]="shellModel().logo.logoSrc"
-        [logoSrcDark]="shellModel().logo.logoSrcDark"
+        [iconSrc]="logoIconSrc()"
+        [logoSrc]="logoLightSrc()"
+        [logoSrcDark]="logoDarkSrc()"
         [logoWidth]="shellModel().logo.logoWidth"
         [logoHeight]="shellModel().logo.logoHeight"
         [iconSize]="shellModel().logo.iconSize"
-        [alt]="shellModel().logo.alt"
+        [alt]="logoText(shellModel().logo.alt)"
       />
     </ng-template>
     <ng-template #menuHeaderLogo>
@@ -36,14 +36,16 @@
           <div [class]="menuHeaderRail() ? shellTheme.menuHeaderRowRail : shellTheme.menuHeaderRow">
             <ngx-decaf-logo
               [collapsed]="true"
-              [iconSrc]="shellModel().logo.iconSrc"
+              [iconSrc]="logoIconSrc()"
               [iconSize]="shellModel().logo.iconSize ?? 24"
-              [alt]="shellModel().logo.alt || ('shell.menuActions.brand' | translate)"
+              [alt]="logoText(shellModel().logo.alt || ('shell.menuActions.brand' | translate))"
               data-testid="root-shell-menu-logo"
             />
-            <div [class]="menuHeaderRail() ? shellTheme.menuActionsRail : shellTheme.menuActions">
-              <app-shell-menu-actions [collapsed]="menuHeaderRail()" />
-            </div>
+            @if (!actionsListMode()) {
+              <div [class]="menuHeaderRail() ? shellTheme.menuActionsRail : shellTheme.menuActions">
+                <app-shell-menu-actions [collapsed]="menuHeaderRail()" />
+              </div>
+            }
             <button
               type="button"
               [class]="menuHeaderRail() ? shellTheme.menuPinButtonRail : shellTheme.menuPinButton"
@@ -56,6 +58,9 @@
               <ngx-decaf-icon name="ti-layout-sidebar-left-collapse" aria-hidden="true" />
             </button>
           </div>
+          @if (actionsListMode()) {
+            <app-shell-menu-actions [collapsed]="false" />
+          }
           @if (!menuService.collapsed() || menuService.fixed()) {
             <ng-container [ngComponentOutlet]="header" />
           }
@@ -130,6 +135,20 @@
       [style]="gridVars()"
       data-testid="root-shell-grid"
     >
+      @if (sidebarHidden()) {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="shellTheme.expandSidebarButton"
+          [ariaLabel]="'shell.expandSidebar' | translate"
+          [ngx-decaf-tooltip]="'shell.expandSidebar' | translate"
+          data-testid="root-shell-expand-sidebar"
+          (clickEvent)="handleExpandSidebar()"
+        >
+          <ngx-decaf-icon name="ti-layout-sidebar-left-expand" aria-hidden="true" />
+        </ngx-decaf-button>
+      }
+
       @if (headerOn()) {
         <app-shell-header
           class="col-start-2 row-start-3 min-w-0"

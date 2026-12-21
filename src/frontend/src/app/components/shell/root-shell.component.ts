@@ -31,15 +31,18 @@ import {
 } from '@angular/core';
 import { OperationKeys, type PrimaryKeyType } from '@decaf-ts/db-decorators';
 import {
+  DcfButtonComponent,
   DcfIMenuComponent,
   DcfIconComponent,
   DcfLogoComponent,
   DcfModelDirective,
+  DcfTooltipDirective,
   Dynamic,
   NgxMenuService,
   DECAF_MENU_CONFIG,
   mergeTheme,
 } from '@decaf-ts/for-angular';
+import { HarnessPreferencesService } from '@harness/ui';
 import type { IDecafMenuConfig, IDcfMenuItem } from '@decaf-ts/for-angular';
 import { IonSplitPane } from '@ionic/angular';
 import { NavigationCancel, NavigationEnd, NavigationError, Router } from '@angular/router';
@@ -121,9 +124,11 @@ const PERSIST_DEBOUNCE_MS = 250;
   standalone: true,
   imports: [
     CommonModule,
+    DcfButtonComponent,
     DcfIMenuComponent,
     DcfIconComponent,
     DcfLogoComponent,
+    DcfTooltipDirective,
     IonSplitPane,
     ShellAbsoluteComponent,
     ShellBottomComponent,
@@ -175,13 +180,74 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
    * @type {Signal<string>}
    */
   override get elementClass() {
+    const menuShown = this.menuService.visible() && !this.sidebarHidden();
     const shellMargin =
-      this.menuService.visible() && !this.menuService.fixed()
+      menuShown && !this.menuService.fixed()
         ? 'min-[1200px]:ml-12'
         : libraryShellTheme.shellFull;
     return [libraryShellTheme.shell, shellMargin, rootShellTheme.root, this.className()]
       .filter(Boolean)
       .join(' ');
+  }
+
+  /** Shared workspace and branding preferences. */
+  protected readonly preferences = inject(HarnessPreferencesService);
+
+  /**
+   * @description Whether the collapsed sidebar is fully hidden.
+   * @summary True in `hidden` collapsed-sidebar mode while the sidebar is
+   * collapsed and not pinned; the sidebar is not rendered and the content
+   * takes the full width.
+   * @type {Signal<boolean>}
+   */
+  protected readonly sidebarHidden = computed(
+    () =>
+      this.preferences.workspace().sidebarCollapse === 'hidden' &&
+      this.menuService.collapsed() &&
+      !this.menuService.fixed(),
+  );
+
+  /** Whether the sidebar header actions render as a vertical list below the logo line. */
+  protected readonly actionsListMode = computed(
+    () =>
+      this.preferences.workspace().sidebarActions === 'list' &&
+      !this.menuHeaderRail(),
+  );
+
+  /** Custom logo asset URL at the current version, or `null` for the default assets. */
+  protected readonly logoAssetUrl = computed(() => this.preferences.logoUrl());
+  /** Logo icon source for the route menu and workspace header. */
+  protected readonly logoIconSrc = computed(
+    () => this.logoAssetUrl() ?? this.shellModel().logo.iconSrc,
+  );
+  /** Light-theme logo source for the route menu. */
+  protected readonly logoLightSrc = computed(
+    () => this.logoAssetUrl() ?? this.shellModel().logo.logoSrc,
+  );
+  /** Dark-theme logo source for the route menu. */
+  protected readonly logoDarkSrc = computed(
+    () => this.logoAssetUrl() ?? this.shellModel().logo.logoSrcDark,
+  );
+
+  /**
+   * @description Brand text for a logo title or alternative text
+   * @summary Uses the configured harness name when non-empty, otherwise the
+   * supplied fallback.
+   * @param {string} fallback - value used when no harness name is set.
+   * @return {string} the branding text.
+   */
+  protected logoText(fallback: string): string {
+    const name = this.preferences.branding().harnessName.trim();
+    return name.length ? name : fallback;
+  }
+
+  /**
+   * @description Expand the sidebar from the hidden collapsed mode
+   * @return {void}
+   */
+  protected handleExpandSidebar(): void {
+    this.menuService.collapsed.set(false);
+    this.menuService.fixed.set(false);
   }
 
   /**
