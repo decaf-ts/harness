@@ -103,6 +103,13 @@ interface LooseNode extends Record<string, unknown> {
   horizontal?: boolean;
 }
 
+/** Keys declared by any member of the {@link GenuiNode} union. */
+type KeysOfUnion<T> = T extends unknown ? keyof T : never;
+// The server guard validates every node; the template switch reads fields loosely across all
+// node kinds, so the view declares every union key without an index signature (which would trip
+// noPropertyAccessFromIndexSignature in the app's strict template check). eslint-disable-next-line
+type GenuiNodeView = { [K in KeysOfUnion<GenuiNode>]?: any };
+
 /**
  * @description Renders one GenUI node and its children
  * @summary The component's template switches on `node.type` across the whole
@@ -671,10 +678,10 @@ export class GenuiNodeComponent implements IDecafComponent {
   // Loose view of the validated node for the template switch.
   /**
    * @description Loose view of the current node for the template switch
-   * @returns {Record<string, unknown>} The node as a plain record.
+   * @returns {GenuiNodeView} The node as a loose optional-property view.
    */
-  n(): Record<string, unknown> {
-    return this.node() as unknown as Record<string, unknown>;
+  n(): GenuiNodeView {
+    return this.node() as unknown as GenuiNodeView;
   }
 
   /**
@@ -713,10 +720,10 @@ export class GenuiNodeComponent implements IDecafComponent {
 
   /**
    * @description Narrow a list entry to a renderable node
-   * @param {string|Object} item The entry.
+   * @param {unknown} item The entry.
    * @returns {boolean} `true` when the entry is a node.
    */
-  isNodeItem(item: string | { title: string; desc?: string } | GenuiNode): item is GenuiNode {
+  isNodeItem(item: unknown): item is GenuiNode {
     return typeof item === 'object' && item !== null && 'type' in item;
   }
 

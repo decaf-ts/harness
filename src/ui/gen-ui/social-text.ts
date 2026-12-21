@@ -91,7 +91,9 @@ export interface XUrlMatch {
  * @memberOf module:gen-ui/social-text
  */
 export function findXUrls(text: string): XUrlMatch[] {
-  return extractUrlsWithIndices(normalizeXText(text)).map(({ url, indices: [start, end] }) => ({ start, end, url }));
+  return extractUrlsWithIndices(normalizeXText(text)).map(
+    ({ url, indices: [start, end] }: { url: string; indices: [number, number] }) => ({ start, end, url })
+  );
 }
 
 /**

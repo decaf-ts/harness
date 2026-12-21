@@ -75,7 +75,7 @@ export function referenceBasename(path: string): string {
  * @memberOf module:for-angular.agent
  * @example
  * ```typescript
- * import { parseReferenceTokens } from "@decaf-ts/for-angular/agent";
+ * import { parseReferenceTokens } from "@harness/agent";
  *
  * parseReferenceTokens("see @src/index.ts and /summarize");
  * // text "see ", file chip "src/index.ts", text " and ", skill chip "/summarize"
