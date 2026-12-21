@@ -41,6 +41,30 @@ Copy `src/ui/harness/chat/harness-rewind-confirm`:
 - `README.md`.
 - One `export { ... } from` line in the folder's `public-api.ts`.
 
+## Naming
+
+Owner rule, 2026-12-21. Applies to every class created from now on under
+`src/ui` and `plugins/*/src/ui`:
+
+- Prefix: `DcfHarness` (`DcfHarnessBoardPageComponent`,
+  `DcfHarnessTerminalComponent`), never a bare `Harness*`, `Genui*`, `AtFile*`
+  or an unprefixed name.
+- Suffix by Angular type: `Component`, `Directive`, `Service`, `Pipe`, `Guard`.
+  A screen built as a component in `src/ui` is still a `Component`
+  (`DcfHarnessBoardPageComponent`, not `HarnessBoardPage`); the `Page` suffix
+  belongs to routed pages in `src/frontend` (`decaf-angular-pages`).
+- File and selector keep the kebab name without the prefix:
+  `harness-board-page.component.ts`, `ngx-decaf-harness-board-page`.
+- Interfaces, types and theme constants take no `Dcf`: `I<Name>Theme`,
+  `<name>Theme` (`decaf-angular-component`).
+
+Do not rename existing classes to this rule (no retroactive rename yet): they
+are public API, and the rename is planned as its own task. Existing names on
+2026-12-21: 41 `Harness*`, 16 `Genui*`, 4 `AtFile*`, plus `TerminalComponent`,
+`SlotOutletComponent`, `OpenWithButtonComponent`, `BrowserPanelComponent`,
+`GraphCanvas`, `RunGraphMini`; 15 of them also lack the type suffix. The
+`DcfChat*`/`DcfAgent*` classes already comply and stay as they are.
+
 ## Styling
 
 - Tailwind utilities only, in `theme.ts` or the template. No BEM or semantic class
