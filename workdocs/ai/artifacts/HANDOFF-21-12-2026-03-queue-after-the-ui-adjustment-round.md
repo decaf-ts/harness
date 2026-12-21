@@ -40,6 +40,8 @@ Work the queue below. The owner picks who runs it; ask before dispatching.
 5. Settings and providers: BUG-21-12-2026-16, -20 and -22.
 6. BUG-21-12-2026-19: frontend specs already failing.
 7. Library gaps: TICKET-21-12-2026-15, -16 and -18.
+8. BUG-21-12-2026-23: server type errors after the `refactoring` merge (unpublished `for-nest`
+   APIs) and the Ionic 9 peer conflict that breaks `npm ci`.
 
 ## Open decisions (owner)
 
