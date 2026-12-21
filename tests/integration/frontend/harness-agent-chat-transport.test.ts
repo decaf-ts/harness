@@ -363,20 +363,32 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
   );
 
   void itReportsOnFailure(
-    "STEP 3 - cancel aborts the live stream and settles a workflow.cancelled terminal",
+    "STEP 3 - Stop calls the server cancel endpoint before settling the local terminal",
     async () => {
       const report = new ReportExpect();
+      const cancelPath = `/sessions/${SESSION_ID}/turns/current/cancel`;
       server.behavior = {
         sessionExists: false,
         frames: [{ channel: "turn/start", data: { turnId: "turn-cancel", sessionId: SESSION_ID } }],
         closeStreamAfterFrames: false,
+        cancelDelayMs: 60,
       };
       const { injector, transport } = createInjector(server.baseUrl);
       const seen = collector();
+      let requestsAtTerminal: string[] = [];
+      const handlers: AgentChatTransportHandlers = {
+        ...seen.handlers,
+        onTerminal: (envelope) => {
+          requestsAtTerminal = server.requests.map((entry) => `${entry.method} ${entry.path}`);
+          seen.handlers.onTerminal(envelope);
+        },
+      };
       try {
-        const descriptor = await transport.send(request(), seen.handlers);
+        const descriptor = await transport.send(request(), handlers);
         await seen.firstEvent;
+        const cancelStarted = Date.now();
         await transport.cancel(descriptor.runId);
+        const cancelElapsed = Date.now() - cancelStarted;
         const terminal = await seen.terminal;
 
         const types = seen.events.map((envelope) => envelope.type);
@@ -385,10 +397,49 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
         report.assertToBe(true, types.includes(GraphExecutionEventType.WORKFLOW_STARTED), "the live start frame was folded before cancellation");
         report.assertToBe(1, seen.terminals.length, "cancel delivers exactly one terminal");
         report.assertToBe(0, seen.errors.length, "client cancellation is not surfaced as a stream error");
+        report.assertToBe(
+          true,
+          server.requests.some((entry) => entry.method === "POST" && entry.path === cancelPath),
+          "Stop posts the server cancel route"
+        );
+        report.assertToBe(
+          true,
+          requestsAtTerminal.includes(`POST ${cancelPath}`),
+          "the server cancel request is recorded before the local terminal settles"
+        );
+        report.assertToBeGreaterThan(
+          50,
+          cancelElapsed,
+          "Stop awaits the server cancel response before aborting the stream"
+        );
         await delay(20);
         report.assertToBe(0, seen.errors.length, "the aborted stream does not emit a late stream error");
 
-        await submit(report, { types, terminal: terminal.type });
+        // Failure path: a rejected server cancel still stops the local run.
+        server.behavior = {
+          sessionExists: false,
+          frames: [{ channel: "turn/start", data: { turnId: "turn-cancel-fail", sessionId: SESSION_ID } }],
+          closeStreamAfterFrames: false,
+          cancelStatus: 500,
+        };
+        const failedSeen = collector();
+        const failedDescriptor = await transport.send(request(), failedSeen.handlers);
+        await failedSeen.firstEvent;
+        await transport.cancel(failedDescriptor.runId);
+        const failedTerminal = await failedSeen.terminal;
+        report.assertToBe(
+          GraphExecutionEventType.WORKFLOW_CANCELLED,
+          failedTerminal.type,
+          "failed cancel POST still settles workflow.cancelled"
+        );
+        report.assertToBe(0, failedSeen.errors.length, "failed cancel POST is not surfaced as a stream error");
+
+        await submit(report, {
+          types,
+          terminal: terminal.type,
+          requestsAtTerminal,
+          failedTerminal: failedTerminal.type,
+        });
       } finally {
         injector.destroy();
       }

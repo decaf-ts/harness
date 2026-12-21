@@ -23,6 +23,10 @@ export interface LoopbackBehavior {
   sessionExists?: boolean;
   /** HTTP status for `POST /sessions/:id/messages` (default 201). */
   messageStatus?: number;
+  /** HTTP status for `POST /sessions/:id/turns/current/cancel` (default 201). */
+  cancelStatus?: number;
+  /** Response delay for the cancel route, in milliseconds. */
+  cancelDelayMs?: number;
   /** HTTP status for `GET /sessions/:id/events` (default 200). */
   historyStatus?: number;
   /** Durable events returned by `GET /sessions/:id/events`. */
@@ -140,10 +144,25 @@ export class HarnessLoopbackServer {
       return;
     }
 
-    const sessionMatch = /^\/sessions\/([^/]+)(\/[^/]+)?$/.exec(url.pathname);
+    const sessionMatch = /^\/sessions\/([^/]+)(\/.*)?$/.exec(url.pathname);
     if (sessionMatch) {
       const sessionId = decodeURIComponent(sessionMatch[1]);
       const suffix = sessionMatch[2];
+
+      if (request.method === "POST" && suffix === "/turns/current/cancel") {
+        if (this.behavior.cancelDelayMs && this.behavior.cancelDelayMs > 0) {
+          await delay(this.behavior.cancelDelayMs);
+        }
+        const status = this.behavior.cancelStatus ?? 201;
+        respondJson(
+          response,
+          status,
+          status < 300
+            ? { sessionId, cancelled: true }
+            : { message: "cancel failed" }
+        );
+        return;
+      }
 
       if (request.method === "GET" && suffix === "/events") {
         const status = this.behavior.historyStatus ?? 200;
