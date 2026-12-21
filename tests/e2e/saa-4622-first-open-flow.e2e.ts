@@ -596,7 +596,7 @@ test.describe("SAA-4622 clean first-open flow", () => {
 
     await expect(idInput).toHaveValue("pdm.ai");
     await expect(labelInput).toHaveValue("pdm.ai");
-    await expect(baseUrlInput).toHaveValue("https://router.ai.pdmfc.com/v1");
+    await expect(baseUrlInput).toHaveValue("https://router.example.com/v1");
     await expect(apiKeyInput).toHaveAttribute("type", "password");
 
     await idInput.fill("pdm.ai");

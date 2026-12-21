@@ -130,7 +130,7 @@ shows the **Configure your first provider** gate (step 1 of 4) with an inline
 `pdm.ai` setup form:
 
 1. **Configure `pdm.ai`.** The form is prefilled with id/label `pdm.ai` and
-   base URL `https://router.ai.pdmfc.com/v1`; paste the provider's API key
+   base URL `https://router.example.com/v1`; paste the provider's API key
    (accepted once, encrypted server-side and never shown again). Invalid fields
    show inline errors (`aria-invalid`, `role="alert"`). Saving creates the
    provider, sets its default model, and lands on the new-session chat with the

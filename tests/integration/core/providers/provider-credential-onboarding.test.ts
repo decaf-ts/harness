@@ -18,7 +18,7 @@ const ROTATED_API_KEY = "sk-test-pdm-rotated-1111";
 const SAVED_API_KEY = "sk-test-pdm-saved-2222";
 const SECRET_NAME = providerSecretName("pdm.ai");
 const CREDENTIAL_REF = `\${credential:${SECRET_NAME}}`;
-const BASE_URL = "https://router.ai.pdmfc.com/v1";
+const BASE_URL = "https://router.example.com/v1";
 
 interface ProviderHarness {
   unit: ScopingUnit;

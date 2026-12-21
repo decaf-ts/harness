@@ -86,3 +86,96 @@ commits or evidence.
 ## Tokens
 
 - planner: not available
+- implementer: not available
+
+## Implementation
+
+Replaced the 13 occurrences of the internal router host with the neutral
+placeholder `router.example.com` (preserving `/v1`) across the 7 tracked text files
+listed under `## Files to change`, using a runtime-derived literal substitution so
+the old hostname is not written into any new file. Removed the stray tracked
+screenshot `settings-imenu-1440.png` with `git rm`. No runtime code, configuration
+default, provider id (`pdm.ai`) or history was touched. No documentation comments
+needed updating (only URL literals inside prose, code snippets and test fixtures
+changed; no public symbol's doc comment changed).
+
+### Deviations and flagged decisions
+
+- None from the planner's decision. No files outside `## Files to change` were
+  changed. No decision flagged for review.
+
+### Proof (REPRO.md, before and after)
+
+Before (`evidence/before-host-grep.log`, redacted):
+
+```text
+README.md:644:`https://<redacted: internal host>/v1`). The form accepts a raw `apiKey` once; the
+README.md:1749:`https://<redacted: internal host>/v1`. Use a model id exposed by that router for
+README.md:1764:    "baseUrl": "https://<redacted: internal host>/v1",
+plugins/providers/tests/unit/providers-service.test.ts:162:        baseUrl: "https://<redacted: internal host>/v1",
+plugins/providers/tests/unit/providers-service.test.ts:168:    expect(created.baseUrl).toBe("https://<redacted: internal host>/v1");
+src/ui/harness/providers/harness-provider-manager/harness-provider-manager.component.spec.ts:419:      component.formBaseUrl.set('https://<redacted: internal host>/v1');
+src/ui/harness/providers/harness-provider-manager/harness-provider-manager.component.spec.ts:475:        baseUrl: 'https://<redacted: internal host>/v1',
+tests/e2e/saa-4622-first-open-flow.e2e.ts:599:    await expect(baseUrlInput).toHaveValue("https://<redacted: internal host>/v1");
+tests/integration/core/providers/provider-credential-onboarding.test.ts:21:const BASE_URL = "https://<redacted: internal host>/v1";
+workdocs/5-HowToUse.md:538:`https://<redacted: internal host>/v1`). The form accepts a raw `apiKey` once; the
+workdocs/5-HowToUse.md:1642:`https://<redacted: internal host>/v1`. Use a model id exposed by that router for
+workdocs/5-HowToUse.md:1657:    "baseUrl": "https://<redacted: internal host>/v1",
+workdocs/user-guide/user-guide.md:133:   base URL `https://<redacted: internal host>/v1`; paste the provider's API key
+```
+
+Before stray check (`evidence/before-stray-file.log`):
+
+```text
+-rw-rw-r-- 1 demerson demerson 94800 dez 21 10:02 settings-imenu-1440.png
+settings-imenu-1440.png
+```
+
+After (`evidence/after-host-grep.log`, redacted):
+
+```text
+matches=0
+binary-inclusive files:
+```
+
+After (`evidence/after-stray-file.log`):
+
+```text
+stray screenshot:absent
+graphify-out:absent
+.codegraph:absent
+```
+
+### Gates (after fix)
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Unit test (touched file) | `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest plugins/providers/tests/unit/providers-service.test.ts --runInBand` | pass: 1 suite, 41 passed (EXIT 0) |
+| Integration test (touched file) | `NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=12288" npx jest tests/integration/core/providers/provider-credential-onboarding.test.ts --runInBand` | pass: 1 suite, 4 passed (EXIT 0) |
+| Root typecheck | `npx tsc -p tsconfig.json --noEmit` | exit 0, no errors |
+| Root lint | `npm run lint` | exit 0, 0 errors, same pre-existing warning `src/ui/gen-ui/schedule-data.ts:1:1` |
+| Frontend typecheck | `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` | not run: pre-existing baseline failure recorded above |
+| UI component spec | `npx vitest --config src/frontend/src/vitest.config.ts ...component.spec.ts` | not run: pre-existing baseline failure recorded above |
+| E2E spec | `tests/e2e/playwright.saa-4622-first-open.config.ts` | not run: requires built client and webServer stack (baseline limitation); only an expected literal changed |
+
+Full suite not run (not required for this scoped literal/deletion change).
+
+### Changed files
+
+- `README.md` — 3 host literals replaced with `router.example.com`
+- `workdocs/5-HowToUse.md` — 3 host literals replaced
+- `workdocs/user-guide/user-guide.md` — 1 host literal replaced
+- `plugins/providers/tests/unit/providers-service.test.ts` — 2 host literals replaced
+- `src/ui/harness/providers/harness-provider-manager/harness-provider-manager.component.spec.ts` — 2 host literals replaced
+- `tests/e2e/saa-4622-first-open-flow.e2e.ts` — 1 host literal replaced
+- `tests/integration/core/providers/provider-credential-onboarding.test.ts` — 1 host literal replaced
+- `settings-imenu-1440.png` — deleted from working tree and git index
+- `workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/REPORT.md` — implementation report
+- `workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/evidence/after-host-grep.log` — new post-fix proof
+- `workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/evidence/after-stray-file.log` — new post-fix proof
+
+### Commits
+
+- `PENDING_SHA` — DECAF-895 fix(docs): replace internal router host and remove stray screenshot
+
+STATUS: DONE

@@ -535,7 +535,7 @@ one provider is configured it redirects to `/chat`. Otherwise it renders
 "Configure your first provider" with the 4-step checklist (provider → project →
 workspace folder → workspace session with `@` file reference) and opens the
 provider form prefilled for `pdm.ai` (`id`/`label` `pdm.ai`, `baseUrl`
-`https://router.ai.pdmfc.com/v1`). The form accepts a raw `apiKey` once; the
+`https://router.example.com/v1`). The form accepts a raw `apiKey` once; the
 harness encrypts it server-side through its secret store and the response and
 `GET /providers` expose only `credentialRef` plus `hasCredential`. After saving
 the provider, the screen sets it as the default (`PUT /providers/default`) and
@@ -1639,7 +1639,7 @@ before the secret store or credential bindings are touched, so a rejected
 update leaves the stored row, secret, and binding unchanged.
 
 Worked example — onboard `pdm.ai` against its OpenAI-compatible router at
-`https://router.ai.pdmfc.com/v1`. Use a model id exposed by that router for
+`https://router.example.com/v1`. Use a model id exposed by that router for
 `MODEL_ID_FROM_PDM_AI` and your own key for `REPLACE_WITH_PDM_AI_API_KEY`;
 never commit or paste a real key into docs or logs:
 
@@ -1654,7 +1654,7 @@ curl -sS -X POST http://127.0.0.1:PORT/providers \
   -d '{
     "id": "pdm.ai",
     "label": "pdm.ai",
-    "baseUrl": "https://router.ai.pdmfc.com/v1",
+    "baseUrl": "https://router.example.com/v1",
     "models": ["MODEL_ID_FROM_PDM_AI"],
     "defaultModel": "MODEL_ID_FROM_PDM_AI",
     "apiKey": "REPLACE_WITH_PDM_AI_API_KEY"

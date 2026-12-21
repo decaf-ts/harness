@@ -416,7 +416,7 @@ describe('HarnessProviderManagerComponent', () => {
       const component = fixture.componentInstance;
       component.formId.set('pdm.ai');
       component.formLabel.set('pdm.ai');
-      component.formBaseUrl.set('https://router.ai.pdmfc.com/v1');
+      component.formBaseUrl.set('https://router.example.com/v1');
       component.formModels.set('pdm-model');
       component.formDefaultModel.set('pdm-model');
       component.formApiKey.set('pdm-raw-key-value');
@@ -472,7 +472,7 @@ describe('HarnessProviderManagerComponent', () => {
       expect(emitted[0]).toMatchObject({
         id: 'pdm.ai',
         label: 'pdm.ai',
-        baseUrl: 'https://router.ai.pdmfc.com/v1',
+        baseUrl: 'https://router.example.com/v1',
         models: ['pdm-model'],
         defaultModel: 'pdm-model',
         apiKey: 'pdm-raw-key-value',

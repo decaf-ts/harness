@@ -159,13 +159,13 @@ describe("ProvidersService descriptor validation and CRUD", () => {
       request({
         id: "pdm.ai",
         label: "pdm.ai",
-        baseUrl: "https://router.ai.pdmfc.com/v1",
+        baseUrl: "https://router.example.com/v1",
         models: ["pdm-flash"],
         defaultModel: "pdm-flash",
       })
     );
     expect(created.id).toBe("pdm.ai");
-    expect(created.baseUrl).toBe("https://router.ai.pdmfc.com/v1");
+    expect(created.baseUrl).toBe("https://router.example.com/v1");
     expect(llm.hasProvider("pdm.ai")).toBe(true);
     expect((await service.get("pdm.ai")).id).toBe("pdm.ai");
   });
