@@ -12,6 +12,7 @@ const config = {
     // Frontend `@harness/*` aliases mirroring `src/frontend/tsconfig.json`.
     "^@harness/ui$": "<rootDir>/src/ui/harness/public-api.ts",
     "^@harness/files$": "<rootDir>/src/ui/files/public-api.ts",
+    "^@harness/terminal$": "<rootDir>/src/ui/terminal/public-api.ts",
     "^@harness/slots$": "<rootDir>/src/ui/slots/public-api.ts",
     "^@harness/gen-ui$": "<rootDir>/src/ui/gen-ui/public-api.ts",
     "^@harness/agent$": "<rootDir>/src/ui/agent/public-api.ts",
@@ -37,7 +38,14 @@ const config = {
   // on worker_threads or real child processes never runs after them.
   testSequencer: "<rootDir>/tests/jest.sequencer.cjs",
   testRegex: "/(tests/.*\\.(test|spec)|src/frontend/src/.*\\.spec)\\.(ts|tsx)$",
-  testPathIgnorePatterns: ["/node_modules/", "/upstream/"],
+  // Angular unit specs import vitest (`ng test`), which cannot load under the
+  // CommonJS jest runtime: they belong to the Angular runner, not to this one.
+  testPathIgnorePatterns: [
+    "/node_modules/",
+    "/upstream/",
+    "/src/frontend/src/.*\\.spec\\.ts$",
+    "/src/ui/.*\\.spec\\.ts$",
+  ],
   moduleFileExtensions: ["ts", "tsx", "js", "jsx", "json", "node"],
   collectCoverage: false,
   coverageDirectory: "./workdocs/reports/coverage",

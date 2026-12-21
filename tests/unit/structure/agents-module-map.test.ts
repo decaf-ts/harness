@@ -8,7 +8,7 @@ const LLM_SERVICES = [
   "OpenAiLlmService",
   "MockLlmService",
 ];
-const UI_AREAS = ["harness/", "gen-ui/", "slots/", "agent/", "files/"];
+const UI_AREAS = ["harness/", "gen-ui/", "slots/", "agent/", "files/", "terminal/"];
 
 /**
  * Read a repository-relative file as UTF-8.
@@ -47,7 +47,7 @@ describe("AGENTS module map and provider docs", () => {
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
       .sort();
-    expect(pluginDirs).toHaveLength(27);
+    expect(pluginDirs).toHaveLength(28);
     for (const name of pluginDirs) {
       expect(map).toMatch(new RegExp(`^\\s{2}${name}/\\s`, "m"));
     }

@@ -13,8 +13,8 @@ import {
   safeScheduleColor,
   scheduleMinutes,
   validateSchedule,
-} from "@decaf-ts/for-angular/gen-ui";
-import type { GenuiGantt, GenuiSchedule } from "@decaf-ts/for-angular/gen-ui";
+} from "@harness/gen-ui";
+import type { GenuiGantt, GenuiSchedule } from "@harness/gen-ui";
 
 describe("detectTimeScale", () => {
   it("detects clock, date and datetime scales", () => {

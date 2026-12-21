@@ -90,7 +90,8 @@ describe("harness menu overrides", () => {
       if (open < 0) continue;
       const selectorList = block.slice(0, open).trim();
       if (!selectorList) continue;
-      for (const selector of selectorList.split(",")) {
+      // split on top-level commas only: `:has(a, b)` keeps its inner comma
+      for (const selector of selectorList.split(/,(?![^(]*\))/)) {
         selectors.push(selector.trim());
       }
     }

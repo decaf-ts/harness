@@ -30,6 +30,16 @@ const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
 const PREFIX_RE = /(?<![\w-])(?:ct|pe|dsw|dsl|dcfh)-[\w-]+/;
 const NATIVE_RE = /<(button|input|textarea|select|label|option|table|img|fieldset|legend)\b/;
 
+/**
+ * Documented native leftovers: the file preview renders tabular (CSV) data
+ * as a native `<table>`; the library has no read-only table component.
+ */
+const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
+  "src/ui/harness/workspaces/harness-file-preview/harness-file-preview.component.html": [
+    /<table\b/,
+  ],
+};
+
 function read(rel: string): string {
   return readFileSync(path.join(ROOT, rel), "utf8");
 }
@@ -118,7 +128,12 @@ describe("batch B1 standards and native elements", () => {
       if (file.endsWith(".html")) {
         expect(source).not.toMatch(/(^|[^A-Za-z0-9_-])style\s*=/);
         expect(source).not.toContain("[style.");
-        expect(NATIVE_RE.test(source)).toBe(false);
+        const allowed = ALLOWED_NATIVE_LINES[file] ?? [];
+        const native = source
+          .split("\n")
+          .filter((line) => NATIVE_RE.test(line))
+          .filter((line) => !allowed.some((pattern) => pattern.test(line)));
+        expect({ file, native }).toEqual({ file, native: [] });
       }
     }
   });
@@ -145,9 +160,9 @@ describe("batch B1 standards and native elements", () => {
     }
     const page = read("src/ui/harness/workspaces/harness-workspace-session.page.ts");
     expect(page).toContain("@Dynamic()");
-    expect(page).toContain("selector: 'ngx-decaf-harness-workspace-session'");
-    expect(page).toContain("templateUrl: './harness-workspace-session.page.html'");
-    expect(page).toContain("styleUrl: './harness-workspace-session.page.scss'");
+    expect(page).toMatch(/selector: ['"]ngx-decaf-harness-workspace-session['"]/);
+    expect(page).toMatch(/templateUrl: ['"]\.\/harness-workspace-session\.page\.html['"]/);
+    expect(page).toMatch(/styleUrl: ['"]\.\/harness-workspace-session\.page\.scss['"]/);
     expect(page).not.toMatch(/host:\s*\{/);
   });
 });

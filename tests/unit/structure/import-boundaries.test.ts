@@ -2,7 +2,13 @@ import { resolve } from "node:path";
 import { ESLint } from "eslint";
 
 const ROOT = resolve(__dirname, "../../..");
-const eslint = new ESLint({ cwd: ROOT });
+// ESLint 10 resolves the config from each file's directory, so the frontend
+// probes would otherwise load src/frontend/eslint.config.mjs; pin the root
+// config, which owns the folder boundary blocks under test.
+const eslint = new ESLint({
+  cwd: ROOT,
+  overrideConfigFile: resolve(ROOT, "eslint.config.js"),
+});
 
 /**
  * Lint one synthetic import and report whether the folder boundary rule fired.

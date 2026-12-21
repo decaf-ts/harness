@@ -109,7 +109,7 @@ describe("batch B18 standards", () => {
       expect(source).not.toMatch(/\btemplate\s*:/);
       expect(source).not.toMatch(/\bstyles\s*:/);
       expect(source).toMatch(/readonly theme:/);
-      expect(source).not.toContain("readonly theme");
+      expect(source).not.toContain("protected readonly theme");
       const templateUrl = /templateUrl:\s*['"]([^'"]+)['"]/.exec(source)?.[1];
       const styleUrl = /styleUrl:\s*['"]([^'"]+)['"]/.exec(source)?.[1];
       expect(templateUrl).toBeTruthy();

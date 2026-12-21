@@ -171,8 +171,11 @@ describe("src-boundaries structure", () => {
     }
   });
 
-  it("C19 the frontend has no package.json of its own", () => {
-    expect(existsSync(join(ROOT, "src/frontend/package.json"))).toBe(false);
+  it("C19 the frontend package.json is only the sideEffects marker", () => {
+    expect(readJson("src/frontend/package.json")).toEqual({
+      private: true,
+      sideEffects: true,
+    });
   });
 
   it("C20 the CLI entry lives in src/cli/bin.ts", () => {
@@ -183,18 +186,24 @@ describe("src-boundaries structure", () => {
 
   it("C22 Angular unit specs are .spec.ts beside their source", () => {
     expect(existsSync(join(ROOT, "tests/unit/client"))).toBe(false);
-    const specs = walk("src/frontend/src").filter((path) =>
-      path.endsWith(".spec.ts")
+    // The harness UI components moved to src/ui; their specs live beside them.
+    const specs = [...walk("src/frontend/src"), ...walk("src/ui")].filter(
+      (path) => path.endsWith(".spec.ts")
     );
     expect(specs.length).toBeGreaterThan(50);
+    // Explicit exception: a spec that deliberately covers a cross-component
+    // concern (the chat icon sprite and the gen-ui palette stylesheet are shared,
+    // so they have no single sibling source).
+    const CROSS_COMPONENT_SPECS = new Set([
+      "src/ui/agent/components/chat-icons-sprite.spec.ts",
+      "src/ui/gen-ui/components/genui-palette.spec.ts",
+    ]);
     for (const spec of specs) {
-      const dir = relative(
-        join(ROOT, "src/frontend/src"),
-        resolve(join(ROOT, spec), "..")
-      )
+      if (CROSS_COMPONENT_SPECS.has(spec)) continue;
+      const dir = relative(ROOT, resolve(join(ROOT, spec), ".."))
         .split("\\")
         .join("/");
-      const sources = readdirSync(join(ROOT, "src/frontend/src", dir)).filter(
+      const sources = readdirSync(join(ROOT, dir)).filter(
         (entry) => entry.endsWith(".ts") && !entry.endsWith(".spec.ts")
       );
       expect({ spec, besideSource: sources.length > 0 }).toEqual({
@@ -219,6 +228,7 @@ describe("src-boundaries structure", () => {
     const testFiles = walk("src").filter(
       (path) =>
         !path.startsWith("src/frontend/") &&
+        !path.startsWith("src/ui/") &&
         (path.endsWith(".test.ts") || path.endsWith(".spec.ts"))
     );
     expect(testFiles).toEqual([]);

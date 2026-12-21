@@ -786,7 +786,7 @@ describe("[C12] app theme stylesheets untouched against base", () => {
       "src/frontend/src/tailwind.css",
     ]);
     const pluginUiSource =
-      /^@source "\.\.\/\.\.\/\.\.\/plugins\/[a-z0-9][a-z0-9._-]*\/src\/ui\/\*\*\/\*\.\{html,ts\}";$/;
+      /^@source "(?:\.\.\/\.\.\/\.\.\/plugins\/[a-z0-9][a-z0-9._-]*\/src\/ui|\.\.\/\.\.\/ui\/[a-z0-9][a-z0-9._-]*)\/\*\*\/\*\.\{html,ts\}";$/;
     const removed: string[] = [];
     const added: string[] = [];
     for (const line of diff.split("\n")) {
@@ -839,11 +839,11 @@ describe("[C14] owner precondition and token rename state", () => {
     expect(status).toBe("");
   });
 
-  it("renames tokens.css to 550 distinct --dcf-harness-* names with no legacy declarations", () => {
+  it("renames tokens.css to 551 distinct --dcf-harness-* names with no legacy declarations", () => {
     expect(tokensCss.includes("--dcfh-")).toBe(false);
-    expect(lightTokens.size).toBe(550);
+    expect(lightTokens.size).toBe(551);
     const allNames = new Set([...lightTokens.keys(), ...darkTokens.keys()]);
-    expect(allNames.size).toBe(550);
+    expect(allNames.size).toBe(551);
     for (const name of allNames) {
       expect(name.startsWith("--dcf-harness-")).toBe(true);
     }
@@ -913,10 +913,10 @@ describe("[C26] declared and referenced harness names join", () => {
   });
 });
 
-describe("[C27] tokens.css declares the 550 harness names from Tables A and B", () => {
+describe("[C27] tokens.css declares the 551 harness names from Tables A and B", () => {
   it("matches the Table A + Table B union, light values on :root, no bare --dcf-* or --dcfh-*", () => {
-    expect(tableB).toHaveLength(433);
-    expect(expectedTokens.size).toBe(550);
+    expect(tableB).toHaveLength(434);
+    expect(expectedTokens.size).toBe(551);
     expect(new Set(lightTokens.keys())).toEqual(new Set(expectedTokens.keys()));
     for (const [name, expected] of expectedTokens) {
       expect(canon(lightTokens.get(name) ?? "")).toBe(canon(expected.light));

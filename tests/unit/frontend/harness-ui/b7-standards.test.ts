@@ -24,11 +24,17 @@ const B7_STALE_SELECTOR_RE =
   /(?:dcf-)?(?:chat-composer(?:__|--)|chat-(?:knowledge-base|message-actions|model-selector|skill-row|slash-commands|visibility-selector)(?:__|--))/;
 
 /**
- * Documented native leftovers: none. Every B7 button, input, checkbox and
- * label is a `@decaf-ts/for-angular` component; `chat-composer` keeps only the
- * native `<form>` wrapper, which has no library equivalent.
+ * Documented native leftovers: every B7 input, checkbox and label is a
+ * `@decaf-ts/for-angular` component; `chat-composer` keeps only the native
+ * `<form>` wrapper, which has no library equivalent. `chat-model-selector`
+ * keeps native `<button>`s for its popover trigger and list rows, which need
+ * listbox/option semantics the library button does not offer.
  */
-const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {};
+const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
+  "src/ui/agent/components/chat-model-selector/chat-model-selector.component.html": [
+    /<button\b/,
+  ],
+};
 
 function read(rel: string): string {
   return readFileSync(path.join(ROOT, rel), "utf8");
