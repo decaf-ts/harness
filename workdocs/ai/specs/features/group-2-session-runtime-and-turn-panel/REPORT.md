@@ -857,3 +857,81 @@ Tests:       50 passed, 50 total
 ```
 
 FIX1: DONE
+
+## Review — fix round 1
+
+**Reviewer:** 2026-12-21, diff `5d05518..HEAD` (`b5fe752`, `9290851`, `83838ee`);
+head `83838ee`. Re-review scoped to the fix diff plus the three refusing
+findings; code read-only. Fix commits touch only
+`src/core/llm/redaction.ts`, `src/core/agent/requestSnapshot.ts`, four test
+files, `PARITY.md` and `REPORT.md`; subjects `DECAF-895 ...`, ticket source in
+the body, no AI attribution line, no `.env*`/screenshot/data/`environment.ts`.
+
+### Refusing findings re-checked
+
+1. **HIGH — prefixed/underscore/camelCase secret names: FIXED.**
+   `isSecretName` (`src/core/llm/redaction.ts:1-74`) splits identifiers on
+   separators and camelCase and matches secret tokens (plus adjacent `api` +
+   `key`); `scrubSecretAssignments` scrubs text assignments; `requestSnapshot`
+   uses `isSecretName` for object fields. Probe at head (`lib/esm` rebuilt):
+   `node -e 'Promise.all([import("./lib/esm/core/agent/requestSnapshot.js"), import("./lib/esm/core/llm/redaction.js")]).then(...)'`
+   output `messageLeaksEnvStyleSecret: false`, `extraHasClientSecretRaw: false`,
+   `extraHasAccessTokenRaw: false`, `messageContent:
+   "HARNESS__LLM__API_KEY=[redacted]"`, `maxTokensKept: true`; `isSecretName`
+   is `true` for `apiKey`, `api_key`, `access_token`, `refresh_token`,
+   `client_secret`, `authToken`, `HARNESS__LLM__API_KEY`, `x-api-key` and
+   `false` for `maxTokens`, `max_tokens`, `tokens`, `totalTokens`. Existing
+   `redactSensitiveText` tests and the new guard pass.
+2. **MEDIUM — snapshot byte cap with overflowing non-message fields: FIXED.**
+   After messages are omitted/dropped the loop now removes optional fields
+   largest-first, then trims `toolNames` and drops `system`, setting
+   `truncated: true` (`src/core/agent/requestSnapshot.ts:289-329`). Probe at
+   head: ten 4000-char `extra` fields with `messages: []` ->
+   `{"max":32768,"bytes":61,"overCap":false,"truncated":true,"omittedMessages":0,"messagesLeft":0,"hasExtra":false}`;
+   with one user message ->
+   `{"max":32768,"bytes":81,"overCap":false,"truncated":true,"omittedMessages":1,"messagesLeft":0,"hasExtra":false}`.
+3. **MEDIUM — projections case test-first: accepted on the recorded
+   decision.** The case now builds its payload through
+   `buildRequestHeaderPayload` (`tests/unit/core/session/projections.test.ts:12,192-223`)
+   and the fix-round commit records the decision that the original case was a
+   regression pin of the pre-existing `SessionProjectionFold.apply`, never
+   changed by this delivery, with the fail-before-implementation proof for the
+   new producer carried by `request-snapshot`, `agent-loop`,
+   `redaction-security` and `session-request-header` tests. At fix test commit
+   `b5fe752` the updated projections case still passes (the builder landed in
+   `7e53c07`), which matches that recorded decision; the new guards in
+   `request-snapshot.test.ts` (2 failed) and `redaction-security.test.ts` (1
+   failed) do fail at `b5fe752` and pass at the fix head. This satisfies the
+   alternative fix offered in the original finding.
+
+### Gates rerun at fix head
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Build | `npm run build` | exit 0 (`Scripts built successfully.`); generated `environment.ts` rewritten, left uncommitted |
+| Scoped 8-suite | `checks.md` `Run unit` line with `--runInBand` | `Test Suites: 8 passed, 8 total`; `Tests: 48 passed, 48 total` |
+| 11-suite baseline | `evidence/BASELINE.md` command | `Test Suites: 11 passed, 11 total`; `Tests: 50 passed, 50 total` |
+| Typecheck library/server | `npx tsc -p tsconfig.json --noEmit` | exit 0 (`TypeScript: No errors found`) |
+| Scoped lint | `npx eslint src/core/llm/redaction.ts src/core/agent/requestSnapshot.ts tests/unit/core/agent/request-snapshot.test.ts tests/unit/core/llm/redaction-security.test.ts tests/unit/core/session/projections.test.ts tests/integration/server/session-turn-cancel.test.ts --no-warn-ignored` | exit 0 (`ESLint: No issues found`) |
+| Fix tests at test commit | `git archive b5fe752` copy + `npx jest tests/unit/core/agent/request-snapshot.test.ts tests/unit/core/llm/redaction-security.test.ts tests/unit/core/session/projections.test.ts --runInBand` | `Tests: 3 failed, 29 passed, 32 total` (new secret-name guard, new byte-bound guard, new prefixed-secret guard failed; projections passed as noted above) |
+
+### Notes (non-refusing)
+
+- Text assignment `Authorization: Basic <base64>` now redacts only the scheme
+  token (`Authorization: [redacted] <base64>`); only `Bearer` is preserved for
+  the pre-redacted path. This is outside the contract's pattern vocabulary and
+  the earlier behaviour did not redact authorization text at all; worth a
+  follow-up ticket if Basic auth can appear in messages/tool output.
+- The vacuous `assistantAfterCancel` block was removed from
+  `tests/integration/server/session-turn-cancel.test.ts`; the preceding
+  `types.includes("assistant/message")` assertion still covers "no
+  assistant/message after the cancel".
+- `PARITY.md` rows updated for the prefixed-name scrubbing and optional-field
+  trimming; JSDoc on `isSecretName`, `scrubSensitivePatterns`,
+  `buildRequestHeaderPayload` matches the new behaviour.
+
+### Tokens
+
+- reviewer: not available
+
+VERDICT1: APPROVED
