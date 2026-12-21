@@ -128,6 +128,95 @@ Time:        1103.548 s
 
 ## Tokens
 - planner: not available
-- implementer: not available
+- implementer: input 297376, output 36749, cache read 10672593, cache write 0, cost_usd ~10.3896 (session-usage.py)
+- reviewer: input 282841, output 42476, cache read 6494801, cache write 0, cost_usd ~6.5476 (session-usage.py)
+- reviewer: not available
+
+STATUS: DONE
+
+## Review
+
+Reviewer at head `5617341` (base `dcfa109ab7d41a4acef46ecdee16a2b263bd00c8`), worktree
+`.claude/worktrees/genui`, read-only on code. Live scenario and gates rerun at the
+head; evidence: `evidence/review-head-live-scenario.md`,
+`evidence/review-head-gates.md`. Skills loaded: `harness-plugin`, `code-reviewer`,
+`typescript` (none carries a "Reviewer focus" section in its file).
+
+### Verdict
+
+APPROVED
+
+### Refusing findings
+
+None. The live scenario passes (case 4 deviation documented below with its
+replacement proof 4b), all head gates pass, the regression tests exist, precede the
+code and pass at the head, and the code matches the named data shape and `## Decision`
+(P2).
+
+### What was verified at the head
+
+- **Decision and data shape**: `DEFAULT_ENABLED_PLUGINS = ["@decaf-ts/harness-genui"]`
+  and `resolveEnabledPlugins` live in `src/core/config.ts`; `plugins.enabled` default
+  stays `[]`; `mergePluginNames` uses the resolver for the enabled branch with the
+  defaults and without defaults for the disabled branch; the explicit `enabledPlugins`
+  branch is unchanged. All three readers call the resolver (`src/server/bootstrap.ts`,
+  `src/cli/runtime.ts`, `src/cli/commands/config.ts`); no other `env.plugins.enabled`
+  reader exists under `src/`. Explicit `enabledPlugins: []` still yields no plugins
+  (`genui-plugin-boot`/`genui-plugin-inactive` pass, unit STEP 11).
+- **Gates**: `npx tsc -p tsconfig.json --noEmit` exit 0; scoped eslint no issues; related
+  unit 5 suites / 30 tests pass; scoped integration + unit 5 suites / 8 tests pass
+  (including `genui-plugin-default`); `fs-roundtrip` 1/1 pass after `8129157`.
+- **Regression test**: `c91a5cb` (parent = base) touches only the two test files; the
+  resolver symbols are absent from `src/core/config.ts` at that commit, so the new
+  expectations fail there (implementer's verbatim failure summary in this report) and
+  pass at the head.
+- **Live scenario**: cases 1 (default -> genui `enabled: true`), 2
+  (`PLUGINS__ENABLED__0=@decaf-ts/harness-files` -> genui and files `enabled: true`),
+  3 (`PLUGINS__DISABLED__0=@decaf-ts/harness-genui` -> genui `enabled: false`, boot OK)
+  pass; case 4b (isolated cwd, genui not discoverable) boots OK with `plugins=[]`;
+  optional case 5 real-model turn (`custom`/`pdm`) completed `turn/end` with a `dsh-ui`
+  fenced block (254 chars). No secret value printed or written; all launched processes
+  stopped by PID.
+- **Docs and flags**: `.env.template` comments state the default/add/disable rule;
+  `PARITY.md` gen-ui activation posture and `AGENTS.md` Enable bullet updated; touched
+  symbol JSDoc (`HarnessServerEnvironmentShape`, `DEFAULT_ENABLED_PLUGINS`,
+  `resolveEnabledPlugins`) matches the behavior. `fs-roundtrip.test.ts` opt-out
+  (`enabledPlugins: []`) is flagged in the implementer report.
+- **Delivery hygiene**: no sensitive data in the diff; no `upstream/deepseek` reference
+  under `src/`; `git diff --check` clean; no screenshot committed. The working-tree
+  modification `src/frontend/src/environments/environment.ts` is the generated
+  `patch-env` output (pre-existing, not in any delivery commit).
+- **Full integration**: implementer's detached run at `b492b7c` recorded 28
+  failed / 203 passed suites; the one change-caused failure (`fs-roundtrip`) was fixed
+  in `8129157` and passes at the head. Two sampled failing suites at the head fail for
+  the unbuilt-plugin environment recorded in `BUG-21-12-2026-10`, not for the default
+  layer (see `evidence/review-head-gates.md`).
+
+### Notes (non-refusing)
+
+- **Case 4 predicate**: `PLUGINS__ROOTS__0=<empty dir>` from the worktree cwd keeps
+  genui enabled because bootstrap always adds `process.cwd()/node_modules`, the
+  harness home plugins dir and compiled `plugins/*` dirs (pre-existing discovery
+  behavior, not touched by this change). The predicate intent (not discoverable ->
+  absent, boot OK) is proven by case 4b (`plugins=[]`, 200).
+- **CLI `harness serve --enable-plugin`**: with `--enable-plugin
+  @decaf-ts/harness-files` the boot yields files enabled and genui disabled, because
+  the CLI maps that flag to the explicit `enabledPlugins` boot option, which `##
+  Decision` defines as replacing the whole allowlist (unlike `PLUGINS__ENABLED__N`,
+  which adds). Consistent with the Decision, but the flag help says "allowlist an
+  installed plugin"; if additive semantics is wanted there, it needs a new decision
+  or ticket.
+- **`after-live-scenario.md` env note**: it records only `DECAF_FOR_ANGULAR_DIR` in the
+  main `.env.local`; a key-name-only check (`cut -d= -f1`) shows the provider keys are
+  present too (as `export ...` lines, which that grep pattern skips). No value was
+  printed or written; cases 1-3 do not use the provider and the reviewer's case 5
+  used the real provider successfully.
+- **Test provider**: `genui-plugin-default.test.ts` sets `HARNESS__LLM__PROVIDER=mock`,
+  following the existing automated-test pattern (the real-model rule applies to the
+  live scenario, which passed in case 5).
+
+Documentation fixes: none.
+
+VERDICT: APPROVED
 
 STATUS: DONE
