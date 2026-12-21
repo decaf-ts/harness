@@ -275,6 +275,8 @@ Weights: medium `500`, semibold `600`, bold `700`, extrabold `800`. Line heights
 - Nav: `12px`/`8px` padding, `2px` list gap; items `32px` high, `10px` inline padding, `8px` gap, `14px` medium text, `0.625rem` radius; item/chevron icons `14px` at `stroke-width: 1.5`; nested lists indent with `14px` margin + `10px` padding and a `1px` left divider.
 - Active item uses `--dcf-harness-interactive-active` with foreground text; child-active uses `--dcf-harness-sidebar-accent`; section rows share the `32px` rhythm and muted `14px` medium label, not uppercase.
 - Collapsed rail: `36px` square items, `16px` icons, `4px` gaps; footer rows/actions use `36px` targets, `8px` side padding and `4px` gaps.
+- Workspace page-left header (`menuHeader`): `24px` icon logo (workspace header default; route-menu logo unchanged), inline logo-line actions (Home, Search, Refresh, New session; up to four inline) as icon buttons with translated `aria-label` and tooltip, then the collapse/pin button. The collapsed rail stacks logo, actions and pin centred on one vertical axis with `4px` gaps and shows Home only.
+- Workspace sessions list header: the workspace selector owns the row (`folder` icon, name, chevron); the dropdown spans the selector row and the trigger carries the full name in `title`. Workspace card "Start Session" uses the harness primary pair (`--dcf-harness-color-primary` / `--dcf-harness-color-primary-contrast`) so it stays readable in both palettes.
 
 ### Content widths
 

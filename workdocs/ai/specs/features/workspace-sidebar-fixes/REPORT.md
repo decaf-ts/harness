@@ -54,6 +54,101 @@ not needed: the frontend Vitest runner cannot run Angular specs at base (`BUG-17
 
 ## Tokens
 - planner: not available
+- implementer: not available
 
 PLANNER: DONE
 PROMPTS: DONE
+
+# Implementer completion report
+
+## Reference Map
+
+- Target: workspace route left header, sessions list selector header, collapsed rail, workspaces card Start Session button.
+- Analog (primary button): `src/ui/harness/workspaces/harness-workspace-chat/theme.ts:90` - harness primary fill/contrast pair on the composer send/stop buttons (`bg-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-color-primary-contrast)]`).
+- Analog (app slot host): `src/frontend/src/app/components/workspace-right-panel/workspace-right-panel.component.ts:45-118` - `@Dynamic()` component with `theme.ts`, mounted from `WorkspacePageModel` via `@uislot`.
+- Analog (menu actions): `src/frontend/src/app/components/shell-menu-actions/shell-menu-actions.component.ts:57-117`, `shell-menu-actions.component.html:1-57`, `theme.ts:30-39` and `menu-actions.registry.ts:26-59` - `registerMenuAction` id-keyed sorted registry with disposer, inline limit and translated aria/tooltip.
+- Analog (sessions header): `src/ui/harness/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component.html:25-126`, `theme.ts:138-212` - existing selector trigger/dropdown classes and actions block.
+- Kit primitives used: `ngx-decaf-button` (`theme` override, `unstyled`, `ariaLabel`, `ariaExpanded`, `ariaHasPopup`), `ngx-decaf-dropdown`/`ngx-decaf-dropdown-item`, `ngx-decaf-icon`, `ngx-decaf-logo`, `ngx-decaf-tooltip`, `ngx-decaf-harness-workspace-sessions-list`/`sidebar`.
+- Styles and tokens inherited: harness primary pair `--dcf-harness-color-primary` / `--dcf-harness-color-primary-contrast`; existing `harnessWorkspaceSessionsListTheme`, `harnessWorkspacesListTheme`, `rootShellTheme`, `shellMenuActionsTheme` utility slots; no new palette values.
+- Repository rules applied: `AGENTS.md` frontend hard rules (Tailwind utilities in `theme.ts`/template, tokens with `dark:` pairs or palette-swapping vars, `dcf-` prefix, `@harness/ui` imports, signals API, OnPush, `@Dynamic()`), `workdocs/ai/project/instructions.md` commit subject `DECAF-895 ...`, skills `decaf-angular-consumer`, `decaf-angular-component`, `decaf-angular-styling`, `decaf-angular-pages`, `frontend-design`, `angular`, `accessibility-audit`, `spec-lean/references/build.md`.
+- Gaps: none creating a new primitive; `DcfButtonComponent`'s `theme` input merges one level so the card overrides only `color.primary.solid`; the vendor primary scale still resolves light in dark mode, so the override uses the existing harness pair (same workaround as the chat composer).
+
+## What changed and why
+
+- S1 (`e7ef7b0`): `harness-workspaces-card.component.html` passes `[theme]="theme.startButtonTheme"` to the Start Session `ngx-decaf-button`; `harness-workspaces-list/theme.ts` adds `startButtonTheme` with the harness primary pair for `color.primary.solid`, fixing the dark-mode unreadable white-on-light button; README documents the theme contract.
+- S2 (`947be25`): verified the collapsed rail geometry at base/current; no geometry delta was needed (centres and gaps already matched AC 4/5), recorded the walk in `checks.md`.
+- S3 (`d1155e5`):
+  - new `WorkspaceSidebarHostComponent` (`src/frontend/src/app/components/workspace-sidebar-host/`, `@Dynamic()`, OnPush, `theme.ts`, README) registers `search` (order 1), `refresh` (order 2) and `new-session` (order 3) through `registerMenuAction`, with handlers calling the sidebar's public methods, and disposes them in `ngOnDestroy`;
+  - `WorkspacePageModel` mounts the host on the `left` `@uislot`;
+  - `HarnessWorkspaceSidebarComponent` gains public `toggleSearch()`, `refresh()`, `newSession()` forwarding through `viewChild(HarnessWorkspaceSessionsList)` (new session goes to `page.newSession()`) and passes `[headerActions]="false"`;
+  - `HarnessWorkspaceSessionsList` gains `headerActions = input(true)`, hides the scoped header actions when false, adds `title` to the selector trigger/title span (host, inner button and span) and drops the wrapper flex gap so the selector/trigger/dropdown share the full row width;
+  - `ShellMenuActionsComponent` raises `MAX_INLINE_ACTIONS` to 4; `shell-menu-actions/README.md` and `harness-workspace-sessions-list/README.md` updated.
+- S4 (`d14f834`): `root-shell.component.html` binds the workspace header logo to `shellModel().logo.iconSize ?? 24` (route-menu logo untouched); `root-shell.component.ts` JSDoc updated.
+- Docs: `workdocs/ai/design/DESIGN.md` sidebar menu/workspace header and Start Session notes; `PARITY.md` workspace sidebar header/sessions list row.
+
+## Data shape
+
+No persisted shape changed. Runtime registry: `menuActions` returns `home` (order 0) plus, while the workspace sidebar host is mounted, `search` (1), `refresh` (2), `new-session` (3); all three disposers run on host destroy. New additive input `HarnessWorkspaceSessionsList.headerActions` defaults to `true`.
+
+## Deviations
+
+- Checks name `/workspaces`; the app has no `/workspaces` route (`/workspaces` raises NG04002 and falls back to `/`). The workspaces list is the `/home` route (`HomePageModel` hosts `HarnessWorkspacesList`); all C1-C3 walks ran on `/home`.
+- Spec/Ac 9/12 mention a 260 px sidebar; at 1440x900 the pinned workspace sidebar header measures 211 px (selector row 195 px). Measurements are recorded at the actual rendered width; "ui-decaf" fits in full (scrollWidth 133 = clientWidth 133) and the 60-character name truncates with ellipsis and full `title`.
+- S2 rail alignment passed at base and after; no rail geometry code was changed.
+- Three moved actions: search and refresh use `harness.sessionsList.search.sessions.aria` and `harness.sessionsList.actions.refresh.aria`; new session uses existing `harness.workspace.sidebar.newSession` ("New session") because `harness.sessionsList.actions.newSession.aria` is parameterized ("New session in {name}") and `IMenuAction.labelKey` carries no interpolation parameters. No i18n key was added or changed; both catalogues already carry the keys.
+
+## Difficulties
+
+- `concurrently` was unavailable on `PATH` when invoking `node bin/ng-serve.mjs` directly; started via `PATH="$PWD/node_modules/.bin:$PATH" node bin/ng-serve.mjs --env sidebarfix`.
+- The worktree lacked `src/frontend/node_modules` symlink (present in the main checkout), so the Angular dev server returned 404 for library assets; created the ignored symlink for the run and removed it afterwards.
+- `IButtonTheme` is not exported from `@decaf-ts/for-angular`; derived the button theme input type from `DcfButtonComponent["theme"]` in `theme.ts`.
+
+## Flagged decisions
+
+- DECISION FLAGGED FOR REVIEW: new-session action label uses `harness.workspace.sidebar.newSession` ("New session") vs `harness.sessionsList.actions.newSession.aria` ("New session in {name}") - the latter needs an interpolation parameter that `IMenuAction` does not carry; the existing non-parameterized key matches the C8 expected label "New session" and both catalogues already have it.
+- DECISION FLAGGED FOR REVIEW: removed the `gap-[6px]` from `theme.workspaceSelector` vs keeping it and compensating the trigger - the dropdown host is a zero-width flex child, so the gap narrowed the trigger by 6 px and made the menu 6 px wider than the trigger; removing it makes wrapper, trigger and menu all 195 px.
+- DECISION FLAGGED FOR REVIEW: `Start Session` theme overrides only `color.primary.solid` via a typed partial (`DcfButtonComponent["theme"]` return type) vs copying the library button theme - the runtime one-level `mergeTheme` preserves the other library fills and the chat composer already uses the same harness pair.
+
+## Changed files
+
+- `src/ui/harness/workspaces/harness-workspaces-list/theme.ts`
+- `src/ui/harness/workspaces/harness-workspaces-list/harness-workspaces-card.component.html`
+- `src/ui/harness/workspaces/harness-workspaces-list/README.md`
+- `src/ui/harness/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component.ts`
+- `src/ui/harness/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component.html`
+- `src/ui/harness/workspaces/harness-workspace-sessions-list/theme.ts`
+- `src/ui/harness/workspaces/harness-workspace-sessions-list/README.md`
+- `src/ui/harness/workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component.ts`
+- `src/ui/harness/workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component.html`
+- `src/frontend/src/app/components/workspace-sidebar-host/workspace-sidebar-host.component.ts` (new)
+- `src/frontend/src/app/components/workspace-sidebar-host/workspace-sidebar-host.component.html` (new)
+- `src/frontend/src/app/components/workspace-sidebar-host/theme.ts` (new)
+- `src/frontend/src/app/components/workspace-sidebar-host/README.md` (new)
+- `src/frontend/src/app/pages/workspace/WorkspacePageModel.ts`
+- `src/frontend/src/app/components/shell-menu-actions/shell-menu-actions.component.ts`
+- `src/frontend/src/app/components/shell-menu-actions/README.md`
+- `src/frontend/src/app/components/shell/root-shell.component.html`
+- `src/frontend/src/app/components/shell/root-shell.component.ts`
+- `workdocs/ai/design/DESIGN.md`
+- `PARITY.md`
+- `workdocs/ai/specs/features/workspace-sidebar-fixes/checks.md`
+- `workdocs/ai/specs/features/workspace-sidebar-fixes/REPORT.md`
+
+## Documented symbols
+
+- `WorkspaceSidebarHostComponent` class + module/file JSDoc (new), `IWorkspaceSidebarHostTheme` and `workspaceSidebarHostTheme` (new), host README (new).
+- `HarnessWorkspaceSidebarComponent.toggleSearch()`, `refresh()`, `newSession()` JSDoc.
+- `HarnessWorkspaceSessionsList.headerActions` input JSDoc; sessions-list README updated for `headerActions`, selector `title`/width contracts and `handleToggleSearch()`.
+- `startButtonTheme` comment/type in `harness-workspaces-list/theme.ts`; workspaces-list README updated.
+- `root-shell.component.ts` class JSDoc updated for the 24 px workspace header logo default; `shell-menu-actions/README.md` updated for inline limit 4 and host lifecycle.
+
+## Proofs and gates (final run, verbatim)
+
+- Server typecheck: `npx tsc -p tsconfig.json --noEmit` -> `TypeScript: No errors found` (2.5 s).
+- Frontend typecheck: `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | grep -vc TS6059)" = 0` -> `EXIT:0` (2.8 s).
+- Scoped lint: `npx eslint src/ui/harness/workspaces/harness-workspace-sidebar src/ui/harness/workspaces/harness-workspace-sessions-list src/ui/harness/workspaces/harness-workspaces-list` -> `ESLint: No issues found` (0.6 s).
+- C10 proof: `node -e "const fs=require('fs'); ... if (!/readonly\s+headerActions\s*=\s*input(<boolean>)?\(true\)/.test(ts) || !html.includes('headerActions()')) process.exit(1);"` -> `EXIT:0`.
+- Live scenario: `/home` dark/light Start Session computed colours and contrast (C1 13.15:1 dark, C2 15.08:1 light; C3 navigates to the card workspace); `/workspace/<id>` expanded/pinned header 4 inline actions, selector-only header, dropdown 195 px = trigger 195 px, truncation/title, Search focus toggle, Refresh requests + `aria-busy`, New session id, rail collapse Home-only and `/home` leave; keyboard walk Tab order and Enter/Escape; all 17 checks in `checks.md` record their measured values in `**Walked:**`.
+- Not run per instructions: frontend Vitest runner, full unit suite, production/library/Storybook builds, `npm run lint` (missing `angular-eslint` at base, `BUG-20-12-2026-02`).
+
+STATUS: DONE

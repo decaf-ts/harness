@@ -112,6 +112,6 @@ Proof: walk - expanded workspace sidebar, `getBoundingClientRect()` of the `root
 
 - **Settled mid-build:** none
 - **Dispatched:** none
-- **Boundary:** none yet
+- **Boundary:** none - four additive presentation/wiring slices, no persisted shape or consumed contract; `headerActions` defaults true and `WorkspaceSidebarHostComponent` is reversible by pointing the `left` slot back at `HarnessWorkspaceSidebarComponent`.
 - **Abandoned:** none
-- **Walked:** none yet
+- **Walked:** 2026-12-21, worktree dev server on isolated data (`evidence/dev-data`, API 3582, web 4211, `.env.sidebarfix` and `src/frontend/src/environments/environment.ts` restored, processes stopped by PID). BEFORE and AFTER screenshots in `evidence/`: `before-*`/`after-*` pairs for home workspaces card light/dark (`before-home-{light,dark}.png`, `after-home-{light,dark}.png`; workspaces list is on `/home`, `/workspaces` has no route), expanded workspace sidebar header light/dark (`before-sidebar-*`, `after-sidebar-*`), workspace dropdown light/dark (`before-dropdown-*`, `after-dropdown-*`), collapsed rail header light/dark (`before-rail-*`, `after-rail-*`), and 390 px workspace (`after-workspace-390-{light,dark}.png`). Keyboard walk on `/workspace/<id>`: Tab order from body reaches `shell-menu-action-home` ("Home"), `shell-menu-action-search` ("Search sessions"), `shell-menu-action-refresh` ("Refresh sessions"), `shell-menu-action-new-session` ("New session"), `root-shell-menu-pin`, then the workspace selector; each focused control shows a solid 2 px outline; Enter on Search opens and focuses `sessions-list-search-input`, Escape closes it. All 17 checks recorded above.
