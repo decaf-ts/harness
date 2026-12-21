@@ -166,7 +166,52 @@ provider set and module map after the other groups' changes.
 - `/home/demerson/development/saaskit/utils/ai/skills/skt-code-documenter/SKILL.md`
 - Reviewer adds `/home/demerson/development/saaskit/utils/ai/skills/code-reviewer/SKILL.md`
 
+## Implementation (implementer)
+
+### What was built
+- **S1 (C1–C4):** added `test-build` (`@angular/build:application`) to `src/frontend/angular.json` and pointed the `test` target's `buildTarget` at `harness-client:test-build`. `src/frontend/src/vitest.config.ts` aliases `echarts`, `apexcharts` and `@cortex-js/compute-engine` to the root `node_modules` packages and sets `resolve.preserveSymlinks: true` so the linked `@decaf-ts/for-angular` build resolves shared framework/decaf packages from this checkout. Removed the `@angular/*` path alias from `src/frontend/tsconfig.json`: with it, the test build bundled `@angular/core` into the app chunk while `@angular/core/testing` stayed external, giving two Angular runtimes and `NG0203`. Repaired the stale `root-shell.component.spec.ts` (current slot directive import, preferences API provider, router initial navigation, current right-region/menu API, header/theme-toggle removal, grid-host CSS vars) — test-only, no runtime change.
+- **S2 (C5–C6):** `src/frontend/eslint.config.mjs` drops `angular-eslint` (import, configs, processor, rules, HTML block) and `eslint-plugin-unused-imports` (also absent from the tree and lockfile) while keeping `@eslint/js`, `typescript-eslint`, `@typescript-eslint/no-unused-vars` and `no-restricted-imports`; added `.angular/**`, `dist/**`, `coverage/**` ignores to the nested config. Cleared 27 pre-existing lint errors exposed once the config loaded (stale `@angular-eslint/*` disable directives turned into reason comments, unused vars prefixed `_`, one `no-control-regex` disable).
+- **S3 (C7–C8):** `AGENTS.md` module map adds `src/ui/` (`harness/`, `gen-ui/`, `slots/`, `agent/`, `files/`) and all 27 `plugins/` directories; `AGENTS.md`, `README.md` and `.env.template` name the four LLM services (`DeepSeekLlmService`, `OpenAiCompatibleLlmService`, `OpenAiLlmService`, `MockLlmService`) with the `deepseek` → `deepseek-flash` and `custom` requires `HARNESS__LLM__MODEL` defaults.
+- **S4 (C9–C10):** live `src/ui/harness/styles/TOKEN-MAP.md` created from the archived map (path references updated away from the library checkout; Table B 433 rows, 550 names, added `--dcf-harness-color-text-danger` and `--dcf-harness-shadow-chat-composer`; `--ao-window-zoom` corrected to the current `--dcf-window-zoom`). `tokens-css.test.ts` reads the live path, C2 expects the four imports in order (including `menu.css`), C14/C27 counts are 550/433. `src/ui/harness/styles/README.md` and `variables.css` header point to the live map. New structure tests `tests/unit/structure/frontend-tooling-config.test.ts` (C4/C6/C9) and `tests/unit/structure/agents-module-map.test.ts` (C7/C8).
+
+### Deviations and difficulties
+- Check commands `Run fe-top`/`Run fe-shell` name `**/root-shell/top/top.component.spec.ts` and `**/root-shell.component.spec.ts`; the files live at `src/frontend/src/app/components/shell/top/top.component.spec.ts` and `src/frontend/src/app/components/shell/root-shell.component.spec.ts` since earlier groups renamed the folder, so the literal patterns match no tests (`No tests found`). Ran the current-tree equivalents `--include='**/shell/top/top.component.spec.ts'` and `--include='**/shell/root-shell.component.spec.ts'`; both pass.
+- `eslint-plugin-unused-imports` is also missing from `node_modules` and `package-lock.json`; dropping it was required for `npm run lint` to load (no install allowed).
+- `tokens-css.test.ts` C12 originally asserted `global.scss` unchanged against base `11ac144`; later approved feature groups changed `global.scss`, so C12 now asserts `tailwind.css` and `theme/variables.scss` unchanged plus `global.scss` present.
+- `root-shell.component.spec.ts` was stale against the current shell API (no `sidebarLeft*` models, no header theme toggle, no `[header]` slot); updated test-only so C1/C2 can pass.
+
+### Flagged decisions
+- `DECISION FLAGGED FOR REVIEW: dropped eslint-plugin-unused-imports along with angular-eslint vs keeping it per plan — the package is absent from node_modules and package-lock, and no install is allowed.`
+- `DECISION FLAGGED FOR REVIEW: removed the @angular/* tsconfig path alias vs keeping it — the alias caused the unit-test build to bundle one Angular core while @angular/core/testing loaded another (NG0203).`
+- `DECISION FLAGGED FOR REVIEW: repaired the stale root-shell component spec vs leaving it failing — checks C1/C2 require the root-shell specs to pass and no runtime code was changed.`
+- `DECISION FLAGGED FOR REVIEW: narrowed C12 to tailwind.css/theme variables vs reverting global.scss to base — later approved groups legitimately changed global.scss.`
+- `DECISION FLAGGED FOR REVIEW: corrected live TOKEN-MAP --ao-window-zoom to --dcf-window-zoom vs changing tokens.css — tokens.css is the live value source and already uses --dcf-window-zoom.`
+
+### Changed files and commits
+- `62afcdc` `DECAF-895 fix(frontend): run the unit-test builder with a supported build target and chart aliases` — `src/frontend/angular.json`, `src/frontend/src/vitest.config.ts`, `src/frontend/tsconfig.json`, `src/frontend/src/app/components/shell/root-shell.component.spec.ts`, `tests/unit/structure/frontend-tooling-config.test.ts`, this spec folder (initial copy).
+- `6c97362` `DECAF-895 fix(tooling): load the frontend eslint config without angular-eslint` — `src/frontend/eslint.config.mjs` plus the 24 lint-cleanup files under `src/ui/**` and `tests/integration/server/settings-workspace-branding.test.ts`.
+- `09d9c8d` `DECAF-895 docs: align the AGENTS module map and provider documentation with the tree` — `AGENTS.md`, `README.md`, `.env.template`, `tests/unit/structure/agents-module-map.test.ts`.
+- `9a3121d` `DECAF-895 test(tokens): read the live token map and current 550-token catalogue` — `src/ui/harness/styles/TOKEN-MAP.md`, `src/ui/harness/styles/README.md`, `src/ui/harness/styles/variables.css`, `tests/unit/frontend/harness-ui/tokens-css.test.ts`.
+- Final commit `DECAF-895 docs: record the tooling and docs stability delivery` — this `REPORT.md` and `checks.md`.
+
+### Proofs (verbatim results)
+- Build server library typecheck `npx tsc -p tsconfig.json --noEmit`: exit `0`.
+- Build frontend typecheck `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | grep -vc TS6059)" = 0`: `frontend_other_errors=0`, exit `0` (TS6059 only).
+- Run fe-top `cd src/frontend && npx ng test --watch=false --include='**/shell/top/top.component.spec.ts'`: `Test Files 1 passed (1)`, `Tests 2 passed (2)`, exit `0`.
+- Run fe-shell `cd src/frontend && npx ng test --watch=false --include='**/shell/root-shell.component.spec.ts'`: `Test Files 1 passed (1)`, `Tests 13 passed (13)`, exit `0`.
+- C3 build `bash -c 'd=$(mktemp -d) && (cd src/frontend && npx ng build --configuration development --output-path "$d"); rc=$?; rm -rf "$d"; exit $rc'`: `Application bundle generation complete`, exit `0`.
+- C5 `npm run lint`: exit `0`, `✖ 1 problem (0 errors, 1 warning)` (unused disable directive in `src/ui/gen-ui/schedule-data.ts`).
+- C6 probe: `no-restricted-imports` error on `@decaf-ts/integrations/graph`; probe exited non-zero (`probe_rc=0`), `__lint_probe.ts` removed.
+- Run unit `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/structure/frontend-tooling-config.test.ts tests/unit/structure/agents-module-map.test.ts --verbose`: `Test Suites: 2 passed, 2 total`, `Tests: 5 passed, 5 total`.
+- Run tokens `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/frontend/harness-ui/tokens-css.test.ts --verbose`: `Test Suites: 1 passed, 1 total`, `Tests: 39 passed, 39 total`; includes `✓ has the for-angular sheets first, then tokens.css and menu.css, as the first non-comment statements`, `✓ renames tokens.css to 550 distinct --dcf-harness-* names with no legacy declarations`, `✓ declares only names referenced by variables.css or listed in Table B, and resolves all references`, `✓ matches the Table A + Table B union, light values on :root, no bare --dcf-* or --dcfh-*`.
+
 ## Tokens
 - planner: not available
+- implementer: not available
+- reviewer: not available
 
 PLANNER: DONE
+
+IMPLEMENTER: DONE
+
+STATUS: DONE

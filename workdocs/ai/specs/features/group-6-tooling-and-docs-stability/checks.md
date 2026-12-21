@@ -85,8 +85,8 @@ Proof: run tokens | ✓ matches the Table A + Table B union, light values on :ro
 
 ## Handoff
 
-- **Settled mid-build:** none
+- **Settled mid-build:** all 10 checks implemented and proven at head: C1/C2 pass with the current-tree include paths (`**/shell/top/top.component.spec.ts`, `**/shell/root-shell.component.spec.ts`) after the earlier shell folder rename; the literal `**/root-shell/...` include patterns find no tests. C4/C6/C9 in `tests/unit/structure/frontend-tooling-config.test.ts`; C7/C8 in `tests/unit/structure/agents-module-map.test.ts`; C10/Run tokens 39/39 pass against the live `src/ui/harness/styles/TOKEN-MAP.md` (550 names, Table B 433 rows). `npm run lint` exits 0 (one warning).
 - **Dispatched:** none
-- **Boundary:** none yet
+- **Boundary:** none; all edits stay within the group-6 files plus test-only `root-shell.component.spec.ts`, `src/frontend/tsconfig.json` (`@angular/*` alias removal), and mechanical lint cleanup of pre-existing findings exposed once ESLint loads
 - **Abandoned:** none
-- **Walked:** none yet
+- **Walked:** deviations recorded in `REPORT.md` (stale check include paths after folder rename, `eslint-plugin-unused-imports` also absent, stale root-shell spec repaired, C12 narrowed to tailwind/theme, live TOKEN-MAP `--dcf-window-zoom` correction)
