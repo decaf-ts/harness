@@ -24,7 +24,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { Router } from "@angular/router";
-import { DcfButtonComponent, Dynamic } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
 import {
   AgentChatService,
   DcfChatAttachmentInputComponent,
@@ -85,6 +85,7 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
     DcfChatComposerComponent,
     DcfChatIconComponent,
     DcfButtonComponent,
+    DcfIconComponent,
     DcfChatAttachmentInputComponent,
     DcfChatAttachmentPreviewComponent,
     DcfChatContextMeterComponent,
@@ -275,6 +276,18 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   /** Stops the active run. */
   async handleStop(): Promise<void> {
     await this.chat.cancel();
+  }
+
+  /**
+   * @description Middle-truncate a branch name for the footer label
+   * @summary Keeps the leading segment and the head and tail of the final
+   * segment so both ends of a long branch stay visible; the full name stays on
+   * the element `title` and accessible name.
+   * @param {string} branch Full branch name.
+   * @returns {string} Display label.
+   */
+  protected truncatedBranch(branch: string): string {
+    return truncateBranchName(branch);
   }
 
   /**
@@ -548,6 +561,33 @@ export class HarnessWorkspaceChatComponent implements OnInit {
       "ngx-decaf-text-area textarea"
     );
   }
+}
+
+/**
+ * Truncates a branch name in the middle, keeping the leading path segment and
+ * the head and tail of the final segment (for example
+ * `spec/harness-ui...and-elements`).
+ * @param {string} branch Full branch name.
+ * @param {number} [maxLength] Maximum display length before truncation.
+ * @returns {string} The display label.
+ */
+export function truncateBranchName(branch: string, maxLength = 30): string {
+  if (branch.length <= maxLength) return branch;
+  const parts = branch.split("/").filter((part) => part.length > 0);
+  if (parts.length > 1) {
+    const prefix = `${parts[0]}/`;
+    const last = parts[parts.length - 1];
+    const room = maxLength - prefix.length - 3;
+    if (room >= 6) {
+      const head = Math.max(1, Math.floor((room - 1) / 2));
+      const tail = room - head;
+      const headText = last.slice(0, head).replace(/-+$/, "");
+      return `${prefix}${headText}...${last.slice(last.length - tail)}`;
+    }
+  }
+  const head = Math.ceil((maxLength - 3) / 2);
+  const tail = maxLength - 3 - head;
+  return `${branch.slice(0, head)}...${branch.slice(branch.length - tail)}`;
 }
 
 /** Extracts a readable message from an unknown rejection. */

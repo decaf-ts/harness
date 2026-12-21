@@ -120,6 +120,8 @@ export interface HarnessWorkspaceIndex {
 export interface HarnessWorkspaceApi {
   /** List registered workspaces. */
   listWorkspaces(): Promise<Array<{ workspaceId: string; title: string; path: string }>>;
+  /** Read the current git branch of one workspace, or `null` when unavailable. */
+  branch(workspaceId: string): Promise<{ branch: string | null }>;
   /** List durable sessions newest first. */
   listSessions(): Promise<HarnessSession[]>;
   /** Read the configured LLM provider catalogue. */

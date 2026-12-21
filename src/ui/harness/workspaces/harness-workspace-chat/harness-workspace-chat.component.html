@@ -197,5 +197,28 @@
         <ngx-decaf-chat-mic-button />
       </div>
     </ngx-decaf-chat-composer>
+    @if (page.activeWorkspace(); as workspace) {
+      <div [class]="theme.footer" data-testid="workspace-footer">
+        <span [class]="theme.footerItem" data-testid="workspace-footer-folder">
+          <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon name="folder" [size]="14" /></span>
+          <span [class]="theme.footerLabel">{{ workspace.title }}</span>
+        </span>
+        <span [class]="theme.footerItem" data-testid="workspace-footer-local">
+          <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon name="device-laptop" [size]="14" /></span>
+          <span [class]="theme.footerLabel">{{ 'harness.workspace.footer.local' | translate }}</span>
+        </span>
+        @if (page.branch(); as branch) {
+          <span
+            [class]="theme.footerItem"
+            data-testid="workspace-footer-branch"
+            [attr.title]="branch"
+            [attr.aria-label]="('harness.workspace.footer.branch' | translate) + ': ' + branch"
+          >
+            <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon name="git-branch" [size]="14" /></span>
+            <span [class]="theme.footerBranch" data-slot="branch" [attr.title]="branch">{{ truncatedBranch(branch) }}</span>
+          </span>
+        }
+      </div>
+    }
   </div>
 </section>

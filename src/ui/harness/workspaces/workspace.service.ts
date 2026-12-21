@@ -246,6 +246,8 @@ export class WorkspaceService {
   readonly favorites = signal<AgentChatModelFavorite[]>(loadFavorites());
   /** Context-window reading folded from the active session's event history. */
   readonly contextReading = signal<{ used: number; window: number } | null>(null);
+  /** Current git branch of the active workspace, or `null` when unavailable. */
+  readonly branch = signal<string | null>(null);
 
   // FUTURE SPLIT -> inspector/right panel selectors: derived active workspace/session rows
   /** Active workspace descriptor, or `null`. */
@@ -279,6 +281,7 @@ export class WorkspaceService {
   // FUTURE SPLIT -> WorkspaceSessionsService: init/transcript bookkeeping fields
   private initPromise: Promise<void> | null = null;
   private transcriptSeq = 0;
+  private branchSeq = 0;
   private queuedSequence = 0;
   private wasRunning = false;
   private workspacesLoaded = false;
@@ -310,6 +313,12 @@ export class WorkspaceService {
     effect(() => {
       const settings = this.activeSession()?.settings;
       untracked(() => this.autoCompact.set(normalizeAutoCompact(settings?.['autoCompact'])));
+    });
+    effect(() => {
+      const workspaceId = this.activeWorkspaceId();
+      untracked(() => {
+        void this.loadBranch(workspaceId);
+      });
     });
   }
 
@@ -490,6 +499,20 @@ export class WorkspaceService {
       this.workspacesLoaded = true;
     } catch (error) {
       this.loadError.set(errorMessageOf(error));
+    }
+  }
+
+  private async loadBranch(workspaceId: string | null): Promise<void> {
+    const seq = ++this.branchSeq;
+    this.branch.set(null);
+    if (!workspaceId) return;
+    try {
+      const result = await this.api.branch(workspaceId);
+      if (seq !== this.branchSeq || this.activeWorkspaceId() !== workspaceId) return;
+      const value = result && typeof result.branch === 'string' && result.branch.length > 0 ? result.branch : null;
+      this.branch.set(value);
+    } catch {
+      if (seq === this.branchSeq && this.activeWorkspaceId() === workspaceId) this.branch.set(null);
     }
   }
 

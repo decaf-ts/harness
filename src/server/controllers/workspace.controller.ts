@@ -272,6 +272,27 @@ export class WorkspaceController {
   }
 
   /**
+   * @description Read the workspace's current git branch
+   * @summary `GET /workspaces/:id/branch` returns `{ branch }` where `branch`
+   * is the checked-out branch of the workspace path, or `null` when the path
+   * is not a git repository or the branch cannot be read; 404 when the
+   * workspace is unknown.
+   * @param {string} id - the workspace id.
+   */
+  @Get(":id/branch")
+  async branch(@Param("id") id: string) {
+    const value = await this.workspaces.branch(id);
+    if (!value) {
+      throw new HarnessError(
+        `Workspace "${id}" was not found`,
+        "NotFoundError",
+        404
+      );
+    }
+    return value;
+  }
+
+  /**
    * @description Rename a workspace.
    */
   @Patch(":id")

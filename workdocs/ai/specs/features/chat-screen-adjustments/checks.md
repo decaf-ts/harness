@@ -55,21 +55,27 @@ Proof: walk - read the button `aria-label`, `title` and rect; set a file on the 
 
 **C8** - Below the composer one footer row shows, in order, folder icon + workspace title, laptop icon + "Local" and branch icon + current branch; muted; 13 px text, 14 px icons, 8 px icon-label gap, 20 px group gap, height at most 24 px and 12 px top margin (AC 8)
 Proof: walk - on the worktree workspace read the footer row order, labels, computed font-size/colour, icon sizes, gaps and row height/top offset; record them
+  **Walked:** harness workspace at 1300x920: order folder icon + "harness", laptop icon + "Local", branch icon + "task/genui-2f58d598"; text 13px, colour oklch(0.48 0 0) (`--dcf-harness-fg-muted`), icons 14x14 px, icon-label gap 8px, item gap 20px, footer height 24px, 12px below the composer card
 
 **C9** - A long branch stays on one line, truncates with a middle ellipsis keeping the first and last segments, and carries the full branch in `title` and the accessible name (AC 9)
 Proof: walk - register a temp git repo workspace on branch `spec/harness-ui-tokens-and-elements`, open its chat, read the truncated branch text, computed `white-space`, `title` and aria-label; record them
+  **Walked:** tmp-repo workspace (`spec/harness-ui-tokens-and-elements`): label "spec/harness-ui...and-elements", white-space nowrap, label title and item aria-label "Branch: spec/harness-ui-tokens-and-elements"; label scrollWidth 195 == clientWidth 195 (no layout shift)
 
 **C10** - A non-git workspace (or unreadable branch) omits the branch item, keeps folder and Local, and shows no error banner, toast or console error (AC 10)
 Proof: walk - register a temp non-git directory workspace, open its chat: the footer has folder + Local only, no branch item, no alert/toast, and the console log has no error; record them
+  **Walked:** tmp-nogit workspace: footer renders folder "tmp-nogit" + "Local" only, no branch item, no role=alert/toast, console 0 errors
 
 **C11** - Switching the active workspace updates the footer folder and branch; switching session inside the same workspace keeps the footer (AC 11)
 Proof: walk - switch between the worktree workspace and the temp repo workspace in the sidebar, read the footer each time, then switch sessions in one workspace and read the unchanged footer; record them
+  **Walked:** project selector tmp-nogit -> harness: footer becomes folder "harness" + branch "task/genui-2f58d598"; switching sessions seed-long -> seed-cancel inside harness keeps folder "harness" + branch "task/genui-2f58d598"
 
 **C12** - `GET /workspaces/:workspaceId/branch` returns 200 with the branch equal to `git rev-parse --abbrev-ref HEAD` for the workspace path, 200 with `{ branch: null }` for a non-repo, and 404 for an unknown workspace (AC 12)
 Proof: walk - curl the endpoint for the worktree workspace (`task/genui-2f58d598`), the temp repo workspace, the temp non-repo workspace and an unknown id; record statuses and JSON bodies
+  **Walked:** harness 200 `{"branch":"task/genui-2f58d598"}`; tmp-repo 200 `{"branch":"spec/harness-ui-tokens-and-elements"}`; tmp-nogit 200 `{"branch":null}`; unknown id 404 NotFoundError
 
 **C13** - The footer uses Tabler folder, device-laptop and git-branch glyphs at 14 px, translated "Local" in both catalogues, and a translated branch accessible name (AC 13)
 Proof: walk - read the three sprite symbol ids and sizes from the live DOM and the "Local" text in en and pt; record them
+  **Walked:** DOM symbols `assets/icons-sprites.svg#tabler-folder`, `#tabler-device-laptop`, `#tabler-git-branch`, each rendered 14x14 px; "Local" key in en and pt = "Local"; branch item aria-label "Branch: <full>"; `footer.local`/`footer.branch` added to both catalogues
 
 ### S4 - Turn activity: timer header, injected context, tool rows
 

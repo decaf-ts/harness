@@ -254,6 +254,10 @@
         "error_unknown": "The turn ended without a result.",
         "retry": "Retry"
       },
+      "footer": {
+        "local": "Local",
+        "branch": "Branch"
+      },
       "chat": {
         "error": {
           "title": "The agent ran into a problem",

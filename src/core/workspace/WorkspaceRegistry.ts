@@ -891,6 +891,54 @@ export class WorkspaceRegistry extends Service {
     }
   }
 
+  /**
+   * @description Read the current git branch of one workspace
+   * @summary Resolves the workspace root through the registry's canonical
+   * containment rules and reads the checked-out branch with the lazily
+   * imported `GitService`. Returns `{ branch: null }` when the path is not a
+   * git repository, the directory cannot be resolved, or git fails; returns
+   * `undefined` when the workspace id is unknown.
+   * @param {string} workspaceId - the registered workspace id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments for logging.
+   * @return {Promise<{ branch: string | null } | undefined>} the branch read,
+   * or `undefined` when the workspace is unknown.
+   * @method
+   * @category Workspace
+   */
+  async branch(
+    workspaceId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ branch: string | null } | undefined> {
+    const { log } = this.logCtx(withHarnessContext(args), this.branch);
+    await this.ensureReady();
+    const record = this.entities.get(workspaceId);
+    if (!record) return undefined;
+    let root: string;
+    try {
+      root = await this.requireRoot(workspaceId);
+    } catch {
+      log.debug(`Workspace "${workspaceId}" root is unavailable for a branch read`);
+      return { branch: null };
+    }
+    try {
+      // Variable specifier keeps the node-only git module out of browser bundles.
+      const specifier: string = "@decaf-ts/integrations/devops/git";
+      const module = (await import(specifier)) as Record<string, unknown>;
+      const Constructor = module.GitService;
+      if (typeof Constructor !== "function") return { branch: null };
+      const git = new (Constructor as new (config: { cwd: string }) => {
+        isRepository(): Promise<boolean>;
+        currentBranch(): Promise<string>;
+      })({ cwd: root });
+      if (!(await git.isRepository())) return { branch: null };
+      const branch = await git.currentBranch();
+      return { branch: typeof branch === "string" && branch.length > 0 ? branch : null };
+    } catch {
+      log.debug(`Workspace "${workspaceId}" branch could not be read`);
+      return { branch: null };
+    }
+  }
+
   async baseline(
     ...args: MaybeContextualArg<any>
   ): Promise<WorkspaceBaseline> {

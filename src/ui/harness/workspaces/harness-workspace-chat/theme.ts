@@ -41,6 +41,11 @@ export interface IHarnessWorkspaceChatTheme {
   readonly composerCard: string;
   readonly selectors: string;
   readonly endSelectors: string;
+  readonly footer: string;
+  readonly footerItem: string;
+  readonly footerIcon: string;
+  readonly footerLabel: string;
+  readonly footerBranch: string;
 }
 
 export const harnessWorkspaceChatTheme = {
@@ -72,6 +77,12 @@ export const harnessWorkspaceChatTheme = {
   composerCard: 'mx-auto w-full min-w-0 max-w-[768px]',
   selectors: 'flex min-w-0 items-center gap-0.5',
   endSelectors: 'flex min-w-0 items-center justify-end gap-1.5',
+  footer:
+    'mx-auto mt-1 flex h-6 w-full min-w-0 max-w-[768px] items-center gap-5 text-[13px] leading-5 text-[var(--dcf-harness-fg-muted)]',
+  footerItem: 'inline-flex min-w-0 items-center gap-2',
+  footerIcon: 'inline-flex size-3.5 shrink-0 items-center justify-center',
+  footerLabel: 'whitespace-nowrap',
+  footerBranch: 'min-w-0 overflow-hidden whitespace-nowrap',
 } as const satisfies IHarnessWorkspaceChatTheme;
 
 /**

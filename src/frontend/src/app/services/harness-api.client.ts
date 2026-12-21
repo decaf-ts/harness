@@ -928,6 +928,28 @@ export class HarnessApiClient {
   }
 
   /**
+   * @description Read the current git branch of one workspace.
+   * @summary Calls `GET /workspaces/:workspaceId/branch` quietly and resolves
+   * `{ branch: null }` when the request fails or the API reports no branch.
+   * @param {string} workspaceId - the workspace id.
+   * @returns {Promise<{ branch: string | null }>} the branch read.
+   * @method
+   */
+  async branch(workspaceId: string): Promise<{ branch: string | null }> {
+    const value = await this.request<unknown>(
+      "GET",
+      `/workspaces/${encodeURIComponent(workspaceId)}/branch`,
+      undefined,
+      { quiet: true },
+    );
+    const branch =
+      value && typeof value === "object"
+        ? (value as { branch?: unknown }).branch
+        : null;
+    return { branch: typeof branch === "string" && branch.length > 0 ? branch : null };
+  }
+
+  /**
    * @description List projects available for session scoping.
    * @summary Calls `GET /projects` quietly and returns an empty array on a
    * non-array response.

@@ -254,6 +254,10 @@
         "error_unknown": "O turno terminou sem resultado.",
         "retry": "Tentar novamente"
       },
+      "footer": {
+        "local": "Local",
+        "branch": "Branch"
+      },
       "chat": {
         "error": {
           "title": "O agente encontrou um problema",
