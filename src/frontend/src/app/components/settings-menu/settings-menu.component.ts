@@ -1,12 +1,13 @@
 /**
  * @module app/components/settings-menu
  * @description Settings menu of the harness client.
- * @summary Owns the logic of the plugin menu shown on the settings page: maps the static plugin
+ * @summary Owns the logic of the settings menu shown on the settings page: maps the static
  * settings registry to the library menu item shape (`IDcfMenuItem`) and publishes it to the sidebar
- * through `MenuService` while the page route is active. Every registered plugin is listed, enabled
- * or not. It is also the producer of the model rendered by `main`: on each settings navigation it
- * clears {@link PageService}, resolves the plugin settings (default `memory`) and publishes a
- * new model instance.
+ * through `MenuService` while the page route is active. Every registry entry is listed, enabled
+ * or not. It is also the producer of the content rendered by `main`: on each settings navigation it
+ * clears {@link PageService}, publishes the loading state, resolves the selected entry (default
+ * `memory`) and publishes the model instance, the component-backed section, or the not-found or
+ * error state with its retry closure.
  * @class SettingsMenuComponent
  * @memberOf module:app/components/settings-menu
  */

@@ -1,11 +1,11 @@
 /**
  * @module app/pages/settings/plugin-settings.registry
- * @description Static registry of the plugins that have a settings screen.
- * @summary Every plugin settings model is imported up front (no runtime injection), so the settings
- * menu and the settings card always show every plugin, whether or not the plugin is enabled on the
- * server. Each entry names the plugin route key, the label, the decorated model, the parser that
- * turns the server response into model values and, when writable, the function that persists the
- * submitted values.
+ * @description Static registry of the settings sections (plugin screens and built-in sections).
+ * @summary Every settings model and component is imported up front (no runtime injection), so the
+ * settings menu and the settings card always show every section, whether or not its plugin is
+ * enabled on the server. Each entry names the route key, the label, the decorated model or
+ * component-backed section, the loader that turns the server response into model values or
+ * component inputs and, when writable, the function that persists the submitted values.
  */
 import type { Type } from "@angular/core";
 import type { Model } from "@decaf-ts/decorator-validation";
@@ -48,9 +48,9 @@ export type PluginSettingsModel = new (
   props?: Record<string, unknown>
 ) => Model;
 
-/** One plugin with a settings screen. */
+/** One settings section: a plugin screen or a built-in section. */
 export interface PluginSettingsEntry {
-  /** Plugin manifest id, used in the route `/settings/<key>`. */
+  /** Section key, used in the route `/settings/<key>` (the plugin manifest id for plugin entries). */
   readonly key: string;
   /** Label shown in the menu and as the card title. */
   readonly label: string;
