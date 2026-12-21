@@ -78,7 +78,7 @@ export const harnessWorkspaceChatTheme = {
   errorRetry:
     'inline-flex h-7 w-fit items-center gap-1.5 rounded-lg bg-transparent px-2.5 text-xs leading-none text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] forced-colors:border-[ButtonText]',
   empty: 'flex min-w-0 flex-1 items-center justify-center px-4 py-6 text-center',
-  composer: 'flex w-full shrink-0 flex-col items-center gap-2 px-4 pb-1 pt-2',
+  composer: '@container flex w-full shrink-0 flex-col items-center gap-2 px-4 pb-1 pt-2',
   composerCard: 'mx-auto w-full min-w-0 max-w-[768px]',
   selectors: 'flex min-w-0 items-center gap-0.5',
   endSelectors: 'flex min-w-0 items-center justify-end gap-1.5',

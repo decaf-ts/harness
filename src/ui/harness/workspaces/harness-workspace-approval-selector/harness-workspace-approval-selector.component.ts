@@ -22,6 +22,7 @@ import { TranslatePipe } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
   DcfDropdownComponent,
+  DcfTooltipDirective,
   Dynamic,
   mergeTheme,
 } from "@decaf-ts/for-angular";
@@ -44,6 +45,7 @@ import {
     TranslatePipe,
     DcfButtonComponent,
     DcfDropdownComponent,
+    DcfTooltipDirective,
   ],
   templateUrl: "./harness-workspace-approval-selector.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,

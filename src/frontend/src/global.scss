@@ -1,5 +1,8 @@
 // App-wide rules. Library styles are registered in angular.json; the brand font
 // override lives in theme/variables.scss.
+// Positioning and hover reveal of the `ngx-decaf-tooltip` bubble.
+@use "@decaf-ts/for-angular/assets/theme/utils/tooltip";
+
 html {
   width: 100%;
   height: 100%;
