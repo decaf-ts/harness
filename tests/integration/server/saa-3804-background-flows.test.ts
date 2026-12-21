@@ -582,7 +582,7 @@ describe("SAA-3804 residual background flows (real built backend, all plugins)",
           },
           {
             id: "saa3804-validate",
-            name: "validate_dsh_ui",
+            name: "validate_decaf_ui",
             args: { spec: JSON.stringify({ items: [{ type: "text", content: "validated" }] }) },
           },
           {
@@ -600,7 +600,7 @@ describe("SAA-3804 residual background flows (real built backend, all plugins)",
         expect(invalid.content).toContain("status=invalid");
         return { renderContent: rendered.content.split("\n")[1], validateContent: validated.content.split("\n")[1] };
       },
-      "harness-tools execute render_ui + validate_dsh_ui"
+      "harness-tools execute render_ui + validate_decaf_ui"
     );
 
     await step(

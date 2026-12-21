@@ -81,7 +81,8 @@ describe("harness server integration: genui plugin stays inactive without the al
 
       const tools = await libService<LibToolRegistry>("harness-tools");
       report.assertToBe(undefined, tools.get("render_ui"), "render_ui tool absent");
-      report.assertToBe(undefined, tools.get("validate_dsh_ui"), "validate_dsh_ui tool absent");
+      report.assertToBe(undefined, tools.get("validate_decaf_ui"), "validate_decaf_ui tool absent");
+      report.assertToBe(undefined, tools.get("validate_dsh_ui"), "validate_dsh_ui alias absent");
 
       const skills = await libSkills();
       const catalog = await skills.catalog();

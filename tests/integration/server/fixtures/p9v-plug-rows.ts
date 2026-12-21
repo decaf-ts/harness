@@ -43,7 +43,7 @@ export const P9V_ROWS: P9VRow[] = [
   { id: 'PLUG-gen-ui-46', plugin: '@decaf-ts/harness-genui', kind: 'prompt', name: 'genui:reference', expect: [{ surface: 'prompt', id: 'genui:reference' }] },
   { id: 'PLUG-gen-ui-47', plugin: '@decaf-ts/harness-genui', kind: 'skill', name: 'genui', expect: [{ surface: 'skill', id: 'genui' }] },
   { id: 'PLUG-gen-ui-48', plugin: '@decaf-ts/harness-genui', kind: 'tool', name: 'render_ui', expect: [{ surface: 'tool', id: 'render_ui' }] },
-  { id: 'PLUG-gen-ui-49', plugin: '@decaf-ts/harness-genui', kind: 'tool', name: 'validate_dsh_ui', expect: [{ surface: 'tool', id: 'validate_dsh_ui' }] },
+  { id: 'PLUG-gen-ui-49', plugin: '@decaf-ts/harness-genui', kind: 'tool', name: 'validate_decaf_ui', expect: [{ surface: 'tool', id: 'validate_decaf_ui' }] },
   { id: 'PLUG-gen-ui-50', plugin: '@decaf-ts/harness-genui', kind: 'panel', name: 'genui.settings', expect: [{ surface: 'panel', id: 'genui.settings' }] },
   { id: 'PLUG-gen-ui-51', plugin: '@decaf-ts/harness-genui', kind: 'controller', name: 'GenuiController', expect: [{ surface: 'controller', id: 'GenuiController' }] },
   { id: 'PLUG-gen-ui-52', plugin: '@decaf-ts/harness-genui', kind: 'event', name: 'agent/turn-stopping', expect: [{ surface: 'event-handler', id: 'agent/turn-stopping:emit' }] },

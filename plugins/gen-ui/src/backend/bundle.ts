@@ -17,7 +17,7 @@ import { GenuiAssetService } from "./services/GenuiAssetService";
 import { GenuiActionService } from "./services/GenuiActionService";
 import { GenuiFenceFeedbackService } from "./services/GenuiFenceFeedbackService";
 import { GenuiSkillProvider } from "./skill/GenuiSkillProvider";
-import { RenderUiTool, ValidateGenuiTool } from "./tools/genui.tools";
+import { GENUI_VALIDATE_TOOL_LEGACY_NAME, RenderUiTool, ValidateGenuiTool } from "./tools/genui.tools";
 
 void GenuiAssetService;
 void GenuiActionService;
@@ -29,7 +29,8 @@ const log = Logging.for("HarnessGenuiPlugin");
  * @description GenUI harness bundle manifest entrypoint
  * @summary Registers the audit-required surface of upstream
  * `@changfenhuang/dsh-genui` 0.16.0: the fence-teaching prompt sections, the
- * bundled `genui` skill, the `render_ui` and `validate_dsh_ui` model tools, the
+ * bundled `genui` skill, the `render_ui` and `validate_decaf_ui` model tools
+ * (plus the legacy validator alias imported from the tools module), the
  * turn-boundary fence-repair loop, the action relay, and the `/genui` HTTP
  * surface (action intake plus the hardened lazy-engine asset route). The dsh-go
  * native projection, standalone artifact export, gallery, achievements, and
@@ -63,7 +64,7 @@ export const genuiBundle: GenuiHarnessBundle = {
           {
             name: GENUI_FENCE_SECTION,
             description:
-              "Teaches the model how and when to render reply UI with the dsh-ui fence.",
+              "Teaches the model how and when to render reply UI with the decaf-ui fence.",
             order: GENUI_PROMPT_ORDER,
             interpolate: false,
             text:
@@ -101,6 +102,12 @@ export const genuiBundle: GenuiHarnessBundle = {
       ctx.effect(
         ctx.tools.register(new ValidateGenuiTool(fenceEnabled), ctx.context)
       );
+      ctx.effect(
+        ctx.tools.register(
+          new ValidateGenuiTool(fenceEnabled, GENUI_VALIDATE_TOOL_LEGACY_NAME),
+          ctx.context
+        )
+      );
     }
 
     actions.configure(settings.actions.enabled, ctx.context);
@@ -125,7 +132,7 @@ export const genuiBundle: GenuiHarnessBundle = {
           ctx.context,
           {
             description:
-              "Checks finished turns for invalid dsh-ui fences and enqueues a repair turn when needed.",
+              "Checks finished turns for invalid decaf-ui fences and enqueues a repair turn when needed.",
           }
         )
       );

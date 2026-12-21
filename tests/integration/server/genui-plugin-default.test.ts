@@ -67,7 +67,8 @@ describe("harness server integration: genui plugin enabled by default", () => {
 
       const tools = await libService<LibToolRegistry>("harness-tools");
       report.assertToBeDefined(tools.get("render_ui"), "render_ui tool registered");
-      report.assertToBeDefined(tools.get("validate_dsh_ui"), "validate_dsh_ui tool registered");
+      report.assertToBeDefined(tools.get("validate_decaf_ui"), "validate_decaf_ui tool registered");
+      report.assertToBeDefined(tools.get("validate_dsh_ui"), "validate_dsh_ui alias registered");
 
       await submitReport(reporter, report, {
         status: 200,
@@ -118,7 +119,8 @@ describe("harness server integration: genui plugin disabled beats the default", 
 
       const tools = await libService<LibToolRegistry>("harness-tools");
       report.assertToBe(undefined, tools.get("render_ui"), "render_ui tool absent");
-      report.assertToBe(undefined, tools.get("validate_dsh_ui"), "validate_dsh_ui tool absent");
+      report.assertToBe(undefined, tools.get("validate_decaf_ui"), "validate_decaf_ui tool absent");
+      report.assertToBe(undefined, tools.get("validate_dsh_ui"), "validate_dsh_ui alias absent");
 
       await submitReport(disabledReporter, report, {
         status: 200,

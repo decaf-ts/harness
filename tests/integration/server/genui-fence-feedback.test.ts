@@ -26,7 +26,8 @@ process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
 jest.setTimeout(90000);
 
-const invalidFence = (body: string) => `Here is the UI:\n\n\`\`\`dsh-ui\n${body}\n\`\`\`\n`;
+const invalidFence = (body: string, label = "decaf-ui") =>
+  `Here is the UI:\n\n\`\`\`${label}\n${body}\n\`\`\`\n`;
 
 describe("harness server integration: genui turn-boundary fence feedback loop", () => {
   const reporter = installReporter("integration-server-genui-fence-feedback");
@@ -76,7 +77,7 @@ describe("harness server integration: genui turn-boundary fence feedback loop", 
       const llm = await libMockLlm();
 
       llm.enqueue({ text: invalidFence("not json alpha"), finishReason: "stop" });
-      llm.enqueue({ text: invalidFence("not json beta"), finishReason: "stop" });
+      llm.enqueue({ text: invalidFence("not json beta", "dsh-ui"), finishReason: "stop" });
       llm.enqueue({ text: invalidFence("not json gamma"), finishReason: "stop" });
       await send("render the first UI");
 

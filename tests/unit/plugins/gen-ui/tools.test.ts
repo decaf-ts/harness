@@ -1,5 +1,7 @@
 import "reflect-metadata";
 import {
+  GENUI_VALIDATE_TOOL_LEGACY_NAME,
+  GENUI_VALIDATE_TOOL_NAME,
   RenderUiTool,
   ValidateGenuiTool,
 } from "../../../../plugins/gen-ui/src/tools/genui.tools";
@@ -46,9 +48,53 @@ describe("render_ui tool", () => {
     expect(output.content).toContain("status=invalid");
     expect(output.content).toContain("diagnostic=");
   });
+
+  it("C18 RenderUiTool description names the decaf-ui fence", () => {
+    const description = new RenderUiTool().description;
+    expect(description).toContain("use a decaf-ui fence");
+    expect(description).not.toContain("dsh-ui");
+  });
 });
 
-describe("validate_dsh_ui tool", () => {
+describe("validate_decaf_ui tool", () => {
+  it("C7 ValidateGenuiTool is named validate_decaf_ui and teaches decaf-ui", () => {
+    const tool = new ValidateGenuiTool();
+    expect(tool.name).toBe("validate_decaf_ui");
+    expect(GENUI_VALIDATE_TOOL_NAME).toBe("validate_decaf_ui");
+    expect(GENUI_VALIDATE_TOOL_LEGACY_NAME).toBe("validate_dsh_ui");
+    expect(tool.description).toContain("decaf-ui");
+    expect(tool.description).not.toContain("dsh-ui");
+    expect(tool.description).not.toContain("validate_dsh_ui");
+  });
+
+  it("C8 the legacy validate_dsh_ui alias returns the canonical validation protocol", async () => {
+    const canonical = await new ValidateGenuiTool().execute({
+      spec: JSON.stringify(VALID_SPEC),
+    });
+    const legacy = await new ValidateGenuiTool(
+      true,
+      GENUI_VALIDATE_TOOL_LEGACY_NAME
+    ).execute({ spec: JSON.stringify(VALID_SPEC) });
+
+    expect(legacy.content).toContain("status=valid");
+    expect(legacy.content).toContain("next=emit_fence");
+    expect(legacy.content).toContain("validated_json:");
+    const jsonOf = (content: string) =>
+      content.slice(content.indexOf("validated_json:"));
+    expect(jsonOf(legacy.content)).toBe(jsonOf(canonical.content));
+  });
+
+  it("C9 ValidateGenuiTool under both names reports unrepairable JSON with repair=failed", async () => {
+    for (const name of [GENUI_VALIDATE_TOOL_NAME, GENUI_VALIDATE_TOOL_LEGACY_NAME]) {
+      const output = await new ValidateGenuiTool(true, name).execute({
+        spec: '{"items":[{"type":"text","content":}]}',
+      });
+      expect(output.content).toContain("status=invalid");
+      expect(output.content).toContain("error=invalid_json");
+      expect(output.content).toContain("repair=failed");
+    }
+  });
+
   it("accepts a valid fence body and echoes the validated JSON", async () => {
     const tool = new ValidateGenuiTool();
     const output = await tool.execute({ spec: JSON.stringify(VALID_SPEC) });

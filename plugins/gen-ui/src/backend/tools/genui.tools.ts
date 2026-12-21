@@ -229,7 +229,7 @@ export class RenderUiTool extends GenuiToolBase {
   readonly name = "render_ui";
   readonly description =
     "Render an interactive UI card in the conversation tool row by passing a GenUI spec (a white-listed component tree; see the genui skill or the system prompt reference). " +
-    "Use it for a standalone UI in the tool result; use a dsh-ui fence for inline reply content, or panel:true for the session panel. Both channels preserve interaction state; choose by placement. Follow the current usage preference and user request. " +
+    "Use it for a standalone UI in the tool result; use a decaf-ui fence for inline reply content, or panel:true for the session panel. Both channels preserve interaction state; choose by placement. Follow the current usage preference and user request. " +
     'The card is interactive client-side (tabs, buttons, inputs, switches); components carrying an "action" field send [genui-action] back to you when the user interacts, and you should re-render the updated UI.';
   readonly parameters = RENDER_UI_PARAMETERS;
 
@@ -276,8 +276,15 @@ export class RenderUiTool extends GenuiToolBase {
   }
 }
 
+/** Canonical name of the GenUI validator model tool. */
+export const GENUI_VALIDATE_TOOL_NAME = "validate_decaf_ui";
+/** Legacy GenUI validator tool name kept registered as a deprecated alias for one release. */
+export const GENUI_VALIDATE_TOOL_LEGACY_NAME = "validate_dsh_ui";
+const VALIDATE_LEGACY_PREFIX =
+  "Deprecated alias of validate_decaf_ui; kept for one release.";
+
 const VALIDATE_DESCRIPTION =
-  "Validate the JSON body of a ```dsh-ui fence BEFORE emitting it — use for non-trivial specs (≥3 nodes or containing a table); skip for trivial ones (≤2 nodes). " +
+  "Validate the JSON body of a ```decaf-ui fence BEFORE emitting it — use for non-trivial specs (≥3 nodes or containing a table); skip for trivial ones (≤2 nodes). " +
   'Pass the exact JSON text you are about to put inside the fence as the "spec" argument (a string). ' +
   "Returns a [genui-validation] protocol block with status, diagnostics, next action, and reply_language=conversation. " +
   "When invalid JSON is repairable, repaired_json contains the fixed body; emit it only with next=emit_repaired_fence. " +
@@ -297,7 +304,7 @@ const VALIDATE_PARAMETERS: Record<string, unknown> = {
         },
       ],
       description:
-        "The dsh-ui fence body to validate: pass the JSON as a string for an exact check, or as the spec object.",
+        "The decaf-ui fence body to validate: pass the JSON as a string for an exact check, or as the spec object.",
     },
   },
   required: ["spec"],
@@ -373,22 +380,32 @@ const COMMON_CAUSES =
   "likely_causes=unbalanced_delimiters,unescaped_quote,trailing_comma,unterminated_string,unescaped_backslash";
 
 /**
- * @description The `validate_dsh_ui` tool
- * @summary Pure local pre-flight validation for the ```dsh-ui fence channel. It
+ * @description The `validate_decaf_ui` tool (with the deprecated `validate_dsh_ui` alias)
+ * @summary Pure local pre-flight validation for the ```decaf-ui fence channel. It
  * parses the body, runs the shared guard, and reports where the spec breaks so
- * the model can repair before emitting. No LLM, network, or DOM access.
+ * the model can repair before emitting. No LLM, network, or DOM access. The
+ * legacy `validate_dsh_ui` name is a second instance of this class whose
+ * description carries the deprecation prefix and otherwise behaves identically.
  * @class ValidateGenuiTool
  * @extends GenuiToolBase
  * @category Plugins
  * @memberOf module:harness-genui
  */
 export class ValidateGenuiTool extends GenuiToolBase {
-  readonly name = "validate_dsh_ui";
-  readonly description = VALIDATE_DESCRIPTION;
+  readonly name: string;
+  readonly description: string;
   readonly parameters: Record<string, any>;
 
-  constructor(private readonly fenceEnabled = true) {
+  constructor(
+    private readonly fenceEnabled = true,
+    name: string = GENUI_VALIDATE_TOOL_NAME
+  ) {
     super();
+    this.name = name;
+    this.description =
+      name === GENUI_VALIDATE_TOOL_LEGACY_NAME
+        ? `${VALIDATE_LEGACY_PREFIX} ${VALIDATE_DESCRIPTION}`
+        : VALIDATE_DESCRIPTION;
     this.parameters = VALIDATE_PARAMETERS;
   }
 

@@ -193,7 +193,7 @@ describe("gen-ui visual kind: render_ui contract", () => {
   });
 });
 
-describe("gen-ui visual kind: validate_dsh_ui contract", () => {
+describe("gen-ui visual kind: validate_decaf_ui contract", () => {
   it("emits a valid visual fence and echoes validated_json", async () => {
     const output = await new ValidateGenuiTool().execute({
       spec: JSON.stringify(visualSpec()),
