@@ -214,4 +214,66 @@ PLANNER: DONE
 
 IMPLEMENTER: DONE
 
+## Review
+
+**Reviewer:** 2026-12-21, worktree `.claude/worktrees/genui`, branch `task/genui-2f58d598`,
+code head `9a3121d7b3f62ca529760b86108b3793a0c63c87`, base
+`cf7d325230df8f697295a87bbe5ed4c188410364`. Group 6 commits reviewed: `62afcdc`, `6c97362`,
+`09d9c8d`, `9a3121d` (per-commit `git show`, task-path diff and `git status`/`git diff`;
+other groups' commits excluded). Read-only on code except the doc fix below. Implementer
+delivery record committed as `a7278d8` (`DECAF-895 docs: record the tooling and docs stability
+delivery`).
+
+Skills read: `decaf-angular-consumer` (frontend Angular test/build target and aliases; no
+library edit), `decaf-angular-testing` (spec runner expectations; no Angular spec weakened
+beyond the current shell API), `typescript` (typed config, no new dependency),
+`skt-code-documenter` (module map, provider docs and token map accuracy), `code-reviewer`
+(diff hygiene, correctness, regression and security scan).
+
+### Gates rerun at head (`9a3121d`)
+
+- Root typecheck — `npx tsc -p tsconfig.json --noEmit`: exit 0 (`TypeScript: No errors found`).
+- Frontend typecheck gate — `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | grep -vc TS6059)" = 0`: exit 0 (TS6059 only).
+- Run unit — `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/structure/frontend-tooling-config.test.ts tests/unit/structure/agents-module-map.test.ts --verbose`: `Test Suites: 2 passed, 2 total`, `Tests: 5 passed, 5 total` (C4, C6, C9, C7, C8); test names match `checks.md`.
+- Run tokens — `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/frontend/harness-ui/tokens-css.test.ts --verbose`: `Test Suites: 1 passed, 1 total`, `Tests: 39 passed, 39 total`; includes C2 four imports in order, C12 narrowed check, C14 550 names, C26/C27 550 names/433 Table B rows, C25 no library-checkout/upstream path references.
+- Lint — `npm run lint`: exit 0, `✖ 1 problem (0 errors, 1 warning)` (pre-existing unused disable directive in `src/ui/gen-ui/schedule-data.ts`); no `ERR_MODULE_NOT_FOUND`.
+- C6 probe — `src/frontend/src/__lint_probe.ts` with `@decaf-ts/integrations/graph`: `npm run lint` exit 1, `no-restricted-imports` error on the restricted import; probe file removed (`No such file or directory`).
+- Run fe-top — `cd src/frontend && npx ng test --watch=false --include='**/shell/top/top.component.spec.ts'`: `Application bundle generation complete`, `Test Files 1 passed (1)`, `Tests 2 passed (2)`, exit 0; no NG0203 or unsupported `buildTarget` error.
+- Run fe-shell — `cd src/frontend && npx ng test --watch=false --include='**/shell/root-shell.component.spec.ts'`: `Application bundle generation complete`, `Test Files 1 passed (1)`, `Tests 13 passed (13)`, exit 0; no chart resolution error.
+- Frontend development build — `cd src/frontend && npx ng build --configuration development --output-path /home/demerson/.claude/jobs/b9e2f284/tmp/ngbuild-group6`: `Application bundle generation complete. [14.184 seconds]`, exit 0, `compute-engine` and `apexcharts-esm` lazy chunks built from declared deps; scratch output left in place per owner rule (no directory removal inside `bash -c`).
+
+### Static and contract checks
+
+- `src/frontend/angular.json` base..HEAD diff adds only the `test-build` target (`@angular/build:application`) and `test.options.buildTarget: harness-client:test-build`; the app `build` target stays `@angular-builders/custom-esbuild:application` with `src/frontend/esbuild.config.mjs` untouched.
+- `src/frontend/src/vitest.config.ts` aliases `echarts`, `apexcharts` and `@cortex-js/compute-engine` to root `node_modules` via `rootModule()`; the three root entries are directories and declared at `package.json:241,247,250`; `preserveSymlinks: true` is set. Group-6 commits touch no `package.json`/`package-lock.json` (the one `package.json` script line since base belongs to group 5 `a9dbf69`; lockfile unchanged).
+- `src/frontend/eslint.config.mjs` imports no `angular-eslint`; keeps `@eslint/js`, `typescript-eslint` recommended+stylistic, `@typescript-eslint/no-unused-vars` and the `no-restricted-imports` error; the probe proves real rule failure. `eslint-plugin-unused-imports` is also absent from `node_modules` and `package-lock.json` (`grep -c` = 0; path missing), so dropping it was required for C5/C6 and is accepted as a flagged decision.
+- Lint cleanup in `6c97362` (24 files): every changed line is a removed `@angular-eslint/*` disable directive turned into a reason comment, an underscore prefix on an unused local/function/parameter, or one `no-control-regex` disable in a spec; no runtime behavior change.
+- `AGENTS.md` module map lists `src/ui/` with `harness/`, `gen-ui/`, `slots/`, `agent/`, `files/` (exactly `ls src/ui/`) and all 27 `plugins/` directories matching `ls plugins/`; provider docs in `AGENTS.md`, `README.md`, `.env.template` agree on `DeepSeekLlmService`, `OpenAiCompatibleLlmService`, `OpenAiLlmService`, `MockLlmService`, `deepseek-flash` and `HARNESS__LLM__MODEL`; verified against `src/core/llm/LlmService.ts` (`DEFAULT_LLM_MODELS` and docs), `LlmSelector.ts` (built-ins plus registered provider precedence), `OpenAiLlmService.ts` (`@llmProvider` id `openai`) and `src/plugins/builtin/provider.bundle.ts` (built-in provider bundle).
+- Token inventory: live `src/ui/harness/styles/TOKEN-MAP.md` (709 lines) is the archived map with the absolute library-checkout path removed; Table B parses to 433 rows, root `:root` has 550 distinct `--dcf-harness-*` names (confirmed with the test parser), both `--dcf-harness-color-text-danger` and `--dcf-harness-shadow-chat-composer` are present, and `--dcf-window-zoom` matches `tokens.css:513,518-520`. `.history/harness-ui-tokens-and-elements/` is untouched since base (no commits); `src/ui/harness/styles/README.md:34` and `variables.css:10` point to the live map; `TOKENS.md` states no stale count and already lists both harness additions (lines 518-524).
+- `git diff cf7d325..HEAD -- upstream/` is empty; group-6 commits contain no screenshots, data directories or `environment.ts`; no group-6 commit edits `workdocs/ai/artifacts/`; no sensitive data or new reference-app name/path in the group-6 diff; commit subjects are `DECAF-895 ...` with no AI attribution. The working-tree `environment.ts` modification predates this review and was not committed or changed.
+
+### Flagged decisions
+
+- Accepted: dropped `eslint-plugin-unused-imports` together with `angular-eslint` — package absent from tree and lockfile (verified), no install/lockfile change allowed; keeps C5/C6 and still warns on unused TypeScript symbols.
+- Accepted: removed the `@angular/*` tsconfig path alias — removes the dual Angular runtime behind NG0203; frontend typecheck and dev build both exit 0.
+- Accepted: repaired the stale `root-shell.component.spec.ts` test-only against the current shell API — fe-shell 13/13 passes; no runtime code changed.
+- Accepted: narrowed `tokens-css` C12 to `tailwind.css`/`theme/variables.scss` plus `global.scss` present — later approved feature groups changed `global.scss`.
+- Accepted: corrected live TOKEN-MAP `--ao-window-zoom` to `--dcf-window-zoom` — follows the live `tokens.css` value source.
+
+### Notes (non-refusing)
+
+- `checks.md` `Run fe-top`/`Run fe-shell` and C1/C2 named `**/root-shell/...` include globs; earlier groups renamed the folder to `src/frontend/src/app/components/shell/`, so those literal patterns match no tests (`find` returns only `.../shell/top/top.component.spec.ts` and `.../shell/root-shell.component.spec.ts`). The current-tree equivalents pass; command globs fixed below.
+- `src/ui/harness/styles/tokens.css:12` header comment still references the archived `workdocs/ai/specs/features/harness-ui-tokens-and-elements/evidence/TOKEN-MAP.md` path; pre-existing at base, `tokens.css` is intentionally unchanged (identical to base; C14 expects clean styles worktree), while README and `variables.css` point to the live map.
+- `agents-module-map.test.ts` pins the 27 plugin directories required at this checkout; a future plugin directory will need this test updated.
+
+### Documentation fixes (reviewer)
+
+DOC FIXED: `workdocs/ai/specs/features/group-6-tooling-and-docs-stability/checks.md:6-7,22,25` - `Run fe-top`/`Run fe-shell` commands and C1/C2 include globs updated from `**/root-shell/...` to the current-tree `**/shell/...` specs after the earlier shell folder rename; proofs unchanged.
+
+### Verdict
+
+No refusing findings; all 10 checks and gates pass at the code head, and the flagged deviations are justified and documented.
+
 STATUS: DONE
+
+VERDICT: APPROVED

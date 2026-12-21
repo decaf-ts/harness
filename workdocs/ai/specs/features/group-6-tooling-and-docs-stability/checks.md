@@ -3,8 +3,8 @@
 Build: `npx tsc -p tsconfig.json --noEmit`; `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | grep -vc TS6059)" = 0`
 Run unit: `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/structure/frontend-tooling-config.test.ts tests/unit/structure/agents-module-map.test.ts --verbose`
 Run tokens: `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/frontend/harness-ui/tokens-css.test.ts --verbose`
-Run fe-top: `cd src/frontend && npx ng test --watch=false --include='**/root-shell/top/top.component.spec.ts'`
-Run fe-shell: `cd src/frontend && npx ng test --watch=false --include='**/root-shell/root-shell.component.spec.ts'`
+Run fe-top: `cd src/frontend && npx ng test --watch=false --include='**/shell/top/top.component.spec.ts'`
+Run fe-shell: `cd src/frontend && npx ng test --watch=false --include='**/shell/root-shell.component.spec.ts'`
 Plan: `workdocs/ai/specs/features/group-6-tooling-and-docs-stability/plan.md`
 
 This group runs LAST, after the feature groups. Re-read `src/ui/harness/styles/tokens.css` before
@@ -19,10 +19,10 @@ frontend development build are lone command proofs judged by exit code.
 
 ### S1 - Frontend unit-test target and chart resolution
 
-**C1** - `ng test --include='**/root-shell/top/top.component.spec.ts'` builds with an `@angular/build:application` target and passes with no NG0203 error (AC 1)
+**C1** - `ng test --include='**/shell/top/top.component.spec.ts'` builds with an `@angular/build:application` target and passes with no NG0203 error (AC 1)
 Proof: run fe-top | passed
 
-**C2** - `ng test --include='**/root-shell/root-shell.component.spec.ts'` resolves `echarts`, `apexcharts` and `@cortex-js/compute-engine` to declared root dependencies and passes (AC 2)
+**C2** - `ng test --include='**/shell/root-shell.component.spec.ts'` resolves `echarts`, `apexcharts` and `@cortex-js/compute-engine` to declared root dependencies and passes (AC 2)
 Proof: run fe-shell | passed
 
 **C3** - `cd src/frontend && npx ng build --configuration development` exits 0 resolving the three chart packages from declared dependencies with no manual symlink or stub outside the repo (AC 3)
