@@ -215,3 +215,22 @@ Tokens:
 - implementer: not available
 
 FIX1: DONE
+
+## Re-review (round 1)
+
+Reviewed only `git diff 0072b8c..HEAD` = commit `17ba0ee` (`DECAF-895 test(ui-files): fit moved specs to the repo gates`): exactly the five spec-line edits of plan AC 2 (`src/ui/files/services/AtFileService.spec.ts:87,102,104,117` `collect(...).values;` -> `collect(...);`; `src/ui/files/components/at-file-composer/at-file-composer.component.spec.ts:99` `'.chat-composer__input'` -> `'textarea'`) plus flow docs and the `moved-vs-library.mjs` update; no production line changed. Planner decision (`## Decision (round 1)`) accepted.
+
+Checks re-run at head `17ba0ee`:
+- C1/C2: `node .../evidence/moved-vs-library.mjs /home/demerson/development/pdm/decaf/for-angular/src/files src/ui/files` -> `files 33, changed lines 62`, exit 0 (script inspected: accepts only those two `.spec.ts` rewrites).
+- F1: `npx eslint src/ui/files src/ui/harness/workspaces/harness-workspace-chat tests/unit/frontend/harness-ui/at-file-utils.test.ts` -> `ESLint: No issues found`, exit 0. FIXED.
+- F2: `npx jest tests/unit/frontend/harness-ui tests/unit/structure` -> `Test Suites: 7 failed, 16 passed, 23 total` / `Tests: 17 failed, 184 passed, 201 total`; 17 failing tests, same names/count as the base list; the new B7 stale-hooks failure is gone. FIXED.
+- C3: `npx jest tests/unit/frontend/harness-ui/at-file-utils.test.ts --verbose` -> `Tests: 23 passed, 23 total`, exit 0.
+- C4, C5, C8: exit 0.
+- C6: `npx ng build --configuration development` exit 0 (`Application bundle generation complete. [9.708 seconds]`); `bundle-sources.mjs` -> `library src/files sources 0, src/ui/files sources 1`, exit 0. No production source changed, so the round-0 C7 walk stands.
+
+No refusing findings. No new notes.
+
+Token report:
+- reviewer: not available (harness exposes no token counts)
+
+VERDICT1: APPROVED
