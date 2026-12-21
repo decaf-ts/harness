@@ -1,19 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
+import { NgxMenuService } from '@decaf-ts/for-angular';
+import { HARNESS_PREFERENCES_API } from '@harness/ui';
 import { RootShellComponent } from './root-shell.component';
+import { ShellSlotDirective } from './slot.directive';
 import { SHELL_LAYOUT_PERSIST_NAME, defaultShellLayout, normalizeShellLayout } from './store/shell-layout.store';
 import { rootShellTheme } from './theme';
 
 @Component({
   standalone: true,
-  imports: [RootShellComponent],
+  imports: [RootShellComponent, ShellSlotDirective],
   template: `
-    <app-root-shell>
+    <app-root-shell [headerEnabled]="true">
       <div top data-testid="p-top">top</div>
-      <div header data-testid="p-header">tabs</div>
       <section main data-testid="p-main">main</section>
       <p data-testid="p-default">default</p>
       <div bottom data-testid="p-bottom">composer</div>
@@ -27,21 +29,39 @@ class HostComponent {}
 
 const q = (root: HTMLElement, id: string): HTMLElement | null => root.querySelector(`[data-testid="${id}"]`);
 const btn = (root: HTMLElement, id: string) => root.querySelector<HTMLButtonElement>(`[data-testid="${id}"] button`)!;
-const CENTER = ['root-shell-top', 'root-shell-header', 'root-shell-main', 'root-shell-bottom', 'root-shell-footer'];
+const CENTER = ['root-shell-top', 'root-shell-main', 'root-shell-bottom', 'root-shell-footer'];
 
 function create() {
   const fixture = TestBed.createComponent(HostComponent);
   fixture.detectChanges();
   const shell = fixture.debugElement.children[0].componentInstance as RootShellComponent;
-  return { fixture, el: fixture.nativeElement as HTMLElement, shell };
+  const menu = fixture.debugElement.children[0].injector.get(NgxMenuService);
+  return { fixture, el: fixture.nativeElement as HTMLElement, shell, menu };
 }
 
 const root = (el: HTMLElement) => q(el, 'root-shell')!;
 const grid = (el: HTMLElement) => q(el, 'root-shell-grid')!;
 
 describe('RootShellComponent', () => {
-  beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideTranslateService(), provideRouter([])] });
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService(),
+        provideRouter([{ path: '', children: [] }]),
+        {
+          provide: HARNESS_PREFERENCES_API,
+          useValue: {
+            settings: async () => ({ values: {} }),
+            updateSettings: async (values: Record<string, unknown>) => ({ values }),
+            providerDefault: async () => null,
+            setProviderDefault: async (provider: string, model?: string) => ({ provider, model }),
+            uploadBrandingAsset: async () => ({ version: 1 }),
+            deleteBrandingAsset: async () => undefined,
+          },
+        },
+      ],
+    });
+    await TestBed.inject(Router).navigateByUrl('/');
     localStorage.removeItem(SHELL_LAYOUT_PERSIST_NAME);
   });
   afterEach(() => {
@@ -53,7 +73,6 @@ describe('RootShellComponent', () => {
     const { el } = create();
     const inRegion = (child: string, region: string) => q(el, region)?.contains(q(el, child)) ?? false;
     expect(inRegion('p-top', 'root-shell-top')).toBe(true);
-    expect(inRegion('p-header', 'root-shell-header')).toBe(true);
     expect(inRegion('p-main', 'root-shell-main')).toBe(true);
     expect(inRegion('p-default', 'root-shell-main')).toBe(true);
     expect(inRegion('p-bottom', 'root-shell-bottom')).toBe(true);
@@ -89,7 +108,6 @@ describe('RootShellComponent', () => {
     expect(shell.rightExpanded()).toBe(true);
     expect(root(el).dataset['rightExpanded']).toBe('true');
     for (const id of CENTER) expect(q(el, id)!.dataset['visibility'], id).toBe('hidden');
-    expect(root(el).dataset['sidebarLeft']).toBe('open');
     btn(el, 'root-shell-right-expand').click();
     fixture.detectChanges();
     for (const id of CENTER) expect(q(el, id)!.dataset['visibility'], id).toBe('visible');
@@ -115,19 +133,10 @@ describe('RootShellComponent', () => {
     }
   });
 
-  it('toggles the color scheme from the header theme button', () => {
-    const { fixture, el } = create();
-    const toggle = btn(el, 'root-shell-theme-toggle');
-    expect(q(el, 'root-shell-header')!.contains(toggle)).toBe(true);
-    const initial = document.documentElement.classList.contains('dcf-palette-dark');
-    expect(toggle.getAttribute('aria-pressed')).toBe(String(initial));
-    toggle.click();
-    fixture.detectChanges();
-    expect(document.documentElement.classList.contains('dcf-palette-dark')).toBe(!initial);
-    expect(btn(el, 'root-shell-theme-toggle').getAttribute('aria-pressed')).toBe(String(!initial));
-    btn(el, 'root-shell-theme-toggle').click();
-    fixture.detectChanges();
-    expect(document.documentElement.classList.contains('dcf-palette-dark')).toBe(initial);
+  it('renders the header when enabled', () => {
+    const { el } = create();
+    expect(q(el, 'root-shell-header')).not.toBeNull();
+    expect(btn(el, 'root-shell-right-toggle')).toBeTruthy();
   });
 
   it('re-docks right through its position model', () => {
@@ -136,7 +145,7 @@ describe('RootShellComponent', () => {
     shell.rightPosition.set('left');
     fixture.detectChanges();
     expect(grid(el).style.getPropertyValue('--rs-dock-left')).toBe(width);
-    expect(root(el).style.getPropertyValue('--rs-dock-right')).toBe('0px');
+    expect(grid(el).style.getPropertyValue('--rs-dock-right')).toBe('0px');
     shell.rightPosition.set('bottom');
     fixture.detectChanges();
     expect(grid(el).style.getPropertyValue('--rs-dock-bottom')).toBe(`${shell.rightHeight()}px`);
@@ -171,28 +180,29 @@ describe('RootShellComponent', () => {
   });
 
   it('renders the library imenu next to the content column inside ion-split-pane', () => {
-    const { fixture, el, shell } = create();
+    const { fixture, el, menu } = create();
     const pane = el.querySelector('ion-split-pane')!;
-    const menu = pane.querySelector('ngx-decaf-imenu')!;
-    expect(menu.parentElement).toBe(pane);
+    const imenu = pane.querySelector('ngx-decaf-imenu')!;
+    expect(imenu.parentElement).toBe(pane);
     expect(root(el).id).toBe(pane.getAttribute('contentid') ?? root(el).id);
     expect(root(el).parentElement).toBe(pane);
-    shell.sidebarLeftFixed.set(false);
-    shell.sidebarLeftCollapsed.set(true);
+    menu.fixed.set(false);
+    menu.collapsed.set(true);
     fixture.detectChanges();
-    expect(root(el).dataset['sidebarLeftRail']).toBe('true');
-    shell.sidebarLeftFixed.set(true);
-    shell.sidebarLeftCollapsed.set(false);
+    expect(pane.classList.contains('dcf-collapsed')).toBe(true);
+    expect(pane.classList.contains('dcf-fixed')).toBe(false);
+    menu.fixed.set(true);
+    menu.collapsed.set(false);
     fixture.detectChanges();
-    expect(root(el).dataset['sidebarLeftRail']).toBe('false');
+    expect(pane.classList.contains('dcf-fixed')).toBe(true);
+    expect(pane.classList.contains('dcf-collapsed')).toBe(false);
   });
 
   it('hides regions through the shell visibility models', () => {
-    const { fixture, el, shell } = create();
-    shell.sidebarLeftVisibility.set(false);
+    const { fixture, el, shell, menu } = create();
+    menu.visible.set(false);
     shell.footerVisibility.set(false);
     fixture.detectChanges();
-    expect(root(el).dataset['sidebarLeft']).toBe('closed');
     expect(root(el).dataset['footer']).toBe('closed');
     expect(el.querySelector('ngx-decaf-imenu')).toBeNull();
     expect(grid(el).style.getPropertyValue('--rs-footer')).toBe('0px');
@@ -201,33 +211,30 @@ describe('RootShellComponent', () => {
   it('rehydrates the persisted layout', () => {
     const stored = defaultShellLayout();
     stored.right.position = 'top';
+    stored.right.expanded = true;
     stored.footer.visibility = true;
-    stored.sidebarLeft.fixed = false;
-    stored.sidebarLeft.collapsed = true;
     localStorage.setItem(SHELL_LAYOUT_PERSIST_NAME, JSON.stringify(stored));
     const { shell } = create();
-    expect(shell.sidebarLeftFixed()).toBe(false);
-    expect(shell.sidebarLeftCollapsed()).toBe(true);
+    expect(shell.rightExpanded()).toBe(true);
     expect(shell.rightPosition()).toBe('top');
     expect(shell.footerVisibility()).toBe(true);
   });
 
-  it('normalizes an older snapshot without the sidebar rail state', () => {
-    const older: Record<string, unknown> = { ...defaultShellLayout(), sidebarLeft: { visibility: true } };
-    const layout = normalizeShellLayout(older);
-    expect(layout.sidebarLeft).toEqual({ visibility: true, collapsed: false, fixed: true });
-    expect(normalizeShellLayout({ sidebarLeft: { fixed: true, collapsed: true } }).sidebarLeft.collapsed).toBe(false);
+  it('normalizes a partial snapshot over the defaults', () => {
+    const layout = normalizeShellLayout({ right: { expanded: true } });
+    expect(layout.right.expanded).toBe(true);
+    expect(layout.right.visibility).toBe(true);
+    expect(layout.right.position).toBe('right');
   });
 
   it('writes layout changes back to the store after the debounce', () => {
     vi.useFakeTimers();
     const { fixture, shell } = create();
-    shell.sidebarLeftFixed.set(false);
-    shell.sidebarLeftCollapsed.set(true);
+    shell.footerVisibility.set(true);
     fixture.detectChanges();
     TestBed.tick();
-    expect(JSON.parse(localStorage.getItem(SHELL_LAYOUT_PERSIST_NAME) ?? 'null')?.sidebarLeft?.collapsed).not.toBe(true);
+    expect(JSON.parse(localStorage.getItem(SHELL_LAYOUT_PERSIST_NAME) ?? 'null')?.footer?.visibility).not.toBe(true);
     vi.advanceTimersByTime(300);
-    expect(JSON.parse(localStorage.getItem(SHELL_LAYOUT_PERSIST_NAME)!).sidebarLeft.collapsed).toBe(true);
+    expect(JSON.parse(localStorage.getItem(SHELL_LAYOUT_PERSIST_NAME)!).footer.visibility).toBe(true);
   });
 });
