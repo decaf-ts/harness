@@ -461,3 +461,130 @@ Full details and recorded request/response payloads, DOM texts, geometry and con
 - Lane3 flagged decisions remain as recorded above.
 
 STATUS: DONE
+
+## Review
+
+**Reviewer:** 2026-12-21, worktree `.claude/worktrees/genui`, branch
+`task/genui-2f58d598`, head `a67816a086ce6cec1f71abde72a700df06cfacfe`, base
+`cf7d325230df8f697295a87bbe5ed4c188410364`. Task diff read scoped to the task's
+`## Files to change` plus the changed `tests/integration/server/ai-providers-routing.test.ts`
+(`git diff <base>..HEAD -- <task paths>` and per-commit `git show` for the six task commits
+`49d9f82`, `8a7c490`, `fa65336`, `342581e`, `fe7eaf4`, `a67816a`; other lanes' commits on the
+branch excluded). Read-only on code; no documentation fixes needed. Text evidence:
+`evidence/review-head-gates.md`, `evidence/review-head-live-walk.md`, plus raw
+`evidence/review-head-*` text/JSON captures.
+
+Skills reviewed: `decaf-angular-consumer` (workspace chat/transport/API client imports through
+`@harness/ui`/`@harness/agent`/`@harness/gen-ui`, no library edits), `decaf-angular-component`
+(theme.ts slots and READMEs updated on the three touched components, signals API, `@Dynamic`
+kept), `decaf-angular-styling` (Tailwind utilities and dark pairs in the dock/action themes,
+max-width 744 px and translucent surface verified in the browser), `decaf-angular-testing`
+(unit tests under `tests/` for non-Angular helpers, browser walks for DOM/layout),
+`typescript` (additive optional `LlmProviderDescriptor.active`, typed route contracts),
+`skt-code-documenter` (JSDoc current on touched symbols and docs), `playwright-cli` (live
+walks), `code-reviewer` (correctness, regressions, contract/test coverage).
+
+### Gates rerun at head (one heavy command at a time, foreground)
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Root typecheck | `npx tsc -p tsconfig.json --noEmit` | exit 0 (`TypeScript: No errors found`) |
+| Frontend typecheck gate | `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 \| grep 'error TS' \| grep -vc TS6059)" = 0` | exit 0 |
+| Scoped ESLint | `npx eslint <changed core/server/shared/ui ts files> --no-warn-ignored` | exit 0 (`ESLint: No issues found`) |
+| Build | `npm run build` | exit 0 (`Scripts built successfully.`); generated `src/frontend/src/environments/environment.ts` rewritten and left uncommitted |
+| Run unit | `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/core/llm/selector.test.ts tests/unit/frontend/harness-ui/workspace-queue-state.test.ts --verbose` | `Test Suites: 2 passed, 2 total`; `Tests: 18 passed, 18 total`; exit 0 |
+| Run server | `NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=4096" npx jest tests/integration/server/session-fork.test.ts --verbose` | `Test Suites: 1 passed, 1 total`; `Tests: 3 passed, 3 total`; exit 0 |
+| Provider/session-default integration | `NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=4096" npx jest tests/integration/server/ai-providers-routing.test.ts tests/integration/server/session-default-model.test.ts --runInBand` | `Test Suites: 2 passed, 2 total`; `Tests: 6 passed, 6 total`; exit 0 |
+
+### Live scenario at head (real model, text evidence only)
+
+- **C1-C5 — PASS**: `POST /sessions` body/response, `GET /sessions` row and `GET /workspaces`
+  `sessionIds` carry the workspace id; sidebar lists the new row without refresh; `New session`
+  and first send mirror `?sessionId=`; bare `/workspace/<id>` shows the greeting with 0 messages;
+  reload reopens the durable transcript (`evidence/review-head-live-walk.md`).
+- **C6, C9 — PASS**: `GET /ai/providers` custom `models:["pdm"]`, `defaultModel:"pdm"`,
+  `active:true`, other descriptors omit `active`; empty `HARNESS__LLM__MODEL=` restart gives
+  `models:[]`, no `defaultModel`, `active:true`; picker trigger `pdm`, `Custom` checked with
+  `pdm Default`, message body `"provider":"Custom","model":"pdm"`.
+- **C11-C13 — C12/C13 PASS; C11 FAIL (refusing finding 1)**: accepted `POST /genui/actions`
+  (`accepted:true`) opens `/events/stream?sessionId=` and appends `[genui-action] pick_b` plus
+  `Picked B. Next?` live without reload; failed intercepted action shows `data-status="failed"`
+  and opens no stream with no application console error. The clicked block's provenance box
+  shows `sent` briefly then disappears when the action turn ends and the transcript reloads
+  (block parts drift `text:4` -> `text:1`), violating AC 11's per-block provenance retention.
+- **C14-C16 — PASS**: dock above composer (`max-width: 744px`, width 688, background
+  `oklab(0.955 0 0 / 0.85)`, `blur(8px)`, bottom 541 above composer top 549), payload and
+  `Allow once`/`Deny` (pt `Permitir uma vez`/`Negar`); Allow/Deny post
+  `{"answer":{"approved":true|false}}` `201`, remove the dock, refresh interactions and refocus
+  the composer textarea; terminal disabled and intercepted `500` render 0 docks with no
+  application console error.
+- **C17-C18, C20, C22 — PASS**: en `Roll back to here`/`Fork`, pt `Voltar até aqui`/`Bifurcar`,
+  aria labels match, rollback disabled on the last assistant message and fork enabled; rollback
+  posts `/sessions/:id/rewind` with the next user message id and opens `rewind-...`; fork posts
+  `/sessions/:id/fork` with the assistant message id `agent-chat-...:7`, response
+  `{"sessionId":"d314a056-...","sourceSessionId":"agent-chat-...","boundarySeq":9}`, opens the
+  child, child reload renders the copied prefix and shows `parentSessionId`/`origin:"fork"`,
+  source stays active/listed and unchanged.
+- **C23-C24 — PASS**: queued bubble renders and `localStorage["dcf-harness-workspace-queue:<id>"]`
+  holds `[{"id":"queued:1","text":"Reply with exactly: QUEUED-ONE","attachments":[]}]`; reload
+  restores the bubble and key, then the restored flush posts the queued message once
+  (`{"content":"Reply with exactly: QUEUED-ONE","provider":"Custom","model":"pdm"}`) and removes
+  the key; unit test covers per-session restore (`session-a`/`session-b`, `session-c` empty).
+
+### Refusing findings
+
+1. **MEDIUM — Block-scoped GenUI action provenance is erased by the new turn-end transcript
+   reload** (`src/ui/harness/workspaces/workspace.service.ts:543-556`,
+   `src/ui/genui/genui-action.service.ts:84-116`,
+   `src/ui/genui/components/genui-block/genui-block.component.ts:52`). `GenuiActionService` is
+   provided per Genui block, and `WorkspaceService.followGenuiAction` calls
+   `loadTranscript(sessionId)` on `turn/end`. For a freshly streamed reply the live message/block
+   instances carry part ids like `text:4:inline:1`; the durable reload recreates them with
+   `text:1:inline:*` (the pre-existing live→replay part-id drift in `BUG-21-12-2026-12`), so the
+   block component and its `GenuiActionService` are destroyed and the provenance box disappears
+   about when the model reply arrives. Before this change the box stayed visible after the
+   accepted action (the reply simply did not render live); the new automatic reload newly reaches
+   and hides it. Repro/probe at head (`evidence/review-head-live-walk.md` C11, raw
+   `evidence/review-head-c11-provenance-timeline.txt`): fresh workspace session, real provider
+   `custom`/`pdm`, prompt for two `decaf-ui` fences with `Pick A`/`Pick B`; click `Pick B` and
+   sample `[data-genui-block]` `data-genui-spec` plus
+   `ngx-decaf-genui-action-provenance [data-status]` every 50 ms:
+   `[{"t":0,"blocks":["text:4:inline:0","text:4:inline:1"],"statuses":[]},{"t":50,"blocks":["text:4:inline:0","text:4:inline:1"],"statuses":["sent"]},{"t":2550,"blocks":["text:1:inline:0","text:1:inline:1"],"statuses":[]}]`.
+   After the turn the clicked block (`Pick B`, `text:4:inline:1`) has no provenance box; only a
+   later action on the already-replayed blocks kept its box. The `checks.md` C11 walked line
+   itself records `pick_a` provenance (`text:1`) after clicking `pick_b` in `text:4`, matching
+   the wipe. Required output: after the action's `turn/end` the clicked block still renders its
+   provenance box (`data-status="sent"`, name `pick_b`) with stable block/spec identity (AC 11
+   "while keeping each block's own provenance signal"). Fix: preserve message/block identity
+   across the turn-end transcript reload (or key provenance by durable message/segment identity
+   instead of the recreated component instance) and add a regression asserting the clicked
+   block's provenance survives the action turn end.
+
+### Notes (non-refusing)
+
+- Out-of-scope ticket filed for the implementer's observation: forked/rewound children do not
+  inherit the source `workspaceId`, so they are absent from the workspace sidebar list while
+  opening/reloading correctly through `?sessionId=<child>` (AC 19/21 only require source listed
+  and child opened/reopened): `workdocs/ai/artifacts/TICKET-21-12-2026-13-forked-and-rewound-child-sessions-are-not-listed-under-the-workspace.md`.
+- Pre-existing console noise seen in the live runs: `ensureSession` logs an application error for
+  its expected `404` `GET /sessions/<new>` probe, and the browser network log records
+  `/providers/default` `404`, intercepted `500`s and disabled-terminal `404`s. The failed GenUI
+  action (C13) and quiet terminal polling (C16) added no application console error.
+- C24 restored flush fired after the 400 ms render delay once the reloaded page considered the
+  chat idle while the server turn was still waiting for approval; the queued POST happened once
+  and the queued prompt rendered once after the turn settled, matching the implementer's
+  flagged decision and `checks.md` walk.
+- Full `npm run test:all` / `test:integration` was not rerun per the dispatch
+  (`BUG-21-12-2026-10`); full integration suite and plugin builds excluded.
+
+### Documentation fixes (reviewer)
+
+DOC FIXED: none.
+
+### Tokens
+
+- reviewer: not available
+
+STATUS: DONE
+
+VERDICT: CHANGES REQUESTED
