@@ -1,12 +1,10 @@
 # open-with-plugin - report
 
-**Base commit:** d306d51428287367e66fe9ddb0716c3e10ecb624
+**Base commit:** e64f8baa8ffc42fe3c75093426f25cd280e05f41
 
-(The planner started when HEAD was `840909d49513887acfb148ce3e491cbbe452d9f6`; the sibling task
-`BUG-21-12-2026-17` landed `e9f609b`, `b9ed5f6` and `d306d51` on the shared branch
-`task/f49ca29c` while this planner was reading. `d306d51` is the clean HEAD before this task's
-first commit (`7e6a0f0`); the spec was revised by the owner corrections below. Other uncommitted
-changes in the worktree belong to that sibling task and were not touched.)
+(Spec written 2026-12-21 and refreshed the same day against HEAD `e64f8ba` after the `refactoring`
+merge `ce6cea4`; see `## Refresh amendments` below. Uncommitted changes under
+`workdocs/ai/tasks/BUG-21-12-2026-17-*` belong to another delivery and were left untouched.)
 
 ## Playbook
 
@@ -120,8 +118,9 @@ host open failure is also `502`).
   frontend slice, then docs and integration proofs.
 - Shared mutable state: `tests/unit/shared/settings/workspace-preferences.test.ts` and
   `tests/unit/server/boot-config.test.ts` are shared with the baseline; one implementer owns them.
-- Smallest safe decomposition: one implementer, one worktree; slices end in checks (S1-S2 backend,
-  S3 settings, S4 UI, S5 packaging/docs).
+- Smallest safe decomposition: one implementer, one checkout (in place on branch
+  `spec/open-with-plugin`); slices end in checks (S1-S2 backend, S3 settings, S4 UI, S5
+  packaging/docs).
 
 ## Planner steps
 
@@ -173,16 +172,16 @@ topbar has only tabs and the new-session button; Settings > Workspace has no Def
 
 ## Baseline gates
 
-Recorded in `evidence/BASELINE.md`. Summary at base `b9ed5f6`:
+Recorded in `evidence/BASELINE.md`. Summary at base `e64f8ba`:
 
 | Gate | Result |
 | --- | --- |
-| `npx tsc -p tsconfig.json --noEmit` | exit 0 (2.8 s) |
-| frontend typecheck, canonical filtered (`cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`, non-TS6059 count) | raw exit 2, 348 `TS6059` only; filtered count 0 (3.0 s) |
-| `npx eslint` on the touched area | exit 0, no issues (0.5 s) |
-| `jest` workspace preferences + boot config | 2 suites, 16 tests passed (3.6 s) |
-| `jest` integration workspace settings | 1 suite, 4 tests passed (3.6 s) |
-| `npm run test:frontend -- src/app/components/shell/top/top.component.spec.ts` | 1 file, 2 tests passed (11 s) |
+| `npx tsc -p tsconfig.json --noEmit` | exit 0 (2.9 s) |
+| frontend typecheck, canonical filtered (`cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`, non-TS6059 count) | raw exit 2, 348 `TS6059` only; filtered count 0 (2.9 s) |
+| `npx eslint` on the existing touched-area paths of the Build line | exit 0, 0 errors (0.6 s; frontend `src/app/**` ignored by `src/frontend/eslint.config.mjs`, warnings only) |
+| `jest` workspace preferences + boot config + host open-in-app | 3 suites, 28 tests passed (3.6 s) |
+| `jest` integration workspace settings | 1 suite, 4 tests passed (3.9 s) |
+| `npm run test:frontend -- 'src/app/components/shell/top/top.component.spec.ts'` | 1 file, 2 tests passed (11.5 s) |
 
 ## Complexity
 
@@ -199,7 +198,7 @@ Recorded in `evidence/BASELINE.md`. Summary at base `b9ed5f6`:
 required: extend `tests/unit/shared/settings/workspace-preferences.test.ts` to guard
 `normalizeWorkspacePreferences` for the new `defaultEditor` field (omitted/null/empty -> `null`,
 valid discovered ids accepted, non-string, malformed and over-length ids rejected with 400) and
-keep the existing `sidebarCollapse`/`sidebarActions`/`workFolder` cases; extend
+keep the existing `sidebarCollapse`/`sidebarActions`/`workFolder`/`turnRailThreshold` cases; extend
 `tests/unit/server/boot-config.test.ts` to guard that `DEFAULT_ENABLED_PLUGINS` contains
 `@decaf-ts/harness-open-with` while an explicit `enabledPlugins` list still replaces defaults and
 `PLUGINS__ENABLED__N` appends after the defaults; keep `tests/unit/server/host/open-in-app.test.ts`
@@ -207,6 +206,30 @@ green as the guard that the parity-tested host open-in-app catalog is unchanged;
 `tests/integration/server/settings-workspace-branding.test.ts` with the `defaultEditor`
 round-trip and invalid-value rejection.
 
+## Refresh amendments (2026-12-21, base `e64f8ba`)
+
+- `plan.md` Problem: `WorkspacePreferencesSettings.ts:96-154` -> `:95-171` (the form model gained
+  `turnRailThreshold` in the merge), `OpenInAppService.ts:78-200` -> `:79-212`,
+  `tests/unit/server/host/open-in-app.test.ts:93-99` -> `:96-103`.
+- `plan.md` Shape: `DEFAULT_ENABLED_PLUGINS` reference `src/core/config.ts:249-251` -> `:281-283`.
+- `plan.md` Changes underneath (domain): noted that the workspace group also carries
+  `turnRailThreshold` after the merge and that the existing fields keep their normalization and
+  round-trip.
+- `checks.md` Build: removed `src/frontend/src/app/models/workspace-preferences-form.ts` from the
+  ESLint list; that path does not exist at HEAD (or at the previous base) and ESLint exits 2 on a
+  missing file pattern. Also dropped it from `IMPLEMENTER-PROMPT.md` `## Files to change`.
+- `REPORT.md`: base commit set to `e64f8ba`; baseline gates re-measured at that base
+  (`evidence/BASELINE.md`); regression-test line names the existing `turnRailThreshold` cases;
+  throughput names the in-place checkout on `spec/open-with-plugin`.
+- Both prompts rewritten against HEAD: workdir `/home/demerson/development/pdm/harness`, branch
+  `spec/open-with-plugin`, current line references, current `turnRailThreshold` settings shape,
+  no `npm ci`/`npm install`, untracked `workdocs/ai/` screenshots/dumps never committed or deleted,
+  and the `BUG-21-12-2026-17` uncommitted files left untouched.
+- `## Planner steps` above keeps the original pre-merge trace (its line references are history);
+  the refreshed references live in `plan.md` and in the prompts' FACTS.
+- Validators: `validate_plan.py` 0 errors / 0 warnings; `validate_checks.py` 0 errors / 0 warnings.
+
 ## Tokens
 
 - planner: not available
+- planner (refresh): not available

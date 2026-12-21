@@ -12,12 +12,12 @@ handler), but there is no control on the workspace screen that opens the workspa
 an editor, a terminal, or the system file manager. The Workspace page topbar
 (`src/ui/harness/workspaces/harness-workspace-topbar/harness-workspace-topbar.component.html:1-22`)
 ends at the new-session button, and Settings > Workspace
-(`src/frontend/src/app/models/WorkspacePreferencesSettings.ts:96-154`) has no default-editor
+(`src/frontend/src/app/models/WorkspacePreferencesSettings.ts:95-171`) has no default-editor
 choice. The existing host open-in-app service
-(`src/server/host/open-in-app/OpenInAppService.ts:78-200`) takes an arbitrary absolute path, is
+(`src/server/host/open-in-app/OpenInAppService.ts:79-212`) takes an arbitrary absolute path, is
 always mounted outside the plugin allowlist, exposes only a fixed short list of two editors and
 the file manager (no terminal), has no local-only rule, and is parity-tested
-(`tests/unit/server/host/open-in-app.test.ts:93-99`), so it cannot be reshaped for this task. Today
+(`tests/unit/server/host/open-in-app.test.ts:96-103`), so it cannot be reshaped for this task. Today
 the user has to copy the workspace path out of the inspector and switch applications by hand.
 
 Owner request (2026-12-21, verbatim): "it is a plugin, turned on; the button sits at the top right
@@ -46,7 +46,7 @@ id and an application id, and names the application and the reason when a launch
 
 This reuses the v2 plugin package layout and loader (`plugins/browser`, `plugins/files`),
 reversible `ctx.registerController` / `PluginHttpRegistry` route gating and
-`DEFAULT_ENABLED_PLUGINS` (`src/core/config.ts:249-251`), the workspace registry
+`DEFAULT_ENABLED_PLUGINS` (`src/core/config.ts:281-283`), the workspace registry
 (`harness-workspace-registry`), the persisted `harness-settings` workspace group and its shared
 normalizer (`normalizeWorkspacePreferences`), the library `ngx-decaf-button`,
 `ngx-decaf-dropdown`, `ngx-decaf-dropdown-item` and `ngx-decaf-icon` primitives, the client
@@ -145,7 +145,7 @@ flowchart LR
 
 | Front | What changes |
 | --- | --- |
-| domain | "Workspace settings" gains `defaultEditor`: a server-discovered application id or `null`. `normalizeWorkspacePreferences`, `SettingsService.update`, `HarnessPreferencesService` and the settings page workspace entry read and write it; the open-with button reads it to pick its main action. Application entries are discovery results (not a fixed product list); the launch request carries only an id the server discovered. |
+| domain | "Workspace settings" gains `defaultEditor`: a server-discovered application id or `null`. `normalizeWorkspacePreferences`, `SettingsService.update`, `HarnessPreferencesService` and the settings page workspace entry read and write it; the open-with button reads it to pick its main action. The existing fields (`sidebarCollapse`, `sidebarActions`, `workFolder`, `turnRailThreshold`) keep their current normalization and round-trip. Application entries are discovery results (not a fixed product list); the launch request carries only an id the server discovered. |
 | stored data | Nothing to migrate: an existing `Settings.values.workspace` group without `defaultEditor` normalizes to `defaultEditor: null` on read; no backfill writes the row. A stored id that is no longer discovered is kept in the settings row and treated as unset by the client (main action falls back to the file manager). |
 | readers | Settings > Workspace (`WorkspacePreferencesSettings` + `plugin-settings.registry.ts`) renders the new single-choice select from discovered editors; the Workspace topbar action reads the same value through `HarnessPreferencesService`; `tests/unit/shared/settings/workspace-preferences.test.ts` and `tests/unit/server/boot-config.test.ts` expectations are updated for the new field and default plugin. |
 | boot defaults | `DEFAULT_ENABLED_PLUGINS` gains `@decaf-ts/harness-open-with`; every boot that does not pass an explicit `enabledPlugins` list activates the plugin; `resolveEnabledPlugins` and `resolveHarnessBootConfig` results gain the package name; `.env.template` and `src/core/config.ts` comments name it. |
