@@ -306,8 +306,8 @@ describe('RootShellComponent', () => {
     expect(slot).toBe(logo.parentElement);
     expect(slot.contains(logo)).toBe(true);
     expect(slot.contains(actions)).toBe(false);
-    expect(slot.classList.contains('group')).toBe(true);
-    for (const cls of ['opacity-0', 'group-hover:opacity-100', 'focus-visible:opacity-100', 'absolute', 'inset-0', 'cursor-pointer']) {
+    expect(slot.classList.contains('group/brand')).toBe(true);
+    for (const cls of ['opacity-0', 'group-hover/brand:opacity-100', 'focus-visible:opacity-100', 'absolute', 'inset-0', 'cursor-pointer']) {
       expect(pin.classList.contains(cls), cls).toBe(true);
     }
   });
