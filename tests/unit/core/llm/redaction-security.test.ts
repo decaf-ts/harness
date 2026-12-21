@@ -8,6 +8,7 @@ import { LlmServiceError } from "../../../../src/shared/errors";
 import {
   redactSensitiveText,
   redactUrl,
+  scrubSensitivePatterns,
 } from "../../../../src/core/llm/redaction";
 import { ContributionRegistry } from "../../../../src/plugins/contributions/ContributionRegistry";
 
@@ -186,6 +187,22 @@ describe("AI-plane security fixes (SAA-3264)", () => {
       expect(redactSensitiveText(undefined)).toBeUndefined();
       expect(redactSensitiveText(42 as never)).toBeUndefined();
       expect(redactSensitiveText("   ")).toBeUndefined();
+    });
+
+    it("scrubSensitivePatterns scrubs patterns without clamping", () => {
+      const input = `Authorization: Bearer abc.def.ghi api_key=super-secret sk-proj-abcdef123456 https://user:pass@api.example.com/v1?token=secret#frag  ${"x".repeat(500)}`;
+      const scrubbed = scrubSensitivePatterns(input);
+
+      expect(scrubbed).not.toContain("abc.def.ghi");
+      expect(scrubbed).not.toContain("super-secret");
+      expect(scrubbed).not.toContain("sk-proj-abcdef123456");
+      expect(scrubbed).not.toContain("user:pass");
+      expect(scrubbed).not.toContain("token=secret");
+      expect(scrubbed).not.toContain("#frag");
+      expect(scrubbed).toContain("Bearer [redacted]");
+      expect(scrubbed).toContain("https://api.example.com/v1");
+      expect(scrubbed).toContain("  ");
+      expect(scrubbed.length).toBeGreaterThan(300);
     });
   });
 });

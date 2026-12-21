@@ -1,0 +1,338 @@
+import "reflect-metadata";
+import { createHash } from "node:crypto";
+import {
+  REQUEST_SNAPSHOT_MAX_BYTES,
+  REQUEST_SNAPSHOT_MAX_STRING_CHARS,
+  buildRequestHeaderPayload,
+} from "../../../../src/core/agent/requestSnapshot";
+import type { LlmRequest } from "../../../../src/core/llm/LlmService";
+
+function sha256(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function baseRequest(overrides: Partial<LlmRequest> = {}): LlmRequest {
+  return {
+    model: "pdm",
+    messages: [
+      { id: "u-1", role: "user", content: "hello" },
+      { id: "a-1", role: "assistant", content: "hi" },
+    ] as any,
+    tools: [
+      {
+        name: "echo",
+        description: "Echo text back",
+        parameters: { type: "object", properties: { text: { type: "string" } } },
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function inputFor(request: LlmRequest, overrides: Record<string, any> = {}) {
+  return {
+    turnId: "turn-1",
+    step: 2,
+    stepId: "turn-1:2",
+    agentId: "agent-1",
+    sessionId: "session-1",
+    provider: "custom",
+    model: "pdm",
+    request,
+    committedSystem: "committed system prompt",
+    ...overrides,
+  };
+}
+
+describe("request/header snapshot builder", () => {
+  it("buildRequestHeaderPayload shapes header and request with only the allowed fields", () => {
+    const request = baseRequest({
+      toolChoice: "auto",
+      temperature: 0.2,
+      topP: 0.9,
+      maxTokens: 1024,
+      stop: ["END"],
+      reasoning: { effort: "high" },
+      prefix: true,
+      logprobs: true,
+      topLogprobs: 3,
+      includeReasoningContent: true,
+      fim: { prompt: "p", suffix: "s", maxTokens: 12 },
+      extra: { trace: "abc" },
+    });
+    const payload = buildRequestHeaderPayload(inputFor(request));
+
+    expect(payload.turnId).toBe("turn-1");
+    expect(payload.step).toBe(2);
+    expect(payload.stepId).toBe("turn-1:2");
+    expect(payload.agentId).toBe("agent-1");
+    expect(payload.sessionId).toBe("session-1");
+    expect(payload.header).toEqual({
+      provider: "custom",
+      model: "pdm",
+      system: "committed system prompt",
+      tools: request.tools,
+      prefix: true,
+    });
+    expect(payload.request).toEqual({
+      model: "pdm",
+      system: "committed system prompt",
+      messages: request.messages,
+      toolNames: ["echo"],
+      toolChoice: "auto",
+      temperature: 0.2,
+      topP: 0.9,
+      maxTokens: 1024,
+      stop: ["END"],
+      reasoning: { effort: "high" },
+      prefix: true,
+      logprobs: true,
+      topLogprobs: 3,
+      includeReasoningContent: true,
+      fim: { prompt: "p", suffix: "s", maxTokens: 12 },
+      extra: { trace: "abc" },
+    });
+    expect(payload.request).not.toHaveProperty("truncated");
+
+    const minimal = buildRequestHeaderPayload(
+      inputFor({
+        model: "pdm",
+        system: "provider system",
+        messages: [{ id: "u-2", role: "user", content: "only" }] as any,
+      }, { committedSystem: undefined })
+    );
+    expect(minimal.header).toEqual({
+      provider: "custom",
+      model: "pdm",
+      system: "provider system",
+    });
+    expect(minimal.header).not.toHaveProperty("prefix");
+    expect(minimal.request).toEqual({
+      model: "pdm",
+      system: "provider system",
+      messages: [{ id: "u-2", role: "user", content: "only" }],
+      toolNames: [],
+    });
+  });
+
+  it("request snapshot excludes signal, sessionId and credentialScope", () => {
+    const controller = new AbortController();
+    const request = baseRequest({
+      sessionId: "routing-session",
+      signal: controller.signal,
+      credentialScope: { organizationId: "org-1", projectId: "project-1" },
+    } as Partial<LlmRequest>);
+    const payload = buildRequestHeaderPayload(inputFor(request));
+
+    expect(payload.request).not.toHaveProperty("signal");
+    expect(payload.request).not.toHaveProperty("sessionId");
+    expect(payload.request).not.toHaveProperty("credentialScope");
+    expect(payload.request).not.toHaveProperty("tools");
+    const serialized = JSON.stringify(payload.request);
+    expect(serialized).not.toContain("routing-session");
+    expect(serialized).not.toContain("credentialScope");
+    expect(serialized).not.toContain("organizationId");
+  });
+
+  it("request snapshot scrubs secret patterns and secret-named fields while keeping maxTokens", () => {
+    const secretText =
+      "Authorization: Bearer abc.def.ghi api_key=super-secret sk-proj-abcdef123456 https://user:pass@api.example.com/v1?token=secret#frag";
+    const request = baseRequest({
+      system: "system Bearer sys.secret.token",
+      messages: [
+        { id: "u-1", role: "user", content: secretText },
+      ] as any,
+      tools: [
+        {
+          name: "echo",
+          description: "Tool with Bearer tool.secret.token",
+          parameters: {
+            type: "object",
+            properties: { apiKey: { type: "string", default: "tool-secret" } },
+          },
+        },
+      ],
+      maxTokens: 2048,
+      extra: {
+        apiKey: "secret-api-key",
+        api_key: "secret-snake-api-key",
+        Authorization: "Bearer extra.secret.token",
+        Cookie: "session=cookie-secret",
+        "set-cookie": "set-cookie-secret",
+        token: "token-secret",
+        secret: "field-secret",
+        password: "password-secret",
+        passwd: "passwd-secret",
+        credential: "credential-secret",
+        maxTokens: 512,
+        headers: { "x-api-key": "nested-api-key-secret" },
+        nested: { note: "keep me" },
+      },
+    });
+    const payload = buildRequestHeaderPayload(inputFor(request));
+    const serialized = JSON.stringify(payload);
+
+    for (const forbidden of [
+      "abc.def.ghi",
+      "super-secret",
+      "sk-proj-abcdef123456",
+      "user:pass",
+      "token=secret",
+      "#frag",
+      "sys.secret.token",
+      "tool.secret.token",
+      "secret-api-key",
+      "secret-snake-api-key",
+      "extra.secret.token",
+      "cookie-secret",
+      "set-cookie-secret",
+      "token-secret",
+      "field-secret",
+      "password-secret",
+      "passwd-secret",
+      "credential-secret",
+      "nested-api-key-secret",
+      "tool-secret",
+    ]) {
+      expect(serialized).not.toContain(forbidden);
+    }
+    expect(payload.request.messages?.[0].content).toContain("Bearer [redacted]");
+    expect(payload.request.messages?.[0].content).toContain(
+      "https://api.example.com/v1"
+    );
+    expect(payload.header.system).toContain("Bearer [redacted]");
+    expect(payload.header.tools?.[0].description).toContain("Bearer [redacted]");
+    expect(
+      ((payload.header.tools?.[0].parameters as any)?.properties?.apiKey?.default)
+    ).toBe("[redacted]");
+    expect((payload.request.extra as any).apiKey).toBe("[redacted]");
+    expect((payload.request.extra as any).api_key).toBe("[redacted]");
+    expect((payload.request.extra as any).Authorization).toBe("[redacted]");
+    expect((payload.request.extra as any).Cookie).toBe("[redacted]");
+    expect((payload.request.extra as any)["set-cookie"]).toBe("[redacted]");
+    expect((payload.request.extra as any).token).toBe("[redacted]");
+    expect((payload.request.extra as any).secret).toBe("[redacted]");
+    expect((payload.request.extra as any).password).toBe("[redacted]");
+    expect((payload.request.extra as any).passwd).toBe("[redacted]");
+    expect((payload.request.extra as any).credential).toBe("[redacted]");
+    expect((payload.request.extra as any).headers["x-api-key"]).toBe("[redacted]");
+    expect((payload.request.extra as any).maxTokens).toBe(512);
+    expect((payload.request.extra as any).nested).toEqual({ note: "keep me" });
+    expect(payload.request.maxTokens).toBe(2048);
+    expect(payload.header.tools).toHaveLength(1);
+  });
+
+  it("request snapshot caps long strings with a sha256 marker", () => {
+    const content = "a".repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS + 904);
+    const longSystem = "s".repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS + 10);
+    const request = baseRequest({
+      system: longSystem,
+      messages: [{ id: "u-1", role: "user", content }] as any,
+    });
+    const payload = buildRequestHeaderPayload(inputFor(request));
+
+    const capped = payload.request.messages?.[0].content as string;
+    expect(capped.slice(0, REQUEST_SNAPSHOT_MAX_STRING_CHARS)).toBe(
+      "a".repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS)
+    );
+    expect(capped.endsWith(`…[truncated 904 chars; sha256 ${sha256(content)}]`)).toBe(
+      true
+    );
+    const cappedSystem = payload.request.system as string;
+    expect(cappedSystem.endsWith(`…[truncated 10 chars; sha256 ${sha256(longSystem)}]`)).toBe(
+      true
+    );
+    expect(payload.request.truncated).toBe(true);
+  });
+
+  it("request snapshot caps serialized bytes by omitting oldest message content", () => {
+    const messages = Array.from({ length: 8 }, (_, index) => ({
+      id: `m-${index}`,
+      role: "user",
+      content: String(index).repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS),
+    }));
+    const firstContent = messages[0].content;
+    const secondContent = messages[1].content;
+    const request = baseRequest({ messages: messages as any });
+    const payload = buildRequestHeaderPayload(inputFor(request));
+    const serialized = JSON.stringify(payload.request);
+
+    expect(Buffer.byteLength(serialized, "utf8")).toBeLessThanOrEqual(
+      REQUEST_SNAPSHOT_MAX_BYTES
+    );
+    expect(payload.request.truncated).toBe(true);
+    const omitted = payload.request.messages?.[0].content as string;
+    expect(omitted).toBe(
+      `[omitted: ${firstContent.length} chars; sha256 ${sha256(firstContent)}]`
+    );
+    expect(payload.request.messages).toHaveLength(messages.length);
+    expect(payload.request.messages?.[1].content).toBe(secondContent);
+    expect(payload.request.messages?.[messages.length - 1].id).toBe("m-7");
+  });
+
+  it("request snapshot drops oldest messages when hashed contents still overflow", () => {
+    const messages = Array.from({ length: 8 }, (_, index) => ({
+      id: `m-${index}`,
+      role: "user",
+      content: String(index).repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS),
+    }));
+    const extra: Record<string, string> = {};
+    for (let index = 0; index < 8; index += 1) {
+      extra[`blob${index}`] = "e".repeat(4000);
+    }
+    const request = baseRequest({ messages: messages as any, extra });
+    const payload = buildRequestHeaderPayload(inputFor(request));
+    const serialized = JSON.stringify(payload.request);
+
+    expect(Buffer.byteLength(serialized, "utf8")).toBeLessThanOrEqual(
+      REQUEST_SNAPSHOT_MAX_BYTES
+    );
+    expect(payload.request.truncated).toBe(true);
+    expect(payload.request.omittedMessages).toBeGreaterThan(0);
+    const omitted = payload.request.omittedMessages as number;
+    expect(payload.request.messages).toHaveLength(messages.length - omitted);
+    expect(payload.request.messages?.[0].id).toBe(`m-${omitted}`);
+  });
+
+  it("buildRequestHeaderPayload does not mutate its input", () => {
+    const controller = new AbortController();
+    const content = `${"z".repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS)} api_key=super-secret`;
+    const request = baseRequest({
+      system: "system api_key=sys-secret",
+      messages: [{ id: "u-1", role: "user", content }] as any,
+      tools: [
+        {
+          name: "echo",
+          description: "Bearer tool-secret",
+          parameters: { type: "object", properties: { apiKey: { default: "x" } } },
+        },
+      ],
+      extra: { apiKey: "extra-secret", nested: { token: "nested-token" } },
+      signal: controller.signal,
+      sessionId: "session-raw",
+      credentialScope: { organizationId: "org-raw" },
+    } as Partial<LlmRequest>);
+    const requestSnapshotBefore = JSON.stringify({
+      system: request.system,
+      messages: request.messages,
+      tools: request.tools,
+      extra: request.extra,
+      maxTokens: request.maxTokens,
+    });
+    const before = inputFor(request);
+    const payload = buildRequestHeaderPayload(before);
+
+    expect(
+      JSON.stringify({
+        system: request.system,
+        messages: request.messages,
+        tools: request.tools,
+        extra: request.extra,
+        maxTokens: request.maxTokens,
+      })
+    ).toBe(requestSnapshotBefore);
+    expect(request.signal).toBe(controller.signal);
+    expect(request.sessionId).toBe("session-raw");
+    expect(payload.request.messages?.[0].content).not.toBe(content);
+  });
+});

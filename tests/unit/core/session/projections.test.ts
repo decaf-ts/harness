@@ -4,6 +4,7 @@ import {
   DEFAULT_CONTEXT_WINDOW,
   SessionProjectionFold,
   estimateMessage,
+  estimateToolsTokens,
   projectSessionEvents,
   resolveContextWindow,
   type TokenMeterRequestHeader,
@@ -180,6 +181,43 @@ describe("session token projections", () => {
       cacheReadTokens: 10,
       cacheWriteTokens: 0,
     });
+  });
+
+  it("applies a request/header payload and prices header.tools", () => {
+    const tools = [
+      {
+        name: "echo",
+        description: "Echo text back",
+        parameters: { type: "object", properties: { text: { type: "string" } } },
+      },
+    ];
+    const header: TokenMeterRequestHeader = {
+      provider: "custom",
+      model: "pdm",
+      system: "final system prompt",
+      tools,
+      prefix: true,
+    };
+    const events = [
+      event(0, "turn/start", { model: "mock-model" }),
+      event(1, "request/header", {
+        header,
+        request: { model: "pdm", toolNames: ["echo"] },
+      }),
+      event(2, "user/message", userMessage as unknown as Record<string, any>),
+    ];
+    const fold = new SessionProjectionFold(SESSION_ID, "mock-model");
+    for (const entry of events) fold.apply(entry);
+
+    const measurement = fold.measure();
+    const toolsTokens = estimateToolsTokens(header);
+    expect(fold.model).toBe("pdm");
+    expect(toolsTokens).toBeGreaterThan(0);
+    expect(measurement.baseline.kind).toBe("estimated");
+    expect(measurement.baseline.tokens).toBe(
+      toolsTokens + estimateMessage(userMessage as any)
+    );
+    expect(measurement.totalTokens).toBe(measurement.baseline.tokens);
   });
 
   it("honours a request/context capacity override for occupancy", () => {

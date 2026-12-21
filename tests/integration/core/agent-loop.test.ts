@@ -115,7 +115,7 @@ describe("AgentLoopService end-to-end (RAM adapter + MockLlmService)", () => {
   });
 
   void itReportsOnFailure(
-    "runs a two-step tool turn and persists the exact durable event sequence",
+    "records one request/header before each provider call in the turn sequence",
     async () => {
       const firstUsage = {
         inputTokens: 11,
@@ -205,11 +205,13 @@ describe("AgentLoopService end-to-end (RAM adapter + MockLlmService)", () => {
           "step/start",
           "user/message",
           "system/message",
+          "request/header",
           "assistant/message",
           "tool/call",
           "tool/result",
           "step/end",
           "step/start",
+          "request/header",
           "assistant/message",
           "step/end",
           "turn/end",
@@ -217,6 +219,46 @@ describe("AgentLoopService end-to-end (RAM adapter + MockLlmService)", () => {
         types,
         "durable event sequence"
       );
+
+      const headers = result.events.filter(
+        (event) => event.type === "request/header"
+      ) as SessionEvent[];
+      report.assertToBe(2, headers.length, "one request/header per provider call");
+      for (const headerEvent of headers) {
+        const payload = headerEvent.payload as Record<string, any>;
+        report.assertToBe(
+          true,
+          Array.isArray(payload.header?.tools) &&
+            payload.header.tools.some((tool: any) => tool.name === "echo"),
+          "header.tools includes echo"
+        );
+        report.assertToBe(
+          true,
+          typeof payload.header?.system === "string" &&
+            payload.header.system.length > 0,
+          "header.system is non-empty"
+        );
+        report.assertToBe(
+          true,
+          Array.isArray(payload.request?.messages) &&
+            payload.request.messages.length > 0,
+          "request.messages snapshot is present"
+        );
+        report.assertToBe(
+          true,
+          Array.isArray(payload.request?.toolNames) &&
+            payload.request.toolNames.includes("echo"),
+          "request.toolNames includes echo"
+        );
+        report.assertToBe(
+          headerEvent.seq <
+            result.events.find(
+              (event) =>
+                event.type === "assistant/message" && event.seq > headerEvent.seq
+            )!.seq,
+          "request/header precedes its assistant/message"
+        );
+      }
 
       const toolResultEvents = result.events.filter(
         (event) => event.type === "tool/result"
@@ -333,7 +375,7 @@ describe("AgentLoopService end-to-end (RAM adapter + MockLlmService)", () => {
   );
 
   void itReportsOnFailure(
-    "cancels before committing input when a pre-step listener aborts the signal",
+    "pre-step abort records no request/header",
     async () => {
       await bootMock([{ text: "should not run", finishReason: "stop" }]);
       const controller = new AbortController();
@@ -355,6 +397,11 @@ describe("AgentLoopService end-to-end (RAM adapter + MockLlmService)", () => {
         ["turn/start", "step/start", "step/end", "turn/end"],
         result.events.map((event) => event.type),
         "cancelled event sequence"
+      );
+      report.assertToBe(
+        false,
+        result.events.some((event) => event.type === "request/header"),
+        "no request/header on the pre-step abort path"
       );
       report.assertToBe(true, result.cancelled, "result cancelled");
       report.assertToBe(0, echo.calls.length, "no tool execution");
