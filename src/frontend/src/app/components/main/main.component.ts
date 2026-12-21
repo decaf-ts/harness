@@ -34,6 +34,7 @@ import { ComponentEventNames } from "@decaf-ts/ui-decorators";
 import { HarnessApiClient } from "../../services/harness-api.client";
 import type { HarnessPluginStatus } from "../../services/harness-api.client";
 import { PageService } from "../../services/page.service";
+import { HarnessPreferencesService } from "@harness/ui";
 import { asError } from "../../utils/errors";
 import type { IMainTheme } from "./main.theme";
 import { mainTheme } from "./main.theme";
@@ -58,6 +59,8 @@ export class MainComponent {
   private readonly pageService = inject(PageService);
   /** REST client used to toggle the selected plugin. */
   private readonly api = inject(HarnessApiClient);
+  /** Shared preferences store for the settings-backed groups. */
+  private readonly preferences = inject(HarnessPreferencesService);
 
   /** Tailwind class slots of the component. */
   readonly theme: IMainTheme = mainTheme;
@@ -105,6 +108,9 @@ export class MainComponent {
   /** Bumped to rebuild the rendered model instance from the current plugin status. */
   private readonly modelRevision = signal(0);
 
+  /** Last save error message tied to the rendered form, or `null`. */
+  protected readonly submitError = signal<string | null>(null);
+
   /** Resolved model, reading the page store when `model` carries a page key. */
   protected readonly resolvedModel = computed<Model | undefined>(() => {
     const value = this.model();
@@ -135,7 +141,8 @@ export class MainComponent {
   private readonly resolvedSave = computed<
     | ((
         api: HarnessApiClient,
-        values: Record<string, unknown>
+        values: Record<string, unknown>,
+        preferences?: HarnessPreferencesService
       ) => Promise<void>)
     | undefined
   >(() => {
@@ -144,7 +151,8 @@ export class MainComponent {
       ? this.pageService.select<
           (
             api: HarnessApiClient,
-            values: Record<string, unknown>
+            values: Record<string, unknown>,
+            preferences?: HarnessPreferencesService
           ) => Promise<void>
         >(key, "save")()
       : undefined;
@@ -189,6 +197,10 @@ export class MainComponent {
       this.toggleSeq++;
       this.togglePending = false;
     });
+    effect(() => {
+      this.resolvedModel();
+      this.submitError.set(null);
+    });
   }
 
   /**
@@ -219,8 +231,9 @@ export class MainComponent {
   private async handleSubmit(values: Record<string, unknown>): Promise<void> {
     const save = this.resolvedSave();
     if (!save) return;
+    this.submitError.set(null);
     try {
-      await save(this.api, values);
+      await save(this.api, values, this.preferences);
       const reload = this.resolvedReload();
       if (reload) await reload();
       this.modelRevision.update((value) => value + 1);
@@ -228,8 +241,10 @@ export class MainComponent {
         this.translate.instant("main.settingsSavedToast")
       );
     } catch (error) {
+      const message = asError(error).message;
+      this.submitError.set(message);
       void getNgxToast().error(
-        `${this.translate.instant("main.settingsSaveError")} ${asError(error).message}`
+        `${this.translate.instant("main.settingsSaveError")} ${message}`
       );
     }
   }

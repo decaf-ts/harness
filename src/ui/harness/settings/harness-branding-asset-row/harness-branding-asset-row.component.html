@@ -1,0 +1,48 @@
+<div
+  [class]="theme.root"
+  data-testid="branding-asset-row"
+  [attr.data-target]="target()"
+>
+  <p [class]="theme.label">{{ label() | translate }}</p>
+  <p [class]="theme.helper">{{ helperText() | translate }}</p>
+  <ngx-decaf-file-upload
+    [name]="'branding-' + target()"
+    [formControl]="uploadControl"
+    [multiple]="false"
+    operation="update"
+    [accept]="['image/*']"
+    [maxFileSize]="pickerMaxFileSize"
+    valueType="base64"
+    [disabled]="busy()"
+    [label]="label()"
+    [attr.data-testid]="'branding-asset-upload-' + target()"
+    (changeEvent)="handleUploadChange($event)"
+  />
+  @if (previewUrl(); as url) {
+    <div [class]="theme.previewRow" data-testid="branding-asset-preview">
+      <ngx-decaf-image
+        [src]="url"
+        [alt]="previewAltKey() | translate"
+        [width]="40"
+        [className]="theme.previewImage"
+      />
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.removeButton"
+        [disabled]="busy()"
+        [attr.data-testid]="'branding-asset-remove-' + target()"
+        (clickEvent)="handleRemove()"
+      >
+        {{ removeLabelKey() | translate }}
+      </ngx-decaf-button>
+    </div>
+  }
+  @if (error(); as message) {
+    <p
+      [class]="theme.error"
+      role="alert"
+      data-testid="branding-asset-error"
+    >{{ message }}</p>
+  }
+</div>

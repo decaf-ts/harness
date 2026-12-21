@@ -10,3 +10,6 @@ export const HARNESS_SETTINGS_TABLE = "harness_settings";
 
 /** @description Table name of the `SkillRecord` model */
 export const HARNESS_SKILLS_TABLE = "harness_skills";
+
+/** @description Table name of the `BrandingAsset` model */
+export const HARNESS_BRANDING_ASSETS_TABLE = "harness_branding_assets";

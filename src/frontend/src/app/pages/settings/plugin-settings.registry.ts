@@ -19,8 +19,21 @@ import {
   normalizeWorkspaceIgnoreFiles,
   type WorkspaceIgnoreFiles,
 } from "@decaf-ts/harness-files/shared";
+import {
+  normalizeBrandingSettings,
+  normalizeWorkspacePreferences,
+} from "@decaf-ts/harness/shared";
+import type { HarnessPreferencesService } from "@harness/ui";
+import type { WorkspacePreferences } from "@decaf-ts/harness/shared";
 import type { HarnessApiClient } from "../../services/harness-api.client";
 import { FilesSettings } from "../../models/FilesSettings";
+import { BrandingSettings } from "../../models/BrandingSettings";
+import {
+  WorkspacePreferencesSettings,
+  decodeProviderModel,
+  encodeProviderModel,
+  setProviderModelOptions,
+} from "../../models/WorkspacePreferencesSettings";
 import {
   parseIgnoreRulesText,
   parseWorkspaceIgnoreRulesText,
@@ -49,11 +62,106 @@ export interface PluginSettingsEntry {
   /**
    * Persists the submitted form values. Absent when the plugin settings screen is read-only.
    */
-  readonly save?: (api: HarnessApiClient, values: Record<string, unknown>) => Promise<void>;
+  readonly save?: (
+    api: HarnessApiClient,
+    values: Record<string, unknown>,
+    preferences?: HarnessPreferencesService
+  ) => Promise<void>;
 }
 
 /** Plugins with a settings screen, sorted by label. */
 export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
+  {
+    key: "workspace",
+    label: "settings.menu.workspace",
+    model: WorkspacePreferencesSettings as unknown as PluginSettingsModel,
+    load: async (api) => {
+      const document = await api.settings();
+      const workspace = normalizeWorkspacePreferences(
+        document.values?.["workspace"]
+      );
+      const providers = await api.aiProviders().catch(() => []);
+      const selected = await api.providerDefault().catch(() => null);
+      const options: Array<{ value: string; text: string }> = [];
+      for (const provider of Array.isArray(providers) ? providers : []) {
+        for (const model of provider.models ?? []) {
+          options.push({
+            value: encodeProviderModel(provider.id, model),
+            text: `${provider.label ?? provider.id} / ${model}`,
+          });
+        }
+      }
+      if (selected) {
+        const value = encodeProviderModel(selected.provider, selected.model);
+        if (!options.some((option) => option.value === value)) {
+          options.push({
+            value,
+            text: `${selected.provider} / ${selected.model}`,
+          });
+        }
+      }
+      setProviderModelOptions(options);
+      return {
+        defaultModel: selected
+          ? encodeProviderModel(selected.provider, selected.model)
+          : "",
+        sidebarCollapse: workspace.sidebarCollapse,
+        sidebarActions: workspace.sidebarActions,
+        workFolder: workspace.workFolder,
+      };
+    },
+    save: async (api, values, preferences) => {
+      const workspace: WorkspacePreferences = {
+        sidebarCollapse: values["sidebarCollapse"] as WorkspacePreferences["sidebarCollapse"],
+        sidebarActions: values["sidebarActions"] as WorkspacePreferences["sidebarActions"],
+        workFolder: String(values["workFolder"] ?? ""),
+      };
+      if (preferences) {
+        await preferences.saveWorkspace(workspace);
+      } else {
+        await api.updateSettings({ workspace });
+      }
+      const selected = decodeProviderModel(values["defaultModel"]);
+      if (selected) {
+        if (preferences) {
+          await preferences.saveDefaultProvider(
+            selected.provider,
+            selected.model
+          );
+        } else {
+          await api.setProviderDefault(selected.provider, selected.model);
+        }
+      }
+    },
+  },
+  {
+    key: "branding",
+    label: "settings.menu.branding",
+    model: BrandingSettings as unknown as PluginSettingsModel,
+    load: async (api) => {
+      const document = await api.settings();
+      const branding = normalizeBrandingSettings(document.values?.["branding"]);
+      return {
+        heroHeadline: branding.heroHeadline,
+        heroBadge: branding.heroBadge,
+        harnessName: branding.harnessName,
+        appTitle: branding.appTitle,
+      };
+    },
+    save: async (api, values, preferences) => {
+      const branding = {
+        heroHeadline: String(values["heroHeadline"] ?? ""),
+        heroBadge: String(values["heroBadge"] ?? ""),
+        harnessName: String(values["harnessName"] ?? ""),
+        appTitle: String(values["appTitle"] ?? ""),
+      };
+      if (preferences) {
+        await preferences.saveBranding(branding);
+      } else {
+        await api.updateSettings({ branding });
+      }
+    },
+  },
   {
     key: "browser",
     label: "Browser",

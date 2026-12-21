@@ -1,0 +1,129 @@
+import "reflect-metadata";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { HarnessServer } from "../../../src/server/bootstrap";
+import {
+  bootHarness,
+  putJson,
+  request,
+  serverUrl,
+} from "./server-support";
+
+const workspaceRoot = mkdtempSync(
+  join(tmpdir(), "harness-settings-branding-ws-")
+);
+const harnessHome = mkdtempSync(
+  join(tmpdir(), "harness-settings-branding-home-")
+);
+
+process.env.HARNESS__LLM__PROVIDER = "mock";
+process.env.HARNESS__GUARD = "auto";
+process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
+process.env.HARNESS__HOME = harnessHome;
+
+jest.setTimeout(90000);
+
+const PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+describe("settings workspace and branding validation", () => {
+  let server: HarnessServer;
+  let baseUrl = "";
+
+  beforeAll(async () => {
+    server = await bootHarness({
+      persistence: { adapter: "ram", alias: "workspace-settings-branding" },
+      port: 0,
+      host: "127.0.0.1",
+      profile: "base",
+      patchPath: false,
+      pluginRoots: [],
+    });
+    baseUrl = serverUrl(server);
+  });
+
+  afterAll(async () => {
+    await server?.close();
+    rmSync(workspaceRoot, { recursive: true, force: true });
+    rmSync(harnessHome, { recursive: true, force: true });
+  });
+
+  test("C4 a workspace group with sidebarCollapse hidden round-trips through the settings row", async () => {
+    const updated = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
+      values: {
+        workspace: {
+          sidebarCollapse: "hidden",
+          sidebarActions: "icons",
+          workFolder: "workdocs/ai",
+        },
+      },
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body.values?.workspace?.sidebarCollapse).toBe("hidden");
+    const read = await request<Record<string, any>>(`${baseUrl}/settings`);
+    expect(read.status).toBe(200);
+    expect(read.body.values?.workspace?.sidebarCollapse).toBe("hidden");
+  });
+
+  test("C5 a workspace group with sidebarActions list round-trips through the settings row", async () => {
+    const updated = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
+      values: {
+        workspace: {
+          sidebarCollapse: "icons",
+          sidebarActions: "list",
+          workFolder: "docs\\ai",
+        },
+      },
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body.values?.workspace?.sidebarActions).toBe("list");
+    expect(updated.body.values?.workspace?.workFolder).toBe("docs/ai");
+    const read = await request<Record<string, any>>(`${baseUrl}/settings`);
+    expect(read.body.values?.workspace?.sidebarActions).toBe("list");
+    expect(read.body.values?.workspace?.workFolder).toBe("docs/ai");
+  });
+
+  test("C7 an invalid work folder is rejected with 400 and nothing is stored", async () => {
+    const before = await request<Record<string, any>>(`${baseUrl}/settings`);
+    const storedBefore = before.body.values?.workspace;
+
+    for (const invalid of ["/etc", "C:/x", "a/../b", "a//b", "./a"]) {
+      const rejected = await putJson<Record<string, any>>(
+        `${baseUrl}/settings`,
+        {
+          values: {
+            workspace: {
+              sidebarCollapse: "hidden",
+              sidebarActions: "list",
+              workFolder: invalid,
+            },
+          },
+        }
+      );
+      expect(rejected.status).toBe(400);
+      expect(JSON.stringify(rejected.body)).toMatch(/relative path/i);
+    }
+
+    const after = await request<Record<string, any>>(`${baseUrl}/settings`);
+    expect(after.body.values?.workspace).toEqual(storedBefore);
+  });
+
+  test("C21 a headline of 81 characters is rejected with 400", async () => {
+    const accepted = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
+      values: { branding: { heroHeadline: "a".repeat(80) } },
+    });
+    expect(accepted.status).toBe(200);
+    expect(accepted.body.values?.branding?.heroHeadline).toBe("a".repeat(80));
+
+    const rejected = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
+      values: { branding: { heroHeadline: "a".repeat(81) } },
+    });
+    expect(rejected.status).toBe(400);
+    expect(JSON.stringify(rejected.body)).toMatch(/80 characters/);
+
+    const read = await request<Record<string, any>>(`${baseUrl}/settings`);
+    expect(read.body.values?.branding?.heroHeadline).toBe("a".repeat(80));
+  });
+
+});

@@ -24,6 +24,13 @@
             [handlers]="renderHandlers"
             (listenEvent)="handleRendererEvent($event)"
           />
+          @if (submitError(); as message) {
+            <p
+              [class]="theme.error"
+              role="alert"
+              data-testid="main-save-error"
+            >{{ message }}</p>
+          }
         </div>
       } @else {
         <div

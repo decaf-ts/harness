@@ -20,7 +20,10 @@ import { HARNESS_RECOVERY_DESCRIPTOR } from "./harness-recovery.contract";
 import { Logging } from "@decaf-ts/logging";
 import { firstValueFrom } from "rxjs";
 import { HarnessError } from "@decaf-ts/harness/shared";
-import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
+import type {
+  BrandingTarget,
+  LlmProviderDescriptor,
+} from "@decaf-ts/harness/shared";
 import { asError } from "../utils/errors";
 import { chatMessageBody } from "../transport/chat-message-body";
 import type { ChatMessageAttachment, ChatMessageModelSelection } from "../transport/chat-message-body";
@@ -881,6 +884,69 @@ export class HarnessApiClient {
     } | null>("GET", "/providers/default", undefined, { quiet: true });
     if (!value || !value.provider || !value.model) return null;
     return { provider: value.provider, model: value.model };
+  }
+
+  /**
+   * @description Store the global default provider and model
+   * @summary Calls `PUT /providers/default` with the provider id and optional
+   * model id; the providers plugin validates the selection.
+   * @param {string} provider - provider id.
+   * @param {string} [model] - model id.
+   * @returns {Promise<Object>} the persisted default.
+   * @method
+   */
+  async setProviderDefault(
+    provider: string,
+    model?: string,
+  ): Promise<{ provider: string; model?: string }> {
+    return this.request<{ provider: string; model?: string }>(
+      "PUT",
+      "/providers/default",
+      model ? { provider, model } : { provider },
+    );
+  }
+
+  /**
+   * @description Upload one branding asset as JSON base64
+   * @param {BrandingTarget} target - `logo` or `favicon`.
+   * @param {{ contentType: string; data: string }} upload - media type and base64 payload.
+   * @returns {Promise<{ version: number }>} the new stored version.
+   * @method
+   */
+  async uploadBrandingAsset(
+    target: BrandingTarget,
+    upload: { contentType: string; data: string },
+  ): Promise<{ version: number }> {
+    return this.request<{ version: number }>(
+      "PUT",
+      `/branding/${encodeURIComponent(target)}`,
+      upload,
+    );
+  }
+
+  /**
+   * @description Remove one branding asset
+   * @param {BrandingTarget} target - `logo` or `favicon`.
+   * @returns {Promise<void>} resolves once removed.
+   * @method
+   */
+  async deleteBrandingAsset(target: BrandingTarget): Promise<void> {
+    await this.request<void>(
+      "DELETE",
+      `/branding/${encodeURIComponent(target)}`,
+    );
+  }
+
+  /**
+   * @description Public URL of a stored branding asset at one version
+   * @param {BrandingTarget} target - `logo` or `favicon`.
+   * @param {number} version - asset version.
+   * @returns {string} the asset URL.
+   * @method
+   */
+  brandingAssetUrl(target: BrandingTarget, version: number): string {
+    const path = `/branding/${encodeURIComponent(target)}?v=${encodeURIComponent(String(version))}`;
+    return this.baseUrl ? `${this.baseUrl}${path}` : path;
   }
 
   /**

@@ -1843,7 +1843,8 @@
       "label": "Ações da barra lateral",
       "overflow": "Mais ações",
       "brand": "Decaf Harness"
-    }
+    },
+    "expandSidebar": "Expandir barra lateral"
   },
   "settings": {
     "backToMenu": "Voltar ao menu principal",
@@ -1864,6 +1865,67 @@
     "enabledValues": {
       "enabled": "Ativo",
       "disabled": "Desativado"
+    },
+    "menu": {
+      "workspace": "Workspace",
+      "branding": "Marca"
+    },
+    "workspace": {
+      "defaultModel": {
+        "label": "Fornecedor e modelo predefinidos",
+        "description": "Fornecedor e modelo usados ao iniciar uma nova conversa."
+      },
+      "sidebarCollapse": {
+        "label": "Barra lateral recolhida",
+        "description": "Aspeto da barra lateral quando está recolhida.",
+        "options": {
+          "icons": "Ícones",
+          "hidden": "Oculta"
+        }
+      },
+      "sidebarActions": {
+        "label": "Ações da barra lateral",
+        "description": "Como as ações do cabeçalho da barra lateral são apresentadas.",
+        "options": {
+          "icons": "Ícones",
+          "list": "Lista"
+        }
+      },
+      "workFolder": {
+        "label": "Pasta de trabalho",
+        "description": "Pasta relativa dentro do repositório que contém documentos, skills e especificações do projeto."
+      }
+    },
+    "branding": {
+      "heroHeadline": {
+        "label": "Título principal",
+        "description": "Título apresentado na conversa vazia do workspace (até 80 caracteres)."
+      },
+      "heroBadge": {
+        "label": "Distintivo principal",
+        "description": "Distintivo apresentado ao lado do título de saudação."
+      },
+      "harnessName": {
+        "label": "Nome do harness",
+        "description": "Nome apresentado como título do logótipo da barra lateral e texto alternativo."
+      },
+      "appTitle": {
+        "label": "Título da aplicação",
+        "description": "Título do separador do navegador. Deixe vazio para usar Decaf Harness."
+      },
+      "logo": {
+        "label": "Logótipo",
+        "description": "PNG, SVG ou WebP até 512 KB.",
+        "remove": "Remover logótipo",
+        "preview": "Pré-visualização do logótipo atual"
+      },
+      "favicon": {
+        "label": "Favicon",
+        "description": "PNG, SVG, WebP ou ICO até 256 KB.",
+        "remove": "Remover favicon",
+        "preview": "Pré-visualização do favicon atual"
+      },
+      "uploadError": "Não foi possível carregar a imagem."
     }
   },
   "main": {

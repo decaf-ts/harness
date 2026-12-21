@@ -4,6 +4,12 @@ import { NotFoundError } from "@decaf-ts/db-decorators";
 import { asHarnessError } from "../../shared/errors";
 import { env, resolveToolGuardMode } from "../../core/config";
 import {
+  normalizeBrandingSettings,
+  normalizeWorkspacePreferences,
+  validateBrandingPatch,
+  type BrandingTarget,
+} from "../../shared/settings";
+import {
   HARNESS_SETTINGS_ID,
   Settings,
   type HarnessSettingsDocument,
@@ -50,9 +56,14 @@ export class SettingsService extends Service {
 
   /**
    * @description Merge a partial settings document into the stored values
+   * @summary Shallow-merges the top-level keys of the patch into the stored
+   * values. When the patch carries the `workspace` or `branding` group, the
+   * group is validated with the shared settings rules; the stored asset
+   * versions in `branding` always win over client-supplied values.
    * @param {Record<string, any>} patch - the values to merge.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<HarnessSettingsDocument>} the updated settings.
+   * @throws {HarnessError} `ValidationError` (400) on an invalid group.
    * @method
    * @memberOf SettingsService
    */
@@ -62,7 +73,21 @@ export class SettingsService extends Service {
   ): Promise<HarnessSettingsDocument> {
     const { log } = (await this.logCtx(args, "update", true)).for(this.update);
     const current = await this.ensure(...args);
-    const values = { ...(current.values ?? {}), ...(patch ?? {}) };
+    const incoming: Record<string, any> = { ...(patch ?? {}) };
+    if (Object.prototype.hasOwnProperty.call(incoming, "workspace")) {
+      incoming.workspace = normalizeWorkspacePreferences(incoming.workspace);
+    }
+    if (Object.prototype.hasOwnProperty.call(incoming, "branding")) {
+      const stored = normalizeBrandingSettings(current.values?.branding);
+      const fields = validateBrandingPatch(incoming.branding);
+      incoming.branding = {
+        ...stored,
+        ...fields,
+        logoVersion: stored.logoVersion,
+        faviconVersion: stored.faviconVersion,
+      };
+    }
+    const values = { ...(current.values ?? {}), ...incoming };
     const updated = await this.repo().update(
       new Settings({
         id: current.id,
@@ -74,6 +99,51 @@ export class SettingsService extends Service {
     log.info("Updated harness settings", {
       keys: Object.keys(patch ?? {}),
     });
+    return {
+      id: updated.id,
+      values: updated.values,
+      updatedAt: updated.updatedAt,
+    };
+  }
+
+  /**
+   * @description Record the current version of a branding asset
+   * @summary Internal server write used by `BrandingService`: updates only the
+   * `logoVersion` or `faviconVersion` field of the stored `branding` group,
+   * preserving every text field and the sibling version.
+   * @param {BrandingTarget} target - the asset target.
+   * @param {number} version - the new stored version (`0` when removed).
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<HarnessSettingsDocument>} the updated settings.
+   * @method
+   * @memberOf SettingsService
+   */
+  async updateBrandingAssetVersion(
+    target: BrandingTarget,
+    version: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<HarnessSettingsDocument> {
+    const { log } = (
+      await this.logCtx(args, "updateBrandingAssetVersion", true)
+    ).for(this.updateBrandingAssetVersion);
+    const current = await this.ensure(...args);
+    const stored = normalizeBrandingSettings(current.values?.branding);
+    const branding = {
+      ...stored,
+      ...(target === "logo"
+        ? { logoVersion: version }
+        : { faviconVersion: version }),
+    };
+    const values = { ...(current.values ?? {}), branding };
+    const updated = await this.repo().update(
+      new Settings({
+        id: current.id,
+        values,
+        updatedAt: new Date(),
+      }),
+      ...args
+    );
+    log.info("Updated branding asset version", { target, version });
     return {
       id: updated.id,
       values: updated.values,

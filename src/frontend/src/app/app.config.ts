@@ -9,7 +9,11 @@ import {
   provideDecafRoutes,
 } from '@decaf-ts/for-angular';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_API } from '@harness/ui';
+import {
+  HARNESS_PREFERENCES_API,
+  HARNESS_UI_API_BASE,
+  HARNESS_WORKSPACE_API,
+} from '@harness/ui';
 import { provideGenui } from '@harness/gen-ui';
 import { SLOT_REGISTRY } from '@harness/slots';
 import { SHELL_SLOTS } from './components/shell/slot.directive';
@@ -51,6 +55,7 @@ export const appConfig: ApplicationConfig = {
       assetBaseUrl: `${resolveHarnessApiBase()}/genui/assets`,
     }),
     { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
+    { provide: HARNESS_PREFERENCES_API, useExisting: HarnessApiClient },
     { provide: AGENT_CHAT_TRANSPORT, useExisting: HarnessAgentChatTransport },
     AgentChatService,
   ],

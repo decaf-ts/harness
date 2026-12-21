@@ -7,6 +7,7 @@ import {
 import { DcfTranslatePipe } from "@decaf-ts/for-angular";
 import { IonRouterOutlet } from "@ionic/angular";
 import { SLOT_REGISTRY, SlotOutletComponent } from "@harness/slots";
+import { HarnessPreferencesService } from "@harness/ui";
 import { ShellMenuFooterComponent } from "./components/menu-footer/shell-menu-footer.component";
 import { appTheme } from "./app.theme";
 import { MenuService } from "./services/menu.service";
@@ -40,6 +41,8 @@ export class AppComponent {
   readonly theme = appTheme;
   protected readonly menuService = inject(MenuService);
   private readonly registry = inject(SLOT_REGISTRY);
+  /** Loads the workspace/branding preferences once at app boot. */
+  private readonly preferences = inject(HarnessPreferencesService);
   private readonly slotRevision = signal(0);
 
   constructor() {

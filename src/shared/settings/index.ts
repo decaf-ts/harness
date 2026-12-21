@@ -1,0 +1,7 @@
+/**
+ * @module shared/settings
+ * @description Shared settings rules for the workspace preferences and branding groups.
+ * @summary Pure TypeScript shared by the server and the frontend.
+ */
+export * from "./workspace-preferences";
+export * from "./branding";

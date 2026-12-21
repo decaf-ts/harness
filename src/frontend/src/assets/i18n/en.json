@@ -1938,7 +1938,8 @@
       "label": "Sidebar actions",
       "overflow": "More actions",
       "brand": "Decaf Harness"
-    }
+    },
+    "expandSidebar": "Expand sidebar"
   },
   "settings": {
     "backToMenu": "Back to main menu",
@@ -1959,6 +1960,67 @@
     "enabledValues": {
       "enabled": "Enabled",
       "disabled": "Disabled"
+    },
+    "menu": {
+      "workspace": "Workspace",
+      "branding": "Branding"
+    },
+    "workspace": {
+      "defaultModel": {
+        "label": "Default provider and model",
+        "description": "Provider and model used when a new conversation starts."
+      },
+      "sidebarCollapse": {
+        "label": "Collapsed sidebar",
+        "description": "How the sidebar appears when collapsed.",
+        "options": {
+          "icons": "Icons",
+          "hidden": "Hidden"
+        }
+      },
+      "sidebarActions": {
+        "label": "Sidebar actions",
+        "description": "How the sidebar header actions are displayed.",
+        "options": {
+          "icons": "Icons",
+          "list": "List"
+        }
+      },
+      "workFolder": {
+        "label": "Work folder",
+        "description": "Relative folder inside the repository that holds project documents, skills and specs."
+      }
+    },
+    "branding": {
+      "heroHeadline": {
+        "label": "Hero headline",
+        "description": "Headline shown on the empty workspace chat (up to 80 characters)."
+      },
+      "heroBadge": {
+        "label": "Hero badge",
+        "description": "Badge shown beside the greeting headline."
+      },
+      "harnessName": {
+        "label": "Harness name",
+        "description": "Name shown as the sidebar logo title and alternative text."
+      },
+      "appTitle": {
+        "label": "Application title",
+        "description": "Browser tab title. Leave empty to use Decaf Harness."
+      },
+      "logo": {
+        "label": "Logo",
+        "description": "PNG, SVG or WebP up to 512 KB.",
+        "remove": "Remove logo",
+        "preview": "Current logo preview"
+      },
+      "favicon": {
+        "label": "Favicon",
+        "description": "PNG, SVG, WebP or ICO up to 256 KB.",
+        "remove": "Remove favicon",
+        "preview": "Current favicon preview"
+      },
+      "uploadError": "The image could not be uploaded."
     }
   },
   "main": {

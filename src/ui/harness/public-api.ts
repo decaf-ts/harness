@@ -440,3 +440,17 @@ export type {
   HarnessSessionGroup,
   HarnessSessionTimestamps,
 } from "./shell/session-grouping";
+
+export {
+  HARNESS_PREFERENCES_API,
+} from "./settings/harness-preferences-api";
+export type {
+  HarnessBrandingUpload,
+  HarnessPreferencesApi,
+  HarnessPreferencesDocument,
+} from "./settings/harness-preferences-api";
+export {
+  DEFAULT_DOCUMENT_TITLE,
+  HarnessPreferencesService,
+} from "./settings/harness-preferences.service";
+export { HarnessBrandingAssetRowComponent } from "./settings/harness-branding-asset-row/harness-branding-asset-row.component";

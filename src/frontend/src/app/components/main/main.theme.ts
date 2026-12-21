@@ -5,6 +5,7 @@
 export interface IMainTheme {
   readonly root: string;
   readonly body: string;
+  readonly error: string;
   readonly state: string;
   readonly stateText: string;
   readonly contentEnter: string;
@@ -16,6 +17,7 @@ export interface IMainTheme {
 export const mainTheme = {
   root: 'flex w-full flex-col text-sm text-gray-700 dark:text-gray-200',
   body: 'flex w-full flex-col gap-3 pt-3',
+  error: 'm-0 rounded-lg border border-error-200 bg-error-50 px-3 py-2 text-sm text-error-700 dark:border-error-500/40 dark:bg-error-500/10 dark:text-error-300',
   state: 'flex flex-col items-center gap-2 py-6 text-center',
   stateText: 'text-gray-700 dark:text-gray-200',
   contentEnter: 'animate-[dcfh-fade-in_150ms_ease-out_both]',
