@@ -46,3 +46,13 @@ while the source remains listed. Confirm the sidebar updates after the existing 
 refresh.
 
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same change that completes it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.
+
+## Owner requirements (2026-12-21)
+
+These override anything above that treats rewind like fork.
+
+- Rewind does not create a child session in the list: it stays in the same window.
+- A forked session is listed nested directly below the session it was forked from
+  (indented under the parent row), not as a separate top-level row.
+- The forked row carries one icon so the fork relation is visible at a glance.
+- After forking, the view switches to the forked session.
