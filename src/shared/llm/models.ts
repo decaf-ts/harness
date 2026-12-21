@@ -46,15 +46,16 @@ export const LLM_MODEL_CATALOG: readonly LlmCatalogModel[] = Object.freeze([
 
 /**
  * @description Default model id per first-class provider
- * @summary `deepseek` and the generic `custom` route both default to the flash
- * model; `mock` keeps its deterministic offline model in the core service.
+ * @summary `deepseek` defaults to the flash model; `custom` is an arbitrary
+ * OpenAI-compatible endpoint with no catalogue default and requires
+ * `HARNESS__LLM__MODEL`; `mock` keeps its deterministic offline model in the
+ * core service.
  * @const DEFAULT_MODEL_FOR
  * @category Llm
  */
 export const DEFAULT_MODEL_FOR: Readonly<Record<string, string>> = Object.freeze(
   {
     deepseek: "deepseek-flash",
-    custom: "deepseek-flash",
   }
 );
 

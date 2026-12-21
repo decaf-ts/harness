@@ -56,6 +56,11 @@ export interface LlmProviderDescriptor {
   baseUrl?: string;
   order?: number;
   pluginId?: string;
+  /**
+   * Set on the `GET /ai/providers` list for the active provider so clients can
+   * default to its model; omitted on every other descriptor.
+   */
+  active?: boolean;
   settings?: LlmProviderSettings;
 }
 
@@ -64,7 +69,7 @@ export interface LlmProviderContribution extends LlmProviderDescriptor {
   service?: LlmProviderServiceConstructor;
 }
 
-export type LlmProviderOptions = Omit<LlmProviderDescriptor, "pluginId">;
+export type LlmProviderOptions = Omit<LlmProviderDescriptor, "pluginId" | "active">;
 
 const SETTING_TYPES: readonly LlmProviderSettingFieldType[] = [
   "string",

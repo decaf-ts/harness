@@ -90,8 +90,7 @@ function builtinProviders(): RegisteredProvider[] {
     {
       id: "custom",
       label: "Custom",
-      models: catalogModels,
-      defaultModel: DEFAULT_MODEL_FOR.custom,
+      models: [],
       order: 2,
       create: () => new OpenAiCompatibleLlmService(),
     },
@@ -387,13 +386,66 @@ export class LlmSelector extends ClientBasedService<
   }
 
   /**
+   * @description Rebuild the built-in `custom` provider catalogue from configuration
+   * @summary One source for every reader: collects, trims and de-duplicates in
+   * order the booted config model (when the active provider is `custom`), the
+   * `custom` provider override default model, a stored custom default selection
+   * model, and the environment-resolved `custom` model. An empty list removes
+   * `defaultModel`; otherwise the first collected model becomes the default. A
+   * `custom` entry replaced by a plugin contribution is left untouched.
+   * @return {void}
+   * @method
+   */
+  private refreshCustomProvider(): void {
+    const entry = this.providersById.get("custom");
+    if (!entry || !entry.create) return;
+    const models: string[] = [];
+    const seen = new Set<string>();
+    const add = (value: unknown): void => {
+      if (typeof value !== "string") return;
+      const model = value.trim();
+      if (!model || seen.has(model)) return;
+      seen.add(model);
+      models.push(model);
+    };
+    if (this.ready && this.config.provider === "custom") {
+      add(this.config.model);
+    }
+    add(this.providerOverrides.get("custom")?.defaultModel);
+    if (this.defaultSelection?.provider === "custom") {
+      add(this.defaultSelection.model);
+    }
+    add(resolveLlmConfig("custom").model);
+    entry.models = models;
+    if (models.length > 0) {
+      entry.defaultModel = models[0];
+    } else {
+      delete entry.defaultModel;
+    }
+  }
+
+  /**
    * @description List selectable providers and their models
    * @summary Built-in `deepseek`, `custom`, and `mock` are always present;
    * contributed providers are added by plugin activation and removed on unload.
+   * The built-in `custom` catalogue is refreshed from configuration before the
+   * list is built, and the active provider descriptor carries `active: true`
+   * while every other descriptor omits it.
    * @return {LlmProviderDescriptor[]} the available provider descriptors.
    */
   providers(): LlmProviderDescriptor[] {
-    return orderedProviders(this.providersById.values(), this.providerOverrides);
+    this.refreshCustomProvider();
+    const activeProvider = this.ready
+      ? this.config.provider
+      : resolveConfiguredLlmProvider();
+    return orderedProviders(
+      this.providersById.values(),
+      this.providerOverrides
+    ).map((descriptor) =>
+      descriptor.id === activeProvider
+        ? { ...descriptor, active: true }
+        : descriptor
+    );
   }
 
   /**
@@ -413,6 +465,7 @@ export class LlmSelector extends ClientBasedService<
    * @method
    */
   providerDescriptor(providerId: string): LlmProviderDescriptor | undefined {
+    this.refreshCustomProvider();
     const entry = this.providersById.get((providerId ?? "").trim());
     return entry
       ? publicDescriptor(entry, this.providerOverrides.get(entry.id))
@@ -421,10 +474,13 @@ export class LlmSelector extends ClientBasedService<
 
   /**
    * @description List the models available for all providers or one provider
+   * @summary Refreshes the built-in `custom` catalogue from configuration
+   * before reading the registered model lists.
    * @param {string} [providerId] - restrict the list to one provider id.
    * @return {string[]} the model identifiers.
    */
   models(providerId?: string): string[] {
+    this.refreshCustomProvider();
     if (providerId) {
       return [...(this.providersById.get(providerId)?.models ?? [])];
     }
@@ -451,6 +507,7 @@ export class LlmSelector extends ClientBasedService<
     provider?: string;
     model?: string;
   }): void {
+    this.refreshCustomProvider();
     const provider = (selection?.provider ?? "").trim();
     const model = (selection?.model ?? "").trim();
     if (!provider && !model) {
@@ -578,6 +635,7 @@ export class LlmSelector extends ClientBasedService<
     provider?: string;
     model?: string;
   }): { provider: string; model: string; source: "explicit" | "default" | "provider-default" } {
+    this.refreshCustomProvider();
     const configuredProvider = this.ready
       ? this.config.provider
       : resolveConfiguredLlmProvider();
@@ -650,6 +708,7 @@ export class LlmSelector extends ClientBasedService<
    * @method
    */
   defaultSelectionProblem(provider: string, model: string): string | undefined {
+    this.refreshCustomProvider();
     const registered = this.providersById.get(provider);
     if (!registered) {
       return `unknown LLM provider "${provider}"`;
@@ -686,6 +745,7 @@ export class LlmSelector extends ClientBasedService<
     const explicit = findLlmConfig(args);
     const provider: LlmProvider =
       explicit?.provider ?? resolveConfiguredLlmProvider();
+    this.refreshCustomProvider();
     const registered = this.providersById.get(provider);
     const config = this.applyProviderOverride(
       provider,
@@ -736,6 +796,7 @@ export class LlmSelector extends ClientBasedService<
     const { log } = (await this.logCtx(args, "selectProvider", true)).for(
       this.selectProvider
     );
+    this.refreshCustomProvider();
     const registered = this.providersById.get(providerId);
     if (!registered) {
       throw new LlmServiceError(

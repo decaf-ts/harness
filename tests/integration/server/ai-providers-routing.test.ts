@@ -79,6 +79,14 @@ describe("harness server integration: AI providers and routing", () => {
       report.assertToContain(ids, "mock", "mock provider listed");
       report.assertToContain(ids, "openai", "openai provider listed");
       for (const provider of response.body) {
+        if (provider.id === "custom") {
+          report.assertToBe(
+            true,
+            Array.isArray(provider.models) && provider.models.length === 0,
+            "custom exposes no catalogue models when unconfigured"
+          );
+          continue;
+        }
         report.assertToBe(
           true,
           Array.isArray(provider.models) && provider.models.length > 0,

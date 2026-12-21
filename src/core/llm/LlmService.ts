@@ -410,15 +410,15 @@ export const DEFAULT_LLM_BASE_URLS: Record<string, string> = {
 /**
  * @description Default model ids used when no model is configured
  * @summary Keyed by {@link LlmProvider}; provider services fall back to their
- * own entry when the resolved model is empty. `deepseek` and the first-class
- * `custom` route source their default from {@link DEFAULT_MODEL_FOR}, the
- * shared catalog's flash model (`deepseek-flash`).
+ * own entry when the resolved model is empty. `deepseek` sources its default
+ * from {@link DEFAULT_MODEL_FOR}, the shared catalog's flash model
+ * (`deepseek-flash`); `custom` has no catalogue default and requires
+ * `HARNESS__LLM__MODEL`.
  * @const DEFAULT_LLM_MODELS
  * @category Llm
  */
 export const DEFAULT_LLM_MODELS: Record<string, string> = {
   deepseek: DEFAULT_MODEL_FOR.deepseek,
-  custom: DEFAULT_MODEL_FOR.custom,
   mock: "mock-model",
   openai: "gpt-5-mini",
 };
