@@ -82,7 +82,7 @@ export const MARKETPLACE_CATALOG_ENTRIES: readonly MarketplaceCatalogEntry[] =
       packageName: "@decaf-ts/harness-genui",
       name: "Gen UI",
       description:
-        "Declarative inline UI through the ```dsh-ui fence, interactive components, and an action loop back to the model.",
+        "Declarative inline UI through the ```decaf-ui fence, interactive components, and an action loop back to the model.",
       category: "experience",
       npm: "@decaf-ts/harness-genui",
       source: `${PLUGIN_SOURCE}/gen-ui`,

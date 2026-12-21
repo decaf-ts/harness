@@ -693,7 +693,7 @@
         "evals": "Suite management, run execution, results, and prompt comparison.",
         "extensions-marketplace": "Curated marketplace catalog with approval-gated installs.",
         "files": "Workspace path search and @path references for the composer.",
-        "gen-ui": "Renders fenced dsh-ui specs inside the transcript with a validation and action loop.",
+        "gen-ui": "Renders fenced decaf-ui specs inside the transcript with a validation and action loop.",
         "inbox": "Contributor inbox for marketplace and creator follow-ups.",
         "memory": "Layered working, project, and cross-session memory with receipts.",
         "modlens": "Vision bridge for reading images with provider failover.",

@@ -34,7 +34,7 @@ export interface GenuiEnvironmentShape {
     tools: {
       /** Register `render_ui` (tool-row rendering). */
       renderUi: boolean;
-      /** Register `validate_dsh_ui` (pre-flight validation). */
+      /** Register `validate_decaf_ui` (pre-flight validation). */
       validate: boolean;
     };
     /** Interaction loop settings. */

@@ -77,7 +77,7 @@ function parseFrontmatter(raw: string): {
 export class GenuiSkillProvider implements GenuiSkillProviderContract {
   readonly name = GENUI_SKILL_PROVIDER_NAME;
   readonly description =
-    "Bundled provider for the genui skill covering the dsh-ui fence and component vocabulary.";
+    "Bundled provider for the genui skill covering the decaf-ui fence and component vocabulary.";
   private readonly path: string;
   private cached?: { description: string; body: string };
 

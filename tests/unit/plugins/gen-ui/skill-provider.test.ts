@@ -21,7 +21,7 @@ describe("genui skill provider", () => {
     expect(skill.rank).toBe(50);
     expect(skill.source).toBe("custom");
     expect(typeof skill.description).toBe("string");
-    expect(skill.description).toContain("dsh-ui");
+    expect(skill.description).toContain("decaf-ui");
     expect(skill.description).toContain("interactive");
   });
 
@@ -33,8 +33,22 @@ describe("genui skill provider", () => {
     expect(skill?.name).toBe("genui");
     expect(skill?.rank).toBe(GENUI_SKILL_RANK);
     expect(skill?.content).toContain("# GenUI");
-    expect(skill?.content).toContain("dsh-ui");
+    expect(skill?.content).toContain("decaf-ui");
     expect(skill?.content.startsWith("---")).toBe(false);
+  });
+
+  it("C15 the genui skill teaches decaf-ui and validate_decaf_ui with no legacy names", async () => {
+    const provider = new GenuiSkillProvider(pluginDirectory);
+    const catalog = await provider.discover();
+    const skill = await provider.load("genui");
+
+    expect(catalog[0].description).toContain("decaf-ui");
+    expect(skill?.content).toContain("decaf-ui");
+    expect(skill?.content).toContain("validate_decaf_ui");
+    expect(skill?.content).not.toContain("dsh-ui");
+    expect(skill?.content).not.toContain("validate_dsh_ui");
+    expect(catalog[0].description).not.toContain("dsh-ui");
+    expect(catalog[0].description).not.toContain("validate_dsh_ui");
   });
 
   it("returns undefined for any other skill name", async () => {

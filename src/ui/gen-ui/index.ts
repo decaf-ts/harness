@@ -1,6 +1,6 @@
 /**
  * @module gen-ui
- * @description Angular renderer for the harness GenUI `dsh-ui` fence
+ * @description Angular renderer for the harness GenUI `decaf-ui` fence
  * @summary Entry point for `@harness/gen-ui`. Exposes the spec
  * type vocabulary ({@link GenuiSpec}, {@link GenuiNode}), fence parsing and
  * panel merging, conditional/computed evaluation, sandboxed math, sanitizers,

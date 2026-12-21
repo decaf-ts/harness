@@ -39,9 +39,9 @@ const LOAD_GENUI_SKILL =
  * @category Plugins
  * @memberOf module:harness-genui
  */
-export const GENUI_FENCE_TEXT = `Render reply UI with a \`dsh-ui\` JSON block:
+export const GENUI_FENCE_TEXT = `Render reply UI with a \`decaf-ui\` JSON block:
 
-\`\`\`dsh-ui
+\`\`\`decaf-ui
 {"items":[{"type":"callout","content":"One component per items entry"},{"type":"table","columns":["Component","Field"],"rows":[["callout","content"]]}]}
 \`\`\`
 
@@ -59,12 +59,12 @@ Emitting a fence does not change the repository; do not read source files, write
 
 Rules:
 - LANGUAGE: MUST match reply and UI text to the conversation language; NEVER infer it from examples or tool names. Replace \`<user-language ...>\`; never emit the placeholder literally.
-- JSON MUST be strictly valid. For specs with ≥3 nodes or any table, MUST call validate_dsh_ui, fix diagnostics, and re-validate. Once valid, MUST copy validated_json / repaired_json verbatim; do not rewrite it. Validate small fences too when a field is uncertain.
+- JSON MUST be strictly valid. For specs with ≥3 nodes or any table, MUST call validate_decaf_ui, fix diagnostics, and re-validate. Once valid, MUST copy validated_json / repaired_json verbatim; do not rewrite it. Validate small fences too when a field is uncertain.
 - warning=block_markdown: rewrite using the reported replacement and re-validate.
 - Size: ≤200 nodes, nesting ≤8 levels (excess is truncated). Every component node needs a string \`type\`; fields follow the genui skill.
 - LOCAL-FIRST + actions: state changes the UI can do locally stay local; use \`action\` only when the model must participate. Interactions return as [genui-action] name plus component data.
 - Secrets ban: never request passwords, API keys, tokens, or recovery codes; refuse and explain when asked.
-- Fence placement: write \`dsh-ui\` only in the reply body. A fence in reasoning/thinking is not rendered. Validate in thinking, then emit the same spec in the body.
+- Fence placement: write \`decaf-ui\` only in the reply body. A fence in reasoning/thinking is not rendered. Validate in thinking, then emit the same spec in the body.
 - Panel: "panel":true renders into the session panel dock and updates in place; "append":true appends, capped at 200 nodes / 200 appends, then send a replacement. Reply to a panel action with one panel:true fence and at most one short confirmation line.`;
 
 /**
@@ -75,11 +75,11 @@ Rules:
  * @memberOf module:harness-genui
  */
 export const GENUI_MINIMAL_FENCE_TEXT = `fenceSection: minimal. RFC2119: MUST = required; MAY = optional.
-MAY emit reply-body \`dsh-ui\` JSON; MUST follow user preference.
+MAY emit reply-body \`decaf-ui\` JSON; MUST follow user preference.
 ${LOAD_GENUI_SKILL}
 Emitting a fence does not require editing files or starting an app.
 
-\`\`\`dsh-ui
+\`\`\`decaf-ui
 {"items":[{"type":"text","content":"Example"}]}
 \`\`\``;
 
@@ -102,6 +102,6 @@ export const GENUI_QUICK_REFERENCE = [
   "- stat: label + value; keyvalue: pairs [{key,value}]; steps: steps [{title}]; file-tree: items [{name,type}] (file/dir).",
   "- schedule / gantt: axis {start,end} (optional on gantt; HH:mm, or YYYY-MM-DD / YYYY-MM-DD HH:mm on gantt), rows [{label,start,end,progress?,milestone?}] or [{group,items,axis?}].",
   "- x-post / linkedin-post: author {name}, plus posts [{text}] or text for a social post preview.",
-  "- button/choices need an action to reply to the model. Call validate_dsh_ui when available for structural or field diagnostics.",
-  "Reply and write UI text in the conversation language. Never request passwords, API keys, tokens, or recovery codes. Validate complex specs with validate_dsh_ui and fix diagnostics. For panels, panel:true replaces the panel; append:true appends, within 200 nodes and 200 appends. Respond to panel actions with an updated panel.",
+  "- button/choices need an action to reply to the model. Call validate_decaf_ui when available for structural or field diagnostics.",
+  "Reply and write UI text in the conversation language. Never request passwords, API keys, tokens, or recovery codes. Validate complex specs with validate_decaf_ui and fix diagnostics. For panels, panel:true replaces the panel; append:true appends, within 200 nodes and 200 appends. Respond to panel actions with an updated panel.",
 ].join("\n");

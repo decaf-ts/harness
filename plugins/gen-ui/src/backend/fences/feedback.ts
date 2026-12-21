@@ -34,7 +34,7 @@ const FENCE_CLOSE = /^ {0,3}```[ \t]*$/u;
 const MAX_FENCES = 40;
 
 /**
- * @description One ```decaf-ui (or legacy ```dsh-ui) fence found in an assistant reply
+ * @description One ```decaf-ui fence found in an assistant reply
  * @interface ExtractedFence
  * @category Plugins
  * @memberOf module:harness-genui
@@ -58,7 +58,7 @@ export interface FenceFailure {
 }
 
 /**
- * @description Extract every ```decaf-ui or legacy ```dsh-ui fence from one assistant reply
+ * @description Extract every GenUI ```decaf-ui fence from one assistant reply
  * @param {string} text - the assistant message text.
  * @return {Array<ExtractedFence>} the fences in document order.
  * @function extractGenuiFences

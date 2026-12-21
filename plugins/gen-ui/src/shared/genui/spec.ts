@@ -1,6 +1,6 @@
 /**
  * GenUI spec language: the declarative component tree a model emits inside a
- * ```dsh-ui fence in its reply, which GenuiBlock renders as real interactive
+ * ```decaf-ui fence in its reply, which GenuiBlock renders as real interactive
  * UI inline in the conversation. The vocabulary is a white list — the renderer
  * maps each node to DOM directly, with no arbitrary-HTML path (same
  * untrusted-output stance as MarkdownText).

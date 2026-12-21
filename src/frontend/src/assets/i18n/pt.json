@@ -693,7 +693,7 @@
         "evals": "Gestão de suites, execução, resultados e comparação de prompts.",
         "extensions-marketplace": "Catálogo curado do marketplace com instalações sujeitas a aprovação.",
         "files": "Pesquisa de caminhos no workspace e referências @path no compositor.",
-        "gen-ui": "Renderiza especificações dsh-ui no transcript com validação e ações.",
+        "gen-ui": "Renderiza especificações decaf-ui no transcript com validação e ações.",
         "inbox": "Caixa de entrada para acompanhamento do marketplace e do creator.",
         "memory": "Memória em camadas de sessão, projeto e entre sessões com recibos.",
         "modlens": "Ponte de visão para ler imagens com failover de fornecedores.",

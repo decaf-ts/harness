@@ -2,7 +2,7 @@
  * @description Shared fence-body JSON repair — pure string functions
  * @summary No DOM and no I/O. Used by BOTH the client fence renderer
  * (tier-1/tier-2 auto-repair before
- * rendering) and the node-side validate_dsh_ui tool (which returns the
+ * rendering) and the node-side validate_decaf_ui tool (which returns the
  * repaired JSON to the model instead of making it re-author the fix).
  *
  * Three repair layers behind two caller gates (streaming-safe vs settled-only):

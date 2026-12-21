@@ -1,5 +1,5 @@
 /**
- * @description Resolve a `dsh-ui` fence body through the shared guard pipeline
+ * @description Resolve a `decaf-ui` fence body through the shared guard pipeline
  * @summary Used by both the browser renderer and the node-side final-reply
  * feedback guard, so streaming and settled resolution agree on repair tiers.
  * @memberOf module:harness-genui
@@ -45,12 +45,12 @@ function unresolvedFence(): FenceResolution {
 }
 
 /**
- * 使用 renderer 的统一流程解析原始 dsh-ui 正文。
+ * 使用 renderer 的统一流程解析原始 decaf-ui 正文。
  *
  * 流式生成期间可以使用 tier-1 修复。tier-2 补全修复只允许用于回合结束后的回复，
  * 防止未完成的正文提前渲染。
  *
- * @param raw - dsh-ui 围栏标记之间的原始正文。
+ * @param raw - decaf-ui 围栏标记之间的原始正文。
  * @param options - 流式或回合结束后的解析策略。
  * @returns 通过规格守卫的渲染 spec；正文无法渲染时返回 null。
  */
@@ -82,7 +82,7 @@ export function resolveFence(raw: string, options: FenceResolveOptions): FenceRe
 /**
  * 只返回统一围栏解析流程的可渲染 spec。
  *
- * @param raw - dsh-ui 围栏标记之间的原始正文。
+ * @param raw - decaf-ui 围栏标记之间的原始正文。
  * @param options - 流式或回合结束后的解析策略。
  * @returns 通过规格守卫的渲染 spec；正文无法渲染时返回 null。
  */
