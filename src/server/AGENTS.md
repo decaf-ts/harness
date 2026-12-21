@@ -16,10 +16,10 @@ those live in `src/core`. Current state only; no changelog.
 | `events/sse.ts` | `harness-sse` service. Merges `session/event` and the agent channels (`turn/*`, `step/*`, `agent/*`, message/tool/llm channels) into one hot stream; disabled until a profile bundle enables it. Frames are `{ id, type, data }`. |
 | `models/settings.model.ts` | `Settings` (`harness_settings`, singleton row id `global`) carrying user-tunable values. Decorated for the UI model renderer. |
 | `models/skill-record.model.ts` | `SkillRecord` (`harness_skills`) read model mirrored from the live skill catalog. |
-| `services/SessionsApiService.ts` | `harness-session-api`. Session create/list/get/history and message enqueue. Turns run in the background, serialized per session; controller requests return immediately while SSE frames stream. |
+| `services/SessionsApiService.ts` | `harness-session-api`. Session create/list/get/history, message enqueue and active-turn cancel (`cancelTurn` validates the session, aborts its running controllers through `SessionLogService.cancelRunningTurns`, returns `{ sessionId, cancelled }` and never appends `turn/end`). Turns run in the background, serialized per session; controller requests return immediately while SSE frames stream. |
 | `services/SettingsService.ts` | `harness-settings`. Materializes the settings row from environment defaults and merges partial updates. |
 | `services/SkillsApiService.ts` | `harness-skill-api`. Catalog/load/save through `SkillRegistryService`, mirroring the catalog into `SkillRecord`. |
-| `controllers/sessions.controller.ts` | `POST /sessions`, `GET /sessions`, `GET /sessions/:id`, `GET /sessions/:id/events`, `POST /sessions/:id/messages`. |
+| `controllers/sessions.controller.ts` | `POST /sessions`, `GET /sessions`, `GET /sessions/:id`, `GET /sessions/:id/events`, `POST /sessions/:id/messages`, `POST /sessions/:id/turns/current/cancel`. |
 | `controllers/settings.controller.ts` | `GET /settings`, `PUT /settings`. |
 | `controllers/skills.controller.ts` | `GET /skills`, `POST /skills/:name` (load, or save when `content` is supplied). |
 | `controllers/plugins.controller.ts` | `GET /plugins`, `GET /plugins/ui-contributions` (revisioned client-plane contribution catalog with the served `catalogRevision` short-circuit), `POST /plugins/:id/enable`, `POST /plugins/:id/disable`. Plugin self-management (install/remove/update) is tool-only — the approval-gated `harness_plugins` tool — and has no REST route. |
