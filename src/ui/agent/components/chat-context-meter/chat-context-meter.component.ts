@@ -9,7 +9,7 @@ import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { chatContextMeterTheme } from './theme';
 import type { IChatContextMeterTheme } from './theme';
 
-/** Occupancy fraction where the ring switches from brand blue to the warning colour. */
+/** Occupancy fraction where the ring switches from its normal colour to the warning colour. */
 const CONTEXT_WARN = 0.7;
 /** Occupancy fraction where the ring switches to the danger colour. */
 const CONTEXT_CRITICAL = 0.9;
@@ -42,6 +42,8 @@ export class DcfChatContextMeterComponent implements IDecafComponent {
   readonly used = input(0);
   /** Model context window size in tokens; a value <= 0 renders nothing. */
   readonly window = input(0);
+  /** Ring colour below the warning band; unset keeps the context-ring token. */
+  readonly color = input<string>();
   readonly uid = input('dcf-chat-context-meter');
   readonly locale = model('');
   readonly refreshing = model(false);
@@ -72,6 +74,10 @@ export class DcfChatContextMeterComponent implements IDecafComponent {
     if (fraction >= CONTEXT_WARN) return this.resolvedTheme().warn;
     return this.resolvedTheme().normal;
   });
+  /** Caller colour, applied only below the warning band. */
+  protected readonly ringColor = computed(() =>
+    this.fraction() < CONTEXT_WARN ? this.color() || null : null
+  );
   /** Translation parameters for the aria value text and tooltip. */
   protected readonly textParams = computed(() => ({
     used: formatTokenCount(this.used()),

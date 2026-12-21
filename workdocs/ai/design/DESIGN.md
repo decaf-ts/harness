@@ -242,6 +242,7 @@ Light values live on `:root`; dark values live on `.dcf-palette-dark` and overri
 | `danger-text` | `#9d0006` | `#ff8a80` | Text and glyphs of a dangerous action, such as the Bypass permissions mode (`--dcf-harness-color-text-danger`); contrast >= 4.5:1 on the elevated panel, its hover and active rows and the composer in both palettes. |
 | `info` | `#2563eb` | `#60a5fa` | Working/info states (`--dcf-harness-color-info`). |
 | `brand` | `#338ad3` | `#338ad3` | Logo mark (`--dcf-harness-color-brand-logo`); dark bright logo text is `#66a4de`. |
+| `context-ring` | `#9c67d2` | `#9c67d2` | Chat context-window ring below the warning band (`--dcf-harness-color-context-ring`). |
 | `on-brand` | `#ffffff` | `#ffffff` | Foreground on the brand mark. |
 | `code-bg` | `oklch(0.955 0 0)` | `oklch(0.295 0.002 250)` | Inline code and code surfaces (`--dcf-harness-alias-code-bg`). |
 | `scrim` | `color-mix(in oklch, oklch(0.18 0 0) 45%, transparent)` | `color-mix(in oklch, oklch(0.21 0.002 250) 85%, transparent)` | Modal/backdrop scrim (`--dcf-harness-alias-surface-scrim`). |

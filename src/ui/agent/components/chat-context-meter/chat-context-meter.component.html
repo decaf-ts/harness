@@ -2,6 +2,7 @@
   <div [class]="resolvedTheme().root" [attr.data-uid]="uid()">
     <div
       [class]="resolvedTheme().box + ' ' + severityClass()"
+      [style.color]="ringColor()"
       role="progressbar"
       tabindex="0"
       aria-valuemin="0"
