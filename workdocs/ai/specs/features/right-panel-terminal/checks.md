@@ -96,7 +96,7 @@ Proof: run fe | ✓ C18 declares xterm dependencies and resolves the terminal em
 ## Handoff
 
 - **Settled mid-build:** none
-- **Dispatched:** none
-- **Boundary:** none - spec written by the planner; implementer and reviewer are dispatched by the orchestrator
+- **Dispatched:** none - implementer run; reviewer not dispatched in this run
+- **Boundary:** none - app-local frontend wiring only; no backend, plugin source, right-panel host or registration change
 - **Abandoned:** none
-- **Walked:** none - no build yet
+- **Walked:** Workspace page -> right panel launcher -> Terminal card -> live emulator (prompt, echo, panel resize, New terminal, close tab); keyboard walk and live scenario evidence in `evidence/after-keyboard-walk.txt` and `evidence/after-live-scenario.txt`; checks C1-C18 closed with proofs green at `8e995e3`

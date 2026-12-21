@@ -347,6 +347,12 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   read-only environment config. The persisted model, question tool and provider
   seat, approval handler, controller and SSE surface remain imperative
   registrations in the `terminalBundle` escape hatch.
+- Workspace right panel: app registration `workspace-terminal.registration.ts` registers
+  `WorkspaceTerminalComponent` as `terminal.panel` (`order: 30`, host inputs `sessionId`,
+  `apiBaseUrl`), mounting the `@decaf-ts/for-angular/terminal` emulator against the plugin's
+  `/terminal/pty/sessions` routes (open, 700 ms reconnect-snapshot polling resetting on
+  sequence/status changes, raw input with `submit: false`, resize, close on destroy). Root
+  `package.json` declares `@xterm/xterm` and `@xterm/addon-fit`.
 - Activation posture: allowlist-only, like every plugin — a discovered plugin
   activates at boot only when its package name is in `plugins.enabled`
   (`PLUGINS__ENABLED__0`, …) or an operator enables it via
@@ -693,7 +699,7 @@ contribution catalog but different application points.
 
 | Surface | Registration / declaration | Applied at | Example |
 |:--|:--|:--|:--|
-| Panels | `@panel` (`ui-decorators/src/plugin/decorators.ts:134-174`), `registerPanel` (`src/plugins/contributions/ContributionRegistry.ts:191-196`), `ctx.registerPanel` (`src/plugins/contributions/context.ts:415-421`) | server catalog (`GET /plugins/ui-contributions` + `plugin.catalog` SSE); client `ContributionCatalog` (`src/frontend/src/app/runtime/contributions/catalog.ts`) and workspace right-panel registry (`app/plugins/right-panel.registration.ts`); the pre-merge `decaf-slot` panel outlet is not ported into the merged shell | `plugins/terminal/src/shared/models/TerminalSettings.ts:21-34` |
+| Panels | `@panel` (`ui-decorators/src/plugin/decorators.ts:134-174`), `registerPanel` (`src/plugins/contributions/ContributionRegistry.ts:191-196`), `ctx.registerPanel` (`src/plugins/contributions/context.ts:415-421`) | server catalog (`GET /plugins/ui-contributions` + `plugin.catalog` SSE); client `ContributionCatalog` (`src/frontend/src/app/runtime/contributions/catalog.ts`) and workspace right-panel registry (`app/plugins/right-panel.registration.ts`); the pre-merge `decaf-slot` panel outlet is not ported into the merged shell. The terminal plugin's Workspace right-panel card is the app-side `terminal.panel` registration (`src/frontend/src/app/components/workspace-terminal/workspace-terminal.registration.ts`), separate from its `@panel` `terminal.settings` entry | `plugins/terminal/src/shared/models/TerminalSettings.ts:21-34`; `src/frontend/src/app/components/workspace-terminal/workspace-terminal.registration.ts` |
 | Pages | `@page` (`ui-decorators/src/plugin/decorators.ts:228-245`), `registerPage` (`ContributionRegistry.ts:206-211`) | server catalog; the merged client routes are the fixed `AppRoutes` set (`/login`, `/home`, `/workspace`, `/settings`, `/settings/:plugin`), and the pre-merge `decaf-page-outlet` is not ported | tests/integration/server/fixtures/plugins/harness-catalog-fixture/entry.mjs |
 | Flows | `@flow` (`ui-decorators/src/plugin/decorators.ts:298-325`), `registerFlowStep` (`ContributionRegistry.ts:221-226`) | server catalog only in the merged shell (no client flow host yet) | tests/integration/server/fixtures/plugins/harness-catalog-fixture/entry.mjs |
 | Slots | panel `slot: string` field (`ui-decorators/src/plugin/types.ts:59-63`); host shell slots `shell.top\|main\|bottom\|footer\|right\|absolute` in `SLOT_REGISTRY` (`src/ui/slots`) | plugin v1 slot vocabulary is published in the catalog; host shell regions are filled by `@uislot` page models through `PageSlotsService` (`src/frontend/src/app/services/page-slots.service.ts`) and rendered by `SlotOutletComponent`; the pre-merge `decaf-slot`/`decaf-desktop-overlay` outlets are not ported | `plugins/memory/src/shared/models/MemorySettings.ts:48-61` |
