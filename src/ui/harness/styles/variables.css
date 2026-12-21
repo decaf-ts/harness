@@ -7,7 +7,7 @@
  * then overrides every mapped for-angular variable by its for-angular name with
  * `var(--dcf-harness-<slug>)`. Unmapped for-angular names (TOKEN-MAP.md Table C)
  * keep their declarations. The mapping and naming rules (N1-N5) live in
- * workdocs/ai/specs/features/harness-ui-tokens-and-elements/evidence/TOKEN-MAP.md;
+ * TOKEN-MAP.md next to this file;
  * see README.md for the layering and the rule for adding a variable later.
  */
 

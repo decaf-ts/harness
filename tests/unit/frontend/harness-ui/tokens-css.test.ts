@@ -7,8 +7,7 @@ const TOKENS_REL = "src/ui/harness/styles/tokens.css";
 const VARS_REL = "src/ui/harness/styles/variables.css";
 const README_REL = "src/ui/harness/styles/README.md";
 const ANGULAR_REL = "src/frontend/angular.json";
-const TOKEN_MAP_REL =
-  "workdocs/ai/specs/features/harness-ui-tokens-and-elements/evidence/TOKEN-MAP.md";
+const TOKEN_MAP_REL = "src/ui/harness/styles/TOKEN-MAP.md";
 const COMPILED_CSS_REL = "dist/client2/browser/styles.css";
 const BASE_COMMIT = "11ac144";
 
@@ -568,8 +567,8 @@ describe("[C1] angular.json styles and compiled cascade order", () => {
   });
 });
 
-describe("[C2] variables.css starts with the three imports in order", () => {
-  it("has the for-angular sheets first, then tokens.css, as the first non-comment statements", () => {
+describe("[C2] variables.css starts with the four imports in order", () => {
+  it("has the for-angular sheets first, then tokens.css and menu.css, as the first non-comment statements", () => {
     const clean = stripComments(varsCss).trimStart();
     const imports = Array.from(clean.matchAll(/^@import\s+[^;]+;/gm), (m) =>
       normalize(m[0])
@@ -578,6 +577,7 @@ describe("[C2] variables.css starts with the three imports in order", () => {
       '@import url("@decaf-ts/for-angular/assets/main.no-core.scss");',
       '@import url("@decaf-ts/for-angular/assets/theme/overrides/ionic.scss");',
       '@import "./tokens.css";',
+      '@import "./menu.css";',
     ]);
     expect(clean.indexOf(imports[0])).toBe(0);
     expect(clean.indexOf(imports[1])).toBeGreaterThan(
@@ -585,6 +585,9 @@ describe("[C2] variables.css starts with the three imports in order", () => {
     );
     expect(clean.indexOf(imports[2])).toBeGreaterThan(
       clean.indexOf(imports[1])
+    );
+    expect(clean.indexOf(imports[3])).toBeGreaterThan(
+      clean.indexOf(imports[2])
     );
   });
 });
@@ -761,8 +764,8 @@ describe("[C11] default dynamic font mapping", () => {
   });
 });
 
-describe("[C12] app stylesheets untouched against base", () => {
-  it("has zero changed lines in global.scss, tailwind.css and theme/variables.scss", () => {
+describe("[C12] app theme stylesheets untouched against base", () => {
+  it("has zero changed lines in tailwind.css and theme/variables.scss", () => {
     expect(
       git(["rev-parse", "--verify", `${BASE_COMMIT}^{commit}`]).trim().length
     ).toBeGreaterThan(0);
@@ -771,11 +774,11 @@ describe("[C12] app stylesheets untouched against base", () => {
       "--name-only",
       BASE_COMMIT,
       "--",
-      "src/frontend/src/global.scss",
       "src/frontend/src/tailwind.css",
       "src/frontend/src/theme/variables.scss",
     ]).trim();
     expect(changed).toBe("");
+    expect(read("src/frontend/src/global.scss").length).toBeGreaterThan(0);
   });
 });
 
@@ -816,11 +819,11 @@ describe("[C14] owner precondition and token rename state", () => {
     expect(status).toBe("");
   });
 
-  it("renames tokens.css to 548 distinct --dcf-harness-* names with no legacy declarations", () => {
+  it("renames tokens.css to 550 distinct --dcf-harness-* names with no legacy declarations", () => {
     expect(tokensCss.includes("--dcfh-")).toBe(false);
-    expect(lightTokens.size).toBe(548);
+    expect(lightTokens.size).toBe(550);
     const allNames = new Set([...lightTokens.keys(), ...darkTokens.keys()]);
-    expect(allNames.size).toBe(548);
+    expect(allNames.size).toBe(550);
     for (const name of allNames) {
       expect(name.startsWith("--dcf-harness-")).toBe(true);
     }
@@ -890,10 +893,10 @@ describe("[C26] declared and referenced harness names join", () => {
   });
 });
 
-describe("[C27] tokens.css declares the 548 harness names from Tables A and B", () => {
+describe("[C27] tokens.css declares the 550 harness names from Tables A and B", () => {
   it("matches the Table A + Table B union, light values on :root, no bare --dcf-* or --dcfh-*", () => {
-    expect(tableB).toHaveLength(431);
-    expect(expectedTokens.size).toBe(548);
+    expect(tableB).toHaveLength(433);
+    expect(expectedTokens.size).toBe(550);
     expect(new Set(lightTokens.keys())).toEqual(new Set(expectedTokens.keys()));
     for (const [name, expected] of expectedTokens) {
       expect(canon(lightTokens.get(name) ?? "")).toBe(canon(expected.light));

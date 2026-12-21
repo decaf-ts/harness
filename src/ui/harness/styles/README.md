@@ -31,9 +31,7 @@ that name appears); for-angular names with no harness token stay unchanged.
 editing `--dcf-harness-*` values there.
 
 The mapping between for-angular variable names and harness tokens (and the
-naming rules N1–N5) lives in
-`workdocs/ai/specs/features/harness-ui-tokens-and-elements/evidence/TOKEN-MAP.md`
-at the spec evidence.
+naming rules N1–N5) lives in `TOKEN-MAP.md` next to this file.
 
 ## Menu overrides
 
