@@ -8,12 +8,14 @@
           [unstyled]="true"
           [className]="t.turnTrigger"
           [ariaLabel]="turnLabel()"
-          [ariaExpanded]="panelOpen()"
-          [ariaControls]="contentId()"
+          [ariaExpanded]="hasEntries() ? panelOpen() : undefined"
+          [ariaControls]="hasEntries() ? contentId() : undefined"
           data-testid="turn-trigger"
           (clickEvent)="handleTogglePanel()"
         >
-          <ngx-decaf-chat-icon name="chevron-right" [size]="14" [className]="t.turnChevron + ' ' + (panelOpen() ? t.turnChevronOpen : '')" />
+          @if (hasEntries()) {
+            <ngx-decaf-chat-icon name="chevron-right" [size]="14" [className]="t.turnChevron + ' ' + (panelOpen() ? t.turnChevronOpen : '')" />
+          }
           <span [ngClass]="t.turnLabel" data-slot="turn-label" data-testid="turn-label">{{ turnLabel() }}</span>
         </ngx-decaf-button>
       </div>
@@ -83,6 +85,29 @@
               </div>
             }
           </div>
+          @for (entry of entryRows(); track rowKey(entry, $index)) {
+            <div [ngClass]="t.turnRowWrap" data-slot="entry-row" data-testid="turn-entry-row" [attr.data-entry-kind]="entry.kind">
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="t.turnRow"
+                [ariaLabel]="entryLabel(entry)"
+                [ariaExpanded]="isRowOpen(rowKey(entry, $index))"
+                [ariaControls]="rowId($index, 'entry-body')"
+                data-testid="turn-entry-trigger"
+                (clickEvent)="handleToggleRow(rowKey(entry, $index))"
+              >
+                <span [ngClass]="t.turnRowLabel" data-slot="entry-label">{{ entryLabel(entry) }}</span>
+                <ngx-decaf-chat-icon name="chevron-right" [size]="14" [className]="t.turnRowChevron + ' ' + (isRowOpen(rowKey(entry, $index)) ? t.turnChevronOpen : '')" />
+              </ngx-decaf-button>
+              @if (isRowOpen(rowKey(entry, $index))) {
+                <div [ngClass]="t.turnBody" data-slot="entry-body" [id]="rowId($index, 'entry-body')" data-testid="turn-entry-body">
+                  <div [ngClass]="t.turnBodyHeader" data-slot="entry-body-header">{{ entry.title }}</div>
+                  <pre [ngClass]="t.turnPre" data-slot="turn-pre" data-testid="turn-entry-text" tabindex="0">{{ entryBody(entry) }}</pre>
+                </div>
+              }
+            </div>
+          }
         </div>
       }
       <span [ngClass]="t.turnSrOnly" role="status" aria-live="polite" data-slot="announce" data-testid="turn-announce">{{ announcement() }}</span>

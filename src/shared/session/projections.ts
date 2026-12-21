@@ -855,13 +855,22 @@ export function rebuildSessionProjections(
  * @summary Kind selects how the chat renders the row: `input` is the user
  * message, `system` the legacy system prompt fallback, `context` an injected
  * context section or reminder, `skills` a skill catalog update, `reasoning`
- * model reasoning, `tool` a tool call with its result, and `usage` the turn's
- * token and model summary.
+ * model reasoning, `tool` a tool call with its result, `usage` the turn's
+ * token and model summary, and `request` the recorded `request/header`
+ * snapshot (header plus bounded request).
  * @typedef TurnPanelEntry
  * @category Session
  */
 export type TurnPanelEntry = {
-  kind: "input" | "system" | "context" | "skills" | "reasoning" | "tool" | "usage";
+  kind:
+    | "input"
+    | "system"
+    | "context"
+    | "skills"
+    | "reasoning"
+    | "tool"
+    | "usage"
+    | "request";
   /** Log sequence number of the event that produced the entry. */
   seq: number;
   /** Display title (producer name for context rows, tool name for tool rows). */
@@ -1186,6 +1195,18 @@ export function projectSessionTurns(
           seq: event.seq,
           title: "skill-catalog",
           text: textOfContent(message?.["content"] ?? payload["content"]),
+        });
+        break;
+      }
+      case "request/header": {
+        const header = payload["header"];
+        const request = payload["request"];
+        current.entries.push({
+          kind: "request",
+          seq: event.seq,
+          title: "Request",
+          text: JSON.stringify({ header, request }, null, 2),
+          data: { header, request },
         });
         break;
       }

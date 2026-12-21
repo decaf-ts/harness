@@ -132,6 +132,20 @@ export class DcfChatTelemetryComponent implements IDecafComponent {
         entry.kind === 'context' || entry.kind === 'skills' || entry.kind === 'system'
     )
   );
+  /** Non-tool, non-context turn rows in log order (Input, Thinking, Usage, Request). */
+  readonly entryRows = computed<TurnPanelEntry[]>(() =>
+    (this.turn()?.entries ?? []).filter(
+      (entry) =>
+        entry.kind !== 'context' &&
+        entry.kind !== 'skills' &&
+        entry.kind !== 'system' &&
+        entry.kind !== 'tool'
+    )
+  );
+  /** Whether the turn has any panel entries to expand. */
+  readonly hasEntries = computed<boolean>(
+    () => this.injections().length > 0 || this.entryRows().length > 0
+  );
   /** Timer header label: live seconds or the settled duration/label. */
   readonly turnLabel = computed<string>(() => {
     const turn = this.turn();
@@ -204,6 +218,7 @@ export class DcfChatTelemetryComponent implements IDecafComponent {
 
   /** Toggles the turn panel; opening it expands the injected-context group with bodies collapsed. */
   handleTogglePanel(): void {
+    if (!this.hasEntries()) return;
     const next = !this.panelOpen();
     this.panelOpen.set(next);
     if (next) {
@@ -245,6 +260,20 @@ export class DcfChatTelemetryComponent implements IDecafComponent {
   /** Row label: translated injection prefix followed by the producer title. */
   rowLabel(entry: TurnPanelEntry): string {
     return `${this.translateText('component.agent.chat_telemetry.turn.injected_context')} · ${entry.title}`;
+  }
+
+  /** Row label for a non-context entry: translated entry kind, falling back to its title. */
+  entryLabel(entry: TurnPanelEntry): string {
+    const key = `component.agent.chat_telemetry.turn.entry.${entry.kind}`;
+    const translated = this.translateText(key);
+    return translated !== key ? translated : entry.title;
+  }
+
+  /** Expanded body text of a non-context entry: its text, or its stringified data. */
+  entryBody(entry: TurnPanelEntry): string {
+    if (typeof entry.text === 'string') return entry.text;
+    if (entry.data === undefined) return '';
+    return this.contextText(entry.data);
   }
 
   /** Expanded body header: producer title followed by the translated loaded label. */

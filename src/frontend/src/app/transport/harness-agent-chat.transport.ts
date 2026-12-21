@@ -136,7 +136,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     } catch (error) {
       this.log.warn(
         `Failed to cancel session "${active.sessionId}" on the server`,
-        error,
+        { error },
       );
     }
     active.controller.abort();

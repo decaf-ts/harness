@@ -33,13 +33,19 @@ optional `error` message.
 - Turn variant: 28 px header button (8 px padding-bottom, 1 px column divider) with a chevron and
   the label `Working for Ns` while live (1000 ms tick) or `Completed in <duration>`, `Stopped`,
   `Failed` once settled; durations format through `formatTurnDuration` (`1s`, `3s`, `1m 5s`,
-  `1h 2m`). A visually hidden `role="status" aria-live="polite"` region announces only the
-  status words (`Working`, `Completed`, `Stopped`, `Failed`) once each.
+  `1h 2m`). When the turn has no panel entries (no injected context and no Input, Thinking, Usage
+  or Request rows) the chevron is hidden and `aria-expanded` / `aria-controls` are omitted while
+  the timer label remains. A visually hidden `role="status" aria-live="polite"` region announces
+  only the status words (`Working`, `Completed`, `Stopped`, `Failed`) once each.
 - Activating the header toggles the panel (`aria-expanded` / `aria-controls`); the panel contains
   a collapsible "Injected context" group with one row per injected entry in log order labelled
-  `Injected context · <producer>`. Activating a row expands a body card headed
-  `<producer> · loaded` with a focusable monospace `pre` (max-height 141 px, `overflow: auto`,
-  `tabindex="0"`); a second activation collapses it. Each injection body starts collapsed.
+  `Injected context · <producer>` followed by the remaining non-tool turn entries in log order
+  (`Input`, `Thinking` for reasoning, `Usage` and `Request` for a recorded `request/header`).
+  Activating a row expands a body card — headed `<producer> · loaded` for injected entries or the
+  entry title for the other rows — with a focusable monospace `pre` (max-height 141 px,
+  `overflow: auto`, `tabindex="0"`) showing the entry text or its stringified data; a second
+  activation collapses it. Each body starts collapsed. Tool rows stay inline in the assistant
+  message and are not repeated in the panel.
 - Failed turns render the error block under the divider with the translated title, the provider
   message (or `harness.workspace.turn.error_unknown`) and a Retry button wired to `retryEvent`.
 - All controls are keyboard operable with a visible focus ring; hover/chevron transitions are
@@ -55,7 +61,9 @@ optional `error` message.
 - Keep the empty result in `ngx-decaf-empty-state` and keep row errors as alerts.
 - Keep the `strip` variant's DOM output unchanged and keep the `theme` input merging over the
   default theme.
-- Keep the timer header's accessible expanded state and the single live-region element.
+- Keep the timer header's accessible expanded state on turns with entries and keep the single
+  live-region element; an entry-less turn renders only the timer label.
+- Keep tool entries out of the turn panel; they stay inline in the assistant message.
 - The monospace font of the body panel comes from the component stylesheet selector
   `[data-slot='turn-pre']`; the app-wide universal font rule overrides `font-mono`.
 
