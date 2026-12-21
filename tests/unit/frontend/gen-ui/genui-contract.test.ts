@@ -4,10 +4,10 @@ import { resolve } from "node:path";
 import {
   isKnownNodeType,
   parseGenuiSpec,
-} from "@decaf-ts/for-angular/gen-ui";
-import { GENUI_NATIVE_TYPES } from "@decaf-ts/for-angular/gen-ui";
-import { repairSchedule } from "@decaf-ts/for-angular/gen-ui";
-import type { GenuiNode } from "@decaf-ts/for-angular/gen-ui";
+} from "@harness/gen-ui";
+import { GENUI_NATIVE_TYPES } from "@harness/gen-ui";
+import { repairSchedule } from "@harness/gen-ui";
+import type { GenuiNode } from "@harness/gen-ui";
 import {
   isGenuiFenceLanguage,
   normalizeFenceLanguage,

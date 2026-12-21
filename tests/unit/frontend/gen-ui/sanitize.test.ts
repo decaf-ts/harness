@@ -7,7 +7,7 @@ import {
   safeMediaSrc,
   sanitizeEChartOption,
   sanitizeSvg,
-} from "@decaf-ts/for-angular/gen-ui";
+} from "@harness/gen-ui";
 
 function parseSvgDocument(markup: string): Document {
   return new DOMParser().parseFromString(markup, "image/svg+xml");

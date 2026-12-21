@@ -11,7 +11,7 @@ import {
   normalizeXText,
   xCharStatus,
   xDisplayUrl,
-} from "@decaf-ts/for-angular/gen-ui";
+} from "@harness/gen-ui";
 
 describe("X weighted counting", () => {
   it("uses the official twitter-text v3 weights and limits", () => {
