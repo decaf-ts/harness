@@ -22,7 +22,8 @@ function transcriptErrorMessage(payload: Record<string, any>): string {
  * result to the call that requested it. A `turn/end` with status `error` or
  * `failed` appends a `data-error` assistant row; a `turn/start` that replaces an
  * unfinished turn appends the same row with the interrupted message key.
- * `pending` is `true` while the last turn has no `turn/end`.
+ * `pending` is `true` while the last turn has no `turn/end`. User rows keep the
+ * durable message `payload.id` so a turn's `inputId` matches the reopened message.
  * @param {HarnessSessionEvent[]} events - durable events in ascending `seq`.
  * @return {{messages: ChatMessages, pending: boolean}} the transcript.
  * @function sessionTranscript
@@ -110,8 +111,12 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
       }
     }
     if (parts.length) {
+      const messageId =
+        role === "user" && typeof payload["id"] === "string" && payload["id"].length > 0
+          ? payload["id"]
+          : event.id;
       messages.push({
-        id: event.id,
+        id: messageId,
         role,
         parts,
         metadata: { createdAt: new Date(event.ts).toISOString() },

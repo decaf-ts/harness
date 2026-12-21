@@ -26,8 +26,11 @@ import type { LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from 
 import { filter } from 'rxjs';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import { sessionTranscript } from './harness-session-transcript';
+import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
+import type { WorkspaceLiveFrame } from './workspace-turn-state';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
 import type { HarnessSession, HarnessSessionEvent, WorkspaceSummary } from './workspace-api';
+export type { WorkspaceLiveFrame } from './workspace-turn-state';
 
 export type { WorkspaceSummary };
 
@@ -44,27 +47,6 @@ export interface WorkspaceQueuedMessage {
   attachments: AgentChatStagedAttachment[];
 }
 
-/** Live SSE frame handed to the workspace for turn folding. */
-export interface WorkspaceLiveFrame {
-  kind?: string;
-  channel?: string;
-  sessionId?: string;
-  data?: unknown;
-}
-
-const LIVE_TURN_CHANNELS = new Set([
-  'turn/start',
-  'turn/end',
-  'step/start',
-  'step/end',
-  'user/message',
-  'system/message',
-  'context/latest-reminder',
-  'skills/catalog-update',
-  'assistant/message',
-  'tool/call',
-  'tool/result',
-]);
 
 /** Approval mode choices offered by the composer selector. */
 export type WorkspaceApprovalMode = 'agent' | 'edits' | 'auto' | 'full';
@@ -537,29 +519,14 @@ export class WorkspaceService {
 
   /**
    * Folds one live SSE frame of the active session into the turn log.
+   * @summary Only durable `session/event` frames are folded, deduplicated by sequence, so durable-only
+   * events (`context/latest-reminder`, `skills/catalog-update`, ...) render live exactly as reopened.
    * @param {WorkspaceLiveFrame} frame - SSE frame (`kind`, `channel`, `sessionId`, `data`).
    */
   recordLiveFrame(frame: WorkspaceLiveFrame): void {
-    if (!frame || frame.kind === 'session' || frame.channel === 'session/event') return;
-    const channel = frame.channel;
-    if (!channel || !LIVE_TURN_CHANNELS.has(channel)) return;
-    const data = frame.data && typeof frame.data === 'object' ? (frame.data as Record<string, any>) : {};
-    const sessionId =
-      typeof frame.sessionId === 'string'
-        ? frame.sessionId
-        : typeof data['sessionId'] === 'string'
-          ? data['sessionId']
-          : undefined;
-    if (!sessionId || sessionId !== this.activeSessionId()) return;
-    const ts =
-      typeof data['ts'] === 'number' && Number.isFinite(data['ts']) ? data['ts'] : Date.now();
-    this.turnEvents.update((events) => {
-      const seq = events.length > 0 ? events[events.length - 1].seq + 1 : 0;
-      return [
-        ...events,
-        { id: `live:${sessionId}:${seq}`, sessionId, seq, type: channel, payload: data, ts },
-      ];
-    });
+    const event = durableEventFromFrame(frame);
+    if (!event || event.sessionId !== this.activeSessionId()) return;
+    this.turnEvents.update((events) => mergeTurnEvent(events, event));
   }
 
   private async loadBranch(workspaceId: string | null): Promise<void> {
@@ -756,7 +723,9 @@ export class WorkspaceService {
       if (seq !== this.transcriptSeq || this.activeSessionId() !== sessionId) return;
       const list = Array.isArray(events) ? events : [];
       this.applyContextReading(sessionId, list);
-      this.turnEvents.set(list);
+      this.turnEvents.update((current) =>
+        list.reduce((merged, event) => mergeTurnEvent(merged, event), current)
+      );
       const { messages } = sessionTranscript(list);
       const sdk = this.sdkChat();
       if (sdk && !this.chat.running()) sdk.messages = messages;

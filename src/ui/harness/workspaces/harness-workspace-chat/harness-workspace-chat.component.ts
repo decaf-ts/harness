@@ -50,7 +50,7 @@ import {
 } from "@harness/agent";
 import { DcfTranslatePipe, NgxTranslateService } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import type { AgentChatMessageView, AgentChatModel, AgentChatStagedAttachment, AgentChatVisibilityMode, ChatNavigationItem, ChatTelemetryTurn } from "@harness/agent";
+import type { AgentChatMessageView, AgentChatModel, AgentChatStagedAttachment, AgentChatVisibilityMode, ChatNavigationItem } from "@harness/agent";
 import {
   MAX_CANDIDATES,
   activeAtQuery,
@@ -63,6 +63,7 @@ import type { HarnessAtFileCandidate } from "../../chat/harness-at-file-picker/h
 import { HARNESS_WORKSPACE_API } from "../workspace-api";
 import type { HarnessFileEntry, HarnessWorkspaceIndex } from "../workspace-api";
 import { WorkspaceService } from "../workspace.service";
+import { turnTelemetryByMessage } from "../workspace-turn-state";
 import { HarnessWorkspaceApprovalSelectorComponent } from "../harness-workspace-approval-selector/harness-workspace-approval-selector.component";
 import {
   harnessWorkspaceAttachmentInputTheme,
@@ -198,23 +199,13 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   protected readonly messages = this.chat.messages;
   /** Turn activity keyed by the user message that opened each turn. */
   protected readonly turnByMessage = computed(() => {
-    const map = new Map<string, ChatTelemetryTurn>();
-    const turns = this.page.turns();
-    let ordinal = 0;
-    for (const message of this.messages()) {
-      if (message.role !== "user") continue;
-      const turn = turns[ordinal];
-      ordinal += 1;
-      if (!turn) continue;
-      map.set(message.id, {
-        status: turn.status,
-        startedAt: turn.startedAt,
-        ...(turn.durationMs !== undefined ? { durationMs: turn.durationMs } : {}),
-        entries: turn.entries,
-        ...(turn.error?.message ? { error: turn.error.message } : {}),
-      });
-    }
-    return map;
+    const messages = this.messages().map((message) => ({
+      id: message.id,
+      role: message.role,
+      content: messageTextOf(message),
+      createdAt: message.createdAt ?? null,
+    }));
+    return turnTelemetryByMessage(messages, this.page.turns());
   });
   /** Whether a response is running. */
   protected readonly running = this.chat.running;

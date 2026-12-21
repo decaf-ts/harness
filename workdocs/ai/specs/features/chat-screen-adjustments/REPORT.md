@@ -159,3 +159,63 @@ BEFORE: `evidence/before-wide-{light,dark}.png`, `evidence/before-390-{light,dar
 - implementer (live run): not available
 
 STATUS: DONE
+
+## Review
+
+Reviewer run at HEAD `c6e874d` (base `567d4abe0359f13a9ebe1445a0f2d563633e67dd`), branch `task/genui-2f58d598`, worktree `/home/demerson/development/pdm/harness/.claude/worktrees/genui`. Reviewed `REPORT.md`, `plan.md`, all 40 checks, `evidence/SURVEY.md` and `PROPOSALS.md`, the full `git diff 567d4ab..HEAD` and the working tree (only generated `src/frontend/src/environments/environment.ts` and untracked evidence; no code outside the task diff). Read the listed skills (`decaf-angular-consumer`, `decaf-angular-component`, `decaf-angular-styling`, `decaf-angular-pages`, `frontend-design`, `angular`, `accessibility-audit`, `spec-lean/references/build.md`, `skt-code-documenter`).
+
+### Gates at head
+
+- `npx tsc -p tsconfig.json --noEmit` -> `No errors found` (exit 0).
+- `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | grep -vc TS6059)" = 0` -> exit 0.
+- `npx eslint src/ui/harness/workspaces/harness-workspace-chat src/shared/session src/core/agent src/server/controllers/workspace.controller.ts src/core/workspace --no-warn-ignored` -> `ESLint: No issues found` (exit 0).
+- `npx eslint src/ui/agent/components/chat-navigation --no-warn-ignored` -> exit 0; `chat-telemetry`/`chat-tool`/`chat-attachment-input` -> the 3 pre-existing `@angular-eslint/no-output-native` errors, no new errors.
+- Run unit line -> `Test Suites: 8 passed, 8 total`, `Tests: 57 passed, 57 total` (exit 0), including `turnTracking` interrupted/disposed classification, projections, projection-stats, agent, b15/b16 standards, new projection-turns and turn-activity suites.
+- Lone proofs: C25 exit 0, C30 exit 0, C36 exit 0, C37 exit 0, C39 exit 0; C38 unrun (orchestrator did not set `REF_TERMS`; manual scan found no reference application name or path in the diff).
+- Commits `DECAF-895 ...` on branch, no AI attribution; `git diff --check` clean.
+
+### Live head run
+
+Booted the worktree head on free ports (API 3590, web 4211) with isolated `PERSISTENCE__ROOT`/`HARNESS__HOME` under the job tmp, the real `custom` provider loaded only into the API process (model `pdm`, key never printed), three registered workspaces (`harness` = worktree, `tmp-repo` on `spec/harness-ui-tokens-and-elements`, `tmp-nogit`), and seeded durable logs (`seed-long`, `seed-one`, `seed-nav`, `seed-old`, `seed-cancel`, `seed-failed`, `seed-failed-nomsg`, `seed-replaced`). Processes stopped by PID; `.env.reviewer` and the `src/frontend/node_modules` symlink removed; `environment.ts` restored to its starting content. Evidence saved untracked under `evidence/`: `review-head-wide-{dark,light}.png`, `review-head-390-{dark,light}.png`, `review-head-footer-branch-dark.png`, `review-head-turn-panel-{dark,light}.png`, `review-head-nav-preview-dark.png`, `review-head-measurements.json`.
+
+Checks verified at head: C1-C9, C10-C16, C18-C21, C23-C37, C39-C40 values match the implementer `**Walked:**` lines (layout fill/scroll invariance, Tabler plus + 28 px target + staged pill, footer order/gaps/truncation/non-repo hidden/switch update, branch endpoint 200/200/200/404, seed-cancel `Stopped`, seed-failed `Provider unavailable` + Retry, seed-failed-nomsg `The turn ended without a result.`, seed-old `System prompt`, seed-replaced `Failed` then healthy, real timing `Working for 1s..3s` -> `Completed in 3s` with live region `[Working, Completed]`, AGENTS.md body/141 px/monospace/tabindex, tool row expansion and order, keyboard/focus/reduced motion, light/dark contrast 6.3:1/8.17:1 muted and 17.9:1/18.5:1 foreground, 390 px nowrap/no horizontal scroll, rail geometry/hidden states/preview geometry/scroll tracking/keyboard/live mark update). C22 is refused below (F1) and C14/C17 placement is refused below (F2). C38 remains unrun on the gate (`REF_TERMS` unset).
+
+### Refusing findings
+
+**F1 - Live and reopened turn panels do not show the same injected-context rows (C22, C18).**
+- Repro at head: opened `seed-one` (`?sessionId=seed-one`) at 1440x900 dark with the real provider, sent `"Use the grep tool once to search for the string 'WorkspaceRegistry' under src/core/workspace, then reply with a single short sentence saying what you found. Do not edit any files."`; after `Completed in 3s`, opened the header panel: group count `10`, rows `runtime-context x6, AGENTS.md, runtime-context x2, time-context`. Reloaded the same URL and opened the same turn panel: `11` rows, the extra row `Injected context · latest-reminder` at the end.
+- Durable log for `seed-one` shows `context/latest-reminder` at seq 7. Required output (C22/C18): the panel shows the same injected-context rows live and reopened, including `latest-reminder` when the turn records one.
+- Cause: `HARNESS_AGENT_EVENT_CHANNELS` (`src/server/events/frames.ts:18-33`) omits `context/latest-reminder` and `skills/catalog-update`; those events are only appended (`src/core/context/latest-reminder.ts:451`, `src/core/skills/SkillCatalogPublisher.ts:252`) and `WorkspaceService.recordLiveFrame` skips `kind === 'session'`/`session/event` (`src/ui/harness/workspaces/workspace.service.ts:542-545`), so live turns never receive those durable-only rows (same gap for `skill-catalog`).
+
+**F2 - Timer panels attach to the wrong user message when a log has messages without `turn/start` (C14 placement A, C17).**
+- Repro at head: `seed-one` started with one seeded user/assistant pair without `turn/start` (`one-u1` / `one-a1`), then three real turns were sent (grep turn, `"Reply with exactly: delta echo foxtrot"`, alpha-beta sentence). Transcript DOM order at head: seeded user `"Only one user message in this session."` -> telemetry `Completed in 3s` -> seeded assistant `"Only one reply in this session."` -> grep user prompt -> telemetry `Completed in 1s` -> grep answer -> delta user -> telemetry `Completed in 1s` -> delta reply -> alpha user -> alpha reply with **no telemetry**.
+- Required output (C14/C17): each turn's timer renders between that turn's user message and assistant reply; messages of a turn without `turn/start` render as today with no timer. Observed: the first timer is inserted between the old seeded user/assistant pair, subsequent timers shift one user message up, and the newest turn has none.
+- Cause: `HarnessWorkspaceChatComponent.turnByMessage` (`src/ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.ts:200-216`) maps the Nth user message to `turns[ordinal]` rather than matching the turn's user input, so any non-turn user message shifts the association.
+
+### Notes
+
+- C38 unrun on the gate (`REF_TERMS` unset); manual check only.
+- Flagged decisions reviewed: 900 px container threshold accepted against C31's proof/walk (rail hidden at 880 px container; AC30's 48 px gutter wording differs but C31 expects hidden); route-scoped `global.scss` override matches Decision P2 (library read-only); `navigate = output<string>()` follows door 6 literally; `SectionProducer` plugin grouping matches the documented assumption; `truncateBranchName` matches the `spec/harness-ui...and-elements` shape; `tool/result` timestamps from history are transient and green in unit/live checks; default theme slots keep `--dcf-harness-*` tokens.
+- Style note: `turnRoot` adds an unused `dcf-chat-telemetry-turn` hook class (`src/ui/agent/components/chat-telemetry/theme.ts:86`); OOCSS prefers no new hook class on an edited component.
+- Doc note: touched existing READMEs (`chat-telemetry`, `chat-tool`, `chat-conversation`, `chat-attachment-input`) still carry the pre-existing `@decaf-ts/for-angular/agent` import line (not introduced by this diff; new `chat-navigation/README.md` correctly says `@harness/agent`). Required READMEs, `DESIGN.md` and `PARITY.md` otherwise describe the new API/behaviour/theme.
+- No DOC FIXED items.
+
+### Tokens
+
+- reviewer: not available
+
+### Verdict
+
+CHANGES REQUESTED - F1 (live/reopened injected-context row mismatch, C22/C18) and F2 (ordinal timer placement with pre-existing non-turn messages, C14/C17) require a fix round; all other checks and gates are green at head.
+
+VERDICT: CHANGES REQUESTED
+
+## Fix round 1
+
+- **F1 (live/reopened injected-context rows)**: root fix in `src/ui/harness/workspaces/workspace-turn-state.ts` + `workspace.service.ts`: the workspace turn sink now folds the durable `session/event` SSE frames (the same `SessionEvent` payloads a reopened history read returns) deduplicated by `seq`, instead of synthesizing events from non-durable agent channels. Durable-only rows (`context/latest-reminder`, `skills/catalog-update`, and any other appended event) therefore reach the live turn panel, and live rows match the reopened panel by construction; `loadTranscript` merges history through the same dedupe so a live frame racing a history read is not lost or duplicated. Guarding test: `folds durable live session frames so injected-context rows match a reopened log` in `tests/unit/core/agent/turn-activity.test.ts`.
+- **F2 (timer placement with non-turn messages)**: root fix: `sessionTranscript` keeps the durable user message id (`payload.id`) on reopened user rows so it matches `turn/start.inputId`; `turnTelemetryByMessage` (`workspace-turn-state.ts`) attaches each turn to its own user message by `inputId`, falling back to normalized input text plus nearest timestamp for live messages whose client id differs from the durable id, and never uses user-message ordinal; `HarnessWorkspaceChatComponent.turnByMessage` delegates to it. Messages without `turn/start` (or without a matching input) render with no timer. Guarding test: `attaches each turn timer to its own user message by inputId after non-turn messages` in `tests/unit/core/agent/turn-activity.test.ts`.
+- **Affected checks rerun (all green)**: server `npx tsc -p tsconfig.json --noEmit` exit 0; frontend typecheck gate exit 0; scoped eslint (workspace chat, shared session, core agent, workspace controller, core workspace, chat-navigation) -> `ESLint: No issues found`; Run unit command -> `Test Suites: 8 passed, 8 total`, `Tests: 59 passed, 59 total` (the 57 previous plus the 2 new guarding tests).
+- **Live check with the real model** (worktree head + fixes, ports 3584 API / 4211 web, isolated data under job tmp, real `custom` provider model `pdm`, processes stopped by PID, temp env and `src/frontend/node_modules` symlink removed, `environment.ts` restored; no image or data dir committed): launched `seed-one` (one seeded user/assistant pair without `turn/start`), then sent twice: first `"Use the grep tool once ..."` on `seed-one`, sampled the completed turn `Completed in 2s`, opened the panel live -> 11 rows (`runtime-context x6, AGENTS.md, runtime-context x2, time-context, latest-reminder`), reloaded the same URL -> identical 11 rows and `Completed in 2s`; then sent `"Reply with exactly: delta echo foxtrot. Use no tools."` -> `Completed in 1s` and `"Reply with the single word alpha. Use no tools."` -> `Completed in 1s`; transcript DOM order verified: seeded user -> seeded assistant (no timer), grep user -> `Completed in 2s` timer -> grep tool row -> reply, delta user -> `Completed in 1s` timer -> reply, alpha user -> `Completed in 1s` timer -> reply (3 timers on the 3 real turns; seeded pair untouched).
+- Updated `src/ui/harness/workspaces/harness-workspace-chat/README.md` for the durable-frame sink and identity-based turn attachment.
+
+FIX1: DONE

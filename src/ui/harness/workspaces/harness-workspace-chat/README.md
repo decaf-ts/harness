@@ -62,7 +62,10 @@ and previews update live while a reply streams.
 - The route-scoped layout rules in `global.scss` depend on the `[data-testid="workspace-chat"]`
   hook; removing it re-enables the library page wrapper's `min-h-screen` padding and page scroll.
 - The live frame sink is registered from `HarnessAgentChatTransport` through
-  `WorkspaceService.recordLiveFrame`; it ignores `session/event` frames and only records the
-  active session's turn channel frames.
-- Turn-to-message association is ordinal (Nth user message ↔ Nth `turn/start`); logs without
-  `turn/start` keep messages rendering with no timer.
+  `WorkspaceService.recordLiveFrame`; it folds only durable `session/event` frames (deduplicated
+  by sequence) so durable-only rows (`latest-reminder`, `skill-catalog`) appear live exactly as
+  after reopening; non-durable agent frames are ignored by the turn fold.
+- Turn telemetry attaches to the opening user message by the turn's durable `inputId` (user
+  messages keep the durable payload id in `sessionTranscript`), falling back to input text and
+  nearest timestamp for live messages with client ids; messages without `turn/start` keep
+  rendering with no timer.

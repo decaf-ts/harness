@@ -7,6 +7,15 @@ import { SystemPromptService } from "../../../../src/core/prompt/SystemPromptSer
 import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
 import { AgentLoopService } from "../../../../src/core/agent/AgentLoopService";
 import { MockLlmService } from "../../../../src/core/llm/MockLlmService";
+import { SessionEvent } from "../../../../src/shared/session/models";
+import { projectSessionTurns } from "../../../../src/shared/session/projections";
+import { sessionTranscript } from "../../../../src/ui/harness/workspaces/harness-session-transcript";
+import {
+  durableEventFromFrame,
+  mergeTurnEvent,
+  turnTelemetryByMessage,
+} from "../../../../src/ui/harness/workspaces/workspace-turn-state";
+import type { WorkspaceLiveFrame } from "../../../../src/ui/harness/workspaces/workspace-turn-state";
 
 describe("Agent turn activity events", () => {
   let bus: EventBus;
@@ -139,5 +148,100 @@ describe("Agent turn activity events", () => {
           section.text.length > 0
       )
     ).toBe(true);
+  });
+});
+
+describe("Workspace turn activity live parity", () => {
+  it("folds durable live session frames so injected-context rows match a reopened log", () => {
+    const sessionId = "live-turn-session";
+    const frames: WorkspaceLiveFrame[] = [
+      { channel: "turn/start", data: { sessionId, turnId: "turn-1", ts: 900 } },
+      { kind: "session", channel: "session/event", sessionId, data: { id: `${sessionId}:0`, sessionId, seq: 0, type: "turn/start", payload: { turnId: "turn-1", inputId: "user-1", model: { provider: "custom", model: "pdm" } }, ts: 1000 } },
+      { channel: "session/event", data: { id: `${sessionId}:1`, sessionId, seq: 1, type: "user/message", payload: { id: "user-1", role: "user", content: "hello" }, ts: 1100 } },
+      { channel: "session/event", data: { id: `${sessionId}:2`, sessionId, seq: 2, type: "system/message", payload: { message: { id: "system-turn-1", role: "system", content: "sys" }, sections: [{ name: "harness:identity", text: "identity" }, { name: "harness:context:instructions:00:agents-md", text: "Instructions from AGENTS.md\n\nRules" }] }, ts: 1200 } },
+      { channel: "session/event", data: { id: `${sessionId}:3`, sessionId, seq: 3, type: "context/latest-reminder", payload: { line: "Date: 2026-12-21, Monday", source: "latest-reminder", message: "Reminder body." }, ts: 1300 } },
+      { channel: "session/event", data: { id: `${sessionId}:4`, sessionId, seq: 4, type: "skills/catalog-update", payload: { message: { id: "skill-catalog-1", role: "user", content: "catalog body" } }, ts: 1400 } },
+      { channel: "session/event", data: { id: `${sessionId}:5`, sessionId, seq: 5, type: "turn/end", payload: { turnId: "turn-1", status: "done", steps: 1, finishReason: "stop", usage: { inputTokens: 2, outputTokens: 1 } }, ts: 2500 } },
+      { channel: "llm/stream", data: { sessionId, ts: 1150, chunk: { type: "text-delta", text: "hi" } } },
+    ];
+    let events: ReturnType<typeof mergeTurnEvent> = [];
+    for (const frame of frames) {
+      const event = durableEventFromFrame(frame);
+      if (event) events = mergeTurnEvent(events, event);
+    }
+    expect(events).toHaveLength(6);
+    const duplicate = durableEventFromFrame(frames[2]);
+    expect(duplicate).not.toBeNull();
+    expect(mergeTurnEvent(events, duplicate!)).toBe(events);
+
+    const turns = projectSessionTurns(events as unknown as SessionEvent[], { sessionId });
+    expect(turns).toHaveLength(1);
+    expect(turns[0].status).toBe("completed");
+    const injected = turns[0].entries
+      .filter((entry) => ["context", "skills", "system"].includes(entry.kind))
+      .map((entry) => entry.title);
+    expect(injected).toEqual([
+      "runtime-context",
+      "AGENTS.md",
+      "latest-reminder",
+      "skill-catalog",
+    ]);
+  });
+
+  it("attaches each turn timer to its own user message by inputId after non-turn messages", () => {
+    const sessionId = "layout-session";
+    const event = (
+      seq: number,
+      type: string,
+      payload: Record<string, any>,
+      ts: number
+    ): SessionEvent =>
+      new SessionEvent({
+        id: `${sessionId}:${seq}`,
+        sessionId,
+        seq,
+        type,
+        payload,
+        ts,
+      });
+    const events = [
+      event(0, "user/message", { id: "old-u1", role: "user", content: "Only one user message in this session." }, 900),
+      event(1, "assistant/message", { message: { id: "old-a1", role: "assistant", content: [{ type: "text", text: "Only one reply in this session." }] } }, 950),
+      event(2, "turn/start", { turnId: "turn-1", inputId: "user-turn-1", model: { provider: "custom", model: "pdm" } }, 1000),
+      event(3, "user/message", { id: "user-turn-1", role: "user", content: "Grep prompt" }, 1100),
+      event(4, "assistant/message", { message: { id: "a1", role: "assistant", content: [{ type: "text", text: "reply one" }] } }, 1500),
+      event(5, "turn/end", { turnId: "turn-1", status: "done", steps: 1, finishReason: "stop", usage: { inputTokens: 1, outputTokens: 1 } }, 2500),
+      event(6, "turn/start", { turnId: "turn-2", inputId: "user-turn-2", model: { provider: "custom", model: "pdm" } }, 3000),
+      event(7, "user/message", { id: "user-turn-2", role: "user", content: "Second prompt" }, 3100),
+      event(8, "assistant/message", { message: { id: "a2", role: "assistant", content: [{ type: "text", text: "reply two" }] } }, 3500),
+      event(9, "turn/end", { turnId: "turn-2", status: "done", steps: 1, finishReason: "stop", usage: { inputTokens: 1, outputTokens: 1 } }, 4500),
+    ];
+    const { messages } = sessionTranscript(events);
+    const raw = messages as unknown as Array<Record<string, any>>;
+    const candidates = raw.map((message) => ({
+      id: String(message["id"]),
+      role: String(message["role"]),
+      content: (message["parts"] ?? [])
+        .filter((part: Record<string, any>) => part["type"] === "text" || part["kind"] === "text")
+        .map((part: Record<string, any>) => String(part["text"] ?? ""))
+        .join(" "),
+      createdAt: message["metadata"]?.createdAt ?? null,
+    }));
+    const turns = projectSessionTurns(events, { sessionId });
+    const reopened = turnTelemetryByMessage(candidates, turns);
+    expect(candidates.find((message) => message.id === "old-u1")?.role).toBe("user");
+    expect([...reopened.keys()]).toEqual(["user-turn-1", "user-turn-2"]);
+    expect(reopened.has("old-u1")).toBe(false);
+
+    const liveCandidates = [
+      { id: "sdk-old", role: "user", content: "Only one user message in this session.", createdAt: new Date(900).toISOString() },
+      { id: "sdk-1", role: "user", content: "Grep prompt", createdAt: new Date(1050).toISOString() },
+      { id: "sdk-a1", role: "assistant", content: "reply one", createdAt: new Date(1500).toISOString() },
+      { id: "sdk-2", role: "user", content: "Second prompt", createdAt: new Date(3050).toISOString() },
+      { id: "sdk-a2", role: "assistant", content: "reply two", createdAt: new Date(3500).toISOString() },
+    ];
+    const live = turnTelemetryByMessage(liveCandidates, turns);
+    expect([...live.keys()]).toEqual(["sdk-1", "sdk-2"]);
+    expect(live.has("sdk-old")).toBe(false);
   });
 });
