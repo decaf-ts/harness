@@ -62,6 +62,7 @@ Proof: walk - at 390 px width on a workspace page read the header menu toggle `a
 
 **C11** - The visual rules use token utilities/`var(--dcf-harness-*)` with dark pairs, add no hex/rgb literal or `style` attribute, and do not edit `@decaf-ts/for-angular` library sources (AC 11)
 Proof: `bash -c '! git diff cf7d325230df8f697295a87bbe5ed4c188410364..HEAD -- src/frontend/src/global.scss src/frontend/src/app/components/shell/header src/frontend/src/app/components/main src/frontend/src/app/components/settings-menu src/frontend/src/app/pages/settings | grep -E "^\+.*(#[0-9a-fA-F]{3,8}|rgb\\(|rgba\\(|style=)" ; ! git diff --name-only cf7d325230df8f697295a87bbe5ed4c188410364..HEAD | grep -q -e "node_modules/@decaf-ts/for-angular" -e "angular-lib"'`
+  **Walked:** ran the C11 command at HEAD `679a3d1` -> exit 0: no added hex/rgb/rgba/style= line in the audited diffs and no `node_modules/@decaf-ts/for-angular` or `angular-lib` file changed from base `cf7d325`.
 
 ## Coverage
 
@@ -94,4 +95,4 @@ Proof: `bash -c '! git diff cf7d325230df8f697295a87bbe5ed4c188410364..HEAD -- sr
 - **Dispatched:** none
 - **Boundary:** none yet
 - **Abandoned:** none
-- **Walked:** C1-C10 recorded in `checks.md` and `evidence/group4-walk.json` (en/pt, light/dark); C11 recorded after commit.
+- **Walked:** C1-C11 recorded in `checks.md`; C1-C10 evidence in `evidence/group4-walk.json` (en/pt, light/dark), C11 diff audit exit 0 at `679a3d1`.

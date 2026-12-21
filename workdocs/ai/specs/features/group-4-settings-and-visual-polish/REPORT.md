@@ -142,5 +142,105 @@ record it as a flagged path; do not stage other groups' lines in shared files.
 
 ## Tokens
 - planner: not available
+- implementer: not available
+- reviewer: not available
 
 PLANNER: DONE
+
+
+## Implementer report
+
+### What was built
+
+- **S1 (BUG-21-12-2026-05):** added the four `harness.workflow.preferences` labels
+  (`restrictSubagentModels`, `checkpointContextPercent`, `checkpointTriggerTurns`,
+  `checkpointRepeatTurns`) and `settings.menu.providers` in both `en.json` and
+  `pt.json`; extended `HarnessWorkflowPreferences` with `restrictSubagentModels` and
+  `checkpoint` plus `HarnessWorkflowPreferencesPatch` and
+  `HarnessApiClient.updateWorkflowPreferences` (`PUT /workflow/settings`); the
+  workflow registry `load` maps the four fields and `save` sends `potetoDefault`,
+  `budget` (`null` when cleared), `restrictSubagentModels` and nested `checkpoint`
+  numbers; added the component-backed `providers` entry
+  (`HarnessProvidersPage` with the `GET /ai/providers` catalogue, quiet failure to
+  an empty list, `providerManagement: false`) after Workspace and Branding;
+  `PageService` now carries `state` (`loading` | `notFound` | `error`), `error`,
+  `retry`, `component` and `componentInputs`; `SettingsMenuComponent.loadMain`
+  publishes loading first, not-found for unknown keys, error with retry closure on
+  rejection and keeps the sequence guard; `MainComponent` renders the spinner
+  (`main-loading`), the translated not-found state (`settings-not-found`), the
+  translated error state (`settings-error`) with Retry (`settings-retry`), the
+  component-backed providers section under its title via `NgComponentOutlet`, and
+  the existing model renderer form.
+- **S2 (BUG-21-12-2026-06):** `global.scss` overrides library primary solid buttons
+  (`.dcf-button` with `bg-primary-500`/`bg-primary-600`) to the harness primary pair
+  (`--dcf-harness-color-primary` / `--dcf-harness-color-primary-contrast`) in both
+  palettes, including hover and disabled; library switch track/knob and the
+  box-switch branch paint `--dcf-harness-color-medium` (off),
+  `--dcf-harness-color-settings-switch-on` (on) and
+  `--dcf-harness-color-primary-contrast` (knob/thumb); settings text-field labels in
+  `.dcf-crud-form-grid` match the sibling switcher labels (gray-700/gray-300 pair,
+  14px/20px, 24px row height, 32px text inset) without editing the library;
+  `ShellHeaderComponent` binds the header menu toggle `aria-label` and
+  `aria-expanded` to the sidebar state in both locales.
+- **Docs:** updated `docs` JSDoc/TSDoc on every touched symbol; updated
+  `workdocs/ai/design/DESIGN.md` (settings menu and controls) and `PARITY.md`
+  (flagged below).
+
+### Deviations and flagged decisions
+
+- `DECISION FLAGGED FOR REVIEW: ShellHeaderComponent tracks the narrow-width ion-menu drawer through its ionDidOpen/ionDidClose events plus a 1200px matchMedia signal and uses NgxMenuService.collapsed() at desktop widths vs binding the toggle only to menuService.collapsed() as planned — at narrow width the library menu forces collapsed=false below the desktop breakpoint while the drawer is closed, so the planned binding announced Collapse sidebar/aria-expanded=true with the closed drawer and failed C10; the drawer events make closed/open read Expand/Collapse with false/true while desktop behaviour is unchanged.`
+- `DECISION FLAGGED FOR REVIEW: PluginSettingsEntry carries an optional component?: Type<unknown> (providers sets HarnessProvidersPage from @harness/ui) and PageService publishes component/componentInputs vs key matching inside MainComponent — keeps MainComponent generic and passes the load values (modelProviders, providerManagement=false) as NgComponentOutlet inputs.`
+- `DECISION FLAGGED FOR REVIEW: touched shared docs workdocs/ai/design/DESIGN.md and PARITY.md (menu design and setting-control rules changed) and committed only this group's lines.`
+- Difficulty (recorded, not a refusal): a first frontend typecheck run reported 3 TS2305 errors from another group's half-done `harness-file-preview` files; the gate was rerun after that group finished and returned 0 non-TS6059 errors. The live walk enabled `@decaf-ts/harness-workflow` through `PLUGINS__ENABLED__0` so `/workflow/settings` was served, and used the real `custom` provider env loaded into the API process only via `node --env-file=/home/demerson/development/pdm/harness/.env.local` (model `pdm`, key never printed); isolated `HARNESS__HOME`/`PERSISTENCE__ROOT` under the job scratch directory; ports 4471 (API) and 4472 (web); processes stopped by PID; temporary `.env.local`, `src/frontend/node_modules` symlink removed and `environment.ts` restored.
+
+### Changed files (with commits)
+
+- `27e1376` `DECAF-895 fix(settings): translate workflow fields, persist them and show providers/not-found/error states`
+  — `src/frontend/src/app/pages/settings/plugin-settings.registry.ts`,
+  `src/frontend/src/app/components/settings-menu/settings-menu.component.ts`,
+  `src/frontend/src/app/components/main/main.component.ts`,
+  `src/frontend/src/app/components/main/main.component.html`,
+  `src/frontend/src/app/components/main/main.theme.ts`,
+  `src/frontend/src/app/services/page.service.ts`,
+  `src/frontend/src/app/services/harness-api.client.ts`,
+  `src/frontend/src/assets/i18n/en.json`,
+  `src/frontend/src/assets/i18n/pt.json`,
+  `workdocs/ai/specs/features/group-4-settings-and-visual-polish/{plan.md,checks.md,REPORT.md}`.
+- `679a3d1` `DECAF-895 fix(ui): tokenize primary buttons, switches and settings labels and bind the menu toggle label`
+  — `src/frontend/src/global.scss`,
+  `src/frontend/src/app/components/shell/header/header.component.ts`,
+  `src/frontend/src/app/components/shell/header/header.component.html`,
+  `workdocs/ai/design/DESIGN.md`, `PARITY.md`.
+- `DECAF-895 docs: record the settings and visual polish delivery`
+  — `workdocs/ai/specs/features/group-4-settings-and-visual-polish/REPORT.md`,
+  `workdocs/ai/specs/features/group-4-settings-and-visual-polish/checks.md`.
+  Evidence stays untracked under `workdocs/ai/specs/features/group-4-settings-and-visual-polish/evidence/`.
+
+### Documented symbols
+
+JSDoc/TSDoc updated or added for: `PluginSettingsEntry.model`/`component`/`load`/`save`,
+`HarnessWorkflowCheckpoint`, `HarnessWorkflowPreferences`,
+`HarnessWorkflowPreferencesPatch`, `HarnessApiClient.workflowPreferences`/
+`updateWorkflowPreferences`, `PageService` module summary, `MAIN_PROPS`/
+`SettingsMenuComponent.syncMain`/`loadMain`/`pluginTitle`,
+`MainComponent` class summary and `resolvedState`/`resolvedError`/`resolvedRetry`/
+`resolvedComponent`/`resolvedComponentInputs`/`handleRetry`,
+`ShellHeaderComponent.menuToggleLabelKey`/`menuExpanded`/`constructor`/
+`matchesWideViewport`, and the updated `global.scss` rule comments.
+
+### Proof results (verbatim)
+
+- `npx tsc -p tsconfig.json --noEmit`: `TypeScript: No errors found`, exit 0.
+- `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | grep -vc TS6059)" = 0`: exit 0 (0 non-TS6059 errors).
+- `npm run build`: exit 0 (`Command - Scripts built successfully.`; `prebuild` rewrote `environment.ts`, restored afterwards).
+- C11 diff audit (exact command in `checks.md`): exit 0 at HEAD `679a3d1`.
+- Browser walks C1-C10: all pass; measured values are recorded in `checks.md` `**Walked:**` lines and raw measurements in untracked `evidence/group4-walk.json`; screenshots (`workflow-light.png`, `workflow-dark.png`, `memory-light.png`, `memory-dark.png`, `providers-light.png`, `mobile-header-light.png`) are untracked under `evidence/`.
+- Not run (per prompt): frontend Vitest, `npm run lint`/frontend eslint, full test suites, library build, dependency installs, remote git.
+
+### Walk results and frontend report
+
+- **Reference Map:** target settings registry/menu/main/PageService/API client/i18n, `global.scss` and `ShellHeaderComponent`; analogs existing settings form renderer (`main.component.ts:95-109,260-286`), the closed workspace-settings-branding delivery in `workdocs/ai/specs/features/.history/workspace-settings-branding/REPORT.md`, `global.scss:112-180` field-row overrides, `harness-workspaces-list/theme.ts:96-104` harness primary pair and the shell header template; kit primitives `ngx-decaf-card`/`ngx-decaf-card-title`/`ngx-decaf-container`/`ngx-decaf-spinner`/`ngx-decaf-renderer`/`ngx-decaf-button`, `NgComponentOutlet`, `DcfTranslatePipe`, `HarnessProvidersPage`; tokens `--dcf-harness-color-primary`/`-contrast`/`-settings-switch-on`/`-medium` and the gray-700/gray-300 pair; library untouched; repo skills loaded (`decaf-angular-consumer`, `decaf-angular-component`, `decaf-angular-styling`, `decaf-angular-renderer`, `decaf-angular-testing`, `typescript`, `skt-code-documenter`, `accessibility-audit`).
+- **C1** workflow labels en/pt rendered with 0 raw keys. **C2** form reads GET snapshot (`restrictSubagentModels=true`, checkpoint 42/5/2). **C3** save PUT body includes potetoDefault/budget/restrictSubagentModels/nested checkpoint; reload keeps 55/7/3, budget `walk-budget`, false/true booleans as saved. **C4** menu order Workspace, Branding, Providers before plugin entries in en/pt; `/settings/providers` renders 4 provider cards from `GET /ai/providers` with 0 manager components. **C5** unknown section shows translated not-found with 0 spinners. **C6** delayed 500 shows pending spinner then translated error + Retry; Retry reloads the form. **C7** Start Session/Sign In/Update paint harness primary pair, contrast 15.12:1 light and 13.17:1 dark. **C8** switch knob/track contrast 15.12:1 (light on), 6.04:1 (light off), 13.17:1 (dark on), 7.19:1 (dark off) using `--dcf-harness-*` tokens. **C9** Custom skill root label matches sibling switcher labels at 0 px left/text/top deltas with equal colour, contrast 9.87:1 light / 12.05:1 dark. **C10** 390px header toggle reads Expand sidebar/false closed and Collapse sidebar/true open in en and pt, and back to Expand/false on close. **C11** pass.
+- **Quality checklist:** anti-AI-slop/decorative restraint verified from the untracked screenshots matching the existing settings shell; states and feedback verified (loading/not-found/error+Retry, save toast); accessibility verified (translated accessible names, `role="alert"` error state, `aria-expanded`, contrast and alignment measurements, WCAG 2.2 AA 4.5:1 text / 3:1 non-text); both locales and both palettes checked; no library edits, no hex/rgb literals, no `style` attributes.
+
+STATUS: DONE
