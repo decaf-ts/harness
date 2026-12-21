@@ -310,8 +310,9 @@ Run at code head `a9dbf69` (`npm run test:integration`, log in a scratch dir out
   `127.0.0.1:4471` while the test expects the template default `3080`. Restored the generated
   file to the session-start host `127.0.0.1:3080`; the suite passes standalone
   (`Test Suites: 1 passed, 1 total`, `Tests: 4 passed, 4 total`, 1.068 s).
-- Remaining 14 failing suites, all already listed in `BUG-21-12-2026-10` as product failures
-  surfaced after the plugin build: `core/providers/provider-connection-test-success`,
+- Remaining 14 failing suites, 13 already listed in `BUG-21-12-2026-10` as product failures
+  surfaced after the plugin build and one (`server/session-auto-resume-inactive`) filed during
+  review as `BUG-21-12-2026-14`: `core/providers/provider-connection-test-success`,
   `core/providers/provider-credential-regression`, `core/workflow/workflow-rest-journey`,
   `frontend/harness-agent-chat-transport`, `server/files-plugin-inactive`,
   `server/memory-plugin-inactive`, `server/memory-plugin-skill-inactive`,
@@ -323,6 +324,127 @@ Run at code head `a9dbf69` (`npm run test:integration`, log in a scratch dir out
   0 creator bundles registered in npm mode, received 1; disabled plugin status reports the
   manifest bundle name), not covered by the unbuilt-plugin cause in `BUG-21-12-2026-10`; filed
   as `workdocs/ai/artifacts/BUG-21-12-2026-13-plugin-loader-reports-bundles-for-a-disa.md`.
+- `server/session-auto-resume-inactive` failed at the head standalone with
+  `libService("harness-session-auto-resume")` resolving instead of rejecting (`Tests: 1 failed,
+  1 passed, 2 total`); `BUG-21-12-2026-10` lists the distinct `server/session-auto-resume-plugin`
+  suite, so it was filed by the reviewer as
+  `workdocs/ai/artifacts/BUG-21-12-2026-14-session-auto-resume-service-is-registere.md`.
 - None of the remaining failures is caused by this delivery's setup gap; `pretest:integration`
   built every plugin workspace before Jest (the six-plugin baseline had 28 failed / 10 skipped /
   203 passed suites).
+
+## Review
+
+**Reviewer:** 2026-12-21, worktree `.claude/worktrees/genui`, branch `task/genui-2f58d598`,
+group 5 head `b464e3f77cb3e713e04c4ddd185d26ef189dad6c`, base
+`cf7d325230df8f697295a87bbe5ed4c188410364`. Group 5 commits reviewed: `6bc3a27`, `5538302`,
+`50f9e09`, `a9dbf69`, `b464e3f` (per-commit `git show` and the task-path diff scoped to the
+`## Files to change` list; the approved group 4 commits `27e1376`, `679a3d1`, `cc9e6a8`,
+`8a370bc`, `d60d296`, `0855d05` excluded). Read-only on code except the doc fixes below. Text
+evidence: `evidence/review-head-walk.json`, `evidence/review-head-{before,after}-*.png` (untracked).
+
+Skills reviewed: `decaf-angular-consumer` (preview and moved at-file components import
+`@harness/agent`, no stale library entry), `decaf-angular-component` (theme slots kept, no new
+component, `@Dynamic`/OnPush untouched), `decaf-angular-testing` (Jest proofs under `tests/` per
+paused Vitest at base, browser walk), `typescript` (typed narrows/helpers, no new dependency),
+`skt-code-documenter` (JSDoc on touched symbols current), `playwright-cli` (e2e selectors and
+walk), `code-reviewer` (correctness, contract, regression and diff hygiene).
+
+### Gates rerun at head (`b464e3f`)
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Root typecheck | `npx tsc -p tsconfig.json --noEmit` | exit 0 (`TypeScript: No errors found`) |
+| Frontend typecheck gate | `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 \| grep 'error TS' \| grep -vc TS6059)" = 0` | exit 0 (non-TS6059 errors `0`) |
+| eslint | `npx eslint src/ui/files src/ui/harness/workspaces/harness-file-preview --no-warn-ignored` | exit 0 (`ESLint: No issues found`) |
+| Run unit | `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/frontend/harness-ui/file-preview-markdown.test.ts tests/unit/frontend/harness-ui/at-file-migration.test.ts tests/unit/structure/integration-setup.test.ts --verbose` | `Test Suites: 3 passed, 3 total`; `Tests: 8 passed, 8 total` (C1-C3, C5-C8, C10) |
+| Run e2e | `HARNESS_FIXTURE_PORT=4391 HARNESS_CLIENT_ROOT=dist/client2/browser npx playwright test -c tests/e2e/playwright.i18n.config.ts tests/e2e/at-file-composer.e2e.ts --reporter=line` | `9 passed (19.4s)` |
+| Build plugins | `npm run build:plugins` | exit 0 |
+| Run plugin-boot | `NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=12288" npx jest tests/integration/server/plugin-loading-npm-boot.test.ts tests/integration/server/creator-plugin-boot.test.ts --verbose` | `Test Suites: 1 failed, 1 passed, 2 total`; `Tests: 1 failed, 4 passed, 5 total`; STEP 1 `Expected no creator bundle registered in npm mode to be 0 and received 1` (= `BUG-21-12-2026-13`) |
+
+Not run per dispatch: full `npm run test:integration` (recorded summary checked below), frontend
+Vitest, `npm run lint` / `src/frontend` eslint, library build, dependency installs, remote git.
+
+### Preview walk C2/C4 at head
+
+BEFORE from a `git archive cf7d325` copy (web `4291`) and AFTER from a `git archive HEAD` copy
+(web `4292`), each with a temporary untracked `/dev-preview` host in the job scratch dir hosting
+the real `HarnessFilePreviewComponent`; API `3691` booted from the worktree `lib/` with the real
+`custom` provider env (model `pdm`, key never printed) in the API process only, isolated
+`HARNESS__HOME`/`PERSISTENCE__ROOT`, processes stopped by PID, `environment.ts` untouched.
+16 states (2 sides x 1300x920/390x844 x light/dark x `sample.md`/`links.md`), 0 page errors:
+
+- AFTER blocks: `h1,h2,p,h3,ul,ol,blockquote,pre[harness-file-preview-pre],hr,div[harness-file-preview-table-wrap]`;
+  no raw `#`, `**`, fence or `|` markers; table wrapper `overflow-x: auto`,
+  `scrollWidth 1181 > clientWidth 1104` (wide) and `1181 > 194` (390), 3 rows x 8 cols; nested
+  lists `ul.d0/ul.d1/ul.d2` and `ol.d0/ol.d1` each `padding-left: 24px`, cumulative left
+  97/121/145 px; external `https:` anchors carry `target="_blank"`/`rel="noopener noreferrer"`,
+  `mailto:`/relative/fragment anchors carry neither; `javascript:`, `data:` and `//` render as
+  label text (`js`, `data`, `proto`); dark markdown colour `rgb(255, 255, 255)`, light
+  `oklch(0.21 0.034 264.665)`.
+- BEFORE: table rendered as a pipe paragraph (no wrapper, `pipe: true`), nested lists flattened
+  (`ul.d0`/`ol.d0` only), every anchor `_blank`; intentional differences match `REPORT.md`.
+
+### Static verification
+
+- No new parser/component/dependency: `package.json` only adds `pretest:integration`; no new
+  source component; file preview imports `parseChatMarkdown`, `isSafeMarkdownHref` and
+  `tokenizeChatMarkdownInline` from `@harness/agent` and has no private
+  `parseMarkdown`/`tokenizeInline`; no `innerHTML`/`outerHTML`.
+- `src/ui/files` `.ts`/`.html`: 0 `@decaf-ts/for-angular/agent` imports; the four READMEs mention
+  the string only to prohibit it (note). At-file composer public outputs (`sendEvent`,
+  `stopEvent`, `slashQueryEvent`, `openPathEvent`, `valueChange`) unchanged; template binds the
+  `@harness/agent` composer's `send`/`stop`/`valueChange`/`slashQuery`/`atQuery`/`atNavigate`/
+  `atPick`/`atDismiss` plus dock/picker `enabled`/`indexed`/`files`.
+- E2E selectors match the current DOM: `workspace-composer` wraps `ngx-decaf-chat-composer`
+  (`harness-workspace-chat.component.html:138`), picker root `harness-at-file-picker` with
+  `role="option"` rows and `-loading`/`-empty`/`-truncated`/`-error` testids; 0 legacy
+  `.at-file-*`/`ngx-decaf-at-file-composer` selectors under `tests/e2e`; deleted dock-only cases
+  listed with reasons in `REPORT.md`.
+- `package.json` `pretest:integration: npm run build:plugins`, `test:integration` unchanged,
+  `README.md` scripts table and test note document the hook and direct `npx jest`;
+  `PARITY.md` updated; the four source artifacts in `workdocs/ai/artifacts/` untouched; no
+  screenshot/data/`environment.ts` in the group 5 commits; no reference application name/path
+  added.
+- Implementer report completeness: What was built, New tests, Deviations/difficulties, flagged
+  decisions, deleted dock cases, changed files with commits, documented symbols, proofs,
+  integration triage and `## Tokens` lines are present; the missing completion `STATUS` line is
+  noted and the triage gap is fixed below.
+
+### Refusing findings
+
+None. All 11 checks pass at head with reproducing output after the doc fixes below; flagged
+decisions (`isSafeMarkdownHref` backslash rejection, temporary preview-walk host, `/workspace`
+e2e route with localStorage language seed, `pretest:integration`) match the approved plan and
+were verified.
+
+### Notes (non-refusing)
+
+- The four `src/ui/files` READMEs name `@decaf-ts/for-angular/agent` only in a
+  "never import" sentence; the code has no such import.
+- The implementer's report ended without a `STATUS:` line; its content is otherwise complete.
+- C11 triage recorded 14 remaining failing suites: 13 appear in `BUG-21-12-2026-10`,
+  `plugin-loading-npm-boot` is `BUG-21-12-2026-13`, and `session-auto-resume-inactive` was
+  unrecorded (fixed below).
+
+### Documentation fixes (reviewer)
+
+DOC FIXED: `workdocs/ai/artifacts/BUG-21-12-2026-14-session-auto-resume-service-is-registere.md`
+- created for the unrecorded remaining failure; standalone head proof
+`npx jest tests/integration/server/session-auto-resume-inactive.test.ts --verbose` ->
+`Tests: 1 failed, 1 passed, 2 total`, `libService("harness-session-auto-resume")` resolved
+instead of rejecting (`session-auto-resume-inactive.test.ts:88`).
+DOC FIXED: `workdocs/ai/specs/features/group-5-file-components-and-test-setup/checks.md:63` - C11
+plugin-boot proof corrected from `Test Suites: 2 passed` to the actual `1 failed, 1 passed, 2 total`
+(`BUG-21-12-2026-13`); line 65 updated to reference `BUG-21-12-2026-14`.
+DOC FIXED: `workdocs/ai/specs/features/group-5-file-components-and-test-setup/REPORT.md:313,327` -
+triage list corrected: `session-auto-resume-inactive` is not in `BUG-21-12-2026-10` and is filed
+as `BUG-21-12-2026-14`.
+
+### Tokens
+
+- reviewer: not available
+
+STATUS: DONE
+
+VERDICT: APPROVED
