@@ -142,6 +142,33 @@ export function splitGenuiFences(text: string): GenuiSegment[] {
 }
 
 /**
+ * @description Derive a reload-stable block id from the completed GenUI fences of one text part
+ * @summary Hashes only the raw bodies of closed GenUI fence segments, so prose before the fence
+ * and tokens streamed after it never change the id, and live and replayed parts with the same
+ * durable text share one id. Returns `null` while the text carries no complete GenUI fence, so the
+ * caller can fall back to the part id.
+ * ponytail: content identity, not durable message identity; two identical fences in different
+ * messages of one session collide. Move to a durable message/step identity if that matters.
+ * @param {string} text The text part content.
+ * @returns {string|null} `genui:<hash>`, or `null` when no closed GenUI fence is present.
+ * @function
+ * @memberOf module:gen-ui
+ */
+export function genuiTextBlockId(text: string): string | null {
+  const raws = splitGenuiFences(text)
+    .filter((segment): segment is GenuiFenceSegment => segment.kind === 'genui')
+    .map((segment) => segment.raw);
+  if (raws.length === 0) return null;
+  const payload = raws.join('\n\u0000\n');
+  let hash = 2166136261;
+  for (let index = 0; index < payload.length; index += 1) {
+    hash ^= payload.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `genui:${(hash >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+/**
  * @description Options controlling fence parsing
  * @typedef {Object} FenceResolveOptions
  * @property {boolean} settled Whether the producing stream has finished. The

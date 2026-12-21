@@ -25,6 +25,7 @@ import type { IDecafComponent } from '@decaf-ts/for-angular';
 import {
   GenuiBlockComponent,
   GenuiFenceComponent,
+  genuiTextBlockId,
   isGenuiSpec,
   splitGenuiFences,
   type GenuiRenderContext,
@@ -362,19 +363,22 @@ export class DcfChatMessageComponent implements IDecafComponent {
 
   /**
    * @description Build the base GenUI render context for one inline part
-   * @summary Uses the message part id as the block id and derives a stable
-   * inline spec id. This is the per-part base context: a part with a single
-   * GenUI fence keeps it unchanged, while a part with several fences carries a
-   * suffix per fence segment, applied by {@link GenuiFenceComponent} through
-   * the segment-context helper, so each block's interaction state is unique.
+   * @summary Text parts derive their block id from the completed GenUI fence
+   * content ({@link genuiTextBlockId}) so persisted interaction state rehydrates
+   * across live and replayed transcripts even when the part index drifts; parts
+   * without a closed fence and non-text parts keep {@link AgentChatMessagePart.id}.
+   * A single-fence part keeps this base context unchanged, while a multi-fence
+   * part carries a suffix per fence segment, applied by {@link GenuiFenceComponent}
+   * through the segment-context helper, so each block's interaction state is unique.
    * @param {AgentChatMessagePart} part The part being rendered.
    * @returns {GenuiRenderContext} The base context for the inline fences.
    */
   genuiContext(part: AgentChatMessagePart): GenuiRenderContext {
+    const blockId = (part.kind === 'text' ? genuiTextBlockId(part.text) : null) ?? part.id;
     return {
       sessionId: this.sessionId(),
-      blockId: part.id,
-      specId: `${part.id}:inline`,
+      blockId,
+      specId: `${blockId}:inline`,
     };
   }
 
