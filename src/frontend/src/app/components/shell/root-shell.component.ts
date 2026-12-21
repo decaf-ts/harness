@@ -67,6 +67,7 @@ import { rootShellTheme, SHELL_CONTENT_ID, shellTheme as libraryShellTheme } fro
 import { ShellTopComponent } from './top/top.component';
 import { MenuService } from '../../services/menu.service';
 import type { ShellDockPosition, ShellPoint, ShellRegionPosition } from './types';
+import { SHELL_RIGHT_MIN_WIDTH } from './types';
 
 /** Debounce, in milliseconds, of layout writes to the persisted store. */
 const PERSIST_DEBOUNCE_MS = 250;
@@ -336,7 +337,7 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   /** Right sidebar state. */
   readonly rightVisibility = model(this.initial.right.visibility);
   readonly rightResizable = model(true);
-  readonly rightWidth = model(this.initial.right.width);
+  readonly rightWidth = model(Math.max(SHELL_RIGHT_MIN_WIDTH, this.initial.right.width));
   readonly rightHeight = model(this.initial.right.height);
   readonly rightPosition = model<ShellRegionPosition>(this.initial.right.position);
   readonly rightLastDocked = model<ShellDockPosition>(this.initial.right.lastDocked);
@@ -470,7 +471,7 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
 
   /** Width bound of the right sidebar that keeps the center column minimum. */
   protected readonly maxRightWidth = computed(() =>
-    Math.max(0, this.shellSize().width - this.centerMin()),
+    Math.max(SHELL_RIGHT_MIN_WIDTH, this.shellSize().width - this.centerMin()),
   );
   /** Height bound of the right sidebar docked top or bottom. */
   protected readonly maxRightHeight = computed(() => Math.max(120, this.shellSize().height - 200));

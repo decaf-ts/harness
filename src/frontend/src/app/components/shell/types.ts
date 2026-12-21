@@ -49,3 +49,6 @@ export const SHELL_DOCK_POSITIONS: readonly ShellDockPosition[] = ['left', 'righ
 export function clampNumber(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), Math.max(min, max));
 }
+
+/** Minimum width in pixels of the right sidebar. */
+export const SHELL_RIGHT_MIN_WIDTH = 300;

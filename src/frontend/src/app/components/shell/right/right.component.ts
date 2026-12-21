@@ -20,7 +20,7 @@ import type {
   ShellRegionPosition,
   ShellResizeEdge,
 } from "../types";
-import { clampNumber } from "../types";
+import { clampNumber, SHELL_RIGHT_MIN_WIDTH } from "../types";
 import type { IShellRightTheme } from "./theme";
 import { shellRightTheme } from "./theme";
 
@@ -96,7 +96,7 @@ export class ShellRightComponent {
   /** Element id, referenced by the shell toggle `aria-controls`. */
   readonly regionId = input("root-shell-right");
   /** Width bounds in pixels (the shell passes the max that keeps main's minWidth). */
-  readonly minWidth = input(200);
+  readonly minWidth = input(SHELL_RIGHT_MIN_WIDTH);
   readonly maxWidth = input(640);
   /** Height bounds in pixels. */
   readonly minHeight = input(120);

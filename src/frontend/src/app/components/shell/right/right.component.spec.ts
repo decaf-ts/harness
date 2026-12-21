@@ -110,7 +110,7 @@ describe('ShellRightComponent', () => {
     expect(cmp.width()).toBe(356);
     expect(cmp.height()).toBe(246);
     key(byEdge('corner'), 'Home');
-    expect(cmp.width()).toBe(200);
+    expect(cmp.width()).toBe(300);
     key(byEdge('end'), 'End');
     expect(cmp.width()).toBe(innerWidth);
     cmp.resizable.set(false);
