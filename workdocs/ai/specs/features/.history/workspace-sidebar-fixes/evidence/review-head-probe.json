@@ -1,0 +1,705 @@
+{
+  "steps": {
+    "C1_dark_start": {
+      "bg": "oklch(0.9 0.002 250)",
+      "color": "oklch(0.21 0.002 250)",
+      "text": "Start session",
+      "tokenPrimary": "oklch(0.9 0.002 250)",
+      "tokenContrast": "oklch(0.21 0.002 250)",
+      "darkClass": true,
+      "classSnippet": "bg-[var(--dcf-harness-color-primary)] border border-transparent cursor-pointer dark:focus-visible:ring-offset-gray-900 dark:focus-visible:ring-primary-tint dcf-button focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary-500 font-medium forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:focus-visible:outline-solid gap-2 h-[34px] hover:opacity-90 inline-flex items-center justify-center motion-reduce:transition-none px-3 rounded-lg shadow-theme-xs text-[var(--dcf-harness-color-primary-contrast)] text-xs transition-colors",
+      "contrast": 13.14601277176942
+    },
+    "C2_light_start": {
+      "bg": "oklch(0.24 0 0)",
+      "color": "oklch(0.97 0 0)",
+      "text": "Start session",
+      "tokenPrimary": "oklch(0.24 0 0)",
+      "tokenContrast": "oklch(0.97 0 0)",
+      "darkClass": false,
+      "classSnippet": "bg-[var(--dcf-harness-color-primary)] border border-transparent cursor-pointer dark:focus-visible:ring-offset-gray-900 dark:focus-visible:ring-primary-tint dcf-button focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary-500 font-medium forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:focus-visible:outline-solid gap-2 h-[34px] hover:opacity-90 inline-flex items-center justify-center motion-reduce:transition-none px-3 rounded-lg shadow-theme-xs text-[var(--dcf-harness-color-primary-contrast)] text-xs transition-colors",
+      "contrast": 15.083244547505647
+    },
+    "C3_start_click": {
+      "cardWorkspaceId": "workspace-b729139c-7db5-4f45-a8cd-415be73e56a6",
+      "before": "http://127.0.0.1:4211/home",
+      "after": "http://127.0.0.1:4211/workspace/workspace-b729139c-7db5-4f45-a8cd-415be73e56a6",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:3583/workspaces",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:3583/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:3583/workspaces",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:3583/sessions",
+          "status": 200
+        }
+      ]
+    },
+    "open_workspace_expanded": {
+      "url": "http://127.0.0.1:4211/workspace/workspace-b729139c-7db5-4f45-a8cd-415be73e56a6",
+      "headerPresent": 1,
+      "sidebarRect": {
+        "x": 14,
+        "y": 56,
+        "width": 211,
+        "height": 188,
+        "top": 56,
+        "bottom": 244,
+        "left": 14,
+        "right": 225,
+        "cx": 119.5,
+        "cy": 150
+      },
+      "menuWidths": [
+        {
+          "tag": "ION-MENU",
+          "w": 240
+        },
+        {
+          "tag": "ASIDE",
+          "w": 240
+        },
+        {
+          "tag": "ASIDE",
+          "w": 320
+        }
+      ]
+    },
+    "C7_C8_logo_line_actions": {
+      "actions": [
+        {
+          "testid": "shell-menu-action-home",
+          "tag": "NGX-DECAF-BUTTON",
+          "hostRole": "button",
+          "hostAriaLabel": "Home",
+          "innerAriaLabel": "Home",
+          "innerTitle": null,
+          "svgClass": "tabler-icon ti tabler-icon-home ti-home"
+        },
+        {
+          "testid": "shell-menu-action-search",
+          "tag": "NGX-DECAF-BUTTON",
+          "hostRole": "button",
+          "hostAriaLabel": "Search sessions",
+          "innerAriaLabel": "Search sessions",
+          "innerTitle": null,
+          "svgClass": "tabler-icon ti tabler-icon-search ti-search"
+        },
+        {
+          "testid": "shell-menu-action-refresh",
+          "tag": "NGX-DECAF-BUTTON",
+          "hostRole": "button",
+          "hostAriaLabel": "Refresh sessions",
+          "innerAriaLabel": "Refresh sessions",
+          "innerTitle": null,
+          "svgClass": "tabler-icon ti tabler-icon-refresh ti-refresh"
+        },
+        {
+          "testid": "shell-menu-action-new-session",
+          "tag": "NGX-DECAF-BUTTON",
+          "hostRole": "button",
+          "hostAriaLabel": "New session",
+          "innerAriaLabel": "New session",
+          "innerTitle": null,
+          "svgClass": "tabler-icon ti tabler-icon-message-circle-plus ti-message-circle-plus"
+        }
+      ],
+      "overflowCount": 0,
+      "headerRowChildren": [
+        {
+          "tag": "NGX-DECAF-LOGO",
+          "testid": "root-shell-menu-logo",
+          "cls": ""
+        },
+        {
+          "tag": "DIV",
+          "testid": null,
+          "cls": "flex flex-1 items-center min-w-0"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "root-shell-menu-pin",
+          "cls": "dark:hover:bg-white/5 dark:hover:text-gray-300 dark:text-gray-400 flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 gap-3 hover:bg-gray-100 hover:text-gray-700 items-center p-2 relative rounded-lg shrink-0 text-gray-500"
+        }
+      ],
+      "tooltips": [
+        {
+          "id": "home",
+          "hostAttrs": {
+            "ariaLabel": "Home",
+            "ariaDescribedBy": null,
+            "title": null,
+            "role": "button"
+          },
+          "visibleTooltips": []
+        },
+        {
+          "id": "search",
+          "hostAttrs": {
+            "ariaLabel": "Search sessions",
+            "ariaDescribedBy": null,
+            "title": null,
+            "role": "button"
+          },
+          "visibleTooltips": []
+        },
+        {
+          "id": "refresh",
+          "hostAttrs": {
+            "ariaLabel": "Refresh sessions",
+            "ariaDescribedBy": null,
+            "title": null,
+            "role": "button"
+          },
+          "visibleTooltips": []
+        },
+        {
+          "id": "new-session",
+          "hostAttrs": {
+            "ariaLabel": "New session",
+            "ariaDescribedBy": null,
+            "title": null,
+            "role": "button"
+          },
+          "visibleTooltips": []
+        }
+      ]
+    },
+    "C9_header_selector_only": {
+      "headerPresent": true,
+      "headerHtmlHasActions": false,
+      "triggerPresent": true,
+      "folderIcon": "assets/icons-sprites.svg#tabler-folder",
+      "chevronIcons": [
+        "assets/icons-sprites.svg#tabler-folder",
+        "assets/icons-sprites.svg#tabler-chevron-down"
+      ],
+      "titleText": "ui-decaf",
+      "titleTitleAttr": "ui-decaf",
+      "triggerTitleAttr": "ui-decaf",
+      "triggerInnerTitleAttr": "ui-decaf",
+      "headerRect": {
+        "x": 14,
+        "y": 56,
+        "width": 211,
+        "height": 34,
+        "top": 56,
+        "right": 225,
+        "bottom": 90,
+        "left": 14
+      },
+      "selectorWrapperRect": {
+        "x": 22,
+        "y": 59,
+        "width": 195,
+        "height": 28,
+        "top": 59,
+        "right": 217,
+        "bottom": 87,
+        "left": 22
+      },
+      "triggerRect": {
+        "x": 22,
+        "y": 59,
+        "width": 195,
+        "height": 28,
+        "top": 59,
+        "right": 217,
+        "bottom": 87,
+        "left": 22
+      },
+      "searchCount": 0,
+      "refreshCount": 0,
+      "newCount": 0,
+      "headerActionsCount": 0
+    },
+    "C17_logo_size": {
+      "host": {
+        "width": 24,
+        "height": 24
+      },
+      "img": {
+        "width": 24,
+        "height": 24
+      },
+      "imgStyleAttr": "width: 24px; height: 24px;",
+      "imgComputed": {
+        "width": "24px",
+        "height": "24px"
+      }
+    },
+    "C11_ui_decaf_fits": {
+      "text": "ui-decaf",
+      "textLength": 8,
+      "scrollWidth": 133,
+      "clientWidth": 133,
+      "fits": true,
+      "textOverflow": "ellipsis",
+      "whiteSpace": "nowrap",
+      "triggerTitle": "ui-decaf",
+      "innerButtonTitle": "ui-decaf",
+      "spanTitle": "ui-decaf",
+      "selectorRowWidth": 195
+    },
+    "C12_dropdown_width_and_names": {
+      "wrapperWidth": 195,
+      "triggerWidth": 195,
+      "triggerInnerWidth": 195,
+      "menuWidth": 195,
+      "menuRect": {
+        "x": 22,
+        "y": 91,
+        "width": 195,
+        "height": 78,
+        "top": 91,
+        "right": 217,
+        "bottom": 169,
+        "left": 22
+      },
+      "options": [
+        {
+          "testid": "sessions-list-workspace-option-workspace-eaefe289-5775-468f-ba2c-58a9d10dbedd",
+          "label": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "spanText": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "spanTitle": "/home/demerson/development/pdm/harness/.claude/worktrees/genui/workdocs/ai/specs/features/workspace-sidebar-fixes/evidence/reviewer-data/workspaces/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "scrollWidth": 420,
+          "clientWidth": 169,
+          "textOverflow": "ellipsis",
+          "checked": "false"
+        },
+        {
+          "testid": "sessions-list-workspace-option-workspace-b729139c-7db5-4f45-a8cd-415be73e56a6",
+          "label": "ui-decaf",
+          "spanText": "ui-decaf",
+          "spanTitle": "/home/demerson/development/pdm/harness/.claude/worktrees/genui/workdocs/ai/specs/features/workspace-sidebar-fixes/evidence/reviewer-data/workspaces/ui-decaf",
+          "scrollWidth": 49,
+          "clientWidth": 49,
+          "textOverflow": "ellipsis",
+          "checked": "true"
+        }
+      ]
+    },
+    "C11_long_name_switch": {
+      "url": "http://127.0.0.1:4211/workspace/workspace-eaefe289-5775-468f-ba2c-58a9d10dbedd",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "textLength": 60,
+      "scrollWidth": 480,
+      "clientWidth": 133,
+      "fits": false,
+      "textOverflow": "ellipsis",
+      "whiteSpace": "nowrap",
+      "triggerTitle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "triggerTitleLength": 60,
+      "innerButtonTitle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "spanTitle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "sidebar_screenshots": {
+      "light": "review-head-sidebar-light.png",
+      "dark": "review-head-sidebar-dark.png"
+    },
+    "C13_search_action": {
+      "before": {
+        "box": 0,
+        "input": 0
+      },
+      "open": {
+        "boxPresent": true,
+        "inputHostPresent": true,
+        "innerInputPresent": true,
+        "activeElementTag": "INPUT",
+        "activeElementIsInnerInput": true,
+        "activeInsideInputHost": true,
+        "activeTestId": "sessions-list-search-input",
+        "inputValue": ""
+      },
+      "afterType": {
+        "value": "abc"
+      },
+      "closed": {
+        "box": 0,
+        "inputHost": 0,
+        "innerInput": 0
+      },
+      "reopened": {
+        "value": "",
+        "focused": true
+      },
+      "afterFinalClose": {
+        "box": 0
+      }
+    },
+    "C14_refresh_action": {
+      "busyTransitions": [
+        "false",
+        "true",
+        "false"
+      ],
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:3583/workspaces"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:3583/sessions"
+        }
+      ],
+      "responses": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:3583/workspaces",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:3583/sessions",
+          "status": 200
+        }
+      ]
+    },
+    "C15_new_session_action": {
+      "beforeUrl": "http://127.0.0.1:4211/workspace/workspace-b729139c-7db5-4f45-a8cd-415be73e56a6",
+      "afterUrl": "http://127.0.0.1:4211/workspace/workspace-b729139c-7db5-4f45-a8cd-415be73e56a6",
+      "activeWorkspaceId": "workspace-b729139c-7db5-4f45-a8cd-415be73e56a6",
+      "capturedNewSessionId": "11111111-2222-4333-8444-555555555555",
+      "topbarText": "Untitled session",
+      "topbarHasUntitled": true,
+      "composerPresent": true,
+      "sidebarActiveRow": [],
+      "requests": []
+    },
+    "C4_C5_C6_C16_rail": {
+      "collapsed": {
+        "rects": {
+          "root-shell-menu-logo": {
+            "x": 11.5,
+            "y": 8,
+            "width": 24,
+            "height": 24,
+            "top": 8,
+            "bottom": 32,
+            "cx": 23.5
+          },
+          "shell-menu-action-home": {
+            "x": 5.5,
+            "y": 36,
+            "width": 36,
+            "height": 36,
+            "top": 36,
+            "bottom": 72,
+            "cx": 23.5
+          },
+          "root-shell-menu-pin": {
+            "x": 5.5,
+            "y": 76,
+            "width": 36,
+            "height": 36,
+            "top": 76,
+            "bottom": 112,
+            "cx": 23.5
+          }
+        },
+        "centerDiffs": {
+          "logoHome": 0,
+          "homePin": 0
+        },
+        "gaps": {
+          "logoToHome": 4,
+          "homeToPin": 4
+        },
+        "actions": [
+          "shell-menu-action-home"
+        ],
+        "overflow": 0,
+        "workspaceSidebar": 0,
+        "sessionsList": 0,
+        "headerClass": "flex flex-col gap-3 min-w-0 -mx-1"
+      },
+      "expandedAfterPin": {
+        "sessionsList": 1,
+        "workspaceSidebar": 1,
+        "actions": [
+          "shell-menu-action-home",
+          "shell-menu-action-search",
+          "shell-menu-action-refresh",
+          "shell-menu-action-new-session"
+        ]
+      },
+      "afterLeaveHome": {
+        "url": "http://127.0.0.1:4211/home",
+        "rootShellMenuHeader": 0,
+        "workspaceActions": 0,
+        "overflow": 0,
+        "workspaceSidebar": 0,
+        "menuItemLinks": [
+          {
+            "tag": "BUTTON",
+            "text": "Pin sidebar",
+            "href": null,
+            "testid": null
+          },
+          {
+            "tag": "A",
+            "text": "Home",
+            "href": "/home",
+            "testid": null
+          },
+          {
+            "tag": "BUTTON",
+            "text": "",
+            "href": null,
+            "testid": null
+          },
+          {
+            "tag": "BUTTON",
+            "text": "",
+            "href": null,
+            "testid": null
+          },
+          {
+            "tag": "BUTTON",
+            "text": "",
+            "href": null,
+            "testid": null
+          },
+          {
+            "tag": "BUTTON",
+            "text": "",
+            "href": null,
+            "testid": null
+          },
+          {
+            "tag": "BUTTON",
+            "text": "",
+            "href": null,
+            "testid": null
+          },
+          {
+            "tag": "BUTTON",
+            "text": "",
+            "href": null,
+            "testid": null
+          }
+        ],
+        "bodyHasHome": false
+      }
+    },
+    "keyboard_walk": {
+      "stops": [
+        {
+          "tag": "BUTTON",
+          "testid": "shell-menu-action-home",
+          "ownTestid": null,
+          "ariaLabel": "Home",
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "oklch(0.18 0 0)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "shell-menu-action-search",
+          "ownTestid": null,
+          "ariaLabel": "Search sessions",
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "oklch(0.18 0 0)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "shell-menu-action-refresh",
+          "ownTestid": null,
+          "ariaLabel": "Refresh sessions",
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "oklch(0.18 0 0)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "shell-menu-action-new-session",
+          "ownTestid": null,
+          "ariaLabel": "New session",
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "oklch(0.18 0 0)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "root-shell-menu-pin",
+          "ownTestid": "root-shell-menu-pin",
+          "ariaLabel": "Collapse sidebar",
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "oklch(0.18 0 0)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "sessions-list-workspace-trigger",
+          "ownTestid": null,
+          "ariaLabel": "Project selector",
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "oklch(0.24 0 0)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "sessions-list-pinned-toggle",
+          "ownTestid": null,
+          "ariaLabel": null,
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "oklch(0.24 0 0)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "sessions-list-sessions-toggle",
+          "ownTestid": null,
+          "ariaLabel": null,
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "oklch(0.24 0 0)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "shell-menu-footer-theme-light",
+          "ownTestid": null,
+          "ariaLabel": "Light",
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "oklch(0.18 0 0)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "shell-menu-footer-theme-dark",
+          "ownTestid": null,
+          "ariaLabel": "Dark",
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "oklch(0.18 0 0)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "shell-menu-footer-theme-system",
+          "ownTestid": null,
+          "ariaLabel": "System",
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "oklch(0.18 0 0)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "shell-menu-footer-settings",
+          "ownTestid": null,
+          "ariaLabel": "Settings",
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "oklch(0.18 0 0)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "shell-menu-footer-logout",
+          "ownTestid": null,
+          "ariaLabel": "Log out",
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "oklch(0.18 0 0)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "workspace-topbar-new",
+          "ownTestid": null,
+          "ariaLabel": "New session",
+          "role": null,
+          "outlineStyle": "none",
+          "outlineWidth": "1px",
+          "outlineColor": "rgb(16, 16, 16)"
+        },
+        {
+          "tag": "DIV",
+          "testid": "workspace-chat",
+          "ownTestid": null,
+          "ariaLabel": null,
+          "role": "log",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "rgb(51, 138, 211)"
+        },
+        {
+          "tag": "TEXTAREA",
+          "testid": "chat-composer-input",
+          "ownTestid": null,
+          "ariaLabel": null,
+          "role": null,
+          "outlineStyle": "none",
+          "outlineWidth": "1px",
+          "outlineColor": "rgb(16, 16, 16)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "chat-composer-actions",
+          "ownTestid": null,
+          "ariaLabel": "Attach a file",
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "rgb(51, 138, 211)"
+        },
+        {
+          "tag": "BUTTON",
+          "testid": "chat-composer-actions",
+          "ownTestid": null,
+          "ariaLabel": "deepseek-flash",
+          "role": null,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineColor": "rgb(51, 138, 211)"
+        }
+      ],
+      "focusStyle": {
+        "tag": "BUTTON",
+        "ariaLabel": "Search sessions",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "outlineColor": "oklch(0.18 0 0)"
+      },
+      "afterEnter": {
+        "box": true,
+        "activeIsInput": true
+      },
+      "afterEscape": {
+        "box": 0
+      }
+    },
+    "screens_390": {
+      "error": "page.waitForSelector: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-testid=\"taskbar\"], [data-testid=\"workspace-sidebar\"], [data-testid=\"workspace-chat\"], [data-testid=\"shell-menu-action-home\"]') to be visible\u001b[22m\n\u001b[2m    62 × locator resolved to 3 elements. Proceeding with the first one: <ngx-decaf-button type=\"button\" role=\"button\" aria-label=\"Home\" _nghost-ng-c3269677930=\"\" data-testid=\"shell-menu-action-home\">…</ngx-decaf-button>\u001b[22m\n\n    at /home/demerson/.claude/jobs/8bd2da46/tmp/review-head-probe.cjs:500:14\n    at async step (/home/demerson/.claude/jobs/8bd2da46/tmp/review-head-probe.cjs:46:30)\n    at async /home/demerson/.claude/jobs/8bd2da46/tmp/review-head-probe.cjs:496:3"
+    }
+  },
+  "errors": [
+    "screens_390: TimeoutError: page.waitForSelector: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-testid=\"taskbar\"], [data-testid=\"workspace-sidebar\"], [data-testid=\"workspace-chat\"], [data-testid=\"shell-menu-action-home\"]') to be visible\u001b[22m\n\u001b[2m    62 × locator resolved to 3 elements. Proceeding with the first one: <ngx-decaf-button type=\"button\" role=\"button\" aria-label=\"Home\" _nghost-ng-c3269677930=\"\" data-testid=\"shell-menu-action-home\">…</ngx-decaf-button>\u001b[22m\n"
+  ],
+  "pageErrors": []
+}

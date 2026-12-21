@@ -152,3 +152,82 @@ No persisted shape changed. Runtime registry: `menuActions` returns `home` (orde
 - Not run per instructions: frontend Vitest runner, full unit suite, production/library/Storybook builds, `npm run lint` (missing `angular-eslint` at base, `BUG-20-12-2026-02`).
 
 STATUS: DONE
+
+## Review
+
+**Reviewer run:** 2026-12-21, head `046b873` on `task/genui-2f58d598`, base
+`c4b4485ad50aa9f806b1314264aa60db90fd0131`; whole diff reviewed (`git diff <base>..HEAD` plus
+uncommitted; parity noted) and the live scenario re-run on free ports 3583 (API) / 4211 (web) with
+isolated data `evidence/reviewer-data`; `.env.reviewer` removed, processes stopped by PID,
+`src/frontend/src/environments/environment.ts` restored. Evidence: `evidence/review-head-probe.json`,
+`evidence/review-head-home-{light,dark}.png`, `evidence/review-head-sidebar-{light,dark}.png`,
+`evidence/review-head-dropdown-{light,dark}.png`, `evidence/review-head-rail-{light,dark}.png`,
+`evidence/review-head-workspace-390-{light,dark}.png`, `evidence/review-head-dev-server.log`.
+
+**Checks re-run at head** (all 17 pass; every walk measured, saved in `review-head-probe.json`):
+
+| Check | Result at head |
+| --- | --- |
+| C1 | pass - `/home` dark: computed `background-color: oklch(0.9 0.002 250)` (`--dcf-harness-color-primary`), `color: oklch(0.21 0.002 250)` (`--dcf-harness-color-primary-contrast`), contrast 13.15:1 |
+| C2 | pass - `/home` light: `oklch(0.24 0 0)` / `oklch(0.97 0 0)`, contrast 15.08:1 |
+| C3 | pass - clicked `workspaces-list-start-workspace-b729139c-7db5-4f45-a8cd-415be73e56a6`; navigated to `/workspace/workspace-b729139c-7db5-4f45-a8cd-415be73e56a6` |
+| C4 | pass - rail centres `root-shell-menu-logo` 23.5, `shell-menu-action-home` 23.5, `root-shell-menu-pin` 23.5 (0 px diff) |
+| C5 | pass - logo bottom 32 -> Home top 36 (gap 4 px); Home bottom 72 -> pin top 76 (gap 4 px) |
+| C6 | pass - pin in rail expands; `sessions-list` and `workspace-sidebar` rendered |
+| C7 | pass - 4 inline actions in order `home`, `search`, `refresh`, `new-session`; overflow count 0; pin follows |
+| C8 | pass - aria-label/tooltip order: Home, Search sessions, Refresh sessions, New session (host `role="button"` + aria-label set by the tooltip directive; same keys on the buttons); orders 0-3 |
+| C9 | pass - `sessions-list-workspace-trigger` present (folder icon, title, chevron); `sessions-list-search`, `sessions-list-refresh`, `sessions-list-new` absent; selector 195 px on a 211 px header |
+| C10 | pass - command exited 0 |
+| C11 | pass - `ui-decaf` scrollWidth 133 = clientWidth 133, trigger/title `title="ui-decaf"`; 60-char name scrollWidth 480 > clientWidth 133, `text-overflow: ellipsis`, trigger/inner button/span `title` hold all 60 chars |
+| C12 | pass - wrapper 195, trigger 195, inner button 195, `[role="menu"]` 195 px; `ui-decaf` option 49 = 49 in full; 60-char option 420 > 169 truncated with path `title` |
+| C13 | pass - Search opens `sessions-list-search-box`, activeElement is the inner INPUT; typed `abc`; second click removes box/input; reopen value `""` and focused |
+| C14 | pass - `aria-busy` false -> true -> false; `GET /workspaces` and `GET /sessions` 200 |
+| C15 | pass - active workspace `workspace-b729139c-7db5-4f45-a8cd-415be73e56a6`; injected `crypto.randomUUID` probe id `11111111-2222-4333-8444-555555555555`; topbar "Untitled session", composer rendered |
+| C16 | pass - rail actions only `shell-menu-action-home`; workspace sidebar/sessions list absent; on `/home` no `root-shell-menu-header`, 0 workspace actions, 0 overflow, route menu renders Home link `/home` |
+| C17 | pass - `root-shell-menu-logo` host and inner `<img>` both 24 x 24 px |
+
+**Gates at head:** `npx tsc -p tsconfig.json --noEmit` -> `TypeScript: No errors found`;
+frontend typecheck (TS6059-filtered) -> `EXIT:0`; scoped eslint -> `ESLint: No issues found`;
+keyboard walk on `/workspace/<id>`: Tab order Home, Search sessions, Refresh sessions, New session,
+pin, workspace selector, each with a solid 2 px focus outline; Enter on Search opens and focuses
+`sessions-list-search-input`, Escape closes. No console/page errors during the run.
+
+**Regression test:** `not needed` confirmed (frontend Vitest runner red at base as recorded in
+REPORT; per task instructions `npm run test:frontend` was not run; no run disproved the reason).
+
+**Code review:** `code-reviewer` scripts: pr_analyzer complexity 6 (Complex), 0 risks; quality
+checker on changed frontend dirs; combined score 95/100, verdict APPROVE, 0 critical/high issues.
+Manual review: no refusing findings. Sensitive-data scan of the diff clean (no credentials, tokens,
+keys, connection strings, PII; `workdocs/ai/project/secret-allowlist.md` does not exist). No
+`dsw-`, `styles:`, `style=`, `any`, `console.*`, hex/rgb added in `src/`. Commit subjects all
+`DECAF-895 ...`, no AI attribution, no screenshot/log/analysis files committed; reference
+application name/path absent (redacted placeholders only).
+
+**Notes (non-refusing):**
+
+- `workspace-sidebar-host` registers new-session with `harness.workspace.sidebar.newSession`
+  ("New session" / "Nova sessão") instead of the parameterized
+  `harness.sessionsList.actions.newSession.aria` ("New session in {name}") named in AC 16's
+  parenthetical; `IMenuAction.labelKey` carries no interpolation, the chosen key is translated in
+  both catalogues and matches C8's expected label. Sound technical drift; the implementer's flagged
+  decision is accepted as a note for the owner.
+- App has no `/workspaces` route; C1-C3 walk on `/home` as documented in REPORT Deviations.
+- `headerActions=false` gates the scoped header actions; the all-workspaces group action row is
+  independent. Only the scoped workspace sidebar passes `false`, so no user-facing gap.
+- The library `DcfTooltipDirective` sets host `role="button"` and `aria-label` to the translated
+  text; it renders a visible `.dcf-tooltip` bubble only when the text exceeds 30 characters, so
+  these four short labels carry the accessible label/tooltip text with no visible bubble
+  (pre-existing library behavior, already used by Home at base).
+- Measured C11 long-name scrollWidth 480 (walked 496) and C12 `ui-decaf` option 49/49 (walked
+  50/50) differ only by font-metric rounding; predicates (ellipsis + full `title`, full name when
+  it fits) hold.
+- S2 rail alignment passed unchanged at base and head; no rail geometry code changed.
+
+**Documentation:** READMEs (`harness-workspace-sessions-list`, `harness-workspaces-list`,
+`shell-menu-actions`, new `workspace-sidebar-host`), `DESIGN.md`, `PARITY.md` and the touched
+JSDoc describe the new API/behaviour/theme (`headerActions`, moved actions, inline limit 4,
+button override tokens, 24 px logo, rail alignment). No `DOC FIXED` entries.
+
+**Tokens:** reviewer: not available.
+
+VERDICT: APPROVED
