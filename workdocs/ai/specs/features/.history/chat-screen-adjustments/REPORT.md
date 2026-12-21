@@ -219,3 +219,19 @@ VERDICT: CHANGES REQUESTED
 - Updated `src/ui/harness/workspaces/harness-workspace-chat/README.md` for the durable-frame sink and identity-based turn attachment.
 
 FIX1: DONE
+
+## Fix round 1 review
+
+Re-review of the incremental diff `c6e874d..HEAD` (commit `08d33b5`), focused on F1 and F2. Read the new `workspace-turn-state.ts` helpers, the `sessionTranscript` user-id change, the `WorkspaceService.recordLiveFrame`/`loadTranscript` merge and the two new guarding tests. Gates at the new head: server `npx tsc -p tsconfig.json --noEmit` exit 0; frontend typecheck gate exit 0; scoped eslint gate -> `ESLint: No issues found` (the touched workspace files are lint-clean; the new test file has one pre-existing `@typescript-eslint/no-unused-vars` for `prompts` at `tests/unit/core/agent/turn-activity.test.ts:23` that predates this round and is outside the lint gate); Run unit line -> `Test Suites: 8 passed, 8 total`, `Tests: 59 passed, 59 total`, including the two new guarding tests. Commit convention `DECAF-895 ...` and no screenshots/data committed; only evidence untracked.
+
+Live verification at the new head: booted the worktree (API 3591, web 4211) on isolated data with the real `custom` provider model `pdm`, workspace `harness`, and `seed-one` seeded with one user/assistant pair without `turn/start`; processes stopped by PID, temp env and `src/frontend/node_modules` symlink removed, `environment.ts` restored. Evidence: untracked `evidence/review-fix1-measurements.json`.
+
+- **F1 - fixed.** Sent the grepping prompt on `seed-one`: live panel after `Completed in 3s` shows 11 injected rows in order (`runtime-context x6, AGENTS.md, runtime-context x2, time-context, latest-reminder`). Reloaded the same URL: identical `Completed in 3s` and the same 11 rows, including `latest-reminder`. Live and reopened panels now match (the durable `session/event` frames are folded and deduplicated by `seq`; non-durable agent frames are ignored).
+- **F2 - fixed.** Live transcript order after the grepping turn: seeded user -> seeded assistant (no telemetry between them) -> grep user -> telemetry -> grep reply. Reopened order: seeded user `one-u1` -> seeded assistant -> grep user `user-...` -> telemetry -> grep reply. A second real turn (`Reply with exactly: delta echo foxtrot. Use no tools.`) rendered its `Completed in 1s` telemetry between the delta user message and the delta reply; the seeded pair stayed timer-free and the rail showed 3 marks. `sessionTranscript` preserves durable user payload ids for `inputId` matching, with content/timestamp fallback for live client ids; ordinal mapping is gone.
+- No other defect found in the incremental diff; README updated for the durable-frame sink and identity-based turn attachment.
+
+DOC FIXED: none.
+
+Tokens: reviewer - not available.
+
+VERDICT1: APPROVED

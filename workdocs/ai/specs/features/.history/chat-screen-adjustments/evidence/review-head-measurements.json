@@ -1,0 +1,63 @@
+{
+  "head": "c6e874d",
+  "base": "567d4abe0359f13a9ebe1445a0f2d563633e67dd",
+  "gates": {
+    "serverTypecheck": "exit 0 (No errors found)",
+    "frontendTypecheck": "exit 0 (0 non-TS6059 errors)",
+    "scopedEslint": "exit 0 (No issues found)",
+    "navigationEslint": "exit 0 (No issues found)",
+    "sharedUiEslint": "3 pre-existing @angular-eslint/no-output-native errors in chat-attachment-input/chat-telemetry/chat-tool; no new errors",
+    "unit": "Test Suites: 8 passed, 8 total; Tests: 57 passed, 57 total",
+    "loneCommands": { "C25": "exit 0", "C30": "exit 0", "C36": "exit 0", "C37": "exit 0", "C38": "unrun (REF_TERMS unset)", "C39": "exit 0" }
+  },
+  "liveScenario": {
+    "server": "API 3590, web 4211, isolated PERSISTENCE__ROOT and HARNESS__HOME under job tmp, real custom provider model pdm",
+    "workspaces": {
+      "harness": "task/genui-2f58d598",
+      "tmp-repo": "spec/harness-ui-tokens-and-elements",
+      "tmp-nogit": null
+    },
+    "branchEndpoint": {
+      "harness": "200 {\"branch\":\"task/genui-2f58d598\"}",
+      "tmp-repo": "200 {\"branch\":\"spec/harness-ui-tokens-and-elements\"}",
+      "tmp-nogit": "200 {\"branch\":null}",
+      "unknown": "404"
+    },
+    "layout": {
+      "1300x920": { "rootBottom": 920, "mainBottom": 920, "transcript": "2322/683 overflow-y auto", "innerScroll": "873/873 overflow hidden", "mainScroll": "873/873", "onlyScroller": "transcript", "composer": "top 742 bottom 920 invariant on scroll 0/max", "doc": "1300x1300, 920/920" },
+      "390x844": { "rootBottom": 844, "mainBottom": 844, "transcript": "3533/463", "innerScroll": "733/733", "composer": "top 634 bottom 844 visible", "doc": "scrollWidth 390 <= innerWidth 390, scrollHeight 844 == clientHeight 844", "navDisplay": "none" },
+      "empty": { "greeting": "What do you want to work on?", "rootBottom": 920, "mainBottom": 920, "composerBottom": 920, "innerScroll": "887/887" }
+    },
+    "attach": { "icon": "ngx-decaf-chat-icon name=plus, svg use assets/icons-sprites.svg#tabler-plus, 14x14", "maskCount": 0, "aria": "Attach a file", "title": "Attach a file", "rect": "28x28", "fileStaged": "note.txt" },
+    "footer": { "order": "folder harness + laptop Local + git-branch task/genui-2f58d598", "fontSize": "13px", "icons": "14x14 tabler-folder/tabler-device-laptop/tabler-git-branch", "iconLabelGap": 8, "itemGap": 20, "height": 24, "marginTop": 12, "longBranch": "spec/harness-ui...and-elements nowrap title/aria full scrollWidth 203 == clientWidth 203", "nonGit": "tmp-nogit header folder+Local only, no alert/toast, console errors 0", "workspaceSwitch": "tmp-nogit -> harness updates; session switch seed-long -> seed-cancel keeps footer" },
+    "turn": {
+      "timer": "header 36 (28 button + 8 padding-bottom), label 14px muted oklch(0.72 0.002 250) -> hover oklch(0.97 0.002 250), transition 0.1s, divider 768x1",
+      "live": "Working for 1s -> Working for 2s -> Working for 3s -> Completed in 3s; live region sequence [Working, Completed]",
+      "seeded": { "seed-cancel": "Stopped", "seed-failed": "Failed / The turn failed / Provider unavailable / Retry", "seed-failed-nomsg": "Failed / The turn ended without a result. / Retry", "seed-old": "Completed in 5s, 1 System prompt row and body exact", "seed-replaced": "Failed (unknown error) then Completed in 5s" },
+      "realTurn": { "livePanelRows": 10, "livePanelRowLabels": ["runtime-context x6", "AGENTS.md", "runtime-context x2", "time-context"], "reopenedLabel": "Completed in 3s", "reopenedPanelRows": 11, "reopenedExtraRow": "latest-reminder", "agentsBody": "header AGENTS.md · loaded; pre starts Instructions from AGENTS.md / # AGENTS.md — `@decaf-ts/harness`; font monospace; max-height 141px; overflow-y auto; tabindex 0", "toolGroup": "Ran 2 tool calls -> Searched WorkspaceRegistry + skill genui; grep expansion arguments {\"pattern\":\"WorkspaceRegistry\",\"path\":\"src/core/workspace\"} result Found 38 matches", "order": "telemetry panel above tool group above reply markdown" },
+      "keyboardReducedMotion": "trigger/row/pre focus outline rgb(51,138,211) solid 2px; Enter true / Space false / Enter true; pre tabindex 0; reduced motion transition-duration 1e-05s, property none",
+      "contrast": { "light": "muted 6.3:1, foreground 17.93:1, pre 18.73:1", "dark": "muted 8.16:1, foreground 18.45:1, pre 14.6:1", "divider": "oklch(0 0 0 / 0.08) light, oklch(1 0 0 / 0.07) dark", "390px": "labels nowrap height 20; document scrollWidth 390 <= innerWidth 390" }
+    },
+    "navigation": {
+      "marks": "3 marks tops 63/73/83 (10 px pitch), button 20x10, line 20x2, inactive 12 px scale 0.6 muted, active 20 px foreground",
+      "hidden": "right panel open container 880 px -> display none; 390x844 -> none; seed-one 1 message -> 0 marks",
+      "preview": "300 wide left of rail, max-height 100, padding 10px 12px, radius 14, bg elevated; title 13px 500 nowrap ellipsis; preview 12px clamp 3 margin-top 4px height 48; empty reply only title; hides on leave/blur; focus shows",
+      "activation": "seed-long click mark 2 scrollTop 310 target top 0 active mark 2; manual 55% active mark 4 (index 3), bottom mark 6 (index 5), top mark 1 (index 0); hover/focus does not change active; Enter/Space scroll and set active",
+      "live": "marks 4 after new prompt; title set at t=279 ms while Working for 1s, preview populated when reply streams; Enter/Space focus outline 2px rgb(51,138,211); reduced motion transition none"
+    }
+  },
+  "refusingFindings": [
+    {
+      "id": "F1",
+      "check": "C22/C18",
+      "summary": "live turn panel omits durable-only injected context rows (latest-reminder, and the same channel gap applies to skills/catalog-update); reopened shows 11 rows vs live 10",
+      "proof": "seed-one real turn live panel group count 10 and labels runtime-context x6, AGENTS.md, runtime-context x2, time-context; after reload same turn panel 11 rows adding latest-reminder at end. Durable log has context/latest-reminder at seq 7. Root cause: HARNESS_AGENT_EVENT_CHANNELS (src/server/events/frames.ts:18-33) omits context/latest-reminder and skills/catalog-update, those events are only appended (src/core/context/latest-reminder.ts:451), and WorkspaceService.recordLiveFrame skips frame.kind === 'session' / channel 'session/event' (src/ui/harness/workspaces/workspace.service.ts:542-545)."
+    },
+    {
+      "id": "F2",
+      "check": "C14/C17 (placement A and old-log messages)",
+      "summary": "ordinal turn-to-user-message mapping shifts timers when a durable log has user/assistant messages without turn/start before live turns",
+      "proof": "seed-one with one seeded user/assistant pair (no turn/start) plus three real turns: DOM order shows telemetry 1 under the seeded old user message before the old assistant reply; telemetry 2 under grep prompt; telemetry 3 under delta prompt; final alpha prompt has no telemetry. Required: telemetry between the turn's user message and its assistant reply, and messages of a turn without turn/start render as today without a timer. Source: harness-workspace-chat.component.ts turnByMessage maps Nth user message to turns[ordinal]."
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+  "wide": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "doc": {
+      "sh": 900,
+      "ch": 900,
+      "scrollTop": 0,
+      "bodySh": 900,
+      "bodyCh": 900
+    },
+    "root": {
+      "x": 280,
+      "y": 77,
+      "w": 800,
+      "h": 766,
+      "top": 77,
+      "bottom": 843
+    },
+    "composer": {
+      "x": 280,
+      "y": 701,
+      "w": 800,
+      "h": 142,
+      "top": 701,
+      "bottom": 843
+    },
+    "transcript": {
+      "x": 280,
+      "y": 77,
+      "w": 800,
+      "h": 612,
+      "top": 77,
+      "bottom": 689
+    },
+    "transcriptData": {
+      "sh": 1821,
+      "ch": 612,
+      "top": 1209
+    },
+    "scrollables": [
+      {
+        "tag": "DIV",
+        "testid": null,
+        "slot": "transcript",
+        "sh": 1821,
+        "ch": 612,
+        "top": 1209,
+        "overflowY": "auto"
+      }
+    ],
+    "composerBottomVsViewport": 57,
+    "rootBottomVsViewport": 57,
+    "shellMain": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0,
+      "top": 0,
+      "bottom": 0
+    },
+    "shellGrid": {
+      "x": 240,
+      "y": 0,
+      "w": 1200,
+      "h": 900,
+      "top": 0,
+      "bottom": 900
+    }
+  },
+  "scrollInfo": {
+    "afterScroll": {
+      "top": 1209,
+      "max": 1209,
+      "docTop": 0,
+      "composerTop": 701
+    },
+    "forced": {
+      "docTop": 0,
+      "max": 0
+    }
+  },
+  "narrow": {
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "doc": {
+      "sh": 844,
+      "ch": 844,
+      "scrollTop": 0,
+      "bodySh": 844,
+      "bodyCh": 844
+    },
+    "root": {
+      "x": 15,
+      "y": 141,
+      "w": 360,
+      "h": 646,
+      "top": 141,
+      "bottom": 787
+    },
+    "composer": {
+      "x": 15,
+      "y": 613,
+      "w": 360,
+      "h": 174,
+      "top": 613,
+      "bottom": 787
+    },
+    "transcript": {
+      "x": 15,
+      "y": 141,
+      "w": 360,
+      "h": 412,
+      "top": 141,
+      "bottom": 553
+    },
+    "transcriptData": {
+      "sh": 1996,
+      "ch": 412,
+      "top": 1384
+    },
+    "scrollables": [
+      {
+        "tag": "DIV",
+        "testid": null,
+        "slot": "transcript",
+        "sh": 1996,
+        "ch": 412,
+        "top": 1384,
+        "overflowY": "auto"
+      }
+    ],
+    "composerBottomVsViewport": 57,
+    "rootBottomVsViewport": 57,
+    "shellMain": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0,
+      "top": 0,
+      "bottom": 0
+    },
+    "shellGrid": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "top": 0,
+      "bottom": 844
+    }
+  },
+  "textInfo": {
+    "len": 917,
+    "hasTimer": false,
+    "hasInjected": false,
+    "hasNav": false,
+    "turns": 0,
+    "toolRows": 1,
+    "messages": 5
+  }
+}

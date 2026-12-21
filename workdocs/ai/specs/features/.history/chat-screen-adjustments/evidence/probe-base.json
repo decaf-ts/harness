@@ -1,0 +1,82 @@
+{
+  "info": {
+    "url": "http://127.0.0.1:4211/workspace/workspace-4ff10a62-5083-42fd-b844-28ab05d4cd36",
+    "title": "Workspace",
+    "darkClass": true,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "docScroll": {
+      "sh": 900,
+      "ch": 900,
+      "scrollTop": 0
+    },
+    "bodyScroll": {
+      "sh": 900,
+      "ch": 900
+    },
+    "root": {
+      "x": 280,
+      "y": 63,
+      "w": 800,
+      "h": 766,
+      "top": 63,
+      "bottom": 829
+    },
+    "composer": {
+      "x": 280,
+      "y": 687,
+      "w": 800,
+      "h": 142,
+      "top": 687,
+      "bottom": 829
+    },
+    "conv": {
+      "x": 280,
+      "y": 63,
+      "w": 800,
+      "h": 612,
+      "top": 63,
+      "bottom": 675
+    },
+    "transcript": {
+      "x": 280,
+      "y": 63,
+      "w": 800,
+      "h": 612,
+      "top": 63,
+      "bottom": 675
+    },
+    "rootScroll": {
+      "sh": 766,
+      "ch": 766,
+      "overflowY": "hidden"
+    },
+    "attach": {
+      "html": "<ngx-decaf-button _ngcontent-ng-c1122212871=\"\" type=\"button\" data-action=\"attach\" _nghost-ng-c3269677930=\"\" title=\"Attach a file\"><div _ngcontent-ng-c3269677930=\"\"><!--container--><!--container--><button _ngcontent-ng-c3269677930=\"\" class=\"bg-transparent disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-color-brand-logo)]/20 forced-colors:forced-color-adjust-auto hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] inline-flex items-center justify-center outline-hid",
+      "glyphMask": "url(\"http://127.0.0.1:4211/assets/harness/icons/plus.svg\")",
+      "glyphClass": "[mask-image:url(/assets/harness/icons/plus.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain] bg-current inline-block size-3.5",
+      "hasChatIcon": false
+    },
+    "scrollers": [],
+    "composerChildren": [
+      "NGX-DECAF-CHAT-COMPOSER.dcf-palette-dark"
+    ],
+    "afterComposerSiblings": [
+      "NGX-DECAF-CHAT-CONVERSATION  dcf-palette-dark",
+      "DIV workspace-composer flex flex-col gap-2 items-center pb-1 pt-2 px-4 shrink-0 w-f"
+    ],
+    "hasNavigation": true,
+    "hasTurnTimer": false,
+    "i18nTitle": "",
+    "chatText": "What do you want to work on?\nMessage\nAttach\nAttach a file\ndeepseek-flash\nAccept edits\nEnter to send, Shift+Enter for a new line\nSend"
+  },
+  "logs": [
+    "debug: [vite] connecting...",
+    "debug: [vite] connected.",
+    "log: decaf's angular rendering engine loaded",
+    "log: Angular is running in development mode.",
+    "warning: WARN [2026-12-21T04:57:39.986Z] Decaf Harness dcf-angular.getModelAndRepository - [InternalError][500] No Adapter registered under ram."
+  ]
+}

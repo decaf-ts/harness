@@ -1,0 +1,79 @@
+{
+  "urlAfterNew": "http://127.0.0.1:4211/workspace/workspace-4ff10a62-5083-42fd-b844-28ab05d4cd36",
+  "result": {
+    "url": "http://127.0.0.1:4211/workspace/workspace-4ff10a62-5083-42fd-b844-28ab05d4cd36",
+    "darkClass": true,
+    "docScroll": {
+      "sh": 900,
+      "ch": 900,
+      "scrollTop": 0,
+      "overflow": "visible"
+    },
+    "root": {
+      "x": 280,
+      "y": 77,
+      "w": 800,
+      "h": 766,
+      "bottom": 843
+    },
+    "composer": {
+      "x": 280,
+      "y": 696,
+      "w": 800,
+      "h": 147,
+      "bottom": 843
+    },
+    "transcript": {
+      "x": 280,
+      "y": 77,
+      "w": 800,
+      "h": 607,
+      "bottom": 684
+    },
+    "transcriptScroll": {
+      "sh": 607,
+      "ch": 607,
+      "top": 0,
+      "overflowY": "auto"
+    },
+    "docScrollers": [],
+    "textTail": "Use the grep tool once to search for the string 'WorkspaceRegistry' under src/core/workspace, then reply with a single short sentence saying what you found. Do not edit any files.\n\n01:58\nSearched\nWorkspaceRegistry\n\nFound 38 matches across 6 files: WorkspaceRegistry class at src/core/workspace/WorkspaceRegistry.ts:221, plus its models, config types, and references in WorkspaceDirectoryPicker.ts, WorkspaceFiles.ts, errors.ts, and index.ts.\n\n01:58\nMessage\nAttach\nAttach a file\ndeepseek-flash\nAccept edits\nEnter to send, Shift+Enter for a new line\nSend",
+    "hasCompletedTimer": false,
+    "hasInjectedContext": false,
+    "hasToolGroup": false,
+    "hasToolRow": true,
+    "hasNavRail": false,
+    "turnElements": [
+      "transcript",
+      "content",
+      "text",
+      "message-actions",
+      "root",
+      "trigger",
+      "icon",
+      "label",
+      "target",
+      "paragraph",
+      "provider-mark"
+    ]
+  },
+  "logs": [
+    "debug: [vite] connecting...",
+    "debug: [vite] connected.",
+    "log: decaf's angular rendering engine loaded",
+    "log: Angular is running in development mode.",
+    "warning: WARN [2026-12-21T04:57:59.423Z] Decaf Harness dcf-angular.getModelAndRepository - [InternalError][500] No Adapter registered under ram.",
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "error: ERROR [2026-12-21T04:58:01.399Z] Decaf Harness HarnessApiClient - Harness REST GET /sessions/db497581-d4b7-4397-aa39-0cc18a6552f5 failed | Harness REST GET /sessions/db497581-d4b7-4397-aa39-0cc18a6552f5 failed - Stack trace:\nError: [object Object]\n at asError (http://127.0.0.1:4211/chunk-CG246NYE.js:18:43)\n at HarnessApiClient.<anonymous> (http://127.0.0.1:4211/chunk-CG246NYE.js:1032:67)\n at Generator.throw (<anonymous>)\n at rejected (http://127.0.0.1:4211/chunk-JDHY2THU.js:62:29)\n at _ZoneDelegate.invoke (http://127.0.0.1:4211/polyfills.js:332:158)\n at Object.onInvoke (http://127.0.0.1:4211/@fs/home/demerson/development/pdm/harness/.claude/worktrees/genui/src/frontend/.angular/cache/21.2.33/harness-client/vite/deps/chunk-S5WB2X5T.js?v=883455fe:3131:25)\n at _ZoneDelegate.invoke (http://127.0.0.1:4211/polyfills.js:332:46)\n at ZoneImpl.run (http://127.0.0.1:4211/polyfills.js:101:35)\n at http://127.0.0.1:4211/polyfills.js:2014:30\n at _ZoneDelegate.invokeTask (http://127.0.0.1:4211/polyfills.js:358:171)"
+  ],
+  "reqs": [
+    "200 GET /sessions",
+    "200 GET /sessions",
+    "404 GET /sessions/db497581-d4b7-4397-aa39-0cc18a6552f5",
+    "201 POST /sessions",
+    "200 GET /events/stream?sessionId=db497581-d4b7-4397-aa39-0cc18a6552f5",
+    "201 POST /sessions/db497581-d4b7-4397-aa39-0cc18a6552f5/messages",
+    "200 GET /sessions",
+    "200 GET /sessions/db497581-d4b7-4397-aa39-0cc18a6552f5/events"
+  ]
+}
