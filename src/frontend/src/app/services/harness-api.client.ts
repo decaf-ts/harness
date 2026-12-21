@@ -1142,6 +1142,35 @@ export class HarnessApiClient {
   }
 
   /**
+   * Ask the server to cancel the session's currently running turn.
+   * @summary Calls `POST /sessions/:id/turns/current/cancel` with an optional
+   * `{ reason }` body and normalizes the response to `{ sessionId, cancelled }`.
+   * The endpoint returns `cancelled: false` for an idle session and `404` for an
+   * unknown session.
+   * @param {string} sessionId - the session whose running turn to cancel.
+   * @param {string} [reason] - optional abort reason forwarded to the server.
+   * @return {Promise<{ sessionId: string; cancelled: boolean }>} the normalized cancel result.
+   * @method
+   */
+  async cancelTurn(
+    sessionId: string,
+    reason?: string,
+  ): Promise<{ sessionId: string; cancelled: boolean }> {
+    const raw = await this.request<Record<string, unknown>>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/turns/current/cancel`,
+      { ...(reason ? { reason } : {}) },
+    );
+    return {
+      sessionId:
+        typeof raw?.["sessionId"] === "string" && raw["sessionId"].length > 0
+          ? raw["sessionId"]
+          : sessionId,
+      cancelled: raw?.["cancelled"] === true,
+    };
+  }
+
+  /**
    * Rewind a session before one of its sent messages (P1-2).
    * @summary Calls the rewind plugin's `POST /sessions/:id/rewind` contract. It
    * forks the source at the completed turn boundary before the retracted

@@ -431,6 +431,7 @@ export class ToolRegistry extends Service {
           sessionId,
           batch[index],
           limits.timeoutMs,
+          limits.signal,
           ...args
         );
       }
@@ -446,6 +447,7 @@ export class ToolRegistry extends Service {
     sessionId: string,
     call: ToolCall,
     timeoutMs: number | undefined,
+    batchSignal: AbortSignal | undefined,
     ...args: MaybeContextualArg<any>[]
   ): Promise<ToolResult> {
     const started = Date.now();
@@ -458,7 +460,13 @@ export class ToolRegistry extends Service {
         parameters: {},
       };
 
-    if (!tool) {
+    if (batchSignal?.aborted) {
+      result = this.errorResult(
+        call,
+        new HarnessError("Tool call cancelled", "ToolCancelledError", 499),
+        started
+      );
+    } else if (!tool) {
       result = this.errorResult(
         call,
         new HarnessError(
@@ -485,6 +493,7 @@ export class ToolRegistry extends Service {
                 sessionId,
                 timeoutMs,
                 pre?.deadline,
+                batchSignal,
                 ...args
               );
       } catch (error: unknown) {
@@ -513,13 +522,16 @@ export class ToolRegistry extends Service {
     sessionId: string,
     timeoutMs: number | undefined,
     deadline: ToolDeadline | undefined,
+    batchSignal: AbortSignal | undefined,
     ...args: MaybeContextualArg<any>[]
   ): Promise<ToolResult> {
     const started = Date.now();
     const controller = new AbortController();
-    const signal = deadline
-      ? AbortSignal.any([controller.signal, deadline.signal])
-      : controller.signal;
+    const sources = [controller.signal, deadline?.signal, batchSignal].filter(
+      (entry, index, all): entry is AbortSignal =>
+        Boolean(entry) && all.indexOf(entry) === index
+    );
+    const signal = sources.length === 1 ? sources[0] : AbortSignal.any(sources);
     const workspaceRoot = await this.sessionWorkspaceRoot(sessionId, ...args);
     const context = {
       sessionId,

@@ -799,7 +799,10 @@ export class AgentLoopService extends Service {
             ...(await this.tools.execute(
               sessionId,
               batch,
-              options.toolLimits ?? {},
+              {
+                ...(options.toolLimits ?? {}),
+                ...(options.signal ? { signal: options.signal } : {}),
+              },
               ...args
             ))
           );

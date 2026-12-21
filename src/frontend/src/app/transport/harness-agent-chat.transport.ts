@@ -14,6 +14,7 @@ import { HarnessApiClient } from "../services/harness-api.client";
 import { HarnessTurnFolder } from "./harness-event-mapping";
 
 interface ActiveHarnessRun {
+  sessionId: string;
   controller: AbortController;
   handlers: AgentChatTransportHandlers;
   folder: HarnessTurnFolder;
@@ -25,9 +26,10 @@ interface ActiveHarnessRun {
  *
  * `send` starts the session SSE stream, enqueues the user message over REST,
  * and maps harness frames to the run-envelope vocabulary the agent chat folds.
- * `replay` reads the durable session log and re-streams it. `cancel` aborts the
- * live stream and settles the roundtrip locally, because harness turns are
- * server-serialized and have no out-of-band cancel endpoint yet.
+ * `replay` reads the durable session log and re-streams it. `cancel` posts the
+ * server turn-cancel route before aborting the live stream and settling the
+ * roundtrip locally; a failed server call is logged and the local terminal
+ * still settles.
  */
 @Injectable({ providedIn: "root" })
 export class HarnessAgentChatTransport implements AgentChatTransport {
@@ -47,6 +49,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     const runId = `harness:${sessionId}:${Date.now()}:${++this.sequence}`;
     const folder = new HarnessTurnFolder(runId);
     const active: ActiveHarnessRun = {
+      sessionId,
       controller: new AbortController(),
       handlers,
       folder,
@@ -115,11 +118,27 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     if (terminal) handlers.onTerminal(terminal);
   }
 
-  /** Cancel a live harness run. */
+  /**
+   * Cancel a live harness run.
+   * @summary Posts the server turn-cancel route for the active session before
+   * aborting the SSE controller and settling the local `workflow.cancelled`
+   * terminal. A rejected server call is logged as a warning and the local run
+   * still stops.
+   * @param {string} runId - the live run identifier.
+   * @return {Promise<void>} resolves once the local terminal has been settled.
+   */
   async cancel(runId: string): Promise<void> {
     const active = this.runs.get(runId);
     if (!active || active.terminal) return;
     this.log.info(`Cancelling harness run "${runId}"`);
+    try {
+      await this.api.cancelTurn(active.sessionId);
+    } catch (error) {
+      this.log.warn(
+        `Failed to cancel session "${active.sessionId}" on the server`,
+        error,
+      );
+    }
     active.controller.abort();
     const envelope = active.folder.cancelEnvelope();
     this.consume(active, { envelopes: [envelope], terminal: envelope });

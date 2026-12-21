@@ -94,13 +94,17 @@ export interface ToolOutput {
  * @summary `maxConcurrent` caps how many calls of one batch run at once and is
  * clamped to at least 1 and at most the batch length. `timeoutMs` is the
  * per-call timeout in milliseconds; zero, negative, or omitted values disable
- * the timeout.
+ * the timeout. `signal` is the turn/batch cancellation signal: calls that have
+ * not started once it aborts return a cancelled failed result without invoking
+ * the tool body, and in-flight tools see it through
+ * {@link ToolExecutionContext.signal}.
  * @interface ConcurrencyLimits
  * @category Tools
  */
 export interface ConcurrencyLimits {
   maxConcurrent?: number;
   timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 /**
@@ -108,7 +112,8 @@ export interface ConcurrencyLimits {
  * @summary `workspaceRoot` is the configured containment root, while
  * `workingDirectory` is the per-session directory the registry derives under
  * `<workspaceRoot>/.harness/sessions/<sessionId>`. `signal` is aborted when the
- * per-call timeout fires, so long-running tools should observe it.
+ * per-call timeout fires or when the turn/batch cancellation signal fires, so
+ * long-running tools should observe it.
  * @interface ToolExecutionContext
  * @category Tools
  */

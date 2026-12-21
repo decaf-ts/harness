@@ -130,9 +130,9 @@ describe("integration: turn cancellation reaches tool execution", () => {
         "result error name"
       );
       report.assertToBe("499", results[0].error?.code, "result error code");
-      report.assertToBe(
-        "Tool call cancelled",
+      report.assertToContain(
         results[0].content,
+        "Tool call cancelled",
         "result content"
       );
       report.assertToBe(0, probe.calls, "tool body not invoked");

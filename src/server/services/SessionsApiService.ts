@@ -96,6 +96,20 @@ export interface EnqueuedMessage {
 }
 
 /**
+ * @description Result of a request to cancel the session's running turn
+ * @summary `cancelled` is `true` when at least one running turn controller was
+ * aborted by the call and `false` for an idle session.
+ * @interface CancelTurnResult
+ * @category Server
+ */
+export interface CancelTurnResult {
+  /** Session addressed by the cancel request. */
+  sessionId: string;
+  /** Whether a running turn was aborted. */
+  cancelled: boolean;
+}
+
+/**
  * @description Server-side session facade
  * @summary Controllers never touch the log or the agent loop directly; this
  * service owns session creation, reads, event history, and message
@@ -604,6 +618,47 @@ export class SessionsApiService extends Service {
     });
     log.info(`Enqueued user message for session "${sessionId}"`);
     return { sessionId, accepted: true, queuedAt: Date.now() };
+  }
+
+  /**
+   * @description Cancel the session's currently running turn
+   * @summary Validates that the session exists, normalizes the abort reason,
+   * and aborts every running turn controller registered for the session. The
+   * agent loop owns the durable `step/end` and `turn/end` events that follow
+   * the abort, so this method never appends them and never awaits turn
+   * settlement. Already-queued turns are not cleared.
+   * @param {string} sessionId - the session whose running turn to cancel.
+   * @param {string} [reason] - optional abort reason; blank values fall back to
+   * `"cancelled by client"`.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<CancelTurnResult>} the session id and whether a running
+   * turn was aborted.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @method
+   * @memberOf SessionsApiService
+   */
+  async cancelTurn(
+    sessionId: string,
+    reason?: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<CancelTurnResult> {
+    const { log } = (await this.logCtx(args, "cancelTurn", true)).for(
+      this.cancelTurn
+    );
+    const normalizedReason =
+      typeof reason === "string" && reason.trim().length > 0
+        ? reason.trim()
+        : "cancelled by client";
+    await this.sessions.getSession(sessionId, ...args);
+    const aborted = this.sessions.cancelRunningTurns(
+      sessionId,
+      normalizedReason
+    );
+    log.info(`Cancel requested for session "${sessionId}"`, {
+      cancelled: aborted > 0,
+      reason: normalizedReason,
+    });
+    return { sessionId, cancelled: aborted > 0 };
   }
 
   /**

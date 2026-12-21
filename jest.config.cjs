@@ -9,6 +9,12 @@ const config = {
     // The frontend compiles, and its specs run, against the package subpath;
     // no self-link exists in node_modules, so resolve it to the source tree.
     "^@decaf-ts/harness/shared$": "<rootDir>/src/shared/index.ts",
+    // Frontend `@harness/*` aliases mirroring `src/frontend/tsconfig.json`.
+    "^@harness/ui$": "<rootDir>/src/ui/harness/public-api.ts",
+    "^@harness/files$": "<rootDir>/src/ui/files/public-api.ts",
+    "^@harness/slots$": "<rootDir>/src/ui/slots/public-api.ts",
+    "^@harness/gen-ui$": "<rootDir>/src/ui/gen-ui/public-api.ts",
+    "^@harness/agent$": "<rootDir>/src/ui/agent/public-api.ts",
     // Linked-workspace guard: `node_modules/@decaf-ts/for-nest/lib` is a
     // symlink into the sibling repo, so under default resolution it picks up
     // that repo's own nested `@nestjs/*` (12.4.2) while the harness uses

@@ -24,6 +24,7 @@ import {
 import { RemoteMethodGuard } from "../auth/remote-method.guard";
 import {
   SessionsApiService,
+  type CancelTurnResult,
   type CreateSessionBody,
   type EnqueuedMessage,
   type SessionContextView,
@@ -289,5 +290,25 @@ export class SessionsController {
       { content, attachments: body?.attachments },
       this.context
     );
+  }
+
+  /**
+   * @description Cancel the currently running turn of a session
+   * @summary Aborts the running turn's controller; the agent loop records the
+   * cancelled `step/end` and `turn/end`. Returns `cancelled: false` when the
+   * session is idle and `404` when the session does not exist.
+   * @param {string} id - the session id.
+   * @param {Object} body - optional `{ reason?: string }`.
+   * @return {Promise<CancelTurnResult>} the session id and whether a turn was aborted.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Post(":id/turns/current/cancel")
+  cancelTurn(
+    @Param("id") id: string,
+    @Body() body: { reason?: string } = {}
+  ): Promise<CancelTurnResult> {
+    return this.sessions.cancelTurn(id, body?.reason, this.context);
   }
 }
