@@ -376,3 +376,24 @@ Tests       6 passed (6)
 - Angular unit-test build needed the plugin UI TS path in `tsconfig.spec.json` (otherwise Vite resolved raw TS without AOT template compilation); fixed (flagged above).
 - Tailwind only scans configured `@source` paths; plugin UI classes were not emitted until `tailwind.css` included `plugins/open-with/src/ui` (flagged above).
 - Live API on the pre-existing checkout port was left untouched; an isolated API/dev pair on separate ports was used for the scenario/screenshots and stopped by PID.
+
+## Fix round 1 (reviewer findings F1, F2)
+
+- F1 (Blocker): `OpenWithButtonComponent.errorReason` now reads the harness error envelope (`body.error`, stripping the `[Name][status] ` prefix, then `body.message` as fallback) instead of only `body.message`, so a 502 launch failure shows the server reason (`Failed to launch Acme Editor: spawn acme-editor ENOENT`) instead of `HTTP 502`. Same path fixes 400/502 reasons for undiscovered apps and invalid launch bodies.
+- F2 (Major): `src/frontend/src/app/plugins/open-with.registration.spec.ts` now mocks the real server error envelope `{ status, error, timestamp, path, method }` for the catalog, icon and launch error responses and asserts the reason substring `Failed to launch Acme Editor: spawn acme-editor ENOENT` in the `role="alert"` text.
+- Failing test first (verbatim):
+```
+× C21 a failed launch shows the app name and reason and a missing catalog hides the button
+→ expected 'Failed to launch Acme Editor: HTTP 502' to contain 'Failed to launch Acme Editor: spawn a…'
+Test Files 1 failed | 1 passed (2)
+Tests 1 failed | 5 passed (6)
+```
+- After fix (verbatim):
+```
+✓ C21 a failed launch shows the app name and reason and a missing catalog hides the button
+Test Files 2 passed (2)
+Tests 6 passed (6)
+```
+- Gates re-run after fix: Build exit 0 (8.7 s, 0 errors / 8 ignored-file warnings), Run unit 12 suites / 45 tests passed (3.3 s), Run integration 2 suites / 11 tests passed (6.9 s), Run fe 2 files / 6 tests passed (13.5 s).
+- Changed files in this round: `plugins/open-with/src/ui/open-with-button.component.ts`, `src/frontend/src/app/plugins/open-with.registration.spec.ts`, `workdocs/ai/specs/features/open-with-plugin/REPORT.md`.
+- Non-refusing reviewer notes acknowledged: test-fixture token is an in-process bearer fixture (not a credential); loopback `127.` looseness is pure-function input only (socket peer is kernel-normalized); macOS/Windows keyword classification is per plan assumptions; menu items are plain `role="menuitem"` buttons matching the approval-selector analog.

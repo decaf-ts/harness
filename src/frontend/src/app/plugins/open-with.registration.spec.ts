@@ -54,13 +54,19 @@ function installApi(options: ApiOptions = {}) {
       const status = options.appsStatus ?? 200;
       return status === 200
         ? fakeResponse({ apps: options.apps ?? APPS }, { status })
-        : fakeResponse({ message: 'missing' }, { status });
+        : fakeResponse(
+            { status, error: '[OpenWithNotFoundError][404] missing', timestamp: '2026-12-21T17:14:04.021Z', path: '/open-with/apps', method: 'GET' },
+            { status }
+          );
     }
     if (url.endsWith('/icon')) {
       const status = url.includes('broken-icon') ? 404 : 200;
       return status === 200
         ? fakeResponse(null, { contentType: 'image/png', bytes: new Uint8Array([1, 2, 3]) })
-        : fakeResponse({ message: 'no icon' }, { status });
+        : fakeResponse(
+            { status, error: '[OpenWithNotFoundError][404] no icon', timestamp: '2026-12-21T17:14:04.021Z', path: url, method: 'GET' },
+            { status }
+          );
     }
     if (url.endsWith('/open-with/launch')) {
       const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
@@ -69,7 +75,13 @@ function installApi(options: ApiOptions = {}) {
       return status === 201
         ? fakeResponse({ opened: true, appId: body['appId'], appName: 'x' }, { status: 201 })
         : fakeResponse(
-            { statusCode: status, message: options.launchMessage ?? 'Failed to launch Acme Editor: spawn acme-editor ENOENT' },
+            {
+              status,
+              error: options.launchMessage ?? '[OpenWithLaunchError][502] Failed to launch Acme Editor: spawn acme-editor ENOENT',
+              timestamp: '2026-12-21T17:14:04.021Z',
+              path: '/open-with/launch',
+              method: 'POST',
+            },
             { status }
           );
     }
@@ -267,7 +279,7 @@ describe('OpenWithButtonComponent split button', () => {
       const alert = el.querySelector('[role="alert"]');
       expect(alert).not.toBeNull();
       expect(alert?.textContent).toContain('Acme Editor');
-      expect(alert?.textContent).toContain('spawn acme-editor ENOENT');
+      expect(alert?.textContent).toContain('Failed to launch Acme Editor: spawn acme-editor ENOENT');
     });
 
     TestBed.resetTestingModule();

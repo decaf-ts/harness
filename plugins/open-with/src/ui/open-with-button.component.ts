@@ -283,9 +283,16 @@ export class OpenWithButtonComponent implements OnInit {
 
   private async errorReason(response: Response): Promise<string> {
     try {
-      const body = (await response.json()) as { message?: unknown } | null;
-      if (body && typeof body.message === "string" && body.message.trim()) {
-        return body.message.trim();
+      const body = (await response.json()) as {
+        error?: unknown;
+        message?: unknown;
+      } | null;
+      for (const candidate of [body?.error, body?.message]) {
+        if (typeof candidate !== "string") continue;
+        const reason = candidate
+          .trim()
+          .replace(/^\[[^\]]+\]\[\d+\]\s*/, "");
+        if (reason) return reason;
       }
     } catch {
       // Non-JSON error body; fall back to the status.
