@@ -1,0 +1,46 @@
+@if (items().length >= 2) {
+  <nav
+    [ngClass]="elementClass()"
+    data-testid="chat-navigation"
+    data-slot="nav"
+    [attr.aria-label]="'component.agent.chat_navigation.aria' | translate"
+  >
+    @for (item of items(); track item.id; let index = $index) {
+      <div
+        [class]="theme.markWrap"
+        data-slot="mark-wrap"
+        (mouseenter)="handleHover(item.id)"
+        (mouseleave)="handleLeave(item.id)"
+        (focusin)="handleFocus(item.id)"
+        (focusout)="handleBlur(item.id)"
+      >
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.markButton"
+          [ariaLabel]="'component.agent.chat_navigation.jump' | translate: { index: index + 1, title: item.title }"
+          [harnessInnerAria]="{ 'data-slot': 'mark', 'data-testid': 'chat-navigation-mark', 'aria-current': item.id === activeId() ? 'true' : null }"
+          (clickEvent)="handleSelect(item.id)"
+        >
+          <span
+            [ngClass]="[theme.markBase, item.id === activeId() ? theme.markActive : theme.markInactive]"
+            data-slot="mark-line"
+          ></span>
+        </ngx-decaf-button>
+        @if (previewVisible(item.id)) {
+          <div
+            role="tooltip"
+            [class]="theme.preview"
+            data-testid="chat-navigation-preview"
+            data-slot="preview"
+          >
+            <div [class]="theme.previewTitle" data-slot="preview-title">{{ item.title }}</div>
+            @if (item.preview) {
+              <p [class]="theme.previewText" data-slot="preview-text">{{ item.preview }}</p>
+            }
+          </div>
+        }
+      </div>
+    }
+  </nav>
+}

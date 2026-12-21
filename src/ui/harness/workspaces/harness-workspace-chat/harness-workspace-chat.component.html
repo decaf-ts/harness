@@ -43,7 +43,7 @@
             </ngx-decaf-button>
           </div>
         } @else {
-        <div [class]="message.role === 'user' ? theme.userTurn : theme.assistantTurn" [attr.data-role]="message.role">
+        <div [class]="message.role === 'user' ? theme.userTurn : theme.assistantTurn" [attr.data-role]="message.role" [attr.data-nav-id]="message.role === 'user' ? message.id : null">
           <ngx-decaf-chat-message
             [theme]="messageTheme"
             [role]="message.role"
@@ -123,6 +123,11 @@
       }
     </div>
   </ngx-decaf-chat-conversation>
+  <ngx-decaf-chat-navigation
+    [items]="navigationItems()"
+    [activeId]="activeNavigationId()"
+    (navigate)="handleNavigateToMessage($event)"
+  />
   <div
     [class]="theme.composer"
     data-testid="workspace-composer"

@@ -1,0 +1,18 @@
+/*
+ * The rail lives in the trailing gutter beside the centred transcript column. It stays hidden
+ * while the chat container is narrower than 900 px (the right panel drops it to about 880 px at
+ * 1440, leaving no usable gutter beside the 768 px column) and at 390 px.
+ */
+:host {
+  display: none;
+  position: absolute;
+  top: 16px;
+  right: 12px;
+  z-index: 20;
+}
+
+@container (min-width: 900px) {
+  :host {
+    display: block;
+  }
+}

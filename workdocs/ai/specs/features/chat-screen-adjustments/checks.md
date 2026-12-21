@@ -154,21 +154,27 @@ Proof: `bash -c 'grep -Eq -e "variant[[:space:]]*=[[:space:]]*input<[^>]*>\(.str
 
 **C31** - With at least two user messages and a 48 px+ trailing gutter the chat shows a vertical rail of short horizontal marks, one per user message, 10 px pitch, 20 x 2 px, inactive 60% scale and active full width in the foreground colour; hidden with fewer than two user messages, a gutter under 48 px, and at 390 px width (AC 30)
 Proof: walk - on a session with 3 user messages at 1440x900 with the right panel closed read the mark count, pitch, sizes, scales and colours; then open the right panel, resize to 390x844 and open a 1-message session to confirm the rail is hidden; record them
+  **Walked:** 1440x900 right panel closed (container 1200 px): 3 marks at tops 63/73/83 (10 px pitch); button 20x10 px, line 20x2 px; inactive 12 px wide (0.6 scale) muted oklch(0.48 0 0), active 20 px wide foreground oklch(0.18 0 0); right panel open (container 880 px, below the 900 px threshold): rail hidden; 390x844: hidden; 1-message session: hidden (0 marks)
 
 **C32** - Hovering or focusing a mark shows a preview card to its left (300 px wide, max-height 100 px, padding 10px 12px, elevated surface, 14 px radius) with the user message title on one line truncated with an ellipsis and the reply preview clamped to three lines 4 px below; it hides on leave/blur and shows only the title for an empty reply (AC 31)
 Proof: walk - hover and focus a mark, read the card rect, computed width/max-height/padding/radius/background, line-clamp values, title/preview text, then move away and blur; record them
+  **Walked:** hover mark 2: card 300 px wide (x 1100, left of rail), max-height 100 px, padding 10px 12px, radius 14 px, bg oklch(0.955 0 0) elevated shadow; title 13 px weight 500 nowrap ellipsis; preview 12 px, webkit-line-clamp 3, margin-top 4 px; seed-nav long reply renders 48 px (3 x 16 px lines), empty reply card shows only the title (no preview element), card hides on leave and on blur; focus shows the same card
 
 **C33** - Activating a mark scrolls the matching user message into view at the top of the transcript scroller and marks it active (`aria-current="true"`); the active mark tracks the top-area user message while scrolling; hover/focus do not change the active mark (AC 32)
 Proof: walk - click the second mark and read `[data-slot="transcript"]` scrollTop and the target message top; scroll the transcript manually and read the active mark; hover another mark and confirm the active mark is unchanged; record them
+  **Walked:** seed-long: click mark 2 -> scrollTop 310, target seed-long:2 top 0 px relative to scroller, aria-current on mark 2; manual scroll 55% active mark 4 (index 3), bottom active mark 6 (index 5), top active mark 1 (index 0); hovering/focusing mark 2 kept active mark 1
 
 **C34** - Every mark is a button with a translated accessible name ("Jump to message N: <title>"), full keyboard operation (Tab, Enter, Space), visible focus ring and reduced-motion respected (AC 33)
 Proof: walk - read each mark's tag, aria-label and `tabindex`, Tab to it and press Enter and Space, read computed outline and reduced-motion transition durations; record them
+  **Walked:** marks are native BUTTON with aria-label "Jump to message N: <title>" (tabbable, no tabindex=-1); computed focus outline solid 2 px; Enter on mark 2 and Space on mark 3 scrolled that message to the top and set it active; reduced motion transition-property none, duration 1e-05 s
 
 **C35** - A new user message and streaming reply add the matching mark and update its title and preview live; visibility follows the count and width rules (AC 34)
 Proof: walk - send a real-model prompt in the open session, while it streams and after it ends read the mark count, the new mark's title and preview and the rail visibility; record them
+  **Walked:** 1-message session b40ae1b1... (rail hidden) sent "Reply with the single word gamma": marks 2, rail visible, new mark title "Reply with the single word gamma. Use no tools.", preview "gamma"; next prompt "Reply with exactly: delta echo foxtrot": marks 3, preview "" at t=0 then "delta echo foxtrot" at t=1.1 s while header read "Working for 1s"
 
 **C36** - `DcfChatNavigationComponent` (`ngx-decaf-chat-navigation`) is exported from `@harness/agent` with `items`, `activeId` inputs and `navigate` output of `ChatNavigationItem { id, title, preview }` (AC 35)
 Proof: `bash -c 'grep -q -e "DcfChatNavigationComponent" src/ui/agent/index.ts && grep -q -e "selector: .ngx-decaf-chat-navigation." src/ui/agent/components/chat-navigation/chat-navigation.component.ts && grep -q -e "interface ChatNavigationItem" src/ui/agent/components/chat-navigation/chat-navigation.component.ts'`
+  **Walked:** command exit 0 (C36 pass)
 
 ### Delivery and regression obligations
 

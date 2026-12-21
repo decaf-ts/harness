@@ -2127,6 +2127,10 @@
             "cache_write": "Cache write"
           }
         }
+      },
+      "chat_navigation": {
+        "aria": "Chat navigation",
+        "jump": "Jump to message {index}: {title}"
       }
     }
   }

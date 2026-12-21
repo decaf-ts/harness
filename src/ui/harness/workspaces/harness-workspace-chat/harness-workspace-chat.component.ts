@@ -14,13 +14,18 @@
  * @memberOf module:harness-ui/workspaces/harness-workspace-chat/harness-workspace-chat.component
  */
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
+  OnDestroy,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from "@angular/core";
 import { Router } from "@angular/router";
@@ -38,13 +43,14 @@ import {
   DcfChatMessageComponent,
   DcfChatMicButtonComponent,
   DcfChatModelSelectorComponent,
+  DcfChatNavigationComponent,
   DcfChatTelemetryComponent,
   DcfChatThinkingMessageComponent,
   formatMessageTimestamp,
 } from "@harness/agent";
 import { DcfTranslatePipe, NgxTranslateService } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import type { AgentChatMessageView, AgentChatModel, AgentChatStagedAttachment, AgentChatVisibilityMode, ChatTelemetryTurn } from "@harness/agent";
+import type { AgentChatMessageView, AgentChatModel, AgentChatStagedAttachment, AgentChatVisibilityMode, ChatNavigationItem, ChatTelemetryTurn } from "@harness/agent";
 import {
   MAX_CANDIDATES,
   activeAtQuery,
@@ -92,6 +98,7 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
     DcfChatContextMeterComponent,
     DcfChatMicButtonComponent,
     DcfChatModelSelectorComponent,
+    DcfChatNavigationComponent,
     DcfChatTelemetryComponent,
     DcfTranslatePipe,
     HarnessAtFilePickerComponent,
@@ -101,7 +108,7 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
   styleUrl: "./harness-workspace-chat.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class HarnessWorkspaceChatComponent implements OnInit {
+export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Tailwind class slots of the component. */
   readonly theme: IHarnessWorkspaceChatTheme = harnessWorkspaceChatTheme;
   /** Conversation theme override carrying the transparent reference transcript surface. */
@@ -140,6 +147,47 @@ export class HarnessWorkspaceChatComponent implements OnInit {
   protected readonly page = inject(WorkspaceService);
   private readonly composer = viewChild(DcfChatComposerComponent);
   private readonly picker = viewChild(HarnessAtFilePickerComponent);
+  private readonly destroyRef = inject(DestroyRef);
+  private transcriptScroller: HTMLElement | null = null;
+  private readonly onTranscriptScroll = (): void => {
+    this.syncActiveFromScroll();
+  };
+  /** Active mark id of the chat navigation rail. */
+  protected readonly activeNavigationId = signal<string | null>(null);
+  /** Navigation items derived from the transcript user messages. */
+  protected readonly navigationItems = computed<ChatNavigationItem[]>(() => {
+    const items: ChatNavigationItem[] = [];
+    const messages = this.messages();
+    for (let index = 0; index < messages.length; index += 1) {
+      const message = messages[index];
+      if (message.role !== "user") continue;
+      const title = normalizeNavigationText(messageTextOf(message));
+      const previews: string[] = [];
+      for (let next = index + 1; next < messages.length; next += 1) {
+        const candidate = messages[next];
+        if (candidate.role === "user") break;
+        if (candidate.role !== "assistant") continue;
+        const text = normalizeNavigationText(messageTextOf(candidate));
+        if (text) previews.push(text);
+      }
+      items.push({
+        id: message.id,
+        title: title || message.id,
+        preview: previews.join(" ").trim(),
+      });
+    }
+    return items;
+  });
+
+  constructor() {
+    effect(() => {
+      this.navigationItems();
+      untracked(() => queueMicrotask(() => this.syncActiveFromScroll()));
+    });
+    this.destroyRef.onDestroy(() => {
+      this.transcriptScroller?.removeEventListener("scroll", this.onTranscriptScroll);
+    });
+  }
 
   /** Active chat session id, used as the GenUI action scope for inline blocks. */
   protected get sessionId(): string {
@@ -247,6 +295,70 @@ export class HarnessWorkspaceChatComponent implements OnInit {
 
   ngOnInit(): void {
     void this.loadAtFileAvailability();
+  }
+
+  /** Attaches the transcript scroll listener used to track the active navigation mark. */
+  ngAfterViewInit(): void {
+    const scroller = this.host.nativeElement.querySelector<HTMLElement>('[data-slot="transcript"]');
+    if (!scroller) return;
+    this.transcriptScroller = scroller;
+    scroller.addEventListener("scroll", this.onTranscriptScroll, { passive: true });
+    queueMicrotask(() => this.syncActiveFromScroll());
+  }
+
+  /** Detaches the transcript scroll listener. */
+  ngOnDestroy(): void {
+    this.transcriptScroller?.removeEventListener("scroll", this.onTranscriptScroll);
+  }
+
+  /**
+   * @description Scrolls the transcript so one navigated user message sits at the top
+   * @summary Respects `prefers-reduced-motion` and marks the target active immediately; the
+   * following scroll event keeps the active mark in sync.
+   * @param {string} id User message id emitted by the navigation rail.
+   */
+  protected handleNavigateToMessage(id: string): void {
+    const root = this.host.nativeElement;
+    const target = root.querySelector<HTMLElement>(anchorSelector(id));
+    const scroller =
+      this.transcriptScroller ?? root.querySelector<HTMLElement>('[data-slot="transcript"]');
+    if (!target || !scroller) return;
+    const delta = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    const reduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    scroller.scrollTo({
+      top: scroller.scrollTop + delta,
+      behavior: reduced ? "auto" : "smooth",
+    });
+    this.activeNavigationId.set(id);
+  }
+
+  /** Updates the active navigation mark from the user message in the transcript top area. */
+  protected syncActiveFromScroll(): void {
+    const items = this.navigationItems();
+    if (items.length === 0) {
+      this.activeNavigationId.set(null);
+      return;
+    }
+    const root = this.host.nativeElement;
+    const scroller =
+      this.transcriptScroller ?? root.querySelector<HTMLElement>('[data-slot="transcript"]');
+    const anchors = items
+      .map((item) => ({ id: item.id, el: root.querySelector<HTMLElement>(anchorSelector(item.id)) }))
+      .filter((entry): entry is { id: string; el: HTMLElement } => entry.el !== null);
+    if (!scroller || anchors.length === 0) {
+      this.activeNavigationId.set(items[0].id);
+      return;
+    }
+    const threshold = scroller.getBoundingClientRect().top + 24;
+    let active = anchors[0].id;
+    for (const anchor of anchors) {
+      if (anchor.el.getBoundingClientRect().top <= threshold) active = anchor.id;
+      else break;
+    }
+    this.activeNavigationId.set(active);
   }
 
   /** Keeps the draft in sync with the textarea. */
@@ -583,6 +695,28 @@ export class HarnessWorkspaceChatComponent implements OnInit {
       "ngx-decaf-text-area textarea"
     );
   }
+}
+
+/** Builds the attribute selector for one navigation anchor id. */
+function anchorSelector(id: string): string {
+  const escaped = id.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  return `[data-nav-id="${escaped}"]`;
+}
+
+/** Collapses whitespace for navigation titles and previews. */
+function normalizeNavigationText(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+/** Extracts plain text from one transcript message (content or text parts). */
+function messageTextOf(message: AgentChatMessageView): string {
+  const content = (message.content ?? "").trim();
+  if (content) return content;
+  const parts = message.parts ?? [];
+  return parts
+    .filter((part) => part.kind === "text")
+    .map((part) => (part as { text?: string }).text ?? "")
+    .join(" ");
 }
 
 /**

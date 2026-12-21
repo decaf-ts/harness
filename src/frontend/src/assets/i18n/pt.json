@@ -2032,6 +2032,10 @@
             "cache_write": "Escrita de cache"
           }
         }
+      },
+      "chat_navigation": {
+        "aria": "Navegação do chat",
+        "jump": "Ir para a mensagem {index}: {title}"
       }
     }
   }
