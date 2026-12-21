@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
-import { NgxMenuService } from '@decaf-ts/for-angular';
-import { HARNESS_PREFERENCES_API } from '@harness/ui';
+import { DcfIMenuComponent, NgxMenuService } from '@decaf-ts/for-angular';
+import { HARNESS_PREFERENCES_API, HarnessPreferencesService } from '@harness/ui';
 import { RootShellComponent } from './root-shell.component';
 import { ShellSlotDirective } from './slot.directive';
 import { SHELL_LAYOUT_PERSIST_NAME, defaultShellLayout, normalizeShellLayout } from './store/shell-layout.store';
@@ -27,12 +28,40 @@ import { rootShellTheme } from './theme';
 })
 class HostComponent {}
 
+@Component({
+  standalone: true,
+  selector: 'app-test-left-part',
+  template: `<div data-testid="page-left-header">left</div>`,
+})
+class TestLeftPartComponent {}
+
+@Component({
+  standalone: true,
+  imports: [RootShellComponent, ShellSlotDirective],
+  template: `
+    <app-root-shell [headerEnabled]="true" [menuHeader]="leftPart">
+      <section main data-testid="p-main">main</section>
+    </app-root-shell>
+  `,
+})
+class MenuHeaderHostComponent {
+  readonly leftPart = TestLeftPartComponent;
+}
+
 const q = (root: HTMLElement, id: string): HTMLElement | null => root.querySelector(`[data-testid="${id}"]`);
 const btn = (root: HTMLElement, id: string) => root.querySelector<HTMLButtonElement>(`[data-testid="${id}"] button`)!;
 const CENTER = ['root-shell-top', 'root-shell-main', 'root-shell-bottom', 'root-shell-footer'];
 
 function create() {
   const fixture = TestBed.createComponent(HostComponent);
+  fixture.detectChanges();
+  const shell = fixture.debugElement.children[0].componentInstance as RootShellComponent;
+  const menu = fixture.debugElement.children[0].injector.get(NgxMenuService);
+  return { fixture, el: fixture.nativeElement as HTMLElement, shell, menu };
+}
+
+function createWithMenuHeader() {
+  const fixture = TestBed.createComponent(MenuHeaderHostComponent);
   fixture.detectChanges();
   const shell = fixture.debugElement.children[0].componentInstance as RootShellComponent;
   const menu = fixture.debugElement.children[0].injector.get(NgxMenuService);
@@ -236,5 +265,87 @@ describe('RootShellComponent', () => {
     expect(JSON.parse(localStorage.getItem(SHELL_LAYOUT_PERSIST_NAME) ?? 'null')?.footer?.visibility).not.toBe(true);
     vi.advanceTimersByTime(300);
     expect(JSON.parse(localStorage.getItem(SHELL_LAYOUT_PERSIST_NAME)!).footer.visibility).toBe(true);
+  });
+
+  it('renders the header actions on their own row below the logo row and above the page-left header', () => {
+    const { fixture, el, menu } = createWithMenuHeader();
+    menu.fixed.set(true);
+    menu.collapsed.set(false);
+    fixture.detectChanges();
+    const header = q(el, 'root-shell-menu-header')!;
+    const row = header.firstElementChild as HTMLElement;
+    const pin = q(el, 'root-shell-menu-pin')!;
+    const actions = q(el, 'shell-menu-actions')!;
+    const left = q(el, 'page-left-header')!;
+    expect(row.contains(pin)).toBe(true);
+    expect(row.contains(actions)).toBe(false);
+    expect(row.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(actions.compareDocumentPosition(left) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const prefs = TestBed.inject(HarnessPreferencesService);
+    prefs.workspace.set({ ...prefs.workspace(), sidebarActions: 'list' });
+    fixture.detectChanges();
+    const listRow = q(el, 'root-shell-menu-header')!.firstElementChild as HTMLElement;
+    const listActions = q(el, 'shell-menu-actions')!;
+    expect(q(el, 'shell-menu-action-row-home')).not.toBeNull();
+    expect(listRow.contains(pin)).toBe(true);
+    expect(listRow.contains(listActions)).toBe(false);
+    expect(listRow.compareDocumentPosition(listActions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(listActions.compareDocumentPosition(q(el, 'page-left-header')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('reveals the collapsed rail pin only on hover or keyboard focus inside the logo slot', () => {
+    const { fixture, el, menu } = createWithMenuHeader();
+    menu.fixed.set(false);
+    menu.collapsed.set(true);
+    fixture.detectChanges();
+    const logo = q(el, 'root-shell-menu-logo')!;
+    const pin = q(el, 'root-shell-menu-pin')!;
+    const actions = q(el, 'shell-menu-actions')!;
+    const slot = pin.parentElement!;
+    expect(slot).toBe(logo.parentElement);
+    expect(slot.contains(logo)).toBe(true);
+    expect(slot.contains(actions)).toBe(false);
+    expect(slot.classList.contains('group')).toBe(true);
+    for (const cls of ['opacity-0', 'group-hover:opacity-100', 'focus-visible:opacity-100', 'absolute', 'inset-0', 'cursor-pointer']) {
+      expect(pin.classList.contains(cls), cls).toBe(true);
+    }
+  });
+
+  it('keeps the collapsed rail collapsed on hover and keyboard focus', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) =>
+      ({
+        matches: query.replace(/\s+/g, '') === '(min-width:1200px)',
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }) as MediaQueryList) as typeof window.matchMedia;
+    vi.useFakeTimers();
+    try {
+      const { fixture, menu } = create();
+      menu.fixed.set(false);
+      menu.collapsed.set(true);
+      fixture.detectChanges();
+      TestBed.tick();
+      const imenu = fixture.debugElement.query(By.directive(DcfIMenuComponent))?.componentInstance as
+        | (DcfIMenuComponent & { handlePanelFocusIn(): void; handlePanelMouseEnter(): void })
+        | undefined;
+      expect(imenu).toBeTruthy();
+      imenu!.handlePanelFocusIn();
+      fixture.detectChanges();
+      expect(menu.collapsed()).toBe(true);
+      imenu!.handlePanelMouseEnter();
+      vi.advanceTimersByTime(250);
+      fixture.detectChanges();
+      expect(menu.collapsed()).toBe(true);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+      vi.useRealTimers();
+    }
   });
 });
