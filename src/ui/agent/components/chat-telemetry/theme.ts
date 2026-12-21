@@ -86,11 +86,11 @@ export const chatTelemetryTheme = {
   turnRoot: 'dcf-chat-telemetry-turn min-w-0',
   turnHeader: 'flex min-w-0 flex-col pb-2',
   turnTrigger:
-    'inline-flex h-7 min-h-0 min-w-0 max-w-full items-center gap-1.5 rounded-none border-0 bg-transparent p-0 text-left text-sm leading-5 text-[var(--dcf-harness-fg-muted)] transition-colors duration-100 ease-out hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] dark:focus-visible:outline-[var(--dcf-harness-color-brand-logo)] motion-reduce:transition-none forced-colors:focus-visible:outline-[Highlight]',
+    'inline-flex h-7 min-h-0 min-w-0 max-w-full items-center gap-1.5 rounded-none border-0 bg-transparent p-0 text-left text-[12px] leading-5 text-[var(--dcf-harness-fg-muted)] transition-colors duration-100 ease-out hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] dark:focus-visible:outline-[var(--dcf-harness-color-brand-logo)] motion-reduce:transition-none forced-colors:focus-visible:outline-[Highlight]',
   turnChevron:
     'inline-flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)] transition-transform duration-100 ease-out motion-reduce:transition-none',
   turnChevronOpen: '[transform:rotate(90deg)]',
-  turnLabel: 'min-w-0 whitespace-nowrap text-sm leading-5',
+  turnLabel: 'min-w-0 whitespace-nowrap text-[12px] leading-5',
   turnDivider: 'h-px w-full bg-[var(--dcf-harness-color-border)]',
   turnPanel: 'flex min-w-0 flex-col gap-2 pt-2',
   turnGroup: 'flex min-w-0 flex-col',
