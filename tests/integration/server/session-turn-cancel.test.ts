@@ -178,17 +178,6 @@ describe("session turn cancel HTTP route over a RAM adapter", () => {
         "no assistant/message after the cancel"
       );
 
-      const cancelIndex = events.length;
-      const assistantAfterCancel = events.some(
-        (event, index) =>
-          index > cancelIndex && event.type === "assistant/message"
-      );
-      report.assertToBe(
-        false,
-        assistantAfterCancel,
-        "no assistant/message after cancel boundary"
-      );
-
       await submitReport(reporter, report, {
         status: 200,
         data: {

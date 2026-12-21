@@ -222,6 +222,46 @@ describe("request/header snapshot builder", () => {
     expect(payload.header.tools).toHaveLength(1);
   });
 
+  it("request snapshot scrubs prefixed env-style and camelCase secret names", () => {
+    const fakeEnvSecret = "not-a-real-secret-1234567890";
+    const request = baseRequest({
+      messages: [
+        {
+          id: "u-1",
+          role: "user",
+          content: `HARNESS__LLM__API_KEY=${fakeEnvSecret}`,
+        },
+      ] as any,
+      extra: {
+        client_secret: "x",
+        access_token: "y",
+        refreshToken: "z",
+        authToken: "q",
+        maxTokens: 99,
+        nested: { HARNESS__LLM__API_KEY: "w" },
+      },
+    });
+    const payload = buildRequestHeaderPayload(inputFor(request));
+    const serialized = JSON.stringify(payload);
+
+    expect(serialized).not.toContain(fakeEnvSecret);
+    expect(serialized).not.toContain('"client_secret":"x"');
+    expect(serialized).not.toContain('"access_token":"y"');
+    expect(serialized).not.toContain('"refreshToken":"z"');
+    expect(serialized).not.toContain('"authToken":"q"');
+    expect(serialized).not.toContain('"HARNESS__LLM__API_KEY":"w"');
+    expect(payload.request.messages?.[0].content).toContain(
+      "HARNESS__LLM__API_KEY=[redacted]"
+    );
+    const extra = payload.request.extra as any;
+    expect(extra.client_secret).toBe("[redacted]");
+    expect(extra.access_token).toBe("[redacted]");
+    expect(extra.refreshToken).toBe("[redacted]");
+    expect(extra.authToken).toBe("[redacted]");
+    expect(extra.maxTokens).toBe(99);
+    expect(extra.nested.HARNESS__LLM__API_KEY).toBe("[redacted]");
+  });
+
   it("request snapshot caps long strings with a sha256 marker", () => {
     const content = "a".repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS + 904);
     const longSystem = "s".repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS + 10);
@@ -292,6 +332,25 @@ describe("request/header snapshot builder", () => {
     const omitted = payload.request.omittedMessages as number;
     expect(payload.request.messages).toHaveLength(messages.length - omitted);
     expect(payload.request.messages?.[0].id).toBe(`m-${omitted}`);
+  });
+
+  it("request snapshot bounds non-message fields when extra alone overflows", () => {
+    const extra: Record<string, string> = {};
+    for (let index = 0; index < 10; index += 1) {
+      extra[`blob${index}`] = "e".repeat(4000);
+    }
+    for (const messages of [
+      [],
+      [{ id: "u-1", role: "user", content: "hello" }],
+    ]) {
+      const request = baseRequest({ messages: messages as any, extra });
+      const payload = buildRequestHeaderPayload(inputFor(request));
+      const bytes = Buffer.byteLength(JSON.stringify(payload.request), "utf8");
+
+      expect(bytes).toBeLessThanOrEqual(REQUEST_SNAPSHOT_MAX_BYTES);
+      expect(payload.request.truncated).toBe(true);
+      expect(payload.request).not.toHaveProperty("extra");
+    }
   });
 
   it("buildRequestHeaderPayload does not mutate its input", () => {

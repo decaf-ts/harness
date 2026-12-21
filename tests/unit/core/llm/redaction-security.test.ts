@@ -204,5 +204,35 @@ describe("AI-plane security fixes (SAA-3264)", () => {
       expect(scrubbed).toContain("  ");
       expect(scrubbed.length).toBeGreaterThan(300);
     });
+
+    it("scrubSensitivePatterns scrubs prefixed env-style and camelCase secret names", () => {
+      const fakeEnvSecret = "not-a-real-secret-1234567890";
+      const input = [
+        `HARNESS__LLM__API_KEY=${fakeEnvSecret}`,
+        "client_secret: client-secret-value",
+        "access_token=access-token-value",
+        "refresh_token: refresh-token-value",
+        "authToken=auth-token-value",
+        "apiKey=api-key-value",
+        '{"client_secret":"json-secret-value"}',
+        "maxTokens: 42",
+        "max_tokens=7",
+      ].join(" ");
+      const scrubbed = scrubSensitivePatterns(input);
+
+      for (const forbidden of [
+        fakeEnvSecret,
+        "client-secret-value",
+        "access-token-value",
+        "refresh-token-value",
+        "auth-token-value",
+        "api-key-value",
+        "json-secret-value",
+      ]) {
+        expect(scrubbed).not.toContain(forbidden);
+      }
+      expect(scrubbed).toContain("maxTokens: 42");
+      expect(scrubbed).toContain("max_tokens=7");
+    });
   });
 });

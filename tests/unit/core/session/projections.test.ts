@@ -9,6 +9,7 @@ import {
   resolveContextWindow,
   type TokenMeterRequestHeader,
 } from "../../../../src/shared/session/projections";
+import { buildRequestHeaderPayload } from "../../../../src/core/agent/requestSnapshot";
 
 const SESSION_ID = "projection-session";
 
@@ -191,25 +192,32 @@ describe("session token projections", () => {
         parameters: { type: "object", properties: { text: { type: "string" } } },
       },
     ];
-    const header: TokenMeterRequestHeader = {
+    const payload = buildRequestHeaderPayload({
+      turnId: "turn-1",
+      step: 0,
+      stepId: "turn-1:0",
+      agentId: "agent-1",
+      sessionId: SESSION_ID,
       provider: "custom",
       model: "pdm",
-      system: "final system prompt",
-      tools,
-      prefix: true,
-    };
+      committedSystem: "final system prompt",
+      request: {
+        model: "pdm",
+        messages: [userMessage as unknown as Record<string, any>],
+        tools,
+        prefix: true,
+      },
+    });
     const events = [
       event(0, "turn/start", { model: "mock-model" }),
-      event(1, "request/header", {
-        header,
-        request: { model: "pdm", toolNames: ["echo"] },
-      }),
+      event(1, "request/header", payload as unknown as Record<string, any>),
       event(2, "user/message", userMessage as unknown as Record<string, any>),
     ];
     const fold = new SessionProjectionFold(SESSION_ID, "mock-model");
     for (const entry of events) fold.apply(entry);
 
     const measurement = fold.measure();
+    const header = payload.header as TokenMeterRequestHeader;
     const toolsTokens = estimateToolsTokens(header);
     expect(fold.model).toBe("pdm");
     expect(toolsTokens).toBeGreaterThan(0);
