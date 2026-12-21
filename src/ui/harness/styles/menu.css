@@ -70,6 +70,12 @@ ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header {
   border-bottom-width: 0;
 }
 
+/* Every menu icon glyph centres inside its library icon host (24px host, 16px glyph). */
+ngx-decaf-imenu ngx-decaf-icon {
+  justify-content: center;
+  align-items: center;
+}
+
 ngx-decaf-imenu .dcf-menu-header-brand {
   padding: 0 var(--dcf-harness-space-0_5);
   justify-content: flex-start;
@@ -271,7 +277,7 @@ ngx-decaf-imenu .dcf-menu-footer button:focus-visible {
 
 /* Collapsed rail: 48px panel, 36px square items, 16px icons, 4px gaps. */
 ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header {
-  padding: var(--dcf-harness-alias-space-2) var(--dcf-harness-space-1_5) 0;
+  padding: var(--dcf-harness-alias-space-2) 0 0;
   align-items: center;
 }
 
@@ -286,7 +292,7 @@ ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header button:not([da
 }
 
 ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-nav {
-  padding: var(--dcf-harness-alias-space-2) var(--dcf-harness-space-1_5);
+  padding: var(--dcf-harness-alias-space-1) 0;
 }
 
 ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-nav ngx-decaf-menu-list > ul {
@@ -415,7 +421,7 @@ ngx-decaf-imenu .dcf-menu-footer ngx-decaf-lang-toggle-button button ngx-decaf-i
 
 /* Collapsed footer: centered 36px icon controls, 4px gaps. */
 ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-footer {
-  padding: 0 var(--dcf-harness-space-1_5) var(--dcf-harness-padding-xsmall);
+  padding: 0 0 var(--dcf-harness-padding-xsmall);
 }
 
 ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-footer [role="toolbar"] {
@@ -448,4 +454,65 @@ ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-footer ngx-decaf-butt
 ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-footer ngx-decaf-lang-toggle-button button ngx-decaf-icon svg.tabler-icon {
   width: var(--dcf-harness-size-icon-base) !important;
   height: var(--dcf-harness-size-icon-base) !important;
+}
+
+/* Desktop header (upstream dsh parity): expanded/non-collapsed is a row with the brand at the
+   start and the library collapse button on the logo line at the row end; collapsed overlays the
+   collapse button on the 36px logo slot, hidden at rest and revealed on header hover or button
+   keyboard focus, hiding the brand while revealed. Beats ionic.scss's column header rule
+   (`ion-split-pane ngx-decaf-imenu ion-menu .dcf-menu-header`). */
+@media (min-width: 1200px) {
+  ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  ngx-decaf-imenu ion-menu.dcf-imenu .dcf-menu-header .dcf-menu-header-brand {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+  }
+
+  ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header {
+    position: relative;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header .dcf-menu-header-brand {
+    align-items: center;
+    justify-content: center;
+  }
+
+  ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header .dcf-menu-header-brand ngx-decaf-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--dcf-harness-size-control-board);
+  }
+
+  ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header .dcf-menu-collapse-button {
+    position: absolute;
+    top: var(--dcf-harness-alias-space-2);
+    left: 50%;
+    transform: translateX(-50%);
+    width: var(--dcf-harness-size-control-board);
+    height: var(--dcf-harness-size-control-board);
+    margin-inline: 0;
+    padding: 0;
+    justify-content: center;
+    opacity: 0;
+  }
+
+  ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header:hover .dcf-menu-collapse-button,
+  ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header .dcf-menu-collapse-button:focus-visible {
+    opacity: 1;
+  }
+
+  ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header:hover .dcf-menu-header-brand,
+  ngx-decaf-imenu ion-menu.dcf-imenu.dcf-collapsed .dcf-menu-header:focus-within .dcf-menu-header-brand {
+    opacity: 0;
+  }
 }

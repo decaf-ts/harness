@@ -62,14 +62,15 @@ export const SHELL_CONTENT_ID = 'dcf-shell-main';
  * @description Tailwind class slots rendered by the root shell.
  * @property {string} root - Shell root: full-viewport grid, page surface and the tracks.
  * @property {string} backdrop - Narrow drawer dismiss layer.
- * @property {string} menuHeaderStack - Menu header column: brand row above a page left part.
- * @property {string} menuHeaderStackRail - Menu header column in the 48px rail, filling the library header inner width without horizontal overflow.
- * @property {string} menuHeaderRow - Brand row: icon logo, actions area and pin button in one row.
- * @property {string} menuHeaderRowRail - Brand row in the 48px rail: icon logo above the actions and the pin button, no overlap.
- * @property {string} menuActions - Expanded actions area between the icon logo and the pin button.
- * @property {string} menuActionsRail - Collapsed rail actions area stacked between the icon logo and the pin button.
- * @property {string} menuPinButton - Collapse/pin button, same look as the library imenu button; no colour transition, so the palette swaps with the sidebar in the same frame.
- * @property {string} menuPinButtonRail - Collapse/pin button in the 48px rail, sized to fit the inner rail width without overflow.
+ * @property {string} menuHeaderStack - Menu header column: logo row, own-line actions row and the page-left header below.
+ * @property {string} menuHeaderStackRail - Menu header column in the 48px rail: 36px logo/toggle slot with the actions 4px below, centred on the rail axis.
+ * @property {string} menuHeaderRow - Brand row: icon logo at the start and the pin button at the row end.
+ * @property {string} menuHeaderRowRail - Brand row in the 48px rail: centred wrapper for the logo/toggle slot.
+ * @property {string} menuRailBrand - Collapsed rail logo slot: 36px group wrapper holding the 24px logo and the overlaid pin button revealed on group hover/focus-within.
+ * @property {string} menuActions - Expanded actions row rendered on its own line below the logo row, in icons and list modes.
+ * @property {string} menuActionsRail - Collapsed rail actions area stacked 4px below the logo/toggle slot.
+ * @property {string} menuPinButton - Collapsed-sidebar toggle on the expanded logo line at the row end; no colour transition, so the palette swaps with the sidebar in the same frame.
+ * @property {string} menuPinButtonRail - Collapse/pin button overlaid on the 36px rail logo slot: hidden at rest, revealed on group hover and keyboard focus.
  * @property {string} expandSidebarButton - Icon-only button at the top-left of the content shown while the collapsed sidebar is hidden.
  * @interface IRootShellTheme
  * @memberOf module:components/root-shell/theme
@@ -81,6 +82,7 @@ export interface IRootShellTheme {
   readonly menuHeaderStackRail: string;
   readonly menuHeaderRow: string;
   readonly menuHeaderRowRail: string;
+  readonly menuRailBrand: string;
   readonly menuActions: string;
   readonly menuActionsRail: string;
   readonly menuPinButton: string;
@@ -98,15 +100,16 @@ export const rootShellTheme = {
   root: 'relative grid min-w-0 flex-1 h-dvh max-h-dvh overflow-hidden bg-gray-50 text-gray-900 [grid-template-columns:var(--rs-dock-left,0px)_minmax(var(--rs-center-min,0px),1fr)_var(--rs-dock-right,0px)] [grid-template-rows:var(--rs-dock-top,0px)_auto_auto_minmax(0,1fr)_auto_var(--rs-dock-bottom,0px)_var(--rs-footer,0px)] dark:bg-gray-950 dark:text-white',
   backdrop: 'fixed inset-0 z-[999] bg-black/40',
   menuHeaderStack: 'flex w-full min-w-0 flex-col gap-3',
-  menuHeaderStackRail: 'flex -mx-1 min-w-0 flex-col gap-3',
-  menuHeaderRow: 'flex w-full min-w-0 items-center gap-2',
-  menuHeaderRowRail: 'flex w-full min-w-0 flex-col items-center justify-center gap-1',
+  menuHeaderStackRail: 'flex min-w-0 flex-col items-center gap-1',
+  menuHeaderRow: 'flex w-full min-w-0 items-center justify-between gap-2',
+  menuHeaderRowRail: 'flex w-full min-w-0 items-center justify-center',
+  menuRailBrand: 'group relative flex size-9 shrink-0 items-center justify-center',
   menuActions: 'flex min-w-0 flex-1 items-center',
   menuActionsRail: 'flex items-center justify-center',
   menuPinButton:
-    'relative flex shrink-0 items-center gap-3 rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300',
+    'relative flex shrink-0 cursor-pointer items-center gap-3 rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300',
   menuPinButtonRail:
-    'relative flex size-8 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300',
+    'absolute inset-0 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-transparent text-gray-500 opacity-0 hover:bg-gray-100 hover:text-gray-700 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group-hover:opacity-100 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300',
   expandSidebarButton:
     'absolute left-3 top-3 z-20 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 shadow-theme-xs hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400',
 } as const satisfies IRootShellTheme;

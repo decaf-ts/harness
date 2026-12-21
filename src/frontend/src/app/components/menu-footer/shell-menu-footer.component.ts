@@ -31,7 +31,11 @@ import {
 import { ThemeModeService } from "../../services/theme-mode.service";
 import type { ThemeMode } from "../../services/theme-mode.service";
 import type { IShellMenuFooterTheme } from "./theme";
-import { SHELL_MENU_FOOTER_THEME_OPTIONS, shellMenuFooterTheme } from "./theme";
+import {
+  SHELL_MENU_FOOTER_THEME_OPTIONS,
+  shellMenuFooterLangToggleTheme,
+  shellMenuFooterTheme,
+} from "./theme";
 
 /**
  * @description App-level tools rendered in the left menu footer slot.
@@ -54,6 +58,8 @@ import { SHELL_MENU_FOOTER_THEME_OPTIONS, shellMenuFooterTheme } from "./theme";
 export class ShellMenuFooterComponent {
   /** Theme slots of the menu footer tools. */
   readonly theme: IShellMenuFooterTheme = shellMenuFooterTheme;
+  /** Theme override for the library language toggle (drops the `!w-10 !h-10` icon classes). */
+  readonly langToggleTheme = shellMenuFooterLangToggleTheme;
   /** Theme options in display order. */
   readonly themeOptions = SHELL_MENU_FOOTER_THEME_OPTIONS;
   /** Three-way theme preference service. */

@@ -236,10 +236,6 @@
           <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon name="folder" [size]="14" /></span>
           <span [class]="theme.footerLabel">{{ workspace.title }}</span>
         </span>
-        <span [class]="theme.footerItem" data-testid="workspace-footer-local">
-          <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon name="device-laptop" [size]="14" /></span>
-          <span [class]="theme.footerLabel">{{ 'harness.workspace.footer.local' | translate }}</span>
-        </span>
         @if (page.branch(); as branch) {
           <span
             [class]="theme.footerItem"

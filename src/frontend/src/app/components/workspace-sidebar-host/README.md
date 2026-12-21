@@ -2,7 +2,8 @@
 
 App-side host of the Workspace page `left` slot (`WorkspacePageModel`). It renders
 `ngx-decaf-harness-workspace-sidebar` and owns the sessions-list actions shown on the shell
-menu header's logo line.
+menu header's own-line actions row below the logo line (icons or list mode) and below the
+logo/toggle slot in the collapsed rail.
 
 ## Behavior
 

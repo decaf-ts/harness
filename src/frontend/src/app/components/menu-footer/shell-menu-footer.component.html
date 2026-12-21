@@ -35,6 +35,7 @@
     <div [class]="collapsed() ? theme.languageCollapsed : theme.language">
       <ngx-decaf-lang-toggle-button
         [mode]="collapsed() ? 'icon' : 'full'"
+        [theme]="langToggleTheme"
         data-testid="shell-menu-footer-language"
         (click)="handleLanguageClick()"
       />

@@ -18,8 +18,8 @@ rail in the trailing gutter and hosts the chat composer with the workspace foote
 ## Footer
 
 Below the composer one 24 px row with 12 px top margin shows muted 13 px text and 14 px Tabler
-icons: folder icon + the active workspace `title`, laptop icon + translated "Local", and, when
-`WorkspaceService.branch()` has one, git-branch icon + the current branch. The branch label is
+icons: folder icon + the active workspace `title`, and, when `WorkspaceService.branch()` has one,
+git-branch icon + the current branch, with a 20 px gap between the items. The branch label is
 middle-truncated keeping the leading segment and the ends of the final segment (`spec/harness-ui...and-elements`);
 the full branch stays in `title` and the `Branch: <name>` aria-label. A non-git workspace or an
 unreadable branch omits the branch item without surfacing an error.
@@ -102,8 +102,8 @@ the signals, so the readers update without a reload.
 - The workspace chat reads branding through `HarnessPreferencesService` provided by the host app
   (`HARNESS_PREFERENCES_API` bound to `HarnessApiClient`).
 - Do not regress `data-testid="workspace-chat"`, `workspace-composer`, `workspace-footer`,
-  `workspace-footer-folder`, `workspace-footer-local`, `workspace-footer-branch` and
-  `data-nav-id`; the workspace walks select them.
+  `workspace-footer-folder`, `workspace-footer-branch` and `data-nav-id`; the workspace walks
+  select them.
 - The route-scoped layout rules in `global.scss` depend on the `[data-testid="workspace-chat"]`
   hook; removing it re-enables the library page wrapper's `min-h-screen` padding and page scroll.
 - The live frame sink is registered from `HarnessAgentChatTransport` through

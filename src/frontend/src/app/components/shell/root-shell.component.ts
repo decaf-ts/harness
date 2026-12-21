@@ -94,9 +94,12 @@ const PERSIST_DEBOUNCE_MS = 250;
  *
  * The header carries the footer toggle and the right sidebar toggle (the drawer at 768px and
  * below) in its `slot="end"` projection. When a page left part replaces the route menu
- * (`menuHeader`), the menu header row renders the icon-only logo (24 px unless the logo config
- * sets `iconSize`), the extensible actions area (`app-shell-menu-actions`) and the collapse/pin
- * button; the 48px rail stacks the same pieces.
+ * (`menuHeader`), the expanded header renders the logo row (icon-only 24 px logo unless the
+ * logo config sets `iconSize`, collapse/pin button at the row end) above its own-line actions
+ * row (`app-shell-menu-actions`, icons or list mode) and the page-left header; the 48px rail
+ * holds a 36px logo/toggle slot (pin overlaid, revealed on hover/focus) with the actions 4px
+ * below. The shell also neutralises the library imenu hover/focus auto-expand for its rendered
+ * menu instance so the collapsed rail stays collapsed until the toggle is activated.
  * The right sidebar menu moves it to another edge,
  * expands it over the center column (also Ctrl+Shift+]) or detaches it to a floating window.
  * Each region renders only when the caller projects content into its slot (the projecting
@@ -207,13 +210,6 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
       !this.menuService.fixed(),
   );
 
-  /** Whether the sidebar header actions render as a vertical list below the logo line. */
-  protected readonly actionsListMode = computed(
-    () =>
-      this.preferences.workspace().sidebarActions === 'list' &&
-      !this.menuHeaderRail(),
-  );
-
   /** Custom logo asset URL at the current version, or `null` for the default assets. */
   protected readonly logoAssetUrl = computed(() => this.preferences.logoUrl());
   /** Logo icon source for the route menu and workspace header. */
@@ -287,9 +283,19 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   protected readonly menuReady = signal(this.shellRouter.navigated);
 
   /**
+   * @description Rendered library menu instance whose hover/focus auto-expand is neutralised.
+   * @summary The shell replaces `handlePanelMouseEnter`/`handlePanelFocusIn` on this instance
+   * (library gap: no auto-expand input) so the collapsed rail stays collapsed on hover/focus
+   * and the toggle is revealed in place, as in upstream dsh.
+   * @type {Signal<DcfIMenuComponent | undefined>}
+   */
+  private readonly imenu = viewChild(DcfIMenuComponent);
+
+  /**
    * @description Whether the sidebar renders in its 48px collapsed rail state.
-   * @summary Drives the Workspace menu header row: stacked icon logo, actions and pin in the
-   * rail, one row when expanded or pinned.
+   * @summary Drives the Workspace menu header: the 36px logo/toggle slot with Home 4px below
+   * in the rail, the logo row above the own-line actions row and page-left header when expanded
+   * or pinned.
    * @type {Signal<boolean>}
    */
   protected readonly menuHeaderRail = computed(
@@ -527,6 +533,23 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
       const source = this.model() as ShellModel | string | undefined;
       const id = this.modelId();
       untracked(() => void this.resolveShell(source, id));
+    });
+
+    // Library gap: DcfIMenuComponent auto-expands an unpinned collapsed rail on mouseenter
+    // (200 ms) and on focusin, while upstream dsh keeps the rail collapsed and reveals the
+    // toggle in place (evidence: upstream-toggle.md; verified in a browser prototype). The
+    // library is read-only and has no auto-expand input, so neutralise those two handlers on
+    // the rendered instance; mouseleave/focusout and the button click still work. The effect
+    // re-applies when the rendered imenu instance changes (footer/no-footer branches).
+    effect(() => {
+      const imenu = this.imenu();
+      if (!imenu) return;
+      const handlers = imenu as unknown as {
+        handlePanelMouseEnter: () => void;
+        handlePanelFocusIn: () => void;
+      };
+      handlers.handlePanelMouseEnter = () => undefined;
+      handlers.handlePanelFocusIn = () => undefined;
     });
 
     effect((onCleanup) => {

@@ -2,7 +2,26 @@
  * @module app/components/shell-menu-footer/theme
  * @description Tailwind class slots and theme options of the shell menu footer tools.
  */
+import type { DcfLangToggleButtonComponent } from "@decaf-ts/for-angular";
 import type { ThemeMode } from "../../services/theme-mode.service";
+
+/** Theme override accepted by the library language toggle `theme` input. */
+type LangToggleThemeInput = NonNullable<
+  ReturnType<DcfLangToggleButtonComponent["theme"]>
+>;
+
+/**
+ * @description Collapsed language toggle theme override.
+ * @summary Replaces the library `langToggleTheme.icon` classes (`!p-0 !w-10 !h-10`), whose
+ * layered `!important` utilities would beat `menu.css`'s unlayered 36px collapsed rule, so the
+ * language control renders as the same 36px square as the other collapsed footer controls.
+ * @const shellMenuFooterLangToggleTheme
+ * @type {LangToggleThemeInput}
+ * @memberOf module:app/components/shell-menu-footer/theme
+ */
+export const shellMenuFooterLangToggleTheme = {
+  icon: "text-gray-900 hover:bg-gray-100 dark:text-white dark:hover:bg-white/[0.03]",
+} as LangToggleThemeInput;
 
 /**
  * @description One option of the three-way theme control.

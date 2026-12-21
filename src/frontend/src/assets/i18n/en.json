@@ -255,7 +255,6 @@
         "retry": "Retry"
       },
       "footer": {
-        "local": "Local",
         "branch": "Branch"
       },
       "chat": {
