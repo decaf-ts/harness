@@ -191,6 +191,8 @@ describe('DcfChatApprovalComponent', () => {
       'rejectReason',
       'status',
       'disabled',
+      'approveLabelKey',
+      'rejectLabelKey',
       'className',
       'uid',
       'locale',
@@ -274,6 +276,17 @@ describe('DcfChatApprovalComponent', () => {
       mount({ toolName: 'callerTool' }).nativeElement.firstElementChild?.querySelector('[data-slot="tool"]')
         ?.textContent
     ).toBe('callerTool');
+    translate.setTranslation(
+      'en',
+      { harness: { workspace: { approval: { allow_once: 'Allow once', deny: 'Deny' } } } },
+      true
+    );
+    const custom = mount({
+      approveLabelKey: 'harness.workspace.approval.allow_once',
+      rejectLabelKey: 'harness.workspace.approval.deny',
+    });
+    expect(buttons(custom).map((button) => normalize(button.textContent))).toEqual(['Allow once', 'Deny']);
+    expect(buttons(custom).map((button) => button.getAttribute('aria-label'))).toEqual(['Allow once', 'Deny']);
   });
   it('shows a visible focus outline and a 24 by 24 target on every interactive element', () => {
     const f = mount({ payload: PAYLOAD });

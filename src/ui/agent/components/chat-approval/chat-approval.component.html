@@ -19,12 +19,12 @@
   </div>
   <div [ngClass]="theme.actions" data-slot="actions" role="group" [attr.aria-label]="'component.agent.chat_approval.actions' | translate">
     <ngx-decaf-button type="button" [unstyled]="true" [className]="theme.approve" [disabled]="!canDecide()"
-      [aria-label]="'component.agent.chat_approval.approve' | translate" (clickEvent)="handleApprove()">
-      <ngx-decaf-icon name="check" [size]="14" ariaLabel="" /> {{ 'component.agent.chat_approval.approve' | translate }}
+      [aria-label]="approveLabelKey() | translate" (clickEvent)="handleApprove()">
+      <ngx-decaf-icon name="check" [size]="14" ariaLabel="" /> {{ approveLabelKey() | translate }}
     </ngx-decaf-button>
     <ngx-decaf-button type="button" [unstyled]="true" [className]="theme.reject" [disabled]="!canDecide()"
-      [aria-label]="'component.agent.chat_approval.reject' | translate" (clickEvent)="handleReject()">
-      <ngx-decaf-icon name="x" [size]="14" ariaLabel="" /> {{ 'component.agent.chat_approval.reject' | translate }}
+      [aria-label]="rejectLabelKey() | translate" (clickEvent)="handleReject()">
+      <ngx-decaf-icon name="x" [size]="14" ariaLabel="" /> {{ rejectLabelKey() | translate }}
     </ngx-decaf-button>
   </div>
 </section>

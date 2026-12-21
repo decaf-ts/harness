@@ -13,6 +13,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import type { ActivatedRouteSnapshot } from '@angular/router';
 import { AgentChatService } from '@harness/agent';
+import { GenuiActionEvents } from '@harness/gen-ui';
+import type { GenuiActionNotification } from '@harness/gen-ui';
 import type {
   AgentChatModel,
   AgentChatModelFavorite,
@@ -25,12 +27,21 @@ import { projectSessionEvents, projectSessionTurns } from '@decaf-ts/harness/sha
 import type { LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
+import type { TerminalInteractionSnapshot } from '@decaf-ts/for-angular/terminal';
 import { sessionTranscript } from './harness-session-transcript';
 import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
-import type { HarnessSession, HarnessSessionEvent, WorkspaceSummary } from './workspace-api';
+import type {
+  HarnessSession,
+  HarnessSessionEvent,
+  WorkspaceEventStream,
+  WorkspaceSummary,
+} from './workspace-api';
+import { clearQueue, loadQueue, saveQueue } from './workspace-queue-state';
+import type { WorkspaceQueuedMessage } from './workspace-queue-state';
 export type { WorkspaceLiveFrame } from './workspace-turn-state';
+export type { WorkspaceQueuedMessage };
 
 export type { WorkspaceSummary };
 
@@ -38,13 +49,6 @@ export type { WorkspaceSummary };
 export interface WorkspaceTab {
   sessionId: string;
   title: string;
-}
-
-/** One user message queued while a turn is running. */
-export interface WorkspaceQueuedMessage {
-  id: string;
-  text: string;
-  attachments: AgentChatStagedAttachment[];
 }
 
 
@@ -56,6 +60,12 @@ export const WORKSPACE_APPROVAL_MODES: readonly WorkspaceApprovalMode[] = ['agen
 
 /** Per-session auto-compact thresholds offered by the model panel. */
 export type WorkspaceAutoCompact = 'auto' | '200k' | '1m';
+
+/** Quiet polling interval for pending terminal approval interactions of the active session. */
+const APPROVAL_POLL_INTERVAL_MS = 1500;
+
+/** Short delay letting restored queued bubbles render before the idle flush sends them. */
+const RESTORED_QUEUE_FLUSH_DELAY_MS = 400;
 
 /** `localStorage` key holding the persisted model favourites. */
 export const MODEL_FAVORITES_STORAGE_KEY = 'dcf-harness.chat.model-favorites';
@@ -134,11 +144,19 @@ const REASONING_BY_PROVIDER: Readonly<Record<string, AgentChatModelReasoning>> =
   },
 };
 
-/** Flattens the provider catalogue into the selector model list. */
+/**
+ * Flattens the provider catalogue into the selector model list.
+ * @summary Stable-orders the active provider (`active === true`) first before flattening and deduping,
+ * so the default `models[0]` is the active provider's default model; each model keeps `isDefault` from
+ * its own provider.
+ */
 function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
   const seen = new Set<string>();
   const models: AgentChatModel[] = [];
-  for (const provider of providers) {
+  const ordered = [...providers].sort(
+    (left, right) => Number(right.active === true) - Number(left.active === true)
+  );
+  for (const provider of ordered) {
     const group = provider.label ?? provider.id;
     const fastModels = provider.fastModels ?? [];
     for (const model of provider.models ?? []) {
@@ -211,6 +229,7 @@ export class WorkspaceService {
   private readonly chat = inject(AgentChatService);
   private readonly router = inject(Router);
   private readonly translate = inject(NgxTranslateService);
+  private readonly genuiEvents = inject(GenuiActionEvents);
 
   // FUTURE SPLIT -> WorkspaceSessionsService: sidebar workspace/session lists and loading state
   /** Registered workspaces. */
@@ -232,6 +251,12 @@ export class WorkspaceService {
   readonly openTabs = signal<WorkspaceTab[]>([]);
   /** Messages queued while a turn is running, flushed one by one when it goes idle. */
   readonly queued = signal<WorkspaceQueuedMessage[]>([]);
+  /** Pending approval interactions of the active session, oldest first. */
+  readonly pendingApprovals = signal<TerminalInteractionSnapshot[]>([]);
+  /** Oldest pending approval interaction of the active session, or `null`. */
+  readonly pendingApproval = computed<TerminalInteractionSnapshot | null>(
+    () => this.pendingApprovals()[0] ?? null
+  );
 
   // FUTURE SPLIT -> WorkspaceChatSettingsService: composer model/effort/approval settings
   /** Models offered by the composer selector. */
@@ -298,13 +323,20 @@ export class WorkspaceService {
   private wasRunning = false;
   private workspacesLoaded = false;
   private redirectingUnknown = false;
+  private genuiStream: WorkspaceEventStream | null = null;
+  private genuiActionSeq = 0;
+  private approvalRefreshSeq = 0;
+  private approvalTimer: ReturnType<typeof setTimeout> | null = null;
+  private queuedSessionId: string | null = null;
+  private restoredQueueTimer: ReturnType<typeof setTimeout> | null = null;
 
   // FUTURE SPLIT -> WorkspaceSelectionService: route-change subscription (sessions effect moves too)
   constructor() {
+    const destroyRef = inject(DestroyRef);
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-        takeUntilDestroyed(inject(DestroyRef))
+        takeUntilDestroyed(destroyRef)
       )
       .subscribe(() => {
         if (this.isWorkspaceUrl(this.router.url)) this.syncFromRoute();
@@ -318,6 +350,8 @@ export class WorkspaceService {
             return this.refreshContextReading();
           });
           this.flushQueued();
+          void this.refreshPendingApprovals();
+          this.scheduleApprovalRefresh();
         }
         this.wasRunning = running;
       });
@@ -332,6 +366,201 @@ export class WorkspaceService {
         void this.loadBranch(workspaceId);
       });
     });
+    effect(() => {
+      const notification = this.genuiEvents.accepted();
+      if (!notification || notification.seq === this.genuiActionSeq) return;
+      this.genuiActionSeq = notification.seq;
+      untracked(() => this.followGenuiAction(notification));
+    });
+    effect(() => {
+      this.activeSessionId();
+      untracked(() => this.closeGenuiStream());
+    });
+    effect(() => {
+      const sessionId = this.activeSessionId();
+      untracked(() => {
+        this.pendingApprovals.set([]);
+        this.approvalRefreshSeq += 1;
+        if (sessionId) void this.refreshPendingApprovals();
+        this.scheduleApprovalRefresh();
+      });
+    });
+    destroyRef.onDestroy(() => {
+      this.closeGenuiStream();
+      this.clearApprovalTimer();
+      this.clearRestoredQueueTimer();
+      this.approvalRefreshSeq += 1;
+    });
+  }
+
+  /** Returns the browser localStorage when available. */
+  private queueStorage(): Storage | null {
+    return (globalThis as { localStorage?: Storage }).localStorage ?? null;
+  }
+
+  /** Persists the queued messages for one session, removing the key when empty. */
+  private persistQueue(
+    sessionId: string | null,
+    list: readonly WorkspaceQueuedMessage[]
+  ): void {
+    if (!sessionId) return;
+    saveQueue(this.queueStorage(), sessionId, list);
+  }
+
+  /** Restores one session's persisted queued messages and arms the idle flush. */
+  private restoreQueue(sessionId: string | null): void {
+    this.clearRestoredQueueTimer();
+    this.queuedSessionId = sessionId;
+    const restored = sessionId
+      ? loadQueue(this.queueStorage(), sessionId)
+      : [];
+    this.queued.set(restored);
+    if (sessionId && restored.length > 0 && !this.chat.running()) {
+      this.restoredQueueTimer = setTimeout(() => {
+        this.restoredQueueTimer = null;
+        if (this.activeSessionId() !== sessionId) return;
+        if (!this.chat.running() && this.queued().length > 0) this.flushQueued();
+      }, RESTORED_QUEUE_FLUSH_DELAY_MS);
+    }
+  }
+
+  /** Clears the in-memory queue and optionally removes its stored session key. */
+  private clearQueueState(clearStored = true): void {
+    this.clearRestoredQueueTimer();
+    const sessionId = this.queuedSessionId;
+    if (clearStored && sessionId) clearQueue(this.queueStorage(), sessionId);
+    this.queuedSessionId = null;
+    this.queued.set([]);
+  }
+
+  /** Clears the pending restored-queue flush timer. */
+  private clearRestoredQueueTimer(): void {
+    if (this.restoredQueueTimer) {
+      clearTimeout(this.restoredQueueTimer);
+      this.restoredQueueTimer = null;
+    }
+  }
+
+  /**
+   * Reload the pending approval interactions of the active session.
+   * @summary Requests the terminal interactions quietly; a disabled terminal plugin (404), a
+   * network failure or a stale response leaves an empty list without logging a console error.
+   */
+  private async refreshPendingApprovals(): Promise<void> {
+    const sessionId = this.activeSessionId();
+    const seq = ++this.approvalRefreshSeq;
+    if (!sessionId) {
+      this.pendingApprovals.set([]);
+      return;
+    }
+    try {
+      const interactions = await this.api.terminalInteractions(sessionId, { quiet: true });
+      if (seq !== this.approvalRefreshSeq || this.activeSessionId() !== sessionId) return;
+      const pending = (Array.isArray(interactions) ? interactions : [])
+        .filter(
+          (entry) =>
+            entry &&
+            entry.sessionId === sessionId &&
+            entry.kind === 'approval' &&
+            entry.status === 'pending'
+        )
+        .sort((left, right) => (left.createdAt ?? 0) - (right.createdAt ?? 0));
+      this.pendingApprovals.set(pending);
+    } catch {
+      if (seq === this.approvalRefreshSeq && this.activeSessionId() === sessionId) {
+        this.pendingApprovals.set([]);
+      }
+    }
+  }
+
+  /** Schedules the next quiet pending-approval refresh while a session is active. */
+  private scheduleApprovalRefresh(): void {
+    this.clearApprovalTimer();
+    if (!this.activeSessionId()) return;
+    this.approvalTimer = setTimeout(() => {
+      this.approvalTimer = null;
+      if (!this.activeSessionId()) return;
+      void this.refreshPendingApprovals().finally(() => {
+        if (this.activeSessionId()) this.scheduleApprovalRefresh();
+      });
+    }, APPROVAL_POLL_INTERVAL_MS);
+  }
+
+  /** Clears the scheduled pending-approval refresh timer. */
+  private clearApprovalTimer(): void {
+    if (this.approvalTimer) {
+      clearTimeout(this.approvalTimer);
+      this.approvalTimer = null;
+    }
+  }
+
+  /**
+   * Answer the active session's oldest pending approval interaction.
+   * @summary Posts the approval decision quietly, removes the interaction from the dock on
+   * success and reschedules the pending refresh. Returns `false` and keeps the dock on failure.
+   * @param {string} id - interaction id.
+   * @param {boolean} approved - `true` for Allow once, `false` for Deny.
+   * @param {string} [reason] - optional denial reason.
+   * @return {Promise<boolean>} whether the answer was accepted.
+   */
+  async answerApproval(id: string, approved: boolean, reason?: string): Promise<boolean> {
+    try {
+      await this.api.answerTerminalInteraction(id, { approved }, reason, { quiet: true });
+    } catch {
+      return false;
+    }
+    this.pendingApprovals.update((list) => list.filter((entry) => entry.id !== id));
+    void this.refreshPendingApprovals();
+    this.scheduleApprovalRefresh();
+    return true;
+  }
+
+  /**
+   * Follow the live session stream opened by an accepted GenUI action.
+   * @summary Opens the session SSE stream when the action belongs to the active session, folds
+   * durable `session/event` frames through {@link WorkspaceService.recordLiveFrame}, reloads the
+   * transcript on `turn/end` and aborts the stream. A session switch or destroy closes it first.
+   * @param {GenuiActionNotification} notification - the accepted action notification.
+   */
+  private followGenuiAction(notification: GenuiActionNotification): void {
+    const sessionId = this.activeSessionId();
+    if (!sessionId || notification.sessionId !== sessionId) return;
+    this.closeGenuiStream();
+    let stream: WorkspaceEventStream | null = null;
+    let closed = false;
+    const finish = (): void => {
+      if (closed) return;
+      closed = true;
+      if (this.genuiStream === stream) this.genuiStream = null;
+      stream?.controller.abort();
+    };
+    stream = this.api.startEventStream(sessionId, {
+      onFrame: (frame) => {
+        if (this.activeSessionId() !== sessionId) {
+          finish();
+          return;
+        }
+        this.recordLiveFrame(frame);
+        const event = durableEventFromFrame(frame);
+        if (!event || event.sessionId !== sessionId) return;
+        if (event.type === 'turn/end') {
+          finish();
+          void this.loadTranscript(sessionId);
+        }
+      },
+      onError: () => finish(),
+      onClose: () => finish(),
+    });
+    this.genuiStream = stream;
+    void stream.ready.catch(() => finish());
+  }
+
+  /** Closes the GenUI action session stream when one is open. */
+  private closeGenuiStream(): void {
+    const stream = this.genuiStream;
+    if (!stream) return;
+    this.genuiStream = null;
+    stream.controller.abort();
   }
 
   // FUTURE SPLIT -> WorkspaceService (coordinator): calls each split service's load once; stays the entry point
@@ -420,13 +649,13 @@ export class WorkspaceService {
     this.activeWorkspaceId.set(workspaceId);
     this.activeSessionId.set(null);
     this.chat.reset();
-    this.queued.set([]);
+    this.clearQueueState(true);
     this.contextReading.set(null);
     this.turnEvents.set([]);
     await this.navigateToRoute(workspaceId, null);
   }
 
-  /** Starts a fresh session, opens its tab and clears the route `sessionId`. */
+  /** Starts a fresh session, opens its tab and mirrors the new session id in the route query. */
   async newSession(): Promise<void> {
     const workspaceId = this.activeWorkspaceId();
     if (!workspaceId) return;
@@ -434,36 +663,113 @@ export class WorkspaceService {
     this.activeSessionId.set(sessionId);
     this.addTab({ sessionId, title: '' });
     this.chat.reset();
-    this.queued.set([]);
+    this.clearQueueState(true);
+    this.queuedSessionId = sessionId;
     this.contextReading.set(null);
     this.turnEvents.set([]);
     this.chat.configure({ sessionId });
-    await this.navigateToRoute(workspaceId, null);
+    await this.navigateToRoute(workspaceId, sessionId);
   }
 
-  /** Sends the chat message, or queues it while a turn is running. */
+  /**
+   * Sends the chat message, or queues it while a turn is running.
+   * @summary When idle and no session is active, adopts the chat's session id as the active
+   * session, adds its tab and mirrors `?sessionId=` in the route before sending so a reload
+   * reopens the conversation. A message sent while a turn runs is queued and persisted under
+   * the session-scoped queue key.
+   */
   async sendMessage(message: string, attachments: AgentChatStagedAttachment[] = []): Promise<void> {
     if (this.chat.running()) {
-      this.queued.update((current) => [
-        ...current,
+      const next = [
+        ...this.queued(),
         {
           id: `queued:${++this.queuedSequence}`,
           text: message,
           attachments,
         },
-      ]);
+      ];
+      const sessionId = this.activeSessionId() ?? this.chat.sessionId ?? null;
+      if (sessionId) this.queuedSessionId = sessionId;
+      this.queued.set(next);
+      this.persistQueue(sessionId, next);
       return;
+    }
+    if (!this.activeSessionId()) {
+      const sessionId = this.chat.sessionId;
+      if (sessionId) {
+        this.activeSessionId.set(sessionId);
+        this.queuedSessionId = sessionId;
+        this.addTab({ sessionId, title: '' });
+        await this.navigateToRoute(this.activeWorkspaceId(), sessionId);
+      }
     }
     await this.chat.send(message, attachments, [], this.modelSelection());
   }
 
-  /** Starts the next queued message once the chat is idle. */
+  /**
+   * Roll back the session before a later user message through the rewind plugin.
+   * @summary Calls `POST /sessions/:id/rewind`, opens the returned child session as active
+   * (mirroring `?sessionId=` in the route) and refreshes the sessions list.
+   * @param {string} sessionId - source session id.
+   * @param {string} retractedUserMessageId - durable id of the user message to retract.
+   * @return {Promise<string | null>} the child session id, or `null` on failure.
+   */
+  async rollbackToMessage(
+    sessionId: string,
+    retractedUserMessageId: string
+  ): Promise<string | null> {
+    if (!sessionId || !retractedUserMessageId) return null;
+    try {
+      const result = await this.api.rewindSession(sessionId, { retractedUserMessageId });
+      const childId = result?.childSessionId;
+      if (!childId) return null;
+      await this.openSession(
+        childId,
+        result.child?.title,
+        result.child?.workspaceId ?? this.activeWorkspaceId()
+      );
+      await this.loadSessions();
+      return childId;
+    } catch (error) {
+      this.chat.error.set(errorMessageOf(error));
+      return null;
+    }
+  }
+
+  /**
+   * Fork the session at a durable message through `POST /sessions/:id/fork`.
+   * @summary Opens the returned child session as active (mirroring `?sessionId=` in the route)
+   * and refreshes the sessions list; the source stays active and listed.
+   * @param {string} sessionId - source session id.
+   * @param {string} messageId - durable message event id to fork at.
+   * @return {Promise<string | null>} the child session id, or `null` on failure.
+   */
+  async forkFromMessage(
+    sessionId: string,
+    messageId: string
+  ): Promise<string | null> {
+    if (!sessionId || !messageId) return null;
+    try {
+      const result = await this.api.forkSession(sessionId, { messageId });
+      const childId = result?.sessionId;
+      if (!childId) return null;
+      await this.openSession(childId, undefined, this.activeWorkspaceId());
+      await this.loadSessions();
+      return childId;
+    } catch (error) {
+      this.chat.error.set(errorMessageOf(error));
+      return null;
+    }
+  }
+
+  /** Starts the next queued message once the chat is idle, updating the stored queue. */
   private flushQueued(): void {
     if (this.chat.running()) return;
     const current = this.queued();
     const [next, ...rest] = current;
     if (!next) return;
     this.queued.set(rest);
+    this.persistQueue(this.queuedSessionId ?? this.activeSessionId(), rest);
     void this.chat.send(next.text, next.attachments, [], this.modelSelection());
   }
 
@@ -482,7 +788,7 @@ export class WorkspaceService {
     this.addTab({ sessionId, title: resolvedTitle });
     if (changed) {
       this.chat.reset();
-      this.queued.set([]);
+      this.restoreQueue(sessionId);
       this.turnEvents.set([]);
       this.chat.configure({ sessionId });
       await this.loadTranscript(sessionId);
@@ -605,7 +911,7 @@ export class WorkspaceService {
       this.activeWorkspaceId.set(workspaceId);
       this.activeSessionId.set(null);
       this.chat.reset();
-      this.queued.set([]);
+      this.clearQueueState(true);
       this.contextReading.set(null);
       this.turnEvents.set([]);
     }
@@ -616,7 +922,7 @@ export class WorkspaceService {
     } else if (this.activeSessionId()) {
       this.activeSessionId.set(null);
       this.chat.reset();
-      this.queued.set([]);
+      this.clearQueueState(true);
       this.contextReading.set(null);
       this.turnEvents.set([]);
     }
@@ -632,7 +938,7 @@ export class WorkspaceService {
       this.activeWorkspaceId.set(null);
       this.activeSessionId.set(null);
       this.chat.reset();
-      this.queued.set([]);
+      this.clearQueueState(true);
       this.turnEvents.set([]);
       await this.router.navigateByUrl('/home');
     } finally {

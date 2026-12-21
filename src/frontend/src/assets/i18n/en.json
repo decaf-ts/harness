@@ -2139,10 +2139,26 @@
       "messageActions": {
         "label": "Message actions",
         "copy": "Copy message",
+        "rollback": "Roll back to here",
+        "fork": "Fork",
         "voteUp": "Good response",
         "voteDown": "Bad response",
         "edit": "Edit message",
         "delete": "Delete message"
+      },
+      "chat_approval": {
+        "title": "Approval required",
+        "run": "Run",
+        "payload": "Suspended payload",
+        "empty_payload": "No payload was provided.",
+        "actions": "Approval actions",
+        "approve": "Approve",
+        "reject": "Reject",
+        "status": {
+          "pending": "Awaiting approval",
+          "approved": "Approved",
+          "rejected": "Rejected"
+        }
       },
       "codeBlock": {
         "label": "Code",

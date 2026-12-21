@@ -121,10 +121,42 @@ describe('DcfChatMessageActionsComponent', () => {
     const fixture = mount({ role: 'assistant' });
 
     expect(actionButton(fixture, 'copy')).not.toBeNull();
+    expect(actionButton(fixture, 'rollback')).not.toBeNull();
+    expect(actionButton(fixture, 'fork')).not.toBeNull();
     expect(actionButton(fixture, 'vote-up')).not.toBeNull();
     expect(actionButton(fixture, 'vote-down')).not.toBeNull();
     expect(actionButton(fixture, 'edit')).toBeNull();
     expect(actionButton(fixture, 'delete')).not.toBeNull();
+  });
+
+  it('emits rollback and fork with the message id and disables rollback through canRollback', () => {
+    const fixture = mount({ role: 'assistant', messageId: 'm-9' });
+    const rollbacks: string[] = [];
+    const forks: string[] = [];
+    fixture.componentInstance.rollback.subscribe((id) => rollbacks.push(id));
+    fixture.componentInstance.fork.subscribe((id) => forks.push(id));
+
+    const rollback = actionButton(fixture, 'rollback')!;
+    const fork = actionButton(fixture, 'fork')!;
+    expect(rollback.getAttribute('aria-label')).toBe('component.agent.messageActions.rollback');
+    expect(fork.getAttribute('aria-label')).toBe('component.agent.messageActions.fork');
+    expect(rollback.textContent).toContain('component.agent.messageActions.rollback');
+    expect(fork.textContent).toContain('component.agent.messageActions.fork');
+
+    rollback.click();
+    fork.click();
+    expect(rollbacks).toEqual(['m-9']);
+    expect(forks).toEqual(['m-9']);
+
+    const disabled = mount({ role: 'assistant', messageId: 'm-9', canRollback: false });
+    expect(actionButton(disabled, 'rollback')!.disabled).toBe(true);
+    expect(actionButton(disabled, 'fork')!.disabled).toBe(false);
+  });
+
+  it('hides rollback and fork on non-assistant messages', () => {
+    const fixture = mount({ role: 'user' });
+    expect(actionButton(fixture, 'rollback')).toBeNull();
+    expect(actionButton(fixture, 'fork')).toBeNull();
   });
 
   it('shows a tooltip title mirroring the accessible name on every icon-only action', () => {
@@ -312,6 +344,8 @@ describe('DcfChatMessageActionsComponent', () => {
       'canVote',
       'canEdit',
       'canDelete',
+      'canRollback',
+      'canFork',
       'persistent',
       'className',
       'uid',
@@ -320,7 +354,7 @@ describe('DcfChatMessageActionsComponent', () => {
       'enableDarkMode',
     ])
       expect(isSignal(component[name])).toBe(true);
-    for (const name of ['copy', 'voteChange', 'edit', 'deleteMessage'])
+    for (const name of ['copy', 'voteChange', 'edit', 'deleteMessage', 'rollback', 'fork'])
       expect(typeof (component[name] as { subscribe?: unknown }).subscribe).toBe('function');
   });
   it('joins the theme root classes with the caller className in elementClass', () => {

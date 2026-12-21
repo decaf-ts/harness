@@ -53,6 +53,10 @@ export class DcfChatApprovalComponent implements IDecafComponent {
   readonly rejectReason = input<string | null>(null);
   readonly status = input<AgentChatApprovalStatus>('pending');
   readonly disabled = input(false);
+  /** Optional translation key overriding the approve button label. */
+  readonly approveLabelKey = input<string>('component.agent.chat_approval.approve');
+  /** Optional translation key overriding the reject button label. */
+  readonly rejectLabelKey = input<string>('component.agent.chat_approval.reject');
   readonly className = input('');
   readonly uid = input('');
   readonly locale = model('');

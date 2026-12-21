@@ -79,8 +79,12 @@
                 [canEdit]="false"
                 [canDelete]="false"
                 [canCopy]="true"
+                [canRollback]="rollbackTargets().has(message.id)"
+                [canFork]="true"
                 [persistent]="true"
                 [copyLabelKey]="'component.agent.message.copy_assistant'"
+                (rollback)="handleRollback(message)"
+                (fork)="handleFork(message)"
               />
             }
             @if (timestampOf(message.createdAt); as stamp) {
@@ -146,6 +150,20 @@
         (navigate)="handleNavigate($event)"
         (dismiss)="handleAtDismiss()"
       />
+    }
+    @if (pendingApproval(); as approval) {
+      <div [class]="theme.approvalDock" data-testid="workspace-approval-dock">
+        <ngx-decaf-chat-approval
+          [runId]="approval.id"
+          [toolName]="approvalToolName(approval)"
+          [payload]="approvalPayload(approval)"
+          [className]="theme.approvalCard"
+          [approveLabelKey]="'harness.workspace.approval.allow_once'"
+          [rejectLabelKey]="'harness.workspace.approval.deny'"
+          (approve)="handleApprovalDecision(true)"
+          (reject)="handleApprovalDecision(false)"
+        />
+      </div>
     }
     <ngx-decaf-chat-composer
       #composer

@@ -15,7 +15,9 @@ import {
   Component,
   OnInit,
   computed,
+  effect,
   inject,
+  untracked,
   viewChild,
 } from "@angular/core";
 import { Dynamic } from "@decaf-ts/for-angular";
@@ -47,6 +49,15 @@ export class HarnessWorkspaceSidebarComponent implements OnInit {
       path: workspace.path,
     }))
   );
+
+  constructor() {
+    effect(() => {
+      this.page.sessions();
+      untracked(() => {
+        this.sessions()?.refresh();
+      });
+    });
+  }
 
   ngOnInit(): void {
     void this.page.init();

@@ -33,6 +33,7 @@ import { DcfButtonComponent, DcfIconComponent, Dynamic } from "@decaf-ts/for-ang
 import {
   AgentChatService,
   DcfChatAttachmentInputComponent,
+  DcfChatApprovalComponent,
   DcfChatIconComponent,
   DcfChatAttachmentPreviewComponent,
   DcfChatComposerComponent,
@@ -48,6 +49,7 @@ import {
   DcfChatThinkingMessageComponent,
   formatMessageTimestamp,
 } from "@harness/agent";
+import type { TerminalInteractionSnapshot } from "@decaf-ts/for-angular/terminal";
 import { DcfTranslatePipe, NgxTranslateService } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import type { AgentChatMessageView, AgentChatModel, AgentChatStagedAttachment, AgentChatVisibilityMode, ChatNavigationItem } from "@harness/agent";
@@ -88,6 +90,7 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
   imports: [
     DcfChatConversationComponent,
     DcfChatGreetingComponent,
+    DcfChatApprovalComponent,
     DcfChatMessageActionsComponent,
     DcfChatMessageComponent,
     DcfChatThinkingMessageComponent,
@@ -147,6 +150,8 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   private readonly router = inject(Router);
   /** Shared state of the Workspace page slots. */
   protected readonly page = inject(WorkspaceService);
+  /** Oldest pending terminal approval interaction of the active session, or `null`. */
+  protected readonly pendingApproval = this.page.pendingApproval;
   private readonly preferences = inject(HarnessPreferencesService);
   /** Non-empty hero headline overriding the greeting title, or `null`. */
   protected readonly greetingTitle = computed(() => {
@@ -209,6 +214,21 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
 
   /** Transcript messages. */
   protected readonly messages = this.chat.messages;
+  /** Map of each assistant message id to the next user message id after it. */
+  protected readonly rollbackTargets = computed<Map<string, string>>(() => {
+    const messages = this.messages();
+    const targets = new Map<string, string>();
+    for (let index = 0; index < messages.length; index += 1) {
+      if (messages[index].role !== "assistant") continue;
+      for (let next = index + 1; next < messages.length; next += 1) {
+        if (messages[next].role === "user") {
+          targets.set(messages[index].id, messages[next].id);
+          break;
+        }
+      }
+    }
+    return targets;
+  });
   /** Turn activity keyed by the user message that opened each turn. */
   protected readonly turnByMessage = computed(() => {
     const messages = this.messages().map((message) => ({
@@ -456,6 +476,67 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
       });
       return;
     }
+  }
+
+  /**
+   * @description Roll back the conversation to the next user message after an assistant message
+   * @summary Delegates to {@link WorkspaceService.rollbackToMessage}; the rewind plugin forks
+   * before that user message and the returned child opens as the active session.
+   * @param {AgentChatMessageView} message Assistant transcript entry.
+   * @return {void}
+   */
+  protected handleRollback(message: AgentChatMessageView): void {
+    const nextUserId = this.rollbackTargets().get(message.id);
+    const sessionId = this.page.activeSessionId() ?? this.chat.sessionId;
+    if (!nextUserId || !sessionId) return;
+    void this.page.rollbackToMessage(sessionId, nextUserId);
+  }
+
+  /**
+   * @description Fork the conversation at an assistant message
+   * @summary Delegates to {@link WorkspaceService.forkFromMessage}; the returned child opens
+   * as the active session while the source stays active and listed.
+   * @param {AgentChatMessageView} message Assistant transcript entry.
+   * @return {void}
+   */
+  protected handleFork(message: AgentChatMessageView): void {
+    const sessionId = this.page.activeSessionId() ?? this.chat.sessionId;
+    if (!sessionId) return;
+    void this.page.forkFromMessage(sessionId, message.id);
+  }
+
+  /** Tool name carried by a pending approval interaction, or `null`. */
+  protected approvalToolName(interaction: TerminalInteractionSnapshot): string | null {
+    const payload = interaction.payload ?? {};
+    const toolName = payload["toolName"];
+    return typeof toolName === "string" && toolName.trim().length > 0 ? toolName : null;
+  }
+
+  /** Request payload shown in the approval dock: the tool arguments when present, else the payload. */
+  protected approvalPayload(interaction: TerminalInteractionSnapshot): unknown {
+    const payload = interaction.payload ?? {};
+    const args = payload["arguments"];
+    if (
+      args &&
+      typeof args === "object" &&
+      !Array.isArray(args) &&
+      Object.keys(args as Record<string, unknown>).length > 0
+    ) {
+      return args;
+    }
+    return payload;
+  }
+
+  /**
+   * @description Answer the pending approval interaction and refocus the composer on success
+   * @param {boolean} approved `true` for Allow once, `false` for Deny.
+   * @return {Promise<void>}
+   */
+  protected async handleApprovalDecision(approved: boolean): Promise<void> {
+    const interaction = this.pendingApproval();
+    if (!interaction) return;
+    const answered = await this.page.answerApproval(interaction.id, approved);
+    if (answered) this.composer()?.focus();
   }
 
   /**

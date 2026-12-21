@@ -57,7 +57,12 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     };
     this.runs.set(runId, active);
 
-    await this.api.ensureSession(sessionId, titleOf(request.message));
+    const workspaceId = this.workspace()?.activeWorkspaceId() ?? undefined;
+    await this.api.ensureSession(
+      sessionId,
+      titleOf(request.message),
+      workspaceId,
+    );
 
     const stream = this.api.startEventStream(sessionId, {
       onFrame: (frame) => {

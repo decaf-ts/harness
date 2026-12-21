@@ -1,6 +1,6 @@
 # DcfChatMessageActionsComponent
 
-`DcfChatMessageActionsComponent` renders message actions according to the author role and explicit capability overrides. It copies text, emits vote changes, and requests edits or deletion. Every control — including the overflow trigger and its menu items — is the shared library button; the decorative symbols continue to use the agent icon component.
+`DcfChatMessageActionsComponent` renders message actions according to the author role and explicit capability overrides. It copies text, rolls back or forks from an assistant message, emits vote changes, and requests edits or deletion. Every control — including the overflow trigger and its menu items — is the shared library button; the decorative symbols continue to use the agent icon component.
 
 ## Usage
 
@@ -25,9 +25,11 @@
 | `running` | `false` | Disables every action while a response streams. |
 | `vote` | `null` | Initial `up` or `down` vote. |
 | `canCopy`, `canVote`, `canEdit`, `canDelete` | `null` | Optional capability overrides. |
+| `canRollback`, `canFork` | `null` | Capability overrides for the labeled assistant actions; assistant messages allow both by default. `canRollback: false` renders Roll back disabled. |
 | `persistent` | `false` | Marks the action bar persistent (`data-persistent="true"` on the root). |
 | `actionsMode` | `always` | Action bar visibility: `always`, `hover` (hover/focus reveal), or `never`. |
 | `copy`, `voteChange`, `edit`, `deleteMessage` | — | Emit copied text, vote changes, or message ids. |
+| `rollback`, `fork` | — | Emit the assistant message id for "Roll back to here" and "Fork". |
 
 The component uses `role="toolbar"`; each button has a translated accessible name mirrored as a `title` tooltip, and pressed state where applicable. The overflow trigger and menu items carry their ARIA role, `aria-expanded`/`aria-haspopup` and `data-action` on the inner native button through `HarnessInnerAriaDirective`; destructive menu items also expose `data-destructive`. Keyboard focus and target size come from the theme classes in `theme.ts`. Clipboard failures still emit the copy event. A temporary copied state resets after two seconds, and its timer is cleared on destroy.
 
@@ -35,7 +37,7 @@ Translation keys are under `component.agent.messageActions` for the toolbar and 
 
 ## Role defaults
 
-- Assistant messages offer copy, vote and delete.
+- Assistant messages offer copy, vote and delete; "Roll back to here" and "Fork" are icon+label buttons beside copy, with translated labels (`component.agent.messageActions.rollback`, `.fork`) and accessible names. Roll back is disabled when `canRollback` is `false`; Fork stays enabled unless `canFork` is `false`.
 - User messages offer copy, edit and delete.
 - System and error messages offer delete by default.
 - Each nullable `can*` input overrides only its matching role default.

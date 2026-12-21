@@ -17,6 +17,8 @@ Import `DcfChatApprovalComponent` from `@decaf-ts/for-angular/agent`.
 | `rejectReason` | input signal | Optional denial reason. |
 | `status` | input signal | `pending`, `approved` or `rejected`. |
 | `disabled` | input signal | Disables both actions without changing status. |
+| `approveLabelKey` | input signal | Translation key for the approve button label; defaults to `component.agent.chat_approval.approve`. |
+| `rejectLabelKey` | input signal | Translation key for the reject button label; defaults to `component.agent.chat_approval.reject`. |
 | `approve` | output | Emits `{type: 'resume', runId, resumeData}` while pending and enabled. |
 | `reject` | output | Emits `{type: 'deny', runId}` and includes `reason` only when non-empty. |
 | `className`, `uid`, `locale`, `refreshing`, `enableDarkMode` | component contract signals | Shared Decaf values. |
@@ -30,7 +32,8 @@ Import `DcfChatApprovalComponent` from `@decaf-ts/for-angular/agent`.
 - Actions use `ngx-decaf-button` with translated accessible names. Buttons are
   disabled after a decision and when the caller disables the prompt.
 - All default title, status, payload, action and group labels use
-  `component.agent.chat_approval.*` catalog keys.
+  `component.agent.chat_approval.*` catalog keys; `approveLabelKey` and
+  `rejectLabelKey` override the action labels for a host using its own keys.
 - `NgxMediaService` synchronizes the dark palette unless disabled. Theme
   utilities live in `theme.ts`; the stylesheet has no active declarations.
 

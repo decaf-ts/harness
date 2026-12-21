@@ -31,6 +31,8 @@ export interface IHarnessWorkspaceChatTheme {
   readonly timestamp: string;
   readonly timestampAssistant: string;
   readonly queuedBubble: string;
+  readonly approvalDock: string;
+  readonly approvalCard: string;
   readonly errorBlock: string;
   readonly errorTitleRow: string;
   readonly errorTitle: string;
@@ -65,6 +67,9 @@ export const harnessWorkspaceChatTheme = {
     'px-1 text-[11px] leading-[16.5px] tabular-nums text-[var(--dcf-harness-fg-muted)] opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none motion-reduce:duration-0! whitespace-nowrap',
   queuedBubble:
     'w-fit max-w-[min(78%,560px)] self-end rounded-[10px] border border-dashed border-gray-300 bg-transparent px-3 py-2.5 text-sm leading-[1.55] text-gray-500 dark:border-white/15 dark:text-gray-400',
+  approvalDock:
+    'mx-auto w-full min-w-0 max-w-[744px] rounded-[14px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)]/85 px-1 py-[2px] backdrop-blur-sm',
+  approvalCard: 'bg-transparent! dark:bg-transparent! shadow-none!',
   errorBlock: 'mt-[-6px] flex w-full min-w-0 flex-col items-start gap-1.5',
   errorTitleRow: 'inline-flex items-center gap-1.5 text-[var(--dcf-harness-color-danger)]',
   errorTitle: 'text-xs font-medium leading-4',
@@ -182,6 +187,8 @@ export const harnessWorkspaceMessageActionsTheme: Partial<IChatMessageActionsThe
   root: 'dcf-chat-message-actions flex items-center gap-2',
   action:
     'inline-flex size-7 min-h-0 min-w-0 shrink-0 items-center justify-center rounded-[8px] border-0 bg-transparent p-0 text-[var(--dcf-harness-fg-muted)] transition-colors motion-reduce:duration-0! hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none forced-colors:border-[ButtonText]',
+  actionLabeled:
+    'inline-flex h-7 min-h-0 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] border-0 bg-transparent px-2 text-[12px] leading-none text-[var(--dcf-harness-fg-muted)] transition-colors motion-reduce:duration-0! hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none forced-colors:border-[ButtonText]',
   state: {
     active: 'text-[var(--dcf-harness-color-success)]',
   },

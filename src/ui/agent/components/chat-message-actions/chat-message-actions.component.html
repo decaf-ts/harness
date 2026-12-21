@@ -5,6 +5,16 @@
       <ngx-decaf-chat-icon [name]="copied() ? 'check' : 'copy'" [size]="15" />
     </ngx-decaf-button>
   }
+  @if (role() === 'assistant') {
+    <ngx-decaf-button data-action="rollback" type="button" [unstyled]="true" [className]="t.actionLabeled" [aria-label]="'component.agent.messageActions.rollback' | translate" [attr.title]="'component.agent.messageActions.rollback' | translate" [disabled]="running() || !canRollbackNow()" (clickEvent)="rollbackMessage()">
+      <ngx-decaf-chat-icon name="rollback" [size]="15" />
+      <span>{{ 'component.agent.messageActions.rollback' | translate }}</span>
+    </ngx-decaf-button>
+    <ngx-decaf-button data-action="fork" type="button" [unstyled]="true" [className]="t.actionLabeled" [aria-label]="'component.agent.messageActions.fork' | translate" [attr.title]="'component.agent.messageActions.fork' | translate" [disabled]="running() || !canForkNow()" (clickEvent)="forkMessage()">
+      <ngx-decaf-chat-icon name="fork" [size]="15" />
+      <span>{{ 'component.agent.messageActions.fork' | translate }}</span>
+    </ngx-decaf-button>
+  }
   @if (canVoteNow()) {
     <ngx-decaf-button data-action="vote-up" [unstyled]="true" [className]="t.action + ' ' + (activeVote() === 'up' ? t.state.active : '')" [aria-label]="'component.agent.messageActions.voteUp' | translate" [attr.title]="'component.agent.messageActions.voteUp' | translate" [ariaPressed]="activeVote() === 'up'" [disabled]="running()" (clickEvent)="toggleVote('up')"><ngx-decaf-chat-icon name="vote-up" [size]="15" /></ngx-decaf-button>
     <ngx-decaf-button data-action="vote-down" [unstyled]="true" [className]="t.action + ' ' + (activeVote() === 'down' ? t.state.active : '')" [aria-label]="'component.agent.messageActions.voteDown' | translate" [attr.title]="'component.agent.messageActions.voteDown' | translate" [ariaPressed]="activeVote() === 'down'" [disabled]="running()" (clickEvent)="toggleVote('down')"><ngx-decaf-chat-icon name="vote-down" [size]="15" /></ngx-decaf-button>

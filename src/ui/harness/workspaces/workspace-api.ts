@@ -7,6 +7,25 @@
  */
 import { InjectionToken } from '@angular/core';
 import type { LlmProviderDescriptor } from '@decaf-ts/harness/shared';
+import type {
+  TerminalApprovalDecision,
+  TerminalInteractionSnapshot,
+  TerminalQuestionResult,
+} from '@decaf-ts/for-angular/terminal';
+import type { WorkspaceLiveFrame } from './workspace-turn-state';
+
+/** Live frame stream handlers consumed by the workspace service. */
+export interface WorkspaceEventStreamHandlers {
+  onFrame(frame: WorkspaceLiveFrame): void;
+  onError(error: unknown): void;
+  onClose?(): void;
+}
+
+/** Started live frame stream returned by {@link HarnessWorkspaceApi.startEventStream}. */
+export interface WorkspaceEventStream {
+  controller: AbortController;
+  ready: Promise<void>;
+}
 
 /** One registered workspace as returned by `GET /workspaces`. */
 export interface WorkspaceSummary {
@@ -97,6 +116,35 @@ export interface HarnessFilesSettings {
   ignorePastedMentions?: boolean;
 }
 
+/** Request accepted by `POST /sessions/:id/rewind`. */
+export interface WorkspaceRewindRequest {
+  /** Durable id of the `user/message` event to retract. */
+  retractedUserMessageId: string;
+}
+
+/** Normalized result of `POST /sessions/:id/rewind`. */
+export interface WorkspaceRewindResult {
+  sourceSessionId: string;
+  childSessionId: string;
+  sourceArchived: boolean;
+  child?: HarnessSession;
+}
+
+/** Request accepted by `POST /sessions/:id/fork`. */
+export interface WorkspaceForkRequest {
+  /** Durable id of the assistant or user message event to fork at. */
+  messageId: string;
+  /** Optional child title; defaults to the source title. */
+  title?: string;
+}
+
+/** Result of `POST /sessions/:id/fork`. */
+export interface WorkspaceForkResult {
+  sessionId: string;
+  sourceSessionId: string;
+  boundarySeq: number;
+}
+
 /** One indexed workspace entry returned by `GET /files/search`. */
 export interface HarnessFileEntry {
   path: string;
@@ -140,6 +188,43 @@ export interface HarnessWorkspaceApi {
   costTotals(sessionId?: string): Promise<CostTotals>;
   /** Read the effective budget/cap view. */
   aiBudget(options?: { scope?: HarnessBudgetScope; projectId?: string }): Promise<HarnessBudgetView>;
+  /**
+   * Open the live SSE frame stream for one session.
+   * @summary Mirrors `HarnessApiClient.startEventStream`; the returned
+   * controller aborts the stream and `ready` settles when connected.
+   */
+  startEventStream(
+    sessionId: string | undefined,
+    handlers: WorkspaceEventStreamHandlers
+  ): WorkspaceEventStream;
+  /** Rewind a session before one of its user messages through the rewind plugin. */
+  rewindSession(
+    sessionId: string,
+    request: WorkspaceRewindRequest
+  ): Promise<WorkspaceRewindResult>;
+  /** Fork a session at one of its durable messages through `POST /sessions/:id/fork`. */
+  forkSession(
+    sessionId: string,
+    request: WorkspaceForkRequest
+  ): Promise<WorkspaceForkResult>;
+  /** List the pending terminal interactions, optionally for one session. */
+  terminalInteractions(
+    sessionId?: string,
+    options?: { quiet?: boolean }
+  ): Promise<TerminalInteractionSnapshot[]>;
+  /** Answer a terminal question or record an approval decision. */
+  answerTerminalInteraction(
+    id: string,
+    answer: TerminalQuestionResult | TerminalApprovalDecision,
+    reason?: string,
+    options?: { quiet?: boolean }
+  ): Promise<TerminalInteractionSnapshot>;
+  /** Cancel a pending terminal interaction. */
+  cancelTerminalInteraction(
+    id: string,
+    reason?: string,
+    options?: { quiet?: boolean }
+  ): Promise<TerminalInteractionSnapshot>;
 }
 
 /** Injection token of the Workspace page API contract. */

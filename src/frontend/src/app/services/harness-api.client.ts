@@ -85,6 +85,24 @@ export interface HarnessRewindRequest {
   retractedUserMessageId: string;
 }
 
+/** Request body for `POST /sessions/:id/fork`. */
+export interface HarnessForkRequest {
+  /** Durable id of the `assistant/message` or `user/message` event to fork at. */
+  messageId: string;
+  /** Optional child title; defaults to the source title. */
+  title?: string;
+}
+
+/** Result of `POST /sessions/:id/fork`. */
+export interface HarnessForkResult {
+  /** Child session the fork created. */
+  sessionId: string;
+  /** Source session that keeps its history and stays active. */
+  sourceSessionId: string;
+  /** Inclusive durable boundary seq copied into the child. */
+  boundarySeq: number;
+}
+
 /** Normalized result of `POST /sessions/:id/rewind` (P1-2). */
 export interface HarnessRewindResult {
   /** Source session the rewind forked from. */
@@ -1108,8 +1126,22 @@ export class HarnessApiClient {
     };
   }
 
-  /** Ensure a session row exists for the chat's session id. */
-  async ensureSession(sessionId: string, title?: string): Promise<HarnessSession> {
+  /**
+   * Ensure a session row exists for the chat's session id.
+   * @summary Reads the session first and creates it on a 404, forwarding the
+   * optional `workspaceId` scope so a new workspace chat session belongs to its
+   * workspace; the scope is omitted when absent.
+   * @param {string} sessionId - durable session id (or pre-assigned chat id).
+   * @param {string} [title] - session title for a newly created row.
+   * @param {string} [workspaceId] - active workspace id to scope the new row.
+   * @return {Promise<HarnessSession>} the existing or created session row.
+   * @method
+   */
+  async ensureSession(
+    sessionId: string,
+    title?: string,
+    workspaceId?: string,
+  ): Promise<HarnessSession> {
     try {
       return await this.getSession(sessionId);
     } catch (error) {
@@ -1118,7 +1150,11 @@ export class HarnessApiClient {
       }
     }
     try {
-      return await this.createSession({ sessionId, ...(title ? { title } : {}) });
+      return await this.createSession({
+        sessionId,
+        ...(title ? { title } : {}),
+        ...(workspaceId ? { workspaceId } : {}),
+      });
     } catch (error) {
       if (error instanceof HttpErrorResponse && (error.status === 400 || error.status === 409)) {
         return this.getSession(sessionId);
@@ -1192,6 +1228,40 @@ export class HarnessApiClient {
       request,
     );
     return normalizeRewindResult(raw, sessionId);
+  }
+
+  /**
+   * Fork a session at one of its durable messages.
+   * @summary Calls `POST /sessions/:id/fork` with `{ messageId, title? }` and
+   * normalizes the `{ sessionId, sourceSessionId, boundarySeq }` response. The
+   * source session keeps its history and stays active and listed.
+   * @param {string} sessionId - the source session id.
+   * @param {HarnessForkRequest} request - the message id to fork at and an optional title.
+   * @return {Promise<HarnessForkResult>} the child session id, source id and boundary seq.
+   * @method
+   */
+  async forkSession(
+    sessionId: string,
+    request: HarnessForkRequest,
+  ): Promise<HarnessForkResult> {
+    const raw = await this.request<Record<string, any>>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/fork`,
+      request,
+    );
+    return {
+      sessionId:
+        typeof raw?.["sessionId"] === "string" ? raw["sessionId"] : "",
+      sourceSessionId:
+        typeof raw?.["sourceSessionId"] === "string"
+          ? raw["sourceSessionId"]
+          : sessionId,
+      boundarySeq:
+        typeof raw?.["boundarySeq"] === "number" &&
+        Number.isFinite(raw["boundarySeq"])
+          ? raw["boundarySeq"]
+          : 0,
+    };
   }
 
   /**
@@ -1807,12 +1877,21 @@ export class HarnessApiClient {
     );
   }
 
-  /** List the pending terminal interactions, optionally for one session. */
-  async terminalInteractions(sessionId?: string): Promise<TerminalInteractionSnapshot[]> {
+  /**
+   * List the pending terminal interactions, optionally for one session.
+   * @summary Pass `quiet` when the optional terminal plugin may be disabled so
+   * an expected 404 is not logged.
+   */
+  async terminalInteractions(
+    sessionId?: string,
+    options: { quiet?: boolean } = {},
+  ): Promise<TerminalInteractionSnapshot[]> {
     const query = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : "";
     const response = await this.request<TerminalInteractionSnapshot[]>(
       "GET",
       `/terminal/interactions${query}`,
+      undefined,
+      options,
     );
     return Array.isArray(response) ? response : [];
   }
@@ -1825,28 +1904,38 @@ export class HarnessApiClient {
     );
   }
 
-  /** Answer a terminal question or record an approval decision. */
+  /**
+   * Answer a terminal question or record an approval decision.
+   * @summary Pass `quiet` to keep an expected failure out of the application log.
+   */
   async answerTerminalInteraction(
     id: string,
     answer: TerminalQuestionResult | TerminalApprovalDecision,
     reason?: string,
+    options: { quiet?: boolean } = {},
   ): Promise<TerminalInteractionSnapshot> {
     return this.request<TerminalInteractionSnapshot>(
       "POST",
       `/terminal/interactions/${encodeURIComponent(id)}/answer`,
       { answer, ...(reason ? { reason } : {}) },
+      options,
     );
   }
 
-  /** Cancel a pending terminal interaction. */
+  /**
+   * Cancel a pending terminal interaction.
+   * @summary Pass `quiet` to keep an expected failure out of the application log.
+   */
   async cancelTerminalInteraction(
     id: string,
     reason?: string,
+    options: { quiet?: boolean } = {},
   ): Promise<TerminalInteractionSnapshot> {
     return this.request<TerminalInteractionSnapshot>(
       "POST",
       `/terminal/interactions/${encodeURIComponent(id)}/cancel`,
       reason ? { reason } : {},
+      options,
     );
   }
 

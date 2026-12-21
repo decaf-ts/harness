@@ -54,6 +54,38 @@ scrolls `[data-slot="transcript"]` so the target message is at the top (reduced 
 a scroll listener tracks the user message in the transcript top area as the active mark. Items
 and previews update live while a reply streams.
 
+## Session scope, live actions, approvals and message actions
+
+- **Session scope and reload.** A new workspace chat session is created with the active
+  `workspaceId` (`HarnessAgentChatTransport.send` -> `ensureSession`), so the sidebar lists it
+  live through the sidebar's `page.sessions()` effect and the reusable sessions list
+  `refresh()`. `newSession` mirrors `?sessionId=` in the route, and a first `sendMessage` with no
+  active session adopts `chat.sessionId` as active and mirrors the route before sending; a bare
+  `/workspace/<id>` route never auto-opens the last session. A URL carrying `?sessionId=` opens
+  the session through `openSessionInternal`/`loadTranscript`.
+- **Live GenUI action replies.** `GenuiActionEvents` (root signal carrier in `@harness/gen-ui`)
+  publishes an accepted `POST /genui/actions` response (`accepted: true`). For the active session
+  `WorkspaceService` opens `startEventStream(sessionId)`, folds durable `session/event` frames via
+  `recordLiveFrame`, reloads the transcript on `turn/end` and aborts the stream; switching session
+  or destroying closes it.
+- **Approval dock.** The oldest pending approval interaction of the active session
+  (`WorkspaceService.pendingApproval`, refreshed quietly on session change, after answers, on
+  turn finish and by a quiet poll) renders above the composer in a translucent dock
+  (`data-testid="workspace-approval-dock"`, max-width 744 px) using `ngx-decaf-chat-approval` with
+  its buttons labelled by `harness.workspace.approval.allow_once`/`deny`. Decisions post
+  `POST /terminal/interactions/:id/answer`, remove the dock on success and refocus the composer;
+  a disabled terminal plugin (404) or failing request renders no dock and logs no console error.
+- **Roll back to here / Fork.** Assistant action rows carry both labeled buttons
+  (`component.agent.messageActions.rollback`/`.fork`); Roll back is disabled when no later user
+  message exists. Roll back calls `POST /sessions/:id/rewind` with the next user message id; Fork
+  calls `POST /sessions/:id/fork` with the assistant message id. Both open the returned child as
+  the active session, mirror `?sessionId=` and refresh the sessions list; the fork source stays
+  active and listed.
+- **Queued composer messages.** Messages queued while a turn runs persist per session under
+  `localStorage` key `dcf-harness-workspace-queue:<sessionId>` (JSON `[{ id, text, attachments }]`),
+  restore when that session opens, flush one by one when the chat is idle, and the stored key is
+  removed when drained or the queue is cleared/workspace switches.
+
 ## Branding readers
 
 The empty-session greeting injects the root `HarnessPreferencesService` (`src/ui/harness/settings`):

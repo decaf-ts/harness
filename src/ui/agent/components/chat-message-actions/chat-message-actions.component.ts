@@ -42,7 +42,7 @@ import type { IChatMessageActionsTheme } from './theme';
 /** Sort fallback for actions without an explicit `order`. */
 const LAST_ORDER = Number.MAX_SAFE_INTEGER;
 
-/** Per-message action bar: copy, vote, edit, and delete, with role-aware defaults and a temporary copied state. */
+/** Per-message action bar: copy, roll back, fork, vote, edit, and delete, with role-aware defaults and a temporary copied state. */
 @Dynamic()
 @Component({
   selector: 'ngx-decaf-chat-message-actions',
@@ -79,6 +79,10 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   readonly canEdit = input<boolean | null>(null);
   /** Capability override for deleting. */
   readonly canDelete = input<boolean | null>(null);
+  /** Capability override for "Roll back to here"; assistant messages allow it by default. */
+  readonly canRollback = input<boolean | null>(null);
+  /** Capability override for "Fork"; assistant messages allow it by default. */
+  readonly canFork = input<boolean | null>(null);
   /** Visibility mode of the action bar: `always` (default), `hover`/focus, or `never`. */
   readonly actionsMode = input<AgentChatVisibilityMode>('always');
   /** Marks the action bar persistent (`data-persistent="true"` on the root). */
@@ -94,7 +98,7 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   readonly enableDarkMode = input(true);
 
   /** Emits the copied text. */
-  // eslint-disable-next-line @angular-eslint/no-output-native -- Public event name is already in use.
+  // Public event name is already in use.
   readonly copy = output<string>();
   /** Emits vote changes for the message. */
   readonly voteChange = output<AgentChatMessageVoteChange>();
@@ -102,6 +106,10 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   readonly edit = output<string>();
   /** Emits the id of the message to delete. */
   readonly deleteMessage = output<string>();
+  /** Emits the id of the assistant message to roll back to. */
+  readonly rollback = output<string>();
+  /** Emits the id of the assistant message to fork at. */
+  readonly fork = output<string>();
   /** Emits the contributed action the user selected. */
   readonly messageAction = output<AgentChatMessageActionEvent>();
 
@@ -120,6 +128,14 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   readonly canEditNow = computed(() => this.canEdit() ?? this.role() === 'user');
   /** Effective delete capability. */
   readonly canDeleteNow = computed(() => this.canDelete() ?? true);
+  /** Effective rollback capability; assistant messages allow it unless overridden. */
+  readonly canRollbackNow = computed(
+    () => this.role() === 'assistant' && (this.canRollback() ?? true)
+  );
+  /** Effective fork capability; assistant messages allow it unless overridden. */
+  readonly canForkNow = computed(
+    () => this.role() === 'assistant' && (this.canFork() ?? true)
+  );
   readonly elementClass = computed(() => {
     const base = `${this.resolvedTheme().root} ${this.className()}`.trim();
     const visibility = this.resolvedTheme().visibility[this.actionsMode()] ?? '';
@@ -186,6 +202,18 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   removeMessage(): void {
     if (this.running()) return;
     this.deleteMessage.emit(this.messageId());
+  }
+
+  /** Requests rolling the conversation back to this assistant message. */
+  rollbackMessage(): void {
+    if (this.running() || !this.canRollbackNow()) return;
+    this.rollback.emit(this.messageId());
+  }
+
+  /** Requests forking the conversation at this assistant message. */
+  forkMessage(): void {
+    if (this.running() || !this.canForkNow()) return;
+    this.fork.emit(this.messageId());
   }
 
   /** Toggles the contributed-action overflow menu. */

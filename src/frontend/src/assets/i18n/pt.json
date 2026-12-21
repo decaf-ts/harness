@@ -2044,10 +2044,26 @@
       "messageActions": {
         "label": "Ações da mensagem",
         "copy": "Copiar mensagem",
+        "rollback": "Voltar até aqui",
+        "fork": "Bifurcar",
         "voteUp": "Boa resposta",
         "voteDown": "Resposta ruim",
         "edit": "Editar mensagem",
         "delete": "Excluir mensagem"
+      },
+      "chat_approval": {
+        "title": "Aprovação necessária",
+        "run": "Execução",
+        "payload": "Conteúdo suspenso",
+        "empty_payload": "Nenhum conteúdo fornecido.",
+        "actions": "Ações de aprovação",
+        "approve": "Aprovar",
+        "reject": "Rejeitar",
+        "status": {
+          "pending": "Aguardando aprovação",
+          "approved": "Aprovado",
+          "rejected": "Rejeitado"
+        }
       },
       "codeBlock": {
         "label": "Código",
