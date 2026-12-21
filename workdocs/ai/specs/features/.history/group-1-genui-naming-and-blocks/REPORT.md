@@ -315,3 +315,102 @@ and `src/frontend/node_modules` are removed, ports 3987/4210 are free, and the g
 - reviewer: not available
 
 STATUS: BLOCKED - C24 live walk not proven (RAM session store lost when the run was interrupted) and C28 reload restore failed on pre-existing part-id drift in AgentChatService.projectParts (outside spec files)
+
+---
+
+## Review
+
+**Reviewer:** 2026-12-21, worktree `.claude/worktrees/genui`, branch `task/genui-2f58d598`,
+head `77e32aa`, base `cf7d325230df8f697295a87bbe5ed4c188410364`. The two commits between the
+base and the task's first commit (`bcb69d0`, `e211174`) belong to the previously delivered
+workspace settings/branding task; the task diff is `e211174..HEAD` (67 files).
+
+### Gates rerun at head (one command at a time, foreground)
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Gen-ui plugin build | `npm --workspace @decaf-ts/harness-genui run build` | exit 0 (`Scripts built successfully.`) |
+| Server typecheck | `npx tsc -p tsconfig.json --noEmit` | exit 0 (`TypeScript: No errors found`) |
+| Frontend typecheck | `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 \| grep 'error TS' \| grep -vc TS6059)" = 0` | exit 0 |
+| Scoped lint | `npx eslint plugins/gen-ui/src src/ui/gen-ui/fence.ts tests/unit/plugins/gen-ui tests/unit/frontend/gen-ui --no-warn-ignored` | exit 0 (`ESLint: No issues found`) |
+| Scoped Jest (`Run jest` line) | exact line from `checks.md` | exit 0: `Test Suites: 20 passed, 20 total`; `Tests: 184 passed, 184 total`; log `evidence/review-head-jest.log` |
+
+All proof lines for C1-C22, C25-C27, C30 and the integration STEP lines matched (`C1`-`C22`,
+`C25`, `C26`, `C27`, `C30`, `STEP 1` boot/default/inactive/feedback/v2/actions, `STEP 2
+ToolRegistry executes validate_decaf_ui and the legacy validate_dsh_ui alias`).
+
+### Checks rerun at head
+
+- **C1-C22, C25-C27, C30 (Jest):** pass through the `Run jest` line above. Verified the new tests
+  exist and assert the claims: `tests/unit/plugins/gen-ui/decaf-naming.test.ts` scans shipped
+  source/copy and the 15 doc files and checks the alias constants, i18n, p9v row and STATE;
+  `genui-plugin-boot.test.ts` asserts both tools registered, alias description prefix, prompt text,
+  skill copy, plugin-detail catalogue ids and STEP 2 executes both names through `ToolRegistry`;
+  `genui-contract.test.ts` imports the fence parser from `src/ui/gen-ui/fence` and covers
+  C4/C26/C27; `genui-node-hover.test.ts` covers C30.
+- **C23 (live, reviewer):** pass. Real `custom`/`pdm` turn, session
+  `agent-chat-1797839431047-1`: `tool/call` `validate_decaf_ui` (`tool/result` `isError: false`,
+  `status=valid`), final `assistant/message` with a closed ```decaf-ui table fence; no legacy
+  names in any event; browser rendered the table (`Generated interface`, Option A/Option B), no
+  raw fence block. Matches the implementer's `**Walked:**` values; screenshot
+  `evidence/review-head-table-light-wide.png`.
+- **C24 (live, reviewer):** pass. Seeded persisted session `legacy-dsh-ui-review-1` (assistant
+  message with a ```dsh-ui callout fence, historical `tool/call` + `tool/result` named
+  `validate_dsh_ui`); reopened in the browser: GenUI callout component rendered
+  (`[data-genui-block="text:0"][data-genui-spec="text:0:inline"]`, `ngx-decaf-alert`), no `<pre>`
+  fallback and no raw fence; tool row shows `validate_dsh_ui`. A booted built-lib server executed
+  `validate_dsh_ui` through `ToolRegistry` with `isError: false` and `status=valid`. Evidence:
+  `evidence/review-head-c24-legacy-callout.png`, `evidence/review-head-c24-toolregistry.txt`.
+- **C26/C27:** pass. `genuiSegmentContext` in `src/ui/gen-ui/render-context.ts` is pure and used
+  by `GenuiFenceComponent`; single-fence C23 live identity is `text:5` / `text:5:inline` with key
+  `decaf.genui.state:agent-chat-1797839431047-1:text:5:text:5:inline`; two-fence live DOM gives
+  distinct `data-genui-spec` `text:6:inline:0` / `text:6:inline:1` and distinct localStorage keys.
+- **C28:** action relay and per-block persistence pass (two values `alpha`/`beta` stored under
+  `:0`/`:1`; `POST /genui/actions` body carries `specId: "text:6:inline:1"`, `blockId: "text:6"`).
+  Reload restore fails because replay part ids drift (`text:6` live -> `text:0` replay), a
+  pre-existing defect: `AgentChatService.projectParts` line 399 (`id: \`text:${index}\``) is
+  identical at base `cf7d325` and in the task diff, base `genuiContext` already used `part.id`,
+  and `AgentChatService.ts`/`harness-session-transcript.ts` are untouched by this change, so
+  single-fence restore already failed at base by the same mechanism. Per the delegation rule this
+  is filed as `workdocs/ai/artifacts/BUG-21-12-2026-12-genui-block-state-does-not-restore-after.md`
+  (base proof recorded there), not a refusal. Evidence: `evidence/review-head-c28-before-reload.png`,
+  `evidence/review-head-live-walk.md`.
+- **C29:** pass. Real pointer hover: light `tr`/`td` = `oklch(0.985 0.002 247.839)`, dark
+  `tr`/`td` = `oklab(0.999994 0.0000455678 0.0000200868 / 0.05)`; rest both palettes
+  `rgba(0, 0, 0, 0)`. Screenshot `evidence/review-head-table-hover-dark-wide.png`.
+- **Panel publication:** unaffected by inspection: the panel effect publishes by
+  `context.sessionId` with unchanged fingerprint and the panel template branch is untouched.
+- **Static suites:** `saa-3804-background-flows.test.ts` FLOW-28 calls `validate_decaf_ui` for the
+  valid spec and keeps one legacy `validate_dsh_ui` call for the invalid spec; `p9v-plug-rows.ts`
+  row `PLUG-gen-ui-49` expects `validate_decaf_ui`, `P9V_ROWS` stays 123.
+
+### Findings
+
+Refusing findings: none.
+
+Notes (non-refusing):
+- C28 reload restore remains broken by the pre-existing text part-id drift, now tracked in
+  `BUG-21-12-2026-12` (out of scope for this task).
+- During streaming of a multi-fence reply, the first completed fence renders alone and writes an
+  empty state under the base `<sessionId>:<partId>:<partId>:inline` key before the second fence
+  switches both blocks to `:0`/`:1`; harmless orphan entry.
+- `decaf-naming.test.ts` C19 scans the shipped files that carried the rename; the other changed
+  non-doc files (fence component/template, node theme/template, `render-context.ts`) are not in
+  its list, but a repository grep confirms they carry no `dsh-ui`/`validate_dsh_ui` token.
+- The `src/ui` `*.spec.ts` files stay paused at base; their legacy cases were updated only.
+- `DECISION FLAGGED FOR REVIEW` items adopted by the implementer match `plan.md` `## Decision`
+  (P1 second `ValidateGenuiTool` instance, canonical-only docs plus PARITY note, DSH demo copy
+  untouched).
+
+### Documentation fixes (reviewer)
+
+DOC FIXED: `src/ui/agent/components/chat-message/README.md:101` - added the per-segment GenUI
+context contract for the touched chat-message component.
+DOC FIXED: `src/ui/gen-ui/components/genui-node/README.md:73` - added the table body hover token
+pair to the touched GenUI node component's README.
+
+### Tokens
+
+- reviewer: not available
+
+VERDICT: APPROVED
