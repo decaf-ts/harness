@@ -1,0 +1,2198 @@
+{
+  "wideLight": {
+    "workspaceExpanded": {
+      "collapsed": false,
+      "fixed": true,
+      "headerChildren": [
+        {
+          "tag": "DIV",
+          "testid": null,
+          "rect": {
+            "x": 14,
+            "y": 8,
+            "w": 211,
+            "h": 36,
+            "cx": 119.5,
+            "cy": 26
+          }
+        },
+        {
+          "tag": "APP-SHELL-MENU-ACTIONS",
+          "testid": null,
+          "rect": {
+            "x": 14,
+            "y": 56,
+            "w": 211,
+            "h": 36,
+            "cx": 119.5,
+            "cy": 74
+          }
+        },
+        {
+          "tag": "APP-WORKSPACE-SIDEBAR-HOST",
+          "testid": null,
+          "rect": {
+            "x": 14,
+            "y": 104,
+            "w": 211,
+            "h": 188,
+            "cx": 119.5,
+            "cy": 198
+          }
+        }
+      ],
+      "header": {
+        "x": 14,
+        "y": 8,
+        "w": 211,
+        "h": 284,
+        "cx": 119.5,
+        "cy": 150
+      },
+      "logo": {
+        "x": 14,
+        "y": 14,
+        "w": 24,
+        "h": 24,
+        "cx": 26,
+        "cy": 26
+      },
+      "logoImg": {
+        "x": 14,
+        "y": 14,
+        "w": 24,
+        "h": 24,
+        "cx": 26,
+        "cy": 26
+      },
+      "pin": {
+        "x": 189,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 207,
+        "cy": 26
+      },
+      "actionsContainer": {
+        "x": 14,
+        "y": 56,
+        "w": 211,
+        "h": 36,
+        "cx": 119.5,
+        "cy": 74
+      },
+      "actions": [
+        {
+          "id": "shell-menu-action-home",
+          "rect": {
+            "x": 14,
+            "y": 56,
+            "w": 36,
+            "h": 36,
+            "cx": 32,
+            "cy": 74
+          }
+        },
+        {
+          "id": "shell-menu-action-search",
+          "rect": {
+            "x": 54,
+            "y": 56,
+            "w": 36,
+            "h": 36,
+            "cx": 72,
+            "cy": 74
+          }
+        },
+        {
+          "id": "shell-menu-action-refresh",
+          "rect": {
+            "x": 94,
+            "y": 56,
+            "w": 36,
+            "h": 36,
+            "cx": 112,
+            "cy": 74
+          }
+        },
+        {
+          "id": "shell-menu-action-new-session",
+          "rect": {
+            "x": 134,
+            "y": 56,
+            "w": 36,
+            "h": 36,
+            "cx": 152,
+            "cy": 74
+          }
+        }
+      ],
+      "actionsInLogoRow": false,
+      "pinOverlapsLastAction": false,
+      "pinAtRowEnd": true,
+      "pinOnLogoLine": true,
+      "actionsBelowLogoRow": true,
+      "actionsBeforeWorkspace": true,
+      "homeAction": {
+        "x": 14,
+        "y": 56,
+        "w": 36,
+        "h": 36,
+        "cx": 32,
+        "cy": 74
+      },
+      "homeSvg": {
+        "x": 24,
+        "y": 66,
+        "w": 16,
+        "h": 16,
+        "cx": 32,
+        "cy": 74
+      },
+      "workspaceHost": {
+        "x": 14,
+        "y": 104,
+        "w": 211,
+        "h": 188,
+        "cx": 119.5,
+        "cy": 198
+      },
+      "workspaceTitle": "harness",
+      "chatFooterText": "harness\ntask/f49ca29c",
+      "chatFooterChildren": [
+        "workspace-footer-folder",
+        "workspace-footer-branch"
+      ],
+      "chatFooterRect": {
+        "x": 296,
+        "y": 872,
+        "w": 768,
+        "h": 24,
+        "cx": 680,
+        "cy": 884
+      },
+      "themeDark": false,
+      "bodyBg": "oklch(0.985 0 0)"
+    },
+    "workspaceRail": {
+      "collapsed": true,
+      "fixed": false,
+      "panelWidth": 48,
+      "header": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 76,
+        "cx": 23.5,
+        "cy": 46
+      },
+      "headerChildren": [
+        {
+          "tag": "DIV",
+          "testid": null,
+          "rect": {
+            "x": 5.5,
+            "y": 8,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 26
+          },
+          "opacity": "1"
+        },
+        {
+          "tag": "DIV",
+          "testid": null,
+          "rect": {
+            "x": 5.5,
+            "y": 48,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 66
+          },
+          "opacity": "1"
+        }
+      ],
+      "logo": {
+        "x": 11.5,
+        "y": 8,
+        "w": 24,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "logoImg": {
+        "x": 11.5,
+        "y": 14,
+        "w": 24,
+        "h": 24,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "logoParent": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "pin": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "pinSvg": {
+        "x": 15.5,
+        "y": 18,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "pinOpacity": "0",
+      "pinPosition": "absolute",
+      "pinParent": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "homeAction": {
+        "x": 5.5,
+        "y": 48,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "homeSvg": {
+        "x": 15.5,
+        "y": 58,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "nav": {
+        "x": 0,
+        "y": 84,
+        "w": 47,
+        "h": 606,
+        "cx": 23.5,
+        "cy": 387
+      },
+      "footer": {
+        "x": 0,
+        "y": 690,
+        "w": 47,
+        "h": 202,
+        "cx": 23.5,
+        "cy": 791
+      },
+      "footerButtons": [
+        {
+          "testid": "shell-menu-footer-theme-light",
+          "rect": {
+            "x": 5.5,
+            "y": 696,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 714
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 706,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 714
+          }
+        },
+        {
+          "testid": "shell-menu-footer-theme-dark",
+          "rect": {
+            "x": 5.5,
+            "y": 736,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 754
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 746,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 754
+          }
+        },
+        {
+          "testid": "shell-menu-footer-theme-system",
+          "rect": {
+            "x": 5.5,
+            "y": 776,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 794
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 786,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 794
+          }
+        },
+        {
+          "testid": "shell-menu-footer-settings",
+          "rect": {
+            "x": 5.5,
+            "y": 816,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 834
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 826,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 834
+          }
+        },
+        {
+          "testid": "shell-menu-footer-logout",
+          "rect": {
+            "x": 5.5,
+            "y": 856,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 874
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 866,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 874
+          }
+        }
+      ],
+      "language": {
+        "host": null,
+        "button": null,
+        "svg": null,
+        "classes": null
+      },
+      "headerButtonOpacityRevealClass": "absolute bg-transparent cursor-pointer dark:hover:bg-white/5 dark:hover:text-gray-300 dark:text-gray-400 flex focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group-hover:opacity-100 hover:bg-gray-100 hover:text-gray-700 inset-0 items-center justify-center opacity-0 rounded-lg shrink-0 size-9 text-gray-500"
+    },
+    "workspaceRailHover": {
+      "collapsed": true,
+      "fixed": false,
+      "panelWidth": 48,
+      "header": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 76,
+        "cx": 23.5,
+        "cy": 46
+      },
+      "headerChildren": [
+        {
+          "tag": "DIV",
+          "testid": null,
+          "rect": {
+            "x": 5.5,
+            "y": 8,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 26
+          },
+          "opacity": "1"
+        },
+        {
+          "tag": "DIV",
+          "testid": null,
+          "rect": {
+            "x": 5.5,
+            "y": 48,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 66
+          },
+          "opacity": "1"
+        }
+      ],
+      "logo": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "logoImg": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "cx": 0,
+        "cy": 0
+      },
+      "logoParent": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "pin": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "pinSvg": {
+        "x": 15.5,
+        "y": 18,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "pinOpacity": "1",
+      "pinPosition": "absolute",
+      "pinParent": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "homeAction": {
+        "x": 5.5,
+        "y": 48,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "homeSvg": {
+        "x": 15.5,
+        "y": 58,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "nav": {
+        "x": 0,
+        "y": 84,
+        "w": 47,
+        "h": 606,
+        "cx": 23.5,
+        "cy": 387
+      },
+      "footer": {
+        "x": 0,
+        "y": 690,
+        "w": 47,
+        "h": 202,
+        "cx": 23.5,
+        "cy": 791
+      },
+      "footerButtons": [
+        {
+          "testid": "shell-menu-footer-theme-light",
+          "rect": {
+            "x": 5.5,
+            "y": 696,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 714
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 706,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 714
+          }
+        },
+        {
+          "testid": "shell-menu-footer-theme-dark",
+          "rect": {
+            "x": 5.5,
+            "y": 736,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 754
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 746,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 754
+          }
+        },
+        {
+          "testid": "shell-menu-footer-theme-system",
+          "rect": {
+            "x": 5.5,
+            "y": 776,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 794
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 786,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 794
+          }
+        },
+        {
+          "testid": "shell-menu-footer-settings",
+          "rect": {
+            "x": 5.5,
+            "y": 816,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 834
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 826,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 834
+          }
+        },
+        {
+          "testid": "shell-menu-footer-logout",
+          "rect": {
+            "x": 5.5,
+            "y": 856,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 874
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 866,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 874
+          }
+        }
+      ],
+      "language": {
+        "host": null,
+        "button": null,
+        "svg": null,
+        "classes": null
+      },
+      "headerButtonOpacityRevealClass": "absolute bg-transparent cursor-pointer dark:hover:bg-white/5 dark:hover:text-gray-300 dark:text-gray-400 flex focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group-hover:opacity-100 hover:bg-gray-100 hover:text-gray-700 inset-0 items-center justify-center opacity-0 rounded-lg shrink-0 size-9 text-gray-500"
+    },
+    "workspaceRailHoverActive": "",
+    "workspaceRailFocusSteps": [
+      {
+        "tag": "BUTTON",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": true
+      },
+      {
+        "tag": "BUTTON",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": true
+      },
+      {
+        "tag": "BUTTON",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": true
+      },
+      {
+        "tag": "BUTTON",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": true
+      },
+      {
+        "tag": "BUTTON",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": true
+      },
+      {
+        "tag": "BUTTON",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": true
+      },
+      {
+        "tag": "BUTTON",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": false
+      },
+      {
+        "tag": "DIV",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": false
+      },
+      {
+        "tag": "TEXTAREA",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "chat-mic-button",
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "workspace-right-panel-tab",
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "workspace-right-panel-tab-close",
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": false
+      },
+      {
+        "tag": "INPUT",
+        "testid": null,
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "testid": "workspace-right-panel-card-workspace.inspector",
+        "isTarget": false,
+        "focusVisible": true,
+        "inPanel": false
+      }
+    ],
+    "workspaceRailFocus": {
+      "collapsed": true,
+      "fixed": false,
+      "panelWidth": 48,
+      "header": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 76,
+        "cx": 23.5,
+        "cy": 46
+      },
+      "headerChildren": [
+        {
+          "tag": "DIV",
+          "testid": null,
+          "rect": {
+            "x": 5.5,
+            "y": 8,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 26
+          },
+          "opacity": "1"
+        },
+        {
+          "tag": "DIV",
+          "testid": null,
+          "rect": {
+            "x": 5.5,
+            "y": 48,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 66
+          },
+          "opacity": "1"
+        }
+      ],
+      "logo": {
+        "x": 11.5,
+        "y": 8,
+        "w": 24,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "logoImg": {
+        "x": 11.5,
+        "y": 14,
+        "w": 24,
+        "h": 24,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "logoParent": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "pin": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "pinSvg": {
+        "x": 15.5,
+        "y": 18,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "pinOpacity": "0",
+      "pinPosition": "absolute",
+      "pinParent": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "homeAction": {
+        "x": 5.5,
+        "y": 48,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "homeSvg": {
+        "x": 15.5,
+        "y": 58,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "nav": {
+        "x": 0,
+        "y": 84,
+        "w": 47,
+        "h": 606,
+        "cx": 23.5,
+        "cy": 387
+      },
+      "footer": {
+        "x": 0,
+        "y": 690,
+        "w": 47,
+        "h": 202,
+        "cx": 23.5,
+        "cy": 791
+      },
+      "footerButtons": [
+        {
+          "testid": "shell-menu-footer-theme-light",
+          "rect": {
+            "x": 5.5,
+            "y": 696,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 714
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 706,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 714
+          }
+        },
+        {
+          "testid": "shell-menu-footer-theme-dark",
+          "rect": {
+            "x": 5.5,
+            "y": 736,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 754
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 746,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 754
+          }
+        },
+        {
+          "testid": "shell-menu-footer-theme-system",
+          "rect": {
+            "x": 5.5,
+            "y": 776,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 794
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 786,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 794
+          }
+        },
+        {
+          "testid": "shell-menu-footer-settings",
+          "rect": {
+            "x": 5.5,
+            "y": 816,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 834
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 826,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 834
+          }
+        },
+        {
+          "testid": "shell-menu-footer-logout",
+          "rect": {
+            "x": 5.5,
+            "y": 856,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 874
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 866,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 874
+          }
+        }
+      ],
+      "language": {
+        "host": null,
+        "button": null,
+        "svg": null,
+        "classes": null
+      },
+      "headerButtonOpacityRevealClass": "absolute bg-transparent cursor-pointer dark:hover:bg-white/5 dark:hover:text-gray-300 dark:text-gray-400 flex focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group-hover:opacity-100 hover:bg-gray-100 hover:text-gray-700 inset-0 items-center justify-center opacity-0 rounded-lg shrink-0 size-9 text-gray-500"
+    },
+    "homeRail": {
+      "collapsed": true,
+      "fixed": false,
+      "panelWidth": 48,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 47,
+        "h": 44,
+        "cx": 23.5,
+        "cy": 22
+      },
+      "headerDir": "column",
+      "brand": {
+        "x": 0,
+        "y": 8,
+        "w": 47,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "brandOpacity": "1",
+      "logo": {
+        "x": 7.5,
+        "y": 10,
+        "w": 32,
+        "h": 32,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "collapseButton": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "collapseSvg": {
+        "x": 15.5,
+        "y": 18,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "collapseOpacity": "0",
+      "collapsePosition": "absolute",
+      "collapseOnLogoLine": true,
+      "collapseAtRowEnd": false,
+      "leaf": {
+        "x": 5.5,
+        "y": 48,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "leafSvg": {
+        "x": 15.5,
+        "y": 58,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "nav": {
+        "x": 0,
+        "y": 44,
+        "w": 47,
+        "h": 606,
+        "cx": 23.5,
+        "cy": 347
+      },
+      "footer": {
+        "x": 0,
+        "y": 650,
+        "w": 47,
+        "h": 250,
+        "cx": 23.5,
+        "cy": 775
+      },
+      "language": {
+        "host": {
+          "x": 5.5,
+          "y": 776,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 794
+        },
+        "button": {
+          "x": 5.5,
+          "y": 776,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 794
+        },
+        "svg": {
+          "x": 15.5,
+          "y": 786,
+          "w": 16,
+          "h": 16,
+          "cx": 23.5,
+          "cy": 794
+        }
+      },
+      "themeButtons": [],
+      "bodyBg": "oklch(0.985 0 0)",
+      "themeDark": false
+    },
+    "homeRailHover": {
+      "collapsed": true,
+      "fixed": false,
+      "panelWidth": 48,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 47,
+        "h": 44,
+        "cx": 23.5,
+        "cy": 22
+      },
+      "headerDir": "column",
+      "brand": {
+        "x": 0,
+        "y": 8,
+        "w": 47,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "brandOpacity": "0",
+      "logo": {
+        "x": 7.5,
+        "y": 10,
+        "w": 32,
+        "h": 32,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "collapseButton": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "collapseSvg": {
+        "x": 15.5,
+        "y": 18,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "collapseOpacity": "1",
+      "collapsePosition": "absolute",
+      "collapseOnLogoLine": true,
+      "collapseAtRowEnd": false,
+      "leaf": {
+        "x": 5.5,
+        "y": 48,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "leafSvg": {
+        "x": 15.5,
+        "y": 58,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "nav": {
+        "x": 0,
+        "y": 44,
+        "w": 47,
+        "h": 606,
+        "cx": 23.5,
+        "cy": 347
+      },
+      "footer": {
+        "x": 0,
+        "y": 650,
+        "w": 47,
+        "h": 250,
+        "cx": 23.5,
+        "cy": 775
+      },
+      "language": {
+        "host": {
+          "x": 5.5,
+          "y": 776,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 794
+        },
+        "button": {
+          "x": 5.5,
+          "y": 776,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 794
+        },
+        "svg": {
+          "x": 15.5,
+          "y": 786,
+          "w": 16,
+          "h": 16,
+          "cx": 23.5,
+          "cy": 794
+        }
+      },
+      "themeButtons": [],
+      "bodyBg": "oklch(0.985 0 0)",
+      "themeDark": false
+    },
+    "homeRailFocusSteps": [
+      {
+        "tag": "A",
+        "cls": "dcf-menu-leaf-link flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 font-medium gap-3 items-center menu-item motion-reduce:transition-none px-3 py-2 relative rounded-lg text-theme-sm transition-colors w-full menu-item-active justify-center group-hover:justify-start group-focus-within:justify-start",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": true
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "cursor-pointer dark:focus-visible:outline-primary-400 dcf-touch-target focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 focus-visible:outline-solid inline-flex items-center justify-center shrink-0 bg-primary-50 dark:bg-primary-500/[0.12] dark:hover:bg-primary-500/[0.2] dark:text-primary-400 hover:bg-primary-100 text-primary-500 rounded-lg size-10",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": true
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "cursor-pointer dark:focus-visible:outline-primary-400 dark:hover:bg-white/[0.06] dark:hover:text-white dark:text-gray-400 dcf-touch-target focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 focus-visible:outline-solid hover:bg-gray-100 hover:text-gray-900 inline-flex items-center justify-center shrink-0 text-gray-500 rounded-lg size-10",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": true
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "cursor-pointer dark:focus-visible:outline-primary-400 dcf-touch-target focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 focus-visible:outline-solid inline-flex items-center justify-center shrink-0 dark:hover:bg-white/[0.06] dark:hover:text-white dark:text-gray-400 hover:bg-gray-100 hover:text-gray-900 text-gray-500 rounded-lg size-10",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": true
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "bg-transparent border-0 cursor-pointer dark:focus-visible:ring-offset-gray-900 dark:focus-visible:ring-primary-tint dark:hover:bg-white/[0.03] dark:text-white dcf-button focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary-500 font-medium forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:focus-visible:outline-solid gap-2 h-10 hover:bg-gray-100 hover:bg-gray-50 inline-flex items-center justify-center motion-reduce:transition-none px-4 py-2 text-gray-900 text-sm transition-colors rounded-full w-10",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": true
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "cursor-pointer dark:focus-visible:outline-primary-400 dark:hover:bg-white/[0.06] dark:hover:text-white dcf-touch-target flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 focus-visible:outline-solid hover:bg-gray-100 hover:text-gray-900 items-center rounded-lg dark:text-gray-400 justify-center shrink-0 size-10 text-gray-500",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": true
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "cursor-pointer dark:focus-visible:outline-primary-400 dark:hover:bg-white/[0.06] dark:hover:text-white dcf-touch-target flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 focus-visible:outline-solid hover:bg-gray-100 hover:text-gray-900 items-center rounded-lg dark:text-gray-400 justify-center shrink-0 size-10 text-gray-500",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": true
+      },
+      {
+        "tag": "INPUT",
+        "cls": "appearance-none bg-transparent dark:placeholder:text-white/50 dark:text-white/90 h-full leading-5 outline-none pl-10 placeholder:text-gray-500 pr-12 text-gray-800 text-sm w-full",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": false
+      },
+      {
+        "tag": "DIV",
+        "cls": "w-full rounded-lg border appearance-none px-4 py-2.5 text-sm shadow-theme-xs placeholder:text-gray-500 focus:outline-hidden focus:ring-3 dark:text-white/90 dark:placeholder:text-white/50 bg-transparent text-gray-800 border-gray-300 focus:border-primary-500 focus:ring-primary-500/20 dark:bg-gray-900 dark:border-gray-700 dark:focus:border-primary-300 relative flex min-h-11 items-center justify-between gap-2 pr-10 text-left forced-colors:border-[ButtonText] forced-colors:text-[ButtonText]",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": false
+      },
+      {
+        "tag": "DIV",
+        "cls": "w-full rounded-lg border appearance-none px-4 py-2.5 text-sm shadow-theme-xs placeholder:text-gray-500 focus:outline-hidden focus:ring-3 dark:text-white/90 dark:placeholder:text-white/50 bg-transparent text-gray-800 border-gray-300 focus:border-primary-500 focus:ring-primary-500/20 dark:bg-gray-900 dark:border-gray-700 dark:focus:border-primary-300 relative flex min-h-11 items-center justify-between gap-2 pr-10 text-left forced-colors:border-[ButtonText] forced-colors:text-[ButtonText]",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "border-b-2 border-primary-500 dark:border-primary-400 dark:focus-visible:border-white dark:text-primary-300 focus-visible:border-gray-900 focus-visible:outline-none font-medium gap-2 inline-flex items-center justify-center px-4 py-3 shrink-0 text-primary-700 text-sm transition-colors",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": false
+      },
+      {
+        "tag": "SECTION",
+        "cls": "dark:text-gray-100 empty:hidden flex-1 min-w-0 py-4 text-gray-900",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "inline-flex items-center justify-center shrink-0 text-gray-500 dark:text-gray-400 bg-transparent border-none p-0 m-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-shade dark:focus-visible:outline-primary-tint",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "bg-transparent border border-error-600 cursor-pointer dark:border-error-400 dark:focus-visible:ring-offset-gray-900 dark:focus-visible:ring-primary-tint dark:hover:bg-error-500/10 dark:text-error-400 dcf-button focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary-500 font-medium forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:focus-visible:outline-solid gap-2 h-[34px] hover:bg-error-50 inline-flex items-center justify-center motion-reduce:transition-none px-3 rounded-lg text-error-600 text-xs transition-colors",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "bg-[var(--dcf-harness-color-primary)] border border-transparent cursor-pointer dark:focus-visible:ring-offset-gray-900 dark:focus-visible:ring-primary-tint dcf-button focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary-500 font-medium forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:focus-visible:outline-solid gap-2 h-[34px] hover:opacity-90 inline-flex items-center justify-center motion-reduce:transition-none px-3 rounded-lg shadow-theme-xs text-[var(--dcf-harness-color-primary-contrast)] text-xs transition-colors",
+        "focusVisible": true,
+        "isCollapse": false,
+        "inPanel": false
+      },
+      {
+        "tag": "BODY",
+        "cls": "",
+        "focusVisible": false,
+        "isCollapse": false,
+        "inPanel": false
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "dark:hover:bg-white/5 dark:hover:text-gray-300 dark:text-gray-400 dcf-menu-collapse-button flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 gap-3 hover:bg-gray-100 hover:text-gray-700 items-center motion-reduce:transition-none p-2 relative rounded-lg shrink-0 text-gray-500 transition-colors",
+        "focusVisible": true,
+        "isCollapse": true,
+        "inPanel": true
+      }
+    ],
+    "homeRailFocus": {
+      "collapsed": true,
+      "fixed": false,
+      "panelWidth": 48,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 47,
+        "h": 44,
+        "cx": 23.5,
+        "cy": 22
+      },
+      "headerDir": "column",
+      "brand": {
+        "x": 0,
+        "y": 8,
+        "w": 47,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "brandOpacity": "0",
+      "logo": {
+        "x": 7.5,
+        "y": 10,
+        "w": 32,
+        "h": 32,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "collapseButton": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "collapseSvg": {
+        "x": 15.5,
+        "y": 18,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "collapseOpacity": "1",
+      "collapsePosition": "absolute",
+      "collapseOnLogoLine": true,
+      "collapseAtRowEnd": false,
+      "leaf": {
+        "x": 5.5,
+        "y": 48,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "leafSvg": {
+        "x": 15.5,
+        "y": 58,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "nav": {
+        "x": 0,
+        "y": 44,
+        "w": 47,
+        "h": 606,
+        "cx": 23.5,
+        "cy": 347
+      },
+      "footer": {
+        "x": 0,
+        "y": 650,
+        "w": 47,
+        "h": 250,
+        "cx": 23.5,
+        "cy": 775
+      },
+      "language": {
+        "host": {
+          "x": 5.5,
+          "y": 776,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 794
+        },
+        "button": {
+          "x": 5.5,
+          "y": 776,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 794
+        },
+        "svg": {
+          "x": 15.5,
+          "y": 786,
+          "w": 16,
+          "h": 16,
+          "cx": 23.5,
+          "cy": 794
+        }
+      },
+      "themeButtons": [],
+      "bodyBg": "oklch(0.985 0 0)",
+      "themeDark": false
+    },
+    "homeExpanded": {
+      "collapsed": false,
+      "fixed": false,
+      "panelWidth": 240,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 239,
+        "h": 44,
+        "cx": 119.5,
+        "cy": 22
+      },
+      "headerDir": "row",
+      "brand": {
+        "x": 12,
+        "y": 10,
+        "w": 179,
+        "h": 32,
+        "cx": 101.5,
+        "cy": 26
+      },
+      "brandOpacity": "1",
+      "logo": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "cx": 0,
+        "cy": 0
+      },
+      "collapseButton": {
+        "x": 191,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 209,
+        "cy": 26
+      },
+      "collapseSvg": {
+        "x": 201,
+        "y": 18,
+        "w": 16,
+        "h": 16,
+        "cx": 209,
+        "cy": 26
+      },
+      "collapseOpacity": "1",
+      "collapsePosition": "relative",
+      "collapseOnLogoLine": true,
+      "collapseAtRowEnd": true,
+      "leaf": {
+        "x": 8,
+        "y": 56,
+        "w": 223,
+        "h": 32,
+        "cx": 119.5,
+        "cy": 72
+      },
+      "leafSvg": {
+        "x": 23,
+        "y": 65,
+        "w": 14,
+        "h": 14,
+        "cx": 30,
+        "cy": 72
+      },
+      "nav": {
+        "x": 0,
+        "y": 44,
+        "w": 239,
+        "h": 698,
+        "cx": 119.5,
+        "cy": 393
+      },
+      "footer": {
+        "x": 0,
+        "y": 742,
+        "w": 239,
+        "h": 158,
+        "cx": 119.5,
+        "cy": 821
+      },
+      "language": {
+        "host": {
+          "x": 8,
+          "y": 780,
+          "w": 223,
+          "h": 36,
+          "cx": 119.5,
+          "cy": 798
+        },
+        "button": {
+          "x": 8,
+          "y": 780,
+          "w": 95,
+          "h": 36,
+          "cx": 55.5,
+          "cy": 798
+        },
+        "svg": {
+          "x": 79,
+          "y": 791,
+          "w": 14,
+          "h": 14,
+          "cx": 86,
+          "cy": 798
+        }
+      },
+      "themeButtons": [],
+      "bodyBg": "oklch(0.985 0 0)",
+      "themeDark": false
+    }
+  },
+  "wideDark": {
+    "workspaceExpanded": {
+      "collapsed": false,
+      "fixed": true,
+      "headerChildren": [
+        {
+          "tag": "DIV",
+          "testid": null,
+          "rect": {
+            "x": 14,
+            "y": 8,
+            "w": 211,
+            "h": 36,
+            "cx": 119.5,
+            "cy": 26
+          }
+        },
+        {
+          "tag": "APP-SHELL-MENU-ACTIONS",
+          "testid": null,
+          "rect": {
+            "x": 14,
+            "y": 56,
+            "w": 211,
+            "h": 36,
+            "cx": 119.5,
+            "cy": 74
+          }
+        },
+        {
+          "tag": "APP-WORKSPACE-SIDEBAR-HOST",
+          "testid": null,
+          "rect": {
+            "x": 14,
+            "y": 104,
+            "w": 211,
+            "h": 188,
+            "cx": 119.5,
+            "cy": 198
+          }
+        }
+      ],
+      "header": {
+        "x": 14,
+        "y": 8,
+        "w": 211,
+        "h": 284,
+        "cx": 119.5,
+        "cy": 150
+      },
+      "logo": {
+        "x": 14,
+        "y": 14,
+        "w": 24,
+        "h": 24,
+        "cx": 26,
+        "cy": 26
+      },
+      "logoImg": {
+        "x": 14,
+        "y": 14,
+        "w": 24,
+        "h": 24,
+        "cx": 26,
+        "cy": 26
+      },
+      "pin": {
+        "x": 189,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 207,
+        "cy": 26
+      },
+      "actionsContainer": {
+        "x": 14,
+        "y": 56,
+        "w": 211,
+        "h": 36,
+        "cx": 119.5,
+        "cy": 74
+      },
+      "actions": [
+        {
+          "id": "shell-menu-action-home",
+          "rect": {
+            "x": 14,
+            "y": 56,
+            "w": 36,
+            "h": 36,
+            "cx": 32,
+            "cy": 74
+          }
+        },
+        {
+          "id": "shell-menu-action-search",
+          "rect": {
+            "x": 54,
+            "y": 56,
+            "w": 36,
+            "h": 36,
+            "cx": 72,
+            "cy": 74
+          }
+        },
+        {
+          "id": "shell-menu-action-refresh",
+          "rect": {
+            "x": 94,
+            "y": 56,
+            "w": 36,
+            "h": 36,
+            "cx": 112,
+            "cy": 74
+          }
+        },
+        {
+          "id": "shell-menu-action-new-session",
+          "rect": {
+            "x": 134,
+            "y": 56,
+            "w": 36,
+            "h": 36,
+            "cx": 152,
+            "cy": 74
+          }
+        }
+      ],
+      "actionsInLogoRow": false,
+      "pinOverlapsLastAction": false,
+      "pinAtRowEnd": true,
+      "pinOnLogoLine": true,
+      "actionsBelowLogoRow": true,
+      "actionsBeforeWorkspace": true,
+      "homeAction": {
+        "x": 14,
+        "y": 56,
+        "w": 36,
+        "h": 36,
+        "cx": 32,
+        "cy": 74
+      },
+      "homeSvg": {
+        "x": 24,
+        "y": 66,
+        "w": 16,
+        "h": 16,
+        "cx": 32,
+        "cy": 74
+      },
+      "workspaceHost": {
+        "x": 14,
+        "y": 104,
+        "w": 211,
+        "h": 188,
+        "cx": 119.5,
+        "cy": 198
+      },
+      "workspaceTitle": "harness",
+      "chatFooterText": "harness\ntask/f49ca29c",
+      "chatFooterChildren": [
+        "workspace-footer-folder",
+        "workspace-footer-branch"
+      ],
+      "chatFooterRect": {
+        "x": 296,
+        "y": 872,
+        "w": 768,
+        "h": 24,
+        "cx": 680,
+        "cy": 884
+      },
+      "themeDark": true,
+      "bodyBg": "oklch(0.21 0.002 250)"
+    },
+    "workspaceRail": {
+      "collapsed": true,
+      "fixed": false,
+      "panelWidth": 48,
+      "header": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 76,
+        "cx": 23.5,
+        "cy": 46
+      },
+      "headerChildren": [
+        {
+          "tag": "DIV",
+          "testid": null,
+          "rect": {
+            "x": 5.5,
+            "y": 8,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 26
+          },
+          "opacity": "1"
+        },
+        {
+          "tag": "DIV",
+          "testid": null,
+          "rect": {
+            "x": 5.5,
+            "y": 48,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 66
+          },
+          "opacity": "1"
+        }
+      ],
+      "logo": {
+        "x": 11.5,
+        "y": 8,
+        "w": 24,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "logoImg": {
+        "x": 11.5,
+        "y": 14,
+        "w": 24,
+        "h": 24,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "logoParent": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "pin": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "pinSvg": {
+        "x": 15.5,
+        "y": 18,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "pinOpacity": "0",
+      "pinPosition": "absolute",
+      "pinParent": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "homeAction": {
+        "x": 5.5,
+        "y": 48,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "homeSvg": {
+        "x": 15.5,
+        "y": 58,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "nav": {
+        "x": 0,
+        "y": 84,
+        "w": 47,
+        "h": 606,
+        "cx": 23.5,
+        "cy": 387
+      },
+      "footer": {
+        "x": 0,
+        "y": 690,
+        "w": 47,
+        "h": 202,
+        "cx": 23.5,
+        "cy": 791
+      },
+      "footerButtons": [
+        {
+          "testid": "shell-menu-footer-theme-light",
+          "rect": {
+            "x": 5.5,
+            "y": 696,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 714
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 706,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 714
+          }
+        },
+        {
+          "testid": "shell-menu-footer-theme-dark",
+          "rect": {
+            "x": 5.5,
+            "y": 736,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 754
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 746,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 754
+          }
+        },
+        {
+          "testid": "shell-menu-footer-theme-system",
+          "rect": {
+            "x": 5.5,
+            "y": 776,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 794
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 786,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 794
+          }
+        },
+        {
+          "testid": "shell-menu-footer-settings",
+          "rect": {
+            "x": 5.5,
+            "y": 816,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 834
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 826,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 834
+          }
+        },
+        {
+          "testid": "shell-menu-footer-logout",
+          "rect": {
+            "x": 5.5,
+            "y": 856,
+            "w": 36,
+            "h": 36,
+            "cx": 23.5,
+            "cy": 874
+          },
+          "svg": {
+            "x": 15.5,
+            "y": 866,
+            "w": 16,
+            "h": 16,
+            "cx": 23.5,
+            "cy": 874
+          }
+        }
+      ],
+      "language": {
+        "host": null,
+        "button": null,
+        "svg": null,
+        "classes": null
+      },
+      "headerButtonOpacityRevealClass": "absolute bg-transparent cursor-pointer dark:hover:bg-white/5 dark:hover:text-gray-300 dark:text-gray-400 flex focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group-hover:opacity-100 hover:bg-gray-100 hover:text-gray-700 inset-0 items-center justify-center opacity-0 rounded-lg shrink-0 size-9 text-gray-500"
+    },
+    "homeRail": {
+      "collapsed": true,
+      "fixed": false,
+      "panelWidth": 48,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 47,
+        "h": 44,
+        "cx": 23.5,
+        "cy": 22
+      },
+      "headerDir": "column",
+      "brand": {
+        "x": 0,
+        "y": 8,
+        "w": 47,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "brandOpacity": "1",
+      "logo": {
+        "x": 7.5,
+        "y": 10,
+        "w": 32,
+        "h": 32,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "collapseButton": {
+        "x": 5.5,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "collapseSvg": {
+        "x": 15.5,
+        "y": 18,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 26
+      },
+      "collapseOpacity": "0",
+      "collapsePosition": "absolute",
+      "collapseOnLogoLine": true,
+      "collapseAtRowEnd": false,
+      "leaf": {
+        "x": 5.5,
+        "y": 48,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "leafSvg": {
+        "x": 15.5,
+        "y": 58,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 66
+      },
+      "nav": {
+        "x": 0,
+        "y": 44,
+        "w": 47,
+        "h": 606,
+        "cx": 23.5,
+        "cy": 347
+      },
+      "footer": {
+        "x": 0,
+        "y": 650,
+        "w": 47,
+        "h": 250,
+        "cx": 23.5,
+        "cy": 775
+      },
+      "language": {
+        "host": {
+          "x": 5.5,
+          "y": 776,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 794
+        },
+        "button": {
+          "x": 5.5,
+          "y": 776,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 794
+        },
+        "svg": {
+          "x": 15.5,
+          "y": 786,
+          "w": 16,
+          "h": 16,
+          "cx": 23.5,
+          "cy": 794
+        }
+      },
+      "themeButtons": [],
+      "bodyBg": "oklch(0.21 0.002 250)",
+      "themeDark": true
+    },
+    "homeExpanded": {
+      "collapsed": false,
+      "fixed": false,
+      "panelWidth": 240,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 239,
+        "h": 44,
+        "cx": 119.5,
+        "cy": 22
+      },
+      "headerDir": "row",
+      "brand": {
+        "x": 12,
+        "y": 10,
+        "w": 179,
+        "h": 32,
+        "cx": 101.5,
+        "cy": 26
+      },
+      "brandOpacity": "1",
+      "logo": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "cx": 0,
+        "cy": 0
+      },
+      "collapseButton": {
+        "x": 191,
+        "y": 8,
+        "w": 36,
+        "h": 36,
+        "cx": 209,
+        "cy": 26
+      },
+      "collapseSvg": {
+        "x": 201,
+        "y": 18,
+        "w": 16,
+        "h": 16,
+        "cx": 209,
+        "cy": 26
+      },
+      "collapseOpacity": "1",
+      "collapsePosition": "relative",
+      "collapseOnLogoLine": true,
+      "collapseAtRowEnd": true,
+      "leaf": {
+        "x": 8,
+        "y": 56,
+        "w": 223,
+        "h": 32,
+        "cx": 119.5,
+        "cy": 72
+      },
+      "leafSvg": {
+        "x": 23,
+        "y": 65,
+        "w": 14,
+        "h": 14,
+        "cx": 30,
+        "cy": 72
+      },
+      "nav": {
+        "x": 0,
+        "y": 44,
+        "w": 239,
+        "h": 698,
+        "cx": 119.5,
+        "cy": 393
+      },
+      "footer": {
+        "x": 0,
+        "y": 742,
+        "w": 239,
+        "h": 158,
+        "cx": 119.5,
+        "cy": 821
+      },
+      "language": {
+        "host": {
+          "x": 8,
+          "y": 780,
+          "w": 223,
+          "h": 36,
+          "cx": 119.5,
+          "cy": 798
+        },
+        "button": {
+          "x": 8,
+          "y": 780,
+          "w": 95,
+          "h": 36,
+          "cx": 55.5,
+          "cy": 798
+        },
+        "svg": {
+          "x": 79,
+          "y": 791,
+          "w": 14,
+          "h": 14,
+          "cx": 86,
+          "cy": 798
+        }
+      },
+      "themeButtons": [],
+      "bodyBg": "oklch(0.21 0.002 250)",
+      "themeDark": true
+    }
+  }
+}

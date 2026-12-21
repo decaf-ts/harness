@@ -1,0 +1,28 @@
+Live scenario — right panel terminal (isolated API 127.0.0.1:3599 with PLUGINS__ENABLED__0=@decaf-ts/harness-terminal and temp HARNESS__HOME/PERSISTENCE__ROOT under the repository; existing Angular dev server 127.0.0.1:4211 with HARNESS_API_BASE_URL injected in the browser; pre-existing checkout API 3480 and dev server 4211 left untouched; isolated API PID 3796346 stopped after capture)
+
+1. Workspace page -> right panel launcher -> Terminal card:
+   - tab "Terminal" mounted app-workspace-terminal with ngx-decaf-terminal-emulator.
+   - status role=status showed "Connected"; New terminal control present; textarea aria-label "Terminal".
+   - shell prompt "bash-5.2$" rendered; no "Not available yet." stub.
+
+2. Command round-trip:
+   - typed echo right-panel-ok + Enter at 90 ms/char.
+   - screen showed "echo right-panel-ok" and the command output "right-panel-ok" with a fresh "bash-5.2$" prompt.
+
+3. Grid resize:
+   - dragged the right panel separator (x=1125 -> x=1000 at y=300).
+   - POST /terminal/pty/sessions/:id/resize?owner=default fired with integer bodies
+     {"cols":36,"rows":47} ... {"cols":49,"rows":47}; the emulator grid reflowed.
+
+4. New terminal:
+   - New terminal reset the emulator, showed starting then Connected, and opened a fresh
+     /terminal/pty/sessions?owner=default session (pty-3 / pty-6 style ids in the isolated run).
+
+5. Close tab:
+   - closing the Terminal tab fired one POST /terminal/pty/sessions/pty-6-f2c46861/close?owner=default
+     ([201] Created); the request log stayed at 442 entries after waiting 2 s (no further reconnect polls).
+
+Screenshots captured in this evidence folder: before-{wide,narrow390}-{light,dark}-workspace-terminal.png
+and after-{wide,narrow390}-{light,dark}-workspace-terminal.png.
+Note: the BEFORE narrow shots show the app's collapsed 390 px layout (right panel closed); the AFTER
+narrow shots open the right panel via the header "Inspector" toggle so the live terminal is visible.

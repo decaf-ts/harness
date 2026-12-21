@@ -1,0 +1,46 @@
+Reviewer live scenario — right-panel-terminal at HEAD aa78a3f (branch task/right-panel-terminal)
+
+Setup: isolated API on 127.0.0.1:3599 (`PLUGINS__ENABLED__0=@decaf-ts/harness-terminal`,
+temp `HARNESS__HOME=.playwright-cli/review-home`, `PERSISTENCE__ROOT=.playwright-cli/review-data`,
+`HARNESS__CORS__ORIGINS=http://127.0.0.1:4211,http://localhost:4211`) reusing the existing Angular
+dev server 127.0.0.1:4211; browser global `HARNESS_API_BASE_URL=http://127.0.0.1:3599` injected via
+Playwright init script. Pre-existing checkout API 3480 and dev server 4211 left untouched. Isolated
+API PID 3895562 stopped by PID after capture; browser session closed.
+
+Note: the pre-existing 3480 API answers `POST /terminal/pty/sessions` with 500
+`[TerminalPtyUnavailableError] failed to load the packaged PTY registry from
+@decaf-ts/integrations: Cannot find package '@decaf-ts/integrations' imported from
+~/.decaf-harness/plugins/module-cache/...` — reproduced at head, pre-existing plugin loader issue,
+unrelated to this diff.
+
+1. Workspace page -> right panel launcher -> Terminal card:
+   - tab "Terminal" mounted app-workspace-terminal with ngx-decaf-terminal-emulator.
+   - status role=status: "Connected"; New terminal button present; textbox aria-label "Terminal".
+   - prompt "bash-5.2$" rendered (no "Not available yet." stub).
+   - Screenshot: review-head-wide-light-workspace-terminal.png
+
+2. Command round-trip:
+   - clicked xterm textarea, typed "echo right-panel-ok" (60 ms/char) + Enter.
+   - screen text after: "bash-5.2$ echo right-panel-ok\nbash-5.2$ right-panel-ok" with a new prompt.
+   - Screenshot: review-head-wide-light-workspace-terminal-echo.png
+
+3. Grid resize:
+   - dragged the right panel separator 125 px to the left (x 1125 -> 1000).
+   - POST /terminal/pty/sessions/pty-2-662be3d0/resize?owner=default fired with integer bodies:
+     {"cols":35,"rows":47} ... {"cols":49,"rows":47} (10 resize requests during the drag).
+   - grid reflowed: same 3 warning lines wrapped at 49 cols instead of 40.
+   - Screenshot: review-head-wide-light-workspace-terminal-resized.png
+
+4. Close tab:
+   - clicked "Close Terminal"; over the next 2.5 s the only /terminal/pty/* request was
+     POST /terminal/pty/sessions/pty-2-662be3d0/close?owner=default body {} (no reconnect polls).
+
+5. Reopen + dark mode:
+   - opened a new tab, Terminal card -> Connected, prompt rendered; switched to dark scheme.
+   - dark palette confirmed on the emulator surface and shell.
+   - Screenshot: review-head-wide-dark-workspace-terminal.png
+   - closing that tab sent exactly one POST /terminal/pty/sessions/pty-3-a85ddfd8/close?owner=default
+     and no further polls over 2.2 s.
+
+Console at head: 1 error, 404 GET /providers/default against the isolated API (no providers plugin
+enabled) — unrelated to the terminal panel.

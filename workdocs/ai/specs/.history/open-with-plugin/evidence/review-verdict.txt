@@ -1,0 +1,71 @@
+Reviewer verdict — open-with-plugin
+Head under review: bb8faf194a6d357447ae73bc2b3a376d21655fcf (base e64f8baa8ffc42fe3c75093426f25cd280e05f41)
+Branch: spec/open-with-plugin. Workdir: /home/demerson/development/pdm/harness.
+
+## What was run at head
+
+Build (every Build: command, run separately):
+- npx tsc -p tsconfig.json --noEmit -> exit 0
+- npx tsc -p plugins/open-with/tsconfig.json --noEmit -> exit 0
+- npm --prefix plugins/open-with run build -> exit 0
+- cd src/frontend && npx tsc -p tsconfig.app.json --noEmit -> raw exit 2, 348 TS6059 only, filtered (non-TS6059) count 0
+- npx eslint <Build list> -> exit 0, 8 warnings (all "File ignored" for src/frontend/src/app/**), 0 errors
+
+Proof groups:
+- Run unit: 12 suites, 45 tests passed (all C3, C4, C5, C6, C9, C11, C12, C13, C15, C16, C18? no, C22, C23, C24, C2; 2.1 s)
+- Run integration: 2 suites, 11 tests passed (C1, C4, C5, C7, C8, C9, C10, C12, C14, C21; 5.8 s)
+- Run fe: 2 files, 6 tests passed (registration + C17-C21; 3.7 s)
+
+Regression guards: workspace-preferences (7 tests incl. C13), boot-config (11 tests), host open-in-app (10 tests, file unchanged from base), settings-workspace-branding (5 tests incl. C14) — all green.
+Baseline comparison: no new failures; frontend TS6059 filtered count 0 as at base.
+
+Quality Gate Scoring scripts (base e64f8ba..bb8faf1):
+- pr_analyzer.py: 76 files, +5585/-69, complexity 7; 1 critical (hardcoded_secrets in tests/integration/server/open-with-plugin.test.ts — test fixture token, see notes).
+- code_quality_checker.py on plugins/open-with and workspace-topbar-host: no critical output.
+- review_report_generator.py: Score 55/100, verdict BLOCK; driven by the test-fixture token flag and structural heuristics (see notes; not a refusing finding by itself).
+
+Live scenario at head (isolated built API on 127.0.0.1:3591, temp HARNESS__HOME/PERSISTENCE__ROOT, mock provider, CORS to the running ng serve on 127.0.0.1:4211; browser via playwright-cli):
+- GET /open-with/apps on the real machine returned 29 discovered apps: Files (file-manager), Terminal (terminal), 27 editors including Cursor, Visual Studio Code, Antigravity IDE, Android Studio, Beekeeper Studio, PhpStorm 2025.2, WebStorm 2025.2, 9Router, Agent Orchestrator (dev) — machine discovery, no allowlist; an installed app nobody named appears.
+- Workspace page topbar renders the split button rightmost, after the new-session "+" (screenshots: evidence/review-head-wide-light-workspace.png, review-head-narrow390-workspace.png).
+- Arrow menu lists Files, Terminal, every discovered editor with own name and own loaded icon (data URLs: image/png and image/svg+xml), scrollable (scrollHeight 1025 / clientHeight 318); End focuses "Copy path" (screenshots: review-head-wide-light-workspace-menu.png).
+- Settings > Workspace shows "Default editor" listing only the 27 discovered editors (no Files, no Terminal); selecting Cursor and Update stored values.workspace.defaultEditor = "cursor.desktop" (GET /settings); screenshot: review-head-wide-light-settings-workspace.png.
+- POST /open-with/launch with a curl body carrying an extra `path` key -> 400 OpenWithValidationError; icon route -> 200 image/svg+xml.
+- Main action with stored cursor.desktop sent POST /open-with/launch -> 201 (launched Cursor) — default editor target confirmed.
+- Failed launch (workspace folder moved aside): server answered 502 with body
+  `{"status":502,"error":"[OpenWithLaunchError][502] Failed to launch Cursor: the workspace folder is no longer available","timestamp":"2026-12-21T17:14:04.021Z","path":"/open-with/launch","method":"POST"}`
+  and the UI alert text in the browser was exactly: `Failed to launch Cursor: HTTP 502`. See refusing finding F1.
+
+Security probes: REST guard 401 on all three routes (C10 green); non-loopback 403 before lookup/launch (C11 green); /open-with/* response rows carry only `{id, name, kind, icon}`; no plugin file imports src/server, src/frontend or src/ui (grep empty).
+
+## Refusing findings
+
+F1 (Blocker) — Failed-launch alert drops the server reason; shows "HTTP 502" instead.
+File: plugins/open-with/src/ui/open-with-button.component.ts:284-294 (`errorReason` reads only `body.message`), while the harness server error envelope uses `error` (verified above: `{"status":502,"error":"[OpenWithLaunchError][502] Failed to launch Cursor: ..."}`; the 400 probe body has the same envelope `{"status":400,"error":"..."}`).
+Live proof at head (command + output):
+- browser alert after POST /open-with/launch returning the 502 body above: `Failed to launch Cursor: HTTP 502`
+Required by checks.md C21 / plan AC 16 and the ticket: a role="alert" message containing the application name AND the server reason (for example `Failed to launch Acme Editor: spawn acme-editor ENOENT`). A user sees no reason for the failure.
+Note: the same envelope mismatch means the 400/502 reason for an undiscovered app or invalid launch is also replaced by `HTTP <status>`.
+Fix direction: read the harness error envelope (`body.error`, stripping the `[Name][status] ` prefix, keeping `body.message` as fallback) or include `message` in the server error body; keep the app name + reason assertion.
+
+F2 (Major) — C21 spec mocks a server error body shape the server never returns, so it passes while F1 is live.
+File: src/frontend/src/app/plugins/open-with.registration.spec.ts:70-74 (`fakeResponse({ statusCode: status, message: ... })`); the real Nest error body is `{ status, error, timestamp, path, method }` (proven by the curl output above; component errorReason reads `message`). The test gives false confidence on the changed error path (Test/Overfit Pass: test mirrors a nonexistent implementation contract). Update the mock to the real envelope and assert the reason substring from it.
+
+## Notes (non-refusing)
+
+- Sensitive-data scan: no real credential, key, connection string, PII or client data in the diff. pr_analyzer.py flags `tests/integration/server/open-with-plugin.test.ts:10` (`TOKEN = "open-with-integration-token"`) as hardcoded_secrets; it is an integration-test bearer fixture set into HARNESS__AUTH__TOKEN in-process, not a credential. No workdocs/ai/project/secret-allowlist.md exists; the owner may add an allowlist entry if desired. The Quality Gate 55/100 BLOCK verdict follows from this fixture flag plus structural heuristics only.
+- macOS/Windows classification (macos.apps.ts:61-88, windows.apps.ts:28-54) relies on name/executable keyword regexes (including fixture names such as "acme"); it matches the plan's Assumptions row, but an unknown editor whose bundle lacks public.app-category.developer-tools (macOS) or lacks a keyword in its name (Windows) will not be discovered. Design note for the planner/owner.
+- loopback.ts:32 accepts any string starting with "127." (e.g. "127.abc"); pure-function looseness only — the socket peer address is kernel-normalized and non-loopback peers are refused with 403 in the integration test; no exploit path found.
+- Menu rows are plain `<button role="menuitem">` styled from theme.ts rather than the `ngx-decaf-dropdown-item` primitive named in the Reference Map; keyboard behaviour and a11y attributes verified live, so this is a reference-map note, not a defect.
+- checks.md Build lint list was amended to list the two workspace-topbar-host .ts files individually (ESLint 10 on a directory pattern under the ignored src/frontend/src/app exits 2); the amended command passes.
+- Evidence screenshots/walk files remain untracked under workdocs/ai/specs/features/open-with-plugin/evidence/ as required; not committed.
+
+## Documentation fixes
+
+None. No DOC FIXED entries; no documented symbols changed by the reviewer.
+
+## Token report
+
+- reviewer: not available
+
+CHANGES REQUESTED
+STATUS: DONE

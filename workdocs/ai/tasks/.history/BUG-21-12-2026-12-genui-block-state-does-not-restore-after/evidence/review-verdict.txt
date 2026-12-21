@@ -1,0 +1,79 @@
+# Review verdict — BUG-21-12-2026-12 (gen-ui block state does not restore)
+
+Branch: task/BUG-21-12-2026-12
+Base: 0a4ca6444fc7384a6eab4c9b86721bfc271b0a84
+Head: 6f7c1e9
+Commits under review: 629146a (test), 9593949 (fix), 6f7c1e9 (planner docs)
+Changed source/test files (3): src/ui/gen-ui/fence.ts, src/ui/agent/components/chat-message/chat-message.component.ts, tests/unit/frontend/gen-ui/genui-block-identity.test.ts
+Uncommitted changes in src/ and tests/: none.
+
+## Gates rerun at head
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Regression test | `npx jest tests/unit/frontend/gen-ui/genui-block-identity.test.ts --runInBand` | exit 0, 1 suite, 5 passed |
+| Affected unit test | `npx jest tests/unit/core/agent/turn-activity.test.ts --runInBand` | exit 0, 1 suite, 6 passed |
+| Scoped lint | `npx eslint src/ui/gen-ui/fence.ts src/ui/agent/components/chat-message/chat-message.component.ts tests/unit/frontend/gen-ui/genui-block-identity.test.ts` | exit 0, "ESLint: No issues found" |
+| Root typecheck | `npx tsc -p tsconfig.json --noEmit` | exit 0, "TypeScript: No errors found" |
+| Frontend typecheck | `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` | exit 2, pre-existing TS6059 rootDir errors (baseline) |
+| Test red on its own commit | `git show 629146a:tests/unit/frontend/gen-ui/genui-block-identity.test.ts` exists; `git show 629146a:src/ui/gen-ui/fence.ts \| grep -c genuiTextBlockId` -> 0 | helper absent at 629146a, test imports it (TypeError before fix); present only after 9593949; passes at head |
+
+## Playbook small-fix checks
+
+1. Named proof at head: green (5 passed), bug fix present.
+2. File count: 3 code/test files changed (REPORT/PROPOSALS are flow artifacts, not code);
+   <= 4, no one-way door (client-side localStorage key format change only; old keys inert,
+   flagged in REPORT Decision).
+3. Scope: diff touches only the named layer (`src/ui/gen-ui/fence.ts`,
+   `src/ui/agent/components/chat-message/chat-message.component.ts`) plus its Jest test.
+   No unrelated edits. Test is property-based (helpers compared under distinct inputs),
+   not recomputing expected values from the implementation; no refusing tautology.
+4. Regression test section in REPORT.md is `required` and satisfied; flow gates pass.
+
+## Sensitive data scan
+
+Diff scanned line-by-line: no credentials, tokens, keys, connection strings, infrastructure
+details, PII or client data. No `workdocs/ai/project/secret-allowlist.md` exists in the repo.
+History: 629146a, 9593949, 6f7c1e9 contain only code/test/docs.
+
+## Review method (code-reviewer)
+
+No Blocker or Major findings.
+
+Notes (non-refusing):
+- tests/unit/frontend/gen-ui/genui-block-identity.test.ts:12-19 — test 1 builds
+  `livePartText` and `replayPartText` from the same expression (`["Here are the fields:", FIRST].join("\n")`),
+  so it is a self-comparison and does not exercise differing part ids; test 4's
+  `toBe(genuiTextBlockId(both))` is a pure determinism self-check. Tests 2, 3, 5 carry the
+  real behavioural assertions. The test never invokes `DcfChatMessageComponent.genuiContext`
+  (src/ui specs do not run at base, TICKET-20-12-2026-04); the component wiring
+  (`part.kind === 'text' ? genuiTextBlockId(part.text) : null ?? part.id`) is therefore only
+  covered by typecheck and manual reading, not by a runnable test.
+- Known ceiling accepted and flagged in REPORT.md Decision: identical fence payloads in two
+  different messages of one session share persisted state; documented with `ponytail:` comment
+  at src/ui/gen-ui/fence.ts:150-151. Old `text:<index>` localStorage keys stay inert (flagged
+  decision; unrecoverable after reload).
+- PARITY.md: no module/package mapping changed (local helper inside already-mapped gen-ui
+  module); no update needed.
+
+## Documentation
+
+No stale documentation left by the change:
+- `genuiTextBlockId` (src/ui/gen-ui/fence.ts:144-156) has full JSDoc (`@description`,
+  `@summary`, `@param`, `@returns`, `@function`, `@memberOf`) matching behaviour.
+- `DcfChatMessageComponent.genuiContext` JSDoc (src/ui/agent/components/chat-message/chat-message.component.ts:364-375)
+  updated to describe content-derived blockId and fallback.
+DOC FIXED: none.
+
+## Decision flags carried from REPORT.md (for owner)
+
+- P1 content-derived block id vs P2 durable message/step id pass-through.
+- No migration of old `text:<index>` localStorage keys.
+
+## Verdict
+
+APPROVED
+
+Token report (reviewer run): input/output tokens not exposed by harness — not available.
+
+STATUS: DONE

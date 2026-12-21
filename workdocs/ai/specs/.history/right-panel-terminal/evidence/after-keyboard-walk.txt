@@ -1,0 +1,15 @@
+Live keyboard walk — Terminal panel (isolated API 127.0.0.1:3599, existing frontend 127.0.0.1:4211, workspace workspace-968037cd-5b2b-4ada-8bf9-a326f3a3914a)
+
+Initial focus after clicking the terminal screen:
+  tag: TEXTAREA, class: xterm-helper-textarea, aria-label: Terminal
+
+Tab from the terminal textarea:
+  focus left the terminal textarea (active element: BODY). The emulator releases Tab.
+
+Shift+Tab from the terminal textarea:
+  focus left the terminal textarea and landed on the toolbar control with aria-label "New terminal".
+
+Toolbar and status contract:
+  status role: status ("Connected")
+  New terminal button aria-label: "New terminal"
+  terminal textarea aria-label: "Terminal"

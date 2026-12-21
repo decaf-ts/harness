@@ -1,0 +1,40 @@
+Reviewer verdict — open-with-plugin, fix round 3 (F3)
+Incremental diff under review: 4755a72..23a972a (HEAD)
+Head: 23a972acd84d4539b558d1419c1e6b1a62a6ca96 (branch spec/open-with-plugin)
+
+## Files in the incremental diff
+- src/frontend/src/tailwind.css — restores `@source "../../../plugins/open-with/src/ui/**/*.{html,ts}";`.
+- tests/unit/frontend/harness-ui/tokens-css.test.ts — narrows `[C12]`: `theme/variables.scss` must stay identical to base `11ac144`; `git diff --unified=0 11ac144 -- src/frontend/src/tailwind.css` must have no removed lines and every added line must match `/^@source "\.\.\/\.\.\/\.\.\/plugins\/[a-z0-9][a-z0-9._-]*\/src\/ui\/\*\*\/\*\.\{html,ts\}";$/`.
+- workdocs/ai/specs/features/open-with-plugin/REPORT.md — round-3 record; supersedes the disproven round-2 decision.
+
+## Guard check — still fails on any other change
+- Running the real guard: `NODE_OPTIONS="--experimental-vm-modules" npx jest tests/unit/frontend/harness-ui/tokens-css.test.ts -t C12 --runInBand` -> 1 passed, 38 skipped, exit 0.
+- Guard logic exercised on synthetic diffs (same parsing as the test): allowed plugin `@source` line -> passes; removed base line -> fails (`removed` non-empty); other `@source` line -> fails (`toMatch`); added comment -> fails; modified rule line -> fails; plugin `@source` with `*.css` -> fails; traversal in plugin name -> fails. `variables.scss` is checked separately with `git diff --name-only`, so any change there fails.
+- The allowance is bounded to exact plugin UI `@source` lines: no other added line, no removal, no whitespace variant can pass. Narrowing matches the stated need (register plugin UI sources without touching theme rules).
+
+## Styling check — restored
+- Fresh build at HEAD: `cd src/frontend && npx ng build --configuration development --output-path <tmp>` -> exit 0; emitted `browser/styles.css` contains `.rounded-r-none\!`, `.rounded-l-none\!`, `.h-8\!`, `.gap-0\!`, `.px-1\.5\!`, `.min-w-8\!`, `.max-w-\[calc\(100vw-1rem\)\]`, `.border-\[var\(--dcf-harness-color-text-danger\)\]` (all previously missing in round 2).
+- Live dev server (127.0.0.1:4211, isolated API 127.0.0.1:3591) computed styles of the rendered control:
+  - main button: `border-radius: 8px 0px 0px 8px`, `height: 32px` (was 8px/28px)
+  - arrow button: `border-radius: 0px 8px 8px 0px`, `height: 32px`, `padding-inline: 6px`, `min-width: 32px`, `gap: 0px` (was 8px/28px/12px/0px/8px)
+  - menu panel: `max-width: 1264px` at 1280px viewport = `calc(100vw - 1rem)` (was `none`), `width: 256px`
+  - menu item: padding-inline 8px, gap 8px, radius 8px as themed.
+  Screenshot: evidence/review-head-r3-workspace-menu.png.
+
+## Proofs rerun at 23a972a
+- C12 guard: 1 passed (exit 0).
+- Fresh Angular development build: exit 0; CSS selectors verified.
+- Run fe: `npm run test:frontend -- 'src/app/plugins/open-with.registration.spec.ts' 'src/app/components/workspace-topbar-host/workspace-topbar-host.component.spec.ts'` -> 2 files, 6 tests passed (exit 0).
+- Live computed-style check: restored as above.
+
+## Notes
+- The C12 guard file is outside the original `## Files to change`; this is a flagged decision in REPORT.md and is justified by the narrow, verified allowance. No code behaviour changed outside the stylesheet registration and its guard.
+
+## Documentation fixes
+None. No DOC FIXED entries; no documented symbols changed by the reviewer.
+
+## Token report
+- reviewer: not available
+
+APPROVED
+STATUS: DONE

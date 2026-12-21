@@ -1,0 +1,2 @@
+route: bug (BUG-21-12-2026-12); playbook: small-fix; outcome: reproduced from code (no live run; failing test 629146a red -> 9593949 green), cause: projectParts index-based part ids drift live->replay; decision: P1 fence-content block id in genuiContext; files: 3 (src/ui/gen-ui/fence.ts, src/ui/agent/components/chat-message/chat-message.component.ts, tests/unit/frontend/gen-ui/genui-block-identity.test.ts); score: 4/10.
+STATUS: DONE

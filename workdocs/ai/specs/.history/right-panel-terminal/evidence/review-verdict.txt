@@ -1,0 +1,108 @@
+Reviewer verdict — right-panel-terminal
+Reviewed head: aa78a3f (branch task/right-panel-terminal), base 4424bf02612c84154fd022a22b5d0fcd1c76a708
+Diff: 24 files, +3413/-9 (4 commits: d00e0e3, fc9ed21, 8e995e3, aa78a3f); untracked evidence/screenshots
+ignored per prompt; sibling-delivery uncommitted files ignored.
+
+Verdict: APPROVED
+
+Refusing findings: none.
+
+## Gates run at head
+
+| Gate / proof | Command | Result |
+| --- | --- | --- |
+| Root typecheck | `npx tsc -p tsconfig.json --noEmit` | exit 0 (3.5 s) |
+| Frontend typecheck (canonical filtered) | `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 \| grep 'error TS' \| grep -vc TS6059)" = 0` | exit 0 (3.0 s), non-TS6059 count 0 |
+| Lint (Build-line paths) | `npx eslint ...` (6 touched files) | exit 0, no issues (0.8 s) |
+| Run fe group | `npm run test:frontend -- <5 specs>` | exit 0: 5 files, 30 tests passed (17.4 s); all C1-C18 proof lines present verbatim in output |
+| PTY contract integration | `NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=12288" npx jest tests/integration/terminal/terminal-pty-contract.test.ts --runInBand --verbose` | 1 suite, 2 tests passed (1.4 s) |
+| Live scenario (isolated API 3599, existing dev server 4211) | see evidence/review-head-live-scenario.txt | pass: emulator prompt bash-5.2$, Connected; echo right-panel-ok round-trip; resize POSTs with integer cols/rows 35..49 x 47 and reflowed grid; close tab = one POST close and no further polls over 2.5 s; dark mode rendering OK |
+| Screenshots at head | review-head-wide-light-workspace-terminal{,-echo,-resized}.png, review-head-wide-dark-workspace-terminal.png | captured and opened; emulator and harness tokens render correctly in both palettes |
+| code-reviewer scripts | pr_analyzer.py + code_quality_checker.py + review_report_generator.py | score 95/100, verdict APPROVE; 0 critical, 0 high; only low-severity heuristics (test file length, magic numbers in specs/registrations) |
+
+Baseline comparison: baseline gates (`tests/integration/terminal/terminal-pty-contract.test.ts`, frontend
+filtered TS6059, eslint, `open-with.registration.spec.ts`) match their recorded green state. The
+pre-existing checkout API 3480 still answers 500 on `POST /terminal/pty/sessions`
+(`Cannot find package '@decaf-ts/integrations'` from the plugin module-cache snapshot) — pre-existing,
+not caused by this diff; the live scenario used an isolated API with temp home/data under
+`.playwright-cli/`, stopped by PID after capture.
+
+## Spec / checks / regression review
+
+- Every AC 1-18 maps to a passing C-prefixed proof at head (output lines read verbatim, no renamed or
+  empty filters). Data shape matches `TerminalSessionState` and `TerminalPtyTransport` from the plan;
+  `## Decision` (P1 app-local component, existing PTY REST routes, 700 ms sequential snapshot poll,
+  CRLF reset, submit:false raw input, close on destroy) followed; no backend/plugin/host edits.
+- `## Regression test`: `required`; 5 Angular app specs exist beside the component and fail before the
+  implementation (files did not exist at base), pass at head; backend contract test stays green.
+- Security: bearer token only when `HARNESS_API_TOKEN` is configured, never persisted; owner query =
+  trimmed sessionId or `default`; no sensitive data in the diff (only dummy fixture literal
+  `tok-123` in specs); no `src/frontend` import of backend modules; `@xterm/*` declared in root
+  `package.json` `dependencies` without install (lockfile not regenerated — flagged planner decision,
+  owner already aware).
+- Frontend rules: kit primitives (`ngx-decaf-terminal-emulator`, `ngx-decaf-button`, `ngx-decaf-icon`),
+  `theme.ts` class map with harness tokens, no raw hex/rgb, no BEM hooks, no inline styles; all 10
+  locale keys in en + pt; states loading/connected/disconnected/exited/failed covered; accessible
+  names, role=status/alert, Tab/Shift+Tab exit proven (C16 at head; implementer keyboard walk in
+  evidence); before/after pairs present for wide/narrow, light/dark; tests render real components and
+  only stub the optional xterm package.
+- Documentation: all new public symbols carry JSDoc matching behavior; stub/registration/page-model
+  docs and PARITY.md updated. No documentation fix needed (DOC FIXED: none).
+
+## Notes (non-refusing)
+
+1. Late open response after destroy leaves an orphan PTY session:
+   `src/frontend/src/app/components/workspace-terminal/workspace-terminal.component.ts:142-148`,
+   `:263-266`. `ngOnDestroy` closes only `this.state().sessionId`; an `open` request still in flight
+   when the tab is closed resolves with `frame.info.sessionId`, is ignored by the `seq` guard, and is
+   never closed — closing the tab while the status is "Starting terminal…" leaves a shell running on
+   the backend (no reaper found in `TerminalPtyService`). Existing C14 pins this behavior
+   (`expect(pendingTransport.close).not.toHaveBeenCalled()`), matching AC 14's literal wording
+   ("ignore any in-flight ... open response"). Suggested follow-up: when destroyed with a late open
+   frame, send a best-effort `close` for `frame.info.sessionId`. Out-of-scope ticket material.
+2. Hidden right-panel tabs stay mounted, so the 700 ms poll continues for a background terminal tab;
+   flagged and accepted by the planner (P1 trade-off).
+3. Vitest prints hoisting warnings for `vi.hoisted`/`vi.mock` in
+   `workspace-terminal.component.spec.ts`; tests pass today but a future vitest version makes this an
+   error (already noted in REPORT.md).
+4. Pre-existing 3480 API PTY-unavailable plugin loader failure and the `TerminalEmulatorSnapshot`
+   `cols`/`rows` required typing gap remain out-of-scope follow-ups (both listed in REPORT.md).
+5. Code-reviewer structural smells (938-line test file, magic numbers in specs) are heuristic lows,
+   no proof of failure; not findings.
+
+## Flagged decisions reviewed
+
+The planner's flagged decisions (P1 location/transport, one auto-opened session per tab, 700 ms
+snapshot polling, xterm declaration without lockfile, `{ screen }` cast, exited-failed status mapping,
+exit-code rendering, isolated-API live run, narrow 390 collapse) are implemented as stated and are
+sound; the owner still owns the xterm lockfile regeneration.
+
+## Evidence written by reviewer (untracked, not committed)
+
+- workdocs/ai/specs/features/right-panel-terminal/evidence/review-head-live-scenario.txt
+- workdocs/ai/specs/features/right-panel-terminal/evidence/review-head-wide-light-workspace-terminal.png
+- workdocs/ai/specs/features/right-panel-terminal/evidence/review-head-wide-light-workspace-terminal-echo.png
+- workdocs/ai/specs/features/right-panel-terminal/evidence/review-head-wide-light-workspace-terminal-resized.png
+- workdocs/ai/specs/features/right-panel-terminal/evidence/review-head-wide-dark-workspace-terminal.png
+- workdocs/ai/specs/features/right-panel-terminal/evidence/review-verdict.txt
+
+## Token report
+
+Reviewer run tokens: not available
+
+## Documented symbols verified
+
+terminal-session.ts (module, DEFAULT_PTY_OWNER, TERMINAL_POLL_INTERVAL_MS, TerminalPtyProcessStatus,
+TerminalPtyInfo, TerminalPtySnapshotFrame, TerminalPtyStateFrame, TerminalPtyAckFrame,
+TerminalSessionStatus, TerminalSessionState, TerminalPtyTransport, resolveOwner, snapshotScreen,
+createTerminalSessionState, sessionStatusOf, exitCodeOf, applySnapshot, applyState, markDisconnected,
+shouldResetEmulator); terminal-pty.client.ts (module, TerminalPtyClientOptions,
+HarnessTerminalHttpError, HarnessTerminalClientError, TerminalPtyClient and methods); theme.ts
+(IWorkspaceTerminalTheme, workspaceTerminalTheme); workspace-terminal.component.ts (module, class and
+handlers); workspace-terminal.registration.ts (module, TERMINAL_PANEL_ID, TERMINAL_PANEL_ORDER,
+TERMINAL_PANEL_ENTRY); updated docs in workspace-panel-stubs.registration.ts,
+workspace-panel-stub.component.ts, WorkspacePageModel.ts. No doc fixes made.
+
+APPROVED
+
+STATUS: DONE

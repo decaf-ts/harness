@@ -1,0 +1,45 @@
+Reviewer verdict — open-with-plugin, fix round 2 (C12 tokens-css guard)
+Incremental diff under review: 360d413..4755a72 (HEAD)
+Head: 4755a727c66aa3670bc147910caa6f371dd5776e (branch spec/open-with-plugin)
+
+## Files in the incremental diff
+- src/frontend/src/tailwind.css — removed `@source "../../../plugins/open-with/src/ui/**/*.{html,ts}";` (file now identical to base e64f8ba / 11ac144).
+- workdocs/ai/specs/features/open-with-plugin/REPORT.md — fix-round-2 record.
+
+## Guard check — not weakened
+- `src/frontend/src/tailwind.css` matches base: `git diff e64f8ba..HEAD -- src/frontend/src/tailwind.css` empty.
+- The guard test (`tests/unit/frontend/harness-ui/tokens-css.test.ts`) is untouched in this round.
+- `NODE_OPTIONS="--experimental-vm-modules" npx jest tests/unit/frontend/harness-ui/tokens-css.test.ts -t C12 --runInBand` -> 1 passed, 38 skipped, exit 0.
+
+## Refusing finding
+
+F3 (Blocker) — Reverting tailwind.css drops the plugin UI's own utilities from the compiled stylesheet; the split button is no longer styled as designed.
+Proof at head 4755a72:
+1. Fresh build (tailwind.css at base):
+   `cd src/frontend && npx ng build --configuration development --output-path <tmp>` -> exit 0; fresh `browser/styles.css` does NOT contain any of these plugin classes:
+   `.\!rounded-r-none` / `.rounded-r-none\!` (absent), `.rounded-l-none\!` (absent), `.h-8\!` (absent), `.gap-0\!` (absent), `.px-1\.5\!` (absent), `.min-w-8\!` (absent), `.max-w-\[calc\(100vw-1rem\)\]` (absent), `.border-\[var\(--dcf-harness-color-text-danger\)\]` (absent).
+   The ones the implementer cited (`rounded-r-none`, `overscroll-contain`, `max-h-80`, `w-64`, `disabled:opacity-50`) are emitted by other scanned sources (they are plain utilities used elsewhere), not by the plugin; every plugin-only `!` / arbitrary utility is missing.
+2. Live check against the running dev server (127.0.0.1:4211, API 127.0.0.1:3591), computed styles of the rendered control:
+   - main button: `border-radius: 8px` (class string carries `rounded-r-none!`; expected `0 8px 8px 0`), `height: 28px` (expected `h-8!` = 32px)
+   - arrow button: `border-radius: 8px` (carries `rounded-l-none!`; expected `8px 0 0 8px`), `padding-inline: 12px` (expected `px-1.5!` = 6px), `gap: 8px` (expected `gap-0!` = 0), `min-width: 0px` (expected `min-w-8!` = 32px), `height: 28px` (expected `h-8!` = 32px)
+   - menu panel: `max-width: none` (carries `max-w-[calc(100vw-1rem)]`; expected `calc(100vw - 1rem)`)
+   So the two halves render as two rounded 28px buttons with a gap and 12px padding instead of the joined split button from the approved AFTER pair; the menu lacks its viewport max-width. Screenshot: evidence/review-head-r2-missing-styles.png.
+Cause: Tailwind's automatic source detection used by the Angular build does not scan `plugins/open-with/src/ui` from `src/frontend`; the `@source` line was what made these classes compile.
+Fix direction: keep the guard and tailwind.css at base, and get the plugin classes into scanned sources (for example expose the plugin's class map from a module under `src/frontend` that Tailwind scans, or have the planner decide on a deliberate guard allowance for plugin `@source` lines with its own proof). This is a planner-decision matter: the round-2 decision "revert tailwind.css and rely on Tailwind's repository source detection" is disproven by the build and live computed styles and needs a new decision (optionally back to the planner), then re-verify the compiled stylesheet and computed styles.
+
+## Non-refusing notes
+- REPORT.md round-2 claim "a fresh `ng serve` with `tailwind.css` at base emitted plugin-only utilities (`.rounded-r-none`, `.overscroll-contain`, `max-h-80`, `w-64`, `disabled:opacity-50`)" is inaccurate: those utility classes come from other scanned files; the plugin-only important/arbitrary classes are absent (see F3).
+
+## Proofs rerun at 4755a72
+- `jest tests/unit/frontend/harness-ui/tokens-css.test.ts -t C12 --runInBand` -> 1 passed, exit 0.
+- Fresh `npx ng build --configuration development --output-path <tmp>` -> exit 0 (11.3 s); CSS inspected as in F3.
+- Live browser check of the Workspace page split button and open menu -> computed styles in F3.
+
+## Documentation fixes
+None. No DOC FIXED entries; no documented symbols changed by the reviewer.
+
+## Token report
+- reviewer: not available
+
+CHANGES REQUESTED
+STATUS: DONE

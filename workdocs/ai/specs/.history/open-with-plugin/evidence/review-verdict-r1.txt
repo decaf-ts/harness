@@ -1,0 +1,32 @@
+Reviewer verdict — open-with-plugin, fix round 1
+Incremental diff under review: bb8faf1..360d413 (fix round 1 for F1 and F2)
+Head: 360d4137ddb0891b6a3bd36e4c16dc7a39e7bdc5 (branch spec/open-with-plugin)
+
+## Files in the incremental diff
+- plugins/open-with/src/ui/open-with-button.component.ts — errorReason now reads the harness error envelope: tries `body.error`, strips the `[Name][status] ` prefix, then falls back to `body.message`; `HTTP <status>` only if both are absent.
+- src/frontend/src/app/plugins/open-with.registration.spec.ts — catalog, icon and launch error mocks now use the real server envelope `{ status, error, timestamp, path, method }`; C21 asserts the reason substring `Failed to launch Acme Editor: spawn acme-editor ENOENT`.
+- workdocs/ai/specs/features/open-with-plugin/REPORT.md — fix-round-1 record.
+
+## F1 (Blocker) — verified fixed
+Code: `errorReason` parses both server bodies: the 400/404/502 Nest envelope `{ status, error: "[OpenWithLaunchError][502] Failed to launch Cursor: the workspace folder is no longer available" }` reduces to `Failed to launch Cursor: the workspace folder is no longer available`; `formatLaunchFailure` keeps it because it names the app, so the alert is `Failed to launch <app>: <reason>`.
+Live proof at head 360d413 (isolated API 127.0.0.1:3591 with the workspace folder moved aside, ng serve 127.0.0.1:4211, playwright-cli):
+- alert text in the browser: `Failed to launch Files: the workspace folder is no longer available`
+Expected by C21 / AC 16 / ticket: app name and server reason — matches. Screenshot: evidence/review-head-r1-failed-launch.png.
+
+## F2 (Major) — verified fixed
+The spec mock now mirrors the real envelope (previously `{ statusCode, message }` which the server never returns) and the assertion pins the reason from the envelope (`Failed to launch Acme Editor: spawn acme-editor ENOENT`), so the test would fail on the old `body.message`-only implementation (implementer recorded the failing-first output in REPORT.md).
+
+## Proofs rerun at 360d413
+- Run fe: `npm run test:frontend -- 'src/app/plugins/open-with.registration.spec.ts' 'src/app/components/workspace-topbar-host/workspace-topbar-host.component.spec.ts'` -> 2 files, 6 tests passed (C17-C21 included), exit 0.
+- `npx tsc -p plugins/open-with/tsconfig.json --noEmit` -> exit 0; `npm --prefix plugins/open-with run build` -> exit 0.
+- `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` -> raw exit 2, filtered non-TS6059 count 0.
+- `rtk proxy npx eslint plugins/open-with/src/ui/open-with-button.component.ts` -> no errors.
+- Live scenario re-walked for the changed path: workspace page loads catalog, main action posts launch, 502 alert shows app + server reason (above).
+
+No new findings. No sensitive data in the incremental diff. No documentation fixes needed (no DOC FIXED entries; no documented symbols changed by the reviewer). The non-refusing notes from the first review still stand and were not affected by this round.
+
+## Token report
+- reviewer: not available
+
+APPROVED
+STATUS: DONE
