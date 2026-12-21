@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import "../core/events/EventBus";
 import "../core/registry/HarnessRegistry";
 import "../core/session/SessionLogService";
@@ -1768,7 +1769,15 @@ export async function bootstrapHarnessServer(
   const port = config.port;
   const host = config.host;
 
-  const app = await NestFactory.create(module, { logger: false });
+  const app = await NestFactory.create<NestExpressApplication>(module, {
+    logger: false,
+    bodyParser: false,
+  });
+  // Branding uploads travel as JSON base64 (a 512 KB logo is about 700 KB of
+  // base64); raise the body parser limit for the app while keeping the default
+  // JSON and urlencoded parsers.
+  app.useBodyParser("json", { limit: "2mb" });
+  app.useBodyParser("urlencoded", { extended: true, limit: "2mb" });
   app.useGlobalFilters(
     new HarnessExceptionFilter(app.get(ModuleRef, { strict: false }))
   );

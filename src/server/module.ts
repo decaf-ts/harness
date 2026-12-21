@@ -10,6 +10,7 @@ import { Session, SessionEvent } from "../shared/session/models";
 import { PluginsController } from "./controllers/plugins.controller";
 import { SessionsController } from "./controllers/sessions.controller";
 import { SettingsController } from "./controllers/settings.controller";
+import { BrandingController } from "./controllers/branding.controller";
 import { SkillsController } from "./controllers/skills.controller";
 import { JobsController } from "./controllers/jobs.controller";
 import { WorkspaceController } from "./controllers/workspace.controller";
@@ -21,6 +22,7 @@ import {
 } from "./controllers/events.controller";
 import { Settings } from "./models/Settings";
 import { SkillRecord } from "./models/SkillRecord";
+import { BrandingAsset } from "./models/BrandingAsset";
 import { Attachment } from "../core/attachment/models";
 import { Secret } from "@decaf-ts/integrations/secrets";
 import { Task, TaskDependency } from "../core/task/models";
@@ -80,6 +82,7 @@ import { SseBridgeService } from "./events/sse";
 import { RemoteMethodGuard } from "./auth/remote-method.guard";
 import { SessionsApiService } from "./services/SessionsApiService";
 import { SettingsService } from "./services/SettingsService";
+import { BrandingService } from "./services/BrandingService";
 import { RunnerService } from "./services/RunnerService";
 import { BudgetService } from "./services/BudgetService";
 import { SkillsApiService } from "./services/SkillsApiService";
@@ -118,6 +121,7 @@ export const HARNESS_SERVER_MODELS = [
   SessionEvent,
   Settings,
   SkillRecord,
+  BrandingAsset,
   Attachment,
   Secret,
   Task,
@@ -188,6 +192,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
   const controllers: Type<any>[] = [
     SessionsController,
     SettingsController,
+    BrandingController,
     SkillsController,
     PluginsController,
     JobsController,
@@ -266,6 +271,7 @@ export function createHarnessServerModule(
     SessionEvent: false as const,
     Settings: false as const,
     SkillRecord: false as const,
+    BrandingAsset: false as const,
     Task: false as const,
     TaskDependency: false as const,
     Project: false as const,
@@ -317,6 +323,7 @@ export function createHarnessServerModule(
     providers: [
       SessionsApiService,
       SettingsService,
+      BrandingService,
       {
         provide: RunnerService,
         useFactory: (
@@ -367,6 +374,7 @@ export function createHarnessServerModule(
     exports: [
       SessionsApiService,
       SettingsService,
+      BrandingService,
       RunnerService,
       BudgetService,
       SkillsApiService,
