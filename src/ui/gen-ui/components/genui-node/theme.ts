@@ -395,7 +395,7 @@ const CARD_BASE =
 const CARD_SURFACE = 'border-gray-200 bg-white dark:border-gray-700 dark:bg-white/[0.03]';
 const CARD_FLAT_SURFACE = 'border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-white/[0.06]';
 const TABLE_CELL_BASE =
-  'border-b border-gray-200 px-2 py-1 whitespace-nowrap dark:border-gray-700';
+  'border-b border-gray-200 px-2 py-1 whitespace-nowrap dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-white/5';
 const OPTION_BASE =
   'w-full cursor-pointer rounded-lg border px-2 py-1.5 text-left font-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:outline-primary-400';
 const QUIZ_OPTION_BASE =
