@@ -34,7 +34,7 @@ const FENCE_CLOSE = /^ {0,3}```[ \t]*$/u;
 const MAX_FENCES = 40;
 
 /**
- * @description One ```dsh-ui fence found in an assistant reply
+ * @description One ```decaf-ui (or legacy ```dsh-ui) fence found in an assistant reply
  * @interface ExtractedFence
  * @category Plugins
  * @memberOf module:harness-genui
@@ -58,14 +58,14 @@ export interface FenceFailure {
 }
 
 /**
- * @description Extract every ```dsh-ui fence from one assistant reply
+ * @description Extract every ```decaf-ui or legacy ```dsh-ui fence from one assistant reply
  * @param {string} text - the assistant message text.
  * @return {Array<ExtractedFence>} the fences in document order.
- * @function extractDshUiFences
+ * @function extractGenuiFences
  * @category Plugins
  * @memberOf module:harness-genui
  */
-export function extractDshUiFences(text: string): ExtractedFence[] {
+export function extractGenuiFences(text: string): ExtractedFence[] {
   const lines = text.split("\n");
   const fences: ExtractedFence[] = [];
   let open: { start: number; index: number } | null = null;
@@ -141,7 +141,7 @@ function fenceFailureDetail(fence: ExtractedFence): string | null {
  */
 export function fenceFailures(text: string): FenceFailure[] {
   const failures: FenceFailure[] = [];
-  for (const fence of extractDshUiFences(text)) {
+  for (const fence of extractGenuiFences(text)) {
     const detail = fenceFailureDetail(fence);
     if (detail !== null) {
       failures.push({

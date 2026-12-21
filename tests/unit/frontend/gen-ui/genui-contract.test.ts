@@ -4,11 +4,15 @@ import { resolve } from "node:path";
 import {
   isKnownNodeType,
   parseGenuiSpec,
-  splitGenuiFences,
 } from "@decaf-ts/for-angular/gen-ui";
 import { GENUI_NATIVE_TYPES } from "@decaf-ts/for-angular/gen-ui";
 import { repairSchedule } from "@decaf-ts/for-angular/gen-ui";
 import type { GenuiNode } from "@decaf-ts/for-angular/gen-ui";
+import {
+  isGenuiFenceLanguage,
+  normalizeFenceLanguage,
+  splitGenuiFences,
+} from "../../../../src/ui/gen-ui/fence";
 
 const FIXTURE_ROOT = resolve(process.cwd(), "tests/fixtures");
 
@@ -48,19 +52,34 @@ const SPEC_ITEMS: GenuiNode[] = [
 
 const FENCE = [
   "Here is the plan:",
-  "```dsh-ui",
+  "```decaf-ui",
   JSON.stringify({ items: SPEC_ITEMS }),
   "```",
 ].join("\n");
 
-describe("dsh-ui fence contract for the new kinds", () => {
-  it("parses a valid dsh-ui fence into a spec that preserves the new node types", () => {
+describe("decaf-ui fence contract for the new kinds", () => {
+  it("parses a valid decaf-ui fence into a spec that preserves the new node types", () => {
     const segments = splitGenuiFences(FENCE);
     const genui = segments.find((segment) => segment.kind === "genui");
     expect(genui).toBeDefined();
     if (genui?.kind !== "genui") throw new Error("expected a genui segment");
     expect(genui.spec).not.toBeNull();
     expect(genui.spec?.items.map((item) => item.type)).toEqual([...NEW_KINDS]);
+  });
+
+  it("C4 frontend splitGenuiFences parses decaf-ui and legacy dsh-ui fences", () => {
+    const body = JSON.stringify({ items: [{ type: "text", content: "hello" }] });
+    const canonical = splitGenuiFences(`before\n\`\`\`decaf-ui\n${body}\n\`\`\`\nafter`);
+    const legacy = splitGenuiFences(`before\n\`\`\`dsh-ui\n${body}\n\`\`\`\nafter`);
+    for (const segments of [canonical, legacy]) {
+      const genui = segments.find((segment) => segment.kind === "genui");
+      expect(genui).toBeDefined();
+      if (genui?.kind !== "genui") throw new Error("expected a genui segment");
+      expect(genui.spec?.items).toEqual([{ type: "text", content: "hello" }]);
+    }
+    expect(isGenuiFenceLanguage("decaf-ui")).toBe(true);
+    expect(isGenuiFenceLanguage("dsh-ui")).toBe(true);
+    expect(normalizeFenceLanguage("DSH-UI>")).toBe("decaf-ui");
   });
 
   it("parses each new kind as a standalone component root", () => {

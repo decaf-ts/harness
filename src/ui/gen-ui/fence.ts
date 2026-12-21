@@ -1,38 +1,47 @@
 import { GENUI_NATIVE_TYPES } from './schema';
 import type { GenuiNode, GenuiSpec } from './types';
 
-const GENUI_LABEL_PATTERN = /^dsh-ui$/;
+/** Canonical GenUI fence language label. */
+export const GENUI_FENCE_LANGUAGE = 'decaf-ui';
+/** Accepted GenUI fence labels: canonical `decaf-ui` plus the legacy `dsh-ui` alias. */
+export const GENUI_FENCE_LANGUAGES = ['decaf-ui', 'dsh-ui'] as const;
+const GENUI_LABEL_PATTERN = new RegExp(
+  `^(?:${GENUI_FENCE_LANGUAGES.map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`
+);
 const GENUI_TRAILING_PUNCTUATION = /[>`"'.,;:)\]】」』]+$/;
 
 /**
  * @description Canonicalize a fence info string to the GenUI label
  * @summary Trims surrounding whitespace and trailing punctuation artifacts
- * that streaming models sometimes emit (for example `dsh-ui>` or `dsh-ui."`),
- * case-insensitively. Non-GenUI languages are returned unchanged.
+ * that streaming models sometimes emit (for example `decaf-ui>` or `decaf-ui."`),
+ * case-insensitively. Both the canonical `decaf-ui` label and the legacy
+ * `dsh-ui` alias normalize to `decaf-ui`; non-GenUI languages are returned
+ * unchanged.
  * @param {string} lang The raw fence info string.
- * @returns {string} `"dsh-ui"` for a GenUI fence, otherwise the original value.
+ * @returns {string} `"decaf-ui"` for a GenUI fence, otherwise the original value.
  * @function
  * @memberOf module:gen-ui
  */
 export function normalizeFenceLanguage(lang: string): string {
   const trimmed = lang.trim();
-  if (GENUI_LABEL_PATTERN.test(trimmed.toLowerCase())) return 'dsh-ui';
+  if (GENUI_LABEL_PATTERN.test(trimmed.toLowerCase())) return GENUI_FENCE_LANGUAGE;
   const stripped = trimmed.replace(GENUI_TRAILING_PUNCTUATION, '').trim().toLowerCase();
-  if (GENUI_LABEL_PATTERN.test(stripped)) return 'dsh-ui';
+  if (GENUI_LABEL_PATTERN.test(stripped)) return GENUI_FENCE_LANGUAGE;
   return lang;
 }
 
 /**
  * @description Test whether a fence language denotes inline GenUI
  * @summary Accepts `null`/`undefined` safely and delegates to
- * {@link normalizeFenceLanguage}.
+ * {@link normalizeFenceLanguage}; both `decaf-ui` and the legacy `dsh-ui`
+ * alias count as GenUI fences.
  * @param {string|null|undefined} lang The fence info string to inspect.
  * @returns {boolean} `true` when the fence should be rendered as GenUI.
  * @function
  * @memberOf module:gen-ui
  */
 export function isGenuiFenceLanguage(lang: string | null | undefined): boolean {
-  return typeof lang === 'string' && normalizeFenceLanguage(lang) === 'dsh-ui';
+  return typeof lang === 'string' && normalizeFenceLanguage(lang) === GENUI_FENCE_LANGUAGE;
 }
 
 /**
@@ -74,7 +83,8 @@ const OPEN_FENCE = /^(\s*)(`{3,}|~{3,})(.*)$/;
 /**
  * @description Split assistant markdown into text and GenUI fence segments
  * @summary Scans fenced blocks line by line, recognizing three-or-more
- * backtick/tilde fences whose language normalizes to `dsh-ui`. Non-GenUI
+ * backtick/tilde fences whose language normalizes to `decaf-ui` (including
+ * the legacy `dsh-ui` alias). Non-GenUI
  * fences and unclosed fences stay in the surrounding text segment, so content
  * is never dropped. Each GenUI body is parsed with
  * {@link resolveFenceSpec} using `settled: true` because an assistant message

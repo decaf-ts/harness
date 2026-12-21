@@ -1,8 +1,13 @@
-/** 围栏开头的 `dsh-ui` 标签在书写时可能被带上标点（```dsh-ui> / ```dsh-ui` …）。
+/** 围栏开头的 `decaf-ui` 标签是 GenUI 的规范名称；`dsh-ui` 作为历史别名永久接受。
+ * 模型书写时可能给标签带上标点（```decaf-ui> / ```decaf-ui` …）。
  * 这类标记在 mdast 里原样留在 `lang` 上，严格相等判断会让整条围栏静默退化成
  * 普通代码块——真实会话里同一个模型可以在一条消息里写出 182 个这样的围栏。
- * 这里只吸收**标签之后**的标点，`dsh-ui-something` 这样的真实语言名不受影响。 */
-const GENUI_LABEL_PATTERN = /^dsh-ui$/
+ * 这里只吸收**标签之后**的标点，`decaf-ui-something` 这样的真实语言名不受影响。 */
+export const GENUI_FENCE_LANGUAGE = 'decaf-ui'
+export const GENUI_FENCE_LANGUAGES = ['decaf-ui', 'dsh-ui'] as const
+const GENUI_LABEL_PATTERN = new RegExp(
+  `^(?:${GENUI_FENCE_LANGUAGES.map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`
+)
 const GENUI_TRAILING_PUNCTUATION = /[>`"'.,;:)\]】」』]+$/
 
 /**
@@ -13,9 +18,9 @@ const GENUI_TRAILING_PUNCTUATION = /[>`"'.,;:)\]】」』]+$/
  */
 export function normalizeFenceLanguage(lang: string): string {
   const trimmed = lang.trim()
-  if (GENUI_LABEL_PATTERN.test(trimmed.toLowerCase())) return 'dsh-ui'
+  if (GENUI_LABEL_PATTERN.test(trimmed.toLowerCase())) return GENUI_FENCE_LANGUAGE
   const stripped = trimmed.replace(GENUI_TRAILING_PUNCTUATION, '').trim().toLowerCase()
-  if (GENUI_LABEL_PATTERN.test(stripped)) return 'dsh-ui'
+  if (GENUI_LABEL_PATTERN.test(stripped)) return GENUI_FENCE_LANGUAGE
   return lang
 }
 
@@ -23,8 +28,8 @@ export function normalizeFenceLanguage(lang: string): string {
  * 判断语言标记是否指向 GenUI 围栏。
  *
  * @param lang - 宿主暴露的围栏语言（`null` = 围栏没有语言）
- * @returns 规范化为 `dsh-ui` 时返回 true
+ * @returns 规范化为 `decaf-ui` 时返回 true
  */
 export function isGenuiFenceLanguage(lang: string | null | undefined): boolean {
-  return typeof lang === 'string' && normalizeFenceLanguage(lang) === 'dsh-ui'
+  return typeof lang === 'string' && normalizeFenceLanguage(lang) === GENUI_FENCE_LANGUAGE
 }

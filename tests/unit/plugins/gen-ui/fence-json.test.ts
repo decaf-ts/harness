@@ -100,25 +100,43 @@ describe("fence JSON repair: JSON-forbidden escapes", () => {
 });
 
 describe("fence language normalization", () => {
-  it("accepts dsh-ui in any case and with trailing punctuation", () => {
-    expect(isGenuiFenceLanguage("dsh-ui")).toBe(true);
-    expect(isGenuiFenceLanguage(" DSH-UI ")).toBe(true);
-    expect(isGenuiFenceLanguage("dsh-ui>")).toBe(true);
-    expect(isGenuiFenceLanguage("dsh-ui`")).toBe(true);
-    expect(isGenuiFenceLanguage("dsh-ui,")).toBe(true);
+  it("C1 canonical decaf-ui and legacy dsh-ui labels normalize to decaf-ui", () => {
+    for (const label of [
+      "decaf-ui",
+      "  DECAF-UI  ",
+      "decaf-ui>",
+      "decaf-ui`",
+      "decaf-ui.",
+      "decaf-ui,",
+      "decaf-ui:",
+      "decaf-ui;",
+      "decaf-ui)",
+      "decaf-ui」",
+    ]) {
+      expect(isGenuiFenceLanguage(label)).toBe(true);
+      expect(normalizeFenceLanguage(label)).toBe("decaf-ui");
+    }
+    for (const label of ["dsh-ui", "  DSH-UI  ", "dsh-ui>", "dsh-ui."]) {
+      expect(isGenuiFenceLanguage(label)).toBe(true);
+      expect(normalizeFenceLanguage(label)).toBe("decaf-ui");
+    }
+    expect(normalizeFenceLanguage("typescript")).toBe("typescript");
   });
 
-  it("rejects lookalike and missing language tags", () => {
-    expect(isGenuiFenceLanguage("dsh-ui-something")).toBe(false);
-    expect(isGenuiFenceLanguage("dshui")).toBe(false);
-    expect(isGenuiFenceLanguage("ds-ui")).toBe(false);
+  it("C2 lookalike and missing fence labels are rejected", () => {
+    for (const label of [
+      "decaf-ui-something",
+      "dsh-ui-something",
+      "decafui",
+      "dshui",
+      "ds-ui",
+      "json",
+    ]) {
+      expect(isGenuiFenceLanguage(label)).toBe(false);
+      expect(normalizeFenceLanguage(label)).toBe(label);
+    }
     expect(isGenuiFenceLanguage(null)).toBe(false);
     expect(isGenuiFenceLanguage(undefined)).toBe(false);
-  });
-
-  it("normalizes to the canonical tag only when it is a genui fence", () => {
-    expect(normalizeFenceLanguage("DSH-UI>")).toBe("dsh-ui");
-    expect(normalizeFenceLanguage("typescript")).toBe("typescript");
   });
 });
 

@@ -24,12 +24,12 @@ class RecordingSessionApi {
   }
 }
 
-const invalidReply = (body: string): string =>
-  `Here is the UI:\n\n\`\`\`dsh-ui\n${body}\n\`\`\`\n`;
+const invalidReply = (body: string, label = "decaf-ui"): string =>
+  `Here is the UI:\n\n\`\`\`${label}\n${body}\n\`\`\`\n`;
 const validReply = [
   "Here is the UI:",
   "",
-  "```dsh-ui",
+  "```decaf-ui",
   '{"items":[{"type":"text","content":"ok"}]}',
   "```",
   "",
@@ -195,5 +195,17 @@ describe("GenuiFenceFeedbackService (real RAM session log + real event bus)", ()
 
     expect(await repairEvents(sessionId)).toHaveLength(2);
     expect(api.messages).toHaveLength(2);
+  });
+
+  it("still corrects an invalid legacy dsh-ui fence", async () => {
+    const sessionId = await openSession("legacy fence");
+
+    await appendAssistantReply(sessionId, invalidReply("not json legacy", "dsh-ui"));
+    await expect(
+      feedback.handleTurnStopping({ sessionId, turnId: "turn-1" })
+    ).resolves.toBe(true);
+
+    expect(await repairEvents(sessionId)).toHaveLength(1);
+    expect(api.messages).toHaveLength(1);
   });
 });

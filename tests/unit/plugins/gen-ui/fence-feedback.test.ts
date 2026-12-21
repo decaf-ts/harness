@@ -1,5 +1,5 @@
 import {
-  extractDshUiFences,
+  extractGenuiFences,
   fenceCorrectionText,
   fenceFailures,
   fenceFingerprint,
@@ -7,14 +7,14 @@ import {
   MAX_CORRECTIONS_PER_SEQUENCE,
 } from "../../../../plugins/gen-ui/src/fences/feedback";
 
-const fenced = (body: string, label = "dsh-ui") => `before\n\`\`\`${label}\n${body}\n\`\`\`\nafter`;
+const fenced = (body: string, label = "decaf-ui") => `before\n\`\`\`${label}\n${body}\n\`\`\`\nafter`;
 
 describe("genui fence extraction", () => {
-  it("extracts closed and unterminated dsh-ui fences in document order", () => {
-    const fences = extractDshUiFences(
+  it("C5 extractGenuiFences accepts decaf-ui and legacy dsh-ui fences in document order", () => {
+    const fences = extractGenuiFences(
       [
         "intro",
-        "```dsh-ui>",
+        "```decaf-ui>",
         '{"items":[{"type":"text","content":"one"}]}',
         "```",
         "```js",
@@ -34,9 +34,19 @@ describe("genui fence extraction", () => {
     expect(fences[1].raw).toContain("two");
   });
 
-  it("ignores non-dsh-ui fences and lookalike labels", () => {
-    const fences = extractDshUiFences(
-      ["```js", "x", "```", "```dsh-ui-something", '{"items":[]}', "```"].join("\n")
+  it("ignores non-genui fences and lookalike labels", () => {
+    const fences = extractGenuiFences(
+      [
+        "```js",
+        "x",
+        "```",
+        "```decaf-ui-something",
+        '{"items":[]}',
+        "```",
+        "```dsh-ui-something",
+        '{"items":[]}',
+        "```",
+      ].join("\n")
     );
     expect(fences).toEqual([]);
   });
@@ -47,15 +57,20 @@ describe("genui fence failure classification", () => {
     expect(
       fenceFailures(fenced('{"items":[{"type":"text","content":"ok"}]}'))
     ).toEqual([]);
+    expect(
+      fenceFailures(fenced('{"items":[{"type":"text","content":"ok"}]}', "dsh-ui"))
+    ).toEqual([]);
   });
 
-  it("classifies an unreparable JSON body", () => {
-    const failures = fenceFailures(fenced("not json"));
-    expect(failures).toHaveLength(1);
-    expect(failures[0].index).toBe(1);
-    expect(failures[0].fingerprint).toBe(fenceFingerprint("not json"));
-    expect(failures[0].detail).toContain("error=invalid_json");
-    expect(failures[0].detail).toContain("repair=failed");
+  it("C6 fenceFailures classifies decaf-ui and legacy dsh-ui invalid bodies the same", () => {
+    for (const label of ["decaf-ui", "dsh-ui"]) {
+      const failures = fenceFailures(fenced("not json", label));
+      expect(failures).toHaveLength(1);
+      expect(failures[0].index).toBe(1);
+      expect(failures[0].fingerprint).toBe(fenceFingerprint("not json"));
+      expect(failures[0].detail).toContain("error=invalid_json");
+      expect(failures[0].detail).toContain("repair=failed");
+    }
   });
 
   it("classifies trailing content outside the JSON root", () => {
@@ -66,7 +81,7 @@ describe("genui fence failure classification", () => {
   });
 
   it("classifies an unterminated fence that would not render", () => {
-    const failures = fenceFailures("intro\n```dsh-ui\nnot json");
+    const failures = fenceFailures("intro\n```decaf-ui\nnot json");
     expect(failures).toHaveLength(1);
     expect(failures[0].detail).toContain("error=unterminated_fence");
     expect(failures[0].detail).toContain("required=closing_fence");
