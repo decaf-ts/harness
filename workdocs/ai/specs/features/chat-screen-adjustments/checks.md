@@ -1,0 +1,190 @@
+# Chat screen adjustments checks
+
+Build: `npx tsc -p tsconfig.json --noEmit`; `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | grep -vc TS6059)" = 0`; `npx eslint src/ui/harness/workspaces/harness-workspace-chat src/shared/session src/core/agent src/server/controllers/workspace.controller.ts src/core/workspace --no-warn-ignored`
+Run unit: `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/core/session/projection-turns.test.ts tests/unit/core/session/projections.test.ts tests/unit/core/session/projection-stats.test.ts tests/unit/core/session/turnTracking.test.ts tests/unit/core/agent/agent.test.ts tests/unit/core/agent/turn-activity.test.ts tests/unit/frontend/harness-ui/b15-standards.test.ts tests/unit/frontend/harness-ui/b16-standards.test.ts --verbose`
+Plan: workdocs/ai/specs/features/chat-screen-adjustments/plan.md
+
+The frontend Vitest runner is red at base (`BUG-17-12-2026-05` NG0203, `TICKET-17-12-2026-11` stale
+root-shell spec, `TICKET-20-12-2026-04` `src/ui` specs outside the test program); like the previous
+round, the checks are browser walks plus the unit proofs above. Lint over `src/frontend` crashes on
+the missing `angular-eslint` package at base (`BUG-20-12-2026-02`), so the frontend typecheck covers
+those files. Running lint over `src/ui/agent/components/chat-telemetry`, `chat-tool` and
+`chat-attachment-input` reports 3 pre-existing `Definition for rule '@angular-eslint/no-output-native'
+was not found` errors at `chat-attachment-input.component.ts:70`, `chat-telemetry.component.ts:62`
+and `chat-tool.component.ts:262`; the gate for those paths is "no error beyond those 3".
+Base commit for every diff proof: `567d4abe0359f13a9ebe1445a0f2d563633e67dd`.
+Owner screenshots 7-11 are not stored in the repository; describe measured values in `**Walked:**`.
+
+40 checks in 5 slices · 7 one-way doors · 0 open, of which 0 block
+
+## Checks
+
+### S1 - Chat fills the main region and only the transcript scrolls
+
+**C1** - The workspace chat root bottom equals the shell main region bottom within 1 px at 1300x920 and 390x844 (AC 1)
+Proof: walk - open a long session in the worktree instance, read `getBoundingClientRect()` of `[data-testid="workspace-chat"]` and `[data-testid="root-shell-main"]` at 1300x920 and 390x844; record both bottoms
+
+**C2** - Only the transcript scrolls: `ion-content` shadow `.inner-scroll` and `[data-testid="root-shell-main"]` have `scrollHeight == clientHeight`; `[data-slot="transcript"]` has `scrollHeight > clientHeight` and computed `overflow-y: auto` (AC 2)
+Proof: walk - on the same long session read the scroll heights of the page scroller, shell main and transcript plus the transcript computed `overflow-y`; record them
+
+**C3** - Scrolling the transcript to its top and bottom leaves the composer and footer bounding boxes unchanged within 1 px and inside the viewport (AC 3)
+Proof: walk - record `getBoundingClientRect()` of `[data-testid="workspace-composer"]` and the footer row, scroll `[data-slot="transcript"]` to 0 and to its max, read both rects again; record tops/bottoms and deltas
+
+**C4** - At 390x844 with a long transcript the transcript scrolls, the composer and footer are visible, no page scrolls and `document.scrollingElement.scrollWidth <= innerWidth` (AC 4)
+Proof: walk - resize to 390x844 on the long session, read scroll heights, scroller list, composer/footer rects and `scrollWidth`/`innerWidth`; record them
+
+**C5** - An empty session still renders the greeting and the composer at the bottom of the chat region with no page scroll (AC 5)
+Proof: walk - open a new empty session, check the greeting text is visible, the composer bottom equals the chat region bottom and the page scroller has no scroll; record the values
+
+### S2 - Attach-file button draws the Tabler plus
+
+**C6** - `[data-action="attach"]` renders `ngx-decaf-chat-icon` with the library Tabler `tabler-plus` symbol at 14 px and no element with a CSS mask of `/assets/harness/icons/plus.svg` (AC 6)
+Proof: walk - inspect `[data-action="attach"]`, read the inner `ngx-decaf-chat-icon`/`svg use` href or sprite id, its rendered size, and confirm no descendant computed `mask-image` names `/assets/harness/icons/plus.svg`; record them
+
+**C7** - The attach button keeps the translated accessible name, tooltip/title, 28 px target and picking a file stages the attachment pill (AC 7)
+Proof: walk - read the button `aria-label`, `title` and rect; set a file on the hidden file input (or activate the button and choose a file) and confirm the attachment pill appears; record them
+
+### S3 - Composer footer with folder, Local and branch
+
+**C8** - Below the composer one footer row shows, in order, folder icon + workspace title, laptop icon + "Local" and branch icon + current branch; muted; 13 px text, 14 px icons, 8 px icon-label gap, 20 px group gap, height at most 24 px and 12 px top margin (AC 8)
+Proof: walk - on the worktree workspace read the footer row order, labels, computed font-size/colour, icon sizes, gaps and row height/top offset; record them
+
+**C9** - A long branch stays on one line, truncates with a middle ellipsis keeping the first and last segments, and carries the full branch in `title` and the accessible name (AC 9)
+Proof: walk - register a temp git repo workspace on branch `spec/harness-ui-tokens-and-elements`, open its chat, read the truncated branch text, computed `white-space`, `title` and aria-label; record them
+
+**C10** - A non-git workspace (or unreadable branch) omits the branch item, keeps folder and Local, and shows no error banner, toast or console error (AC 10)
+Proof: walk - register a temp non-git directory workspace, open its chat: the footer has folder + Local only, no branch item, no alert/toast, and the console log has no error; record them
+
+**C11** - Switching the active workspace updates the footer folder and branch; switching session inside the same workspace keeps the footer (AC 11)
+Proof: walk - switch between the worktree workspace and the temp repo workspace in the sidebar, read the footer each time, then switch sessions in one workspace and read the unchanged footer; record them
+
+**C12** - `GET /workspaces/:workspaceId/branch` returns 200 with the branch equal to `git rev-parse --abbrev-ref HEAD` for the workspace path, 200 with `{ branch: null }` for a non-repo, and 404 for an unknown workspace (AC 12)
+Proof: walk - curl the endpoint for the worktree workspace (`task/genui-2f58d598`), the temp repo workspace, the temp non-repo workspace and an unknown id; record statuses and JSON bodies
+
+**C13** - The footer uses Tabler folder, device-laptop and git-branch glyphs at 14 px, translated "Local" in both catalogues, and a translated branch accessible name (AC 13)
+Proof: walk - read the three sprite symbol ids and sizes from the live DOM and the "Local" text in en and pt; record them
+
+### S4 - Turn activity: timer header, injected context, tool rows
+
+**C14** - A finished turn renders a 28 px header with 14 px muted text turning to foreground on hover in 100 ms, 8 px padding-bottom over a 1 px column-wide divider, a chevron and "Completed in Ns" / "Concluído em Ns"; duration formats 400 ms -> 1s, 3400 ms -> 3s, 65000 ms -> 1m 5s, 3720000 ms -> 1h 2m (AC 14)
+Proof: run unit | ✓ formats turn durations as 1s, 3s, 1m 5s and 1h 2m
+Proof: walk - on a real-model completed turn read the header height, font-size, colour, hover colour/transition, padding-bottom, divider width/height and label; record them
+
+**C15** - While a turn runs the header reads "Working for Ns" updated every 1000 ms; the seconds are not announced; a visually hidden `role="status" aria-live="polite"` announces "Working" once at start and "Completed"/"Stopped"/"Failed" once at the end (AC 15)
+Proof: walk - during a real-model turn sample the header label at 1 s intervals and read the live-region text at start and end; record the labels and live-region updates
+
+**C16** - A cancelled turn reads "Stopped"; a failed turn reads "Failed" with its error message and Retry under the divider; a failed turn without a message reads the translated "The turn ended without a result." (AC 16)
+Proof: walk - open seeded durable logs with cancelled and failed `turn/end` (one with `error.message`, one without): read the header labels, the error block text and the Retry button; record them
+
+**C17** - A turn without `turn/start` renders no timer and still renders its messages (AC 17)
+Proof: walk - open a seeded log with a user/assistant message pair and no `turn/start`: no timer header renders and both messages render; record the presence checks
+
+**C18** - Activating the timer header toggles the panel (`aria-expanded`/`aria-controls`); the panel shows a collapsible "Injected context" / "Contexto injetado" group with one row per injection in log order: instruction file display name (AGENTS.md), runtime-context, time-context, latest-reminder and skill-catalog when recorded; rows read "Injected context · <producer>" (pt "Injeção de contexto · <producer>") (AC 18)
+Proof: walk - on a real-model turn click the header, read `aria-expanded` and `aria-controls`, then read the group title and the rows' labels and order; record them
+
+**C19** - Activating an injection row expands a body card with a header `<producer> · loaded` (pt `carregado`) and a monospace, scrollable, focusable panel (max-height 141 px, `overflow: auto`, `tabindex="0"`) holding the exact injected text; a second activation collapses it (AC 19)
+Proof: walk - click the AGENTS.md row, read the body header, computed font-family, max-height, overflow, tabindex and the text start matching the injected AGENTS.md content; click again and confirm it collapses; record them
+
+**C20** - A turn whose system message has no per-section metadata shows a single "System prompt" row with the recorded system message text (AC 20)
+Proof: walk - open a seeded log with a `system/message` carrying only `message`, expand the panel and confirm one "System prompt" row and its body text; record them
+
+**C21** - Tool calls render in the same disclosure-row style between the injected context group and the reply with icon, label, target, chevron and expandable arguments/result or diff, and the assistant reply follows them (AC 21)
+Proof: walk - on the real-model turn with the grep tool expand the tool row and read its label, target, expanded arguments/result and the reply text order below the injected context group; record them
+
+**C22** - Reopening the session shows the same turn duration (within 1 s of the live value) and the same injected-context and tool rows (AC 22)
+Proof: walk - record the live header label and rows, reload the session URL, read the same header label, duration and rows; record both and the delta
+
+**C23** - A failed turn appends and emits a `turn/end` with `status: "failed"`, `finishReason: "error"` and `error.message`; a turn followed by a new `turn/start` projects as failed with no error; a healthy turn after a failed one is not marked interrupted (AC 23)
+Proof: run unit | ✓ appends and emits a failed turn/end when the provider throws
+Proof: run unit | ✓ projectSessionTurns marks a replaced unclosed turn failed and keeps the next turn healthy
+
+**C24** - Every live agent SSE frame carries `ts` equal to the appended durable event's `ts` (or `Date.now()` for emit-only frames) (AC 24)
+Proof: run unit | ✓ emits agent frames carrying the appended event timestamp
+
+**C25** - `projectSessionTurns` is exported from `@decaf-ts/harness/shared` with the `SessionTurnProjection` and `TurnPanelEntry` fields of door 4 (AC 25)
+Proof: `bash -c 'grep -q -e "projectSessionTurns" src/shared/index.ts && grep -q -e "export function projectSessionTurns" src/shared/session/projections.ts && grep -q -e "interface SessionTurnProjection" src/shared/session/projections.ts && grep -q -e "type TurnPanelEntry" src/shared/session/projections.ts'`
+
+**C26** - `projectSessionTurns` maps done -> completed, cancelled -> stopped, failed -> failed, an unclosed tail -> live and computes duration `max(1000, endedAt - startedAt)` (AC 26)
+Proof: run unit | ✓ projectSessionTurns maps done, cancelled, failed and unclosed turns to their status and duration
+
+**C27** - `projectSessionTurns` emits entries in log order: input, one context row per `system/message.payload.sections` entry with the AC 18 titles and rendered text, context for latest-reminder, skills for catalog-update, reasoning, tool rows with name/arguments/result or error, and usage with model/provider and token buckets (AC 26)
+Proof: run unit | ✓ projectSessionTurns emits entries in log order with one context row per injected section
+Proof: run unit | ✓ projectSessionTurns falls back to a System prompt row when sections are absent
+
+**C28** - The timer header and every row/body control are keyboard operable with a visible focus ring and respect `prefers-reduced-motion` (AC 27)
+Proof: walk - Tab to the timer header, press Enter, read `aria-expanded`, Tab into the rows and body pre, read computed outline; emulate reduced motion and read the transition/animation durations; record them
+
+**C29** - In dark and light palettes the timer, divider, rows and body use `--dcf-harness-*` tokens with text contrast at least 4.5:1; at 390 px labels do not wrap and the page does not scroll horizontally (AC 28)
+Proof: walk - read computed colours/contrast in `.dcf-palette-dark` and light, then at 390x844 read `white-space` of labels and document `scrollWidth`/`innerWidth`; record them
+
+**C30** - `chat-telemetry` keeps its `strip` variant as the default output byte for byte and the `turn` variant for the timer/panel; its `theme` input merges over defaults (AC 29)
+Proof: `bash -c 'grep -Eq -e "variant[[:space:]]*=[[:space:]]*input<[^>]*>\(.strip.\)" src/ui/agent/components/chat-telemetry/chat-telemetry.component.ts && grep -q -e "mergeTheme<IChatTelemetryTheme>" src/ui/agent/components/chat-telemetry/chat-telemetry.component.ts'`
+
+### S5 - Chat navigation rail
+
+**C31** - With at least two user messages and a 48 px+ trailing gutter the chat shows a vertical rail of short horizontal marks, one per user message, 10 px pitch, 20 x 2 px, inactive 60% scale and active full width in the foreground colour; hidden with fewer than two user messages, a gutter under 48 px, and at 390 px width (AC 30)
+Proof: walk - on a session with 3 user messages at 1440x900 with the right panel closed read the mark count, pitch, sizes, scales and colours; then open the right panel, resize to 390x844 and open a 1-message session to confirm the rail is hidden; record them
+
+**C32** - Hovering or focusing a mark shows a preview card to its left (300 px wide, max-height 100 px, padding 10px 12px, elevated surface, 14 px radius) with the user message title on one line truncated with an ellipsis and the reply preview clamped to three lines 4 px below; it hides on leave/blur and shows only the title for an empty reply (AC 31)
+Proof: walk - hover and focus a mark, read the card rect, computed width/max-height/padding/radius/background, line-clamp values, title/preview text, then move away and blur; record them
+
+**C33** - Activating a mark scrolls the matching user message into view at the top of the transcript scroller and marks it active (`aria-current="true"`); the active mark tracks the top-area user message while scrolling; hover/focus do not change the active mark (AC 32)
+Proof: walk - click the second mark and read `[data-slot="transcript"]` scrollTop and the target message top; scroll the transcript manually and read the active mark; hover another mark and confirm the active mark is unchanged; record them
+
+**C34** - Every mark is a button with a translated accessible name ("Jump to message N: <title>"), full keyboard operation (Tab, Enter, Space), visible focus ring and reduced-motion respected (AC 33)
+Proof: walk - read each mark's tag, aria-label and `tabindex`, Tab to it and press Enter and Space, read computed outline and reduced-motion transition durations; record them
+
+**C35** - A new user message and streaming reply add the matching mark and update its title and preview live; visibility follows the count and width rules (AC 34)
+Proof: walk - send a real-model prompt in the open session, while it streams and after it ends read the mark count, the new mark's title and preview and the rail visibility; record them
+
+**C36** - `DcfChatNavigationComponent` (`ngx-decaf-chat-navigation`) is exported from `@harness/agent` with `items`, `activeId` inputs and `navigate` output of `ChatNavigationItem { id, title, preview }` (AC 35)
+Proof: `bash -c 'grep -q -e "DcfChatNavigationComponent" src/ui/agent/index.ts && grep -q -e "selector: .ngx-decaf-chat-navigation." src/ui/agent/components/chat-navigation/chat-navigation.component.ts && grep -q -e "interface ChatNavigationItem" src/ui/agent/components/chat-navigation/chat-navigation.component.ts'`
+
+### Delivery and regression obligations
+
+**C37** - The delivery updates the touched component READMEs (including a new `chat-navigation/README.md`), `workdocs/ai/design/DESIGN.md` and `PARITY.md` (owner rule; AGENTS.md)
+Proof: `bash -c 'git diff --name-only 567d4abe0359f13a9ebe1445a0f2d563633e67dd..HEAD | grep -q -e "PARITY.md" && git diff --name-only 567d4abe0359f13a9ebe1445a0f2d563633e67dd..HEAD | grep -q -e "workdocs/ai/design/DESIGN.md" && git diff --name-only 567d4abe0359f13a9ebe1445a0f2d563633e67dd..HEAD | grep -q -e "chat-navigation/README.md" && git diff --name-only 567d4abe0359f13a9ebe1445a0f2d563633e67dd..HEAD | grep -q -e "chat-telemetry/README.md"'`
+
+**C38** - No file of the delivery names the reference application or its path (owner rule)
+Proof: `bash -c 'test -n "$REF_TERMS" && ! git diff 567d4abe0359f13a9ebe1445a0f2d563633e67dd..HEAD | grep -iE "$REF_TERMS"'`
+
+**C39** - No screenshot, print or analysis file is committed (owner rule)
+Proof: `bash -c '! git diff --name-only 567d4abe0359f13a9ebe1445a0f2d563633e67dd..HEAD | grep -qE "\.(png|jpg|jpeg|webp|log)$"'`
+
+**C40** - The existing regression guards stay green: turn tracking classification, session projections, agent turn lifecycle and the b15/b16 frontend standards suites (REPORT `## Regression test`)
+Proof: run unit | ✓ treats an interrupted or disposed turn/end as interrupted
+Proof: run unit | Test Suites: 8 passed, 8 total
+
+## Coverage
+
+| Set (size) | Member -> proof | Unproven |
+| --- | --- | --- |
+| branch endpoint statuses (2) | 200 C12 · 404 C12 | - |
+| turn states (5) | live C15 · completed C14 · stopped C16 · failed C16 · replaced C23 | - |
+| injected context producers (5) | AGENTS.md C18 · runtime-context C18 · time-context C18 · latest-reminder C18 · skill-catalog C18 | - |
+| footer items (3) | folder C8 · Local C8 · branch C8 | - |
+| source controls: chat screen (6) | composer C3 · footer C8 · attach C6 · timer header C18 · injected row C19 · nav mark C32 | - |
+| navigation visibility states (3) | two-or-more messages wide C31 · fewer than two messages C31 · narrow gutter or 390 px C31 | - |
+| palettes (2) | dark C29 · light C29 | - |
+| chat-telemetry variants (2) | strip C30 · turn C14 | - |
+| regression guards (2) | turn tracking C40 · standards suites C40 | - |
+
+## Swept
+
+- validation: C12 - workspace id validated by the registry (404 unknown); no user input is stored
+- failure modes: C10, C16, C20, C23 - non-repo/unreadable branch hidden without error; failed and cancelled turns rendered; old logs fall back
+- idempotency: C22 - reopening/replaying the same durable log produces the same durations and rows; branch read is pure
+- authorization: existing - the new route sits on the existing workspace controller auth guard
+- concurrency: C11, C35 - workspace/session switch resets the turn and footer state; live marks update as messages stream
+- data lifecycle: C22, C24 - durations come from durable `ts`; additive payload fields only, no backfill
+- dependency failure: C10 - a failed git read returns `null` and hides the branch item without surfacing an error
+- state transitions: C14, C15, C16, C23 - live -> completed/stopped/failed; replaced unclosed turn -> failed
+- observability: existing - live frames gain `ts` (C24); API errors keep the existing logger, no new logging requirement
+
+## Handoff
+
+- **Settled mid-build:** none
+- **Dispatched:** one fix-proposals subagent (planner's allowed subagent) for `evidence/PROPOSALS.md` - returned (see REPORT `## Decision`)
+- **Boundary:** none - slices S1-S5 open
+- **Abandoned:** none
+- **Walked:** planner base run at 567d4abe0359f13a9ebe1445a0f2d563633e67dd on the worktree instance (ports 3584 API / 4211 web, isolated data, real custom provider model `pdm`; processes stopped by PID, `environment.ts` restored): long reopened session `db497581-d4b7-4397-aa39-0cc18a6552f5` with one real-model grep turn; records in `evidence/SURVEY.md` and the JSON probes beside it. Implementer fills each `**Walked:**` line with the head values.
