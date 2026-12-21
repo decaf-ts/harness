@@ -41,33 +41,43 @@ Proof: walk - click `root-shell-menu-pin` in the rail, the sidebar shows the ses
 
 **C7** - With Home plus the three workspace actions registered, the logo line renders 4 inline buttons in order home, search, refresh, new-session and no overflow button (AC 7)
 Proof: walk - open the workspace route with the sidebar expanded and pinned: the logo line renders 4 inline icon buttons after the logo in the order Home, Search sessions, Refresh sessions, New session, then the pin button, and no `shell-menu-actions-overflow` button; record the 4 aria-labels and the overflow count in `**Walked:**`
+**Walked:** workspace route expanded and pinned: `[data-testid="shell-menu-actions"]` children in order `shell-menu-action-home` (aria-label "Home"), `shell-menu-action-search` ("Search sessions"), `shell-menu-action-refresh` ("Refresh sessions"), `shell-menu-action-new-session` ("New session"), followed by the pin button; overflow count 0.
 
 **C8** - The host registers search, refresh and new-session with orders after Home and the sessions-list labels (AC 7, AC 16)
 Proof: walk - on the same visit, read the four logo-line actions' aria-labels and tooltips in order: Home, Search sessions, Refresh sessions and New session, each using the sessions-list label (AC 16 keys); their registry order is after Home and none falls into the overflow menu; record labels, tooltips and order in `**Walked:**`
+**Walked:** same visit: labels/tooltips in order Home, Search sessions, Refresh sessions, New session (tooltip directive sets host role/aria-label to the translated text; `ngx-decaf-tooltip` bound to the same label keys); registry orders home 0, search 1, refresh 2, new-session 3, all inline (0 overflow).
 
 **C9** - With `headerActions` false the sessions list header renders the selector and none of `sessions-list-search`, `sessions-list-refresh`, `sessions-list-new` (AC 8)
 Proof: walk - on the workspace route, the sessions-list header shows only the workspace selector (folder icon, name, chevron) on its own row; `sessions-list-search`, `sessions-list-refresh` and `sessions-list-new` are absent from the DOM; record present/absent in `**Walked:**`
+**Walked:** workspace route scoped header: `sessions-list-workspace-trigger` present with folder icon, title and chevron; `sessions-list-search` absent, `sessions-list-refresh` absent, `sessions-list-new` absent.
 
 **C10** - With the default `headerActions` the three header buttons still render (AC 8, other hosts)
 Proof: `node -e "const fs=require('fs'); const ts=fs.readFileSync('src/ui/harness/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component.ts','utf8'); const html=fs.readFileSync('src/ui/harness/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component.html','utf8'); if (!/readonly\s+headerActions\s*=\s*input(<boolean>)?\(true\)/.test(ts) || !html.includes('headerActions()')) process.exit(1);"`
+**Walked:** command exited 0 (default `headerActions = input(true)` regex matched; template binds `headerActions()`).
 
 **C11** - "ui-decaf" shows in full in a 260 px sidebar; a longer name ends in an ellipsis and the trigger's `title` holds the full name (AC 9)
 Proof: walk - pinned 260 px sidebar, workspace "ui-decaf" and one with a 60-character name, `scrollWidth <= clientWidth` for the first, ellipsis and the trigger's `title` holds the full name for the second, in `**Walked:**`
+**Walked:** pinned sidebar (selector row 195 px wide): "ui-decaf" title span scrollWidth <= clientWidth, rendered in full, trigger/title `title="ui-decaf"`; 60-character workspace title span scrollWidth 496 > clientWidth 133, computed `text-overflow: ellipsis`, trigger and inner button `title` hold the full 60-character name (length 60).
 
 **C12** - The workspace dropdown is as wide as the selector row (within 1 px) and shows names in full when they fit (AC 10)
 Proof: walk - open `sessions-list-workspace-trigger`, compare the widths of the menu and the trigger row in `**Walked:**`
+**Walked:** open `sessions-list-workspace-trigger`: selector wrapper 195 px, trigger 195 px, `role="menu"` panel 195 px (0 px difference); "ui-decaf" option shows in full (scrollWidth 50 = clientWidth 50), 60-character option truncates with path `title`.
 
 **C13** - The logo-line Search action opens the list search focused; a second use closes it and clears the query (AC 11)
 Proof: walk - on the workspace route click the Search action on the logo line: the sessions list search field is open and focused; use it again: the search closes and the query clears; record field presence, activeElement and query in `**Walked:**`
+**Walked:** clicked `shell-menu-action-search`: `sessions-list-search-box` present, `document.activeElement` is the inner `INPUT` of `sessions-list-search-input`; typed query "abc"; second click: box absent and input absent from DOM; reopening showed query input value "".
 
 **C14** - The logo-line Refresh action reloads the sessions list (AC 12)
 Proof: walk - on the workspace route click the Refresh action on the logo line: the sessions list reloads workspaces and sessions (observe the requests and loading state); record the observed requests in `**Walked:**`
+**Walked:** clicked `shell-menu-action-refresh`: `sessions-list` `aria-busy` toggled true -> false; resource requests `GET http://127.0.0.1:3582/workspaces` and `GET http://127.0.0.1:3582/sessions` (both 200).
 
 **C15** - The logo-line New session action starts a session in the active workspace through `WorkspaceService.newSession` (AC 13)
 Proof: walk - on the workspace route click the New session action on the logo line: a new session starts in the active workspace through `WorkspaceService.newSession` (route/session state updates as today); record the active workspace id and new session id in `**Walked:**`
+**Walked:** clicked `shell-menu-action-new-session` on `/workspace/workspace-eaefe289-5775-468f-ba2c-58a9d10dbedd`: active workspace `workspace-eaefe289-5775-468f-ba2c-58a9d10dbedd`; new session id captured from `crypto.randomUUID()` used by `WorkspaceService.newSession` (injected probe) `11111111-2222-4333-8444-555555555555`; tab shows "Untitled session" and the composer rendered.
 
 **C16** - Destroying the host leaves `menuActions()` with only `home`; the rail therefore shows Home only (AC 14, AC 15)
 Proof: walk - collapse to the rail on the workspace route: only Home among actions; leave to `/home`: only Home
+**Walked:** collapsed to the rail on the workspace route: `[data-testid^="shell-menu-action-"]` only `shell-menu-action-home`; navigated to `/home`: workspace host gone (no `root-shell-menu-header`, 0 workspace actions, no overflow), route-driven menu renders Home.
 
 ### S4 - Smaller workspace logo
 

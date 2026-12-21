@@ -142,7 +142,7 @@ export const harnessWorkspaceSessionsListTheme = {
   headerFixed: 'cursor-default',
   folder: 'flex size-4 shrink-0 items-center justify-center text-gray-600 dark:text-gray-300',
   headerTitle: 'min-w-0 flex-1 truncate text-sm leading-5',
-  workspaceSelector: 'relative flex min-w-0 flex-1 items-center gap-[6px]',
+  workspaceSelector: 'relative flex min-w-0 flex-1 items-center',
   workspaceTriggerHost: 'flex min-w-0 flex-1 [&>div]:flex [&>div]:min-w-0 [&>div]:flex-1',
   workspaceTrigger:
     'flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md bg-transparent px-2 text-left text-sm leading-5 text-gray-900 outline-hidden hover:bg-gray-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:outline-primary-400',

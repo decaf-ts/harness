@@ -135,6 +135,8 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
   readonly activeSessionId = input<string | null>(null);
   /** Render the orchestration pill; hidden by default. */
   readonly showOrchestration = input(false);
+  /** Whether the scoped header renders its search, refresh and new-session actions. */
+  readonly headerActions = input(true);
   /** Cap of local search results. */
   readonly searchResultLimit = input(50);
 

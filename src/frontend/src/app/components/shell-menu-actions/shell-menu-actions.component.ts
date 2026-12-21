@@ -31,7 +31,7 @@ import type { IShellMenuActionsTheme } from "./theme";
 import { shellMenuActionsTheme } from "./theme";
 
 /** Number of actions rendered inline before the overflow menu groups the rest. */
-export const MAX_INLINE_ACTIONS = 3;
+export const MAX_INLINE_ACTIONS = 4;
 
 /** Stable id of the overflow dropdown panel, referenced by the trigger `aria-controls`. */
 const OVERFLOW_MENU_ID = "shell-menu-actions-overflow-menu";

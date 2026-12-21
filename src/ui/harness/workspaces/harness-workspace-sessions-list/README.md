@@ -29,6 +29,7 @@ OnPush, and follows the media service's dark palette.
   [workspaceOptions]="workspaceOptions()" <!-- [{ workspaceId, label, path? }] -->
   [activeSessionId]="activeSessionId()"  <!-- highlighted row -->
   [showOrchestration]="false"            <!-- pill hidden by default -->
+  [headerActions]="true"                 <!-- scoped header search/refresh/new buttons -->
   [searchResultLimit]="50"
   (sessionSelected)="onSelect($event)"   <!-- { sessionId, workspaceId? } -->
   (newSession)="onNew($event)"           <!-- { workspaceId? } -->
@@ -44,6 +45,7 @@ OnPush, and follows the media service's dark palette.
 | `workspaceOptions` | input, default `[]` | Scoped header selector choices (`{ workspaceId, label, path? }`); two or more turn the title into a dropdown that emits `workspaceSelected`; zero or one keeps the plain title. |
 | `activeSessionId` | input, default `null` | Marks the row/search result inner button with `aria-current="true"` and the selected fill. |
 | `showOrchestration` | input, default `false` | When false nothing of the Orchestration pill is rendered; when true the pill emits `orchestrationClick`. |
+| `headerActions` | input, default `true` | When true the scoped header renders the search, refresh and new-session buttons; when false only the workspace selector (or plain title) renders and the three buttons are absent from the DOM. Other hosts keep the default. |
 | `searchResultLimit` | input, default `50` | Cap of local search results; overflow renders the `search.hasMore` status line. |
 | `sessionSelected` | output | Row or search result click: `{ sessionId, workspaceId? }`. |
 | `newSession` | output | Header new-session button: `{ workspaceId? }`. |
@@ -52,7 +54,8 @@ OnPush, and follows the media service's dark palette.
 | `refreshDone` | output | Emitted after a manual refresh/retry completes (success or failure). |
 
 Public methods: `refresh()` reloads `workspaces()` + `sessions()` and emits `refreshDone`;
-`focusSearch()` expands and focuses the inline search box. Signals `workspaces`, `sessions`,
+`focusSearch()` expands and focuses the inline search box; `handleToggleSearch()` opens the
+search box focused or closes it and clears the query. Signals `workspaces`, `sessions`,
 `pinnedSessionIds`, `loading`, `error`, `query`, `searchExpanded`, `foldedPinned`,
 `foldedSessions`, `groupKey`-keyed map signals and `groups`/`scopedGroup`/`searchResults`
 computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refreshing` and
@@ -65,10 +68,12 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
   (365-day years), all floored; invalid timestamps render an empty string.
 - **Scoped mode**: header title is a workspace selector when `workspaceOptions` has more than one
   entry (dropdown `ngx-decaf-dropdown` with checked active item and `workspace.selector.aria`
-  label); otherwise it is a plain title with no chevron. Fixadas (collapsible, starts open, empty
-  text `pinned.empty`) then Sessões (collapsible, starts open, 5 ordinary rows with overflow
-  `sessions.expand` / `sessions.collapse`, blank rows always shown and not counted). The search
-  button is disabled when the scope has no sessions.
+  label); otherwise it is a plain title with no chevron. The selector flexes to the full header
+  row when the header actions are hidden (`headerActions=false`), and the trigger and its title
+  span carry the full workspace name as `title`; the dropdown spans the selector row. Fixadas
+  (collapsible, starts open, empty text `pinned.empty`) then Sessões (collapsible, starts open,
+  5 ordinary rows with overflow `sessions.expand` / `sessions.collapse`, blank rows always shown
+  and not counted). The search button is disabled when the scope has no sessions.
 - **All-workspaces mode**: host workspace order, foldable group headers (folder/chevron hover
   swap), no Pinned section (reference parity), 5-row collapse per group, ungrouped bucket
   trails, new-session button per workspace group, first group hosts search/refresh/4th button.

@@ -1,6 +1,7 @@
 <div [class]="theme.root" data-testid="workspace-sidebar">
   <ngx-decaf-harness-workspace-sessions-list
     [className]="theme.list"
+    [headerActions]="false"
     [workspaceId]="page.activeWorkspaceId()"
     [activeSessionId]="page.activeSessionId()"
     [workspaceOptions]="workspaceOptions()"

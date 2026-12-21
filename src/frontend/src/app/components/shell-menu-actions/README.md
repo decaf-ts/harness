@@ -14,7 +14,9 @@ Sidebar header actions area rendered in the Workspace left sidebar header row
 
 ## Behavior
 
-- The first 3 actions render inline as icon buttons (`ngx-decaf-button`, `data-testid="shell-menu-action-<id>"`).
+- The first 4 actions render inline as icon buttons (`ngx-decaf-button`, `data-testid="shell-menu-action-<id>"`).
+  On the workspace route the sidebar host registers search, refresh and new session after Home
+  (orders 1-3), so all four render inline with no overflow button.
 - Extra actions move into an overflow "..." button opening the library `ngx-decaf-dropdown` with
   `ngx-decaf-dropdown-item` rows (route navigates; otherwise `handler` runs).
 - Every button carries a translated `aria-label` and the library tooltip.
@@ -23,3 +25,5 @@ Sidebar header actions area rendered in the Workspace left sidebar header row
 
 - The 64px rail has ~32px of inner width; rail buttons use `size-8`. Root-shell rail classes
   compensate the library header padding (`-mx-1`) so nothing overflows horizontally.
+- The collapsed rail does not mount the page left part, so the workspace sidebar host is
+  destroyed there and its three actions are disposed; the rail shows Home only.

@@ -36,14 +36,16 @@
               [ariaHasPopup]="'menu'"
               [harnessInnerAria]="{
                 'aria-controls': workspaceMenuOpen() ? workspaceMenuId() : null,
+                title: group.title,
               }"
+              [attr.title]="group.title"
               data-testid="sessions-list-workspace-trigger"
               (clickEvent)="handleToggleWorkspaceMenu()"
             >
               <span [class]="theme.folder" aria-hidden="true">
                 <ngx-decaf-icon name="folder" [size]="16" aria-hidden="true" />
               </span>
-              <span [class]="theme.headerTitle" data-testid="sessions-list-workspace-title">{{ group.title }}</span>
+              <span [class]="theme.headerTitle" [attr.title]="group.title" data-testid="sessions-list-workspace-title">{{ group.title }}</span>
               <span [class]="theme.selectorChevron" aria-hidden="true">
                 <ngx-decaf-icon name="chevron-down" [size]="14" aria-hidden="true" />
               </span>
@@ -89,40 +91,42 @@
             {{ 'harness.sessionsList.orchestration' | translate }}
           </ngx-decaf-button>
         }
-        <div [class]="theme.headerActions">
-          <ngx-decaf-button
-            type="button"
-            [unstyled]="true"
-            [className]="theme.searchButton"
-            [ariaLabel]="'harness.sessionsList.search.sessions.aria' | translate"
-            [ariaExpanded]="searchExpanded()"
-            [disabled]="searchDisabled()"
-            data-testid="sessions-list-search"
-            (clickEvent)="handleToggleSearch()"
-          >
-            <ngx-decaf-icon name="search" [size]="14" aria-hidden="true" />
-          </ngx-decaf-button>
-          <ngx-decaf-button
-            type="button"
-            [unstyled]="true"
-            [className]="theme.iconButton"
-            [ariaLabel]="'harness.sessionsList.actions.refresh.aria' | translate"
-            data-testid="sessions-list-refresh"
-            (clickEvent)="refresh()"
-          >
-            <ngx-decaf-icon name="refresh" [size]="16" aria-hidden="true" />
-          </ngx-decaf-button>
-          <ngx-decaf-button
-            type="button"
-            [unstyled]="true"
-            [className]="theme.iconButtonCompact"
-            [ariaLabel]="newSessionAria(group)"
-            data-testid="sessions-list-new"
-            (clickEvent)="handleNewSession(group.workspaceId)"
-          >
-            <ngx-decaf-icon name="message-circle-plus" [size]="16" aria-hidden="true" />
-          </ngx-decaf-button>
-        </div>
+        @if (headerActions()) {
+          <div [class]="theme.headerActions">
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.searchButton"
+              [ariaLabel]="'harness.sessionsList.search.sessions.aria' | translate"
+              [ariaExpanded]="searchExpanded()"
+              [disabled]="searchDisabled()"
+              data-testid="sessions-list-search"
+              (clickEvent)="handleToggleSearch()"
+            >
+              <ngx-decaf-icon name="search" [size]="14" aria-hidden="true" />
+            </ngx-decaf-button>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.iconButton"
+              [ariaLabel]="'harness.sessionsList.actions.refresh.aria' | translate"
+              data-testid="sessions-list-refresh"
+              (clickEvent)="refresh()"
+            >
+              <ngx-decaf-icon name="refresh" [size]="16" aria-hidden="true" />
+            </ngx-decaf-button>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.iconButtonCompact"
+              [ariaLabel]="newSessionAria(group)"
+              data-testid="sessions-list-new"
+              (clickEvent)="handleNewSession(group.workspaceId)"
+            >
+              <ngx-decaf-icon name="message-circle-plus" [size]="16" aria-hidden="true" />
+            </ngx-decaf-button>
+          </div>
+        }
       </div>
 
       @if (searchExpanded()) {

@@ -16,10 +16,10 @@ import "../../components/workspace-inspector/workspace-inspector.registration";
 import "../../components/workspace-panel-stubs/workspace-panel-stubs.registration";
 import {
   HarnessWorkspaceChatComponent,
-  HarnessWorkspaceSidebarComponent,
   HarnessWorkspaceTopbarComponent,
 } from "@harness/ui";
 import { WorkspaceRightPanelComponent } from "../../components/workspace-right-panel/workspace-right-panel.component";
+import { WorkspaceSidebarHostComponent } from "../../components/workspace-sidebar-host/workspace-sidebar-host.component";
 import { BasePageModel } from "../../shared/BasePageModel";
 
 @uilayout("ngx-decaf-section", true, 1)
@@ -34,7 +34,7 @@ export class WorkspacePageModel extends BasePageModel {
   @uislot(HarnessWorkspaceTopbarComponent)
   override top!: string;
 
-  @uislot(HarnessWorkspaceSidebarComponent)
+  @uislot(WorkspaceSidebarHostComponent)
   override left!: string;
 
   @uislot(HarnessWorkspaceChatComponent)

@@ -16,6 +16,7 @@ import {
   OnInit,
   computed,
   inject,
+  viewChild,
 } from "@angular/core";
 import { Dynamic } from "@decaf-ts/for-angular";
 import { HarnessWorkspaceSessionsList } from "../harness-workspace-sessions-list/harness-workspace-sessions-list.component";
@@ -36,6 +37,7 @@ export class HarnessWorkspaceSidebarComponent implements OnInit {
   /** Tailwind class slots of the wrapper. */
   readonly theme: IHarnessWorkspaceSidebarTheme = harnessWorkspaceSidebarTheme;
   protected readonly page = inject(WorkspaceService);
+  private readonly sessions = viewChild(HarnessWorkspaceSessionsList);
 
   /** Workspace choices offered by the sessions list header selector. */
   protected readonly workspaceOptions = computed(() =>
@@ -48,6 +50,33 @@ export class HarnessWorkspaceSidebarComponent implements OnInit {
 
   ngOnInit(): void {
     void this.page.init();
+  }
+
+  /**
+   * @description Toggle the sessions list search box; collapsing clears the query.
+   * @return {void}
+   * @method
+   */
+  toggleSearch(): void {
+    this.sessions()?.handleToggleSearch();
+  }
+
+  /**
+   * @description Reload workspaces and sessions through the sessions list.
+   * @return {void}
+   * @method
+   */
+  refresh(): void {
+    this.sessions()?.refresh();
+  }
+
+  /**
+   * @description Start a new session in the active workspace.
+   * @return {void}
+   * @method
+   */
+  newSession(): void {
+    void this.page.newSession();
   }
 
   /** Opens the selected session into the chat and mirrors it in the route. */
