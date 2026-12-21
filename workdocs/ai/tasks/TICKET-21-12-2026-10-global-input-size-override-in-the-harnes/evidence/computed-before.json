@@ -1,0 +1,37 @@
+{
+ "ionSelectDefined": true,
+ "inputs": [
+  {
+   "height": "44px",
+   "fontSize": "14px",
+   "minHeight": "auto",
+   "--padding-top": "0",
+   "--padding-bottom": "0",
+   "rectHeight": 44
+  },
+  {
+   "height": "44px",
+   "fontSize": "14px",
+   "minHeight": "auto",
+   "--padding-top": "0",
+   "--padding-bottom": "0",
+   "rectHeight": 44
+  },
+  {
+   "height": "44px",
+   "fontSize": "14px",
+   "minHeight": "auto",
+   "--padding-top": "0",
+   "--padding-bottom": "0",
+   "rectHeight": 44
+  }
+ ],
+ "selectProbe": {
+  "height": "44px",
+  "fontSize": "14px",
+  "minHeight": "42px",
+  "--padding-top": "0.625rem",
+  "--padding-bottom": "0.625rem",
+  "rectHeight": 44
+ }
+}

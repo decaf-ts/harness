@@ -1,0 +1,10 @@
+import { chromium } from "/home/demerson/development/pdm/harness/.claude/worktrees/genui/node_modules/playwright/index.mjs";
+const b = await chromium.launch(); const ctx = await b.newContext(); const p = await ctx.newPage();
+await ctx.route(/127\.0\.0\.1:3080/, async (r) => { const u = r.request().url().replace("127.0.0.1:3080","127.0.0.1:3095"); try { await r.fulfill({ response: await r.fetch({ url: u }) }); } catch { await r.abort(); } });
+await p.goto("http://127.0.0.1:4291/settings", { waitUntil: "networkidle", timeout: 15000 }).catch(()=>{}); await p.waitForTimeout(2500);
+const r = await p.evaluate(async ()=>{ const m=(el)=>{const s=getComputedStyle(el);return {height:s.height,fontSize:s.fontSize,minHeight:s.minHeight,"--padding-top":s.getPropertyValue("--padding-top").trim(),"--padding-bottom":s.getPropertyValue("--padding-bottom").trim(),rectHeight:Math.round(el.getBoundingClientRect().height*100)/100};};
+  const probe=document.createElement("ion-select"); probe.className="dcf-select"; probe.setAttribute("label","probe"); document.querySelector("ngx-decaf-input")?.parentElement?.appendChild(probe);
+  await new Promise(r=>setTimeout(r,800));
+  const out={ionSelectDefined:!!customElements.get("ion-select"), inputs:[...document.querySelectorAll("ngx-decaf-input input")].map(m), selectProbe:m(probe)}; probe.remove(); return out; });
+console.log(JSON.stringify(r,null,1));
+await b.close();
