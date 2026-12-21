@@ -2,8 +2,8 @@
  * @module app/components/workspace-panel-stubs/workspace-panel-stub.component
  * @description Placeholder tab content for right-panel entries whose plugin is not built yet.
  * @summary Shows an empty state telling the user the panel is not available yet. Used by the
- * launcher cards that mirror the reference panel (Files, Terminal, Review, Sites, Side
- * conversation) until each one gets a real plugin component.
+ * launcher cards that mirror the reference panel (Files, Review, Sites, Side conversation)
+ * until each one gets a real plugin component.
  * @class WorkspacePanelStubComponent
  */
 import { ChangeDetectionStrategy, Component } from '@angular/core';

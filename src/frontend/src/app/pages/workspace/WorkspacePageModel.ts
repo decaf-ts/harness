@@ -5,7 +5,8 @@
  * `@uislot(Component)`: `main` is the page body the engine draws; the others are mounted by `PageSlotsService`
  * into the matching shell region (`top`, `right`) or, for `left`, the shell menu header.
  * The right region is the tabbed panel host (`WorkspaceRightPanelComponent`): importing the panel
- * registration modules exposes the inspector and browser entries it lists as launcher cards and tabs.
+ * registration modules exposes the inspector, terminal and browser entries it lists as launcher
+ * cards and tabs.
  * The `top` slot mounts `WorkspaceTopbarHostComponent`, which projects the registered topbar
  * actions (the open-with split button) after the new-session button. The parts share state
  * through `WorkspaceService` and the library `AgentChatService`.
@@ -16,6 +17,7 @@ import { uislot } from "../../slots/slot.decorator";
 import "../../plugins/browser-panel.registration";
 import "../../plugins/open-with.registration";
 import "../../components/workspace-inspector/workspace-inspector.registration";
+import "../../components/workspace-terminal/workspace-terminal.registration";
 import "../../components/workspace-panel-stubs/workspace-panel-stubs.registration";
 import { HarnessWorkspaceChatComponent } from "@harness/ui";
 import { WorkspaceRightPanelComponent } from "../../components/workspace-right-panel/workspace-right-panel.component";

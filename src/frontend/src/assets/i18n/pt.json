@@ -194,7 +194,15 @@
         },
         "terminal": {
           "label": "Terminal",
-          "description": "Execute comandos e veja a saída."
+          "description": "Execute comandos e veja a saída.",
+          "starting": "Iniciando terminal…",
+          "connected": "Conectado",
+          "disconnected": "Desconectado",
+          "exited": "Encerrado",
+          "failed": "Falha no terminal",
+          "new": "Novo terminal",
+          "reconnect": "Reconectar",
+          "emulatorLabel": "Terminal"
         },
         "review": {
           "label": "Revisão",
