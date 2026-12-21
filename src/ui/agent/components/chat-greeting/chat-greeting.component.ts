@@ -63,6 +63,8 @@ export class DcfChatGreetingComponent implements IDecafComponent {
   readonly variant = input<ChatGreetingVariant>('greeting');
   /** Optional heading override. */
   readonly title = input<string | null>(null);
+  /** Optional badge rendered beside the heading when non-empty. */
+  readonly badge = input<string | null>(null);
   /** Optional body copy override. */
   readonly message = input<string | null>(null);
   /** Icon name rendered in the info variant. */
@@ -90,6 +92,8 @@ export class DcfChatGreetingComponent implements IDecafComponent {
   /** Emits the click event of the call-to-action link. */
   readonly linkClick = output<MouseEvent>();
 
+  /** Trimmed badge text, or an empty string when no badge renders. */
+  readonly resolvedBadge = computed(() => (this.badge() ?? '').trim());
   /** Validated visual variant, falling back to the greeting presentation. */
   readonly resolvedVariant = computed<ChatGreetingVariant>(() =>
     this.variant() === 'info' || this.variant() === 'greeting' ? this.variant() : 'greeting'

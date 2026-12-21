@@ -65,6 +65,7 @@ import type { HarnessFileEntry, HarnessWorkspaceIndex } from "../workspace-api";
 import { WorkspaceService } from "../workspace.service";
 import { turnTelemetryByMessage } from "../workspace-turn-state";
 import { HarnessWorkspaceApprovalSelectorComponent } from "../harness-workspace-approval-selector/harness-workspace-approval-selector.component";
+import { HarnessPreferencesService } from "../../settings/harness-preferences.service";
 import {
   harnessWorkspaceAttachmentInputTheme,
   harnessWorkspaceChatTheme,
@@ -146,6 +147,17 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   private readonly router = inject(Router);
   /** Shared state of the Workspace page slots. */
   protected readonly page = inject(WorkspaceService);
+  private readonly preferences = inject(HarnessPreferencesService);
+  /** Non-empty hero headline overriding the greeting title, or `null`. */
+  protected readonly greetingTitle = computed(() => {
+    const headline = this.preferences.branding().heroHeadline;
+    return headline.trim().length > 0 ? headline : null;
+  });
+  /** Non-empty hero badge shown beside the greeting title, or `null`. */
+  protected readonly greetingBadge = computed(() => {
+    const badge = this.preferences.branding().heroBadge;
+    return badge.trim().length > 0 ? badge : null;
+  });
   private readonly composer = viewChild(DcfChatComposerComponent);
   private readonly picker = viewChild(HarnessAtFilePickerComponent);
   private readonly destroyRef = inject(DestroyRef);

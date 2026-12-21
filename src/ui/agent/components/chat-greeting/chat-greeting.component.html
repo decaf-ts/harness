@@ -12,9 +12,14 @@
     </span>
   }
 
-  <h2 [class]="resolvedVariant() === 'info' ? t.titleInfo : t.title" data-slot="title">
-    {{ title() || ('component.agent.greeting.title' | translate) }}
-  </h2>
+  <div [class]="t.titleRow" data-slot="title-row">
+    <h2 [class]="resolvedVariant() === 'info' ? t.titleInfo : t.title" data-slot="title">
+      {{ title() || ('component.agent.greeting.title' | translate) }}
+    </h2>
+    @if (resolvedBadge(); as badgeText) {
+      <span [class]="t.badge" data-slot="badge">{{ badgeText }}</span>
+    }
+  </div>
   @if (showMessage()) {
     <p [class]="t.message" data-slot="message">
       {{ message() || ('component.agent.greeting.message' | translate) }}

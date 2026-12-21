@@ -8,8 +8,10 @@ export type ChatGreetingVariant = 'greeting' | 'info';
  * @property {string} animated - Entrance animation and reduced-motion behavior.
  * @property {string} iconContainer - Decorative icon container.
  * @property {string} icon - Icon size and semantic color.
+ * @property {string} titleRow - Row grouping the heading and its optional badge.
  * @property {string} title - Greeting heading typography.
  * @property {string} titleInfo - Informational heading typography.
+ * @property {string} badge - Badge beside the heading (primary tint, AA in both palettes).
  * @property {string} message - Body copy typography and readable width.
  * @property {Readonly<Record<ChatGreetingVariant, string>>} content - Projected content layout per variant.
  * @property {string} link - Accessible link hit target and focus outline.
@@ -23,8 +25,10 @@ export interface IChatGreetingTheme {
   readonly animated: string;
   readonly iconContainer: string;
   readonly icon: string;
+  readonly titleRow: string;
   readonly title: string;
   readonly titleInfo: string;
+  readonly badge: string;
   readonly message: string;
   readonly content: Readonly<Record<ChatGreetingVariant, string>>;
   readonly link: string;
@@ -43,9 +47,12 @@ export const chatGreetingTheme = {
   iconContainer:
     'inline-flex h-11 w-11 items-center justify-center rounded-full border border-primary-500 bg-primary-50 text-primary-600 dark:border-primary-300 dark:bg-primary-500/10 dark:text-primary-300 forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
   icon: 'block',
+  titleRow: 'flex min-w-0 flex-wrap items-center justify-center gap-2',
   title: 'm-0 text-lg font-semibold text-gray-900 dark:text-white',
   titleInfo:
     'm-0 text-base font-semibold text-gray-900 dark:text-white',
+  badge:
+    'inline-flex items-center whitespace-nowrap rounded-full border border-primary-300 bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700 dark:border-primary-300 dark:bg-primary-500/10 dark:text-primary-300 forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
   message: 'm-0 max-w-xl text-sm leading-6 text-gray-500 dark:text-gray-400',
   content: {
     greeting: 'flex min-w-0 flex-col items-center gap-2',

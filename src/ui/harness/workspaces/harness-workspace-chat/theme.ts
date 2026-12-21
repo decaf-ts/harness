@@ -133,6 +133,8 @@ export const harnessWorkspaceGreetingTheme: Partial<IChatGreetingTheme> = {
   root: 'dcf-chat-greeting mx-auto min-w-0 w-full max-w-2xl text-[var(--dcf-harness-fg)]',
   title:
     'm-0 text-[length:var(--dcf-harness-font-size-settings-title)] font-medium leading-tight text-[var(--dcf-harness-fg)]',
+  badge:
+    'inline-flex items-center whitespace-nowrap rounded-full border border-[var(--dcf-harness-border-1)] bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 text-xs font-medium text-[var(--dcf-harness-fg-muted)]',
 };
 
 /** Thinking theme override: the compact muted status row shown while no text streamed yet. */

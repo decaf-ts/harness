@@ -16,7 +16,8 @@
     <div chatConversationEmpty class="mx-auto w-full max-w-2xl">
       <ngx-decaf-chat-greeting
         [theme]="greetingTheme"
-        [title]="'harness.workspace.greeting.title' | translate"
+        [title]="greetingTitle() || ('harness.workspace.greeting.title' | translate)"
+        [badge]="greetingBadge()"
         [showMessage]="false"
       />
     </div>
