@@ -2,7 +2,7 @@
 
 # @decaf-ts/harness-genui
 
-GenUI for the decaf harness: declarative inline UI through the ```dsh-ui fence, interactive components, an action loop back to the model, and the genui skill
+GenUI for the decaf harness: declarative inline UI through the ```decaf-ui fence, interactive components, an action loop back to the model, and the genui skill
 
 ![Licence](https://img.shields.io/github/license/decaf-ts/harness.svg?style=plastic)
 ![GitHub language count](https://img.shields.io/github/languages/count/decaf-ts/harness?style=plastic)
@@ -29,15 +29,15 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 
 ### Description
 
-GenUI for the decaf harness: declarative inline UI through the ```dsh-ui fence, interactive components, an action loop back to the model, and the genui skill
+GenUI for the decaf harness: declarative inline UI through the ```decaf-ui fence, interactive components, an action loop back to the model, and the genui skill
 
 GenUI for the decaf harness: declarative, interactive UI emitted inline in an
-assistant reply through the ```dsh-ui fence.
+assistant reply through the ```decaf-ui fence.
 
 This package ports the audit-required surface of upstream
 `@changfenhuang/dsh-genui` 0.16.0 (SAA-2026 verdict: CLEAN). It ships the
 fence-teaching prompt sections, the `genui` skill, the shared spec guard, the
-`render_ui` and `validate_dsh_ui` model tools, the turn-boundary fence-repair
+`render_ui` and `validate_decaf_ui` model tools, the turn-boundary fence-repair
 loop, the action relay, and the `/genui` HTTP surface. The Angular renderer is
 published separately as `@decaf-ts/for-angular/gen-ui`.
 
@@ -60,7 +60,7 @@ syntax:
 | `genui.fence.section` | `full` | `full`, `minimal`, or `false` |
 | `genui.fence.feedback` | `true` | Enqueue one repair turn when a fence cannot render |
 | `genui.tools.renderUi` | `true` | Register `render_ui` |
-| `genui.tools.validate` | `true` | Register `validate_dsh_ui` |
+| `genui.tools.validate` | `true` | Register `validate_decaf_ui` |
 | `genui.actions.enabled` | `true` | Accept `POST /genui/actions` |
 | `genui.assets.enabled` | `true` | Serve lazy engine assets |
 | `genui.assets.directory` | `dist/assets` | Flat `.js` files inside the plugin package |
@@ -68,8 +68,8 @@ syntax:
 
 ## Wire use
 
-- The model writes a ```dsh-ui`` block whose body is a JSON component tree.
-- `validate_dsh_ui` is a pure local pre-flight check; `render_ui` renders a spec
+- The model writes a ```decaf-ui`` block whose body is a JSON component tree.
+- `validate_decaf_ui` is a pure local pre-flight check; `render_ui` renders a spec
   in the tool row and carries the repaired spec in `meta.presentationMeta`.
 - A rendered interaction posts to `POST /genui/actions` with
   `{ sessionId, name, payload }`; the relay appends a durable `genui/action`

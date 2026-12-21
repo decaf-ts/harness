@@ -509,8 +509,8 @@ describe('DcfChatMessageComponent', () => {
       ],
     };
 
-    it('renders a dsh-ui fence in a text part through ngx-decaf-genui-fence', () => {
-      const fence = ['```dsh-ui', JSON.stringify(CALLOUT), '```'].join('\n');
+    it('renders a decaf-ui fence in a text part through ngx-decaf-genui-fence', () => {
+      const fence = ['```decaf-ui', JSON.stringify(CALLOUT), '```'].join('\n');
       const fixture = mount({
         sessionId: 'session-genui',
         parts: [
@@ -529,6 +529,25 @@ describe('DcfChatMessageComponent', () => {
       expect(html.querySelector('ngx-decaf-alert')?.textContent).toContain('Pipeline is green.');
       expect(html.querySelector('ngx-decaf-genui-fence [data-slot="text"]')?.textContent?.trim()).toBe('Status:');
       expect(html.querySelector('[data-slot="text"] > p')).toBeNull();
+    });
+
+    it('renders a legacy dsh-ui fence in a text part through ngx-decaf-genui-fence', () => {
+      const fence = ['```dsh-ui', JSON.stringify(CALLOUT), '```'].join('\n');
+      const fixture = mount({
+        sessionId: 'session-genui',
+        parts: [
+          {
+            id: 'p-genui-legacy',
+            kind: 'text',
+            text: fence,
+          },
+        ],
+      });
+      const html = element(fixture);
+
+      expect(html.querySelector('[data-slot="text"] ngx-decaf-genui-fence')).not.toBeNull();
+      expect(html.querySelector('ngx-decaf-genui-block')).not.toBeNull();
+      expect(html.querySelector('ngx-decaf-alert')?.textContent).toContain('Pipeline is green.');
     });
 
     it('renders a tool part carrying meta.presentationMeta through ngx-decaf-genui-block', () => {

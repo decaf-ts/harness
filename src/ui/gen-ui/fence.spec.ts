@@ -16,15 +16,18 @@ const CALLOUT_SPEC: GenuiSpec = {
 };
 
 describe('normalizeFenceLanguage', () => {
-  it('normalizes the canonical label', () => {
-    expect(normalizeFenceLanguage('dsh-ui')).toBe('dsh-ui');
-    expect(normalizeFenceLanguage('  DSH-UI  ')).toBe('dsh-ui');
+  it('normalizes the canonical and legacy labels', () => {
+    expect(normalizeFenceLanguage('decaf-ui')).toBe('decaf-ui');
+    expect(normalizeFenceLanguage('  DECAF-UI  ')).toBe('decaf-ui');
+    expect(normalizeFenceLanguage('dsh-ui')).toBe('decaf-ui');
+    expect(normalizeFenceLanguage('  DSH-UI  ')).toBe('decaf-ui');
   });
 
   it('strips trailing punctuation from the label', () => {
-    for (const label of ['dsh-ui.', 'dsh-ui,', 'dsh-ui:', 'dsh-ui;', 'dsh-ui)', 'dsh-ui」', 'dsh-ui`']) {
-      expect(normalizeFenceLanguage(label)).toBe('dsh-ui');
+    for (const label of ['decaf-ui.', 'decaf-ui,', 'decaf-ui:', 'decaf-ui;', 'decaf-ui)', 'decaf-ui」', 'decaf-ui`']) {
+      expect(normalizeFenceLanguage(label)).toBe('decaf-ui');
     }
+    expect(normalizeFenceLanguage('dsh-ui>')).toBe('decaf-ui');
   });
 
   it('returns non-genui languages unchanged', () => {
@@ -36,8 +39,9 @@ describe('normalizeFenceLanguage', () => {
 
 describe('isGenuiFenceLanguage', () => {
   it('recognizes genui labels only', () => {
+    expect(isGenuiFenceLanguage('decaf-ui')).toBe(true);
+    expect(isGenuiFenceLanguage('decaf-ui.')).toBe(true);
     expect(isGenuiFenceLanguage('dsh-ui')).toBe(true);
-    expect(isGenuiFenceLanguage('dsh-ui.')).toBe(true);
     expect(isGenuiFenceLanguage('json')).toBe(false);
     expect(isGenuiFenceLanguage(null)).toBe(false);
     expect(isGenuiFenceLanguage(undefined)).toBe(false);
@@ -61,7 +65,7 @@ describe('splitGenuiFences', () => {
   it('splits a genui fence out of surrounding text', () => {
     const text = [
       'Intro line',
-      '```dsh-ui',
+      '```decaf-ui',
       '{"items":[{"type":"callout","content":"hello"}]}',
       '```',
       'Outro line',
@@ -77,8 +81,24 @@ describe('splitGenuiFences', () => {
     }
   });
 
+  it('splits a legacy dsh-ui fence out of surrounding text', () => {
+    const text = [
+      'Intro line',
+      '```dsh-ui',
+      '{"items":[{"type":"callout","content":"legacy"}]}',
+      '```',
+    ].join('\n');
+
+    const segments = splitGenuiFences(text);
+    const genui = segments.find((segment) => segment.kind === 'genui');
+    expect(genui?.kind).toBe('genui');
+    if (genui?.kind === 'genui') {
+      expect(genui.spec?.items[0]).toEqual({ type: 'callout', content: 'legacy' });
+    }
+  });
+
   it('accepts trailing-punctuation labels and tilde fences', () => {
-    const text = ['~~~dsh-ui.', '{"items":[{"type":"text","content":"hi"}]}', '~~~'].join('\n');
+    const text = ['~~~decaf-ui.', '{"items":[{"type":"text","content":"hi"}]}', '~~~'].join('\n');
     const segments = splitGenuiFences(text);
 
     expect(segments).toHaveLength(1);
@@ -89,7 +109,7 @@ describe('splitGenuiFences', () => {
   });
 
   it('keeps an unparseable genui spec as a null-spec segment so the caller can fall back', () => {
-    const text = ['```dsh-ui', 'this is not json at all', '```'].join('\n');
+    const text = ['```decaf-ui', 'this is not json at all', '```'].join('\n');
     const segments = splitGenuiFences(text);
 
     expect(segments).toHaveLength(1);
@@ -97,7 +117,7 @@ describe('splitGenuiFences', () => {
   });
 
   it('treats an unclosed genui fence as text', () => {
-    const text = ['```dsh-ui', '{"items":[]}'].join('\n');
+    const text = ['```decaf-ui', '{"items":[]}'].join('\n');
     const segments = splitGenuiFences(text);
 
     expect(segments).toHaveLength(1);
@@ -107,11 +127,11 @@ describe('splitGenuiFences', () => {
   it('supports several genui fences in one message', () => {
     const text = [
       'first',
-      '```dsh-ui',
+      '```decaf-ui',
       '{"items":[{"type":"text","content":"one"}]}',
       '```',
       'second',
-      '```dsh-ui',
+      '```decaf-ui',
       '{"items":[{"type":"text","content":"two"}]}',
       '```',
     ].join('\n');
@@ -121,7 +141,7 @@ describe('splitGenuiFences', () => {
   });
 
   it('preserves a panel flag on the parsed spec', () => {
-    const text = ['```dsh-ui', '{"panel":true,"items":[{"type":"text","content":"panel"}]}', '```'].join('\n');
+    const text = ['```decaf-ui', '{"panel":true,"items":[{"type":"text","content":"panel"}]}', '```'].join('\n');
     const segments = splitGenuiFences(text);
 
     expect(segments[0]?.kind).toBe('genui');

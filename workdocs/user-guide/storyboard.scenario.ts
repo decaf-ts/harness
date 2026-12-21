@@ -2045,7 +2045,7 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       target: "[data-contribution-id='genui.settings']",
       title: "GenUI — the generation settings panel",
       content:
-        "The genui plugin contributes its own settings panel for the ```dsh-ui fence, the render_ui and validate_dsh_ui tools, and the action relay back to the model.",
+        "The genui plugin contributes its own settings panel for the ```decaf-ui fence, the render_ui and validate_decaf_ui tools, and the action relay back to the model.",
       why: "A generated-UI plugin must expose its render, validation and feedback controls to the user.",
       action: "Click the GenUI settings panel.",
       detect: { type: "click", selector: "[data-contribution-id='genui.settings']" },

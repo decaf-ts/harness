@@ -8,8 +8,8 @@ audit-required capability surface of upstream `@changfenhuang/dsh-genui` 0.17.0
 `28c4509b` by SAA-2194; additive component kinds `schedule`, `gantt`,
 `x-post`, `linkedin-post` ported server-side in phase 10 — their browser
 renderers remain a follow-up in `for-angular/gen-ui`). It teaches the model the
-```dsh-ui fence language, validates and deterministically repairs specs, ships
-the `genui` skill, exposes the `render_ui` and `validate_dsh_ui` model tools,
+```decaf-ui fence language, validates and deterministically repairs specs, ships
+the `genui` skill, exposes the `render_ui` and `validate_decaf_ui` model tools,
 relays rendered-component actions back to the model, and serves the renderer's
 lazy engine bundles. It is loaded through `PluginLoaderService` from the v2
 `decaf.plugin` manifest (`apiVersion: 2`, `id: "genui"`,

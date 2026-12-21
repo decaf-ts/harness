@@ -1122,7 +1122,7 @@ five LOW/INFO advisories at `0.16.0`/`90c3617`; refreshed 2026-12-02
 `plugins/gen-ui/README.md`). It gives the model a declarative inline-UI
 channel, all registered as reversible bundle effects:
 
-- **The `dsh-ui` fence** — the model writes a fenced block labeled `dsh-ui`
+- **The `decaf-ui` fence** — the model writes a fenced block labeled `decaf-ui`
   whose body is a JSON component tree. Two prompt sections teach and constrain
   the format: `genui:fence` (order `900`, full or `minimal` depth, `false`
   disables the fence channel) and `genui:reference` (order `901`, static quick
@@ -1130,7 +1130,7 @@ channel, all registered as reversible bundle effects:
   and outranks project (`100`), custom (`200`), and user (`300`) skills of the
   same name with rank `50`.
 - **Model tools** — `render_ui` renders a spec in the tool row and returns the
-  repaired spec through `meta.presentationMeta`; `validate_dsh_ui` is a pure
+  repaired spec through `meta.presentationMeta`; `validate_decaf_ui` is a pure
   pre-flight check that answers with the `[genui-validation]` protocol block,
   including `validated_json`/`repaired_json`. Every spec runs through the ported
   guard pipeline first — the security core: component and URL allowlists
@@ -1157,7 +1157,7 @@ channel, all registered as reversible bundle effects:
 
 The browser renderer ships separately as the `@decaf-ts/for-angular/gen-ui`
 subpath export (sources in the sibling `for-angular` module, see
-[Requirements](#requirements)): it renders the repaired spec from a `dsh-ui`
+[Requirements](#requirements)): it renders the repaired spec from a `decaf-ui`
 fence or a `render_ui` tool row (`ngx-decaf-genui-fence` /
 `ngx-decaf-genui-block`), displays each action's provenance (audit A-4/A-5),
 and relays interactions back to `POST /genui/actions`. Heavy engines are not
@@ -1180,7 +1180,7 @@ Plugin behavior is configured with `Environment.accumulate` under `GENUI__…`
 | `GENUI__FENCE__SECTION` | `full` | Fence prompt depth: `full`, `minimal`, or `false` (disables the fence section and fence tools). |
 | `GENUI__FENCE__FEEDBACK` | `true` | Enqueue one repair turn when a turn's final fence cannot render. |
 | `GENUI__TOOLS__RENDER_UI` | `true` | Register `render_ui`. |
-| `GENUI__TOOLS__VALIDATE` | `true` | Register `validate_dsh_ui`. |
+| `GENUI__TOOLS__VALIDATE` | `true` | Register `validate_decaf_ui`. |
 | `GENUI__ACTIONS__ENABLED` | `true` | Accept `POST /genui/actions` and relay actions. |
 | `GENUI__ASSETS__ENABLED` | `true` | Serve lazy engine assets. |
 | `GENUI__ASSETS__DIRECTORY` | `dist/assets` | Flat `.js` asset directory inside the plugin package. |

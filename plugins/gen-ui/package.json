@@ -5,7 +5,7 @@
     "type": "git",
     "url": "git+https://github.com/decaf-ts/harness.git"
   },
-  "description": "GenUI for the decaf harness: declarative inline UI through the ```dsh-ui fence, interactive components, an action loop back to the model, and the genui skill",
+  "description": "GenUI for the decaf harness: declarative inline UI through the ```decaf-ui fence, interactive components, an action loop back to the model, and the genui skill",
   "type": "module",
   "main": "./lib/cjs/index.cjs",
   "types": "./lib/types/index.d.mts",

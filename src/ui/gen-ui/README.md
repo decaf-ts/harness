@@ -1,7 +1,7 @@
 # `@decaf-ts/for-angular/gen-ui`
 
 Browser renderer for the decaf harness GenUI plugin. It renders the repaired
-`GenuiSpec` produced by `@decaf-ts/harness-genui` from a ```dsh-ui fence or a
+`GenuiSpec` produced by `@decaf-ts/harness-genui` from a ```decaf-ui fence or a
 `render_ui` tool result, and relays interactions back to `POST /genui/actions`.
 
 ## Quick start
@@ -30,6 +30,10 @@ The `agent` entry point uses `ngx-decaf-genui-fence` for text parts and
 `ngx-decaf-genui-fence` is rendered by `GenuiFenceComponent` (`components/genui-fence/`), which
 splits the message and re-emits each inline block's outputs; every block node is rendered by
 `GenuiNodeComponent` (`components/genui-node/`), the switch over the whole node vocabulary.
+`GenuiFenceComponent` derives one render context per GenUI fence segment through the exported
+`genuiSegmentContext` helper (`render-context.ts`): a single-fence part keeps its base
+`blockId`/`specId`, while a multi-fence part suffixes `specId` with the segment index so each
+block persists and relays its own identity.
 
 The block renderer is `GenuiBlockComponent` (`components/genui-block/`); it owns the block
 interaction state and always closes with the action-provenance line rendered by
@@ -150,6 +154,8 @@ The fence and node renderers follow it too: `GenuiFenceComponent` (`components/g
 `GenuiNodeComponent` (`components/genui-node/`) take their class hooks from their folder `theme.ts`
 (four fence slots, three node slots), resolve every colour through the same token chain with the
 `_genui-palette.scss` mixin compiled in, and keep the per-type node hooks as rendering vocabulary.
+GenUI table cells share `TABLE_CELL_BASE`, which carries the `hover:bg-gray-50 dark:hover:bg-white/5`
+row-hover pair in both palettes.
 
 ## Freeform `visual` renderer (P1-1 / D1)
 

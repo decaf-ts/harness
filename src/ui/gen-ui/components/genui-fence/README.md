@@ -26,12 +26,14 @@ media service's dark palette; its stylesheet keeps only the host geometry and co
 
 | Member           | Default               | Contract                                                                          |
 | ---------------- | --------------------- | --------------------------------------------------------------------------------- |
-| `text`           | -                     | Required input; the assistant message containing zero or more `dsh-ui` fences.    |
-| `context`        | `EMPTY_GENUI_CONTEXT` | Input; block identity applied to every inline segment and to the panel session.   |
+| `text`           | -                     | Required input; the assistant message containing zero or more `decaf-ui` fences.    |
+| `context`        | `EMPTY_GENUI_CONTEXT` | Input; base block identity for the part. A single-fence part keeps it unchanged; each fence of a multi-fence part gets `specId` suffixed with its segment index, and the panel session uses `context.sessionId`. |
 | `action`         | -                     | Output; re-emits every action fired by an inline block.                           |
 | `openLink`       | -                     | Output; re-emits every validated link request from an inline block.               |
 | `panelHint`      | Localized             | `block.panelFallback` text shown for a panel-routed fence.                        |
 | `segments`       | Computed              | `splitGenuiFences(text())` result driving the template branches.                  |
+| `genuiSegmentCount` | Computed           | Number of GenUI segments in the text part.                                        |
+| `segmentContexts` | Computed             | Render context aligned with `segments`; multi-fence parts give each fence a distinct `specId`. |
 | `uid`            | Generated             | `dcf-genui-fence-<random>` `IDecafComponent` instance id.                         |
 | `className`      | `''`                  | Caller classes appended to the root slot.                                         |
 | `elementClass`   | Computed              | Root slot plus caller classes, bound on the wrapper.                              |
@@ -50,6 +52,10 @@ media service's dark palette; its stylesheet keeps only the host geometry and co
 - An unresolved GenUI spec renders a `<pre>` holding the raw fence body instead of crashing.
 - Any other resolved spec renders `<ngx-decaf-genui-block>` and both of its outputs are re-emitted
   upward.
+- Each inline block receives its own context from `genuiSegmentContext` (`render-context.ts`): a
+  part with a single GenUI fence keeps `blockId = part.id` and `specId = ${part.id}:inline`, while
+  a part with several fences suffixes `specId` with the zero-based fence index so persisted state
+  and relayed actions stay per block. The `panel: true` path still publishes by `context.sessionId`.
 - The whole message is wrapped in one root `div` so `elementClass()` has a hook; the rendered text,
   segment order and branches are unchanged.
 
@@ -77,7 +83,7 @@ selected through a stable `data-slot` attribute (no BEM/state class hooks).
 - **The dark palette comes from the media service.** The `IDecafComponent` effect toggles
   `dcf-palette-dark` on the host; the utility `dark:` variants follow it and the stylesheet mixin
   carries the dark `--decaf-*` vocabulary.
-- **A non-GenUI fence stays text.** Only a `dsh-ui` fence is parsed; everything else is prose.
+- **A non-GenUI fence stays text.** Only a `decaf-ui` fence is parsed; everything else is prose.
 
 ## Spec
 

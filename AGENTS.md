@@ -186,7 +186,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   terminal/    dsh-tui capability port: user questions, approvals, web surface
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
   files/       dsh-at-file capability port: bounded workspace path search and @path references (no file content)
-  gen-ui/      dsh-genui capability port: dsh-ui fence, guard pipeline, render_ui/validate tools, action loop, skill
+  gen-ui/      dsh-genui capability port: decaf-ui fence, guard pipeline, render_ui/validate tools, action loop, skill
   memory/      dsh-mnemon capability port: layered working/project/cross-session memory, provider registry, View/Route/Action receipts, prompt assembly, memory-backed skills
   modlens/     @liustack/modlens capability port: modlens_read_image vision bridge, provider failover, SSRF-guarded remote images, agent-CLI isolation, skill
   office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe, built outside build:plugins

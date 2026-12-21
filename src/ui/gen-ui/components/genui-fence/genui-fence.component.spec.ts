@@ -71,13 +71,22 @@ describe('GenuiFenceComponent', () => {
     expect(el(fixture).querySelector('ngx-decaf-genui-block')).toBeNull();
   });
 
-  it('renders a GenUI spec found inside a dsh-ui fence', () => {
+  it('renders a GenUI spec found inside a decaf-ui fence', () => {
     const fixture = mount(
-      ['Before', '```dsh-ui', '{"items":[{"type":"callout","content":"from the fence"}]}', '```'].join('\n')
+      ['Before', '```decaf-ui', '{"items":[{"type":"callout","content":"from the fence"}]}', '```'].join('\n')
     );
 
     expect(el(fixture).querySelector('ngx-decaf-genui-block')).not.toBeNull();
     expect(el(fixture).querySelector('ngx-decaf-alert')?.textContent).toContain('from the fence');
+  });
+
+  it('renders a GenUI spec found inside a legacy dsh-ui fence', () => {
+    const fixture = mount(
+      ['Before', '```dsh-ui', '{"items":[{"type":"callout","content":"from the legacy fence"}]}', '```'].join('\n')
+    );
+
+    expect(el(fixture).querySelector('ngx-decaf-genui-block')).not.toBeNull();
+    expect(el(fixture).querySelector('ngx-decaf-alert')?.textContent).toContain('from the legacy fence');
   });
 
   it('renders a non-genui fence as text', () => {
@@ -89,7 +98,7 @@ describe('GenuiFenceComponent', () => {
   });
 
   it('falls back to a visible <pre> for an unresolved genui spec instead of crashing', () => {
-    const fixture = mount(['```dsh-ui', 'definitely not json', '```'].join('\n'));
+    const fixture = mount(['```decaf-ui', 'definitely not json', '```'].join('\n'));
 
     const fallback = el(fixture).querySelector('[data-slot="fallback"]');
     expect(fallback).not.toBeNull();
@@ -102,7 +111,7 @@ describe('GenuiFenceComponent', () => {
     const panels = TestBed.inject(GenuiPanelService);
     const fixture = mount(
       [
-        '```dsh-ui',
+        '```decaf-ui',
         '{"panel":true,"title":"Session panel","items":[{"type":"text","content":"panel body"}]}',
         '```',
       ].join('\n')
@@ -117,7 +126,7 @@ describe('GenuiFenceComponent', () => {
   });
 
   it('forwards block actions through the fence action output', () => {
-    const fixture = mount(['```dsh-ui', '{"items":[{"type":"button","label":"Go","action":"go"}]}', '```'].join('\n'));
+    const fixture = mount(['```decaf-ui', '{"items":[{"type":"button","label":"Go","action":"go"}]}', '```'].join('\n'));
     const emitted: string[] = [];
     fixture.componentInstance.action.subscribe((event) => emitted.push(event.name));
 
@@ -128,7 +137,7 @@ describe('GenuiFenceComponent', () => {
 
   it('renders multiple segments in document order', () => {
     const fixture = mount(
-      ['lead-in', '```dsh-ui', '{"items":[{"type":"text","content":"segment"}]}', '```', 'tail'].join('\n')
+      ['lead-in', '```decaf-ui', '{"items":[{"type":"text","content":"segment"}]}', '```', 'tail'].join('\n')
     );
 
     const textSegments = Array.from(el(fixture).querySelectorAll('[data-slot="text"]')).map((node) =>
@@ -158,7 +167,7 @@ describe('GenuiFenceComponent', () => {
 
     it('renders the panel slot with every panel utility token', () => {
       const fixture = mount(
-        ['```dsh-ui', '{"panel":true,"items":[{"type":"text","content":"panel body"}]}', '```'].join('\n')
+        ['```decaf-ui', '{"panel":true,"items":[{"type":"text","content":"panel body"}]}', '```'].join('\n')
       );
 
       const panel = el(fixture).querySelector(`[data-slot="panel"]`);
@@ -169,7 +178,7 @@ describe('GenuiFenceComponent', () => {
     });
 
     it('renders the fallback slot with every fallback utility token', () => {
-      const fixture = mount(['```dsh-ui', 'definitely not json', '```'].join('\n'));
+      const fixture = mount(['```decaf-ui', 'definitely not json', '```'].join('\n'));
 
       const fallback = el(fixture).querySelector(`[data-slot="fallback"]`);
       expect(fallback?.tagName.toLowerCase()).toBe('pre');

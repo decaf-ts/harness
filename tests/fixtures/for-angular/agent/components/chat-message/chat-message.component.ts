@@ -123,7 +123,7 @@ export class ChatMessageComponent {
   }
 
   /**
-   * @description Whether a text part contains at least one `dsh-ui` fence
+   * @description Whether a text part contains at least one `decaf-ui` fence
    * @summary Cheaply skips plain text (no triple backticks) before splitting
    * fences, then reports whether any segment parsed as GenUI. The template uses
    * this to choose the fence renderer over the plain text renderer.
