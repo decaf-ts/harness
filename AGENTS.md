@@ -131,10 +131,13 @@ package is retired; this single package replaces both profiles.
   builds with `npm --prefix plugins/office run build`.
 - **Enable:** add the package name to `plugins.enabled` (`PLUGINS__ENABLED__N`)
   with the plugin package discoverable under a configured `plugins.roots`,
-  `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`. The creator
-  bundle always registers the five first-party `SKILL.md` roots at rank 50 and,
-  when the gated decaf subset is available, the decaf provider at rank 60
-  through `ctx.skills.registerProvider`.
+  `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`.
+  `@decaf-ts/harness-genui` is a default plugin (`DEFAULT_ENABLED_PLUGINS`):
+  enabled on every boot unless `PLUGINS__DISABLED__N` disables it, and an
+  explicit `enabledPlugins` boot option replaces the whole allowlist. The
+  creator bundle always registers the five first-party `SKILL.md` roots at
+  rank 50 and, when the gated decaf subset is available, the decaf provider at
+  rank 60 through `ctx.skills.registerProvider`.
 - **Degradation:** creator absent -> no creator skills and no boot error;
   creator enabled -> the five first-party skills; decaf subset absent or locked
   -> five-skill set with one informational line, never a boot failure.

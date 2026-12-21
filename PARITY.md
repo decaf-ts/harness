@@ -475,8 +475,11 @@ durable transcript keeps the user's plain `@path` prose.
   backend registrations (prompt sections, tools, skill provider, services,
   turn-stopping hook, `/genui` controller) stay in the `genuiBundle` escape
   hatch because they are not model metadata.
-- Activation posture: allowlist-only, identical to `terminal`, `workflow`, and
-  `files`. The client renderer lives in `src/ui/gen-ui` (`@harness/gen-ui`;
+- Activation posture: a default plugin (`DEFAULT_ENABLED_PLUGINS` in
+  `src/core/config.ts`), enabled on every boot unless `PLUGINS__DISABLED__N`
+  turns it off; `PLUGINS__ENABLED__N` entries add to the defaults and an
+  explicit `enabledPlugins` boot option replaces them. The client renderer
+  lives in `src/ui/gen-ui` (`@harness/gen-ui`;
   `src/ui` is the only copy, per `AGENTS.md`). The web app bootstrap provides
   `actionUrl` and `assetBaseUrl` from `resolveHarnessApiBase()` (`/genui/actions`
   and `/genui/assets`), the chat message passes the chat `sessionId` into the
