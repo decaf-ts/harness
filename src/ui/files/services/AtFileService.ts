@@ -22,7 +22,7 @@ interface CachedIndex {
  * @example
  * ```typescript
  * import { Component, inject } from "@angular/core";
- * import { AtFileService } from "@decaf-ts/for-angular/files";
+ * import { AtFileService } from "@harness/files";
  *
  * @Component({ selector: "demo", standalone: true, template: "" })
  * export class DemoComponent {

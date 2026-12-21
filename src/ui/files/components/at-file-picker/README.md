@@ -13,11 +13,11 @@ follows `NgxMediaService` (`dcf-palette-dark`).
 
 ## Consumer API
 
-Lives in the secondary entry point `@decaf-ts/for-angular/files` and is used by
+Lives in `src/ui/files` (imported through `@harness/files`) and is used by
 `AtFileComposerComponent`; standalone import works too.
 
 ```ts
-import { AtFilePickerComponent } from '@decaf-ts/for-angular/files';
+import { AtFilePickerComponent } from '@harness/files';
 ```
 
 ```html

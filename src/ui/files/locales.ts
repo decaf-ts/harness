@@ -5,7 +5,7 @@
  * translation loader.
  * @const AT_FILE_NAMESPACE
  * @type {string}
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export const AT_FILE_NAMESPACE = 'at-file';
 
@@ -48,7 +48,7 @@ export const AT_FILE_NAMESPACE = 'at-file';
  * @property {string} at.file.settings.restoreDefaults - restore-defaults action label.
  * @property {string} at.file.settings.clearWorkspace - clear-workspace action label.
  * @property {string} at.file.settings.saving - shown while a settings update is in flight.
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export const AT_FILE_EN = {
   'at.file.picker.aria': 'Workspace paths',
@@ -94,7 +94,7 @@ export const AT_FILE_EN = {
  * @summary Union of every `at.file.*` key in {@link AT_FILE_EN}; the
  * Portuguese dictionary must implement all of them.
  * @typedef {keyof typeof AT_FILE_EN} AtFileKey
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export type AtFileKey = keyof typeof AT_FILE_EN;
 
@@ -104,7 +104,7 @@ export type AtFileKey = keyof typeof AT_FILE_EN;
  * must be present.
  * @const AT_FILE_PT
  * @type {Record<AtFileKey, string>}
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export const AT_FILE_PT: Record<AtFileKey, string> = {
   'at.file.picker.aria': 'Caminhos do espaço de trabalho',

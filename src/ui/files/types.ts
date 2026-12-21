@@ -7,7 +7,7 @@
  * @property {string} path - absolute server filesystem path.
  * @property {string} relative - workspace-relative path using `/`.
  * @property {"file" | "dir"} kind - entry type.
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export interface AtFileEntry {
   /** Absolute server filesystem path. */
@@ -25,7 +25,7 @@ export interface AtFileEntry {
  * @interface AtFileSearchResult
  * @property {AtFileEntry[]} files - indexed entries.
  * @property {boolean} truncated - whether the server index hit its file cap.
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export interface AtFileSearchResult {
   /** Indexed entries returned by the server. */
@@ -42,7 +42,7 @@ export interface AtFileSearchResult {
  * @property {"exact" | "regex"} kind - matching strategy.
  * @property {string} pattern - basename or regular-expression source.
  * @property {boolean} caseSensitive - whether matching is case-sensitive.
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export interface AtFileIgnoreRule {
   /** Matching strategy: literal basename or regular expression. */
@@ -57,7 +57,7 @@ export interface AtFileIgnoreRule {
  * @description Accepted form of an ignore rule
  * @summary A bare string is shorthand for a case-insensitive `exact` rule.
  * @typedef {string | AtFileIgnoreRule} AtFileIgnoreRuleInput
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export type AtFileIgnoreRuleInput = string | AtFileIgnoreRule;
 
@@ -67,7 +67,7 @@ export type AtFileIgnoreRuleInput = string | AtFileIgnoreRule;
  * @interface AtFileWorkspaceIgnoreFiles
  * @property {string} workspace - workspace root the rules apply to.
  * @property {AtFileIgnoreRuleInput[]} ignoreFiles - rules scoped to that workspace.
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export interface AtFileWorkspaceIgnoreFiles {
   /** Workspace root the rules apply to. */
@@ -87,7 +87,7 @@ export interface AtFileWorkspaceIgnoreFiles {
  * @property {boolean} [ignoreFilesConfigured] - whether the global list was explicitly saved.
  * @property {AtFileWorkspaceIgnoreFiles[]} workspaceIgnoreFiles - per-workspace rules.
  * @property {boolean} [ignorePastedMentions] - whether pasted `@` tokens are ignored.
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export interface AtFileSettings {
   /** Whether `@path` mentions are active. */
@@ -109,7 +109,7 @@ export interface AtFileSettings {
  * @typedef {object} AtFileSettingsUpdate
  * @property {"enabled" | "ignoreFiles" | "workspaceIgnoreFiles" | "ignorePastedMentions"} field - the settings field to change.
  * @property {boolean | AtFileIgnoreRuleInput[] | AtFileWorkspaceIgnoreFiles[]} value - the new value for that field.
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export type AtFileSettingsUpdate =
   | { readonly field: 'enabled'; readonly value: boolean }
@@ -129,7 +129,7 @@ export type AtFileSettingsUpdate =
  * @property {string} name - display name, disambiguated when duplicated.
  * @property {string} [description] - directory shown as secondary text.
  * @property {"file" | "dir"} kind - entry type, used to pick an icon.
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export interface AtFileCandidate {
   /** The underlying workspace entry. */
@@ -150,7 +150,7 @@ export interface AtFileCandidate {
  * @property {string} relative - workspace-relative path.
  * @property {number} start - inclusive start offset in the draft.
  * @property {number} end - exclusive end offset in the draft.
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export interface AtFileDraftMention {
   /** Workspace-relative path of the referenced entry. */
@@ -169,7 +169,7 @@ export interface AtFileDraftMention {
  * @property {string} query - text typed after `@`.
  * @property {number} start - inclusive start offset of the `@`.
  * @property {number} end - exclusive end offset of the query.
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export interface AtFileQuery {
   /** Text typed after the leading `@`. */
@@ -185,6 +185,6 @@ export interface AtFileQuery {
  * @summary `global` rules apply to every workspace; `workspace` rules apply
  * only to the currently selected workspace.
  * @typedef {"global" | "workspace"} AtFileSettingsScope
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export type AtFileSettingsScope = 'global' | 'workspace';

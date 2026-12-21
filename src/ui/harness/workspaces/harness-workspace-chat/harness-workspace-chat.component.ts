@@ -50,7 +50,7 @@ import {
   candidateRows,
   protectPastedMentions,
   rankEntries,
-} from "@decaf-ts/for-angular/files";
+} from "@harness/files";
 import { HarnessAtFilePickerComponent } from "../../chat/harness-at-file-picker/harness-at-file-picker.component";
 import type { HarnessAtFileCandidate } from "../../chat/harness-at-file-picker/harness-at-file-picker.component";
 import { HARNESS_WORKSPACE_API } from "../workspace-api";

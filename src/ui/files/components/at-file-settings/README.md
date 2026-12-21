@@ -13,10 +13,10 @@ validated before they are saved. Every visual class comes from [`theme.ts`](./th
 
 ## Consumer API
 
-Lives in the secondary entry point `@decaf-ts/for-angular/files`; standalone import works too.
+Lives in `src/ui/files` (imported through `@harness/files`); standalone import works too.
 
 ```ts
-import { AtFileSettingsComponent } from '@decaf-ts/for-angular/files';
+import { AtFileSettingsComponent } from '@harness/files';
 ```
 
 ```html
@@ -29,7 +29,7 @@ Contract members (`IDecafComponent`): `className` (caller classes joined to the 
 (`dcf-at-file-settings-<random>`), `locale`, `refreshing`, `enableDarkMode` (default `true`) and
 `elementClass`. Registration through the decaf dynamic registry comes from `@Dynamic()`.
 
-Data flow goes through `AtFileService` (also from `@decaf-ts/for-angular/files`):
+Data flow goes through `AtFileService` (also from `@harness/files`):
 
 - `getSettings()` on `ngOnInit` — `GET /files/settings`.
 - `updateSettings({ field, value })` on every toggle, rule add/remove, defaults restore and

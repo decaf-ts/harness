@@ -12,7 +12,7 @@ import type {
  * @summary Hard cap applied after ranking so the list stays responsive.
  * @const MAX_CANDIDATES
  * @type {number}
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export const MAX_CANDIDATES = 50;
 /**
@@ -21,7 +21,7 @@ export const MAX_CANDIDATES = 50;
  * milliseconds before requesting a fresh index.
  * @const INDEX_TTL_MS
  * @type {number}
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export const INDEX_TTL_MS = 30_000;
 /**
@@ -30,7 +30,7 @@ export const INDEX_TTL_MS = 30_000;
  * the composer and server can tell pasted mentions from typed ones.
  * @const PASTED_MENTION_MARKER
  * @type {string}
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export const PASTED_MENTION_MARKER = '\u2060';
 
@@ -41,10 +41,10 @@ const MENTION_PATTERN = /@([^\s@]+)/g;
  * @param {string} relative - a `/`-separated relative path.
  * @returns {string} the text after the last `/`, or the whole path.
  * @function basenameOf
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { basenameOf } from "@decaf-ts/for-angular/files";
+ * import { basenameOf } from "@harness/files";
  *
  * console.log(basenameOf("src/index.ts")); // "index.ts"
  * ```
@@ -59,10 +59,10 @@ export function basenameOf(relative: string): string {
  * @param {string} relative - a `/`-separated relative path.
  * @returns {string} the text before the last `/`, or an empty string.
  * @function dirnameOf
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { dirnameOf } from "@decaf-ts/for-angular/files";
+ * import { dirnameOf } from "@harness/files";
  *
  * console.log(dirnameOf("src/index.ts")); // "src"
  * ```
@@ -79,13 +79,13 @@ export function dirnameOf(relative: string): string {
  * @param {string} text - the pasted text.
  * @returns {string} the text with protected mention markers.
  * @function protectPastedMentions
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  * @example
  * ```typescript
  * import {
  *   protectPastedMentions,
  *   PASTED_MENTION_MARKER,
- * } from "@decaf-ts/for-angular/files";
+ * } from "@harness/files";
  *
  * console.log(protectPastedMentions("@src").includes(PASTED_MENTION_MARKER)); // true
  * ```
@@ -99,7 +99,7 @@ export function protectPastedMentions(text: string): string {
  * @param {string} token - the token text without the leading `@`.
  * @returns {boolean} `true` when the token carries {@link PASTED_MENTION_MARKER}.
  * @function isProtectedMentionToken
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export function isProtectedMentionToken(token: string): boolean {
   return token.includes(PASTED_MENTION_MARKER);
@@ -110,7 +110,7 @@ export function isProtectedMentionToken(token: string): boolean {
  * @param {string} text - text that may contain pasted-mention markers.
  * @returns {string} the text without markers.
  * @function stripPastedMentionMarkers
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export function stripPastedMentionMarkers(text: string): string {
   return text.replaceAll(PASTED_MENTION_MARKER, '');
@@ -126,10 +126,10 @@ export function stripPastedMentionMarkers(text: string): string {
  * @param {number} [caret=text.length] - caret offset in the draft.
  * @returns {AtFileQuery | null} the active query and replacement span, or `null`.
  * @function activeAtQuery
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { activeAtQuery } from "@decaf-ts/for-angular/files";
+ * import { activeAtQuery } from "@harness/files";
  *
  * console.log(activeAtQuery("see @src/in", 11));
  * // { query: "src/in", start: 4, end: 11 }
@@ -158,10 +158,10 @@ export function activeAtQuery(text: string, caret: number = text.length): AtFile
  * @param {string} text - text to scan.
  * @returns {string[]} deduplicated relative paths without the `@`.
  * @function scanMentions
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { scanMentions } from "@decaf-ts/for-angular/files";
+ * import { scanMentions } from "@harness/files";
  *
  * console.log(scanMentions("@src/index.ts and @src/index.ts"));
  * // ["src/index.ts"]
@@ -190,10 +190,10 @@ export function scanMentions(text: string): readonly string[] {
  * @param {ReadonlySet<string>} indexed - relative paths present in the index.
  * @returns {AtFileDraftMention[]} referenced tokens in draft order.
  * @function draftMentions
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { draftMentions } from "@decaf-ts/for-angular/files";
+ * import { draftMentions } from "@harness/files";
  *
  * const mentions = draftMentions("see @src/index.ts", new Set(["src/index.ts"]));
  * console.log(mentions[0]?.relative); // "src/index.ts"
@@ -226,7 +226,7 @@ export function draftMentions(draft: string, indexed: ReadonlySet<string>): read
  * @param {number} end - exclusive end offset to remove.
  * @returns {string} the draft without the span.
  * @function withoutToken
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  */
 export function withoutToken(draft: string, start: number, end: number): string {
   return draft.slice(0, start) + draft.slice(end);
@@ -242,10 +242,10 @@ export function withoutToken(draft: string, start: number, end: number): string 
  * @param {"file" | "dir"} kind - whether the accepted entry is a directory.
  * @returns {{ text: string, caret: number }} the new draft and caret offset.
  * @function insertReference
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { insertReference } from "@decaf-ts/for-angular/files";
+ * import { insertReference } from "@harness/files";
  *
  * const next = insertReference("see @sr", { query: "sr", start: 4, end: 7 }, "src", "dir");
  * console.log(next.text); // "see @src/ "
@@ -271,10 +271,10 @@ export function insertReference(
  * @param {AtFileEntry[]} files - ranked entries.
  * @returns {AtFileCandidate[]} picker rows in the same order.
  * @function candidateRows
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { candidateRows } from "@decaf-ts/for-angular/files";
+ * import { candidateRows } from "@harness/files";
  *
  * const rows = candidateRows([
  *   { path: "/w/a/index.ts", relative: "a/index.ts", kind: "file" },
@@ -315,10 +315,10 @@ export function candidateRows(files: readonly AtFileEntry[]): readonly AtFileCan
  * @param {number} limit - maximum rows to return.
  * @returns {AtFileEntry[]} the best entries in rank order.
  * @function rankEntries
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { rankEntries } from "@decaf-ts/for-angular/files";
+ * import { rankEntries } from "@harness/files";
  *
  * const best = rankEntries(
  *   [{ path: "/w/src/index.ts", relative: "src/index.ts", kind: "file" }],
@@ -417,10 +417,10 @@ function scoreName(name: string, query: string): number {
  * @param {AtFileIgnoreRuleInput} input - a rule string or object.
  * @returns {AtFileIgnoreRule} the object form; strings become case-insensitive exact rules.
  * @function toIgnoreRule
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { toIgnoreRule } from "@decaf-ts/for-angular/files";
+ * import { toIgnoreRule } from "@harness/files";
  *
  * console.log(toIgnoreRule("Thumbs.db"));
  * // { kind: "exact", pattern: "Thumbs.db", caseSensitive: false }
@@ -436,10 +436,10 @@ export function toIgnoreRule(input: AtFileIgnoreRuleInput): AtFileIgnoreRule {
  * @param {AtFileIgnoreRuleInput} input - the rule to key.
  * @returns {string} a stable key for comparison and deduplication.
  * @function ignoreRuleKey
- * @memberOf module:for-angular.files
+ * @memberOf module:harness-ui/files
  * @example
  * ```typescript
- * import { ignoreRuleKey } from "@decaf-ts/for-angular/files";
+ * import { ignoreRuleKey } from "@harness/files";
  *
  * console.log(ignoreRuleKey("Thumbs.db") === ignoreRuleKey("thumbs.db")); // true
  * ```

@@ -14,10 +14,10 @@ and protects `@` tokens in pasted text. Every visual class comes from
 
 ## Consumer API
 
-Lives in the secondary entry point `@decaf-ts/for-angular/files`.
+Lives in `src/ui/files` (imported through `@harness/files`).
 
 ```ts
-import { AtFileComposerComponent } from '@decaf-ts/for-angular/files';
+import { AtFileComposerComponent } from '@harness/files';
 ```
 
 ```html

@@ -13,11 +13,11 @@ span or the activated path. Every visual class comes from [`theme.ts`](./theme.t
 
 ## Consumer API
 
-Lives in the secondary entry point `@decaf-ts/for-angular/files` and is used by
+Lives in `src/ui/files` (imported through `@harness/files`) and is used by
 `AtFileComposerComponent`; standalone import works too.
 
 ```ts
-import { AtFileDockComponent } from '@decaf-ts/for-angular/files';
+import { AtFileDockComponent } from '@harness/files';
 ```
 
 ```html
