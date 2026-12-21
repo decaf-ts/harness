@@ -640,3 +640,88 @@ that file so the changed-file ESLint gate passes.
 `tests/unit/core/agent/turn-activity.test.ts`, plus this `REPORT.md` and `checks.md`.
 
 FIX1: DONE
+
+## Re-review round 1
+
+**Reviewer:** 2026-12-21, worktree `.claude/worktrees/genui`, branch
+`task/genui-2f58d598`, re-review base `f5f6a9e` (round 0 review commit), head `6e7c430`.
+Incremental diff only (`git diff f5f6a9e..HEAD`: commits `e7f640a`, `6e7c430`;
+`harness-session-transcript.ts`, `workspace.service.ts`, `harness-workspace-chat/README.md`,
+`tests/unit/core/agent/turn-activity.test.ts`, `REPORT.md`, `checks.md`). Text evidence:
+`evidence/review-r1-gates.md`, `evidence/review-r1-live-walk.md`, raw
+`evidence/fix1-provenance-timeline.txt`, `evidence/fix1-duplicate-after-click.txt`,
+`evidence/review-r1-probe.ts`.
+
+### Gates rerun at head (one heavy command at a time)
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Root typecheck | `npx tsc -p tsconfig.json --noEmit` | exit 0 (`TypeScript: No errors found`) |
+| Frontend typecheck gate | `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 \| grep 'error TS' \| grep -vc TS6059)" = 0` | exit 0 |
+| Scoped ESLint | `npx eslint src/ui/harness/workspaces/harness-session-transcript.ts src/ui/harness/workspaces/workspace.service.ts tests/unit/core/agent/turn-activity.test.ts --no-warn-ignored` | exit 0 (`ESLint: No issues found`) |
+| Unit tests | `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/core/agent/turn-activity.test.ts tests/unit/core/llm/selector.test.ts tests/unit/frontend/harness-ui/workspace-queue-state.test.ts --verbose` | `Test Suites: 3 passed, 3 total`; `Tests: 23 passed, 23 total`; exit 0 |
+
+### Round-0 finding re-check
+
+1. **MEDIUM — block-scoped GenUI action provenance erased by the turn-end transcript reload:
+   RESOLVED.** At head `mergeActionTranscript` + `appendActionTranscript` keep the live messages
+   and append only new durable action-turn messages. Live walk at head (`evidence/review-r1-live-walk.md`,
+   `evidence/fix1-provenance-timeline.txt`): fresh session `agent-chat-1797847580751-1` with two
+   `decaf-ui` blocks `text:4`/`text:4:inline:0`/`text:4:inline:1`; clicking `Pick B` set
+   `data-status="sent"` (`Action: pick_b`, `Sent to the model`) at t=50 ms; at t=1250 ms the
+   action turn end appended `[genui-action] pick_b` and `Picked B.` live (`hasAction: true`,
+   `hasReply: true`) and the clicked block kept `data-genui-block="text:4"` /
+   `data-genui-spec="text:4:inline:1"` with provenance still `sent`/`pick_b`; sibling block has
+   no provenance. The new unit case
+   `✓ preserves the clicked block identity and provenance across the GenUI action turn end`
+   passes.
+
+### Refusing findings (round 1)
+
+1. **MEDIUM — `mergeActionTranscript` duplicates an intervening normal turn when a later GenUI
+   action completes** (`src/ui/harness/workspaces/harness-session-transcript.ts:142-165`, line
+   146 `events.findIndex((event) => event.type === "genui/action")`;
+   `src/ui/harness/workspaces/workspace.service.ts:568-588`). The merge slices the durable log
+   from the FIRST `genui/action` event in the whole session, so any normal user/assistant turn
+   after the first action and before the current action is re-projected by `sessionTranscript`.
+   Live messages for that intervening turn carry non-durable SDK ids (`sdk-...`,
+   `harness:...:assistant`) while replayed messages carry durable ids (`user-...`,
+   `session:seq`); the id-set dedupe in `mergeActionTranscript` therefore does not filter them
+   and appends duplicate copies. Live repro at head (`evidence/review-r1-live-walk.md`, raw
+   `evidence/fix1-duplicate-after-click.txt`): after clicking `Pick B` (first action) and
+   letting `Picked B.` land, sent a normal live turn `Reply with exactly: MID` (reply `MID`,
+   one copy); then clicked `Pick A` on the same block (second action). After `Picked A.`
+   rendered, the DOM read
+   `{"midUserCount":2,"midReplyCount":4,"pickAUserCount":1,"pickBUserCount":1}` — the user
+   `Reply with exactly: MID` and assistant `MID` each rendered twice (one duplicate pair
+   without a Completed card). Function probe (`npx tsx evidence/review-r1-probe.ts` at head):
+   `{"before":["sdk-user-1","harness:s:run-1:assistant","action-user-1","s:7","sdk-user-2","harness:s:run-2:assistant"],"after":["sdk-user-1","harness:s:run-1:assistant","action-user-1","s:7","sdk-user-2","harness:s:run-2:assistant","user-3","s:11","action-user-2","s:16"],"duplicates":[],"countBefore":6,"countAfter":10}`
+   — `user-3` and `s:11` are durable duplicates of the already-present live
+   `sdk-user-2` / `harness:s:run-2:assistant` turn. Required output: after a GenUI action
+   following an intervening normal turn, the transcript keeps exactly one copy of that normal
+   turn and appends only the new action-turn messages. Fix: project only the current action
+   turn (for example slice from the LAST `genui/action` event or from the action event matched
+   to the completed action turn) and/or match live and durable messages by a stable identity
+   rather than SDK-vs-durable ids; add a regression covering action -> normal live turn ->
+   action.
+
+### Notes (non-refusing)
+
+- The fix deviates from plan item 13's literal "reload the transcript on `turn/end`" by
+  appending the durable action turn (`appendActionTranscript`) while refreshing context reading
+  and turn events; AC 12 behaviour (live `[genui-action]` + reply appended, stream closed,
+  existing messages preserved) is met and the deviation is documented in `REPORT.md`/README.
+- `mergeActionTranscript` preserves object/part identity and is idempotent for the same event
+  list (unit case asserts same reference; live walk shows stable `text:4` blocks).
+- `checks.md` C11 now has the unit proof and updated walked line consistent with the observed
+  DOM.
+- No doc fixes needed; no screenshot/data/environment.ts in the fix commits; no reference
+  application name/path added.
+
+### Tokens
+
+- reviewer: not available
+
+STATUS: DONE
+
+VERDICT1: CHANGES REQUESTED
