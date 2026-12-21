@@ -271,6 +271,10 @@ persisted `BrowserSettings` row and are read per call.
 | `DELETE /browser/chrome/install` | none | `{state}` | `200`, `404` plugin disabled | harness client (loopback or bearer-auth); others `401`/`403` |
 | `GET /browser/chrome/install` | none | SSE `event: install` with `{t:"install", state, progress?, error?, code?, deps?}` | `200` stream, `404` plugin disabled | harness client (loopback or bearer-auth); others `401`/`403` |
 
+Owner decision needed: this work edits the browser panel in `plugins/browser/src/ui/`, which predates the
+rule that UI components live in `src/ui/harness`. Move the panel to `src/ui/harness/browser/` first, or edit
+it in place (same decision as `specs/browser-plugin/plan.md`).
+
 ## Landing
 
 | One-way door | Literal shape | Alternative rejected |

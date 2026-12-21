@@ -190,6 +190,7 @@ src/ui/        harness-owned Angular components consumed through the @harness/* 
   slots/       slot contribution components
   agent/       agent chat, composer, sidebar, header and settings drawer components
   files/       workspace file browser and preview components
+  terminal/    PTY terminal panel (`@harness/terminal`)
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
   audit/       append-only activity trail from core events, read controllers, page and rail badge
   board/       board page, columns and local board source
@@ -207,6 +208,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   memory/      dsh-mnemon capability port: layered working/project/cross-session memory, provider registry, View/Route/Action receipts, prompt assembly, memory-backed skills
   modlens/     @liustack/modlens capability port: modlens_read_image vision bridge, provider failover, SSRF-guarded remote images, agent-CLI isolation, skill
   office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe, built outside build:plugins
+  open-with/   open-with backend: discovers installed editors, terminals and file managers, serves their icons and launches them in a workspace folder (client split button lives in `src/ui/harness/open-with`)
   projects/    projects page and settings contributions
   providers/   AI model provider screen and provider contributions
   rewind/      session rewind/retract backend: fork at the completed turn before a retracted message and archive the source
@@ -256,6 +258,7 @@ and pass the same list to any delegated agent:
 
 | Skill | Use it to |
 |:--|:--|
+| `harness-ui-components` | Create or place any component, screen or panel, plugin UI included (`src/ui/harness`, `@harness/ui`) |
 | `decaf-angular-consumer` | Build or change any screen, component, theme or route in `src/frontend` (consumer-side rules, library-first, gap workflow) |
 | `decaf-angular-styling` | Any visual change: Tailwind 4, tokens, dark mode |
 | `decaf-angular-component` | Component structure: mandatory `theme.ts` class map, `@Dynamic`, naming |
@@ -285,13 +288,19 @@ Hard rules (from the library contract):
 - **Library components first.** Use `@decaf-ts/for-angular` components before
   any native element or hand-built markup; a missing capability is a
   workaround plus a ticket, not a fork.
+- **Every new UI component lives in `src/ui/harness`** (imported through
+  `@harness/ui`), plugin screens and panels included; a plugin keeps backend,
+  shared models and registration. `src/frontend` is only the app shell: routes,
+  registrations, boot wiring, i18n. Move existing components only when a task
+  asks (skill `harness-ui-components`).
 - **Harness, gen-ui, slots, agent and files components live in `src/ui`, not in
   `@decaf-ts/for-angular`.** The sources under `src/ui/harness`, `src/ui/gen-ui`,
-  `src/ui/slots`, `src/ui/agent` and `src/ui/files` are the only copy of those
+  `src/ui/slots`, `src/ui/agent`, `src/ui/files` and `src/ui/terminal` are the only copy of those
   components for this repository (the owner moved them out of the library).
   Import them through the `tsconfig` aliases `@harness/ui`
   (`src/ui/harness/public-api.ts`), `@harness/gen-ui`, `@harness/slots`,
-  `@harness/agent` and `@harness/files` (`src/ui/files/public-api.ts`), never
+  `@harness/agent`, `@harness/files` (`src/ui/files/public-api.ts`) and
+  `@harness/terminal` (`src/ui/terminal/public-api.ts`), never
   from `@decaf-ts/for-angular/harness-ui`, `.../gen-ui`, `.../slots`, `.../agent`
   or `.../files`:
   those library entries resolve through the `node_modules` symlink to the old

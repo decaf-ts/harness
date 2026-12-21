@@ -220,6 +220,7 @@ The skill catalog is configurable and persisted.
 ## Skills
 
 - `harness-plugin` (repo) - skill providers and base bundle registration.
+- `harness-ui-components` (repo) - placement: every UI component lives in `src/ui/harness` (`@harness/ui`).
 - `decaf-angular-consumer` (repo) - Settings section and chat screen, library-first.
 - `decaf-angular-component` (repo) - `chat-skill-row` and `chat-reference-text` with `theme.ts`.
 - `decaf-angular-styling` (repo) - Tailwind tokens, `dark:` pairs, `dcf-` prefix.

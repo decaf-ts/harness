@@ -6,8 +6,9 @@ description: Create, wire and enable a v2 plugin in the decaf harness (backend s
 # Harness plugin: create and use
 
 A plugin is an npm package under `plugins/<name>/` (workspace) with a
-`package.json#decaf.plugin` manifest. One package holds both the server side and
-the client contribution. Reference model: `plugins/dummy` (smallest plugin:
+`package.json#decaf.plugin` manifest. The package holds the server side, shared
+models and registration; UI components live in `src/ui/harness` (skill
+`harness-ui-components`). Reference model: `plugins/dummy` (smallest plugin:
 one `@panel` plus one Nest controller). Always copy its layout; do not invent
 a new one.
 
@@ -48,7 +49,7 @@ plugins/<id>/
     backend/          server only: services, controllers, tools, models
       index.ts
       <name>.controller.ts
-    ui/               client only: components, outlets (re-export models here)
+    ui/               client entry: re-export models only, no components
       index.ts
     index.ts          re-exports shared + backend
   theme/<id>.css      CSS-only theming (optional)
@@ -194,8 +195,10 @@ consumer must be wired explicitly.
 
 2. Custom component: set `component: "<ComponentName>"` on the panel (dummy:
    `slot: "dock"`, `component: "DummyPluginPanelComponent"`). Needed for browser
-   APIs (microphone, canvas, ...). The component ships in `src/ui/` and is served
-   by the host at `/plugins/<id>/ui/index.js` (or `HARNESS_PLUGIN_UI_BASE`). In
+   APIs (microphone, canvas, ...). The component lives in `src/ui/harness` and is
+   exported through `@harness/ui` (see `harness-ui-components`; thin plugin `ui`
+   entry example: `plugins/files/src/ui/index.ts`). `plugins/browser/src/ui` and
+   `plugins/open-with/src/ui` predate this rule: do not copy them. In
    the merged shell there is no generic `PluginUiModuleLoader` or
    `contribution-renderer`: a custom component must be statically imported and
    registered by the client (for example in the right-panel registry, as
@@ -256,8 +259,8 @@ Prefer the real `PluginLoaderService` over a built plugin; run
 ## 8. Checklist for a new plugin
 
 1. Scaffold or copy `plugins/dummy`; set name, `id`, `capabilities`, `entry`.
-2. Put decorated models in `src/shared/`, server code in `src/backend/`,
-   client code in `src/ui/`.
+2. Put decorated models in `src/shared/`, server code in `src/backend/`, and
+   UI components in the repository `src/ui/harness/`, never in the plugin.
 3. Pick the slot from the fixed plugin v1 vocabulary; add `component` only if
    needed, and wire a custom component into the merged client explicitly (for
    example the Workspace right-panel registry).

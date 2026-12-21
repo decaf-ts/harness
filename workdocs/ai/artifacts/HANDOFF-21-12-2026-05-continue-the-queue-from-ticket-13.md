@@ -61,6 +61,7 @@ Continue the queue on `master` in orchestrator mode (`/dmc-orchestrator`, delega
 
 ## Skills to use
 
+- `harness-ui-components` — UI items: every component lives in `src/ui/harness` (`@harness/ui`).
 - `dmc-orchestrator` — how the queue is run.
 - `runner` — claudep launch reference.
 - `decaf-angular-consumer` and `decaf-angular-styling` — UI items.

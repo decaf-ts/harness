@@ -378,7 +378,8 @@ cap, per-file trust) that wait for the owner; door 5 tightens dsh's overridable 
 ## Skills
 
 - `harness-plugin` (repo) - both packages are v2 plugins with backend services, controllers and a settings contribution.
-- `decaf-angular-consumer` (repo) - the settings sections in the frontend app and the library-first rule.
+- `harness-ui-components` (repo) - placement: every UI component lives in `src/ui/harness` (`@harness/ui`).
+- `decaf-angular-consumer` (repo) - settings sections registered in the frontend app (components in `src/ui/harness`) and the library-first rule.
 - `decaf-angular-component` (repo) - hooks/webhook settings components in `src/ui/harness`, each with `theme.ts`.
 - `decaf-angular-styling` (repo) - Tailwind tokens, `dcf-` prefix, dark pair for status badges.
 - `decaf-angular-pages` (repo) - `/settings/hooks` and `/settings/webhooks` routes and menu.

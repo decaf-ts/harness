@@ -215,6 +215,8 @@ The values above mirror the running app. Their source is `src/ui/harness/styles/
 
 ## Colors
 
+Palette presets: `src/ui/harness/theme/` holds 20 named palettes. A preset sets `data-dcf-palette` on `<html>`, and one injected stylesheet overrides the `--dcf-harness-*` surface, text, border, interaction, scrim, brand and primary tokens in both modes. The default `harness` preset adds no override, so the values below are the default look. Status, code and ANSI terminal colours do not change with the preset. Settings > Appearance picks the preset (kept in `localStorage`) and the System / Light / Dark mode. `--dcf-harness-bg` and `--dcf-harness-fg` are hex because the terminal emulator parses computed colours and cannot read `oklch()`.
+
 Light values live on `:root`; dark values live on `.dcf-palette-dark` and override only the tokens whose value differs. Dark mode is class-based and never uses `prefers-color-scheme`.
 
 | Role | Light token value | Dark token value | Use |

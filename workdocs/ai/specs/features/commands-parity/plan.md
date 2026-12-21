@@ -381,10 +381,15 @@ behaviour where it can.
 - `upstream/packages/experimental/im-session-commands/README.md` - non-binding - out of scope, cited
   for its settings.
 
+Owner decision needed: this plan places new components (popup select, claim chip, feedback dialog) in
+`src/ui/agent`, but the placement rule in `instructions.md` names `src/ui/harness`. Confirm `src/ui/agent`
+or move them (paths here and in `checks.md` would change).
+
 ## Skills
 
 - `harness-plugin` (repo) - the first-party commands are a built-in bundle using
   `command` contributions plus `registerCommand`.
+- `harness-ui-components` (repo) - placement: every UI component lives in `src/ui/harness` (`@harness/ui`).
 - `decaf-angular-consumer` (repo) - the workspace chat screen and the library-first rule.
 - `decaf-angular-component` (repo) - the popover, popup select, claim chip and feedback dialog in
   `src/ui/agent`, each with a mandatory `theme.ts`.

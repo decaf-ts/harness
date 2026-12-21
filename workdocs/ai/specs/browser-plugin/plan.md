@@ -412,6 +412,10 @@ The user sees and drives the conversation's browser from the right panel.
 | B8 | Frontend panel | `plugins/browser/src/ui/` (decorated `BrowserSettings` model, pure helpers: frame codec, input mapping, reconnect plan, client URL policy), `BrowserPanelComponent` + overlays + theme.ts; frontend wiring: static import, `shell.right` list declaration + boot registration, settings entry in `plugin-settings.registry.ts`, i18n `assets/i18n` en | Angular specs beside source; visual verification against the running app |
 | B9 | Permissions modal + inspect chip + parity gates | permissions modal component, inspect chip into the workspace composer, `PARITY.md` §4.1 subsection, plugin README/AGENTS.md finalization, `npm run parity:*` extension if the gate framework covers new plugins | end-to-end manual checklist ported from dsh `VALIDATE-SKT-BROWSER.txt` |
 
+Owner decision needed: the panel exists in `plugins/browser/src/ui/` (predates the placement rule that
+puts UI components in `src/ui/harness`). Move it to `src/ui/harness/browser/`, or edit it in place until a
+task asks to move it.
+
 ## Test strategy
 
 - **Pure modules without Chrome**: url policy, allowlist folding, frame
@@ -451,6 +455,7 @@ untouched (reference-only rule).
 | Skill | Why it applies |
 | --- | --- |
 | `harness-plugin` (repo-local) | plugin scaffold, manifest, bundle context, allowlist, build |
+| `harness-ui-components` (repo-local) | placement: UI components live in `src/ui/harness` |
 | `decaf-angular-consumer` (repo-local) | frontend bootstrap, static plugin-ui import pattern, app wiring |
 | `decaf-angular-component` (repo-local) | the panel component: theme.ts class map, `@Dynamic`, naming |
 | `decaf-angular-styling` (repo-local) | Tailwind tokens, dark palette, styleUrl rules |

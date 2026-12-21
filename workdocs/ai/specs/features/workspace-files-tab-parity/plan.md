@@ -388,6 +388,7 @@ known departure is an `Out of scope` row or an `Assumptions` row.
 
 | Skill | Why it applies |
 | --- | --- |
+| `harness-ui-components` (repo) | Placement: every UI component lives in `src/ui/harness` (`@harness/ui`). |
 | `decaf-angular-consumer` (repo) | The tab is a consumer screen that uses library components first and follows the gap workflow for the missing context menu. |
 | `decaf-angular-component` (repo) | New and rebuilt components in `src/ui` need the `theme.ts` class map, `@Dynamic`, naming and the `dcf-` prefix. |
 | `decaf-angular-styling` (repo) | Tailwind 4 tokens with `dark:` pairs, for the dsh geometry and fills. |

@@ -251,7 +251,7 @@ plugin without changing the seams recorded above.
 
 | decaf addition | Why |
 |:--|:--|
-| Open-with plugin (`@decaf-ts/harness-open-with`, `plugins/open-with`), default-enabled; machine discovery (`discoverApps` over Linux desktop entries by category incl. snap/flatpak/JetBrains Toolbox, macOS `.app` bundles, Windows Start Menu/`App Paths`), own-icon route `GET /open-with/apps/:id/icon`, `GET /open-with/apps`, loopback-only `POST /open-with/launch`, `workspace.defaultEditor` setting and Workspace topbar split button | Harness-native capability with no upstream counterpart: lists the applications installed on the machine (no fixed catalog), exposes only server-derived ids on the wire, and opens a registered workspace folder in the chosen editor, terminal or file manager |
+| Open-with plugin (`@decaf-ts/harness-open-with`, `plugins/open-with`), default-enabled; machine discovery (`discoverApps` over Linux desktop entries by category (editors need `IDE`, one entry per program) incl. snap/flatpak/JetBrains Toolbox, macOS `.app` bundles, Windows Start Menu/`App Paths`), own-icon route `GET /open-with/apps/:id/icon`, `GET /open-with/apps`, loopback-only `POST /open-with/launch`, `workspace.defaultEditor` setting and Workspace topbar split button (UI in `src/ui/harness/open-with`, exported from `@harness/ui`) | Counterpart of upstream `open-in-app`: lists the installed applications classified by their own metadata (no fixed catalog), exposes only server-derived ids on the wire, and opens a registered workspace folder in the chosen editor, terminal or file manager |
 | Core `@service(...)` decoration + trailing contextual args resolved via `logCtx(...)` on every public/protected service method (plan §0.8) | decaf service convention; replaces Cordis context-scoped logging |
 | `src/shared/errors.ts` decaf `BaseError` hierarchy — `HarnessError` (500), `SessionNotFoundError` (404), `ToolExecutionError` (500), `LlmServiceError` (503, `ConnectionError`), `PluginLoadError` (500), plus the `asHarnessError` normalizer (plan §3.9) | Mandatory decaf error standards: no raw `Error`, no `console.*`. Upstream mapping: upstream typed/coded `HarnessError` failures → `HarnessError`/`ToolExecutionError`; missing session lookups → `SessionNotFoundError` (404); provider connectivity failures → `LlmServiceError` (503); manifest parsing, entrypoint resolution, and bundle-registration failures → `PluginLoadError`; `asHarnessError` wraps everything else at service boundaries so no raw `Error` escapes |
 | `ClientBasedService` LLM seam (plan §0.2) | decaf `Adapter`s are persistence-only; the LLM connection is a service that owns an HTTP client |
@@ -347,9 +347,10 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   read-only environment config. The persisted model, question tool and provider
   seat, approval handler, controller and SSE surface remain imperative
   registrations in the `terminalBundle` escape hatch.
-- Workspace right panel: app registration `workspace-terminal.registration.ts` registers
-  `WorkspaceTerminalComponent` as `terminal.panel` (`order: 30`, host inputs `sessionId`,
-  `apiBaseUrl`), mounting the `@decaf-ts/for-angular/terminal` emulator against the plugin's
+- Workspace right panel: app registration `terminal-panel.registration.ts` registers
+  `TerminalComponent` as `terminal.panel` (`order: 30`, host inputs `sessionId`,
+  `apiBaseUrl`, `apiToken`; component in `src/ui/terminal`, exported
+  from `@harness/terminal`), mounting the `@decaf-ts/for-angular/terminal` emulator against the plugin's
   `/terminal/pty/sessions` routes (open, 700 ms reconnect-snapshot polling resetting on
   sequence/status changes, raw input with `submit: false`, resize, close on destroy). Root
   `package.json` declares `@xterm/xterm` and `@xterm/addon-fit`.
@@ -699,7 +700,7 @@ contribution catalog but different application points.
 
 | Surface | Registration / declaration | Applied at | Example |
 |:--|:--|:--|:--|
-| Panels | `@panel` (`ui-decorators/src/plugin/decorators.ts:134-174`), `registerPanel` (`src/plugins/contributions/ContributionRegistry.ts:191-196`), `ctx.registerPanel` (`src/plugins/contributions/context.ts:415-421`) | server catalog (`GET /plugins/ui-contributions` + `plugin.catalog` SSE); client `ContributionCatalog` (`src/frontend/src/app/runtime/contributions/catalog.ts`) and workspace right-panel registry (`app/plugins/right-panel.registration.ts`); the pre-merge `decaf-slot` panel outlet is not ported into the merged shell. The terminal plugin's Workspace right-panel card is the app-side `terminal.panel` registration (`src/frontend/src/app/components/workspace-terminal/workspace-terminal.registration.ts`), separate from its `@panel` `terminal.settings` entry | `plugins/terminal/src/shared/models/TerminalSettings.ts:21-34`; `src/frontend/src/app/components/workspace-terminal/workspace-terminal.registration.ts` |
+| Panels | `@panel` (`ui-decorators/src/plugin/decorators.ts:134-174`), `registerPanel` (`src/plugins/contributions/ContributionRegistry.ts:191-196`), `ctx.registerPanel` (`src/plugins/contributions/context.ts:415-421`) | server catalog (`GET /plugins/ui-contributions` + `plugin.catalog` SSE); client `ContributionCatalog` (`src/frontend/src/app/runtime/contributions/catalog.ts`) and workspace right-panel registry (`src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`); the pre-merge `decaf-slot` panel outlet is not ported into the merged shell. The terminal plugin's Workspace right-panel card is the app-side `terminal.panel` registration (`src/frontend/src/app/plugins/terminal-panel.registration.ts`), separate from its `@panel` `terminal.settings` entry | `plugins/terminal/src/shared/models/TerminalSettings.ts:21-34`; `src/frontend/src/app/plugins/terminal-panel.registration.ts` |
 | Pages | `@page` (`ui-decorators/src/plugin/decorators.ts:228-245`), `registerPage` (`ContributionRegistry.ts:206-211`) | server catalog; the merged client routes are the fixed `AppRoutes` set (`/login`, `/home`, `/workspace`, `/settings`, `/settings/:plugin`), and the pre-merge `decaf-page-outlet` is not ported | tests/integration/server/fixtures/plugins/harness-catalog-fixture/entry.mjs |
 | Flows | `@flow` (`ui-decorators/src/plugin/decorators.ts:298-325`), `registerFlowStep` (`ContributionRegistry.ts:221-226`) | server catalog only in the merged shell (no client flow host yet) | tests/integration/server/fixtures/plugins/harness-catalog-fixture/entry.mjs |
 | Slots | panel `slot: string` field (`ui-decorators/src/plugin/types.ts:59-63`); host shell slots `shell.top\|main\|bottom\|footer\|right\|absolute` in `SLOT_REGISTRY` (`src/ui/slots`) | plugin v1 slot vocabulary is published in the catalog; host shell regions are filled by `@uislot` page models through `PageSlotsService` (`src/frontend/src/app/services/page-slots.service.ts`) and rendered by `SlotOutletComponent`; the pre-merge `decaf-slot`/`decaf-desktop-overlay` outlets are not ported | `plugins/memory/src/shared/models/MemorySettings.ts:48-61` |
@@ -1216,3 +1217,9 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 | 23 | Creator-mode authoring | **Supported** | `harness_improve` + generic `files` source + build/test + digest-bound approval + rollback (WP6). |
 | 24 | Rollback/atomic replacement | **Supported** | Transactional `update()` + shared creator snapshot/rollback path (WP4.2/WP6). |
 | 25 | Runtime mutation approval integrity | **Supported** | Preview digest binding + human-only approval + apply-time re-hash (WP6.4/WP6.7). |
+
+## 9. Theme presets and terminal colours
+
+- **Added:** Settings > Appearance with a palette preset and the System / Light / Dark mode (`src/ui/harness/theme/`, exported through `@harness/ui`; the app holds the settings registration, boot hook and i18n). `ThemeModeService` moved there from the app.
+- **Changed:** the Workspace right-panel terminal screen takes `--dcf-harness-bg` / `--dcf-harness-fg` (both now hex) instead of the library grays.
+- **Gap:** ANSI colours cannot be set through the library emulator, and it re-reads its colours on a mode change only (TICKET-21-12-2026-20).
