@@ -96,7 +96,7 @@ function expectSlotRendered(fixture: ComponentFixture<AtFileComposerComponent>, 
 }
 
 function textarea(fixture: ComponentFixture<AtFileComposerComponent>): HTMLTextAreaElement {
-  return element(fixture).querySelector('.chat-composer__input') as HTMLTextAreaElement;
+  return element(fixture).querySelector('textarea') as HTMLTextAreaElement;
 }
 
 function typeInto(fixture: ComponentFixture<AtFileComposerComponent>, value: string): void {

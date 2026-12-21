@@ -84,7 +84,7 @@ describe('AtFileService', () => {
   });
 
   it('caches per key for 30 seconds and serves the cached value synchronously', () => {
-    collect(service.search()).values;
+    collect(service.search());
     http.expectOne('/files/search').flush(RESULT);
 
     now.mockReturnValue(1_000 + INDEX_TTL_MS - 1);
@@ -99,9 +99,9 @@ describe('AtFileService', () => {
   });
 
   it('keeps separate cache entries for the global and session indexes', () => {
-    collect(service.search()).values;
+    collect(service.search());
     http.expectOne('/files/search').flush(RESULT);
-    collect(service.search('session-1')).values;
+    collect(service.search('session-1'));
     http.expectOne('/files/search?sessionId=session-1').flush({ ...RESULT, truncated: true });
 
     const global = collect(service.search());
@@ -114,7 +114,7 @@ describe('AtFileService', () => {
   });
 
   it('bypasses the cache with force and clears it with invalidate', () => {
-    collect(service.search()).values;
+    collect(service.search());
     http.expectOne('/files/search').flush(RESULT);
 
     const forced = collect(service.search(undefined, true));

@@ -3,7 +3,8 @@
 // Fails (exit 1) when a file is missing on either side, when line counts differ, or when a differing
 // line pair is not (a) an import/export specifier line whose only change is the module specifier,
 // or (b) a doc comment line (` * ...`, `/** ...`, `// ...`), or (c) any line of a `.md` file (prose
-// naming the entry). Prints `files N, changed lines M`.
+// naming the entry), or (d) one of the two gate-driven spec rewrites of plan AC 2 in a `.spec.ts`:
+// `).values;` -> `);` and `'.chat-composer__input'` -> `'textarea'`. Prints `files N, changed lines M`.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 const [lib, moved] = process.argv.slice(2);
@@ -25,7 +26,9 @@ for (const f of new Set([...a, ...b])) {
     const spec = (s) => s.replace(/(['"])[^'"]+\1/, "<spec>");
     const isImport = /^\s*(import|export)\b.*\bfrom\s/.test(l) || /^\s*}\s*from\s/.test(l);
     const isDoc = /^\s*(\*|\/\*\*|\/\/)/.test(l) && /^\s*(\*|\/\*\*|\/\/)/.test(y[i]);
-    if (!((isImport && spec(l) === spec(y[i])) || isDoc || f.endsWith(".md"))) { bad++; console.log("DIFF", f, i + 1); }
+    const specFix = f.endsWith(".spec.ts") &&
+      (y[i] === l.replace(").values;", ");") || y[i] === l.replace("'.chat-composer__input'", "'textarea'"));
+    if (!((isImport && spec(l) === spec(y[i])) || isDoc || f.endsWith(".md") || specFix)) { bad++; console.log("DIFF", f, i + 1); }
   });
 }
 console.log(`files ${b.length}, changed lines ${changed}`);

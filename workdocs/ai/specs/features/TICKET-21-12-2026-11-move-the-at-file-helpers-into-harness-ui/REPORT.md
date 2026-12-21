@@ -114,3 +114,104 @@ JSDoc/doc updated in the same change:
 - planner: not available
 
 STATUS: DONE
+
+## Review
+
+Reviewed at head `0072b8c04e4270192589fe5ec68c07f7d6588bfa` (base `643417fee1230fcb7db67973cf0afee0fb9820cc`); the working tree holds only the generated `src/frontend/src/environments/environment.ts` modification (left untouched). Evidence and C7 walk details: `evidence/REVIEW-NOTES.md`.
+
+Skills loaded: `decaf-angular-component`, `decaf-angular-consumer`, `harness-plugin`, global `code-reviewer` (with `rules/universal.md` and `languages/typescript.md`), `safe-refactor`.
+
+Playbook (refactoring): pin green on pin commit `3319b84` and at head (23/23 via `tests/unit/frontend/harness-ui/at-file-utils.test.ts`, run in a `git archive` scratch copy with symlinked `node_modules`); no behaviour change (C1/C2 `files 33, changed lines 57`; C6 sourcemap `same utils.ts`; C7 walk identical head vs base on the real workspace chat `@` picker); C4, C5, C8 greps exit 0; client build exit 0; seven docs updated; regression test green on pin and head.
+
+### Refusing findings
+
+#### F1 (Major) - `Build:` gate scoped eslint fails at head
+
+Command (at head):
+
+```
+npx eslint src/ui/files src/ui/harness/workspaces/harness-workspace-chat tests/unit/frontend/harness-ui/at-file-utils.test.ts
+```
+
+Output: `ESLint: 4 errors, 0 warnings in 1 files`, exit 1 - `@typescript-eslint/no-unused-expressions` at `src/ui/files/services/AtFileService.spec.ts:87,102,104,117` (`collect(...).values;`, copied verbatim from the library source).
+
+Required: the `Build:` gate of `checks.md` exits 0 (baseline: exit 0 when `src/ui/files` did not exist). The change copies the offending lines into the linted tree, so the refusal rule applies. C2 forbids editing those code lines; fixing needs a planner decision (allow the minimal spec-line edits, exclude the moved library specs from the lint scope, or drop/adjust them with the owner).
+
+#### F2 (Major) - new failing Jest test name in the scoped suite
+
+Command (at head):
+
+```
+npx jest tests/unit/frontend/harness-ui tests/unit/structure
+```
+
+Output: `Test Suites: 7 failed, 16 passed, 23 total` / `Tests: 18 failed, 183 passed, 201 total`, exit 1. New failure outside the base list: `batch B7 standards and native elements > keeps tests and component specs free of the removed B7 class hooks` (`tests/unit/frontend/harness-ui/b7-standards.test.ts:207`) on `src/ui/files/components/at-file-composer/at-file-composer.component.spec.ts` (stale `chat-composer__` selector at line 99, copied verbatim). Base: 22 suites (7 failed), 178 tests (17 failed); that subtest passes at base.
+
+Required: no failing test name outside the base list (more offenders only in `src-boundaries` C22/C25 are the allowed note). Same C2/planner-decision dependency as F1.
+
+### Notes (non-refusing)
+
+- Flagged decision (kept `@decaf-ts/for-angular/agent` imports in the four moved components) reviewed and sound: the composer template binds `sendEvent`/`stopEvent`/`atQueryEvent`/... while `src/ui/agent`'s composer outputs `send`/`stop`/`atQuery`/..., so switching would change behaviour; follow-up `TICKET-21-12-2026-12` is filed.
+- The diff is a verbatim folder move; it does not simplify code inside the moved folder (refactoring note; no run proof).
+- Flow folder and three artifacts were committed in the S3 docs commit `0072b8c`; the orchestrator's closing archive move is still pending.
+- No stale tracked docs found; no `DOC FIXED` entries.
+- No sensitive data found in diff/commits/docs. Commit subjects all `DECAF-895 ...`; no AI attribution; no images committed.
+- Permission denial recorded: first pin-proof command included `rm -rf` on its scratch dir and was denied; rerun in a fresh scratch dir without deletion.
+
+### Token report
+
+- reviewer: not available (harness exposes no token counts)
+
+VERDICT: CHANGES REQUESTED
+
+## Decision (round 1)
+
+The planner allows exactly five spec-line edits (`AtFileService.spec.ts` lines 87, 102, 104, 117 drop `.values`; `at-file-composer.component.spec.ts:99` queries `'textarea'` instead of `'.chat-composer__input'`; no production line).
+
+DECISION FLAGGED FOR REVIEW: edit the 5 copied spec lines vs exclude or drop the moved specs.
+
+### Fix round 1 completion
+
+Applied in one commit `DECAF-895 test(ui-files): fit moved specs to the repo gates`, with the planner's uncommitted `plan.md`, `checks.md`, `evidence/moved-vs-library.mjs` and the reviewer's `evidence/REVIEW-NOTES.md`; `environment.ts` untouched and uncommitted.
+
+Changed code lines (only these five, no production line):
+- `src/ui/files/services/AtFileService.spec.ts:87,102,104,117`: `collect(...).values;` -> `collect(...);`.
+- `src/ui/files/components/at-file-composer/at-file-composer.component.spec.ts:99`: `querySelector('.chat-composer__input')` -> `querySelector('textarea')`.
+
+Documented symbols: none (spec-only edits; no doc comments changed).
+
+Proofs (verbatim):
+
+C1/C2 (`node .../evidence/moved-vs-library.mjs /home/demerson/development/pdm/decaf/for-angular/src/files src/ui/files`):
+```
+files 33, changed lines 62
+C1/C2 exit=0
+```
+
+Build gate eslint (`npx eslint src/ui/files src/ui/harness/workspaces/harness-workspace-chat tests/unit/frontend/harness-ui/at-file-utils.test.ts`):
+```
+eslint exit=0
+```
+(no output)
+
+Build gate client (`cd src/frontend && npx ng build --configuration development --output-path /tmp/at-file-ui-check`; `bundle-sources.mjs /tmp/at-file-ui-check/browser`):
+```
+build exit=0
+Application bundle generation complete. [10.158 seconds] - 2026-12-21T03:48:00.505Z
+Output location: /tmp/at-file-ui-check
+library src/files sources 0, src/ui/files sources 1
+C6 exit=0
+```
+
+Scoped Jest (`npx jest tests/unit/frontend/harness-ui tests/unit/structure`):
+```
+jest exit=1
+Test Suites: 7 failed, 16 passed, 23 total
+Tests:       17 failed, 184 passed, 201 total
+```
+Failing suites are the same seven base ones (`b1/b7/b17/b18-standards`, `tokens-css`, `import-boundaries`, `src-boundaries`); 17 failed tests, same count/names as the base list (the new `batch B7 standards and native elements > keeps tests and component specs free of the removed B7 class hooks` is gone).
+
+Tokens:
+- implementer: not available
+
+FIX1: DONE

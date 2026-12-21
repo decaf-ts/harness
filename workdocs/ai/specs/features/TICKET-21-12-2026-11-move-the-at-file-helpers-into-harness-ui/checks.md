@@ -13,7 +13,7 @@ Plan: `workdocs/ai/specs/features/TICKET-21-12-2026-11-move-the-at-file-helpers-
 **C1** - All 33 library files exist at the same relative paths under `src/ui/files`, and nothing else is there (AC 1)
 Proof: `node workdocs/ai/specs/features/TICKET-21-12-2026-11-move-the-at-file-helpers-into-harness-ui/evidence/moved-vs-library.mjs /home/demerson/development/pdm/decaf/for-angular/src/files src/ui/files`
 
-**C2** - Every moved file equals its library source except module-specifier lines, doc-comment lines and README prose; same line counts (AC 2)
+**C2** - Every moved file equals its library source except module-specifier lines, doc-comment lines, README prose and the five gate-driven spec lines of AC 2; same line counts (AC 2)
 Proof: `node workdocs/ai/specs/features/TICKET-21-12-2026-11-move-the-at-file-helpers-into-harness-ui/evidence/moved-vs-library.mjs /home/demerson/development/pdm/decaf/for-angular/src/files src/ui/files`
 
 **C3** - The moved `utils.spec.ts` runs under Jest and its 23 cases pass (AC 3; regression guard of the picker ranking, query, row naming and paste markers)
@@ -67,5 +67,6 @@ Proof: `! grep -n "for-angular/files" PARITY.md README.md AGENTS.md plugins/file
 - **Settled mid-build:** owner, 2026-12-21: "traz a pasta toda de for angular, vou deletar de lá depois, já ajusta os imports"
 - **Dispatched:** none
 - **Boundary:** none yet
+- **Settled mid-build (planner, review round 1):** F1/F2 resolved by allowing the five spec-line edits of plan AC 2; `moved-vs-library.mjs` accepts exactly those two rewrites in `.spec.ts` files
 - **Abandoned:** ticket-route plan to move only the five consumed helpers (superseded by the owner's scope above)
 - **Walked:** workspace chat `@` picker at `/workspace/workspace-ec5cfad7-ffa1-4da7-a717-a7a31160f066` (isolated data, ports 3582/4211): `@`, `@ind`, `@src/`, ArrowRight on `ui - src`, pick `index.ts - src/ui/agent` -> `@src/ui/agent/index.ts `; identical rows, order, names and insertion on the base build (`git archive 643417f`)

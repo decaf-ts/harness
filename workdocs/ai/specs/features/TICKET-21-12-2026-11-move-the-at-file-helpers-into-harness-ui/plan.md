@@ -80,8 +80,15 @@ The 33 files of the library entry exist under `src/ui/files` with the same behav
    `locales.ts`, `types.ts`, `utils.ts`, `ng-package.json`)
 2. The system SHALL keep each moved file identical to its library source except doc comment lines
    that name the module path (`@module`, `@memberOf`, `@example` imports), import lines whose
-   only change is the module specifier, and README lines naming the entry
+   only change is the module specifier, README lines naming the entry, and five spec lines that
+   break this repository's gates (AD-F1/F2 below)
    - `utils.ts` code -> identical; an `@example` import line -> `@harness/files`
+   - `services/AtFileService.spec.ts:87,102,104,117` `collect(...).values;` -> `collect(...);`
+     (eslint `no-unused-expressions`; `.values` is a plain property read, no side effect)
+   - `components/at-file-composer/at-file-composer.component.spec.ts:99` `'.chat-composer__input'`
+     -> `'textarea'` (b7-standards bans the `chat-composer__` hook in `src/ui` specs; the wrapped
+     library composer renders exactly one `textarea`)
+   - any other code line changed -> C2 fails
 3. WHEN the moved `utils.spec.ts` cases run under Jest THEN the system SHALL pass all 23 cases
 
 ### S2: the app consumes it from here (P1)
@@ -124,6 +131,7 @@ The 33 files of the library entry exist under `src/ui/files` with the same behav
 | Alias name and folder | `@harness/files` -> `src/ui/files/public-api.ts` | mirrors `@harness/ui`, `@harness/gen-ui`, `@harness/slots`, `@harness/agent` | n |
 | Specs placement | beside their source in `src/ui/files`, as the 152 existing `src/ui` specs are | owner asked for the specs; `src-boundaries` C22/C25 already fail at base for the same pattern | n |
 | Pin for the moved logic | a Jest bridge `tests/unit/frontend/harness-ui/at-file-utils.test.ts` that imports `src/ui/files/utils.spec.ts` | the spec uses only `describe`/`it`/`expect` globals; avoids a second copy of its 23 cases | n |
+| Moved library specs that break this repository's gates (review F1: eslint `no-unused-expressions` x4 in `AtFileService.spec.ts`; F2: b7-standards stale `chat-composer__` hook in `at-file-composer.component.spec.ts:99`) | edit exactly those 5 spec lines (AC 2 examples); no production line changes | spec-only, behaviour-neutral edits keep the gates green and keep the owner's "specs too"; excluding the specs from lint/b7 would weaken repository gates, dropping them contradicts the owner | n |
 | `@decaf-ts/for-angular` root imports in the moved files | unchanged | the library root stays; only the `files` entry goes | y |
 
 **Open questions:** none - all resolved or logged above.
