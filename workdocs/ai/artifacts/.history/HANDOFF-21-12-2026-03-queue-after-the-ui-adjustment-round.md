@@ -3,6 +3,10 @@ generated_at: 2026-12-21T15:45:00Z
 author: claude/sonnet-5.5
 session: 8cd09092-e091-4a95-b2a6-1a56ed8906b5
 goal: "work the queue left by the UI adjustment round"
+resolved_by: "claude/sonnet-5.5"
+resolved_session: "14bbc4d1-6f56-42f4-b8a5-2cc6f6cae830"
+resolved_at: "2026-12-21"
+resolution: "resumed"
 ---
 
 # Handoff — 2026-12-21
