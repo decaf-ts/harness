@@ -155,7 +155,8 @@ The fence and node renderers follow it too: `GenuiFenceComponent` (`components/g
 (four fence slots, three node slots), resolve every colour through the same token chain with the
 `_genui-palette.scss` mixin compiled in, and keep the per-type node hooks as rendering vocabulary.
 GenUI table cells share `TABLE_CELL_BASE`, which carries the `hover:bg-gray-50 dark:hover:bg-white/5`
-row-hover pair in both palettes.
+row-hover pair in both palettes; the body `<tr>` carries the same pair so the row element paints the
+hover background as well.
 
 ## Freeform `visual` renderer (P1-1 / D1)
 

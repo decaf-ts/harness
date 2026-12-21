@@ -272,7 +272,7 @@
                 </thead>
                 <tbody>
                   @for (row of tableRows(node()); track $index) {
-                    <tr>
+                    <tr class="hover:bg-gray-50 dark:hover:bg-white/5">
                       @for (cell of row; track $index) {
                         <td [class]="tableCellClass(n().types ? n().types[$index] : undefined, cell)">
                           @switch (n().types ? n().types[$index] : undefined) {

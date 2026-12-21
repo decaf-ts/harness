@@ -137,7 +137,7 @@ export type GenuiNodeStepState = 'done' | 'current' | 'todo';
  * @property {string} tableWrapProse - Scrollable table wrapper allowing wrapped cells.
  * @property {string} tableToolbar - Table export button row.
  * @property {string} table - Table base typography.
- * @property {string} tableCellBase - Shared table cell borders and padding.
+ * @property {string} tableCellBase - Shared table cell borders, padding and hover background.
  * @property {string} tableCellLeft - Left-aligned table cell.
  * @property {string} tableCellNum - Right-aligned tabular numeric cell.
  * @property {string} tableCellDelta - Right-aligned delta cell.
