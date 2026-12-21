@@ -383,7 +383,10 @@ export class ToolRegistry extends Service {
    * an empty array without touching the bus or log.
    * @param {ConcurrencyLimits} [limits] - optional concurrency and timeout
    * overrides. Concurrency defaults to the registry setting and is clamped to
-   * the batch length; `timeoutMs` applies per call.
+   * the batch length; `timeoutMs` applies per call; `signal` cancels the batch
+   * so unstarted calls return a failed `ToolCancelledError` (499) without
+   * invoking the tool body and in-flight tools see it through
+   * `ToolExecutionContext.signal`.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @returns {Promise<Array<ToolResult>>} normalized results in input order.
    * @throws {HarnessError} when `sessionId` is missing or `batch` is not an

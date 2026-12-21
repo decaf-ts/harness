@@ -54,7 +54,8 @@ export interface ChatTelemetryTurn {
 /**
  * Collapsible telemetry strip for per-roundtrip duration, token counts, function/trace ids and
  * runtime context, plus the `turn` variant for the turn timer header, pane divider, injected
- * context group and expandable producer bodies.
+ * context group and expandable Input, Thinking, Usage and Request bodies. A turn with no panel
+ * entries renders only the timer label without a chevron or expanded-state trigger.
  */
 @Dynamic()
 @Component({

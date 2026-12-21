@@ -1057,7 +1057,8 @@ function turnEndError(payload: Record<string, any>): SessionTurnError | undefine
  * `turn/start` opens a turn; `turn/end` maps `done` to `completed`, `cancelled`
  * to `stopped` and `failed`/`error` to `failed`. A later `turn/start` that
  * replaces an unclosed turn marks it `failed` with no error; an unclosed tail
- * stays `live`. Entries are appended in log order.
+ * stays `live`. Entries are appended in log order; a `request/header` appends
+ * a `request` entry carrying the header and bounded request snapshot.
  * @param {readonly SessionEvent[]} events - durable log or normalized live events.
  * @param {ProjectSessionOptions} options - session identity.
  * @return {SessionTurnProjection[]} the projected turns in start order.
