@@ -24,7 +24,7 @@ process.env.HARNESS__HOME = harnessHome;
 
 jest.setTimeout(90000);
 
-const PNG_BASE64 =
+const _PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 describe("settings workspace and branding validation", () => {

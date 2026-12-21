@@ -51,7 +51,7 @@ import { harnessBlockPaletteTheme } from "./theme";
   templateUrl: "./harness-block-palette.component.html",
   styleUrl: "./harness-block-palette.component.scss",
 })
-// eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is HarnessBlockPalette
+// catalog-registered component id is HarnessBlockPalette
 export class HarnessBlockPalette implements IDecafComponent {
   /** Theme slots of the block palette. */
   readonly theme: IHarnessBlockPaletteTheme = harnessBlockPaletteTheme;

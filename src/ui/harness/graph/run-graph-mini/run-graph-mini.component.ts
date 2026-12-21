@@ -59,7 +59,7 @@ import { harnessRunGraphMiniTheme } from './theme';
   templateUrl: './run-graph-mini.component.html',
   styleUrl: './run-graph-mini.component.scss',
 })
-// eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is RunGraphMini
+// catalog-registered component id is RunGraphMini
 export class RunGraphMini implements IDecafComponent {
   /** Theme slots of the mini graph. */
   readonly theme: IHarnessRunGraphMiniTheme = harnessRunGraphMiniTheme;

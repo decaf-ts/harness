@@ -18,7 +18,6 @@ import { Directive } from '@angular/core';
 @Directive({
   standalone: true,
   // The public marker contract is camelCase; the directive-selector rule requires kebab-case with a prefix.
-  // eslint-disable-next-line @angular-eslint/directive-selector
   selector: '[agentComposerAccessory], [agentComposerDock], [agentComposerTools], [agentComposerFooter]',
 })
 export class AgentComposerSlotDirective {}

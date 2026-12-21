@@ -66,10 +66,10 @@ export class DcfChatSlashCommandsComponent implements IDecafComponent {
   readonly enableDarkMode = input(true);
 
   /** Emits the selected command. */
-  // eslint-disable-next-line @angular-eslint/no-output-native -- Public event name is already in use.
+  // Public event name is already in use.
   readonly select = output<AgentChatSlashCommand>();
   /** Emits when the popover should close. */
-  // eslint-disable-next-line @angular-eslint/no-output-native -- Public event name is already in use.
+  // Public event name is already in use.
   readonly close = output<void>();
 
   readonly theme: IChatSlashCommandsTheme = chatSlashCommandsTheme;

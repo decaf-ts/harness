@@ -67,7 +67,7 @@ export class DcfChatAttachmentInputComponent implements IDecafComponent, AfterVi
   readonly maxSize = input<number | null>(null);
   readonly filesSelected = output<File[]>();
   readonly rejected = output<AgentChatAttachmentRejection[]>();
-  // eslint-disable-next-line @angular-eslint/no-output-native -- Kept for API compatibility.
+  // Kept for API compatibility.
   readonly error = output<string>();
   readonly dragging = signal(false);
   readonly rejectedCount = signal(0);

@@ -73,7 +73,7 @@ import { harnessWorkspaceFilesTabTheme } from "./theme";
   templateUrl: "./harness-workspace-files-tab.component.html",
   styleUrl: "./harness-workspace-files-tab.component.scss",
 })
-// eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is HarnessWorkspaceFilesTab
+// catalog-registered component id is HarnessWorkspaceFilesTab
 export class HarnessWorkspaceFilesTab implements IDecafComponent {
   /** Theme slots of the workspace files tab. */
   readonly theme: IHarnessWorkspaceFilesTabTheme =

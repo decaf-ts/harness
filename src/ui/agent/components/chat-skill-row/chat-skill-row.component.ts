@@ -95,7 +95,7 @@ export class DcfChatSkillRowComponent implements IDecafComponent {
   readonly open = input<boolean>(false);
 
   /** Emits every expanded/collapsed transition. */
-  // eslint-disable-next-line @angular-eslint/no-output-native -- Public event name is already in use.
+  // Public event name is already in use.
   readonly toggle = output<boolean>();
 
   /** Stable id linking the trigger to the disclosure region, derived from `uid`. */

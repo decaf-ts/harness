@@ -109,7 +109,7 @@ function confirmButtonOf(fixture: ComponentFixture<DcfChatHistoryItemComponent>,
   return button as HTMLButtonElement;
 }
 
-function iconNames(fixture: ComponentFixture<DcfChatHistoryItemComponent>): string[] {
+function _iconNames(fixture: ComponentFixture<DcfChatHistoryItemComponent>): string[] {
   return fixture.debugElement
     .queryAll(By.directive(DcfIconComponent))
     .map((debug) => (debug.componentInstance as DcfIconComponent).name());

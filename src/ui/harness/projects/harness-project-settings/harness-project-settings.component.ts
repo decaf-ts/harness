@@ -95,7 +95,7 @@ import { harnessProjectSettingsTheme } from "./theme";
   templateUrl: "./harness-project-settings.component.html",
   styleUrl: "./harness-project-settings.component.scss",
 })
-// eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is HarnessProjectSettings
+// catalog-registered component id is HarnessProjectSettings
 export class HarnessProjectSettings implements IDecafComponent {
   /** Theme slots of the project settings section. */
   readonly theme: IHarnessProjectSettingsTheme = harnessProjectSettingsTheme;

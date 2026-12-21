@@ -78,7 +78,7 @@ const MAX_SCALE = 3;
   templateUrl: "./graph-canvas.component.html",
   styleUrl: "./graph-canvas.component.scss",
 })
-// eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is GraphCanvas
+// catalog-registered component id is GraphCanvas
 export class GraphCanvas implements IDecafComponent {
   /** Theme slots of the task-graph canvas. */
   readonly theme: IHarnessGraphCanvasTheme = harnessGraphCanvasTheme;

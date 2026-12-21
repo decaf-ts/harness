@@ -121,7 +121,7 @@ const LAST_WORKFLOW_KEY = "decaf.harness.workflow.last";
   templateUrl: "./harness-workflow-canvas.component.html",
   styleUrl: "./harness-workflow-canvas.component.scss",
 })
-// eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is HarnessWorkflowCanvas
+// catalog-registered component id is HarnessWorkflowCanvas
 export class HarnessWorkflowCanvas
   implements IDecafComponent, OnInit, OnDestroy
 {

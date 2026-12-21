@@ -1,5 +1,6 @@
 import { ensureFlowchartKind, mermaidKind, prepareSankeySource, repairMermaidSource } from './mermaid-safe';
 
+// eslint-disable-next-line no-control-regex
 const ASCII_ONLY = /^[\x00-\x7F]*$/;
 
 describe('mermaidKind', () => {

@@ -321,7 +321,7 @@ export class DcfChatCodeBlockComponent implements IDecafComponent {
   readonly elementClass = computed(() => `${this.resolvedTheme().root} ${this.className()}`);
 
   /** Emits the copied source code. */
-  // eslint-disable-next-line @angular-eslint/no-output-native -- Public event name is already in use.
+  // Public event name is already in use.
   readonly copy = output<string>();
   /** Whether the copy confirmation is currently shown. */
   readonly copied = signal(false);

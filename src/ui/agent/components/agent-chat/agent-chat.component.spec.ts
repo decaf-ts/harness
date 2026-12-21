@@ -53,7 +53,7 @@ import { DcfAgentChatComponent } from './agent-chat.component';
 import { agentChatTheme } from './theme';
 
 const RUN_ID = 'run-1';
-const EVENTS_URL = '/graph/runs/run-1/events';
+const _EVENTS_URL = '/graph/runs/run-1/events';
 const TS = '2026-01-01T00:00:00.000Z';
 let testModuleConfigured = false;
 

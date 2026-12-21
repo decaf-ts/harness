@@ -106,7 +106,7 @@ function submit(fixture: ComponentFixture<DcfChatMessageEditorComponent>): void 
     .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 }
 
-function terminalEnvelope(runId: string): GraphRunEventEnvelope {
+function _terminalEnvelope(runId: string): GraphRunEventEnvelope {
   return {
     runId,
     workflowId: 'wf-1',
@@ -288,7 +288,7 @@ describe('DcfChatMessageEditorComponent', () => {
   it('truncates and re-sends through the real chat service', async () => {
     TestBed.resetTestingModule();
     let runSequence = 0;
-    const sendMessages = vi.fn((options: { messages: AgentChatUIMessage[] }) => {
+    const sendMessages = vi.fn((_options: { messages: AgentChatUIMessage[] }) => {
       const runId = `run-${++runSequence}`;
       const messageId = `${runId}:assistant`;
       const chunks: UIMessageChunk[] = [

@@ -96,7 +96,7 @@ export class DcfChatTelemetryComponent implements IDecafComponent {
   readonly title = input<string | null>(null);
 
   /** Emits every expanded/collapsed transition. */
-  // eslint-disable-next-line @angular-eslint/no-output-native -- Public event name is already in use.
+  // Public event name is already in use.
   readonly toggle = output<boolean>();
   /** Emits when the user activates Retry on a failed turn. */
   readonly retryEvent = output<void>();

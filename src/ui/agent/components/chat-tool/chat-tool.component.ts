@@ -259,7 +259,7 @@ export class DcfChatToolComponent implements IDecafComponent {
   readonly toolOutput = input<unknown>(undefined);
   readonly error = input<string | null>(null);
   readonly open = input(false);
-  // eslint-disable-next-line @angular-eslint/no-output-native -- Public event name is already in use.
+  // Public event name is already in use.
   readonly toggle = output<boolean>();
   readonly className = input('');
   readonly uid = input('');

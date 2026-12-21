@@ -2,7 +2,6 @@ import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { GraphCanvas } from '@harness/ui';

@@ -59,7 +59,7 @@ export class DcfChatMessageEditorComponent implements IDecafComponent {
   /** Emits the saved edit payload. */
   readonly save = output<AgentChatMessageEdit>();
   /** Emits the id of the message whose edit was cancelled. */
-  // eslint-disable-next-line @angular-eslint/no-output-native -- Public event name is already in use.
+  // Public event name is already in use.
   readonly cancel = output<string>();
   readonly className = input('');
   readonly uid = input(`dcf-chat-message-editor-${generateRandomValue()}`);

@@ -63,7 +63,7 @@ import { harnessBlockInspectorTheme } from "./theme";
   templateUrl: "./harness-block-inspector.component.html",
   styleUrl: "./harness-block-inspector.component.scss",
 })
-// eslint-disable-next-line @angular-eslint/component-class-suffix -- catalog-registered component id is HarnessBlockInspector
+// catalog-registered component id is HarnessBlockInspector
 export class HarnessBlockInspector implements IDecafComponent {
   /** Theme slots of the inspector. */
   readonly theme: IHarnessBlockInspectorTheme = harnessBlockInspectorTheme;
@@ -83,7 +83,7 @@ export class HarnessBlockInspector implements IDecafComponent {
 
   readonly block = input<WorkflowBlock | undefined>(undefined);
   readonly agents = input<AgentProfileView[]>([]);
-  // eslint-disable-next-line @angular-eslint/no-output-native -- "change" is the block patch event consumed by the workflow canvas
+  // "change" is the block patch event consumed by the workflow canvas
   readonly change = output<{ id: string; patch: Partial<WorkflowBlock> }>();
   readonly remove = output<string>();
 
