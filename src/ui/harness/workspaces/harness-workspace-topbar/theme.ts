@@ -10,7 +10,7 @@ export interface IHarnessWorkspaceTopbarTheme {
 }
 
 export const harnessWorkspaceTopbarTheme = {
-  root: 'flex min-w-0 flex-1 items-center border-b border-[var(--dcf-harness-color-border)]',
+  root: 'flex h-[var(--dcf-harness-size-session-topbar)] min-w-0 flex-1 items-center border-b border-[var(--dcf-harness-color-border)]',
   tabsRow: 'flex min-w-0 flex-1 items-center gap-1',
   tabHost: 'min-w-0 flex-1 [&_[role=tablist]]:border-b-0',
   action:

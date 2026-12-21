@@ -66,7 +66,7 @@ export class HarnessWorkspaceTopbarComponent {
             ? "rounded-lg border px-4 py-2"
             : position === "left"
               ? "border-r-2 px-4 py-3"
-              : "border-b-2 px-4 py-3";
+              : "h-[calc(var(--dcf-harness-size-session-topbar)-1px)] border-b-2 px-4";
       const focus =
         mode === "default"
           ? "focus-visible:border-[var(--dcf-harness-color-border)]"
