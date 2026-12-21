@@ -773,3 +773,87 @@ DOC FIXED: `REPORT.md:451` - removed the gitignored, untracked prompt files from
 STATUS: DONE
 
 VERDICT: CHANGES REQUESTED
+
+## Fix round 1
+
+**Commits:** `b5fe752` `test(agent): pin prefixed secret redaction and byte bound`;
+`9290851` `fix(agent): redact prefixed secret names and bound snapshot`.
+
+### Finding 1 (HIGH) — prefixed/underscore/camelCase secret names
+
+- Root fix in `src/core/llm/redaction.ts`: exported `isSecretName(name)` splits an
+  identifier on separators, underscores and camelCase boundaries and matches secret
+  words as whole tokens (`authorization`, `cookie`, `token`, `secret`, `password`,
+  `passwd`, `credential(s)`, `apikey`) or an adjacent `api` + `key` pair; this
+  recognizes `HARNESS__LLM__API_KEY`, `client_secret`, `access_token`, `refresh_token`,
+  `refreshToken`, `authToken`, `apiKey`, `x-api-key` and keeps `maxTokens` /
+  `max_tokens` untouched. `scrubSensitivePatterns` now scrubs text assignments whose
+  identifier resolves through `isSecretName` (quoted JSON values preserved), keeps
+  the existing `Bearer`/`sk-` patterns and the exact `redactSensitiveText` output.
+- `src/core/agent/requestSnapshot.ts` replaces `SECRET_FIELD_PATTERN` with
+  `isSecretName(key)` for every object field, so tool schemas, `extra`, nested objects
+  and message objects use the same identifier-aware matching.
+- Guards: `scrubSensitivePatterns scrubs prefixed env-style and camelCase secret names`
+  (`tests/unit/core/llm/redaction-security.test.ts`) and `request snapshot scrubs
+  prefixed env-style and camelCase secret names` (`tests/unit/core/agent/request-snapshot.test.ts`);
+  both failed before the fix and pass after.
+- Reviewer reproducer at head (`lib/esm` rebuilt):
+
+```json
+{"messageLeaksEnvStyleSecret":false,"extraHasClientSecretRaw":false,"extraHasAccessTokenRaw":false,"redactedMessage":true,"redactedClientSecret":true,"redactedAccessToken":true,"truncated":false}
+```
+
+### Finding 2 (MEDIUM) — non-message fields overflowing the byte cap
+
+- Root fix in `src/core/agent/requestSnapshot.ts`: after the oldest message contents are
+  omitted/dropped, the byte-cap loop now drops present optional fields largest-first
+  (`extra`, `fim`, `reasoning`, `stop`, ...) until the snapshot fits, then trims
+  `toolNames` and finally drops `system` if still over, setting `truncated: true`; the
+  measured size includes `truncated`/`omittedMessages`. The final serialized `request`
+  snapshot is always at most 32768 UTF-8 bytes.
+- Guard: `request snapshot bounds non-message fields when extra alone overflows`
+  (`tests/unit/core/agent/request-snapshot.test.ts`) covers both `messages: []` and a
+  single user message with ten 4000-char `extra` fields; failed before the fix.
+- Reviewer reproducer at head (`lib/esm` rebuilt):
+
+```json
+{"max":32768,"bytes":61,"overCap":false,"truncated":true,"omittedMessages":0,"messagesLeft":0}
+{"max":32768,"bytes":81,"overCap":false,"truncated":true,"omittedMessages":1,"messagesLeft":0}
+```
+
+### Finding 3 (MEDIUM) — projections case passing at its test commit
+
+- `tests/unit/core/session/projections.test.ts` now builds the `request/header`
+  payload through the new `buildRequestHeaderPayload` producer before folding it, so
+  the case exercises the new producer -> `SessionProjectionFold` path and guards the
+  fold pricing `header.tools` of the recorded payload.
+- Decision recorded: `SessionProjectionFold.apply` already folded `request/header` at
+  base `cf7d325` and was not changed by this delivery, so the original case at
+  `9e8c725` was a regression pin of pre-existing fold behavior; the required
+  fail-before-implementation proof for the new producer is carried by the
+  `request-snapshot.test.ts`, `agent-loop.test.ts`, `redaction-security.test.ts` and
+  `session-request-header.test.ts` cases, which failed before `7e53c07`.
+
+### Other review notes
+
+- Removed the vacuous `assistantAfterCancel` block from
+  `tests/integration/server/session-turn-cancel.test.ts`.
+
+### Checks rerun after fixes (verbatim)
+
+```text
+$ npx tsc -p tsconfig.json --noEmit
+TypeScript: No errors found
+$ npx eslint src/core/llm/redaction.ts src/core/agent/requestSnapshot.ts
+ESLint: No issues found
+$ npm run build
+Scripts built successfully.
+$ NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=8192" npx jest tests/unit/core/agent/request-snapshot.test.ts tests/unit/core/session/projections.test.ts tests/unit/core/session/projection-turns.test.ts tests/unit/core/llm/redaction-security.test.ts tests/integration/core/agent-loop.test.ts tests/integration/core/tool-cancel.test.ts tests/integration/server/session-turn-cancel.test.ts tests/integration/server/session-request-header.test.ts --runInBand --verbose
+Test Suites: 8 passed, 8 total
+Tests:       48 passed, 48 total
+$ NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=8192" npx jest --runInBand --testPathPatterns="tests/(unit/core/(session/projections|session/rewind|llm/(token-meter|mock-service))|integration/(core/(agent-loop|tool-deadline|workspace/activity-http|ai-fallback-429|ai-provider-transcript-shape|agent/per-request-credential-scope)|server/session-http-routes))\.test\.ts$"
+Test Suites: 11 passed, 11 total
+Tests:       50 passed, 50 total
+```
+
+FIX1: DONE
