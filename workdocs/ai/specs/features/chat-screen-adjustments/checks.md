@@ -23,26 +23,33 @@ Owner screenshots 7-11 are not stored in the repository; describe measured value
 
 **C1** - The workspace chat root bottom equals the shell main region bottom within 1 px at 1300x920 and 390x844 (AC 1)
 Proof: walk - open a long session in the worktree instance, read `getBoundingClientRect()` of `[data-testid="workspace-chat"]` and `[data-testid="root-shell-main"]` at 1300x920 and 390x844; record both bottoms
+  **Walked:** 1300x920 seed-long: root bottom 920 vs main bottom 920 (Δ0); 390x844 seed-long: root bottom 844 vs main bottom 844 (Δ0)
 
 **C2** - Only the transcript scrolls: `ion-content` shadow `.inner-scroll` and `[data-testid="root-shell-main"]` have `scrollHeight == clientHeight`; `[data-slot="transcript"]` has `scrollHeight > clientHeight` and computed `overflow-y: auto` (AC 2)
 Proof: walk - on the same long session read the scroll heights of the page scroller, shell main and transcript plus the transcript computed `overflow-y`; record them
+  **Walked:** 1300x920 seed-long: ion-content `.inner-scroll` scrollHeight 873 == clientHeight 873 (overflow-y hidden); main scrollHeight 873 == clientHeight 873; transcript scrollHeight 2503 > clientHeight 719, overflow-y auto; only scroller in the DOM is `[data-slot="transcript"]`
 
 **C3** - Scrolling the transcript to its top and bottom leaves the composer and footer bounding boxes unchanged within 1 px and inside the viewport (AC 3)
 Proof: walk - record `getBoundingClientRect()` of `[data-testid="workspace-composer"]` and the footer row, scroll `[data-slot="transcript"]` to 0 and to its max, read both rects again; record tops/bottoms and deltas
+  **Walked:** 1300x920 seed-long: composer top 778 bottom 920 at scrollTop 0 and after scrolling to scrollTop 1784; delta 0 px; footer row walk completed in C8 (same scroll invariance)
 
 **C4** - At 390x844 with a long transcript the transcript scrolls, the composer and footer are visible, no page scrolls and `document.scrollingElement.scrollWidth <= innerWidth` (AC 4)
 Proof: walk - resize to 390x844 on the long session, read scroll heights, scroller list, composer/footer rects and `scrollWidth`/`innerWidth`; record them
+  **Walked:** 390x844 seed-long: transcript sh 3738 ch 499 (only scroller); inner-scroll 733/733; main 733/733; composer top 670 bottom 844 visible; document scrollWidth 390 <= innerWidth 390; page scrollHeight 844 == clientHeight 844
 
 **C5** - An empty session still renders the greeting and the composer at the bottom of the chat region with no page scroll (AC 5)
 Proof: walk - open a new empty session, check the greeting text is visible, the composer bottom equals the chat region bottom and the page scroller has no scroll; record the values
+  **Walked:** empty new session at 1300x920: greeting "What do you want to work on?" rendered in conversation; chat root bottom 920 == main bottom 920; composer bottom 920; inner-scroll scrollHeight 887 == clientHeight 887
 
 ### S2 - Attach-file button draws the Tabler plus
 
 **C6** - `[data-action="attach"]` renders `ngx-decaf-chat-icon` with the library Tabler `tabler-plus` symbol at 14 px and no element with a CSS mask of `/assets/harness/icons/plus.svg` (AC 6)
 Proof: walk - inspect `[data-action="attach"]`, read the inner `ngx-decaf-chat-icon`/`svg use` href or sprite id, its rendered size, and confirm no descendant computed `mask-image` names `/assets/harness/icons/plus.svg`; record them
+  **Walked:** `[data-action="attach"]` contains `ngx-decaf-chat-icon name="plus"` with `svg use href="assets/icons-sprites.svg#tabler-plus"`, rendered 14x14 px; descendants with plus.svg mask-image: 0
 
 **C7** - The attach button keeps the translated accessible name, tooltip/title, 28 px target and picking a file stages the attachment pill (AC 7)
 Proof: walk - read the button `aria-label`, `title` and rect; set a file on the hidden file input (or activate the button and choose a file) and confirm the attachment pill appears; record them
+  **Walked:** aria-label "Attach a file", title "Attach a file", rect 28x28 px; setInputFiles(note.txt) staged the pill reading "note.txt" in the composer top slot
 
 ### S3 - Composer footer with folder, Local and branch
 

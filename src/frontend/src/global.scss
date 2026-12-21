@@ -241,3 +241,38 @@ ion-select.dcf-select {
   --padding-top: 0.375rem;
   --padding-bottom: 0.375rem;
 }
+
+// Workspace chat route: the page wrapper fills the shell main region without page scroll
+// (the library page/container/card chain is read-only; scoped here by the chat root it hosts).
+// The chat root becomes the flex column owner and only the transcript scrolls.
+ngx-decaf-page:has([data-testid="workspace-chat"]) {
+  ion-content {
+    --overflow: hidden;
+  }
+
+  .dcf-page {
+    position: relative;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .dcf-container {
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  ngx-decaf-card,
+  .dcf-card {
+    height: 100%;
+    min-height: 0;
+  }
+
+  [data-testid="workspace-chat"] {
+    position: absolute;
+    inset: 0;
+  }
+}

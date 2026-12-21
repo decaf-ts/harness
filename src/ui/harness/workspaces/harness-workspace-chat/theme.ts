@@ -44,7 +44,7 @@ export interface IHarnessWorkspaceChatTheme {
 }
 
 export const harnessWorkspaceChatTheme = {
-  root: '@container flex h-[calc(100dvh_-_134px)] max-[769px]:h-[calc(100dvh_-_198px)] min-h-0 w-full flex-col gap-3 overflow-hidden',
+  root: '@container flex h-full min-h-0 w-full flex-col gap-3 overflow-hidden',
   error:
     'rounded-lg border border-error-200 bg-error-50 px-3 py-2 text-sm text-error-700 dark:border-error-500/40 dark:bg-error-500/10 dark:text-error-400',
   conversation: 'min-h-0 flex-1',
