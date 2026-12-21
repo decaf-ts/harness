@@ -11,6 +11,9 @@ performs no I/O: the host loads the index, forwards keyboard navigation and hand
 Every visual class comes from [`theme.ts`](./theme.ts) (`atFilePickerTheme`) and the host palette
 follows `NgxMediaService` (`dcf-palette-dark`).
 
+Its translation pipe `AgentTranslateFallbackPipe` is imported from `@harness/agent` (never
+`@decaf-ts/for-angular/agent`).
+
 ## Consumer API
 
 Lives in `src/ui/files` (imported through `@harness/files`) and is used by

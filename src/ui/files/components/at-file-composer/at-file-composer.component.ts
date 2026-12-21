@@ -13,7 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { AgentTranslateFallbackPipe, DcfChatComposerComponent } from '@decaf-ts/for-angular/agent';
+import { AgentTranslateFallbackPipe, DcfChatComposerComponent } from '@harness/agent';
 import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { AtFileDockComponent } from '../at-file-dock/at-file-dock.component.js';
@@ -26,15 +26,18 @@ import { atFileComposerTheme } from './theme.js';
 
 /**
  * @description Composer with Codex-style `@path` references
- * @summary Standalone composer that wraps `ngx-decaf-chat-composer` with the
- * files plugin: it loads the settings and workspace index on init, opens the
- * path picker for the active `@` query, inserts the chosen reference into the
- * draft, lists referenced paths in a dock, and protects `@` tokens in pasted
- * text. The picker is presentational and this component forwards keyboard
- * navigation and selection into the underlying chat composer. It re-emits the
- * base composer's `valueChange`, `sendEvent`, and `stopEvent` events, and exposes `openPathEvent` for the
- * host to react to a docked reference. Every visual class comes from
- * {@link atFileComposerTheme} and the host palette follows {@link NgxMediaService}.
+ * @summary Standalone composer that wraps the `@harness/agent`
+ * `DcfChatComposerComponent` (`ngx-decaf-chat-composer`) with the files plugin:
+ * it loads the settings and workspace index on init, opens the path picker for
+ * the active `@` query, inserts the chosen reference into the draft, lists
+ * referenced paths in a dock, and protects `@` tokens in pasted text. The picker
+ * is presentational and this component forwards keyboard navigation and
+ * selection into the underlying chat composer. The inner composer's `send`,
+ * `stop`, `valueChange`, `slashQuery`, `atQuery`, `atNavigate`, `atPick` and
+ * `atDismiss` outputs forward into this component's public `sendEvent`,
+ * `stopEvent`, `slashQueryEvent`, `valueChange` and `openPathEvent` contract.
+ * Every visual class comes from {@link atFileComposerTheme} and the host palette
+ * follows {@link NgxMediaService}.
  * @class AtFileComposerComponent
  * @category Files UI
  * @example

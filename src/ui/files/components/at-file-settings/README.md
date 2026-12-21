@@ -11,6 +11,9 @@ the selected workspace scope, and sends one `{ field, value }` update per action
 validated before they are saved. Every visual class comes from [`theme.ts`](./theme.ts)
 (`atFileSettingsTheme`) and the host palette follows `NgxMediaService` (`dcf-palette-dark`).
 
+Its translation pipe `AgentTranslateFallbackPipe` is imported from `@harness/agent` (never
+`@decaf-ts/for-angular/agent`).
+
 ## Consumer API
 
 Lives in `src/ui/files` (imported through `@harness/files`); standalone import works too.
