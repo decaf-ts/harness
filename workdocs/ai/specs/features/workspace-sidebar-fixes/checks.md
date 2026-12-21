@@ -27,12 +27,15 @@ Proof: walk - on `/workspaces` click the "Start Session" button of a card: a ses
 
 **C4** - In the rail the logo, Home and pin button centres are within 1 px horizontally (AC 4)
 Proof: walk - collapse the sidebar on the workspace route, read the three `getBoundingClientRect()` centres of `root-shell-menu-logo`, `shell-menu-action-home`, `root-shell-menu-pin`, write them in `**Walked:**`
+**Walked:** workspace route, sidebar collapsed to the 48px rail with `root-shell-menu-pin`: horizontal centres `root-shell-menu-logo` 23.5, `shell-menu-action-home` 23.5, `root-shell-menu-pin` 23.5 (0 px difference).
 
 **C5** - In the rail the gaps logo->Home and Home->pin are equal within 1 px (AC 5)
 Proof: walk - same visit, the two gaps in `**Walked:**`
+**Walked:** same rail visit: logo bottom 32 -> Home top 36 (gap 4 px); Home bottom 72 -> pin top 76 (gap 4 px); 0 px difference.
 
 **C6** - The rail's pin button still expands the sidebar (AC 6)
 Proof: walk - click `root-shell-menu-pin` in the rail, the sidebar shows the sessions list
+**Walked:** clicked `root-shell-menu-pin` in the rail; sidebar expanded and `[data-testid="sessions-list"]` rendered.
 
 ### S3 - Selector row and actions on the logo line
 
