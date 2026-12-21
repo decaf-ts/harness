@@ -252,9 +252,14 @@
           </span>
         }
         @for (counter of footerCounters(); track counter.id) {
-          <span [class]="theme.footerItem" [attr.data-testid]="'workspace-footer-' + counter.id">
+          <span
+            [class]="theme.footerItem"
+            [attr.data-testid]="'workspace-footer-' + counter.id"
+            [attr.title]="'harness.workspace.footer.' + counter.id | translate: { count: counter.label }"
+          >
             <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon [name]="counter.icon" [size]="14" /></span>
-            <span [class]="theme.footerLabel">{{ 'harness.workspace.footer.' + counter.id | translate: { count: counter.label } }}</span>
+            <span [class]="theme.footerCounterLabel">{{ 'harness.workspace.footer.' + counter.id | translate: { count: counter.label } }}</span>
+            <span [class]="theme.footerCounterValue" aria-hidden="true">{{ counter.label }}</span>
           </span>
         }
       </div>

@@ -74,9 +74,9 @@
       },
       "relative": {
         "now": "agora",
-        "minutes": "há {{count}}m",
-        "hours": "há {{count}}h",
-        "days": "há {{count}}d"
+        "minutes": "há {count}m",
+        "hours": "há {count}h",
+        "days": "há {count}d"
       },
       "sidebar": {
         "aria": "Sessões do workspace",
@@ -151,7 +151,7 @@
           "hard-stop": "Limite máximo atingido"
         },
         "budgetUsage": "Utilização do orçamento",
-        "budgetSpent": "{{spent}} de {{limit}} gastos",
+        "budgetSpent": "{spent} de {limit} gastos",
         "noBudget": "Nenhum limite de orçamento configurado.",
         "branch": "Ramo",
         "branchUnavailable": "Os dados do ramo Git ainda não são expostos pela API.",
@@ -287,11 +287,11 @@
         "warning": "Limite de aviso (%)",
         "hardStop": "Limite de paragem (%)",
         "thresholdHint": "Os limites são uma percentagem do limite de gasto. O aviso não pode exceder a paragem.",
-        "warningAt": "Aviso a {{percent}}% · {{amount}}",
-        "hardStopAt": "Paragem a {{percent}}% · {{amount}}",
+        "warningAt": "Aviso a {percent}% · {amount}",
+        "hardStopAt": "Paragem a {percent}% · {amount}",
         "providerCaps": "Limites por fornecedor",
         "providerCapsHint": "Deixe um limite em branco para o remover. Os limites usam a moeda do orçamento.",
-        "capFor": "Limite para {{provider}}",
+        "capFor": "Limite para {provider}",
         "capPlaceholder": "Sem limite",
         "noCaps": "Nenhum limite por fornecedor configurado.",
         "newProvider": "Fornecedor",
@@ -445,13 +445,13 @@
         "modelPlaceholder": "ex.: deepseek-flash"
       },
       "validation": {
-        "providerRequired": "Escolha um fornecedor para a função {{role}} antes de definir um modelo.",
-        "unknownProvider": "O fornecedor \"{{provider}}\" não está registado. Escolha um dos fornecedores disponíveis."
+        "providerRequired": "Escolha um fornecedor para a função {role} antes de definir um modelo.",
+        "unknownProvider": "O fornecedor \"{provider}\" não está registado. Escolha um dos fornecedores disponíveis."
       }
     },
     "chat": {
       "title": "Decaf Harness",
-      "providerConfigured": "Fornecedor “{{provider}}” configurado e definido como predefinido.",
+      "providerConfigured": "Fornecedor “{provider}” configurado e definido como predefinido.",
       "context": {
         "scope": "Contexto da sessão",
         "none": "Sem contexto",
@@ -1356,8 +1356,8 @@
         "noBudget": "não configurado"
       },
       "route": {
-        "agentDone": "Encaminhado para {{name}} — {{status}}",
-        "workflowDone": "Encaminhado para {{name}} — {{status}}",
+        "agentDone": "Encaminhado para {name} — {status}",
+        "workflowDone": "Encaminhado para {name} — {status}",
         "chatDone": "Conversa pronta",
         "noSession": "O servidor não devolveu uma conversa.",
         "cleared": "Encaminhamento limpo"
@@ -1382,17 +1382,17 @@
         "created": "Tarefa criada",
         "routed": "Encaminhada para",
         "status": "Estado",
-        "child": "{{title}} — {{status}}"
+        "child": "{title} — {status}"
       }
     },
     "projects": {
       "workspace": {
         "search": "Pesquisar workspaces",
         "none": "Sem workspace",
-        "unknown": "Workspace “{{id}}” desconhecido (não registado)",
+        "unknown": "Workspace “{id}” desconhecido (não registado)",
         "noneRegistered": "Ainda não existem workspaces registados.",
-        "reassignConfirm": "Este projeto está atribuído a “{{from}}”. Mover para “{{to}}”?",
-        "unassignConfirm": "Remover a atribuição do workspace “{{from}}” deste projeto?",
+        "reassignConfirm": "Este projeto está atribuído a “{from}”. Mover para “{to}”?",
+        "unassignConfirm": "Remover a atribuição do workspace “{from}” deste projeto?",
         "confirm": "Confirmar"
       },
       "search": "Pesquisar projetos…",
@@ -1950,8 +1950,8 @@
   "main": {
     "loading": "A carregar…",
     "pluginToggleError": "Não foi possível atualizar o estado do plugin.",
-    "pluginEnabledToast": "Plugin {{name}} ativado.",
-    "pluginDisabledToast": "Plugin {{name}} desativado.",
+    "pluginEnabledToast": "Plugin {name} ativado.",
+    "pluginDisabledToast": "Plugin {name} desativado.",
     "settingsSavedToast": "Definições guardadas.",
     "settingsSaveError": "Não foi possível guardar as definições."
   },

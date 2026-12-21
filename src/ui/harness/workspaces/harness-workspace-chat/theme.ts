@@ -48,6 +48,8 @@ export interface IHarnessWorkspaceChatTheme {
   readonly footerItem: string;
   readonly footerIcon: string;
   readonly footerLabel: string;
+  readonly footerCounterLabel: string;
+  readonly footerCounterValue: string;
   readonly footerBranch: string;
 }
 
@@ -89,6 +91,9 @@ export const harnessWorkspaceChatTheme = {
   footerItem: 'inline-flex min-w-0 items-center gap-2',
   footerIcon: 'inline-flex size-3.5 shrink-0 items-center justify-center',
   footerLabel: 'whitespace-nowrap',
+  // Icon and value only when the composer is 468px wide or less; the label stays for screen readers.
+  footerCounterLabel: '@max-[469px]:sr-only whitespace-nowrap',
+  footerCounterValue: 'hidden whitespace-nowrap @max-[469px]:inline',
   footerBranch: 'min-w-0 overflow-hidden whitespace-nowrap',
 } as const satisfies IHarnessWorkspaceChatTheme;
 

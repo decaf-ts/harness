@@ -74,9 +74,9 @@
       },
       "relative": {
         "now": "now",
-        "minutes": "{{count}}m ago",
-        "hours": "{{count}}h ago",
-        "days": "{{count}}d ago"
+        "minutes": "{count}m ago",
+        "hours": "{count}h ago",
+        "days": "{count}d ago"
       },
       "sidebar": {
         "aria": "Workspace sessions",
@@ -151,7 +151,7 @@
           "hard-stop": "Hard stop reached"
         },
         "budgetUsage": "Budget usage",
-        "budgetSpent": "{{spent}} of {{limit}} spent",
+        "budgetSpent": "{spent} of {limit} spent",
         "noBudget": "No budget limit configured.",
         "branch": "Branch",
         "branchUnavailable": "Git branch data is not exposed by the API yet.",
@@ -287,11 +287,11 @@
         "warning": "Warning threshold (%)",
         "hardStop": "Hard-stop threshold (%)",
         "thresholdHint": "Thresholds are a percentage of the limit. The warning must not exceed the hard stop.",
-        "warningAt": "Warning at {{percent}}% · {{amount}}",
-        "hardStopAt": "Hard stop at {{percent}}% · {{amount}}",
+        "warningAt": "Warning at {percent}% · {amount}",
+        "hardStopAt": "Hard stop at {percent}% · {amount}",
         "providerCaps": "Per-provider caps",
         "providerCapsHint": "Leave a cap blank to remove it. Caps use the budget currency.",
-        "capFor": "Cap for {{provider}}",
+        "capFor": "Cap for {provider}",
         "capPlaceholder": "No cap",
         "noCaps": "No per-provider caps configured.",
         "newProvider": "Provider",
@@ -445,13 +445,13 @@
         "modelPlaceholder": "e.g. deepseek-flash"
       },
       "validation": {
-        "providerRequired": "Choose a provider for the {{role}} role before setting a model.",
-        "unknownProvider": "The provider \"{{provider}}\" is not registered. Pick one of the available providers."
+        "providerRequired": "Choose a provider for the {role} role before setting a model.",
+        "unknownProvider": "The provider \"{provider}\" is not registered. Pick one of the available providers."
       }
     },
     "chat": {
       "title": "Decaf Harness",
-      "providerConfigured": "Provider “{{provider}}” configured and set as the default provider.",
+      "providerConfigured": "Provider “{provider}” configured and set as the default provider.",
       "context": {
         "scope": "Session context",
         "none": "No context",
@@ -1451,8 +1451,8 @@
         "noBudget": "not configured"
       },
       "route": {
-        "agentDone": "Routed to {{name}} — {{status}}",
-        "workflowDone": "Routed to {{name}} — {{status}}",
+        "agentDone": "Routed to {name} — {status}",
+        "workflowDone": "Routed to {name} — {status}",
         "chatDone": "Conversation ready",
         "noSession": "The server did not return a conversation.",
         "cleared": "Routing cleared"
@@ -1477,17 +1477,17 @@
         "created": "Task created",
         "routed": "Routed to",
         "status": "Status",
-        "child": "{{title}} — {{status}}"
+        "child": "{title} — {status}"
       }
     },
     "projects": {
       "workspace": {
         "search": "Search workspaces",
         "none": "No workspace",
-        "unknown": "Unknown workspace “{{id}}” (not registered)",
+        "unknown": "Unknown workspace “{id}” (not registered)",
         "noneRegistered": "No workspaces are registered yet.",
-        "reassignConfirm": "This project is assigned to “{{from}}”. Move it to “{{to}}”?",
-        "unassignConfirm": "Remove the workspace assignment “{{from}}” from this project?",
+        "reassignConfirm": "This project is assigned to “{from}”. Move it to “{to}”?",
+        "unassignConfirm": "Remove the workspace assignment “{from}” from this project?",
         "confirm": "Confirm"
       },
       "search": "Search projects…",
@@ -2045,8 +2045,8 @@
   "main": {
     "loading": "Loading…",
     "pluginToggleError": "Could not update the plugin state.",
-    "pluginEnabledToast": "Plugin {{name}} enabled.",
-    "pluginDisabledToast": "Plugin {{name}} disabled.",
+    "pluginEnabledToast": "Plugin {name} enabled.",
+    "pluginDisabledToast": "Plugin {name} disabled.",
     "settingsSavedToast": "Settings saved.",
     "settingsSaveError": "Could not save the settings."
   },
