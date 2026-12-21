@@ -24,6 +24,21 @@ import { HarnessApiClient } from '../../services/harness-api.client';
 import type { HarnessPluginStatus } from '../../services/harness-api.client';
 import { MenuService } from '../../services/menu.service';
 import { PageService } from '../../services/page.service';
+import { asError } from '../../utils/errors';
+
+/** Page-store properties owned by the settings main slot. */
+const MAIN_PROPS = [
+  'model',
+  'title',
+  'plugin',
+  'save',
+  'reload',
+  'state',
+  'error',
+  'retry',
+  'component',
+  'componentInputs',
+] as const;
 
 /** Page name used to publish the settings model. */
 const PAGE = 'settings';
@@ -46,7 +61,9 @@ function pluginFromUrl(url: string): string | null | undefined {
 
 /** Humanized title published by the plugin's `@panel` metadata, falling back to the registry label. */
 function pluginTitle(entry: PluginSettingsEntry): string {
-  const panel = getPluginContributions(entry.model, 'panel')[0];
+  const panel = entry.model
+    ? getPluginContributions(entry.model, 'panel')[0]
+    : undefined;
   const title = panel?.title?.trim();
   return title ? title : entry.label;
 }
@@ -128,18 +145,27 @@ export class SettingsMenuComponent {
     const plugin = pluginFromUrl(this.router.url);
     if (plugin === undefined) {
       this.mainSeq++;
-      this.pageService.clear(PAGE, 'model', 'title', 'plugin', 'save', 'reload');
+      this.pageService.clear(PAGE, ...MAIN_PROPS);
       return;
     }
     void this.loadMain(plugin ?? DEFAULT_PLUGIN);
   }
 
-  /** Clears `main`, loads the plugin settings and publishes a fresh model instance. */
+  /**
+   * Clears `main`, publishes the loading state, loads the plugin settings and publishes the
+   * model, the component-backed section, or the not-found/error state with its retry closure.
+   * @param {string} key - Plugin settings key from the route.
+   * @returns {Promise<void>} Resolves when the publication for this sequence finishes.
+   */
   private async loadMain(key: string): Promise<void> {
     const seq = ++this.mainSeq;
-    this.pageService.clear(PAGE, 'model', 'title', 'plugin', 'save', 'reload');
+    this.pageService.clear(PAGE, ...MAIN_PROPS);
+    this.pageService.set(PAGE, { state: 'loading' });
     const entry = findPluginSettings(key);
-    if (!entry) return;
+    if (!entry) {
+      this.pageService.set(PAGE, { state: 'notFound' });
+      return;
+    }
     try {
       const [values, statuses] = await Promise.all([
         entry.load ? entry.load(this.api) : Promise.resolve({ id: entry.key }),
@@ -147,6 +173,21 @@ export class SettingsMenuComponent {
       ]);
       if (seq !== this.mainSeq) return;
       const plugin = statuses.find((status) => statusMatchesKey(status, entry.key));
+      this.pageService.clear(PAGE, 'state', 'error', 'retry');
+      if (entry.component) {
+        this.pageService.set(PAGE, {
+          component: entry.component,
+          componentInputs: values,
+          title: pluginTitle(entry),
+          plugin,
+          reload: () => this.loadMain(key),
+        });
+        return;
+      }
+      if (!entry.model) {
+        this.pageService.set(PAGE, { state: 'notFound' });
+        return;
+      }
       const model = new entry.model(values);
       Object.assign(model, values);
       this.pageService.set(PAGE, {
@@ -156,8 +197,13 @@ export class SettingsMenuComponent {
         save: entry.save,
         reload: () => this.loadMain(key),
       });
-    } catch {
-      if (seq === this.mainSeq) this.pageService.clear(PAGE, 'model', 'title', 'plugin', 'save', 'reload');
+    } catch (error) {
+      if (seq !== this.mainSeq) return;
+      this.pageService.set(PAGE, {
+        state: 'error',
+        error: asError(error).message,
+        retry: () => this.loadMain(key),
+      });
     }
   }
 }

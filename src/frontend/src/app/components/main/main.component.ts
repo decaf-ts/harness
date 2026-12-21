@@ -1,14 +1,16 @@
 /**
  * @module app/components/main/main.component
- * @description Renders the model currently bound to the settings page `main` slot.
- * @summary Receives only the `model`, `title` and `plugin` inputs: while the model is absent the
- * component shows the library spinner, otherwise it renders the card heading and the model
- * through the library model renderer. The model's own `enabled` field drives the installed
- * plugin status; changes call the plugin enable/disable endpoint. It knows nothing about routes
- * or the plugin registry.
+ * @description Renders the settings content currently bound to the page `main` slot.
+ * @summary Receives the `model`, `title` and `plugin` inputs: it renders the card heading and
+ * the model through the library model renderer, a component-backed section (`providers`) through
+ * `NgComponentOutlet`, the translated not-found or error state with a Retry button, or the
+ * library spinner while loading. The model's own `enabled` field drives the installed plugin
+ * status; changes call the plugin enable/disable endpoint. It knows nothing about routes or the
+ * plugin registry.
  * @class MainComponent
  * @memberOf module:app/components/main/main.component
  */
+import { NgComponentOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,8 +21,10 @@ import {
   signal,
   viewChild,
 } from "@angular/core";
+import type { Type } from "@angular/core";
 import type { Model } from "@decaf-ts/decorator-validation";
 import {
+  DcfButtonComponent,
   DcfCardComponent,
   DcfCardTitleComponent,
   DcfContainerComponent,
@@ -68,12 +72,14 @@ interface RendererSessionHost {
   selector: "app-main",
   standalone: true,
   imports: [
+    DcfButtonComponent,
     DcfCardComponent,
     DcfCardTitleComponent,
     DcfContainerComponent,
     DcfRendererComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
+    NgComponentOutlet,
   ],
   templateUrl: "./main.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -165,6 +171,55 @@ export class MainComponent {
         : value;
     }
   );
+
+  /** Settings load state published through the page store (`loading` | `notFound` | `error`). */
+  protected readonly resolvedState = computed<string | undefined>(() => {
+    const key = this.model();
+    return typeof key === "string"
+      ? this.pageService.select<string>(key, "state")()
+      : undefined;
+  });
+
+  /** Error message published with the `error` state, when present. */
+  protected readonly resolvedError = computed<string | undefined>(() => {
+    const key = this.model();
+    return typeof key === "string"
+      ? this.pageService.select<string>(key, "error")()
+      : undefined;
+  });
+
+  /** Retry closure published with the `error` state, re-running the failed load. */
+  protected readonly resolvedRetry = computed<
+    (() => void | Promise<void>) | undefined
+  >(() => {
+    const key = this.model();
+    return typeof key === "string"
+      ? this.pageService.select<() => void | Promise<void>>(key, "retry")()
+      : undefined;
+  });
+
+  /** Component-backed section published through the page store (`providers`). */
+  protected readonly resolvedComponent = computed<Type<unknown> | undefined>(
+    () => {
+      const key = this.model();
+      return typeof key === "string"
+        ? this.pageService.select<Type<unknown>>(key, "component")()
+        : undefined;
+    }
+  );
+
+  /** Inputs handed to the component-backed section through `NgComponentOutlet`. */
+  protected readonly resolvedComponentInputs = computed<
+    Record<string, unknown> | undefined
+  >(() => {
+    const key = this.model();
+    return typeof key === "string"
+      ? this.pageService.select<Record<string, unknown>>(
+          key,
+          "componentInputs"
+        )()
+      : undefined;
+  });
 
   /** Persists the submitted values, reading the page store when `model` carries a page key. */
   private readonly resolvedSave = computed<
@@ -283,6 +338,15 @@ export class MainComponent {
         `${this.translate.instant("main.settingsSaveError")} ${message}`
       );
     }
+  }
+
+  /**
+   * Re-runs the failed settings load through the published retry closure.
+   * @returns {void}
+   */
+  protected handleRetry(): void {
+    const retry = this.resolvedRetry();
+    if (retry) void retry();
   }
 
   /** Form control of one rendered settings field, or `null` while the form is unavailable. */

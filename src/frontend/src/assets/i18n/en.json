@@ -875,6 +875,18 @@
         "budget": {
           "label": "Budget"
         },
+        "restrictSubagentModels": {
+          "label": "Restrict subagent models"
+        },
+        "checkpointContextPercent": {
+          "label": "Checkpoint context percent"
+        },
+        "checkpointTriggerTurns": {
+          "label": "Checkpoint trigger turns"
+        },
+        "checkpointRepeatTurns": {
+          "label": "Checkpoint repeat turns"
+        },
         "updatedAt": {
           "label": "Updated at"
         }
@@ -1963,7 +1975,8 @@
     },
     "menu": {
       "workspace": "Workspace",
-      "branding": "Branding"
+      "branding": "Branding",
+      "providers": "Providers"
     },
     "workspace": {
       "defaultModel": {

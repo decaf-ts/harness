@@ -32,6 +32,62 @@
             >{{ message }}</p>
           }
         </div>
+      } @else if (resolvedComponent(); as component) {
+        @if (resolvedTitle(); as title) {
+          <ngx-decaf-card-title
+            className="mb-6"
+            [content]="title"
+            [translatable]="true"
+            data-testid="main-title"
+            [animate.enter]="theme.contentEnter"
+            [animate.leave]="theme.contentLeave"
+          />
+        }
+        <div
+          [class]="theme.body"
+          data-testid="main-panel"
+          [animate.enter]="theme.contentEnter"
+          [animate.leave]="theme.contentLeave"
+        >
+          <ng-container
+            [ngComponentOutlet]="component"
+            [ngComponentOutletInputs]="resolvedComponentInputs() ?? {}"
+          />
+        </div>
+      } @else if (resolvedState() === "notFound") {
+        <div
+          [class]="theme.state"
+          data-testid="settings-not-found"
+          [animate.enter]="theme.stateEnter"
+          [animate.leave]="theme.stateLeave"
+        >
+          <p [class]="theme.stateText">{{ "settings.notFound" | translate }}</p>
+          <p [class]="theme.stateText">
+            {{ "settings.notFoundHint" | translate }}
+          </p>
+        </div>
+      } @else if (resolvedState() === "error") {
+        <div
+          [class]="theme.state"
+          role="alert"
+          data-testid="settings-error"
+          [animate.enter]="theme.stateEnter"
+          [animate.leave]="theme.stateLeave"
+        >
+          <p [class]="theme.stateText">{{ "settings.loadError" | translate }}</p>
+          @if (resolvedError(); as message) {
+            <p [class]="theme.stateText">{{ message }}</p>
+          }
+          <ngx-decaf-button
+            type="button"
+            color="primary"
+            fill="solid"
+            data-testid="settings-retry"
+            (clickEvent)="handleRetry()"
+          >
+            {{ "settings.retry" | translate }}
+          </ngx-decaf-button>
+        </div>
       } @else {
         <div
           [class]="theme.state"

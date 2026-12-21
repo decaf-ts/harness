@@ -3,6 +3,9 @@
  * @description Holds arbitrary properties per page name for the shell components.
  * @summary `PageService` is a signal store keyed by page name. A page publishes properties
  * through {@link PageService.set} and consumers read them through {@link PageService.select}.
+ * The settings page publishes its `state` (`loading` | `notFound` | `error`), `error` message
+ * and `retry` closure here alongside the model, title, plugin, save and reload callbacks (and
+ * the `component`/`componentInputs` pair for component-backed sections).
  */
 import { Injectable, computed, signal } from '@angular/core';
 import type { Signal } from '@angular/core';

@@ -7,6 +7,7 @@
  * turns the server response into model values and, when writable, the function that persists the
  * submitted values.
  */
+import type { Type } from "@angular/core";
 import type { Model } from "@decaf-ts/decorator-validation";
 import { BrowserSettings } from "@decaf-ts/harness-browser/ui";
 import { GenuiSettings } from "@decaf-ts/harness-genui/ui";
@@ -24,6 +25,7 @@ import {
   normalizeWorkspacePreferences,
 } from "@decaf-ts/harness/shared";
 import type { HarnessPreferencesService } from "@harness/ui";
+import { HarnessProvidersPage } from "@harness/ui";
 import type { WorkspacePreferences } from "@decaf-ts/harness/shared";
 import type { HarnessApiClient } from "../../services/harness-api.client";
 import { FilesSettings } from "../../models/FilesSettings";
@@ -52,11 +54,17 @@ export interface PluginSettingsEntry {
   readonly key: string;
   /** Label shown in the menu and as the card title. */
   readonly label: string;
-  /** Decorated settings model rendered by the library renderer. */
-  readonly model: PluginSettingsModel;
+  /** Decorated settings model rendered by the library renderer (model-backed entries). */
+  readonly model?: PluginSettingsModel;
   /**
-   * Reads the plugin settings and returns the values handed to the model constructor. Absent when the
-   * plugin has no REST route for its settings yet: the model then renders with its defaults.
+   * Component rendered through `NgComponentOutlet` by `MainComponent` instead of a model. The
+   * values returned by {@link PluginSettingsEntry.load} become its inputs.
+   */
+  readonly component?: Type<unknown>;
+  /**
+   * Reads the plugin settings and returns the values handed to the model constructor (or the
+   * component inputs for component-backed entries). Absent when the plugin has no REST route for
+   * its settings yet: the model then renders with its defaults.
    */
   readonly load?: (api: HarnessApiClient) => Promise<Record<string, unknown>>;
   /**
@@ -163,6 +171,15 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
     },
   },
   {
+    key: "providers",
+    label: "settings.menu.providers",
+    component: HarnessProvidersPage,
+    load: async (api) => ({
+      modelProviders: await api.aiProviders().catch(() => []),
+      providerManagement: false,
+    }),
+  },
+  {
     key: "browser",
     label: "Browser",
     model: BrowserSettings as unknown as PluginSettingsModel,
@@ -240,8 +257,27 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
         id: "workflow",
         potetoDefault: workflow.potetoDefault,
         budget: workflow.budget,
+        restrictSubagentModels: workflow.restrictSubagentModels === true,
+        checkpointContextPercent: workflow.checkpoint?.contextPercent,
+        checkpointTriggerTurns: workflow.checkpoint?.triggerTurns,
+        checkpointRepeatTurns: workflow.checkpoint?.repeatTurns,
         updatedAt: workflow.updatedAt,
       };
+    },
+    save: async (api, values) => {
+      const rawBudget = values["budget"];
+      const budget =
+        typeof rawBudget === "string" ? rawBudget.trim() : "";
+      await api.updateWorkflowPreferences({
+        potetoDefault: values["potetoDefault"] === true,
+        budget: budget ? budget : null,
+        restrictSubagentModels: values["restrictSubagentModels"] === true,
+        checkpoint: {
+          contextPercent: Number(values["checkpointContextPercent"]),
+          triggerTurns: Number(values["checkpointTriggerTurns"]),
+          repeatTurns: Number(values["checkpointRepeatTurns"]),
+        },
+      });
     },
   },
 ];

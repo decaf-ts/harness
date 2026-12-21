@@ -408,11 +408,28 @@ export interface HarnessWorkspaceIndex {
   truncated: boolean;
 }
 
+/** Poteto checkpoint cadence returned by `GET /workflow/settings`. */
+export interface HarnessWorkflowCheckpoint {
+  contextPercent: number;
+  triggerTurns: number;
+  repeatTurns: number;
+}
+
 /** Workflow preferences as returned by `GET /workflow/settings`. */
 export interface HarnessWorkflowPreferences {
   potetoDefault: boolean;
+  restrictSubagentModels: boolean;
+  checkpoint: HarnessWorkflowCheckpoint;
   budget?: string;
   updatedAt: number;
+}
+
+/** Partial workflow preferences update accepted by `PUT /workflow/settings`. */
+export interface HarnessWorkflowPreferencesPatch {
+  potetoDefault?: boolean;
+  budget?: string | null;
+  restrictSubagentModels?: boolean;
+  checkpoint?: Partial<HarnessWorkflowCheckpoint>;
 }
 
 /** with-ai unlock state as returned by `GET /creator/status`. */
@@ -1647,6 +1664,24 @@ export class HarnessApiClient {
   /** Read the persisted workflow preferences. */
   async workflowPreferences(): Promise<HarnessWorkflowPreferences> {
     return this.request<HarnessWorkflowPreferences>("GET", "/workflow/settings");
+  }
+
+  /**
+   * @description Persist a partial workflow preferences update.
+   * @summary Calls `PUT /workflow/settings` with the given patch (`potetoDefault`, `budget`,
+   * `restrictSubagentModels` and nested `checkpoint` numbers) and returns the merged snapshot.
+   * @param {HarnessWorkflowPreferencesPatch} patch - Fields to update.
+   * @returns {Promise<HarnessWorkflowPreferences>} the updated preferences.
+   * @method
+   */
+  async updateWorkflowPreferences(
+    patch: HarnessWorkflowPreferencesPatch,
+  ): Promise<HarnessWorkflowPreferences> {
+    return this.request<HarnessWorkflowPreferences>(
+      "PUT",
+      "/workflow/settings",
+      patch,
+    );
   }
 
   /**

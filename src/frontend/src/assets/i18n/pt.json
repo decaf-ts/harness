@@ -875,6 +875,18 @@
         "budget": {
           "label": "Orçamento"
         },
+        "restrictSubagentModels": {
+          "label": "Restringir modelos de subagente"
+        },
+        "checkpointContextPercent": {
+          "label": "Percentagem de contexto do checkpoint"
+        },
+        "checkpointTriggerTurns": {
+          "label": "Turnos de acionamento do checkpoint"
+        },
+        "checkpointRepeatTurns": {
+          "label": "Turnos de repetição do checkpoint"
+        },
         "updatedAt": {
           "label": "Atualizado em"
         }
@@ -1868,7 +1880,8 @@
     },
     "menu": {
       "workspace": "Workspace",
-      "branding": "Marca"
+      "branding": "Marca",
+      "providers": "Fornecedores"
     },
     "workspace": {
       "defaultModel": {
