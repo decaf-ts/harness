@@ -70,7 +70,9 @@ control values and names (`selectOptions`, `selectValue`, `selectPlaceholder`, `
   `enableWhen` is unmet still renders but is gated — the reason line shows and the root carries
   `inert` and `aria-disabled="true"`.
 - **Depth:** child nodes render at `depth + 1`; nothing renders past `GENUI_LIMITS.maxDepth`.
-- **Tables:** rows are capped at `GENUI_LIMITS.maxTableRows`.
+- **Tables:** rows are capped at `GENUI_LIMITS.maxTableRows`. Table body rows and cells carry
+  `hover:bg-gray-50 dark:hover:bg-white/5` (from `TABLE_CELL_BASE` and the body `<tr>`), so a
+  hovered row paints a token background in both palettes.
 - **Sanitizers:** links go through `safeHref`, media through `safeMediaSrc`; rejected values render
   the localized failure line.
 - **Submit:** the persisted payload excludes secret (`inputType: "password"`) field ids; a grouped

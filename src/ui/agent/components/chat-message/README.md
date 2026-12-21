@@ -98,6 +98,10 @@ cyclic tool payload falls back to its string representation instead of throwing.
   with a repaired spec goes through `ngx-decaf-genui-block`, not through an inline stand-in.
 - The GenUI fence seam is chosen per text part (`hasGenui`); a plain text part must keep rendering
   the `p[data-slot="text"]` element the spec selects.
+- Inline GenUI blocks take their base context from `genuiContext(part)` (`blockId = part.id`,
+  `specId = ${part.id}:inline`); `ngx-decaf-genui-fence` suffixes `specId` with the fence segment
+  index when a part has more than one GenUI fence, so every block keeps its own state and action
+  identity.
 - A skill tool part is delegated to `ngx-decaf-chat-skill-row` and never renders the generic tool
   card.
 
