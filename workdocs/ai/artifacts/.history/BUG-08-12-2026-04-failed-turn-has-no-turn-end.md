@@ -1,3 +1,11 @@
+---
+resolved_by: "claude/neutron[1m]"
+resolved_session: "fe7cb4e7-1b2a-447f-bbb0-f841f3fbbf0e"
+resolved_at: "2026-12-21"
+resolution: "fixed"
+resolution_note: "AgentLoopService catch appends/emits turn/end status=failed (src/core/agent/AgentLoopService.ts:946-973, commit 3080ef53); transcript renders data-error row (src/ui/harness/workspaces/harness-session-transcript.ts:61-66); test tests/unit/core/agent/turn-activity.test.ts:47 passes"
+---
+
 # BUG: a failed agent turn leaves no durable record
 
 ## Symptom

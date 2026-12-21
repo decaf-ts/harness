@@ -37,7 +37,7 @@ Work the queue below. The owner picks who runs it; ask before dispatching.
    the right panel.
 3. Sessions: TICKET-21-12-2026-13 (fork/rewind not listed) and BUG-21-12-2026-12 (GenUI state).
 4. Plugins: BUG-21-12-2026-13 and BUG-21-12-2026-14.
-5. Settings and providers: BUG-21-12-2026-16, -20 and -22.
+5. Settings and providers: BUG-21-12-2026-16 and -20.
 6. BUG-21-12-2026-19: frontend specs already failing.
 7. Library gaps: TICKET-21-12-2026-15, -16 and -18.
 8. BUG-21-12-2026-23: server type errors after the `refactoring` merge (unpublished `for-nest`
