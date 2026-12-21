@@ -32,8 +32,8 @@ export type WorkspaceSessionStateTone = 'running' | 'waiting' | 'idle' | 'archiv
  * Text-like fields share the single focus pattern; buttons, entries, workspace items and the
  * session checkbox keep their `focus-visible` outline. The measured geometry stays exact: a
  * 0.5 rem index dot (`size-2`), a 1 rem session checkbox (`size-4`), 36 px entry and workspace
- * rows (`min-h-9`), 32 px browser rows (`min-h-8`), 34 px and 30 px buttons, a 120 px / 30 %
- * terminal box, a 640 px / 760 px dialog and the 900 px and 520 px collapses.
+ * rows (`min-h-9`), 34 px and 30 px buttons, a 120 px / 30 %
+ * terminal box and the 900 px and 520 px collapses.
  * @property {string} root - Page column, padding, base text colour and the under-520 padding.
  * @property {string} header - Header row holding the title and the create action.
  * @property {string} title - Page title typography.
@@ -42,21 +42,7 @@ export type WorkspaceSessionStateTone = 'running' | 'waiting' | 'idle' | 'archiv
  * @property {string} button - Base action button with its border, focus ring and disabled state.
  * @property {string} buttonPrimary - Brand primary button, repeating the button layout and focus tokens with the primary fill.
  * @property {string} buttonQuiet - Compact quiet button, repeating the button base.
- * @property {string} overlay - Fixed dialog backdrop.
- * @property {string} dialog - Create dialog surface with its width and height caps.
- * @property {string} sectionTitle - Section and dialog heading typography.
- * @property {string} hint - Dialog hint line.
- * @property {string} field - Labelled dialog field column.
- * @property {string} fieldControl - Dialog input, select and browser folder input with the text-field focus pattern.
- * @property {string} pathRow - Path field row with its browse action.
- * @property {string} fieldText - Path text input, repeating the control with its flexible basis.
- * @property {string} browser - Server-side folder picker surface.
- * @property {string} browserHeader - Folder picker header row.
- * @property {string} browserPath - Folder picker path code label.
- * @property {string} browserList - Folder picker directory list with its 200 px cap.
- * @property {string} browserEntry - One folder picker directory row.
- * @property {string} browserCreate - Folder picker create row.
- * @property {string} dialogActions - Dialog submit and cancel row.
+ * @property {string} sectionTitle - Section heading typography.
  * @property {string} state - Status and error panel base.
  * @property {string} stateError - Error panel, repeating the state base with the error tone.
  * @property {string} empty - Muted empty and loading state line.
@@ -109,21 +95,7 @@ export interface IHarnessWorkspacesPageTheme {
   readonly button: string;
   readonly buttonPrimary: string;
   readonly buttonQuiet: string;
-  readonly overlay: string;
-  readonly dialog: string;
   readonly sectionTitle: string;
-  readonly hint: string;
-  readonly field: string;
-  readonly fieldControl: string;
-  readonly pathRow: string;
-  readonly fieldText: string;
-  readonly browser: string;
-  readonly browserHeader: string;
-  readonly browserPath: string;
-  readonly browserList: string;
-  readonly browserEntry: string;
-  readonly browserCreate: string;
-  readonly dialogActions: string;
   readonly state: string;
   readonly stateError: string;
   readonly empty: string;
@@ -190,29 +162,7 @@ export const harnessWorkspacesPageTheme = {
     'mt-2 inline-flex min-h-[34px] cursor-pointer items-center rounded-[0.625rem] border px-3 font-[inherit] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 border-primary-600 bg-primary-500 text-white dark:border-primary-500 dark:bg-primary-500 dark:text-white dark:focus-visible:outline-primary-400',
   buttonQuiet:
     'mt-0 inline-flex min-h-[30px] cursor-pointer items-center rounded-[0.625rem] border border-gray-200 bg-transparent px-3 font-[inherit] text-[0.78rem] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 dark:border-gray-700 dark:bg-transparent dark:text-white dark:focus-visible:outline-primary-400',
-  overlay:
-    'fixed inset-0 z-[1000] flex items-center justify-center bg-gray-950/40 p-4 dark:bg-gray-950/70',
-  dialog:
-    'flex max-h-[min(90vh,760px)] w-[min(640px,100%)] flex-col gap-3 overflow-auto rounded-[0.875rem] border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-white/[0.03]',
   sectionTitle: 'm-0 text-[0.95rem] font-semibold',
-  hint: 'm-0 text-[0.82rem] text-gray-500 dark:text-gray-400',
-  field: 'flex flex-col gap-1 text-[0.82rem]',
-  fieldControl:
-    'min-h-9 w-full rounded-[0.625rem] border border-gray-200 bg-white px-[0.55rem] py-[0.4rem] font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:focus:border-primary-300',
-  pathRow: 'flex flex-wrap items-stretch gap-2',
-  fieldText:
-    'min-h-9 w-full flex-[1_1_14rem] rounded-[0.625rem] border border-gray-200 bg-white px-[0.55rem] py-[0.4rem] font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:focus:border-primary-300',
-  browser:
-    'flex flex-col gap-2 rounded-[0.625rem] border border-gray-200 p-2 dark:border-gray-700',
-  browserHeader: 'flex flex-wrap items-center gap-2',
-  browserPath:
-    'min-w-0 flex-[1_1_auto] overflow-hidden text-ellipsis text-[0.74rem]',
-  browserList:
-    'm-0 flex max-h-[200px] list-none flex-col gap-[2px] overflow-auto p-0',
-  browserEntry:
-    'min-h-8 w-full cursor-pointer rounded-[0.5rem] border-0 bg-transparent px-[0.45rem] py-1 text-left font-[inherit] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-transparent dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
-  browserCreate: 'flex flex-wrap items-center gap-2',
-  dialogActions: 'flex flex-wrap items-center gap-2',
   state: 'rounded-[0.625rem] p-3 text-center',
   stateError:
     'rounded-[0.625rem] p-3 text-center text-error-600 dark:text-error-400',

@@ -8,7 +8,7 @@ touching the component internals.
 Workspaces list of the harness workspace (`src/ui/harness`, entry
 `@decaf-ts/for-angular/harness-ui`). It loads the registered workspaces through
 `HarnessUiApi.workspaces()` (`GET /workspaces`) and renders the shared toolbar (library
-`ngx-decaf-searchbar`, filter select, sort select), a library `ngx-decaf-tab` pair
+`ngx-decaf-searchbar`, filter select, sort select, "New workspace" button), a library `ngx-decaf-tab` pair
 (Cards / Table), and the two views. The component root wraps the content in
 `ngx-decaf-container size="large"` > `ngx-decaf-card`, like the settings `main` component.
 The Cards tab renders two sections: `Pinned` (only when at least one filtered workspace is
@@ -53,6 +53,15 @@ primary solid fill with the harness primary pair
 (`bg-[var(--dcf-harness-color-primary)]` / `text-[var(--dcf-harness-color-primary-contrast)]`,
 `theme.startButtonTheme`) so text contrast stays at least 4.5:1 in both palettes.
 
+## New workspace action
+
+The toolbar row ends with a primary `ngx-decaf-button` (`data-testid="new-workspace-open"`,
+`harness.workspaces.new`, styled by `theme.startButtonTheme`); on wide screens the flexible search
+pushes it to the right edge. A click sets `createOpen` and renders
+`ngx-decaf-harness-new-workspace-dialog` in place (no navigation). The dialog sits outside the
+container and card at the end of the template; `createdEvent` runs `handleWorkspaceCreated`, which
+reloads `GET /workspaces` so the new workspace appears. Cancel closes it without reloading.
+
 ## Delete and state contracts
 
 `Excluir` opens the library confirm modal (`presentModalConfirm` with the translated title and
@@ -90,3 +99,12 @@ App-catalog keys under `harness.workspaces.list.*`: `searchPlaceholder`, `loadin
 ## Spec
 
 No bespoke spec is included in this step (delegate task instructed no tests).
+
+## Spec
+
+```bash
+npm run test:frontend -- '../ui/harness/workspaces/harness-workspaces-list/*.spec.ts'
+```
+
+`harness-workspaces-list.component.spec.ts` proves the toolbar placement of the New workspace
+button, the in-place open without navigation, the reload after creation and the cancel path.

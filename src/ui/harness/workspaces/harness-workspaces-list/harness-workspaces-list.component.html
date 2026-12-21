@@ -35,6 +35,16 @@
         (changeEvent)="handleSortChange($event)"
       />
     </div>
+    <ngx-decaf-button
+      type="button"
+      fill="solid"
+      color="primary"
+      [theme]="theme.startButtonTheme"
+      data-testid="new-workspace-open"
+      (clickEvent)="handleCreateOpen()"
+    >
+      {{ 'harness.workspaces.new' | translate }}
+    </ngx-decaf-button>
   </div>
 
   @if (actionError(); as message) {
@@ -163,3 +173,8 @@
 </section>
   </ngx-decaf-card>
 </ngx-decaf-container>
+
+<ngx-decaf-harness-new-workspace-dialog
+  [(open)]="createOpen"
+  (createdEvent)="handleWorkspaceCreated()"
+></ngx-decaf-harness-new-workspace-dialog>

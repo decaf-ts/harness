@@ -1,0 +1,204 @@
+@if (open()) {
+  <div popover="manual" [class]="theme.overlay" role="presentation" (click)="handleOverlayClick($event)">
+    <section
+      [class]="theme.dialog"
+      role="dialog"
+      aria-modal="true"
+      tabindex="-1"
+      [attr.aria-labelledby]="dialogTitleId()"
+      data-testid="new-workspace-form"
+      (keydown)="handleDialogKeydown($event)"
+    >
+      <h2 [id]="dialogTitleId()" [class]="theme.title">
+        {{ 'harness.workspaces.createTitle' | translate }}
+      </h2>
+      <p [class]="theme.hint">
+        {{ 'harness.workspaces.createHint' | translate }}
+      </p>
+      @if (createError(); as message) {
+        <p [class]="theme.error" role="alert" aria-live="assertive" data-testid="new-workspace-error">
+          {{ message }}
+        </p>
+      }
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="pathInputId()"
+          [label]="'harness.workspaces.field.path' | translate"
+        ></ngx-decaf-label>
+        <div [class]="theme.pathRow">
+          <div [class]="theme.pathInput">
+            <ngx-decaf-input
+              [for]="pathInputId()"
+              [name]="pathInputId()"
+              type="text"
+              data-testid="new-workspace-path"
+              [value]="newPath()"
+              [placeholder]="'harness.workspaces.field.pathPlaceholder' | translate"
+              [required]="true"
+              [error]="pathMissing()"
+              [ariaDescribedBy]="pathMissing() ? pathErrorId() : ''"
+              (inputEvent)="handlePathInput($event.value)"
+            ></ngx-decaf-input>
+          </div>
+          <ngx-decaf-button
+            type="button"
+            color="default"
+            fill="outline"
+            data-testid="new-workspace-browse"
+            (clickEvent)="handleOpenBrowser()"
+          >
+            {{ 'harness.workspaces.field.browse' | translate }}
+          </ngx-decaf-button>
+        </div>
+        @if (pathMissing()) {
+          <p [id]="pathErrorId()" [class]="theme.error" role="alert" data-testid="new-workspace-path-error">
+            {{ 'harness.workspaces.field.pathRequired' | translate }}
+          </p>
+        }
+      </div>
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="titleInputId()"
+          [label]="'harness.workspaces.field.title' | translate"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
+          [for]="titleInputId()"
+          [name]="titleInputId()"
+          type="text"
+          data-testid="new-workspace-title"
+          [value]="newTitle()"
+          [placeholder]="'harness.workspaces.field.titlePlaceholder' | translate"
+          (inputEvent)="newTitle.set(($event.value ?? '').toString())"
+        ></ngx-decaf-input>
+      </div>
+      <div [class]="theme.field">
+        <ngx-decaf-select
+          [for]="projectSelectId()"
+          [name]="projectSelectId()"
+          [label]="'harness.workspaces.field.project'"
+          data-testid="new-workspace-project"
+          [options]="projectOptions()"
+          [value]="newProjectId()"
+          [placeholder]="'harness.workspaces.field.project' | translate"
+          [translatable]="false"
+          (changeEvent)="newProjectId.set(($event.value ?? '').toString())"
+        ></ngx-decaf-select>
+      </div>
+
+      @if (browseOpen()) {
+        <section
+          [class]="theme.browser"
+          data-testid="new-workspace-browser"
+          [attr.aria-label]="'harness.workspaces.field.browse' | translate"
+        >
+          <header [class]="theme.browserHeader">
+            <ngx-decaf-button
+              type="button"
+              size="small"
+              color="default"
+              fill="outline"
+              data-testid="new-workspace-browser-up"
+              [ariaLabel]="'harness.workspaces.field.browse' | translate"
+              [disabled]="browsePath() === '/' || !browsePath()"
+              (clickEvent)="handleBrowseUp()"
+            >
+              ↑
+            </ngx-decaf-button>
+            <code [class]="theme.browserPath" data-testid="new-workspace-browser-path">{{
+              browsePath()
+            }}</code>
+            <ngx-decaf-button
+              type="button"
+              size="small"
+              color="default"
+              fill="outline"
+              data-testid="new-workspace-browser-use"
+              [disabled]="!browsePath()"
+              (clickEvent)="handleUseFolder(browsePath())"
+            >
+              {{ 'harness.workspaces.field.useFolder' | translate }}
+            </ngx-decaf-button>
+          </header>
+          @if (browseError(); as message) {
+            <p [class]="theme.error" role="alert" aria-live="assertive">{{ message }}</p>
+          } @else if (browseLoading()) {
+            <p [class]="theme.hint" role="status" aria-live="polite">{{ 'harness.workspaces.loading' | translate }}</p>
+          } @else if (!browseEntries().length) {
+            <p [class]="theme.hint" role="status" aria-live="polite">
+              {{ 'harness.workspaces.filesEmpty' | translate }}
+            </p>
+          } @else {
+            <ul [class]="theme.browserList" role="list">
+              @for (entry of browseEntries(); track entry.name) {
+                <li>
+                  <ngx-decaf-button
+                    type="button"
+                    size="small"
+                    color="default"
+                    fill="clear"
+                    expand="full"
+                    [className]="theme.browserEntry"
+                    [attr.data-testid]="'new-workspace-browser-entry-' + entry.name"
+                    (clickEvent)="handleBrowseInto(entry)"
+                  >
+                    ▸ {{ entry.name }}
+                  </ngx-decaf-button>
+                </li>
+              }
+            </ul>
+          }
+          <div [class]="theme.browserCreate">
+            <ngx-decaf-label
+              [for]="folderNameInputId()"
+              [label]="'harness.workspaces.field.newFolder' | translate"
+              className="sr-only"
+            ></ngx-decaf-label>
+            <div [class]="theme.pathInput">
+              <ngx-decaf-input
+                [for]="folderNameInputId()"
+                [name]="folderNameInputId()"
+                type="text"
+                data-testid="new-workspace-browser-folder-name"
+                [placeholder]="'harness.workspaces.field.newFolder' | translate"
+                [value]="newFolderName()"
+                (inputEvent)="newFolderName.set(($event.value ?? '').toString())"
+              ></ngx-decaf-input>
+            </div>
+            <ngx-decaf-button
+              type="button"
+              color="default"
+              fill="outline"
+              data-testid="new-workspace-browser-create"
+              [disabled]="browseBusy() || !newFolderName().trim()"
+              (clickEvent)="handleCreateFolder()"
+            >
+              {{ 'harness.workspaces.field.createFolder' | translate }}
+            </ngx-decaf-button>
+          </div>
+        </section>
+      }
+
+      <div [class]="theme.actions">
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          fill="solid"
+          data-testid="new-workspace-submit"
+          [attr.aria-busy]="creating() ? true : null"
+          (clickEvent)="handleSubmit()"
+        >
+          {{ 'harness.workspaces.field.create' | translate }}
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          color="default"
+          fill="outline"
+          data-testid="new-workspace-cancel"
+          (clickEvent)="handleCancel()"
+        >
+          {{ 'harness.common.cancel' | translate }}
+        </ngx-decaf-button>
+      </div>
+    </section>
+  </div>
+}

@@ -1630,6 +1630,10 @@
             "label": ""
           }
         }
+      },
+      "field": {
+        "titlePlaceholder": "e.g. My project",
+        "pathRequired": "Enter the folder path of the workspace."
       }
     },
     "credentials": {

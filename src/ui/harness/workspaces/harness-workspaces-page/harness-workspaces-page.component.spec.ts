@@ -2,7 +2,7 @@
  * @module harness-ui/workspaces/harness-workspaces-page/harness-workspaces-page.component.spec
  * @summary Unit and contract coverage for {@link HarnessWorkspacesPage}: the workspace load and
  * selection, the files tree and preview lifecycle, the activity session rows and archive flow,
- * the create dialog and folder browser, every `theme.ts` slot and session tone through the DOM,
+ * the new-workspace dialog wiring (the dialog itself is covered by its own spec), every `theme.ts` slot and session tone through the DOM,
  * the `IDecafComponent` surface, the dark palette reaction and axe.
  */
 import { readFileSync } from 'node:fs';
@@ -828,21 +828,7 @@ describe('HarnessWorkspacesPage', () => {
     'button',
     'buttonPrimary',
     'buttonQuiet',
-    'overlay',
-    'dialog',
     'sectionTitle',
-    'hint',
-    'field',
-    'fieldControl',
-    'pathRow',
-    'fieldText',
-    'browser',
-    'browserHeader',
-    'browserPath',
-    'browserList',
-    'browserEntry',
-    'browserCreate',
-    'dialogActions',
     'state',
     'stateError',
     'empty',
@@ -883,6 +869,32 @@ describe('HarnessWorkspacesPage', () => {
     'editorSurfaceEmpty',
     'terminal',
   ] as const;
+
+  it('opens the new-workspace dialog in place and selects the created workspace', () => {
+    api.workspaces.mockReturnValue(of(WORKSPACES));
+    api.workspaceFiles.mockReturnValue(of(directoryResult({ entries: ENTRIES })));
+    api.createWorkspace.mockReturnValue(
+      of({ workspace: workspaceView({ workspaceId: 'ws-2', title: 'Scratch workspace' }), created: true })
+    );
+
+    const fixture = mount();
+    expect(byTestId(fixture, 'new-workspace-form')).toBeNull();
+    innerButton(byTestId(fixture, 'new-workspace-open')).click();
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'new-workspace-form')?.getAttribute('role')).toBe('dialog');
+
+    const dialog = fixture.debugElement.query(
+      (node) => node.name === 'ngx-decaf-harness-new-workspace-dialog'
+    ).componentInstance as { newPath: { set(value: string): void }; handleSubmit(): void };
+    dialog.newPath.set('/work/scratch');
+    dialog.handleSubmit();
+    fixture.detectChanges();
+
+    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/scratch' });
+    expect(byTestId(fixture, 'new-workspace-form')).toBeNull();
+    expect(byTestId(fixture, 'new-workspace-success')).not.toBeNull();
+    expect(fixture.componentInstance.activeId()).toBe('ws-2');
+  });
 
   it('keeps one state class over its base slot in the cascade with core.css loaded', () => {
     api.workspaces.mockReturnValue(of(WORKSPACES));
@@ -938,13 +950,6 @@ describe('HarnessWorkspacesPage', () => {
       expect(primary?.classList.contains(reset), `primary button must not stack ${reset}`).toBe(false);
     }
 
-    fixture.componentInstance.startCreate();
-    fixture.detectChanges();
-    const quiet = innerButton(byTestId(fixture, 'new-workspace-cancel'));
-    expect(quiet?.classList.contains('bg-transparent')).toBe(true);
-    expect(quiet?.classList.contains('text-gray-900')).toBe(true);
-    expect(quiet?.classList.contains('bg-primary-500')).toBe(false);
-    expect(quiet?.classList.contains('text-white')).toBe(false);
 
     expect(compiledUtilityValue('bg-primary-500', 'background-color')).not.toBe('');
     expect(compiledUtilityValue('bg-primary-50', 'background-color')).not.toBe('');
@@ -954,8 +959,8 @@ describe('HarnessWorkspacesPage', () => {
     expect(compiledUtilityValue('border-primary-500', 'border-color')).not.toBe('');
   });
 
-  it('declares the 62 theme slots and the four session state tone keys', () => {
-    expect(SLOTS).toHaveLength(62);
+  it('declares the 48 theme slots and the four session state tone keys', () => {
+    expect(SLOTS).toHaveLength(48);
     expect(Object.keys(harnessWorkspacesPageTheme).filter((key) => key !== 'sessionStateTone').sort()).toEqual(
       [...SLOTS].sort()
     );
@@ -1060,41 +1065,14 @@ describe('HarnessWorkspacesPage', () => {
       expectSlotRendered(fixture, theme.sessionStateTone[tone]);
     }
 
-    fixture.componentInstance.startCreate();
     fixture.componentInstance.createNotice.set('Workspace created');
-    fixture.componentInstance.createError.set('bad path');
-    fixture.componentInstance.browseOpen.set(true);
-    fixture.componentInstance.browsePath.set('/work');
-    fixture.componentInstance.browseEntries.set([{ name: 'docs', type: 'directory' }]);
-    fixture.componentInstance.newFolderName.set('new');
+    fixture.componentInstance.archiveError.set('archive failed');
     fixture.detectChanges();
 
-    for (const slot of [
-      theme.notice,
-      theme.button,
-      theme.buttonPrimary,
-      theme.overlay,
-      theme.dialog,
-      theme.sectionTitle,
-      theme.hint,
-      theme.field,
-      theme.fieldControl,
-      theme.pathRow,
-      theme.fieldText,
-      theme.browser,
-      theme.browserHeader,
-      theme.browserPath,
-      theme.browserList,
-      theme.browserEntry,
-      theme.browserCreate,
-      theme.dialogActions,
-      theme.state,
-      theme.stateError,
-    ]) {
+    for (const slot of [theme.notice, theme.button, theme.buttonPrimary, theme.state, theme.stateError]) {
       expectSlotRendered(fixture, slot);
     }
 
-    fixture.componentInstance.cancelCreate();
     fixture.componentInstance.openFile('README.md');
     fixture.detectChanges();
     expectSlotRendered(fixture, theme.editorSurface);

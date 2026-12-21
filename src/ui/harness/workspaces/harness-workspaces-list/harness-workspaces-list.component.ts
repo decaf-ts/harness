@@ -4,7 +4,9 @@
  * @summary Lists the registered workspaces through the shared search/select controls and a
  * Cards/Table tab pair. The Cards tab is an infinite library list (pages of 12) rendering
  * {@link HarnessWorkspaceCardComponent}; the Table tab renders the same rows through
- * `ngx-decaf-table`. Loading, empty and error states use library components; delete goes through
+ * `ngx-decaf-table`. The toolbar "New workspace" button opens
+ * {@link DcfHarnessNewWorkspaceDialogComponent} in place and the list reloads when it creates a
+ * workspace. Loading, empty and error states use library components; delete goes through
  * the library confirm modal and `DELETE /workspaces/:id`; starting a session emits
  * `sessionStart` and navigates to `/workspace?workspaceId=`.
  */
@@ -29,6 +31,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
   DcfCardComponent,
   DcfCardTitleComponent,
   DcfContainerComponent,
@@ -49,6 +52,7 @@ import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { HarnessUiApi } from '../../api/harness-api.service';
 import { harnessErrorMessage } from '../../api/errors';
 import type { WorkspaceView } from '../../api/types';
+import { DcfHarnessNewWorkspaceDialogComponent } from '../harness-new-workspace-dialog/harness-new-workspace-dialog.component';
 import { HarnessWorkspaceCardComponent, readWorkspaceFavorites } from './harness-workspaces-card.component';
 import type {
   IHarnessWorkspacesListTheme,
@@ -91,6 +95,8 @@ const PAGE_SIZE = 12;
     DcfContainerComponent,
     DcfCardComponent,
     DcfCardTitleComponent,
+    DcfButtonComponent,
+    DcfHarnessNewWorkspaceDialogComponent,
   ],
   templateUrl: './harness-workspaces-list.component.html',
   styleUrl: './harness-workspaces-list.component.scss',
@@ -141,6 +147,8 @@ export class HarnessWorkspacesList implements IDecafComponent {
   readonly filter = signal<WorkspaceListFilter>('all');
   /** Current sort mode. */
   readonly sort = signal<WorkspaceListSort>('updatedDesc');
+  /** Whether the new-workspace dialog is open (two-way bound to the dialog). */
+  readonly createOpen = signal(false);
   /** Selected tab index: `0` cards, `1` table. */
   readonly activeTab = model(0);
 
@@ -303,6 +311,22 @@ export class HarnessWorkspacesList implements IDecafComponent {
           this.loading.set(false);
         },
       });
+  }
+
+  /**
+   * @description Open the new-workspace dialog from the toolbar button.
+   * @returns {void}
+   */
+  handleCreateOpen(): void {
+    this.createOpen.set(true);
+  }
+
+  /**
+   * @description Reload the list after the dialog created a workspace.
+   * @returns {void}
+   */
+  handleWorkspaceCreated(): void {
+    this.loadWorkspaces();
   }
 
   /**

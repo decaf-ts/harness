@@ -23,9 +23,6 @@ import {
   AngularEngineKeys,
   DcfButtonComponent,
   DcfCheckboxComponent,
-  DcfInputFieldComponent,
-  DcfLabelComponent,
-  DcfSelectComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -47,7 +44,6 @@ import type {
   SessionSummary,
   WorkspaceDirectoryEntry,
   WorkspaceDirectoryResult,
-  WorkspacePickerEntry,
   WorkspaceView,
 } from "../../api/types";
 import {
@@ -64,6 +60,7 @@ import {
   type WorkspaceIndexSummary,
   type WorkspaceSessionRow,
 } from "../workspace-activity-model";
+import { DcfHarnessNewWorkspaceDialogComponent } from "../harness-new-workspace-dialog/harness-new-workspace-dialog.component";
 import type { IHarnessWorkspacesPageTheme } from "./theme";
 import { harnessWorkspacesPageTheme } from "./theme";
 
@@ -75,17 +72,17 @@ import { harnessWorkspacesPageTheme } from "./theme";
  * and the optional B9 activity descriptor; opening a directory navigates the
  * tree and opening a file renders an inline preview (markdown, image, code, or
  * plain text) through {@link HarnessFilePreviewComponent}, fetching raw blobs
- * for images. A new-workspace dialog registers a real folder on disk, optionally
- * assigns it to a project, and offers a server-side folder browser that can
- * create directories; workspace sessions also link to a new `/chat` draft bound
- * to the workspace. Session rows are built
+ * for images. The header "New workspace" action opens
+ * {@link DcfHarnessNewWorkspaceDialogComponent}; a created workspace shows a
+ * notice and is selected after the list reloads. Workspace sessions also link
+ * to a new `/chat` draft bound to the workspace. Session rows are built
  * from the descriptor when present and otherwise from the durable `sessionIds`
  * plus `GET /sessions`. Archiving and restoring post to the existing
  * `/workspaces/sessions/:id/archive` and `/unarchive` routes, and a running
  * session refused with a 409 offers the `stopActivity` retry. With no sessions
  * and no index status the activity section is not rendered at all. Reads and
- * mutations go through {@link HarnessUiApi}: workspace creation, folder-picker
- * listing/creation, project assignment, and session archive/unarchive.
+ * mutations go through {@link HarnessUiApi}: workspace listing, files, projects,
+ * and session archive/unarchive (creation lives in the dialog).
  * Every visual class comes from {@link harnessWorkspacesPageTheme}; the host
  * palette follows {@link NgxMediaService}.
  * @class HarnessWorkspacesPage
@@ -100,9 +97,7 @@ import { harnessWorkspacesPageTheme } from "./theme";
     CommonModule,
     DcfButtonComponent,
     DcfCheckboxComponent,
-    DcfInputFieldComponent,
-    DcfLabelComponent,
-    DcfSelectComponent,
+    DcfHarnessNewWorkspaceDialogComponent,
     DcfTranslatePipe,
     HarnessInnerAriaDirective,
     TerminalSurfaceComponent,
@@ -181,36 +176,10 @@ export class HarnessWorkspacesPage implements IDecafComponent {
   /** Object URL for the open image file, or `null` when not an image. */
   readonly fileImageUrl = signal<string | null>(null);
 
-  /** Project options shown in the new-workspace dialog project selector. */
-  readonly projectsCatalog = signal<ProjectView[]>([]);
-  /** Whether the new-workspace dialog is open. */
+  /** Whether the new-workspace dialog is open (two-way bound to the dialog). */
   readonly createOpen = signal(false);
-  /** Optional title typed in the new-workspace dialog. */
-  readonly newTitle = signal("");
-  /** Folder path typed or selected for the new workspace. */
-  readonly newPath = signal("");
-  /** Project id selected for the new workspace, or `""` for none. */
-  readonly newProjectId = signal("");
-  /** `true` while a workspace creation request is in flight. */
-  readonly creating = signal(false);
-  /** Last new-workspace creation failure, or `null`. */
-  readonly createError = signal<string | null>(null);
   /** Last successful workspace creation notice, or `null`. */
   readonly createNotice = signal<string | null>(null);
-  /** Whether the server-side folder picker is open inside the dialog. */
-  readonly browseOpen = signal(false);
-  /** Absolute path currently listed by the folder picker. */
-  readonly browsePath = signal("");
-  /** Directory entries shown by the folder picker. */
-  readonly browseEntries = signal<WorkspacePickerEntry[]>([]);
-  /** `true` while the picker listing request is in flight. */
-  readonly browseLoading = signal(false);
-  /** `true` while picker folder creation is in flight. */
-  readonly browseBusy = signal(false);
-  /** Last folder-picker failure, or `null`. */
-  readonly browseError = signal<string | null>(null);
-  /** New folder name typed in the picker create row. */
-  readonly newFolderName = signal("");
 
   /** Durable session summaries from `GET /sessions`. */
   readonly allSessions = signal<SessionSummary[]>([]);
@@ -268,35 +237,6 @@ export class HarnessWorkspacesPage implements IDecafComponent {
     `${this.theme.root} ${this.className()}`.trim()
   );
 
-  /** Uid-derived id of the new-workspace dialog title. */
-  readonly dialogTitleId = computed(() => `${this.uid()}-new-workspace-title`);
-  /** Uid-derived id of the new-workspace path input. */
-  readonly pathInputId = computed(() => `${this.uid()}-new-workspace-path`);
-  /** Uid-derived id of the new-workspace title input. */
-  readonly titleInputId = computed(
-    () => `${this.uid()}-new-workspace-title-input`
-  );
-  /** Uid-derived id of the new-workspace project select combobox. */
-  readonly projectSelectId = computed(
-    () => `${this.uid()}-new-workspace-project`
-  );
-  /** Uid-derived id of the browser new-folder input. */
-  readonly folderNameInputId = computed(
-    () => `${this.uid()}-new-workspace-folder-name`
-  );
-
-  /** Select options of the project picker: the "no project" entry plus the loaded catalog. */
-  readonly projectOptions = computed<{ value: string; text: string }[]>(() => [
-    {
-      value: "",
-      text: this.translate.instant("harness.workspaces.field.noProject"),
-    },
-    ...this.projectsCatalog().map((project) => ({
-      value: project.id,
-      text: `${project.name} (${project.key})`,
-    })),
-  ]);
-
   /**
    * @description Uid-derived id of a session row checkbox.
    * @param {WorkspaceSessionRow} row - the session row whose checkbox id is derived.
@@ -319,259 +259,36 @@ export class HarnessWorkspacesPage implements IDecafComponent {
         )
       );
     });
-    this.loadProjectCatalog();
     this.loadWorkspaces();
   }
 
   /**
-   * @description Load projects for the new-workspace dialog selector.
-   * @summary A failure clears the catalog so the dialog still allows a
-   * workspace without a project.
-   * @returns {void}
-   * @method
-   */
-  private loadProjectCatalog(): void {
-    this.api
-      .projects()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (projects) =>
-          this.projectsCatalog.set(Array.isArray(projects) ? projects : []),
-        error: () => this.projectsCatalog.set([]),
-      });
-  }
-
-  /**
-   * @description Open a blank new-workspace dialog.
-   * @summary Clears previous creation results and resets the path, title,
-   * project, and folder-picker signals.
+   * @description Open the new-workspace dialog.
+   * @summary Clears the previous creation notice; the dialog resets its own form
+   * when it opens.
    * @returns {void}
    * @method
    */
   startCreate(): void {
-    this.createOpen.set(true);
-    this.createError.set(null);
     this.createNotice.set(null);
-    this.newTitle.set("");
-    this.newPath.set("");
-    this.newProjectId.set("");
-    this.browseOpen.set(false);
-    this.browseEntries.set([]);
-    this.browseError.set(null);
-    this.newFolderName.set("");
+    this.createOpen.set(true);
   }
 
   /**
-   * @description Close the new-workspace dialog without creating anything.
-   * @summary No-op while a creation request is in flight.
-   * @returns {void}
-   * @method
-   */
-  cancelCreate(): void {
-    if (this.creating()) return;
-    this.createOpen.set(false);
-    this.browseOpen.set(false);
-    this.createError.set(null);
-  }
-
-  /**
-   * @description Close the dialog when its backdrop itself is clicked.
-   * @param {MouseEvent} event - the backdrop click event.
-   * @returns {void}
-   * @method
-   */
-  onOverlayClick(event: MouseEvent): void {
-    if (event.target === event.currentTarget) this.cancelCreate();
-  }
-
-  /**
-   * @description Handle dialog keyboard shortcuts.
-   * @summary Escape closes the folder picker first when it is open and
-   * otherwise cancels the dialog.
-   * @param {KeyboardEvent} event - the keydown event from the dialog.
-   * @returns {void}
-   * @method
-   */
-  onDialogKeydown(event: KeyboardEvent): void {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      if (this.browseOpen()) this.browseOpen.set(false);
-      else this.cancelCreate();
-    }
-  }
-
-  /**
-   * @description Create a workspace from the dialog's folder path.
-   * @summary Calls `POST /workspaces`, optionally assigns the new workspace to
-   * {@link newProjectId}, then closes the dialog, shows a localized notice, and
-   * reloads the workspace list preferring the created id. Validation or request
-   * failures stay in the dialog through {@link createError}.
-   * @returns {void}
-   * @method
-   */
-  createWorkspace(): void {
-    const path = this.newPath().trim();
-    if (!path || this.creating()) return;
-    this.creating.set(true);
-    this.createError.set(null);
-    const title = this.newTitle().trim();
-    const projectId = this.newProjectId();
-    this.api
-      .createWorkspace({ path, ...(title ? { title } : {}) })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (result) => {
-          const workspace = result.workspace;
-          if (projectId) {
-            this.api
-              .assignProjectWorkspace(projectId, workspace.workspaceId)
-              .pipe(takeUntilDestroyed(this.destroyRef))
-              .subscribe({
-                next: () => this.finishCreate(workspace),
-                error: (error: unknown) => {
-                  this.finishCreate(workspace);
-                  this.createError.set(harnessErrorMessage(error));
-                },
-              });
-            return;
-          }
-          this.finishCreate(workspace);
-        },
-        error: (error: unknown) => {
-          this.creating.set(false);
-          this.createError.set(harnessErrorMessage(error));
-        },
-      });
-  }
-
-  /**
-   * @description Complete a successful workspace creation.
-   * @summary Resets busy/open state, publishes the localized created notice,
-   * and reloads workspaces selecting the newly created one.
+   * @description Handle a workspace created by the dialog.
+   * @summary Publishes the localized created notice and reloads the workspace
+   * list selecting the new workspace.
    * @param {WorkspaceView} workspace - the created workspace descriptor.
    * @returns {void}
    * @method
    */
-  private finishCreate(workspace: WorkspaceView): void {
-    this.creating.set(false);
-    this.createOpen.set(false);
-    this.browseOpen.set(false);
+  handleWorkspaceCreated(workspace: WorkspaceView): void {
     this.createNotice.set(
       this.translate.instant("harness.workspaces.created", {
         title: workspace.title,
       })
     );
     this.loadWorkspaces(workspace.workspaceId);
-  }
-
-  /**
-   * @description Open the folder picker inside the new-workspace dialog.
-   * @summary Lists the currently typed path when present, otherwise lets the
-   * server choose its configured root.
-   * @returns {void}
-   * @method
-   */
-  openBrowser(): void {
-    this.browseOpen.set(true);
-    this.browseError.set(null);
-    this.loadBrowser(this.newPath().trim() || undefined);
-  }
-
-  /**
-   * @description List one directory in the folder picker.
-   * @summary Keeps only directory entries so the picker only navigates folders;
-   * failures are stored in {@link browseError}.
-   * @param {string} [path] - absolute directory to list.
-   * @returns {void}
-   * @method
-   */
-  loadBrowser(path?: string): void {
-    this.browseLoading.set(true);
-    this.browseError.set(null);
-    this.api
-      .workspacePickerList(path)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (listing) => {
-          this.browsePath.set(listing.path);
-          this.browseEntries.set(
-            (listing.entries ?? []).filter(
-              (entry) => entry.type === "directory"
-            )
-          );
-          this.browseLoading.set(false);
-        },
-        error: (error: unknown) => {
-          this.browseError.set(harnessErrorMessage(error));
-          this.browseLoading.set(false);
-        },
-      });
-  }
-
-  /**
-   * @description Navigate into a directory entry in the folder picker.
-   * @param {WorkspacePickerEntry} entry - the picker entry to open; non-directory
-   * entries are ignored.
-   * @returns {void}
-   * @method
-   */
-  browseInto(entry: WorkspacePickerEntry): void {
-    if (entry.type !== "directory") return;
-    const base = this.browsePath().replace(/\/+$/, "");
-    this.loadBrowser(`${base}/${entry.name}`);
-  }
-
-  /**
-   * @description Move the folder picker to the parent directory.
-   * @summary No-op at the filesystem root.
-   * @returns {void}
-   * @method
-   */
-  browseUp(): void {
-    const current = this.browsePath().replace(/\/+$/, "");
-    if (!current || current === "/") return;
-    const index = current.lastIndexOf("/");
-    this.loadBrowser(index <= 0 ? "/" : current.slice(0, index));
-  }
-
-  /**
-   * @description Choose the picker's current directory as the workspace path.
-   * @param {string} path - absolute directory path to copy into {@link newPath}.
-   * @returns {void}
-   * @method
-   */
-  useFolder(path: string): void {
-    if (!path) return;
-    this.newPath.set(path);
-    this.browseOpen.set(false);
-  }
-
-  /**
-   * @description Create a new folder under the picker's current directory.
-   * @summary Calls the picker create endpoint with {@link newFolderName}, then
-   * reloads the listing at the returned path and clears the name input.
-   * @returns {void}
-   * @method
-   */
-  createFolder(): void {
-    const name = this.newFolderName().trim();
-    if (!name || !this.browsePath() || this.browseBusy()) return;
-    this.browseBusy.set(true);
-    this.browseError.set(null);
-    this.api
-      .workspacePickerCreate(this.browsePath(), name)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (created) => {
-          this.browseBusy.set(false);
-          this.newFolderName.set("");
-          this.loadBrowser(created || this.browsePath());
-        },
-        error: (error: unknown) => {
-          this.browseBusy.set(false);
-          this.browseError.set(harnessErrorMessage(error));
-        },
-      });
   }
 
   /**

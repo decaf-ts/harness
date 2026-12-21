@@ -1535,6 +1535,10 @@
             "label": ""
           }
         }
+      },
+      "field": {
+        "titlePlaceholder": "ex.: Meu projeto",
+        "pathRequired": "Informe o caminho da pasta do workspace."
       }
     },
     "credentials": {

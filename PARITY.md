@@ -1223,3 +1223,8 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 - **Added:** Settings > Appearance with a palette preset and the System / Light / Dark mode (`src/ui/harness/theme/`, exported through `@harness/ui`; the app holds the settings registration, boot hook and i18n). `ThemeModeService` moved there from the app.
 - **Changed:** the Workspace right-panel terminal screen takes `--dcf-harness-bg` / `--dcf-harness-fg` (both now hex) instead of the library grays.
 - **Gap:** ANSI colours cannot be set through the library emulator, and it re-reads its colours on a mode change only (TICKET-21-12-2026-20).
+
+## 10. New workspace from the home
+
+- **Added:** `DcfHarnessNewWorkspaceDialogComponent` (`src/ui/harness/workspaces/harness-new-workspace-dialog/`, exported through `@harness/ui`), the upstream `dsh web` "add workspace" flow (folder path, name, project, server folder browser) extracted from `HarnessWorkspacesPage`. It renders in the top layer (`popover="manual"`) and styles its controls through the kit props only.
+- **Changed:** the home workspaces list (`HarnessWorkspacesList`) ends its toolbar row with a "New workspace" button that opens the dialog in place and reloads the list on `createdEvent`; `HarnessWorkspacesPage` hosts the same dialog instead of its inline copy. No route or navigation was added.

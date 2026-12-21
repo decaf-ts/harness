@@ -9,7 +9,8 @@ Workspaces page of the harness workspace (`src/harness-ui`, entry
 `@decaf-ts/for-angular/harness-ui`). It lists the registered workspaces beside a read-only
 file tree and an inline preview, shows the active workspace's assigned projects and hosted
 credential/integration sections, projects the active and archived sessions with a bounded-index
-tag, and offers a new-workspace dialog with a server-side folder browser. Reads and mutations go
+tag, and opens `ngx-decaf-harness-new-workspace-dialog` (`DcfHarnessNewWorkspaceDialogComponent`,
+`../harness-new-workspace-dialog/README.md`) from its header action. Reads and mutations go
 through `HarnessUiApi`; the page renders API projections and owns no persisted state. Styling
 comes from `harnessWorkspacesPageTheme` (`theme.ts`); the component implements `IDecafComponent`,
 carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
@@ -38,27 +39,26 @@ carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
 
 The public signals (`workspaces`, `loading`, `error`, `activeId`, `projects`, `files`,
 `currentPath`, `fileContent`, `activeFilePath`, `previewKind`, `fileImageUrl`, `createOpen`,
-`newTitle`, `newPath`, `newProjectId`, `browseOpen`, `browsePath`, `browseEntries`, `allSessions`,
+`createNotice`, `allSessions`,
 `archivedSessionIds`, `selectedSessionIds`, `archiveError`, `archiveNotice`, ...), the computeds
 (`activeWorkspace`, `sessionRows`, `activeSessions`, `archivedSessions`, `indexSummary`,
-`hasActivity`) and the public methods (`startCreate`, `openBrowser`, `loadBrowser`, `browseInto`,
-`browseUp`, `useFolder`, `createFolder`, `openNewSession`, `loadWorkspaces`, `selectWorkspace`,
+`hasActivity`) and the public methods (`startCreate`, `handleWorkspaceCreated`, `openNewSession`, `loadWorkspaces`, `selectWorkspace`,
 `toggleSession`, `openSession`, `archiveSelected`, `archiveSession`, `restoreSession`,
 `loadProjects`, `reloadFiles`, `reloadActiveFile`, `loadFiles`, `openEntry`, `openFile`, ...) are
 the template and behavior surface.
 
 ## API flow
 
-The page reads `HarnessUiApi.projects()`, `workspaces()`, `sessions()`,
+The page reads `HarnessUiApi.workspaces()`, `sessions()`,
 `workspaceProjects(workspaceId)`, `workspaceFiles(workspaceId, { path })`,
 `workspaceFile(workspaceId, { path })` (bounded text), `workspaceFileBlob(workspaceId, path)`
-(images) and `workspacePickerList(path)`. It writes through `createWorkspace(body)`,
-`assignProjectWorkspace(projectId, workspaceId)`, `workspacePickerCreate(path, name)`,
-`archiveWorkspaceSession(sessionId, { stopActivity })` and
+(images). It writes through `archiveWorkspaceSession(sessionId, { stopActivity })` and
 `unarchiveWorkspaceSession(sessionId)`. Selecting a workspace resets the path, preview, project
-list, selection and archive feedback before reloading its files, projects and sessions. A failed
-project catalog degrades to an empty list so the dialog still allows a workspace without a
-project.
+list, selection and archive feedback before reloading its files, projects and sessions.
+Workspace creation (`projects()`, `createWorkspace`, `assignProjectWorkspace`, the folder picker)
+lives in the dialog; `[(open)]="createOpen"` binds it and `createdEvent` runs
+`handleWorkspaceCreated`, which sets the `harness.workspaces.created` notice and reloads the list
+selecting the new workspace.
 
 ## Session projection and archive rule
 
@@ -77,11 +77,7 @@ id locally.
 ## data-testid and uid-derived id contract
 
 Static testids: `workspaces-page` (root), `workspaces-header`, `new-workspace-open`,
-`new-workspace-success`, `new-workspace-form` (dialog), `new-workspace-error`, `new-workspace-path`,
-`new-workspace-browse`, `new-workspace-title`, `new-workspace-project`, `new-workspace-browser`,
-`new-workspace-browser-up`, `new-workspace-browser-path`, `new-workspace-browser-use`,
-`new-workspace-browser-folder-name`, `new-workspace-browser-create`, `new-workspace-submit`,
-`new-workspace-cancel`, `workspaces-retry`, `workspaces-error`, `workspaces-list`,
+`new-workspace-success`, `workspaces-retry`, `workspaces-error`, `workspaces-list`,
 `workspaces-list-state`, `workspaces-files`, `workspaces-files-path`, `workspaces-files-state`,
 `workspaces-files-error`, `workspaces-entry` (every file entry), `workspaces-editor`,
 `workspaces-editor-path`, `workspaces-editor-surface`, `workspaces-editor-state`,
@@ -91,20 +87,16 @@ Static testids: `workspaces-page` (root), `workspaces-header`, `new-workspace-op
 `workspace-archive-force`, `workspaces-archive-notice`, `workspace-activity-empty`,
 `workspaces-session-check`, `workspace-archived` and `workspace-new-session`.
 
-Dynamic testids: `new-workspace-browser-entry-<name>`, `workspace-project-<id>`,
+The `new-workspace-*` testids of the form belong to the dialog (see its README).
+
+Dynamic testids: `workspace-project-<id>`,
 `workspace-<id>` (workspace item), `workspace-session-<id>`, `workspace-session-open-<id>`,
 `workspace-session-archive-<id>`, `workspace-archived-session-<id>` and
 `workspace-session-restore-<id>`.
 
-Every authored id derives from the component `uid`: `<uid>-new-workspace-title` (dialog heading,
-the `aria-labelledby` target), `<uid>-new-workspace-path`, `<uid>-new-workspace-title-input`,
-`<uid>-new-workspace-project`, `<uid>-new-workspace-folder-name` and
-`<uid>-session-check-<sessionId>`, each matched by its label `for`. The project `ngx-decaf-select`
-binds the library `[label]` input, so the library renders its internal label and
-`aria-labelledby` for the combobox (no external `<label for>` targets the combobox div). The theme
-keeps only the non-BEM `dcf-harness-workspaces` root hook. Inputs, select, checkbox and buttons
-render through `ngx-decaf-input`, `ngx-decaf-select`, `ngx-decaf-checkbox`, `ngx-decaf-label` and
-`ngx-decaf-button`; the active workspace item's inner button carries `aria-current="true"` and
+Every authored id derives from the component `uid`: `<uid>-session-check-<sessionId>`, matched by
+its label `for`. The theme
+keeps only the non-BEM `dcf-harness-workspaces` root hook. Checkbox and buttons render through `ngx-decaf-checkbox` and `ngx-decaf-button`; the active workspace item's inner button carries `aria-current="true"` and
 the session checkbox's inner input carries `aria-label`, both through `harnessInnerAria`.
 
 ## Translation keys
@@ -112,7 +104,7 @@ the session checkbox's inner input carries `aria-label`, both through `harnessIn
 Every static string is a `harness.workspaces.*` or `harness.common.*` key rendered through
 `DcfTranslatePipe`: `title`, `new`, `loading`, `empty`, `pick`, `list`, `files`, `filesLoading`,
 `filesEmpty`, `fileLoading`, `editor`, `editorPlaceholder`, `terminal`, `resources`, `created`,
-`createTitle`, `createHint`, `field.*`, `projects.*`, `session.new`, `activity.*` and
+`projects.*`, `session.new`, `activity.*` and
 `harness.common.{cancel,retry}`. Session badges render the consumer-owned prefix
 `harness.workspaces.activity.state.` plus the row state; the library catalogs do not contain it.
 
@@ -122,6 +114,9 @@ Every static string is a `harness.workspaces.*` or `harness.common.*` key render
   with `dark:` counterparts; no hex, `color-mix` literal, alias-variable fallback or runtime
   colour. The dark palette comes from the media-service effect; without it the `dark:` utilities
   never match (asserted by the spec).
+- **The dialog has its own theme.** The page theme no longer carries the dialog slots (`overlay`,
+  `dialog`, `hint`, `field*`, `pathRow`, `browser*`, `dialogActions`); the dialog styles its controls
+  through the kit props and keeps only layout and surface slots in `harnessNewWorkspaceDialogTheme`.
 - **Theme variants are complete class sets.** `buttonPrimary`, `buttonQuiet`, `stateError`,
   `entryDirectory`, `workspaceActive`, `sessionArchived`, `indexDotRunning`,
   `editorSurfaceEmpty` and every `sessionStateTone` entry repeat their base classes; the template
@@ -147,6 +142,9 @@ npm run test:fast -- --include='**/workspaces/harness-workspaces-page/harness-wo
 ```
 
 `harness-workspaces-page.component.spec.ts` proves the workspace load/selection, files tree and
-preview states, project lookup, activity sessions and archive flow, every theme slot and session
+preview states, project lookup, activity sessions and archive flow, the in-place dialog open and
+created-workspace selection, every theme slot and session
 state tone through the rendered DOM, the `IDecafComponent` surface, the dark-palette reaction and
-axe; the story spec proves the fifteen stories.
+axe; the story spec proves the fifteen stories. The spec is not in
+`src/frontend/tsconfig.spec.json`: it imports `axe-core` (not installed) and reads
+`src/assets/core.css` (absent), so it does not run under `npm run test:frontend` today.

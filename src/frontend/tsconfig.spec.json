@@ -27,6 +27,8 @@
     "../ui/harness/open-with/**/*.spec.ts",
     "../ui/terminal/**/*.spec.ts",
     "../ui/harness/workspaces/harness-workspace-topbar-host/**/*.spec.ts",
+    "../ui/harness/workspaces/harness-new-workspace-dialog/**/*.spec.ts",
+    "../ui/harness/workspaces/harness-workspaces-list/**/*.spec.ts",
     "src/test-setup.ts",
     "src/polyfills.ts",
     "src/zone-flags.ts",
