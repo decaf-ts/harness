@@ -73,22 +73,22 @@ Proof: run unit | ✓ GET /sessions/:id/events contains one request/header per p
 
 **C16** - The turn panel lists injected context, Input, Thinking, Usage and Request rows in log order, each expanding to a monospace scrollable body (AC 16)
 Proof: walk - on a real-model turn with reasoning, tool usage and a recorded `request/header`, open the timer panel: read the row kinds/titles in DOM order (Injected context group, Input, Thinking, Usage, Request), expand each non-context row and read its body header/pre text; record the titles, order and body starts
-  **Walked:** 
+  **Walked:** 2026-12-21 real-model turn (model `pdm`, custom provider) in the worktree app: panel DOM order `Injected context` group (count 11: runtime-context x6, AGENTS.md, runtime-context x2, time-context, latest-reminder), `Input`, `Request`, `Thinking`, `Request`, `Thinking`, `Usage`; each non-context row expanded to a focusable scrollable `PRE` body (headers Input/Request/Thinking/Request/Thinking/Usage; starts recorded in `evidence/after-turn-panel-walk.md`).
 
 **C17** - The Request row body shows provider/model, tool schema names and the bounded request snapshot text; tool rows stay inline in the assistant message and are not duplicated in the panel (AC 17)
 Proof: walk - open the Request row of a real-model turn: read the provider/model (`custom`/`pdm`), the tool names and the snapshot text start; count tool rows inside the panel (0) and inside the assistant message (>=1); record them
-  **Walked:** 
+  **Walked:** 2026-12-21 Request row body header `Request`; parsed `header.provider: "custom"`, `header.model: "pdm"`, `header.tools: 49` schemas (e.g. apply_patch, ask_user, bash_persistent, compact, create_goal), request snapshot `model: "pdm"`, `system` length 4193, `messages: 3`, `toolNames: 49`, `truncated: true`; tool rows in panel `0`; assistant message inline group `Ran 2 tool calls` expanded to 2 `ngx-decaf-chat-tool` rows (`Read hello.txt`, `skill genui`).
 
 **C18** - `projectSessionTurns` emits one `request` entry for a `request/header` event and none without it (AC 18)
 Proof: run unit | ✓ projectSessionTurns emits a request entry for a request/header event
 
 **C19** - A turn with no panel entries renders the timer label with no chevron and no `aria-expanded`/`aria-controls` trigger (AC 19)
 Proof: walk - set a completed turn with `entries: []` on the `ngx-decaf-chat-telemetry` component (or seed a log producing no entries): read the label, chevron count and `aria-expanded`/`aria-controls` attributes; record them
-  **Walked:** 
+  **Walked:** 2026-12-21 mounted `ngx-decaf-chat-telemetry` in the walk app with turn `{status: "completed", startedAt: now-2000, durationMs: 2000, entries: []}` set through the Angular dev-mode component handle; trigger click read label `Completed in 2s`, chevron count `0`, `aria-expanded` absent, `aria-controls` absent, panel stays closed.
 
 **C20** - Live and reopened panels show the same Input, Thinking, Usage, Request and injected-context rows for the same turn (AC 20)
 Proof: walk - record the live panel row titles/order and timer label for a real-model turn, reload the session URL, open the same turn panel and read the same values; record both lists and the label delta
-  **Walked:** 
+  **Walked:** 2026-12-21 live panel: label `Completed in 2s`, Injected context count 11 (same 11 injection rows), entry rows `Input, Request, Thinking, Request, Thinking, Usage`; after reloading the same session URL and opening the panel: label `Completed in 2s`, Injected context count 11 with the same injection rows, same 6 entry rows in the same order; label delta `0s`.
 
 ## Coverage
 
@@ -122,4 +122,4 @@ Proof: walk - record the live panel row titles/order and timer label for a real-
 - **Dispatched:** none
 - **Boundary:** none yet
 - **Abandoned:** none
-- **Walked:** none yet
+- **Walked:** C16, C17, C19, C20 on 2026-12-21 (real-model turn `pdm` in the worktree app; see `evidence/after-turn-panel-walk.md`)

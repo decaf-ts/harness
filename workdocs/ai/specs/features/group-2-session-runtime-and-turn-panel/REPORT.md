@@ -400,3 +400,180 @@ commit) and fail before the implementation, then pass at the head.
 - planner: not available
 
 PLANNER: DONE
+
+## Implementation report
+
+### What was built and why
+
+**TICKET-21-12-2026-03 — cancel running turn and tools**
+
+- `POST /sessions/:id/turns/current/cancel` (`SessionsController.cancelTurn`) accepts an optional `{ reason?: string }` body and returns `Promise<CancelTurnResult>`.
+- `SessionsApiService.cancelTurn(sessionId, reason?, ...args)` validates the session through `getSession` (404 `SessionNotFoundError` for unknown ids), trims the reason (fallback `"cancelled by client"`), calls `SessionLogService.cancelRunningTurns(sessionId, normalizedReason)`, logs, and returns `{ sessionId, cancelled: aborted > 0 }`. It never appends `turn/end`, never awaits settlement and does not clear queued turns; the agent loop records `step/end` cancelled and `turn/end` `status: "cancelled"`, `finishReason: "aborted"` on abort.
+- Tool cancellation: `ConcurrencyLimits.signal?: AbortSignal` (`src/core/tools/Tool.ts`) is passed by `AgentLoopService` as `{ ...(options.toolLimits ?? {}), ...(options.signal ? { signal: options.signal } : {}) }`. `ToolRegistry` threads it through `execute` -> `runOne` -> `invoke`: in `runOne`, an already-aborted batch signal returns a failed `HarnessError("Tool call cancelled", "ToolCancelledError", 499)` result without running pre-execute or the tool body, still runs post-execute and appends `tool/result`; in `invoke`, `ToolExecutionContext.signal` combines the timeout controller, deadline signal and batch signal with `AbortSignal.any` (single unique source passed directly).
+- Frontend: `HarnessApiClient.cancelTurn(sessionId, reason?)` posts the cancel route with `{ ...(reason ? { reason } : {}) }` and normalizes the response to `{ sessionId, cancelled: raw.cancelled === true }`. `HarnessAgentChatTransport` stores `sessionId` on `ActiveHarnessRun`; `cancel(runId)` awaits `api.cancelTurn(sessionId)` before `controller.abort()` and local settlement; a rejected server call is logged with `log.warn(..., { error })` and the local `workflow.cancelled` terminal still settles.
+- `jest.config.cjs` maps the five `@harness/*` aliases (`ui`, `files`, `slots`, `gen-ui`, `agent`) mirroring `src/frontend/tsconfig.json`.
+
+**TICKET-21-12-2026-04 — request header producer**
+
+- `src/core/llm/redaction.ts` exports `scrubSensitivePatterns(value: string): string` (URL scrub + token patterns, no whitespace collapse or clamp); `redactSensitiveText` calls it and keeps its exact output (whitespace collapse, 300-char clamp, `undefined` for non-strings).
+- New pure `src/core/agent/requestSnapshot.ts` exports `REQUEST_SNAPSHOT_MAX_STRING_CHARS = 4096`, `REQUEST_SNAPSHOT_MAX_BYTES = 32768`, `buildRequestHeaderPayload(input)` and its input/output interfaces.
+- `AgentLoopService.runTurn` captures `committedSystem` when appending `system/message` and passes a recorder callback into `streamWithFallback`/`executeSelection`; the callback builds the payload and `appendAndEmit("request/header", payload)` immediately before each actual `llm.stream` call (no-routing path, `chain.length <= 1` path and each routing fallback `selection`), using the effective `selection.provider`/`selection.model` and the scoped request. The pre-step abort path records no header. No `request/context` event is emitted.
+
+**TICKET-21-12-2026-05 residual — turn panel completion**
+
+- `TurnPanelEntry.kind` gains `"request"`; `projectSessionTurns` folds `request/header` into one `{ kind: "request", seq, title: "Request", text: JSON.stringify({ header, request }, null, 2), data: { header, request } }` entry in log order; existing entries/order are unchanged.
+- `DcfChatTelemetryComponent` adds `entryRows` (non-tool, non-context entries in log order: `input`, `reasoning`, `usage`, `request`) rendered after the existing Injected context group. Labels resolve `component.agent.chat_telemetry.turn.entry.<kind>` and fall back to the entry title for `request`; bodies show `entry.text` or stringified `entry.data` in a focusable monospace scrollable `pre` (`data-slot="turn-pre"`). The Injected context group and its injection rows are unchanged. When the turn has no panel entries (`hasEntries()` false), the header trigger hides the chevron, passes `undefined` for `ariaExpanded`/`ariaControls` so both attributes are omitted, and the click is a no-op while the timer label remains.
+
+### Data shape
+
+- Cancel result: `{ sessionId: string, cancelled: boolean }`; route `POST /sessions/:id/turns/current/cancel`, optional `{ reason?: string }`.
+- `request/header` payload:
+  `{ turnId, step, stepId, agentId, sessionId, header, request }`, where
+  `header = { provider, model, system?, tools?, prefix?: true }` satisfies `TokenMeterRequestHeader` (`system = request.system ?? committedSystem`, omitted when empty; `tools` = full final `LlmToolDefinition[]` with strings/secret-named fields scrubbed and no truncation; `prefix` only when `request.prefix === true`);
+  `request = { model, system?, messages, toolNames, ...defined optional options, truncated?: true, omittedMessages?: number }`. Whitelisted optional fields: `toolChoice`, `temperature`, `topP`, `maxTokens`, `stop`, `reasoning`, `prefix`, `logprobs`, `topLogprobs`, `includeReasoningContent`, `fim`, `extra`; never `signal`, `sessionId`, `credentialScope` or `tools`.
+- Redaction: `scrubSensitivePatterns` on every string; any object key matching `/\b(api[-_]?key|authorization|cookie|set-cookie|token|secret|password|passwd|credential)\b/i` becomes `"[redacted]"` (so `maxTokens` is preserved). Strings over 4096 chars become `first 4096` + `…[truncated <removed> chars; sha256 <hex>]` where `<hex>` is sha256 of the full redacted string and `<removed> = length - 4096`. When serialized `request` (measured with `truncated`/`omittedMessages` included) exceeds 32768 UTF-8 bytes, oldest message `content` becomes `[omitted: <original length> chars; sha256 <hex>]` (`<hex>` of the original content string, or of `JSON.stringify(content)` when non-string), then oldest messages are shifted with `omittedMessages`; `truncated: true` is set whenever any cap/omission/drop applied. Input is never mutated.
+- Projected turn entry: `{ kind: "request", seq: event.seq, title: "Request", text: JSON.stringify({ header, request }, null, 2), data: { header, request } }`.
+
+### Deviations and flagged decisions
+
+- The planner evidence files referenced as `evidence/TRACE.md`, `evidence/PROPOSALS.md`, `evidence/BASELINE.md` live under `workdocs/ai/tasks/TICKET-21-12-2026-03-04-lane4-stop-and-request-header/evidence/` (the spec folder had no `evidence/` at start); they were read from there and the new `after-*.md` evidence was written to this spec folder's `evidence/`.
+- `src/ui/agent/components/chat-telemetry/theme.ts` is unchanged: the new rows reuse the existing `turnRowWrap`/`turnRow`/`turnRowLabel`/`turnRowChevron`/`turnBody`/`turnBodyHeader`/`turnPre` theme slots (no new visual class was needed).
+- No new i18n key was added: the `input`/`reasoning`/`usage` labels use the existing `entry.*` keys and `request` falls back to its projected title `Request`.
+- Secret-named tool schema fields are replaced whole with `"[redacted]"` (e.g. `properties.apiKey` -> `"[redacted]"`), matching the contract "replace any object field whose key matches a secret name".
+- `header.system` keeps the full assembled prompt; only the `request` snapshot bounds its `system` copy (live run: header 24594 chars, request.system 4193 chars with the sha256 marker).
+- `tests/integration/core/agent-loop.test.ts` registers a prompt tool-schema provider for the `echo` test tool in `beforeEach` so the recorded `header.tools` carries `echo`, matching the regression requirement.
+- The transport warning call uses `{ error }` metadata (the `Logging` type rejected a raw `unknown` as `LogMeta`).
+- `DECISION FLAGGED FOR REVIEW: BYTE-CAP MEASUREMENT INCLUDES truncated/omittedMessages FIELDS - the loop measures JSON.stringify(requestSnapshot) with the flags included so the final serialized snapshot never crosses 32768 bytes.`
+- `DECISION FLAGGED FOR REVIEW: TRUNCATION MARKER LENGTH - …[truncated <n> chars] uses the number of removed characters (length - 4096); [omitted: <n> chars] uses the original content length.`
+
+### Changed files and commits
+
+- `24582d4` `test(session): pin turn cancel contract` — `tests/integration/server/session-turn-cancel.test.ts`, `tests/integration/core/tool-cancel.test.ts`, `tests/integration/frontend/harness-agent-chat-transport.test.ts`, `tests/integration/frontend/harness-loopback-server.ts`, spec folder (`IMPLEMENTER-PROMPT.md`, `REPORT.md`, `REVIEWER-PROMPT.md`, `checks.md`, `plan.md`).
+- `5fad485` `feat(session): cancel running turn and tools` — `src/server/controllers/sessions.controller.ts`, `src/server/services/SessionsApiService.ts`, `src/core/tools/Tool.ts`, `src/core/tools/ToolRegistry.ts`, `src/core/agent/AgentLoopService.ts` (tool signal pass), `src/frontend/src/app/services/harness-api.client.ts`, `src/frontend/src/app/transport/harness-agent-chat.transport.ts`, `jest.config.cjs`, `tests/integration/core/tool-cancel.test.ts`.
+- `9e8c725` `test(agent): pin request header snapshot` — `tests/unit/core/agent/request-snapshot.test.ts`, `tests/integration/core/agent-loop.test.ts`, `tests/unit/core/session/projections.test.ts`, `tests/unit/core/llm/redaction-security.test.ts`, `tests/integration/server/session-request-header.test.ts`.
+- `7e53c07` `feat(agent): record request header per provider call` — `src/core/llm/redaction.ts`, `src/core/agent/requestSnapshot.ts`, `src/core/agent/AgentLoopService.ts`, `tests/integration/core/agent-loop.test.ts`, `tests/unit/core/agent/request-snapshot.test.ts`.
+- `fb57856` `test(session): pin request turn panel entry` — `tests/unit/core/session/projection-turns.test.ts`.
+- `4d02fa6` `feat(agent): complete the turn panel rows` — `src/shared/session/projections.ts`, `src/ui/agent/components/chat-telemetry/chat-telemetry.component.{ts,html}`, `src/ui/agent/components/chat-telemetry/README.md`, `src/frontend/src/app/transport/harness-agent-chat.transport.ts` (warning metadata type).
+- `b60bdcf` `docs(session): document turn cancel and request header` — `README.md`, `workdocs/5-HowToUse.md`, `src/server/AGENTS.md`, `src/core/AGENTS.md`, `PARITY.md`.
+- `c9b74ff` `docs(session): update touched symbol documentation` — `src/core/tools/ToolRegistry.ts`, `src/shared/session/projections.ts`, `src/ui/agent/components/chat-telemetry/chat-telemetry.component.ts` (JSDoc only).
+- This report/evidence/checks commit.
+
+### Proofs — post-implementation output (verbatim)
+
+```text
+$ NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/core/agent/request-snapshot.test.ts tests/unit/core/session/projections.test.ts tests/unit/core/session/projection-turns.test.ts tests/unit/core/llm/redaction-security.test.ts tests/integration/core/agent-loop.test.ts tests/integration/core/tool-cancel.test.ts tests/integration/server/session-turn-cancel.test.ts tests/integration/server/session-request-header.test.ts --runInBand --verbose
+PASS tests/integration/core/agent-loop.test.ts
+    ✓ records one request/header before each provider call in the turn sequence (89 ms)
+    ✓ pre-step abort records no request/header (22 ms)
+    ✓ stops at maxSteps with a max-tokens turn end and no dangling step (45 ms)
+PASS tests/integration/core/tool-cancel.test.ts
+    ✓ ToolRegistry.execute with an already-aborted signal returns ToolCancelledError 499 without invoking the tool (26 ms)
+    ✓ in-flight tool sees its context signal abort and no later batch call starts (10 ms)
+    ✓ AgentLoopService.runTurn tool turn aborted through its AbortController ends cancelled and starts no later tool call (34 ms)
+PASS tests/integration/server/session-request-header.test.ts
+    ✓ GET /sessions/:id/events contains one request/header per provider call with header and snapshot (85 ms)
+PASS tests/integration/server/session-turn-cancel.test.ts
+    ✓ POST /sessions/:id/turns/current/cancel aborts a running turn and returns cancelled true (77 ms)
+    ✓ POST /sessions/:id/turns/current/cancel returns 404 for an unknown session (7 ms)
+    ✓ POST /sessions/:id/turns/current/cancel returns cancelled false on an idle session without a duplicate turn/end (68 ms)
+PASS tests/unit/core/agent/request-snapshot.test.ts
+    ✓ buildRequestHeaderPayload shapes header and request with only the allowed fields (2 ms)
+    ✓ request snapshot excludes signal, sessionId and credentialScope
+    ✓ request snapshot scrubs secret patterns and secret-named fields while keeping maxTokens (2 ms)
+    ✓ request snapshot caps long strings with a sha256 marker
+    ✓ request snapshot caps serialized bytes by omitting oldest message content (1 ms)
+    ✓ request snapshot drops oldest messages when hashed contents still overflow (1 ms)
+    ✓ buildRequestHeaderPayload does not mutate its input (1 ms)
+PASS tests/unit/core/llm/redaction-security.test.ts
+      ✓ scrubSensitivePatterns scrubs patterns without clamping
+PASS tests/unit/core/session/projection-turns.test.ts
+    ✓ projectSessionTurns emits a request entry for a request/header event (1 ms)
+PASS tests/unit/core/session/projections.test.ts
+    ✓ applies a request/header payload and prices header.tools (1 ms)
+Test Suites: 8 passed, 8 total
+Tests:       45 passed, 45 total
+```
+
+```text
+$ NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=4096" npx jest tests/integration/frontend/harness-agent-chat-transport.test.ts -t "STEP 3" --runInBand --verbose
+    ✓ STEP 3 - Stop calls the server cancel endpoint before settling the local terminal (168 ms)
+Test Suites: 1 passed, 1 total
+Tests:       5 skipped, 1 passed, 6 total
+```
+
+```text
+$ NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=8192" npx jest --runInBand --testPathPatterns="tests/(unit/core/(session/projections|session/rewind|llm/(token-meter|mock-service))|integration/(core/(agent-loop|tool-deadline|workspace/activity-http|ai-fallback-429|ai-provider-transcript-shape|agent/per-request-credential-scope)|server/session-http-routes))\.test\.ts$"
+PASS tests/integration/core/agent-loop.test.ts
+PASS tests/integration/core/agent/per-request-credential-scope.test.ts
+PASS tests/integration/core/ai-fallback-429.test.ts
+PASS tests/integration/core/ai-provider-transcript-shape.test.ts
+PASS tests/integration/core/tool-deadline.test.ts
+PASS tests/integration/core/workspace/activity-http.test.ts
+PASS tests/integration/server/session-http-routes.test.ts
+PASS tests/unit/core/llm/mock-service.test.ts
+PASS tests/unit/core/llm/token-meter.test.ts
+PASS tests/unit/core/session/projections.test.ts
+PASS tests/unit/core/session/rewind.test.ts
+Test Suites: 11 passed, 11 total
+Tests:       50 passed, 50 total
+```
+
+Build/lint gates:
+
+```text
+$ npx tsc -p tsconfig.json --noEmit
+TypeScript: No errors found
+$ (cd src/frontend && npx tsc -p tsconfig.app.json --noEmit 2>&1) | grep "error TS" | grep -v TS6059
+(no output)
+$ npx eslint src/core/agent src/core/tools src/core/llm src/server/controllers/sessions.controller.ts src/server/services/SessionsApiService.ts src/shared/session --no-warn-ignored
+ESLint: No issues found
+$ npm run build
+Scripts built successfully.
+```
+
+Pre-implementation failing runs were not captured verbatim: the test-first commits `24582d4`, `9e8c725` and `fb57856` precede their feature commits (`5fad485`, `7e53c07`, `4d02fa6`) and were committed before the implementation; the outputs above are the post-implementation runs.
+
+Known pre-existing failure remained out of scope: transport STEP 4 fails at base (`Expected no terminal is invented for a closed stream to be 0 and received 1`, see `BUG-21-12-2026-10` / `evidence/BASELINE.md`); STEP 4 was not changed.
+
+### Live scenario result
+
+- T03 live cancel: PASS — `evidence/after-t03-live-cancel.md` (201 `{sessionId, cancelled: true}`, `step/end` cancelled, `turn/end` `cancelled`/`aborted`, no `assistant/message`, second cancel `cancelled: false`, unknown 404).
+- T04 live request header: PASS — `evidence/after-t04-live-request-header.md` (1 `request/header` before 1 `assistant/message`, `header.provider: "custom"`, `header.model: "pdm"`, non-empty full `header.system`, 49 tool schemas, bounded `request` snapshot with 3 messages/49 toolNames, 0 secret env values leaked across 3 checked names).
+- Turn panel walks C16/C17/C19/C20: PASS — `evidence/after-turn-panel-walk.md`; `checks.md` Walked lines filled.
+
+### Full integration suite (detached)
+
+Started `2026-12-21T08:10:49Z`, stopped at the 15-minute gate
+`2026-12-21T08:26:10Z` (exit `143`, killed by PID; log in scratch outside the
+repo). By the cutoff: `171` PASS suite lines and `21` FAIL suite lines. The
+failed suites are all in provider/plugin/runner/workflow areas
+(`provider-connection-test-success`, `provider-credential-regression`,
+`workflow-rest-journey`, `creator-*`, `*-plugin-*`, `p9m-catalogue-live`,
+`p9v-plugin-contributions-live`, `rewind-plugin`, `runners-*`,
+`saa-3804-background-flows`, `files-plugin-inactive`, `memory-plugin-*`,
+`office-plugin-allowlisted`, `live-route-coverage`), none touching the changed
+cancellation/request-header/turn-panel paths; consistent with the base
+failures tracked in `BUG-21-12-2026-10`. All scoped suites (8 suites/45 tests),
+the transport STEP 3 gate and the 11-suite baseline consumer list (50 tests)
+passed at the final head.
+
+### Documented symbols
+
+- `SessionsApiService.cancelTurn`, `CancelTurnResult` (`src/server/services/SessionsApiService.ts`)
+- `SessionsController.cancelTurn` (`src/server/controllers/sessions.controller.ts`)
+- `ConcurrencyLimits.signal`, `ToolExecutionContext.signal` (`src/core/tools/Tool.ts`)
+- `ToolRegistry.execute` JSDoc (`src/core/tools/ToolRegistry.ts`)
+- `AgentLoopService.runTurn` JSDoc (`src/core/agent/AgentLoopService.ts`)
+- `REQUEST_SNAPSHOT_MAX_STRING_CHARS`, `REQUEST_SNAPSHOT_MAX_BYTES`, `RequestHeaderSnapshotInput`, `RequestSnapshot`, `RequestHeaderPayload`, `buildRequestHeaderPayload` (`src/core/agent/requestSnapshot.ts`)
+- `scrubSensitivePatterns`, `redactSensitiveText` JSDoc (`src/core/llm/redaction.ts`)
+- `HarnessApiClient.cancelTurn` (`src/frontend/src/app/services/harness-api.client.ts`)
+- `HarnessAgentChatTransport` class/cancel JSDoc (`src/frontend/src/app/transport/harness-agent-chat.transport.ts`)
+- `TurnPanelEntry`, `projectSessionTurns` JSDoc (`src/shared/session/projections.ts`)
+- `DcfChatTelemetryComponent` JSDoc and new `entryRows`/`hasEntries`/`entryLabel`/`entryBody` helpers (`src/ui/agent/components/chat-telemetry/chat-telemetry.component.ts`), `README.md` updated
+- `README.md`, `workdocs/5-HowToUse.md`, `src/server/AGENTS.md`, `src/core/AGENTS.md`, `PARITY.md` updated
+
+## Tokens
+- planner: not available
+- implementer: not available
+
+STATUS: DONE
