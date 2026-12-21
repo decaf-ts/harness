@@ -98,6 +98,17 @@ describe("AgentLoopService end-to-end (RAM adapter + MockLlmService)", () => {
     loop = new AgentLoopService();
     echo = new EchoTool();
     track(tools.register(echo));
+    track(
+      prompts.tools(() => ({
+        schemas: [
+          {
+            name: echo.name,
+            description: echo.description,
+            parameters: echo.parameters,
+          },
+        ],
+      }))
+    );
     const session = await sessions.createSession({
       title: "agent loop",
       model: "mock-model",
@@ -251,6 +262,7 @@ describe("AgentLoopService end-to-end (RAM adapter + MockLlmService)", () => {
           "request.toolNames includes echo"
         );
         report.assertToBe(
+          true,
           headerEvent.seq <
             result.events.find(
               (event) =>

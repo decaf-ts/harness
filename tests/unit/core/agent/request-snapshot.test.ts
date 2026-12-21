@@ -203,7 +203,7 @@ describe("request/header snapshot builder", () => {
     expect(payload.header.system).toContain("Bearer [redacted]");
     expect(payload.header.tools?.[0].description).toContain("Bearer [redacted]");
     expect(
-      ((payload.header.tools?.[0].parameters as any)?.properties?.apiKey?.default)
+      ((payload.header.tools?.[0].parameters as any)?.properties?.apiKey)
     ).toBe("[redacted]");
     expect((payload.request.extra as any).apiKey).toBe("[redacted]");
     expect((payload.request.extra as any).api_key).toBe("[redacted]");

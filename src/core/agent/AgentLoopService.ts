@@ -43,6 +43,7 @@ import {
   type AgentModelSelection,
   type AgentStatus,
 } from "./Agent";
+import { buildRequestHeaderPayload } from "./requestSnapshot";
 
 /**
  * @description Minimal LLM seam accepted by {@link AgentLoopService.runTurn}
@@ -477,10 +478,11 @@ export class AgentLoopService extends Service {
    * publishing `llm/stream`, persist the assistant message, execute tool calls
    * through {@link ToolRegistry}, and persist each step. Durable
    * `turn/start`, `step/start`, `user/message`, `system/message`,
-   * `assistant/message`, `tool/call`, `tool/result`, `step/end`, and
- * `turn/end` events are appended to the session log and mirrored live on the
- * bus. Usage is summed across steps in tokens. Provider and tool failures
- * propagate to the caller and leave the agent in the `error` state.
+   * `request/header` (one per actual provider call), `assistant/message`,
+   * `tool/call`, `tool/result`, `step/end`, and `turn/end` events are appended
+   * to the session log and mirrored live on the bus. Usage is summed across
+   * steps in tokens. Provider and tool failures propagate to the caller and
+   * leave the agent in the `error` state.
  * @param {string} sessionId - the session to run against.
  * @param {string | Object} input - raw text or `{ content, id?, message? }`.
  * @param {AgentTurnOptions} options - per-turn overrides; defaults to `{}`.
@@ -559,6 +561,7 @@ export class AgentLoopService extends Service {
     let inputCommitted = false;
     let turnStarted = false;
     let turnEnded = false;
+    let committedSystem: string | undefined;
 
     const append = async (
       type: string,
@@ -681,6 +684,7 @@ export class AgentLoopService extends Service {
                 ? `${effective.assembly.system}\n\n${options.systemPrompt}`
                 : effective.assembly.system,
             };
+            committedSystem = systemMessage.content;
             const sections = renderPromptSections({
               sections: effective.assembly.sections,
               variables: effective.assembly.variables,
@@ -716,6 +720,27 @@ export class AgentLoopService extends Service {
           ...(credentialScope ? { credentialScope } : {}),
         };
 
+        const recordRequestHeader = async (
+          selection: LlmSelection,
+          scopedRequest: LlmRequest
+        ): Promise<void> => {
+          const payload = buildRequestHeaderPayload({
+            turnId,
+            step,
+            stepId,
+            agentId: agent.id,
+            sessionId,
+            provider: selection.provider,
+            model: selection.model,
+            request: scopedRequest,
+            committedSystem,
+          });
+          await appendAndEmit(
+            "request/header",
+            payload as unknown as Record<string, any>
+          );
+        };
+
         try {
           const streamed = await this.streamWithFallback(
             request,
@@ -733,6 +758,7 @@ export class AgentLoopService extends Service {
             primary,
             sessionId,
             agent.id,
+            recordRequestHeader,
             ...args
           );
           response = streamed.response;
@@ -998,10 +1024,12 @@ export class AgentLoopService extends Service {
     primary: LlmSelection,
     sessionId: string,
     agentId: string,
+    recordHeader: (selection: LlmSelection, request: LlmRequest) => Promise<void>,
     ...args: MaybeContextualArg<any>
   ): Promise<{ response: LlmResponse; selection?: LlmSelection }> {
     const routing = this.routing;
     if (!routing) {
+      await recordHeader(primary, request);
       return {
         response: await llm.stream(request, onChunk, ...args),
         selection: primary,
@@ -1011,18 +1039,17 @@ export class AgentLoopService extends Service {
     try {
       chain = routing.chain("primary", { agentId }, primary);
     } catch {
+      await recordHeader(primary, request);
       return {
         response: await llm.stream(request, onChunk, ...args),
         selection: primary,
       };
     }
     if (chain.length <= 1) {
+      const scoped: LlmRequest = { ...request, model: primary.model };
+      await recordHeader(primary, scoped);
       return {
-        response: await llm.stream(
-          { ...request, model: primary.model },
-          onChunk,
-          ...args
-        ),
+        response: await llm.stream(scoped, onChunk, ...args),
         selection: primary,
       };
     }
@@ -1034,7 +1061,14 @@ export class AgentLoopService extends Service {
         agentId,
         selection: primary,
         execute: (selection) =>
-          this.executeSelection(request, onChunk, llm, selection, ...args),
+          this.executeSelection(
+            request,
+            onChunk,
+            llm,
+            selection,
+            recordHeader,
+            ...args
+          ),
       },
       ...args
     );
@@ -1046,6 +1080,7 @@ export class AgentLoopService extends Service {
     onChunk: LlmChunkHandler,
     llm: LlmServiceLike,
     selection: LlmSelection,
+    recordHeader: (selection: LlmSelection, request: LlmRequest) => Promise<void>,
     ...args: MaybeContextualArg<any>
   ): Promise<LlmResponse> {
     const scoped: LlmRequest = { ...request, model: selection.model };
@@ -1062,6 +1097,7 @@ export class AgentLoopService extends Service {
         );
       }
     }
+    await recordHeader(selection, scoped);
     return llm.stream(scoped, onChunk, ...args);
   }
 

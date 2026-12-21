@@ -47,11 +47,32 @@ export function redactUrl(value: string): string {
 }
 
 /**
+ * @description Scrub secret patterns from text without collapsing or clamping
+ * @summary Removes URL userinfo/query/fragment data and the token patterns
+ * (`Bearer`, `sk-...`, `api_key=...`/`token=...`/`secret=...`/`password=...`
+ * assignments) while preserving all other characters, whitespace and length.
+ * Callers bound the result themselves when they need a size limit.
+ * @param {string} value - the text to scrub.
+ * @return {string} the scrubbed text, unchanged for non-string or empty input.
+ * @function scrubSensitivePatterns
+ * @category Llm
+ */
+export function scrubSensitivePatterns(value: string): string {
+  if (typeof value !== "string" || !value.length) return value;
+  let text = scrubUrl(value);
+  for (const [pattern, replacement] of TOKEN_PATTERNS) {
+    text = text.replace(pattern, replacement);
+  }
+  return text;
+}
+
+/**
  * @description Scrub secrets out of free-form error text before persisting it
- * @summary Removes bearer tokens, common API-key assignments, provider key
- * prefixes, and URL userinfo/query data, then caps the length. Durable session
- * events and event-bus frames must never carry raw provider error messages, so
- * fallback records pass detail through this function.
+ * @summary Runs {@link scrubSensitivePatterns} (bearer tokens, common API-key
+ * assignments, provider key prefixes, and URL userinfo/query data), collapses
+ * whitespace, then caps the length. Durable session events and event-bus frames
+ * must never carry raw provider error messages, so fallback records pass detail
+ * through this function.
  * @param {unknown} value - the raw error message or arbitrary text.
  * @return {string | undefined} the scrubbed text, or undefined when empty.
  * @function redactSensitiveText
@@ -59,10 +80,7 @@ export function redactUrl(value: string): string {
  */
 export function redactSensitiveText(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
-  let text = scrubUrl(value);
-  for (const [pattern, replacement] of TOKEN_PATTERNS) {
-    text = text.replace(pattern, replacement);
-  }
+  let text = scrubSensitivePatterns(value);
   text = text.replace(/\s+/g, " ").trim();
   if (!text.length) return undefined;
   return text.length > 300 ? `${text.slice(0, 297)}...` : text;
