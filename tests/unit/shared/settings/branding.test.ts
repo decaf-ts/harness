@@ -1,11 +1,19 @@
 import {
   DEFAULT_BRANDING_SETTINGS,
+  DEFAULT_DOCUMENT_TITLE,
   HERO_HEADLINE_MAX_LENGTH,
   normalizeBrandingSettings,
+  normalizeBrowserTitle,
+  resolveBrandingDocumentTitle,
   validateBrandingPatch,
   validateBrandingUpload,
 } from "../../../../src/shared/settings";
 import { HarnessError } from "../../../../src/shared/errors";
+
+/** Mirrors the HTML title getter's ASCII-whitespace collapse. */
+function documentTitleAfterAssignment(value: string): string {
+  return value.replace(/[\t\n\f\r ]+/g, " ").trim();
+}
 
 describe("branding rules", () => {
   test("C21 the hero headline accepts 80 characters and rejects 81", () => {
@@ -39,6 +47,15 @@ describe("branding rules", () => {
     expect(normalized.harnessName).toBe("");
     expect(normalized.appTitle).toBe("");
     expect(normalizeBrandingSettings(undefined)).toEqual(DEFAULT_BRANDING_SETTINGS);
+  });
+
+  test("the document title collapses whitespace to a fixed point and falls back to Decaf Harness", () => {
+    const resolved = resolveBrandingDocumentTitle("My  App");
+    expect(resolved).toBe("My App");
+    expect(documentTitleAfterAssignment(resolved)).toBe(resolved);
+    expect(resolveBrandingDocumentTitle("")).toBe(DEFAULT_DOCUMENT_TITLE);
+    expect(resolveBrandingDocumentTitle(" \t ")).toBe(DEFAULT_DOCUMENT_TITLE);
+    expect(normalizeBrowserTitle("  My\nApp\t ")).toBe("My App");
   });
 
   test("validateBrandingUpload enforces targets, media types and caps", () => {

@@ -5,3 +5,4 @@
  */
 export * from "./workspace-preferences";
 export * from "./branding";
+export * from "./validation";

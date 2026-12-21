@@ -8,8 +8,10 @@
     @for (action of actions(); track action.id) {
       <ngx-decaf-button
         type="button"
+        expand="full"
         [unstyled]="true"
         [className]="theme.listAction"
+        class="[&>div]:w-full [&>div>button]:w-full"
         [attr.data-testid]="'shell-menu-action-row-' + action.id"
         (clickEvent)="handleAction(action)"
       >

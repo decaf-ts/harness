@@ -204,6 +204,62 @@ describe("branding asset routes", () => {
     expect(updated.body.values?.branding?.heroHeadline).toBe("Headline");
   });
 
+  test("branding image GET is anonymous while every other REST route still requires the bearer token", async () => {
+    const { createRestAuthGuard } = await import(
+      "../../../src/server/bootstrap"
+    );
+    const guard = createRestAuthGuard("127.0.0.1", "review-token");
+    const call = (
+      method: string,
+      url: string,
+      authorization?: string
+    ): { status: number | undefined; next: boolean } => {
+      const req = {
+        method,
+        url,
+        headers: authorization ? { authorization } : {},
+      } as any;
+      const res = {
+        statusCode: 200,
+        body: "",
+        setHeader() {},
+        end(body: string) {
+          res.body = body;
+        },
+      } as any;
+      let next = false;
+      guard(req, res, () => {
+        next = true;
+      });
+      return { status: next ? 200 : res.statusCode, next };
+    };
+
+    expect(call("GET", "/branding/logo")).toEqual({ status: 200, next: true });
+    expect(call("GET", "/branding/favicon?v=3")).toEqual({
+      status: 200,
+      next: true,
+    });
+    expect(call("GET", "/branding/unknown")).toEqual({
+      status: 401,
+      next: false,
+    });
+    expect(call("GET", "/settings")).toEqual({ status: 401, next: false });
+    expect(call("PUT", "/branding/logo")).toEqual({
+      status: 401,
+      next: false,
+    });
+    expect(call("DELETE", "/branding/logo")).toEqual({
+      status: 401,
+      next: false,
+    });
+    expect(
+      call("PUT", "/branding/logo", "Bearer review-token")
+    ).toEqual({ status: 200, next: true });
+    expect(
+      call("GET", "/settings", "Bearer review-token")
+    ).toEqual({ status: 200, next: true });
+  });
+
   test("C38 a foreign origin cannot upload branding", async () => {
     await remove("logo");
     const before = await brandingSettings();

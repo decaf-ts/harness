@@ -20,9 +20,11 @@ import { Router } from "@angular/router";
 import type { NavigationEnd } from "@angular/router";
 import {
   DEFAULT_BRANDING_SETTINGS,
+  DEFAULT_DOCUMENT_TITLE,
   DEFAULT_WORKSPACE_PREFERENCES,
   normalizeBrandingSettings,
   normalizeWorkspacePreferences,
+  resolveBrandingDocumentTitle,
 } from "@decaf-ts/harness/shared";
 import type {
   BrandingSettings,
@@ -31,8 +33,7 @@ import type {
 } from "@decaf-ts/harness/shared";
 import { HARNESS_PREFERENCES_API } from "./harness-preferences-api";
 
-/** Default browser tab title when no application title is set. */
-export const DEFAULT_DOCUMENT_TITLE = "Decaf Harness";
+export { DEFAULT_DOCUMENT_TITLE };
 /** Attribute marking the branding-managed favicon link. */
 const BRAND_FAVICON_ATTR = "data-harness-brand-favicon";
 
@@ -254,9 +255,7 @@ export class HarnessPreferencesService {
   /** Apply the document title and favicon link for a branding snapshot. */
   private applyDocumentBranding(branding: BrandingSettings): void {
     if (typeof document === "undefined") return;
-    const title = branding.appTitle.trim()
-      ? branding.appTitle
-      : DEFAULT_DOCUMENT_TITLE;
+    const title = resolveBrandingDocumentTitle(branding.appTitle);
     if (document.title !== title) document.title = title;
     let link = document.head.querySelector<HTMLLinkElement>(
       `link[${BRAND_FAVICON_ATTR}]`

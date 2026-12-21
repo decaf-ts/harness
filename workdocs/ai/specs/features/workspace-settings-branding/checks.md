@@ -49,7 +49,7 @@ Proof: run jest | ✓ C7 an invalid work folder is rejected with 400 and nothing
 
 **C8** - The work folder row shows its invalid message after a rejected save (AC 6)
 Proof: walk - open `/settings/workspace`, type `/etc` (or `a/../b`) in "Work folder" and save: read the `PUT /settings` 400 `ValidationError` response and the work folder row's invalid message on screen; record the status and the message text
-**Walked:** Typed `/etc` in "Work folder" and clicked Update: `PUT /settings` 400 Bad Request; on screen alert `[data-testid="main-save-error"]` showed "Work folder must be a relative path inside the repository".
+**Walked:** Typed `/etc` in "Work folder" and clicked Update: `PUT /settings` 400 Bad Request; the Work folder row showed `* Work folder must be a relative path inside the repository` (role=alert, id `workFolder-...-error`), input `aria-invalid="true"`, `aria-describedby="workFolder-...-error workFolder-...-helper"`, no form-level alert (fix round 1).
 
 **C9** - With no `workspace` group stored the preferences read `icons`, `icons`, `workdocs/ai` (AC 7)
 Proof: run jest | ✓ C9 an absent workspace group reads the defaults
@@ -81,7 +81,7 @@ Proof: walk - in "Icons" mode on the workspace route read the logo-line actions 
 
 **C15** - `list` mode on an expanded sidebar renders one row per registered action (icon, label, shortcut keys when bound) in order and no overflow button, also with a fifth action past the inline limit (AC 14)
 Proof: walk - in "List" mode on an expanded workspace sidebar read the rows below the logo line: one row per registered action (Home, Search, Refresh, New session) with icon and label and no overflow button; with a temporary fifth registered action a fifth row renders and no overflow button appears (remove the temporary action); record the row labels and the overflow count
-**Walked:** "List" mode expanded/pinned: rows Home, Search sessions, Refresh sessions, New session below the logo line above the workspace selector, icon + label each, overflow count 0; with a temporary fifth registered action a fifth row (`shell-menu-action-row-temp-walk-action`) rendered and overflow stayed 0 (temporary action removed).
+**Walked:** "List" mode expanded/pinned: rows Home, Search sessions, Refresh sessions, New session below the logo line above the workspace selector, icon + label each, overflow count 0; at 1440x900 each host and inner button is 211 px wide and the labels fit without truncation (label clientWidth == scrollWidth == 169); with a temporary fifth registered action a fifth row (`shell-menu-action-row-temp-walk-action`) rendered and overflow stayed 0 (temporary action removed).
 
 **C16** - `list` mode in the rail renders icons (AC 15)
 Proof: walk - in "List" mode collapse the sidebar to the rail: the actions render as icon buttons with no labels; record which action buttons render in the rail

@@ -17,6 +17,7 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from "@angular/core";
 import type { Model } from "@decaf-ts/decorator-validation";
 import {
@@ -35,17 +36,31 @@ import { HarnessApiClient } from "../../services/harness-api.client";
 import type { HarnessPluginStatus } from "../../services/harness-api.client";
 import { PageService } from "../../services/page.service";
 import { HarnessPreferencesService } from "@harness/ui";
+import {
+  formatValidationError,
+  validationFieldForMessage,
+} from "@decaf-ts/harness/shared";
 import { asError } from "../../utils/errors";
 import type { IMainTheme } from "./main.theme";
 import { mainTheme } from "./main.theme";
 
-/** Extracts the server validation detail from a client request error. */
-function saveErrorMessage(error: unknown): string {
-  const raw = asError(error).message;
-  const unwrapped = raw.replace(/^\[[^\]]+\]\[\d+\]\s*/, "");
-  const match = /^Harness REST \w+ .+ failed: ([\s\S]*) \(HTTP \d+\)$/.exec(unwrapped);
-  const detail = match ? match[1] : unwrapped;
-  return detail.replace(/^\[[^\]]+\]\[\d+\]\s*/, "").trim() || raw;
+/** Minimal FormControl contract used to attach server validation errors to a row. */
+interface ServerErrorControl {
+  errors: Record<string, unknown> | null;
+  setErrors(
+    errors: Record<string, unknown> | null,
+    options?: { emitEvent?: boolean }
+  ): void;
+  markAsTouched(options?: { onlySelf?: boolean }): void;
+}
+
+/** Structural view of the renderer session owned by the library renderer directive. */
+interface RendererSessionHost {
+  ownedSession?: {
+    formGroup?: {
+      get?(path: string): unknown;
+    };
+  };
 }
 
 @Dynamic()
@@ -68,6 +83,8 @@ export class MainComponent {
   private readonly pageService = inject(PageService);
   /** REST client used to toggle the selected plugin. */
   private readonly api = inject(HarnessApiClient);
+  /** Renderer whose render session owns the settings form group. */
+  private readonly renderer = viewChild(DcfRendererComponent);
   /** Shared preferences store for the settings-backed groups. */
   private readonly preferences = inject(HarnessPreferencesService);
 
@@ -117,8 +134,11 @@ export class MainComponent {
   /** Bumped to rebuild the rendered model instance from the current plugin status. */
   private readonly modelRevision = signal(0);
 
-  /** Last save error message tied to the rendered form, or `null`. */
+  /** Last form-level save error message, or `null` when none is shown. */
   protected readonly submitError = signal<string | null>(null);
+
+  /** Field currently carrying a server validation error, or `null`. */
+  private serverErrorField: string | null = null;
 
   /** Resolved model, reading the page store when `model` carries a page key. */
   protected readonly resolvedModel = computed<Model | undefined>(() => {
@@ -208,6 +228,7 @@ export class MainComponent {
     });
     effect(() => {
       this.resolvedModel();
+      this.clearServerFieldError();
       this.submitError.set(null);
     });
   }
@@ -240,6 +261,7 @@ export class MainComponent {
   private async handleSubmit(values: Record<string, unknown>): Promise<void> {
     const save = this.resolvedSave();
     if (!save) return;
+    this.clearServerFieldError();
     this.submitError.set(null);
     try {
       await save(this.api, values, this.preferences);
@@ -250,12 +272,50 @@ export class MainComponent {
         this.translate.instant("main.settingsSavedToast")
       );
     } catch (error) {
-      const message = saveErrorMessage(error);
-      this.submitError.set(message);
+      const message = formatValidationError(error);
+      const field = validationFieldForMessage(message);
+      if (field && this.setServerFieldError(field, message)) {
+        this.submitError.set(null);
+      } else {
+        this.submitError.set(message);
+      }
       void getNgxToast().error(
         `${this.translate.instant("main.settingsSaveError")} ${message}`
       );
     }
+  }
+
+  /** Form control of one rendered settings field, or `null` while the form is unavailable. */
+  private fieldControl(field: string): ServerErrorControl | null {
+    const host = this.renderer() as unknown as RendererSessionHost | undefined;
+    const group = host?.ownedSession?.formGroup;
+    const control =
+      group && typeof group.get === "function" ? group.get(field) : null;
+    return control && typeof (control as ServerErrorControl).setErrors === "function"
+      ? (control as ServerErrorControl)
+      : null;
+  }
+
+  /** Attach a server validation message to a rendered field so its row shows the error. */
+  private setServerFieldError(field: string, message: string): boolean {
+    const control = this.fieldControl(field);
+    if (!control) return false;
+    control.setErrors({ ...(control.errors ?? {}), server: message });
+    control.markAsTouched();
+    this.serverErrorField = field;
+    return true;
+  }
+
+  /** Remove the server validation error previously attached to a field row. */
+  private clearServerFieldError(): void {
+    const field = this.serverErrorField;
+    if (!field) return;
+    this.serverErrorField = null;
+    const control = this.fieldControl(field);
+    if (!control || !control.errors || !("server" in control.errors)) return;
+    const next = { ...control.errors };
+    delete next["server"];
+    control.setErrors(Object.keys(next).length > 0 ? next : null);
   }
 
   /** Calls the toggle endpoint, refreshes and republishes the status, and rolls back on failure. */

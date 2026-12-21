@@ -1,7 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   DEFAULT_WORKSPACE_PREFERENCES,
+  formatValidationError,
   normalizeWorkFolder,
   normalizeWorkspacePreferences,
+  validationFieldForMessage,
 } from "../../../../src/shared/settings";
 import { HarnessError } from "../../../../src/shared/errors";
 
@@ -40,6 +44,40 @@ describe("workspace preferences rules", () => {
       sidebarActions: "icons",
       workFolder: "workdocs/ai",
     });
+  });
+
+  test("server validation messages map to their settings row field", () => {
+    const workFolderMessage = formatValidationError(
+      new HarnessError(
+        "Harness REST PUT /settings failed: [ValidationError][400] Work folder must be a relative path inside the repository (HTTP 400)",
+        "HarnessHttpError",
+        400
+      )
+    );
+    expect(workFolderMessage).toBe(
+      "Work folder must be a relative path inside the repository"
+    );
+    expect(validationFieldForMessage(workFolderMessage)).toBe("workFolder");
+    expect(
+      validationFieldForMessage("Hero headline must be at most 80 characters")
+    ).toBe("heroHeadline");
+    expect(
+      validationFieldForMessage("sidebarCollapse must be one of icons, hidden")
+    ).toBe("sidebarCollapse");
+    expect(validationFieldForMessage("Something else failed")).toBeNull();
+  });
+
+  test("list-mode sidebar action rows keep a full-width clickable button", () => {
+    const root = join(__dirname, "../../../..");
+    const template = readFileSync(
+      join(
+        root,
+        "src/frontend/src/app/components/shell-menu-actions/shell-menu-actions.component.html"
+      ),
+      "utf8"
+    );
+    expect(template).toContain('expand="full"');
+    expect(template).toContain("[&>div]:w-full [&>div>button]:w-full");
   });
 
   test("a workspace group accepts the valid modes and rejects unknown ones", () => {

@@ -310,3 +310,166 @@ Implementer tokens: not available.
 **Flagged decisions** — see `### Deviations, difficulties and flagged decisions` above (including settings-menu republish, loose picker, pin-on-expand, absolute dev asset URLs, `BrandingAsset.target` string, `updateBrandingAssetVersion`, shortcut keys lookup token, and missed BEFORE screenshots).
 
 STATUS: DONE
+
+## Review
+
+**Reviewer run:** 2026-12-21, head `cf7d325` on `task/genui-2f58d598`, base
+`63cba32c861223362a5ec74153a9aa68c019193a`; whole diff reviewed (`git diff <base>..HEAD` plus
+uncommitted: only the generated `src/frontend/src/environments/environment.ts` is modified and was
+left/restored; untracked evidence and other-lane task folders ignored). Live scenario re-run from
+the worktree on free ports 4387 (API) / 4210 (web) with isolated data under the reviewer scratch
+directory, providers plugin enabled, real `custom` provider loaded into the API process only via a
+temporary gitignored env file (never printed or written), workspace registered via
+`POST /workspaces`; processes stopped by PID, `.env.review` and the `src/frontend/node_modules`
+symlink removed, `environment.ts` restored. Evidence: `evidence/review-head-probe.json`,
+`evidence/review-head-branding-{wide,390}-{light,dark}.png`,
+`evidence/review-head-workspace-settings-{wide,390}-{light,dark}.png`,
+`evidence/review-head-workspace-list-wide-{light,dark}.png`,
+`evidence/review-head-workspace-hidden-wide-light.png`.
+
+**Checks re-run at head** (all `walk` proofs rerun except the two temporary-action probes noted;
+Jest run green):
+
+| Check | Result at head |
+| --- | --- |
+| C1 | pass - settings menu order Back to main menu, Workspace, Branding, Browser, Files, Gen UI, Memory, Modlens, Terminal, Workflow |
+| C2 | pass - four workspace rows and descriptions in order |
+| C3 | pass - `PUT /providers/default` body `{"provider":"custom","model":"deepseek-flash"}` -> 200; reload GET and reopened page read Custom / deepseek-flash |
+| C4 | pass - stored `sidebarCollapse:"hidden"` and reopened value Hidden; Jest proof green |
+| C5 | pass - stored `sidebarActions:"list"` and reopened value List; Jest proof green |
+| C6 | pass - Jest proof green |
+| C7 | pass - Jest proof green |
+| C8 | **FAIL** - `PUT /settings` 400 and `[data-testid="main-save-error"]` shows the message, but the Work folder row shows no invalid message (see finding 4) |
+| C9 | pass - Jest proof green |
+| C10 | pass - icons mode collapsed: `ngx-decaf-imenu` present, 48 px rail |
+| C11 | pass - hidden collapsed: imenu count 0, grid x=0 width 1440; chat/main width 1120 (grew by sidebar 240; 320 right dock remains) |
+| C12 | pass - 36x36 button at (12,12), aria-label Expand sidebar; click expands and pins (imenu 1, fixed true, button absent) |
+| C13 | pass - while collapsed on `/settings/workspace`: save Hidden -> imenu 0, expand button 1; Icons back -> 48 px rail; window marker preserved (no reload). Workspace route entry pins/expands by existing `PageSlotsService` design |
+| C14 | pass - icons mode expanded: Home, Search sessions, Refresh sessions, New session icon buttons then pin; overflow 0 |
+| C15 | **FAIL** - four rows exist and render in order with no overflow, but labels are visually truncated to H.../S.../R.../N... and the inner button is 36 px wide (see finding 3); fifth-action temporary probe not re-injected (code uses `@for` over all actions, no slice/overflow) |
+| C16 | pass - list mode collapsed rail 48 px, actions render as icons, Home only, list rows 0 |
+| C17 | pass - Search row focuses input placeholder "Search session names" aria-label "Search sessions"; Refresh row reloads GET /workspaces and GET /sessions 200 |
+| C18 | pass - `shell-menu-action-shortcut` count 0; code returns no keys for unbound lookup; temporary unbound action not re-injected |
+| C19 | pass - List/Icons switch in same session, window marker preserved |
+| C20 | pass - six rows Hero headline, Hero badge, Harness name, Application title, Logo, Favicon with descriptions |
+| C21 | pass - Jest proofs green |
+| C22 | pass - headline "Build something great" shown as greeting title |
+| C23 | pass - badge "New" shown beside title; cleared badge count 0, default title returns |
+| C24 | pass - route-menu logo title "Acme Harness"; all shell logo `alt` "Acme Harness" (settings and workspace) |
+| C25 | pass - `document.title` "Acme Console"; cleared returns "Decaf Harness" |
+| C26 | pass - Jest proof green |
+| C27 | pass - readers update without reload (window marker preserved) |
+| C28 | pass - Jest cap proof green; walk upload logoVersion 1, preview and shell sources `/branding/logo?v=1` |
+| C29 | pass - Jest proof green; walk faviconVersion 1, link href `http://127.0.0.1:4387/branding/favicon?v=1` (absolute dev base, flagged) |
+| C30 | pass - Jest proof green |
+| C31 | pass - GIF logo -> 400 row message; 600.1 KB PNG -> 413 row message; version kept 1 |
+| C32 | pass - Jest proof green |
+| C33 | pass - Jest proof green; walk Remove favicon -> version 0, GET 404, link removed, button hidden |
+| C34 | pass - Jest proof green; walk Remove logo -> version 0, GET 404, button hidden, default logo assets |
+| C35 | pass - Jest proof green |
+| C36 | pass - Jest proof green; deleted assets GET 404 |
+| C37 | pass - Jest proof green |
+| C38 | pass - Jest proof green (foreign Origin PUT 403) |
+| C39 | pass - existing settings merge, budget settings, inventory, b14/b15/b16 standards green in the 10-suite Jest run |
+
+**Gates at head:** `npx tsc -p tsconfig.json --noEmit` -> `TypeScript: No errors found` (exit 0);
+frontend typecheck -> `Test "$(... | grep -vc TS6059)" = 0` exit 0 (345 TS6059);
+scoped eslint including `src/ui/harness/settings` -> `ESLint: No issues found`;
+Jest 10 suites -> `Test Suites: 10 passed, 10 total`, `Tests: 86 passed, 86 total`.
+No forbidden command was run (`test:frontend`, full unit suite, builds, lint script).
+
+**Regression test:** `required`; the existing guards (boot-loop STEP 3, budget-service, baseline
+inventory, b14/b15/b16 standards) are green in the Jest run; the four new suites are green.
+
+**Refusing findings (each with proof at head):**
+
+1. **Authenticated deployments cannot render uploaded branding assets** -
+   `src/server/bootstrap.ts:964` (`createRestAuthGuard`) applies to every REST route except
+   streams and `/host`, so `GET /branding/:target` (`src/server/controllers/branding.controller.ts:46`)
+   requires `Authorization: Bearer` when `HARNESS__AUTH__TOKEN` is configured (or on a non-loopback
+   bind). `<img src>` and `<link rel="icon">` cannot send that header (client code builds plain URLs
+   in `harness-api.client.ts` `brandingAssetUrl` and `harness-preferences.service.ts`
+   `applyDocumentBranding`). Required: plan Surface/AC 27-28 make `GET /branding/:target` the image
+   source anyone who can load the app consumes. Proof: API booted with
+   `HARNESS__AUTH__TOKEN=review-token` on port 4388; `PUT /branding/logo` with bearer -> `200
+   {"version":1}`; `GET /branding/logo` without bearer -> `401 {"statusCode":401,"message":"A valid
+   bearer token is required for harness REST routes"...}`; same GET with bearer -> `200 image/png`.
+   Fix: exempt only the image `GET /branding/:target` (logo/favicon) from the REST auth guard (or
+   issue a token-free/signed asset URL), keeping `PUT`/`DELETE` authenticated and the host guard
+   unchanged.
+
+2. **App title with internal whitespace freezes the tab in an infinite MutationObserver loop** -
+   `src/ui/harness/settings/harness-preferences.service.ts:260` compares `document.title` with the
+   raw `branding.appTitle`; the HTML title getter collapses ASCII whitespace runs, so an `appTitle`
+   such as `"My  App"` (accepted by `validateBrandingPatch`, which only trims the ends) is always
+   unequal after assignment. The observer at `:284-291` re-fires on the title text mutation and
+   reassigns forever; every boot with that stored value hangs. Proof at head: browser probe on the
+   app origin set `document.title = "My  App"` and read back `"My App"` (`getterEqualsTarget:
+   false`); a MutationObserver with the same callback condition fired 10 callbacks in 50 ms (capped;
+   production observer has no disconnect), while the compiled validator output
+   `{"appTitle":"My  App"}`. Fix: compare against a whitespace-normalised title (e.g. collapse runs /
+   compare `<title>` text) before writing.
+
+3. **List-mode sidebar action rows truncate labels and shrink the clickable button to the icon** -
+   `src/frontend/src/app/components/shell-menu-actions/shell-menu-actions.component.html:9-17`: the
+   `ngx-decaf-button` host stretches to 211 px, but its inner wrapper/button is 36 px wide, so the
+   `listLabel` span (`theme.ts` `listLabel` `truncate`) has `clientWidth 20`, `scrollWidth 111` and
+   renders `S...` (Home `H...`, Refresh `R...`, New session `N...`). Required: AC 14/C15 row with
+   icon and visible label; C17 full-row click. Proof: Playwright probe at 1440x900 list mode measured
+   host width 211, inner button width 36, label clientWidth 20 vs scrollWidth 111, innerText "Search
+   sessions"; screenshot `evidence/review-head-workspace-list-wide-light.png` shows H.../S.../R.../N...
+   (the implementer's own `after-workspace-actions-list-wide-light.png` shows the same). Fix: make
+   the list `ngx-decaf-button` host/child fill the row width (block w-full).
+
+4. **C8/AC 6: rejected work folder does not show its row invalid message** -
+   `src/frontend/src/app/components/main/main.component.html:27-33` (set from
+   `main.component.ts:253-254`) renders a form-level alert below the renderer, not the Work folder
+   row's invalid message; the row stays unchanged and the input has `aria-invalid: null`,
+   `aria-describedby` only the helper. Required: AC 6/C8 "show the row's invalid message". Proof:
+   Playwright on `/settings/workspace`, typed `/etc`, clicked Update: `PUT /settings` -> 400;
+   `[data-testid="main-save-error"]` text `"Work folder must be a relative path inside the
+   repository"`; Work folder row text `"Work folder | Relative folder inside the repository that
+   holds project documents, skills and specs."`; `aria-invalid` null; `aria-describedby`
+   `"workFolder-40712936-helper"`. Fix: surface the server validation message on the Work folder
+   field/row with field error state and aria wiring.
+
+**Notes (non-refusing):**
+
+- Implementer flagged decisions accepted: loose upload picker (`image/*`, 2 MB) with server exact
+  caps; pin-before-expand on hidden restore; absolute dev asset URLs when API base is non-empty;
+  `BrandingAsset.target` string; dedicated `updateBrandingAssetVersion`; optional
+  `HARNESS_SHORTCUT_KEYS` lookup token; settings-menu 0 ms republish timer. Missing BEFORE
+  screenshots remain a flagged gap for the owner; reviewer captured `review-head-*` AFTER states.
+- Browser console logs Angular's reactive-form `disabled` warning when
+  `HarnessBrandingAssetRowComponent` binds `[disabled]="busy()"` on the library upload (no functional
+  failure); `No Adapter registered under ram` warning from `dcf-angular.getModelAndRepository` also
+  appears on route loads. No console/page errors from the successful flows aside from intentional
+  400/413 probes.
+- C13 was measured on the `/settings/workspace` shell layout (workspace entry pins/expands by
+  existing `PageSlotsService`); the mode switch while collapsed works without reload.
+- C15 fifth action and C18 temporary unbound shortcut were not re-injected in the live walk; code
+  inspection confirms list mode iterates all actions with no overflow slice and unbound shortcuts
+  yield no text.
+- Docs: touched component READMEs (`shell-menu-actions`, `chat-greeting`,
+  `harness-workspace-chat`), new `src/ui/harness/settings/README.md`, `DESIGN.md`, `PARITY.md`,
+  `STATE.md` AD-010..AD-012 describe the delivered API/behaviour/theme. No `DOC FIXED` entries.
+- Diff hygiene: no sensitive data, no reference application name/path, no `*.spec.ts`, no runner
+  changes, no committed screenshots/data/environment.ts; commits are `DECAF-895 ...` with no AI
+  attribution.
+
+**Tokens:** reviewer: not available.
+
+VERDICT: CHANGES REQUESTED
+
+## Fix round 1
+
+**Reviewer findings fixed at root:**
+
+1. **Branding image GET reachable without a bearer token** — `src/server/bootstrap.ts` (`isBrandingAssetReadPath`) exempts only `GET /branding/logo` and `GET /branding/favicon` from `createRestAuthGuard`; `PUT`/`DELETE` and every other REST route stay authenticated; host guard unchanged. Guarding test in `tests/integration/server/branding-assets.test.ts`: `branding image GET is anonymous while every other REST route still requires the bearer token`. Live proof with `HARNESS__AUTH__TOKEN=fixtoken` on port 4389: `PUT /branding/logo` with bearer `200`; anonymous `GET /branding/logo` `200`; anonymous `GET /branding/favicon?v=1` `404` (controller reached, not 401); anonymous `GET /settings` `401`; anonymous `PUT /branding/logo` `401`.
+2. **App title whitespace infinite observer loop** — `src/shared/settings/branding.ts` adds `normalizeBrowserTitle` and `resolveBrandingDocumentTitle` (ASCII whitespace collapsed/trimmed, empty falls back to `Decaf Harness`), and `HarnessPreferencesService.applyDocumentBranding` compares/sets the normalised title so assignment is idempotent. Guarding test in `tests/unit/shared/settings/branding.test.ts`: `the document title collapses whitespace to a fixed point and falls back to Decaf Harness`. Live proof with stored `appTitle: "My  App"`: page title reads `My App`, a 150 ms head `MutationObserver` recorded 0 mutations and the page stayed responsive.
+3. **List-mode action rows truncated / narrow click target** — `src/ui/harness/styles/menu.css` now excludes list-mode row buttons from the 36 px square header-button rules (`:not([data-testid^="shell-menu-action-row-"] button)`), and the list template sets `expand="full"` with host child-width utilities. Guarding test in `tests/unit/shared/settings/workspace-preferences.test.ts`: `list-mode sidebar action rows keep a full-width clickable button`. Live proof at 1440x900: host 211 px, inner button 211x32 px, labels clientWidth == scrollWidth == 169 (no truncation); screenshot `evidence/fix1-list-actions-wide-light.png`.
+4. **Rejected work folder row invalid message** — `src/shared/settings/validation.ts` (`formatValidationError`, `validationFieldForMessage`) maps server validation messages to the settings row field; `MainComponent` attaches the server error to the rendered field's FormControl from the renderer session (`setErrors({ ...errors, server: message })`, `markAsTouched`) and clears it on the next submit/model change, falling back to the form-level alert only for non-field errors. Guarding test in `tests/unit/shared/settings/workspace-preferences.test.ts`: `server validation messages map to their settings row field`. Live proof on `/settings/workspace` with `/etc`: `PUT /settings` 400; Work folder row renders `* Work folder must be a relative path inside the repository` (`role="alert"`, id `workFolder-...-error`), input `aria-invalid="true"`, `aria-describedby="workFolder-...-error workFolder-...-helper"`, no `[data-testid="main-save-error"]` alert; screenshot `evidence/fix1-work-folder-row-error-wide-light.png`.
+
+**Gates rerun after fixes:** `npx tsc -p tsconfig.json --noEmit` exit 0; frontend typecheck 0 non-TS6059; scoped eslint `No issues found`; Run jest 10 suites `Test Suites: 10 passed, 10 total`, `Tests: 90 passed, 90 total` (new guarding tests included in existing suites). Temporary verification servers stopped by PID, symlink and `.env.branding-walk` removed, `environment.ts` restored.
+
+FIX1: DONE

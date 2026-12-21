@@ -22,6 +22,7 @@ import {
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
+import { formatValidationError } from "@decaf-ts/harness/shared";
 import type { BrandingTarget } from "@decaf-ts/harness/shared";
 import { HarnessPreferencesService } from "../harness-preferences.service";
 import { harnessBrandingAssetRowTheme } from "./theme";
@@ -29,17 +30,6 @@ import type { IHarnessBrandingAssetRowTheme } from "./theme";
 
 /** Maximum file size offered by the library picker, in MB (the server enforces exact caps). */
 const PICKER_MAX_FILE_SIZE_MB = 2;
-
-/** Extracts a readable message from an unknown rejection. */
-function errorMessage(error: unknown): string {
-  const raw = error instanceof Error ? error.message : String(error);
-  const unwrapped = raw.replace(/^\[[^\]]+\]\[\d+\]\s*/, "");
-  const match = /^Harness REST \w+ .+ failed: ([\s\S]*) \(HTTP \d+\)$/.exec(
-    unwrapped
-  );
-  const detail = match ? match[1] : unwrapped;
-  return detail.replace(/^\[[^\]]+\]\[\d+\]\s*/, "").trim() || raw;
-}
 
 /** Parses the first data URL emitted by the file upload into its type and base64 payload. */
 function parseDataUrl(
@@ -145,7 +135,7 @@ export class HarnessBrandingAssetRowComponent {
         parsed.data
       );
     } catch (caught) {
-      this.error.set(errorMessage(caught));
+      this.error.set(formatValidationError(caught));
     } finally {
       this.busy.set(false);
     }
@@ -163,7 +153,7 @@ export class HarnessBrandingAssetRowComponent {
     try {
       await this.preferences.removeBrandingAsset(this.target());
     } catch (caught) {
-      this.error.set(errorMessage(caught));
+      this.error.set(formatValidationError(caught));
     } finally {
       this.busy.set(false);
     }

@@ -826,6 +826,28 @@ function isHostSurfacePath(rawUrl: string | undefined): boolean {
 }
 
 /**
+ * @description Whether a request reads a public branding image asset
+ * @summary `GET /branding/logo` and `GET /branding/favicon` are consumed by
+ * `<img src>` and `<link rel="icon">`, which cannot send an Authorization
+ * header. Only these two read routes are exempt from the REST auth guard;
+ * `PUT` and `DELETE` (and the listing/unknown targets) keep requiring the
+ * bearer token, and the host guard still applies.
+ * @param {string | undefined} method - the request HTTP method.
+ * @param {string | undefined} rawUrl - the raw `req.url`.
+ * @return {boolean} true for a `GET` of a branding asset route.
+ * @function isBrandingAssetReadPath
+ * @category Server
+ */
+function isBrandingAssetReadPath(
+  method: string | undefined,
+  rawUrl: string | undefined
+): boolean {
+  if ((method ?? "").trim().toUpperCase() !== "GET") return false;
+  const path = canonicalStreamPath(rawUrl);
+  return path === "/branding/logo" || path === "/branding/favicon";
+}
+
+/**
  * @description Whether a request URL targets a session-scoped event stream
  * @summary Only `/events/stream` and `/sse/events/stream` carry the
  * `?sessionId=` filter, so only those require a session id once the stream
@@ -943,10 +965,13 @@ export function createStreamAuthGuard(
  * the guard only allows REST while the server is bound to loopback, so a
  * non-loopback bind fails closed instead of exposing REST routes. Requests
  * that belong to the other surfaces are delegated untouched: live event
- * streams (see {@link isStreamPath}) are handled by the stream guard and the
- * `/host` surface keeps its own host auth. CORS preflight is answered by the
- * CORS middleware, which is registered ahead of this guard (see
- * `bootstrapHarnessServer`).
+ * streams (see {@link isStreamPath}) are handled by the stream guard, the
+ * `/host` surface keeps its own host auth, and the public image reads
+ * `GET /branding/logo` / `GET /branding/favicon` are exempt because `<img>`
+ * and `<link rel="icon">` cannot present the bearer token (see
+ * {@link isBrandingAssetReadPath}); every other branding request stays
+ * authenticated. CORS preflight is answered by the CORS middleware, which is
+ * registered ahead of this guard (see `bootstrapHarnessServer`).
  * @param {string} configuredHost - the bound host.
  * @param {string} configuredToken - the configured bearer token.
  * @return {function} the connect-style middleware.
@@ -961,7 +986,11 @@ export function createRestAuthGuard(
   const token = configuredToken.trim();
   const required = token.length > 0 || !isLoopbackHostname(host);
   return (req, res, next) => {
-    if (isStreamPath(req.url) || isHostSurfacePath(req.url)) {
+    if (
+      isStreamPath(req.url) ||
+      isHostSurfacePath(req.url) ||
+      isBrandingAssetReadPath(req.method, req.url)
+    ) {
       next();
       return;
     }

@@ -15,6 +15,9 @@ export type BrandingTarget = (typeof BRANDING_TARGETS)[number];
 /** Maximum hero headline length, in characters. */
 export const HERO_HEADLINE_MAX_LENGTH = 80;
 
+/** Default browser tab title when no application title is set. */
+export const DEFAULT_DOCUMENT_TITLE = "Decaf Harness";
+
 /** Stored branding settings group. */
 export interface BrandingSettings {
   /** Headline shown on the empty workspace chat. */
@@ -267,4 +270,32 @@ export function validateBrandingUpload(
     data: data as string,
     size,
   };
+}
+
+/**
+ * @description Collapse ASCII whitespace the way the HTML title getter does
+ * @summary `document.title` normalises runs of ASCII whitespace to one space
+ * and trims the ends; comparing raw stored values against it would never
+ * settle for a title with internal runs of spaces.
+ * @param {string} value - raw title text.
+ * @return {string} the whitespace-normalised title.
+ * @function normalizeBrowserTitle
+ */
+export function normalizeBrowserTitle(value: string): string {
+  return value.replace(/[\t\n\f\r ]+/g, " ").trim();
+}
+
+/**
+ * @description Resolve the browser tab title for a branding snapshot
+ * @summary Empty application titles fall back to {@link DEFAULT_DOCUMENT_TITLE};
+ * any title is whitespace-normalised to the form the browser's `document.title`
+ * getter returns, so applying it is idempotent and never re-triggers the title
+ * guard observer.
+ * @param {string} appTitle - stored application title.
+ * @return {string} the title to assign to `document.title`.
+ * @function resolveBrandingDocumentTitle
+ */
+export function resolveBrandingDocumentTitle(appTitle: string): string {
+  const resolved = appTitle.trim().length > 0 ? appTitle : DEFAULT_DOCUMENT_TITLE;
+  return normalizeBrowserTitle(resolved);
 }
