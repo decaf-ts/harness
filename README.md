@@ -154,7 +154,7 @@ The server environment is a single immutable `Environment.accumulate` shape defi
 | `harness.llm.provider` | `HARNESS__LLM__PROVIDER` | `deepseek` | LLM provider: `deepseek`, `custom`, or `mock`; an unknown id with a configured base URL also boots through the OpenAI-compatible service |
 | `harness.llm.baseUrl` | `HARNESS__LLM__BASE_URL` | `https://api.deepseek.com` (deepseek) / `mock://llm` (mock) | Provider base URL; required for `custom`, whose endpoint has no built-in default |
 | `harness.llm.apiKey` | `HARNESS__LLM__API_KEY` (fallback: `DEEPSEEK_API_KEY`) | *(empty)* | API key — required for the `deepseek` and `custom` providers |
-| `harness.llm.model` | `HARNESS__LLM__MODEL` | `deepseek-flash` (deepseek/custom) / `mock-model` (mock) | Model identifier |
+| `harness.llm.model` | `HARNESS__LLM__MODEL` | `deepseek-flash` (deepseek) / `mock-model` (mock); required for `custom` | Model identifier; `custom` has no default model and lists its configured/overridden/default-selected model |
 | `harness.llm.timeoutMs` | `HARNESS__LLM__TIMEOUT_MS` | `60000` | Provider request timeout |
 | `harness.guard` | `HARNESS__GUARD` (also accepted: `HARNESS__GUARD__MODE`) | `ask` | Tool guard mode: `auto`, `ask`, or `never` (see [Tools and guard mode](#tools-and-guard-mode)) |
 | `harness.auth.token` | `HARNESS__AUTH__TOKEN` | *(empty)* | Bearer token required by REST and live event streams when configured; when empty, both are trusted only on a loopback bind. Plugin HTTP routes also accept the host token (`HARNESS__HOST__TOKEN`) (see [Transport security](#transport-security)) |
@@ -330,6 +330,7 @@ With the default `web` profile the server exposes:
 | `/sessions/:id/graph` | `GET` | Server-computed graph-involvement signal for the session |
 | `/sessions/:id/events` | `GET` | Durable event history (used by client replay) |
 | `/sessions/:id/messages` | `POST` | Enqueue a user message (`content`, `message`, or `input` in the body); returns immediately while the turn runs in the background |
+| `/sessions/:id/fork` | `POST` | Fork the session at a durable message (`{ messageId, title? }`) into a child session at the closing `turn/end` of the message's turn (or the event seq when none), with `origin: "fork"`; returns `{ sessionId, sourceSessionId, boundarySeq }` and leaves the source active and listed (`400` unknown message, `404` unknown session) |
 | `/sessions/:id/turns/current/cancel` | `POST` | Abort the currently running turn (`{ reason?: string }`); returns `{ sessionId, cancelled }` (`cancelled: false` when idle, `404` for an unknown session); the agent loop records the cancelled `step/end` and `turn/end` |
 | `/settings` | `GET` / `PUT` | Read / partially update the settings singleton |
 | `/skills` | `GET` | Merged skill catalog |
@@ -1828,11 +1829,15 @@ Credential handling through the write paths (`POST /providers`,
 | `/providers/:id/test` | `POST` | Run the SSRF-guarded, secret-safe connection test |
 
 `GET /ai/providers` remains the combined built-in plus custom provider catalog
-read model. Generated `/secrets` CRUD and statement routes are suppressed by
-default (`controllerExposure.Secret = false` in `src/server/module.ts`), so
-stored API keys are not exposed through generic model routes; manage them
-through the routes above and credential bindings, which return reference tokens
-only.
+read model. The built-in `custom` provider lists only its configured model
+sources (`HARNESS__LLM__MODEL`, provider override, custom default selection,
+resolved environment model; trimmed and deduplicated) and has no catalogue
+default. Each descriptor omits `active` except the active provider, which
+carries `active: true` so clients default to its model. Generated `/secrets`
+CRUD and statement routes are suppressed by default
+(`controllerExposure.Secret = false` in `src/server/module.ts`), so stored API
+keys are not exposed through generic model routes; manage them through the
+routes above and credential bindings, which return reference tokens only.
 
 ### Per-request LLM credentials
 
