@@ -2,6 +2,7 @@
  * @module components/root-shell/right/theme
  * @description Theme of the shell right sidebar (movable panel).
  */
+import { shellResizeBorder } from '../resize-handle/theme';
 import type { ShellDockPosition } from '../types';
 
 /**
@@ -39,8 +40,7 @@ export interface IShellRightTheme {
   readonly body: string;
 }
 
-const skin =
-  'flex min-h-0 min-w-0 flex-col overflow-hidden border-gray-200 bg-white text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100';
+const skin = `flex min-h-0 min-w-0 flex-col overflow-hidden border-gray-200 bg-white text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 ${shellResizeBorder}`;
 const focus =
   'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400';
 const iconButton = `inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 ${focus} dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white`;

@@ -3,6 +3,8 @@
  * @description Theme of the shell footer region.
  */
 
+import { shellResizeBorder } from '../resize-handle/theme';
+
 /**
  * @description Tailwind class slots of the shell footer region.
  * @summary Palette surface with the `dark:` pair in the same string; placement uses explicit
@@ -25,7 +27,6 @@ export interface IShellFooterTheme {
  * @memberOf module:components/root-shell/footer/theme
  */
 export const shellFooterTheme = {
-  visible:
-    'relative min-w-0 overflow-auto border-t border-gray-200 bg-white [grid-column:2] [grid-row:7] max-[769px]:hidden dark:border-gray-700 dark:bg-white/[0.03]',
+  visible: `relative min-w-0 overflow-auto border-t border-gray-200 bg-white [grid-column:2] [grid-row:7] max-[769px]:hidden dark:border-gray-700 dark:bg-white/[0.03] ${shellResizeBorder}`,
   hidden: 'hidden',
 } as const satisfies IShellFooterTheme;

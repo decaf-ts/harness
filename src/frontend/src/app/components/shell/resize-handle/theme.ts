@@ -19,7 +19,17 @@ export interface IShellResizeHandleTheme {
 }
 
 const base =
-  'absolute z-10 touch-none select-none bg-transparent transition-colors hover:bg-primary-500/40 focus-visible:bg-primary-500/60 focus-visible:outline-hidden active:bg-primary-500/60 motion-reduce:transition-none dark:hover:bg-primary-400/40 dark:focus-visible:bg-primary-400/60';
+  'absolute z-10 touch-none select-none bg-transparent focus-visible:outline-hidden';
+
+/**
+ * @description Classes of a resizable region: its own border line turns primary (light primary in
+ * both palettes, same width) while the handle of that side is hovered, keyboard focused or dragged.
+ * @const shellResizeBorder
+ * @type {string}
+ * @memberOf module:components/root-shell/resize-handle/theme
+ */
+export const shellResizeBorder =
+  'has-[>app-shell-resize-handle>[data-edge=start]:is(:hover,:focus-visible,:active)]:border-l-primary-500 has-[>app-shell-resize-handle>[data-edge=end]:is(:hover,:focus-visible,:active)]:border-r-primary-500 has-[>app-shell-resize-handle>[data-edge=top]:is(:hover,:focus-visible,:active)]:border-t-primary-500 has-[>app-shell-resize-handle>[data-edge=bottom]:is(:hover,:focus-visible,:active)]:border-b-primary-500 has-[>app-shell-resize-handle>[data-edge=corner]:is(:hover,:focus-visible,:active)]:border-r-primary-500 has-[>app-shell-resize-handle>[data-edge=corner]:is(:hover,:focus-visible,:active)]:border-b-primary-500';
 
 /**
  * @description Theme of the shell resize handle.
