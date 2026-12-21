@@ -164,3 +164,245 @@ required: extend `src/frontend/src/app/components/shell/root-shell.component.spe
 
 ## Tokens
 - planner: not available
+- implementer: not available
+
+## Implementer completion report
+
+### Commits
+
+- `b9ed5f6` `DECAF-895 test(shell): reproduce the sidebar header and rail layout regressions` — the
+  three new regression tests in `root-shell.component.spec.ts` alone, failing at base
+  (`3 failed | 13 passed`) for the intended reasons: actions inside the logo row
+  (`root-shell.component.spec.ts:281`), pin not in its own logo/toggle slot wrapper with the
+  hidden-until-hover/focus classes (`:308`), and the collapsed rail expanding on
+  `handlePanelFocusIn()` (`:341`).
+- `d306d51` `DECAF-895 fix(shell): align sidebar header, rail toggle and chat footer with dsh` —
+  the four items plus the README, DESIGN.md and PARITY.md updates.
+- This report and the BEFORE/AFTER evidence are committed together as
+  `DECAF-895 docs(shell): record the sidebar adjustment evidence and report`.
+
+### What changed and why
+
+1. **Chat footer "Local" removed.** Deleted the `workspace-footer-local` span in
+   `harness-workspace-chat.component.html` (and the unused `workspace/footer/branch` sibling key
+   `harness.workspace.footer.local` from `en.json` and `pt.json`); updated the footer README and
+   DESIGN.md. Footer now shows folder/workspace title + optional branch (20 px gap unchanged).
+2. **Expanded header actions on their own row.** `root-shell.component.html` now renders
+   `app-shell-menu-actions` outside the logo row for every expanded/pinned state (icons and list
+   modes), between the logo row and the projected page-left header; the logo row is
+   `justify-between` (logo left, expanded pin at the row end). Removed `actionsListMode` from
+   `root-shell.component.ts` and added `cursor-pointer` to the expanded pin.
+3. **Collapsed rail alignment.**
+   - `menu.css`: centred `ngx-decaf-icon` hosts (`justify-content/align-items: center`);
+     normalised collapsed `.dcf-menu-header` / `.dcf-menu-nav` / `.dcf-menu-footer` horizontal
+     inset to the 47 px content box (`padding-inline: 0`; nav `4px` top/bottom, footer toolbar
+     gap already `4px`), so all 36 px controls centre on x = 23.5; removed the 6 px side overshoot.
+   - `root-shell` rail: 36 px logo slot (`menuRailBrand`, `menuHeaderStackRail` `gap-1`,
+     `menuHeaderRowRail`), 24 px logo centred in it, Home action 4 px below (centres 26 → 66,
+     40 px step), pin overlaid in the slot. The collapsed route brand slot is 36 px tall via the
+     `ngx-decaf-logo` child height (36 px) rather than a fixed height on the header brand, so
+     the workspace rail's 76 px stack (slot + Home) is not vertically re-centred/clipped.
+   - Language toggle: `shellMenuFooterLangToggleTheme` in `menu-footer/theme.ts`, typed from
+     `DcfLangToggleButtonComponent["theme"]`, passed via `[theme]` in
+     `shell-menu-footer.component.html`; its `icon` slot drops the library `!p-0 !w-10 !h-10`
+     classes so the existing 36 px collapsed footer rule applies (button 36 x 36, glyph 16 px
+     centred at 23.5).
+4. **Collapse toggle (dsh parity).** `menu.css` under `@media (min-width: 1200px)` (scoped under
+   `ngx-decaf-imenu`, beating `ionic.scss`'s column header rule): expanded header is a row with
+   brand `flex: 1` at the start and the library collapse button at the row end on the logo line;
+   collapsed header is positioned relative, brand 36 px tall centred, collapse button absolutely
+   overlaid 36 x 36 at top 8px / left 50%, opacity 0 at rest, revealed on header hover or button
+   `:focus-visible` while the brand hides. `RootShellComponent` neutralises the library
+   `handlePanelMouseEnter` / `handlePanelFocusIn` auto-expand on the rendered
+   `DcfIMenuComponent` instance (documented library-gap workaround, effect re-applies when the
+   instance changes; mouseleave/focusout and the click toggle stay). Workspace rail does the
+   same overlay on the `menuRailBrand` `group` wrapper (logo hidden on group hover/focus-within,
+   pin `opacity-0 group-hover:opacity-100 focus-visible:opacity-100`).
+
+### Deviations, difficulties, flagged decisions
+
+- No files changed outside `## Files to change`; no new flagged decisions beyond the planner's
+  two `DECISION FLAGGED FOR REVIEW` entries.
+- Implementation detail inside the chosen plan: the 36 px collapsed route brand height lives on
+  the `ngx-decaf-logo` child (per the planner's note) and not on `.dcf-menu-header-brand`, after
+  the first attempt showed the fixed brand height vertically centring the workspace rail stack
+  (slot at y -12 instead of y 8).
+- BEFORE captures: my first automated BEFORE route captures loaded `/home` in the base expanded
+  state / hover-width state; the rest-state collapsed route rail at base was captured from a
+  temporary detached worktree at base `e9f609b` (removed afterwards) and also matches the
+  planner's `before-rail-home.png` / `measurements-before.json`. `environment.ts` was changed
+  only to point at the isolated API port for the local dev server and restored before any
+  commit; no temporary env files remain.
+- Temporary servers: API on 4381, web on 4391 (plus the temporary base web on 4392, stopped and
+  worktree removed); the owner's 3480/4210 servers were not touched.
+
+### Documented symbols (common rule 1)
+
+- `src/frontend/src/app/components/shell/root-shell.component.ts`: `RootShellComponent` class
+  JSDoc (header/rail/auto-expand behaviour), `menuHeaderRail` JSDoc, new private `imenu` view
+  child JSDoc and the library-gap comment on the constructor effect.
+- `src/frontend/src/app/components/shell/theme.ts`: `IRootShellTheme` property docs and
+  `rootShellTheme` slot docs (`menuRailBrand` added; `menuHeaderStack`, `menuHeaderStackRail`,
+  `menuHeaderRow`, `menuHeaderRowRail`, `menuActions`, `menuActionsRail`, `menuPinButton`,
+  `menuPinButtonRail` updated).
+- `src/frontend/src/app/components/menu-footer/theme.ts`: new `LangToggleThemeInput` type and
+  `shellMenuFooterLangToggleTheme` const JSDoc; `shell-menu-footer.component.ts`:
+  `langToggleTheme` property JSDoc; `shell-menu-footer.component.html`: `[theme]` binding.
+- READMEs updated: `harness-workspace-chat/README.md`, `shell-menu-actions/README.md`,
+  `workspace-sidebar-host/README.md`, `menu-footer/README.md`; `DESIGN.md` sidebar menu and
+  workspace chat footer; `PARITY.md` rows 120 and 122.
+
+### REPRO before/after (verbatim measurement excerpts)
+
+BEFORE (base `e9f609b`/`840909d`, from `evidence/measurements-before.json` and the base-run
+`before-wide-light-home-rail.png` / `before-wide-dark-home-rail.png` measurements):
+
+```json
+workspaceExpanded: {"actionsInLogoRow":true,"pinOverlapsLastAction":true,"chatFooterText":"harness\nLocal\ntask/f49ca29c","chatFooterChildren":["workspace-footer-folder","workspace-footer-local","workspace-footer-branch"],"logo":{"x":14,"y":14,"w":24,"h":24,"cx":26,"cy":26},"pin":{"x":189,"y":8,"w":36,"h":36,"cx":207,"cy":26},"actionsContainer":{"x":46,"y":8,"w":156,"h":36,"cx":124,"cy":26},"workspaceHost":{"x":14,"y":56,"w":211,"h":188,"cx":119.5,"cy":150}}
+workspaceRail: {"collapsed":true,"panelWidth":48,"logo":{"x":11.5,"y":8,"w":24,"h":24,"cx":23.5,"cy":20},"homeAction":{"x":5.5,"y":36,"w":36,"h":36,"cx":23.5,"cy":54},"homeSvg":{"x":15.5,"y":46,"w":16,"h":16,"cx":23.5,"cy":54},"pin":{"x":5.5,"y":76,"w":36,"h":36,"cx":23.5,"cy":94},"pinSvg":{"x":15.5,"y":86,"w":16,"h":16,"cx":23.5,"cy":94},"header":{"x":5.5,"y":8,"w":36,"h":104,"cx":23.5,"cy":60}}
+homeRail: {"collapsed":true,"panelWidth":48,"header":{"x":0,"y":0,"w":47,"h":76,"cx":23.5,"cy":38},"brand":{"x":6,"y":8,"w":35,"h":32,"cx":23.5,"cy":24},"logo":{"x":7.5,"y":8,"w":32,"h":32,"cx":23.5,"cy":24},"collapseButton":{"x":6,"y":40,"w":36,"h":36,"cx":24,"cy":58},"collapseSvg":{"x":12,"y":50,"w":16,"h":16,"cx":20,"cy":58},"leaf":{"x":6,"y":84,"w":36,"h":36,"cx":24,"cy":102},"leafSvg":{"x":12,"y":94,"w":16,"h":16,"cx":20,"cy":102},"language":{"host":{"x":3.5,"y":772,"w":40,"h":40,"cx":23.5,"cy":792},"button":{"x":3.5,"y":772,"w":40,"h":40,"cx":23.5,"cy":792},"svg":{"x":15.5,"y":784,"w":16,"h":16,"cx":23.5,"cy":792}}}
+homeExpanded: {"collapsed":false,"fixed":false,"header":{"x":0,"y":0,"w":239,"h":76,"cx":119.5,"cy":38},"brand":{"x":12,"y":8,"w":215,"h":32,"cx":119.5,"cy":24},"collapseButton":{"x":12,"y":40,"w":36,"h":36,"cx":30,"cy":58},"collapseSvg":{"x":18,"y":50,"w":16,"h":16,"cx":26,"cy":58},"toggleOnLogoLine":false}
+```
+
+Hover/focus at base (base-run measurement): hovering the collapsed route rail expanded it
+(`lightRailHover.collapsed: false`, `panelWidth: 240`); focus-in also expanded it (test failure
+at base `b9ed5f6`, assertion `expected false to be true` for `menu.collapsed()`).
+
+AFTER (head `d306d51`, from `evidence/after-measurements.json`):
+
+```json
+workspaceExpanded: {"actionsInLogoRow":false,"pinOverlapsLastAction":false,"chatFooterText":"harness\ntask/f49ca29c","chatFooterChildren":["workspace-footer-folder","workspace-footer-branch"],"logo":{"x":14,"y":14,"w":24,"h":24,"cx":26,"cy":26},"pin":{"x":189,"y":8,"w":36,"h":36,"cx":207,"cy":26},"actionsContainer":{"x":14,"y":56,"w":211,"h":36,"cx":119.5,"cy":74},"workspaceHost":{"x":14,"y":104,"w":211,"h":188,"cx":119.5,"cy":198}}
+workspaceRail: {"collapsed":true,"fixed":false,"panelWidth":48,"logoImg":{"x":11.5,"y":14,"w":24,"h":24,"cx":23.5,"cy":26},"homeAction":{"x":5.5,"y":48,"w":36,"h":36,"cx":23.5,"cy":66},"homeSvg":{"x":15.5,"y":58,"w":16,"h":16,"cx":23.5,"cy":66},"pin":{"x":5.5,"y":8,"w":36,"h":36,"cx":23.5,"cy":26},"pinOpacity":"0","pinPosition":"absolute","pinSvg":{"x":15.5,"y":18,"w":16,"h":16,"cx":23.5,"cy":26},"header":{"x":5.5,"y":8,"w":36,"h":76,"cx":23.5,"cy":46}}
+homeRail: {"collapsed":true,"panelWidth":48,"header":{"x":0,"y":0,"w":47,"h":44,"cx":23.5,"cy":22},"headerDir":"column","brand":{"x":0,"y":8,"w":47,"h":36,"cx":23.5,"cy":26},"brandOpacity":"1","logo":{"x":7.5,"y":10,"w":32,"h":32,"cx":23.5,"cy":26},"collapseButton":{"x":5.5,"y":8,"w":36,"h":36,"cx":23.5,"cy":26},"collapseSvg":{"x":15.5,"y":18,"w":16,"h":16,"cx":23.5,"cy":26},"collapseOpacity":"0","collapsePosition":"absolute","leaf":{"x":5.5,"y":48,"w":36,"h":36,"cx":23.5,"cy":66},"leafSvg":{"x":15.5,"y":58,"w":16,"h":16,"cx":23.5,"cy":66},"language":{"host":{"x":5.5,"y":776,"w":36,"h":36,"cx":23.5,"cy":794},"button":{"x":5.5,"y":776,"w":36,"h":36,"cx":23.5,"cy":794},"svg":{"x":15.5,"y":786,"w":16,"h":16,"cx":23.5,"cy":794}}}
+homeExpanded: {"collapsed":false,"fixed":false,"headerDir":"row","header":{"x":0,"y":0,"w":239,"h":44,"cx":119.5,"cy":22},"brand":{"x":12,"y":10,"w":179,"h":32,"cx":101.5,"cy":26},"collapseButton":{"x":191,"y":8,"w":36,"h":36,"cx":209,"cy":26},"collapseSvg":{"x":201,"y":18,"w":16,"h":16,"cx":209,"cy":26},"collapseOnLogoLine":true}
+```
+
+Additional AFTER checks (same `after-measurements.json` / `extra.mjs` run at `d306d51`):
+
+- Workspace rail hover: `collapsed: true`, `pinOpacity: "1"`, logo image hidden; header children
+  are the 36 x 36 slot at y 8 and the 36 x 36 actions row at y 48; footer theme/settings/logout
+  36 x 36 at x 5.5 (cx 23.5) and svg centres equal control centres; footer box x 0 w 47.
+- Workspace rail keyboard focus (`Shift+Tab` from Home): pin focused (`focusVisible: true`),
+  `pinOpacity: "1"`, logo image `display: none`, `collapsed: true`.
+- Route rail hover/focus: `collapsed: true`, `brandOpacity: "0"`, `collapseOpacity: "1"`
+  (collapse button overlay 36 x 36 at x 5.5, cy 26).
+- List mode (`sidebarActions: list`): header children `DIV`, `APP-SHELL-MENU-ACTIONS`,
+  `APP-WORKSPACE-SIDEBAR-HOST`; rows `shell-menu-action-row-home|search|refresh|new-session`;
+  `actionsInRow: false`; actions before workspace host.
+- Hidden mode (`sidebarCollapse: hidden`): after collapsing, `ngx-decaf-imenu` is absent and
+  `[data-testid="root-shell-expand-sidebar"]` is present; clicking its inner button re-renders
+  the menu (`dcf-fixed`, `collapsed` false) and removes the expand button.
+- Dark palette verified (`themeDark: true` in both wide dark captures; dark backgrounds in
+  `after-wide-dark-*.png`).
+
+### Gates (run at final head, one at a time)
+
+| Gate | Time | Result |
+| --- | --- | --- |
+| `npx tsc -p tsconfig.json --noEmit` | 2.886 s | exit 0, no errors |
+| `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` | 2.945 s | 348 errors, all TS6059, 0 non-TS6059 |
+| `npx eslint <changed ts/html files> src/ui/harness/styles/menu.css --no-warn-ignored` | 0.524 s | exit 0, no issues |
+| `npm run test:frontend -- src/app/components/shell/root-shell.component.spec.ts` | 13.723 s (Vitest 2.81 s) | 1 file, 16 tests passed |
+| `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/frontend/harness-ui/menu-overrides.test.ts --silent` | 1.092 s | 1 suite, 7 tests passed |
+
+Not run (forbidden by GATES): full suites, builds, docs, storybook, dependency installs, push.
+
+### Frontend report
+
+**Reference Map**
+
+- Target: `src/frontend/src/app/components/shell/root-shell.component.html:29-99`,
+  `src/frontend/src/app/components/shell/root-shell.component.ts:95-102,286-310,537-553`,
+  `src/frontend/src/app/components/shell/theme.ts:65-113`,
+  `src/frontend/src/app/components/menu-footer/shell-menu-footer.component.html:34-42`,
+  `src/frontend/src/app/components/menu-footer/shell-menu-footer.component.ts:55-66`,
+  `src/frontend/src/app/components/menu-footer/theme.ts:7-27`,
+  `src/ui/harness/styles/menu.css:66-77,279-298,423-426,464-520`,
+  `src/ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.html:234-252`.
+- Analog: expanded actions placement — the existing list-mode branch in
+  `root-shell.component.html` (base lines 63-65; now the shared own-line slot at 88-95);
+  collapsed footer controls — `src/ui/harness/styles/menu.css:417-450` (now 423-457) and
+  `src/frontend/src/app/components/menu-footer/theme.ts:76-96`; collapsed toggle reveal — no
+  in-repo analog; binding reference `evidence/upstream-toggle.md:6-39` (upstream
+  `SidebarRoot.tsx:263-281,308-356`, `SidebarRoot.module.css:255-276,390-425`).
+- Kit primitives used: library `ngx-decaf-imenu` (installed template
+  `node_modules/@decaf-ts/for-angular/fesm2022/decaf-ts-for-angular.mjs:47046`), `ngx-decaf-logo`
+  (`...:49834`), `ngx-decaf-icon` (`...:13911`), `ngx-decaf-lang-toggle-button` (`...:49160+`),
+  `ngx-decaf-button`, local `app-shell-menu-actions`
+  (`shell-menu-actions.component.html:1-84`) and `app-shell-menu-footer`
+  (`shell-menu-footer.component.html:1-74`).
+- Styles/tokens inherited: `src/ui/harness/styles/tokens.css:433` (`alias-space-1: 4px`),
+  `:439` (`alias-space-2: 8px`), `:606` (`size-control-board: 36px`), `:626`
+  (`size-icon-base: 16px`); `menu.css` override boundary and `menu-overrides.test.ts:17-107`
+  rules; theme slots in `shell/theme.ts` and `menu-footer/theme.ts` with `dark:` pairs.
+- Repository rules/skills read: repo AGENTS.md + `workdocs/ai/project/instructions.md`; skills
+  `decaf-angular-consumer` (+ `references/library-gaps.md`, `references/verification.md`),
+  `decaf-angular-styling` (+ `references/menu-theming.md`), `decaf-angular-component`,
+  `decaf-angular-testing`, `frontend-design`, `angular`, `accessibility-audit`,
+  `skt-code-documenter`; ai-memory lookup (`gotchas/` empty for this area, global rules read).
+- Gaps: library `DcfIMenuComponent` has no auto-expand input (neutralised on the instance);
+  `DcfLangToggleButtonComponent` default `icon` carries `!p-0 !w-10 !h-10` and
+  `ILangToggleTheme` is not exported (typed via `DcfLangToggleButtonComponent["theme"]`);
+  `ionic.scss` hardcodes the desktop header column (overridden in `menu.css`).
+
+**Deviations from the analog and why**
+
+- The base list-mode analog had `app-shell-menu-actions` as a direct header child with `gap-3`;
+  now both modes share that slot (icons mode joins list mode instead of list having its own
+  branch). The rail analogue is the base footer 36 px centred control group, extended with the
+  planner's 36 px logo/toggle slot and the dsh overlay toggle; no in-repo overlay analog
+  existed.
+- `menu.css` collapsed header brand height is carried by the `ngx-decaf-logo` child, not the
+  brand itself (see deviations above).
+
+**Quality checklist**
+
+- Decoration: `verified` — no new decorative elements, colors or radii; only existing
+  `--dcf-harness-*` tokens and theme utilities.
+- States: `verified` — expanded/pinned (icons and list), collapsed rail rest/hover/keyboard
+  focus, route rail rest/hover/focus, route expanded, hidden sidebar expand, dark palette
+  and 390 px width all captured and measured.
+- Accessibility: `verified` — keyboard focus reveals the toggle with the existing
+  `focus-visible:opacity-100` class and `menu.css` focus-visible outline, rail stays collapsed
+  on focus; 36 x 36 targets; icon-only controls keep translated `aria-label` + `tooltip`;
+  hidden sidebar expand button keeps its translated label; no label wrapping; dark contrast
+  uses the existing token pairs. `not checked`: screen-reader announcement of the hover/focus
+  glyph swap and reduced-motion emulation (no new motion was added).
+
+**BEFORE / AFTER screenshots** (`workdocs/ai/tasks/BUG-21-12-2026-17-workspace-sidebar-and-chat-footer-adjust/evidence/`)
+
+- Workspace expanded (icons) + chat footer: `before-wide-light-workspace-expanded.png`,
+  `before-wide-dark-workspace-expanded.png`, `before-wide-light-chat-footer.png` →
+  `after-wide-light-workspace-expanded.png`, `after-wide-dark-workspace-expanded.png`,
+  `after-wide-light-chat-footer.png`.
+- Workspace collapsed rail: `before-rail-workspace.png` (planner), `before-wide-light-workspace-rail.png`,
+  `before-wide-dark-workspace-rail.png` → `after-wide-light-workspace-rail.png`,
+  `after-wide-dark-workspace-rail.png`, `after-wide-light-workspace-rail-hover.png`,
+  `after-wide-light-workspace-rail-focus.png`.
+- Route collapsed rail: `before-rail-home.png` (planner), `before-wide-light-home-rail.png`,
+  `before-wide-dark-home-rail.png`, `before-wide-{light,dark}-home-rail-hover.png` →
+  `after-wide-light-home-rail.png`, `after-wide-dark-home-rail.png`,
+  `after-wide-light-home-rail-hover.png`, `after-wide-light-home-rail-focus.png`.
+- Route expanded header: `before-expanded-home.png` (planner),
+  `before-wide-light-home-expanded.png`, `before-wide-dark-home-expanded.png` →
+  `after-wide-light-home-expanded.png`, `after-wide-dark-home-expanded.png`.
+- Extra states: `after-wide-light-workspace-list.png`, `after-wide-light-workspace-hidden.png`.
+- Narrow 390 px: `before-narrow390-{light,dark}-{workspace,home}.png` →
+  `after-narrow390-{light,dark}-{workspace,home}.png`.
+- Measurements: `before-implementer-measurements.json`, `after-measurements.json`
+  (plus the planner's `measurements-before*.json`).
+
+**Kit findings worth a ticket**
+
+- `DcfIMenuComponent` hover/focus auto-expand has no input (shell workaround on the instance).
+- `DcfLangToggleButtonComponent` `icon` theme default carries `!p-0 !w-10 !h-10`; `ILangToggleTheme`
+  is not exported from `@decaf-ts/for-angular` (typed through the component `theme` signal).
+- `ionic.scss` desktop `.dcf-menu-header` column rule forces a `menu.css` override for the
+  logo-line toggle.
+
+**Flagged decisions**
+
+- None beyond the planner's two `DECISION FLAGGED FOR REVIEW` entries; no files were changed
+  outside the plan's list.
+
+STATUS: DONE
