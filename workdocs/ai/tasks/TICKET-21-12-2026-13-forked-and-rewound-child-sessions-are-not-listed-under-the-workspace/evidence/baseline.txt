@@ -1,0 +1,9 @@
+base commit: 1b667754980c73da40430fded1c3192d78b90c77
+server typecheck: exit 0
+frontend typecheck: 0 non-TS6059 errors (348 TS6059 baseline)
+scoped lint: exit 0
+sessions list model spec: 22 passed
+sessions list component spec: not runnable via frontend runner (src/ui outside tsconfig.spec include)
+rewind unit: 9 passed
+fork integration: 3 passed
+rewind plugin integration: 5 passed
