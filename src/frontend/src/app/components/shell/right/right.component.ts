@@ -125,8 +125,13 @@ export class ShellRightComponent {
       case "expanded":
       case "floating":
       case "drawer":
-      case "hidden":
         return this.theme[placement];
+      case "hidden": {
+        const position = this.position();
+        const dock = position === "floating" ? this.lastDocked() : position;
+        // Stays docked until the column finishes shrinking, then drops out.
+        return this.narrow() ? this.theme.hidden : `${this.theme.dock[dock]} ${this.theme.hidden}`;
+      }
       default:
         return this.theme.dock[placement];
     }

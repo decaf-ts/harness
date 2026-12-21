@@ -40,6 +40,7 @@ export interface IHarnessWorkspacesListTheme {
   readonly selectField: string;
   readonly tabs: string;
   readonly section: string;
+  readonly sectionPinned: string;
   readonly sectionTitle: string;
   readonly list: string;
   readonly card: string;
@@ -77,6 +78,7 @@ export const harnessWorkspacesListTheme = {
   selectField: 'w-full shrink-0 lg:w-52',
   tabs: 'min-h-0',
   section: 'flex flex-col gap-3',
+  sectionPinned: 'flex flex-col gap-3 mb-6',
   sectionTitle:
     'mb-0! text-base! font-semibold! text-[var(--dcf-harness-fg)]!',
   list: 'dcf-harness-workspaces-grid',
@@ -100,7 +102,7 @@ export const harnessWorkspacesListTheme = {
     color: {
       primary: {
         solid:
-          'border border-transparent bg-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-color-primary-contrast)] shadow-theme-xs hover:opacity-90',
+          'border border-transparent bg-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-color-primary-contrast)] shadow-theme-xs hover:bg-[var(--dcf-harness-color-primary)]',
       },
     },
   } as ButtonThemeInput,

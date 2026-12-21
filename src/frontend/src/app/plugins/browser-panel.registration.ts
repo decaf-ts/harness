@@ -4,11 +4,11 @@
  * @summary Statically imports the browser plugin UI entry (so the panel and its `@Dynamic`
  * metadata are part of the client bundle) and registers the `browser.panel` entry in the
  * Workspace right panel registry. Importing this module is enough to expose the browser card and
- * tab in `app-workspace-right-panel`.
+ * tab in `ngx-decaf-harness-right-panel`.
  */
 import { BrowserPanelComponent } from '@decaf-ts/harness-browser/ui';
-import { registerRightPanelEntry } from './right-panel.registration';
-import type { RightPanelEntry } from './right-panel.registration';
+import { registerRightPanelEntry } from '@harness/ui';
+import type { RightPanelEntry } from '@harness/ui';
 
 export { BrowserPanelComponent };
 

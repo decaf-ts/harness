@@ -16,6 +16,7 @@ import { NgxMenuService } from '@decaf-ts/for-angular';
 import { SLOT_REGISTRY } from '@harness/slots';
 import type { SlotRegistration } from '@harness/slots';
 import { filter } from 'rxjs';
+import { loadSidebarState } from '../components/shell/store/sidebar-state';
 import { getModelUiSlots } from '../slots/slot.decorator';
 import { MenuService } from './menu.service';
 
@@ -108,7 +109,7 @@ export class PageSlotsService {
 
   /**
    * Publishes the page's left part into the shell menu header, hiding the route-driven menu.
-   * The menu starts expanded and pinned with the rail width transition suppressed for the entry
+   * The menu starts in the user's stored sidebar state (expanded and pinned by default) with the rail width transition suppressed for the entry
    * frame; the user can then collapse or unpin it with the header button, and the previous state
    * returns when the page leaves.
    */
@@ -122,8 +123,9 @@ export class PageSlotsService {
     this.menu.setHeader(component as Parameters<MenuService['setHeader']>[0]);
     // Paint the expanded, pinned rail on entry without the width transition.
     this.menu.suppressLayoutTransition();
-    this.layoutMenu.fixed.set(true);
-    this.layoutMenu.collapsed.set(false);
+    const stored = loadSidebarState();
+    this.layoutMenu.fixed.set(stored?.fixed ?? true);
+    this.layoutMenu.collapsed.set(stored?.collapsed ?? false);
     this.disposers.push(() => {
       this.menu.clearHeader();
       const previous = this.previousMenuState;

@@ -115,6 +115,8 @@
         [refreshHandler]="menuConfig?.handlers?.refresh"
         [(collapsed)]="menuService.collapsed"
         [(fixed)]="menuService.fixed"
+        (collapsedChange)="saveSidebar()"
+        (fixedChange)="saveSidebar()"
       >
         <ng-container
           ngProjectAs="[menuHeader]"
@@ -139,6 +141,8 @@
         [refreshHandler]="menuConfig?.handlers?.refresh"
         [(collapsed)]="menuService.collapsed"
         [(fixed)]="menuService.fixed"
+        (collapsedChange)="saveSidebar()"
+        (fixedChange)="saveSidebar()"
       >
         <ng-container
           ngProjectAs="[menuHeader]"
@@ -181,7 +185,8 @@
         </ngx-decaf-button>
       }
 
-      @if (headerOn()) {
+      <!-- The expanded right panel covers the whole grid; the header would paint over its bar. -->
+      @if (headerOn() && !expanded()) {
         <app-shell-header
           class="col-start-2 row-start-3 min-w-0"
           [background]="headerBackground()"
@@ -201,7 +206,24 @@
       }
 
       @if (hasSlot('top') && !minimal()) {
-        <app-shell-top [layoutHidden]="expanded()" [(visibility)]="topVisibility"><ng-content select="[top]"></ng-content></app-shell-top>
+        <app-shell-top [layoutHidden]="expanded()" [(visibility)]="topVisibility">
+          <ng-content select="[top]"></ng-content>
+          @if (showRightToggle() && !headerOn()) {
+            <div [class]="shellTheme.topToggle">
+              <ngx-decaf-button
+                [unstyled]="true"
+                [className]="shellTheme.topToggleButton"
+                [ariaLabel]="inspectorLabel()"
+                [ariaControls]="rightId()"
+                [aria-expanded]="toggleExpanded()"
+                data-testid="root-shell-top-right-toggle"
+                (clickEvent)="handleToggleRight()"
+              >
+                <ngx-decaf-icon name="layout-sidebar-right" size="small" aria-hidden="true" />
+              </ngx-decaf-button>
+            </div>
+          }
+        </app-shell-top>
       }
 
       @if (hasSlot('main')) {

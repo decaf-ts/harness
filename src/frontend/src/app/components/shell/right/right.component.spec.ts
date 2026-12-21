@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideTranslateService } from '@ngx-translate/core';
 import { ShellRightComponent } from './right.component';
 import { shellRightTheme } from './theme';
+import { classSet } from '../shell-spec-helpers';
+
+beforeEach(() => TestBed.configureTestingModule({ providers: [provideTranslateService(), provideRouter([])] }));
 
 function create() {
   const fixture = TestBed.createComponent(ShellRightComponent);
@@ -22,7 +27,7 @@ describe('ShellRightComponent', () => {
     for (const dock of ['right', 'left', 'top', 'bottom'] as const) {
       cmp.position.set(dock);
       fixture.detectChanges();
-      expect(region(el).className, dock).toBe(shellRightTheme.dock[dock]);
+      expect(classSet(region(el).className), dock).toEqual(classSet(shellRightTheme.dock[dock]));
       expect(handle(el)?.dataset['edge'], dock).toBe(edges[dock]);
     }
   });
@@ -31,14 +36,15 @@ describe('ShellRightComponent', () => {
     const { fixture, el, cmp } = create();
     cmp.visibility.set(false);
     fixture.detectChanges();
-    expect(region(el).className).toBe(shellRightTheme.hidden);
+    // Docked and not narrow: keeps its dock class set until the column shrinks, then drops out.
+    expect(classSet(region(el).className)).toEqual(classSet(`${shellRightTheme.dock.right} ${shellRightTheme.hidden}`));
     fixture.componentRef.setInput('narrow', true);
     fixture.componentRef.setInput('drawerOpen', true);
     fixture.detectChanges();
-    expect(region(el).className).toBe(shellRightTheme.drawer);
+    expect(classSet(region(el).className)).toEqual(classSet(shellRightTheme.drawer));
     fixture.componentRef.setInput('available', false);
     fixture.detectChanges();
-    expect(region(el).className).toBe(shellRightTheme.hidden);
+    expect(classSet(region(el).className)).toEqual(classSet(shellRightTheme.hidden));
   });
 
   it('expands and collapses with its expand button; resize is off while expanded', () => {
@@ -48,7 +54,7 @@ describe('ShellRightComponent', () => {
     expand().click();
     fixture.detectChanges();
     expect(cmp.expanded()).toBe(true);
-    expect(region(el).className).toBe(shellRightTheme.expanded);
+    expect(classSet(region(el).className)).toEqual(classSet(shellRightTheme.expanded));
     expect(handle(el)).toBeNull();
     expect(expand().getAttribute('aria-label')).toBe('Collapse');
     expand().click();
@@ -68,7 +74,7 @@ describe('ShellRightComponent', () => {
     cmp.position.set('floating');
     cmp.floatingPosition.set({ x: 100, y: 100 });
     fixture.detectChanges();
-    expect(region(el).className).toBe(shellRightTheme.floating);
+    expect(classSet(region(el).className)).toEqual(classSet(shellRightTheme.floating));
     expect(region(el).style.left).toBe('100px');
     const bar = el.querySelector<HTMLElement>('[data-testid="root-shell-right-bar"]')!;
     bar.dispatchEvent(pointer('pointerdown', 150, 110));

@@ -61,7 +61,7 @@ export const shellRightTheme = {
   expanded: `relative ${skin} border-l [grid-column:1/-1] [grid-row:1/-1]`,
   floating: `${skin} fixed z-[1000] rounded-xl border shadow-2xl`,
   drawer: `${skin} fixed inset-y-0 end-0 z-[1000] w-[min(320px,92vw)] border-l shadow-2xl`,
-  hidden: 'hidden',
+  hidden: 'hidden! transition-[display] transition-discrete duration-300',
   bar: 'flex h-[var(--dcf-harness-size-session-topbar)] shrink-0 items-center gap-1 border-b border-[var(--dcf-harness-color-border)] px-2 py-1',
   barFloating:
     'flex h-[var(--dcf-harness-size-session-topbar)] shrink-0 cursor-move touch-none select-none items-center gap-1 border-b border-[var(--dcf-harness-color-border)] px-2 py-1',

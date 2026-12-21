@@ -61,6 +61,7 @@ import { ShellSlotDirective } from './slot.directive';
 import type { ShellSlot } from './slot.directive';
 import type { ShellLayoutState } from './store/shell-layout.store';
 import { normalizeShellLayout, shellLayoutStore } from './store/shell-layout.store';
+import { loadSidebarState, saveSidebarState } from './store/sidebar-state';
 import type { ShellHeaderBackground } from './header/theme';
 import type { IRootShellTheme } from './theme';
 import { rootShellTheme, SHELL_CONTENT_ID, shellTheme as libraryShellTheme } from './theme';
@@ -246,6 +247,17 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
     // Pin first: a freshly mounted desktop menu re-collapses unless it is fixed.
     this.menuService.fixed.set(true);
     this.menuService.collapsed.set(false);
+    this.saveSidebar();
+  }
+
+  /** Stores the sidebar state the user just chose, so it survives a reload. */
+  protected saveSidebar(): void {
+    // Below the split pane the library forces the rail open; that is not a user choice.
+    if (typeof matchMedia === 'function' && !matchMedia(this.shellModel().menu.when).matches) return;
+    saveSidebarState({
+      collapsed: this.menuService.collapsed(),
+      fixed: this.menuService.fixed(),
+    });
   }
 
   /**
@@ -319,6 +331,7 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
     } else {
       fixed.set(true);
     }
+    this.saveSidebar();
   }
 
   protected readonly menuConfig = inject<IDecafMenuConfig | null>(DECAF_MENU_CONFIG, { optional: true });
@@ -408,12 +421,15 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
 
   /** Whether the active route hides both the menu and the header (login layout). */
   protected readonly minimal = computed(() => !this.menuService.visible() && !this.menuService.headerVisible());
-  /** Whether the header renders: narrow viewports, or wider ones when explicitly enabled. */
+  /** Whether the viewport is below the split-pane breakpoint, where the sidebar is a drawer. */
+  private readonly compact = signal(false);
+
+  /** Whether the header renders: below the split-pane breakpoint, or wider when explicitly enabled. */
   protected readonly headerOn = computed(
     () =>
       !this.minimal() &&
       this.menuService.headerVisible() &&
-      (this.narrow() || this.headerEnabled()),
+      (this.narrow() || this.compact() || this.headerEnabled()),
   );
 
   /**
@@ -551,6 +567,23 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
       };
       handlers.handlePanelMouseEnter = () => undefined;
       handlers.handlePanelFocusIn = () => undefined;
+    });
+
+    const stored = loadSidebarState();
+    if (stored) {
+      this.menuService.fixed.set(stored.fixed);
+      this.menuService.collapsed.set(stored.collapsed);
+    }
+
+    // The header carries the only menu toggle once the split pane turns the sidebar into a drawer.
+    effect((onCleanup) => {
+      const when = this.shellModel().menu.when;
+      if (typeof matchMedia !== 'function') return;
+      const query = matchMedia(when);
+      const sync = () => this.compact.set(!query.matches);
+      sync();
+      query.addEventListener('change', sync);
+      onCleanup(() => query.removeEventListener('change', sync));
     });
 
     effect((onCleanup) => {

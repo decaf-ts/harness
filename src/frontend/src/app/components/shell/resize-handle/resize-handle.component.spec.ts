@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ShellResizeHandleComponent } from './resize-handle.component';
 import { shellResizeHandleTheme } from './theme';
+import { classSet } from '../shell-spec-helpers';
 
 function create(edge: 'start' | 'end' | 'top' | 'bottom' | 'corner', value = 300) {
   const fixture = TestBed.createComponent(ShellResizeHandleComponent);
@@ -20,7 +21,7 @@ describe('ShellResizeHandleComponent', () => {
   it('exposes separator semantics per edge', () => {
     for (const edge of ['start', 'end', 'top', 'bottom'] as const) {
       const { sep } = create(edge);
-      expect(sep.className).toBe(shellResizeHandleTheme.edge[edge]);
+      expect(classSet(sep.className)).toEqual(classSet(shellResizeHandleTheme.edge[edge]));
       expect(sep.getAttribute('aria-orientation')).toBe(edge === 'start' || edge === 'end' ? 'vertical' : 'horizontal');
       expect(sep.getAttribute('aria-valuenow')).toBe('300');
       expect(sep.getAttribute('aria-valuemin')).toBe('100');

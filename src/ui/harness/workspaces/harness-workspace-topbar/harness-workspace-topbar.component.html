@@ -1,7 +1,7 @@
 <div [class]="theme.root" data-testid="workspace-topbar">
   <div [class]="theme.tabsRow">
     <ngx-decaf-tab
-      class="flex min-w-0 flex-1"
+      class="flex min-w-0"
       [items]="tabItems()"
       [activeIndex]="activeIndex()"
       [theme]="tabTheme"
@@ -18,6 +18,6 @@
     >
       <ngx-decaf-icon name="plus" size="small" aria-hidden="true" />
     </ngx-decaf-button>
-    <ng-content />
+    <div [class]="theme.actions"><ng-content /></div>
   </div>
 </div>

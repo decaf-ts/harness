@@ -1,0 +1,7 @@
+// The library paints fixed grays on the emulator screen and builds the xterm theme from this
+// node's computed colours. The `bg` / `fg` tokens are hex because its cursor contrast code cannot
+// parse `oklch()`. The doubled attribute outranks the app `bg-white` card rule.
+:host ::ng-deep [data-terminal-emulator][data-terminal-emulator] [data-terminal-emulator-screen] {
+  background-color: var(--dcf-harness-bg);
+  color: var(--dcf-harness-fg);
+}

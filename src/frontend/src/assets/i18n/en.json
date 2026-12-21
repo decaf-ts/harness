@@ -1978,6 +1978,14 @@
     "expandSidebar": "Expand sidebar"
   },
   "settings": {
+    "theme": {
+      "label": "Theme",
+      "palette": "Color palette",
+      "mode": "Color mode",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
     "backToMenu": "Back to main menu",
     "pluginMenu": "Installed plugins",
     "loading": "Loading plugins…",
@@ -1998,6 +2006,7 @@
       "disabled": "Disabled"
     },
     "menu": {
+      "appearance": "Appearance",
       "workspace": "Workspace",
       "branding": "Branding",
       "providers": "Providers"

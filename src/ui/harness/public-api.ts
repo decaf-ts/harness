@@ -12,6 +12,7 @@ export type {
 
 export {
   HARNESS_UI_API_BASE,
+  HARNESS_UI_API_TOKEN,
   HarnessUiApi,
   asWorkflowRunEvent,
 } from "./api/harness-api.service";
@@ -450,3 +451,21 @@ export {
   HarnessPreferencesService,
 } from "./settings/harness-preferences.service";
 export { HarnessBrandingAssetRowComponent } from "./settings/harness-branding-asset-row/harness-branding-asset-row.component";
+export { ThemeModeService } from "./theme/theme-mode.service";
+export type { ThemeMode } from "./theme/theme-mode.service";
+export { ThemePaletteService } from "./theme/theme-palette.service";
+export { HarnessThemeSettingsComponent } from "./theme/theme-settings/theme-settings.component";
+export { OpenWithButtonComponent } from "./open-with/open-with-button.component";
+export { HarnessWorkspaceTopbarHostComponent } from "./workspaces/harness-workspace-topbar-host/harness-workspace-topbar-host.component";
+export {
+  registerWorkspaceTopbarEntry,
+  workspaceTopbarEntries,
+} from "./workspaces/harness-workspace-topbar-host/workspace-topbar.registry";
+export type { WorkspaceTopbarEntry } from "./workspaces/harness-workspace-topbar-host/workspace-topbar.registry";
+export { HarnessRightPanelComponent } from "./right-panel/harness-right-panel/harness-right-panel.component";
+export {
+  registerRightPanelEntry,
+  rightPanelEntries,
+} from "./right-panel/harness-right-panel/right-panel.registry";
+export type { RightPanelEntry } from "./right-panel/harness-right-panel/right-panel.registry";
+export { HarnessRightPanelStubComponent } from "./right-panel/harness-right-panel-stub/harness-right-panel-stub.component";

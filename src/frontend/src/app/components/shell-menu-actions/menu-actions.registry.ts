@@ -1,7 +1,7 @@
 /**
  * @module app/components/shell-menu-actions/menu-actions.registry
  * @description App-side registry of the actions rendered in the Workspace sidebar header.
- * @summary Module-level signal registry in the style of `app/plugins/right-panel.registration.ts`.
+ * @summary Module-level signal registry in the style of `ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`.
  * Each entry carries a stable id, an i18n label key, a Tabler icon, an order and either a route
  * or a handler; registering returns a disposer. The registry is seeded with ONLY the Home action.
  */

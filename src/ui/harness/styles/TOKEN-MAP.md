@@ -71,8 +71,8 @@ every mapped for-angular variable is declared in every block where it appeared a
 **Rule N5 — tokens renamed in slice S1.** The implementer rewrites `tokens.css` from the
 current `--dcf-*` names (491 declarations; owner prefix rename `--dcfh-` -> `--dcf-` committed at
 `11ac144`) to the `--dcf-harness-*` names in Table A and Table B (deterministic: one row per
-name, values already resolved), producing 550 distinct `--dcf-harness-*` declarations (Table A:
-125 rows -> 118 distinct harness names, 11 formula tokens; Table B: 433 rows; the two share
+name, values already resolved), producing 551 distinct `--dcf-harness-*` declarations (Table A:
+125 rows -> 118 distinct harness names, 11 formula tokens; Table B: 434 rows; the two share
 `--dcf-harness-font-mono`), and maps every mapped declaration in `variables.css` to
 `var(--dcf-harness-<slug>)`, as part of slice S1 (owner answer "3 entra logo"). Precondition:
 verify at the start that commit `11ac144` is in history, `src/ui/harness/styles` is clean,
@@ -104,7 +104,7 @@ verify at the start that commit `11ac144` is in history, `src/ui/harness/styles`
 ## Table A — for-angular variables mapped to harness tokens (125 rows; 118 distinct harness names, 11 formula)
 
 Table A and Table B share one harness name (`--dcf-harness-font-mono`), so the distinct
-`--dcf-harness-*` declarations after S1 are 118 + 433 - 1 = **550**.
+`--dcf-harness-*` declarations after S1 are 118 + 434 - 1 = **551**.
 
 Columns: `current-name` (current `--dcf-*` token in `tokens.css` before the S1 rename) | `dcf-harness-name`
 (new name in `tokens.css`) | for-angular variable it feeds | light | dark | user-suggestion source.
@@ -238,7 +238,7 @@ Columns: `current-name` (current `--dcf-*` token in `tokens.css` before the S1 r
 | `--dcf-ease-out` | `--dcf-harness-alias-motion-ease` | `--dcf-alias-motion-ease` | `cubic-bezier(0.23, 1, 0.32, 1)` | `cubic-bezier(0.23, 1, 0.32, 1)` | `--dcf-ease-out` tokens.css:384 |
 | `--dcf-font-family-base` | `--dcf-harness-alias-font-family-text` | `--dcf-alias-font-family-text` | `"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif` | `"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif` | `--dcf-font-family-base` tokens.css:310 |
 
-## Table B — user-suggestion tokens with no for-angular role (new harness tokens, 433 rows)
+## Table B — user-suggestion tokens with no for-angular role (new harness tokens, 434 rows)
 
 Columns as Table A; the for-angular column is `— (new harness token)`.
 
@@ -258,7 +258,7 @@ Columns as Table A; the for-angular column is `— (new harness token)`.
 | `--dcf-animate-popover-in` | `--dcf-harness-animate-popover-in` | — (new harness token) | `popover-in 150ms cubic-bezier(0.23, 1, 0.32, 1)` | `popover-in 150ms cubic-bezier(0.23, 1, 0.32, 1)` | `--dcf-animate-popover-in` tokens.css:378 |
 | `--dcf-animate-popover-out` | `--dcf-harness-animate-popover-out` | — (new harness token) | `popover-out 100ms cubic-bezier(0.4, 0, 1, 1)` | `popover-out 100ms cubic-bezier(0.4, 0, 1, 1)` | `--dcf-animate-popover-out` tokens.css:379 |
 | `--dcf-animate-status-pulse` | `--dcf-harness-animate-status-pulse` | — (new harness token) | `status-pulse 1.8s ease-in-out infinite` | `status-pulse 1.8s ease-in-out infinite` | `--dcf-animate-status-pulse` tokens.css:380 |
-| `--dcf-bg` | `--dcf-harness-bg` | — (new harness token) | `oklch(0.985 0 0)` | `oklch(0.210 0.002 250)` | `--dcf-bg` tokens.css:36 |
+| `--dcf-bg` | `--dcf-harness-bg` | — (new harness token) | `#fafafa` | `#18191a` | `--dcf-bg` tokens.css:36 |
 | `--dcf-bg-0` | `--dcf-harness-bg-0` | — (new harness token) | `oklch(0.985 0 0)` | `oklch(0.210 0.002 250)` | `--dcf-bg-0` tokens.css:37 |
 | `--dcf-bg-1` | `--dcf-harness-bg-1` | — (new harness token) | `oklch(1 0 0)` | `oklch(0.250 0.002 250)` | `--dcf-bg-1` tokens.css:38 |
 | `--dcf-bg-2` | `--dcf-harness-bg-2` | — (new harness token) | `oklch(0.955 0 0)` | `oklch(0.295 0.002 250)` | `--dcf-bg-2` tokens.css:39 |
@@ -445,7 +445,7 @@ Columns as Table A; the for-angular column is `— (new harness token)`.
 | `--dcf-color-text-topbar-passive` | `--dcf-harness-color-text-topbar-passive` | — (new harness token) | `oklch(0.62 0 0)` | `oklch(0.48 0 0)` | `--dcf-color-text-topbar-passive` tokens.css:224, 600 |
 | `--dcf-destructive` | `--dcf-harness-destructive` | — (new harness token) | `#9d0006` | `#fb4934` | `--dcf-destructive` tokens.css:227, 601 |
 | `--dcf-ease-in-out` | `--dcf-harness-ease-in-out` | — (new harness token) | `cubic-bezier(0.77, 0, 0.175, 1)` | `cubic-bezier(0.77, 0, 0.175, 1)` | `--dcf-ease-in-out` tokens.css:383 |
-| `--dcf-fg` | `--dcf-harness-fg` | — (new harness token) | `oklch(0.18 0 0)` | `oklch(0.970 0.002 250)` | `--dcf-fg` tokens.css:228 |
+| `--dcf-fg` | `--dcf-harness-fg` | — (new harness token) | `#121212` | `#f4f5f6` | `--dcf-fg` tokens.css:228 |
 | `--dcf-fg-muted` | `--dcf-harness-fg-muted` | — (new harness token) | `oklch(0.48 0 0)` | `oklch(0.720 0.002 250)` | `--dcf-fg-muted` tokens.css:229 |
 | `--dcf-fg-passive` | `--dcf-harness-fg-passive` | — (new harness token) | `oklch(0.62 0 0)` | `oklch(0.48 0 0)` | `--dcf-fg-passive` tokens.css:230 |
 | `--dcf-font-mono` | `--dcf-harness-font-mono` | — (new harness token) | `"Geist Mono Variable", "Geist Mono", "JetBrainsMono Nerd Font Mono", "JetBrainsMono Nerd Font", "FiraCode Nerd Font Mono", "FiraCode Nerd Font", "MesloLGS NF", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace` | `"Geist Mono Variable", "Geist Mono", "JetBrainsMono Nerd Font Mono", "JetBrainsMono Nerd Font", "FiraCode Nerd Font Mono", "FiraCode Nerd Font", "MesloLGS NF", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace` | `--dcf-font-mono` tokens.css:312 |
@@ -678,6 +678,7 @@ Columns as Table A; the for-angular column is `— (new harness token)`.
 | `--dcf-z-chrome` | `--dcf-harness-z-chrome` | — (new harness token) | `10` | `10` | `--dcf-z-chrome` tokens.css:533 |
 | `--dcf-z-sidebar-preview` | `--dcf-harness-z-sidebar-preview` | — (new harness token) | `15` | `15` | `--dcf-z-sidebar-preview` tokens.css:535 |
 | `--dcf-z-titlebar` | `--dcf-harness-z-titlebar` | — (new harness token) | `20` | `20` | `--dcf-z-titlebar` tokens.css:536 |
+| `--dcf-color-context-ring` | `--dcf-harness-color-context-ring` | — (new harness token) | `#9c67d2` | `#9c67d2` | added for the chat context meter ring (tokens.css:200) |
 
 ## Table C — for-angular variables left unchanged (no harness token, 204 names)
 

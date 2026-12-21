@@ -28,8 +28,8 @@ import {
   DcfTooltipDirective,
   NgxMenuService,
 } from "@decaf-ts/for-angular";
-import { ThemeModeService } from "../../services/theme-mode.service";
-import type { ThemeMode } from "../../services/theme-mode.service";
+import { ThemeModeService } from "@harness/ui";
+import type { ThemeMode } from "@harness/ui";
 import type { IShellMenuFooterTheme } from "./theme";
 import {
   SHELL_MENU_FOOTER_THEME_OPTIONS,

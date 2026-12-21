@@ -80,7 +80,7 @@
             />
           } @else {
             @if (pinned().length) {
-              <div [class]="theme.section" data-slot="section" data-testid="workspaces-list-pinned-section">
+              <div [class]="theme.sectionPinned" data-slot="section" data-testid="workspaces-list-pinned-section">
                 <ngx-decaf-card-title [ariaLevel]="'2'" [className]="theme.sectionTitle">
                   {{ 'harness.workspaces.list.pinned' | translate }}
                 </ngx-decaf-card-title>

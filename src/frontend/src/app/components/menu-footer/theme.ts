@@ -3,7 +3,7 @@
  * @description Tailwind class slots and theme options of the shell menu footer tools.
  */
 import type { DcfLangToggleButtonComponent } from "@decaf-ts/for-angular";
-import type { ThemeMode } from "../../services/theme-mode.service";
+import type { ThemeMode } from "@harness/ui";
 
 /** Theme override accepted by the library language toggle `theme` input. */
 type LangToggleThemeInput = NonNullable<

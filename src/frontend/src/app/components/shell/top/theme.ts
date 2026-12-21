@@ -24,6 +24,6 @@ export interface IShellTopTheme {
  * @memberOf module:components/root-shell/top/theme
  */
 export const shellTopTheme = {
-  visible: 'flex min-w-0 items-center gap-2 px-0 py-0 empty:hidden [grid-column:2] [grid-row:2]',
+  visible: 'flex min-w-0 items-center px-0 py-0 empty:hidden [grid-column:2] [grid-row:2]',
   hidden: 'hidden',
 } as const satisfies IShellTopTheme;

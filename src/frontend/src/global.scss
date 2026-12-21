@@ -330,7 +330,7 @@ app-root-shell ion-content {
   --ion-background-color: var(--dcf-harness-bg);
 }
 
-app-workspace-right-panel ngx-decaf-searchbar [class~="bg-white"] {
+ngx-decaf-harness-right-panel ngx-decaf-searchbar [class~="bg-white"] {
   background-color: var(--dcf-harness-bg-1);
   border-color: var(--dcf-harness-color-border);
   color: var(--dcf-harness-fg);

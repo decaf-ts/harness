@@ -25,7 +25,7 @@ import {
   normalizeWorkspacePreferences,
 } from "@decaf-ts/harness/shared";
 import type { HarnessPreferencesService } from "@harness/ui";
-import { HarnessProvidersPage } from "@harness/ui";
+import { HarnessProvidersPage, HarnessThemeSettingsComponent } from "@harness/ui";
 import type { WorkspacePreferences } from "@decaf-ts/harness/shared";
 import type { HarnessApiClient } from "../../services/harness-api.client";
 import { FilesSettings } from "../../models/FilesSettings";
@@ -81,6 +81,13 @@ export interface PluginSettingsEntry {
 
 /** Plugins with a settings screen, sorted by label. */
 export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
+  {
+    key: "appearance",
+    label: "settings.menu.appearance",
+    component: HarnessThemeSettingsComponent,
+    // Component inputs: without `load` the page would pass an `id` input.
+    load: async () => ({}),
+  },
   {
     key: "workspace",
     label: "settings.menu.workspace",

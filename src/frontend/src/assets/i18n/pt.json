@@ -1883,6 +1883,14 @@
     "expandSidebar": "Expandir barra lateral"
   },
   "settings": {
+    "theme": {
+      "label": "Tema",
+      "palette": "Paleta de cores",
+      "mode": "Modo de cor",
+      "system": "Sistema",
+      "light": "Claro",
+      "dark": "Escuro"
+    },
     "backToMenu": "Voltar ao menu principal",
     "pluginMenu": "Plugins instalados",
     "loading": "A carregar plugins…",
@@ -1903,6 +1911,7 @@
       "disabled": "Desativado"
     },
     "menu": {
+      "appearance": "Aparência",
       "workspace": "Workspace",
       "branding": "Marca",
       "providers": "Fornecedores"

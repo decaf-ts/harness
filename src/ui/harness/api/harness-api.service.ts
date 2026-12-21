@@ -127,6 +127,13 @@ export const HARNESS_UI_API_BASE = new InjectionToken<string>('HARNESS_UI_API_BA
   },
 });
 
+/**
+ * @description Injection token for the harness bearer token reader.
+ * @summary A function, so the token is read on each use; unprovided means no token.
+ * @const HARNESS_UI_API_TOKEN
+ */
+export const HARNESS_UI_API_TOKEN = new InjectionToken<() => string | undefined>('HARNESS_UI_API_TOKEN');
+
 function withParam(params: HttpParams, key: string, value?: string | null): HttpParams {
   return value === undefined || value === null || value === '' ? params : params.set(key, value);
 }

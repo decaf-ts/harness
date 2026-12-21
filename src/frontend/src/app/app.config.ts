@@ -12,7 +12,9 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HARNESS_PREFERENCES_API,
   HARNESS_UI_API_BASE,
+  HARNESS_UI_API_TOKEN,
   HARNESS_WORKSPACE_API,
+  ThemePaletteService,
 } from '@harness/ui';
 import { provideGenui } from '@harness/gen-ui';
 import { SLOT_REGISTRY } from '@harness/slots';
@@ -22,7 +24,7 @@ import { AGENT_CHAT_TRANSPORT, AgentChatService } from '@harness/agent';
 import { AppRoutes } from './AppRoutes';
 import { IonicRouteStrategy } from '@ionic/angular';
 import { harnessApiBaseInterceptor } from './services/harness-api-base.interceptor';
-import { resolveHarnessApiBase } from './services/harness-api.client';
+import { resolveHarnessApiBase, resolveHarnessApiToken } from './services/harness-api.client';
 import { HarnessAgentChatTransport } from './transport/harness-agent-chat.transport';
 import { HarnessApiClient } from './services/harness-api.client';
 
@@ -41,6 +43,7 @@ export const appConfig: ApplicationConfig = {
         }
       }
       inject(PageSlotsService);
+      inject(ThemePaletteService);
     }),
     provideDecafPageTransition(),
     provideZoneChangeDetection({ eventCoalescing: true }),
@@ -50,6 +53,7 @@ export const appConfig: ApplicationConfig = {
     provideDecafRoutes(AppRoutes, { reuseStrategy: IonicRouteStrategy }),
     provideHttpClient(withInterceptors([harnessApiBaseInterceptor])),
     { provide: HARNESS_UI_API_BASE, useFactory: () => resolveHarnessApiBase() },
+    { provide: HARNESS_UI_API_TOKEN, useValue: resolveHarnessApiToken },
     ...provideGenui({
       actionUrl: `${resolveHarnessApiBase()}/genui/actions`,
       assetBaseUrl: `${resolveHarnessApiBase()}/genui/assets`,

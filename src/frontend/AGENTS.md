@@ -1,0 +1,39 @@
+# AGENTS.md — `src/frontend`
+
+The Angular application shell of the harness (a consumer of
+`@decaf-ts/for-angular`): routes (`src/app/AppRoutes.ts`), component
+registrations, boot wiring (`main.ts`, `src/app/app.config.ts`), runtime and
+transport services, plugin contribution plane and i18n dictionaries.
+
+## Where components live
+
+Harness, gen-ui, slots, agent and files components are NOT here: they live in
+`src/ui` and are imported through the `@harness/ui`, `@harness/gen-ui`,
+`@harness/slots`, `@harness/agent` and `@harness/files` aliases. Before any
+UI edit read `workdocs/ai/skills/harness-ui-components/SKILL.md` and the
+"Frontend" section of the root `AGENTS.md` (project-local skills, OOCSS +
+Tailwind rules, `dcf-` prefix, library components first).
+
+## Module boundaries
+
+`src/frontend/src/` may import only `@decaf-ts/harness/shared`,
+`<plugin>/shared`, `<plugin>/ui` and `@decaf-ts/harness-plugin-sdk`. It never
+imports `src/core`, `src/server` or `upstream/deepseek`. `eslint.config.js`
+at the root enforces this (`no-restricted-imports`).
+
+## Layout
+
+- `angular.json`, `tsconfig.app.json`, `tsconfig.spec.json`: the Angular CLI
+  project; `package.json` only marks the folder `sideEffects: true`.
+- `src/app/`: shell, pages, routes, services, transport, runtime, plugins.
+- Unit specs are `*.spec.ts` beside their source; integration tests live in
+  `tests/integration/frontend/`.
+
+## Run and test
+
+- `npm start` (root): serves the app through `bin/ng-serve.mjs`.
+- `npm run start:web`: `ng serve --port 4220` from this folder.
+- `cd src/frontend && ng test`: Angular unit specs.
+- `npm run test:frontend`: vite runner for the frontend specs.
+- `npm run test:unit` (root): jest, including the specs under `src/frontend/src/`.
+- Typecheck: `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`.

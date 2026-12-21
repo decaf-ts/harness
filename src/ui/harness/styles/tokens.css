@@ -36,7 +36,7 @@
   --dcf-harness-alias-surface-canvas: oklch(0.985 0 0);
   --dcf-harness-alias-surface-layer-1: oklch(0.985 0 0);
   --dcf-harness-alias-text-inverse: oklch(0.985 0 0);
-  --dcf-harness-bg: oklch(0.985 0 0);
+  --dcf-harness-bg: #fafafa;
   --dcf-harness-bg-0: oklch(0.985 0 0);
   --dcf-harness-bg-1: oklch(1 0 0);
   --dcf-harness-bg-2: oklch(0.955 0 0);
@@ -350,7 +350,7 @@
   --dcf-harness-alias-state-warning: #c2412d;
   --dcf-harness-color-secondary-shade: #2563eb;
   --dcf-harness-destructive: #9d0006;
-  --dcf-harness-fg: oklch(0.18 0 0);
+  --dcf-harness-fg: #121212;
   --dcf-harness-fg-muted: oklch(0.48 0 0);
   --dcf-harness-fg-passive: oklch(0.62 0 0);
   --dcf-harness-decaf-text-color: oklch(0.18 0 0);
@@ -798,7 +798,7 @@
   --dcf-harness-alias-surface-canvas: oklch(0.21 0.002 250);
   --dcf-harness-alias-surface-layer-1: oklch(0.21 0.002 250);
   --dcf-harness-alias-text-inverse: oklch(0.21 0.002 250);
-  --dcf-harness-bg: oklch(0.21 0.002 250);
+  --dcf-harness-bg: #18191a;
   --dcf-harness-bg-0: oklch(0.21 0.002 250);
   --dcf-harness-bg-1: oklch(0.25 0.002 250);
   --dcf-harness-bg-2: oklch(0.295 0.002 250);
@@ -1079,7 +1079,7 @@
   --dcf-harness-alias-state-warning: #f06445;
   --dcf-harness-color-secondary-shade: #60a5fa;
   --dcf-harness-destructive: #fb4934;
-  --dcf-harness-fg: oklch(0.97 0.002 250);
+  --dcf-harness-fg: #f4f5f6;
   --dcf-harness-fg-muted: oklch(0.72 0.002 250);
   --dcf-harness-fg-passive: oklch(0.48 0 0);
   --dcf-harness-decaf-text-color: oklch(0.97 0.002 250);

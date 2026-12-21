@@ -1,0 +1,55 @@
+<div [class]="theme.root" data-testid="terminal">
+  <div [class]="needsRecovery() ? theme.notice : theme.live" data-testid="terminal-notice">
+    <p
+      role="status"
+      [class]="state().error ? theme.live : theme.status"
+      data-testid="terminal-status"
+    >
+      {{ statusKey() | translate }}
+      @if (state().status === "exited") {
+        ({{ exitCodeText() }})
+      }
+    </p>
+    @if (state().error; as error) {
+      <p role="alert" [class]="theme.alert" data-testid="terminal-alert">
+        {{ alertKey() | translate }}: {{ error }}
+      </p>
+    }
+    @if (needsRecovery()) {
+      <div [class]="theme.actions">
+        @if (isDisconnected()) {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.button"
+            [ariaLabel]="'harness.workspace.rightPanel.terminal.reconnect' | translate"
+            data-testid="terminal-reconnect"
+            (clickEvent)="handleReconnect()"
+          >
+            <ngx-decaf-icon name="refresh" [size]="14" aria-hidden="true" />
+            <span>{{ 'harness.workspace.rightPanel.terminal.reconnect' | translate }}</span>
+          </ngx-decaf-button>
+        }
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.button"
+          [ariaLabel]="'harness.workspace.rightPanel.terminal.new' | translate"
+          data-testid="terminal-new"
+          (clickEvent)="handleNewTerminal()"
+        >
+          <ngx-decaf-icon name="plus" [size]="14" aria-hidden="true" />
+          <span>{{ 'harness.workspace.rightPanel.terminal.new' | translate }}</span>
+        </ngx-decaf-button>
+      </div>
+    }
+  </div>
+  <div [class]="theme.screen">
+    <ngx-decaf-terminal-emulator
+      [writable]="writable()"
+      [ariaLabel]="'harness.workspace.rightPanel.terminal.emulatorLabel' | translate"
+      (dataEvent)="handleData($event)"
+      (resizeEvent)="handleResize($event)"
+    />
+  </div>
+</div>

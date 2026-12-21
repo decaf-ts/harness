@@ -1,13 +1,13 @@
 /**
  * @module app/plugins/open-with.registration
  * @description Open-with plugin topbar action registration.
- * @summary Statically imports the open-with plugin UI entry (so the split button and its
+ * @summary Statically imports the open-with split button from `@harness/ui` (so the split button and its
  * `@Dynamic` metadata are part of the client bundle) and registers the `open-with.action` entry
  * in the Workspace topbar registry with the host inputs it consumes.
  */
-import { OpenWithButtonComponent } from '@decaf-ts/harness-open-with/ui';
-import { registerWorkspaceTopbarEntry } from './workspace-topbar.registration';
-import type { WorkspaceTopbarEntry } from './workspace-topbar.registration';
+import { OpenWithButtonComponent } from '@harness/ui';
+import { registerWorkspaceTopbarEntry } from '@harness/ui';
+import type { WorkspaceTopbarEntry } from '@harness/ui';
 
 export { OpenWithButtonComponent };
 

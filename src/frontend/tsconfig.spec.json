@@ -10,11 +10,11 @@
       ],
       "@harness/ui": ["../ui/harness/public-api.ts"],
       "@harness/files": ["../ui/files/public-api.ts"],
+      "@harness/terminal": ["../ui/terminal/public-api.ts"],
       "@harness/slots": ["../ui/slots/public-api.ts"],
       "@harness/gen-ui": ["../ui/gen-ui/public-api.ts"],
       "@harness/agent": ["../ui/agent/public-api.ts"],
       "@decaf-ts/harness-browser/ui": ["src/app/plugins/browser-ui.d.ts"],
-      "@decaf-ts/harness-open-with/ui": ["../../plugins/open-with/src/ui/index.ts"],
       "@decaf-ts/harness/shared": ["../shared/index.ts"],
       "@decaf-ts/harness-plugin-sdk": ["../../harness-plugin-sdk/lib/types/index.d.mts"],
       "@decaf-ts/harness-plugin-sdk/shared": ["../../harness-plugin-sdk/lib/types/shared/index.d.mts"]
@@ -23,11 +23,14 @@
   "include": [
     "src/**/*.d.ts",
     "src/**/*.spec.ts",
+    "../ui/harness/theme/**/*.spec.ts",
+    "../ui/harness/open-with/**/*.spec.ts",
+    "../ui/terminal/**/*.spec.ts",
+    "../ui/harness/workspaces/harness-workspace-topbar-host/**/*.spec.ts",
     "src/test-setup.ts",
     "src/polyfills.ts",
     "src/zone-flags.ts",
     "../../node_modules/@decaf-ts/**/*.d.ts",
-    "../../plugins/open-with/src/ui/**/*.ts",
     "../../plugins/open-with/src/shared/**/*.ts"
   ]
 }
