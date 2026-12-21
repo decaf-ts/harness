@@ -14,13 +14,14 @@
  * @extends DcfHeaderComponent
  * @memberOf module:components/root-shell/header
  */
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, model, output, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   DcfButtonComponent,
   DcfHeaderComponent,
   DcfIconComponent,
   DcfSearchbarComponent,
+  NgxMenuService,
   mergeTheme,
 } from '@decaf-ts/for-angular';
 import type { IShellHeaderTheme, ShellHeaderBackground } from './theme';
@@ -46,12 +47,63 @@ import { shellHeaderTheme } from './theme';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellHeaderComponent extends DcfHeaderComponent {
+  /** Menu state used to bind the sidebar toggle label and expanded state. */
+  private readonly menuState = inject(NgxMenuService);
   /** Consumer theme override input. */
   override readonly theme = input<Partial<IShellHeaderTheme>>();
   /** Effective theme map: the shell header theme merged with the consumer override. */
   protected override readonly resolvedTheme = computed(() =>
     mergeTheme<IShellHeaderTheme>(shellHeaderTheme, this.theme())
   );
+
+  /**
+   * Translation key of the sidebar menu toggle label: `agent.sidebar.expand` when the sidebar
+   * is collapsed and `agent.sidebar.collapse` when it is expanded.
+   */
+  protected readonly menuToggleLabelKey = computed<string>(() =>
+    this.menuExpanded() ? 'agent.sidebar.collapse' : 'agent.sidebar.expand'
+  );
+
+  /** Whether the sidebar is expanded, bound to the menu toggle `aria-expanded`. */
+  protected readonly menuExpanded = computed<boolean>(() =>
+    this.wideViewport()
+      ? !this.menuState.collapsed()
+      : this.drawerOpen()
+  );
+
+  /** Whether the viewport is at the desktop split-pane breakpoint (sidebar rail state applies). */
+  private readonly wideViewport = signal<boolean>(this.matchesWideViewport());
+
+  /** Whether the narrow-width overlay menu drawer is open. */
+  private readonly drawerOpen = signal(false);
+
+  constructor() {
+    super();
+    const destroyRef = inject(DestroyRef);
+    if (typeof window === 'undefined') return;
+    const media = window.matchMedia('(min-width: 1200px)');
+    const handleMedia = (event: MediaQueryListEvent | MediaQueryList): void => {
+      this.wideViewport.set(event.matches);
+    };
+    handleMedia(media);
+    media.addEventListener?.('change', handleMedia);
+    const handleOpen = (): void => this.drawerOpen.set(true);
+    const handleClose = (): void => this.drawerOpen.set(false);
+    document.addEventListener('ionDidOpen', handleOpen, true);
+    document.addEventListener('ionDidClose', handleClose, true);
+    destroyRef.onDestroy(() => {
+      media.removeEventListener?.('change', handleMedia);
+      document.removeEventListener('ionDidOpen', handleOpen, true);
+      document.removeEventListener('ionDidClose', handleClose, true);
+    });
+  }
+
+  /** Reads the desktop split-pane media query, defaulting to desktop without a browser window. */
+  private matchesWideViewport(): boolean {
+    return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1200px)').matches
+      : true;
+  }
 
   /** Header background variant: `transparent` (no border) or `theme` (shell surface). */
   readonly background = input<ShellHeaderBackground>('transparent');

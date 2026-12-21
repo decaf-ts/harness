@@ -8,7 +8,8 @@
         [className]="resolvedTheme().menuToggle"
         fill="clear"
         shape="round"
-        [ariaLabel]="'menu.collapse' | translate"
+        [ariaLabel]="menuToggleLabelKey() | translate"
+        [ariaExpanded]="menuExpanded()"
         (clickEvent)="handleMenuToggle()"
       >
         <ngx-decaf-icon name="menu-deep" aria-hidden="true" />

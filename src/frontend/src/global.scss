@@ -109,6 +109,50 @@ ngx-decaf-imenu[data-menu-instant] aside.dcf-menu-panel {
   }
 }
 
+// Settings form text-field labels match the sibling switcher labels in `.dcf-crud-form-grid`
+// rows: same text colour, line-height, left inset and baseline, without editing the read-only
+// library label (which carries a bottom margin and a dimmer dark colour). The grid cells pad
+// 24px; the crud-field pads 2px horizontally and the switcher text sits at an 8px inset.
+.dcf-crud-form-grid .dcf-crud-field > ngx-decaf-input > ngx-decaf-label {
+  align-self: flex-start;
+  margin-left: -2px;
+}
+
+.dcf-crud-form-grid .dcf-crud-field > ngx-decaf-input > ngx-decaf-label > label {
+  height: 1.5rem;
+  margin-bottom: 0;
+  padding-left: 0.5rem;
+  line-height: 1.25rem;
+  color: var(--color-gray-700);
+}
+
+.dcf-palette-dark
+  .dcf-crud-form-grid
+  .dcf-crud-field
+  > ngx-decaf-input
+  > ngx-decaf-label
+  > label {
+  color: var(--color-gray-300);
+}
+
+// Library primary solid buttons (Sign In, Update): the harness primary pair swaps fill and
+// contrast with the palette, while the library utility pair paints white text on the pale dark
+// fill. Hover and disabled keep the same token pair. Start Session already binds the pair.
+.dcf-button:is(.bg-primary-500, .bg-primary-600) {
+  background-color: var(--dcf-harness-color-primary);
+  color: var(--dcf-harness-color-primary-contrast);
+
+  &:hover {
+    background-color: var(--dcf-harness-color-primary);
+    color: var(--dcf-harness-color-primary-contrast);
+  }
+
+  &:disabled {
+    background-color: var(--dcf-harness-color-primary);
+    color: var(--dcf-harness-color-primary-contrast);
+  }
+}
+
 // Field row layout: label on the left, control on the right.
 .dcf-crud-field > :is(ngx-decaf-input, ngx-decaf-select, ngx-decaf-textarea) {
   display: flex;
@@ -137,6 +181,20 @@ ngx-decaf-checkbox label:has(> input[role="switch"]) {
   gap: 1rem;
 }
 
+// Library switch track and knob: both palettes paint the token pair, keeping at least 3:1
+// knob-to-track contrast in the on and off states (primary pair on, medium on off).
+ngx-decaf-checkbox label:has(> input[role="switch"]) > div {
+  background-color: var(--dcf-harness-color-medium);
+}
+
+ngx-decaf-checkbox label:has(> input[role="switch"]:checked) > div {
+  background-color: var(--dcf-harness-color-settings-switch-on);
+}
+
+ngx-decaf-checkbox label:has(> input[role="switch"]) > div > div {
+  background-color: var(--dcf-harness-color-primary-contrast);
+}
+
 // Checkbox rendered as a switch: label text on the left, switch on the right.
 ngx-decaf-checkbox
   label:has(> div > input[type="checkbox"]:not([role="switch"])) {
@@ -154,7 +212,7 @@ ngx-decaf-checkbox div > input[type="checkbox"]:not([role="switch"]) {
   height: 1.5rem;
   border: 0;
   border-radius: 9999px;
-  background: color-mix(in srgb, currentColor 25%, transparent);
+  background: var(--dcf-harness-color-medium);
   cursor: pointer;
   transition: background-color 150ms;
 
@@ -166,12 +224,12 @@ ngx-decaf-checkbox div > input[type="checkbox"]:not([role="switch"]) {
     width: 1.125rem;
     height: 1.125rem;
     border-radius: 9999px;
-    background: white;
+    background: var(--dcf-harness-color-primary-contrast);
     transition: transform 150ms;
   }
 
   &:checked {
-    background: var(--color-primary);
+    background: var(--dcf-harness-color-settings-switch-on);
 
     &::before {
       transform: translateX(1.25rem);
