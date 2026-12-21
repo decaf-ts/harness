@@ -162,5 +162,167 @@ lines and leave other changes intact.
 
 ## Tokens
 - planner: not available
+- implementer: not available
 
 PLANNER: DONE
+
+
+## Implementation (implementer)
+
+### What was built
+
+- **S1 (TICKET-21-12-2026-09):** `HarnessFilePreviewComponent` now imports `parseChatMarkdown`,
+  `isSafeMarkdownHref` and `tokenizeChatMarkdownInline` plus the shared `ChatMarkdown*` types from
+  `@harness/agent`; the private `parseMarkdown`/`tokenizeInline`/`SAFE_SCHEME`/`isSafeHref` and the
+  preview-local `MarkdownBlock`/`InlineToken` models were deleted. The template renders the shared
+  block shapes: headings (level 6 through `heading5`), paragraphs, nested ordered/unordered lists
+  (`#listTpl`, one `theme.list` indent step per depth), GFM tables (`theme.tableWrap` horizontal
+  scroll wrapper, `harness-file-preview-table-wrap`/`-table` hooks, `table`/`tableRow`/`tableHead`/
+  `tableCell` slots added to `theme.ts`), quotes, fenced code (`code.language` as `data-lang`), `hr`
+  and inline tokens through `#inlineTpl`; links pass `linkHref()` (`isSafeMarkdownHref`), external
+  `http(s)` links get `target="_blank"` + `rel="noopener noreferrer"`, unsafe links render plain
+  label text, no `innerHTML`. `src/ui/harness/public-api.ts` no longer re-exports the deleted
+  preview-local markdown types (they live in `@harness/agent`).
+- **S2 (TICKET-21-12-2026-12):** the four `src/ui/files` components import
+  `AgentTranslateFallbackPipe` (and the composer `DcfChatComposerComponent`) from `@harness/agent`;
+  `src/ui/files` has zero `@decaf-ts/for-angular/agent` references. The at-file composer template
+  binds the `@harness/agent` composer outputs `(send)`, `(stop)`, `(valueChange)`, `(slashQuery)`,
+  `(atQuery)`, `(atNavigate)`, `(atPick)`, `(atDismiss)` and inputs `[value]`, `[running]`,
+  `[disabled]`, `[placeholder]`, `[atFileEnabled]` (dock/picker keep `[enabled]`, `[indexed]`,
+  `[files]`); public outputs `sendEvent`, `stopEvent`, `slashQueryEvent`, `openPathEvent` and
+  `valueChange` unchanged. READMEs updated for all four components.
+- **S3 (BUG-21-12-2026-11):** the four e2e specs plus `p9v-ui-live-workspaces.e2e.ts` (found by the
+  grep) target `[data-testid='workspace-composer'] [data-testid='chat-composer-input'] textarea`,
+  `[data-testid='harness-at-file-picker']` and its `[role='option']` rows; no `.at-file-composer`,
+  `ngx-decaf-at-file-composer`, `.at-file-picker__row` or `.at-file-dock` selector remains under
+  `tests/e2e`. `tests/e2e/harness-api-mock.ts` gained an optional `workspaces` option so the
+  `at-file-composer.e2e.ts` spec boots the current `/workspace/:workspaceId` route.
+- **S4 (BUG-21-12-2026-10):** `package.json` adds `"pretest:integration": "npm run build:plugins"`;
+  `test:integration` is unchanged. `README.md` documents the hook in the scripts table row and a note
+  under the table that direct `npx jest` runs still need `npm run build:plugins`.
+
+### New tests (Jest, runnable proofs)
+
+- `tests/unit/frontend/harness-ui/file-preview-markdown.test.ts` — C1-C3.
+- `tests/unit/frontend/harness-ui/at-file-migration.test.ts` — C5-C8.
+- `tests/unit/structure/integration-setup.test.ts` — C10.
+
+### Deviations and difficulties
+
+- **Shared util touched (flagged):** `src/ui/agent/utils/markdown.ts` — `isSafeMarkdownHref` now
+  returns `false` for any href containing a backslash. The shared parser otherwise accepted
+  `/\evil.example` and `\\evil.example` (no scheme prefix matched the fallback), regressing the
+  preview's old backslash rejection and exposing a URL-parser protocol-relative bypass; the guard
+  preserves the old preview behavior and also protects the chat renderer.
+- **Link policy differences (shared parser truth):** bare relative links (`docs/guide.md`) are now
+  safe anchors (old preview kept them literal); non-external anchors (`mailto:`, relative,
+  fragment) no longer carry `target`/`rel` (external `http(s)` still do); unsafe links render as
+  their label text instead of the literal `[label](href)` source. Preview spec, README and walk
+  evidence updated.
+- **Preview walk host:** no route in the current routed client mounts `HarnessFilePreviewComponent`
+  (the Workspace right-panel `files` entry is a stub); BEFORE/AFTER walks ran from untracked
+  `git archive` copies in the job tmp with a temporary `/dev-preview` route hosting the real
+  component, API 3691 booted from the worktree lib with the real `custom` provider env in the API
+  process only, isolated `HARNESS__HOME`/`PERSISTENCE__ROOT`, web servers 4291/4292, processes
+  stopped by PID. No worktree source was modified for the host.
+- **E2E route/locale:** `/chat/:sessionId` no longer exists; `at-file-composer.e2e.ts` navigates to
+  `/workspace/<id>` with the new `workspaces` mock option. The workspace route hides the shell
+  language toggle, so the Portuguese copy test seeds `localStorage['dcf-lang'] = 'pt'`. The client
+  build output is `dist/client2/browser` (angular.json), passed as `HARNESS_CLIENT_ROOT`.
+- The other three e2e files (`p9v-ui-live-chat`, `phase2-plugin-matrix`, `saa-4622-first-open-flow`)
+  were updated statically (C8) and not executed by `Run e2e`; their harnesses mock more endpoints
+  than `harness-api-mock`.
+- `IMPLEMENTER-PROMPT.md`/`REVIEWER-PROMPT.md` are gitignored by the repo, so they are not in the
+  spec commits; `evidence/` stays untracked.
+
+Flagged decisions:
+- `DECISION FLAGGED FOR REVIEW: isSafeMarkdownHref rejects backslash-bearing hrefs vs keeping the shared util byte-unchanged and accepting the preview policy regression — security bypass and old-contract preservation.`
+- `DECISION FLAGGED FOR REVIEW: preview walk through a temporary untracked /dev-preview host in a git-archive copy vs adding a route to the worktree — current app has no mounted file-preview route; no shared worktree file touched.`
+- `DECISION FLAGGED FOR REVIEW: at-file-composer.e2e.ts targets /workspace/:workspaceId with a new optional workspaces mock option and seeds Portuguese via localStorage vs keeping /chat/:sessionId — the old route no longer exists in AppRoutes.`
+
+### Deleted dock-only e2e cases and reasons
+
+| File / case | Deleted or rewritten | Reason |
+| --- | --- | --- |
+| `at-file-composer.e2e.ts` "typing @ opens the picker…" dock block | dock visible, `.at-file-dock__path` text and `.at-file-dock__remove` draft-removal assertions deleted | the workspace chat renders no dock; picking inserts the `@relative` token straight into the composer |
+| `at-file-composer.e2e.ts` keyboard navigation final `.at-file-dock__path` assertion | deleted | same: no dock in the workspace surface |
+| `at-file-composer.e2e.ts` Portuguese copy `.at-file-dock__remove` aria-label assertions | deleted | same: no dock in the workspace surface |
+| `at-file-composer.e2e.ts` "falls back to the agent shell composer…" | rewritten | `ngx-decaf-dcfh-composer-shell` no longer exists; now asserts the workspace composer stays and no picker opens when files settings are 404 |
+| `saa-4622-first-open-flow.e2e.ts` `.at-file-dock__path` assertion | replaced with composer value check | no dock; the picker insertion is verified on the composer |
+
+### Changed files with commits
+
+- `6bc3a27` `DECAF-895 refactor(files): use the shared chat markdown parser in the file preview` —
+  `src/ui/agent/utils/markdown.ts`, `src/ui/harness/public-api.ts`,
+  `src/ui/harness/workspaces/harness-file-preview/{harness-file-preview.component.ts,harness-file-preview.component.html,harness-file-preview.component.spec.ts,theme.ts,README.md}`,
+  `tests/unit/frontend/harness-ui/file-preview-markdown.test.ts`, spec
+  `plan.md`/`checks.md`/`REPORT.md`.
+- `5538302` `DECAF-895 refactor(ui-files): import the at-file components from @harness/agent` — the
+  four `src/ui/files/components/at-file-*/` component `.ts`/`.html`/README files and
+  `tests/unit/frontend/harness-ui/at-file-migration.test.ts`.
+- `50f9e09` `DECAF-895 test(e2e): point the at-file specs at the current workspace composer and picker` —
+  `tests/e2e/at-file-composer.e2e.ts`, `tests/e2e/harness-api-mock.ts`,
+  `tests/e2e/p9v-ui-live-chat.e2e.ts`, `tests/e2e/p9v-ui-live-workspaces.e2e.ts`,
+  `tests/e2e/phase2-plugin-matrix.e2e.ts`, `tests/e2e/saa-4622-first-open-flow.e2e.ts`.
+- `a9dbf69` `DECAF-895 chore(test): build plugin workspaces before the integration suite` —
+  `package.json`, `README.md`, `tests/unit/structure/integration-setup.test.ts`.
+- Final docs commit: spec `REPORT.md`, `checks.md`.
+
+### Documented symbols (JSDoc/TSDoc updated)
+
+- `HarnessFilePreviewComponent` class, `markdownBlocks`, `asParagraph`, `asHeading`, `asCode`,
+  `asQuote`, `asList`, `asTable`, `linkHref`, `isExternalLink`, `inline`, module header
+  (`harness-file-preview.component.ts`) and `filePreviewKind`/`extensionOf` unchanged docs kept.
+- `IHarnessFilePreviewTheme` (`tableWrap`, `table`, `tableRow`, `tableHead`, `tableCell` and list
+  nesting note) and module header (`theme.ts`).
+- `isSafeMarkdownHref` doc (`markdown.ts`).
+- `AtFileComposerComponent` class JSDoc (inner composer outputs/bindings and `@harness/agent`).
+- Component READMEs: `harness-file-preview`, `at-file-composer`, `at-file-dock`, `at-file-picker`,
+  `at-file-settings`; root `README.md` scripts/test note.
+
+### Proofs (verbatim)
+
+- `npx tsc -p tsconfig.json --noEmit` -> `TypeScript: No errors found` (exit 0).
+- `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` non-TS6059 error count -> `0`.
+- `npx eslint src/ui/files src/ui/harness/workspaces/harness-file-preview --no-warn-ignored` ->
+  `ESLint: No issues found` (exit 0).
+- `Run unit` -> `Test Suites: 3 passed, 3 total`, `Tests: 8 passed, 8 total`
+  (`file-preview-markdown.test.ts` C1-C3, `at-file-migration.test.ts` C5-C8,
+  `integration-setup.test.ts` C10).
+- `Run e2e` -> `9 passed (26.2s)`.
+- `Run plugin-boot` -> `Test Suites: 1 failed, 1 passed, 2 total`, `Tests: 1 failed, 4 passed, 5 total`
+  (`plugin-loading-npm-boot.test.ts` STEP 1 failed: expected `0` creator bundles registered in npm
+  mode, received `1`; `creator-plugin-boot.test.ts` 4/4 passed). Triaged below.
+- Preview walk -> metrics in `evidence/walk-before.json` and `evidence/walk-after.json`; screenshots
+  `evidence/{before,after}-{wide,390}-{light,dark}-{sample,links}.png` (untracked).
+
+
+### Integration triage (C11)
+
+Run at code head `a9dbf69` (`npm run test:integration`, log in a scratch dir outside the repo,
+2026-12-21): `pretest:integration` ran `npm run build:plugins` (exit 0, 52.8 s); total wall time
+1339 s, Jest `Time: 1283.562 s`. Summary verbatim:
+`Test Suites: 15 failed, 10 skipped, 222 passed, 237 of 247 total`;
+`Tests: 15 failed, 15 skipped, 763 passed, 793 total`.
+
+- `tests/integration/frontend/harness-api-base.interceptor.test.ts` failed only because the
+  concurrent settings group had left `src/frontend/src/environments/environment.ts` at
+  `127.0.0.1:4471` while the test expects the template default `3080`. Restored the generated
+  file to the session-start host `127.0.0.1:3080`; the suite passes standalone
+  (`Test Suites: 1 passed, 1 total`, `Tests: 4 passed, 4 total`, 1.068 s).
+- Remaining 14 failing suites, all already listed in `BUG-21-12-2026-10` as product failures
+  surfaced after the plugin build: `core/providers/provider-connection-test-success`,
+  `core/providers/provider-credential-regression`, `core/workflow/workflow-rest-journey`,
+  `frontend/harness-agent-chat-transport`, `server/files-plugin-inactive`,
+  `server/memory-plugin-inactive`, `server/memory-plugin-skill-inactive`,
+  `server/p9m-catalogue-live`, `server/p9v-plugin-contributions-live`,
+  `server/plugin-add-remove-symmetry`, `server/plugin-loading-npm-boot`,
+  `server/rewind-plugin`, `server/session-auto-resume-inactive`,
+  `server/workflow-plugin-inactive`.
+- `server/plugin-loading-npm-boot` failed with a new assertion after the build (STEP 1 expected
+  0 creator bundles registered in npm mode, received 1; disabled plugin status reports the
+  manifest bundle name), not covered by the unbuilt-plugin cause in `BUG-21-12-2026-10`; filed
+  as `workdocs/ai/artifacts/BUG-21-12-2026-13-plugin-loader-reports-bundles-for-a-disa.md`.
+- None of the remaining failures is caused by this delivery's setup gap; `pretest:integration`
+  built every plugin workspace before Jest (the six-plugin baseline had 28 failed / 10 skipped /
+  203 passed suites).
