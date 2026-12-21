@@ -638,3 +638,5 @@ that file so the changed-file ESLint gate passes.
 `src/ui/harness/workspaces/workspace.service.ts`,
 `src/ui/harness/workspaces/harness-workspace-chat/README.md`,
 `tests/unit/core/agent/turn-activity.test.ts`, plus this `REPORT.md` and `checks.md`.
+
+FIX1: DONE
