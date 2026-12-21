@@ -251,5 +251,213 @@ intact and flag it.
 
 ## Tokens
 - planner: not available
+- implementer: not available
+- reviewer: not available
 
 PLANNER: DONE
+
+## Implementer delivery
+
+### Built
+
+- **S1 (BUG-21-12-2026-03).** `HarnessAgentChatTransport.send` passes
+  `workspace()?.activeWorkspaceId()` into `HarnessApiClient.ensureSession(sessionId, title,
+  workspaceId)`, which forwards `...(workspaceId ? { workspaceId } : {})` to `createSession`.
+  `HarnessWorkspaceSidebarComponent` adds an `effect` reading `page.sessions()` and calling the
+  existing `sessions()?.refresh()` inside `untracked`; the reusable list component is unchanged.
+  `WorkspaceService.newSession` navigates with the new session id; `sendMessage` adopts
+  `chat.sessionId` as active, adds a tab and navigates before `chat.send` when no session is
+  active; a bare `/workspace/<id>` route still clears the active session.
+- **S2 (BUG-21-12-2026-04).** `LlmProviderDescriptor.active?: boolean` (JSDoc) and
+  `LlmProviderOptions` omits `pluginId | active`; `custom` removed from `DEFAULT_MODEL_FOR` and
+  `DEFAULT_LLM_MODELS`; `builtinProviders()` `custom` starts with `models: []` and no default;
+  private `refreshCustomProvider()` rebuilds the built-in `custom` entry from configured (when
+  ready and provider custom), override default model, custom default selection and
+  `resolveLlmConfig("custom").model`, trimmed/deduped, skipping a plugin-replaced entry; called
+  before every reader (`providers`, `models`, `providerDescriptor`, `defaultSelectionProblem`,
+  `resolveSelection`, `setDefaultSelection`, `selectProvider`, `initialize`); `providers()` marks
+  the active provider `active: true` and omits it elsewhere; `.env.template` documents the
+  required custom model; `WorkspaceService.modelsOf` stable-orders active provider models first.
+- **S3 (BUG-21-12-2026-08).** Added `GenuiActionEvents` root signal carrier
+  (`src/ui/gen-ui/genui-action-events.ts`, exported from `@harness/gen-ui`);
+  `GenuiActionService.relay` publishes it only when the HTTP response has `accepted: true`.
+  `WorkspaceService` watches it for the active session, opens `api.startEventStream(sessionId)`,
+  folds durable frames through `recordLiveFrame`, reloads the transcript on `turn/end` and aborts
+  the stream; session switch/destroy closes it.
+- **S4 (TICKET-21-12-2026-06).** Extended `HarnessWorkspaceApi` with `terminalInteractions`,
+  `answerTerminalInteraction`, `cancelTerminalInteraction` (quiet options mirrored in
+  `HarnessApiClient`) and `startEventStream`; `WorkspaceService` keeps pending approval
+  interactions of the active session (quiet refreshes on session change, after answers, on turn
+  finish and by a 1.5 s quiet poll, tolerating 404/500/network failures without app console
+  errors), answers through `/terminal/interactions/:id/answer`, removes the dock on success and
+  reschedules refresh. Workspace chat renders the oldest pending approval in a translucent
+  `data-testid="workspace-approval-dock"` dock (max-width 744 px) above the composer with
+  `DcfChatApprovalComponent`, `harness.workspace.approval.allow_once`/`deny` label keys, and
+  refocuses the composer textarea on success. `DcfChatApprovalComponent` gained optional
+  `approveLabelKey`/`rejectLabelKey` inputs (defaults unchanged); app catalogs gained
+  `component.agent.chat_approval.*` keys.
+- **S5 (TICKET-21-12-2026-07).** `DcfChatMessageActionsComponent` gained `rollback`/`fork`
+  outputs, `canRollback`/`canFork` inputs, labeled icon buttons beside copy
+  (`component.agent.messageActions.rollback`/`.fork` in en/pt), `actionLabeled` theme slot and
+  `rollback`/`fork` glyph mappings in `chat-icon/theme.ts`. Workspace chat computes the next
+  user message after each assistant message, disables Roll back on the last assistant message and
+  delegates to `WorkspaceService.rollbackToMessage` (`POST /sessions/:id/rewind`) and
+  `forkFromMessage` (`POST /sessions/:id/fork`), opening the returned child and refreshing
+  sessions. Added `POST /sessions/:id/fork` (`@HttpCode(200)`) in `SessionsController` /
+  `SessionsApiService.forkSession`: validates session (404), resolves `messageId` to a durable
+  `assistant/message`/`user/message` event (400), computes the boundary as the closing `turn/end`
+  of the message's turn (or the event seq when none), calls `SessionLogService.forkSession` with
+  `origin: "fork"` and returns `{ sessionId, sourceSessionId, boundarySeq }` without archiving the
+  source; `HarnessApiClient.forkSession` added with JSDoc; route/event docs updated.
+- **S6 (TICKET-21-12-2026-08).** Added pure `workspace-queue-state.ts` (key
+  `dcf-harness-workspace-queue:<sessionId>`, JSON `[{ id, text, attachments }]`, tolerant
+  `loadQueue`/`saveQueue`/`clearQueue`). `WorkspaceService` persists the queue whenever it changes,
+  restores it per session on `openSessionInternal`, flushes restored queues when idle and
+  removes/updates the key on flush, clear, new session or workspace switch.
+
+### Documented symbols (JSDoc/TSDoc kept current)
+
+`LlmProviderDescriptor` (active), `LlmProviderOptions`; `DEFAULT_MODEL_FOR`,
+`DEFAULT_LLM_MODELS`; `LlmSelector` (`refreshCustomProvider`, `providers`, `providerDescriptor`,
+`models`, `setDefaultSelection`, `resolveSelection`, `defaultSelectionProblem`, `initialize`,
+`selectProvider`); `SessionsApiService.forkSession`, `ForkSessionBody`, `ForkSessionView`,
+`SessionsController.fork`; `HarnessApiClient.ensureSession`, `forkSession`, `HarnessForkRequest`,
+`HarnessForkResult`, terminal interaction methods; `WorkspaceEventStream`,
+`WorkspaceEventStreamHandlers`, `WorkspaceRewind*`, `WorkspaceFork*`,
+`HarnessWorkspaceApi` additions; `WorkspaceService` queue/approval/genui/rollback/fork helpers;
+`GenuiActionNotification`, `GenuiActionEvents`, `GenuiActionService`; `WorkspaceQueuedMessage`,
+`loadQueue`/`saveQueue`/`clearQueue`; `DcfChatApprovalComponent` label inputs;
+`DcfChatMessageActionsComponent` outputs/inputs/handlers and `actionLabeled` slot; workspace
+chat handlers and theme slots; component READMEs (`chat-approval`, `chat-message-actions`,
+`harness-workspace-chat`).
+
+### Deviations, difficulties and flagged decisions for review
+
+- `DECISION FLAGGED FOR REVIEW: approval dock polls GET /terminal/interactions quietly every 1.5
+  s while a session is active (the terminal plugin publishes no interaction/event channel into
+  /events/stream) vs relying only on session-change/turn-finish refreshes and never showing a
+  pending approval while a turn waits — the poll is quiet/tolerant and stops on destroy.`
+- `DECISION FLAGGED FOR REVIEW: restored queued bubbles flush after a 400 ms render delay vs
+  synchronously on session open — lets the restored bubble render before the idle flush.`
+- `DECISION FLAGGED FOR REVIEW: added component.agent.chat_approval.* keys to the app catalogs
+  vs adding label-key inputs for every approval string — the dock reuses DcfChatApprovalComponent's
+  existing title/status/payload keys (`allow_once`/`deny` use the existing
+  harness.workspace.approval.* keys).`
+- Updated `tests/integration/server/ai-providers-routing.test.ts` STEP 1: unconfigured `custom`
+  now exposes `models: []` per AD-015; the old assertion required at least one model for every
+  provider.
+- Changed the pre-existing `eslint-disable-next-line @angular-eslint/no-output-native` comment on
+  `copy` to a plain comment because the root ESLint config does not load that rule and treats the
+  directive as a fatal "rule not found" error; no behaviour change.
+- Built only `plugins/rewind` (`npm --prefix plugins/rewind run build`) because its `lib` was
+  absent and the live C18 walk needs the rewind route mounted; no full plugin build, library build,
+  dependency install, full `test:all`/`test:integration` or remote git was run (per dispatch).
+- During live walks the browser network log records browser-level `Failed to load resource` lines
+  for HTTP 500/404 (the intercepted `/terminal/interactions` and `/genui/actions` 500 proofs and
+  the pre-existing `/providers/default` 404); no application console error was emitted for the
+  quiet approval/genui paths.
+- Observation (not in scope): forked/rewound child sessions opened and rendered their copied
+  prefixes, but they do not appear as sidebar rows under the workspace because the core fork
+  child does not inherit `workspaceId`; the source refresh rows are recorded in
+  `evidence/after-live-walk.md`.
+- `src/frontend/src/environments/environment.ts` was regenerated by `npm run build`/live setup and
+  restored from `HEAD`; temporary `.env.genui-walk` and `src/frontend/node_modules` symlinks were
+  removed; API/web processes were stopped by PID; the real provider key was never printed or
+  written.
+
+### Changed files and commits
+
+- `49d9f82` — `DECAF-895 fix(llm): scope the custom provider catalogue to its configured model`:
+  `.env.template`, `src/shared/llm/decorators.ts`, `src/shared/llm/models.ts`,
+  `src/core/llm/LlmService.ts`, `src/core/llm/LlmSelector.ts`,
+  `tests/unit/core/llm/selector.test.ts`, `tests/integration/server/ai-providers-routing.test.ts`,
+  spec `plan.md`/`checks.md`/`REPORT.md` (spec folder committed with first commit; ignored
+  `IMPLEMENTER-PROMPT.md`/`REVIEWER-PROMPT.md` left untracked per `.gitignore`).
+- `8a7c490` — `DECAF-895 feat(workspace): render accepted GenUI actions live`:
+  `src/ui/gen-ui/genui-action-events.ts`, `genui-action.service.ts`, `index.ts`.
+- `fa65336` — `DECAF-895 fix(workspace): scope chat sessions and wire live actions, approval dock,
+  rollback/fork and queued messages`: `src/frontend/src/app/services/harness-api.client.ts`,
+  `src/frontend/src/app/transport/harness-agent-chat.transport.ts`,
+  `src/frontend/src/assets/i18n/en.json`, `pt.json`,
+  `src/ui/agent/components/{chat-approval,chat-message-actions,chat-icon}/**`,
+  `src/ui/harness/workspaces/{harness-workspace-chat,harness-workspace-sidebar}/**`,
+  `workspace-api.ts`, `workspace.service.ts`, `workspace-queue-state.ts`,
+  `tests/unit/frontend/harness-ui/workspace-queue-state.test.ts`.
+- `342581e` — `DECAF-895 feat(session): add fork endpoint`:
+  `src/server/controllers/sessions.controller.ts`, `src/server/services/SessionsApiService.ts`,
+  `tests/integration/server/session-fork.test.ts`.
+- `fe7eaf4` — `DECAF-895 docs: document workspace chat session scope, provider marker and fork
+  route`: `PARITY.md`, `README.md`, `workdocs/5-HowToUse.md`, `workdocs/ai/specs/STATE.md`
+  (AD-015/AD-016/AD-017).
+- Final spec commit updates this `REPORT.md`.
+
+### Proof results (verbatim lines)
+
+Recorded in `evidence/proofs.txt`:
+
+```
+### root tsc
+exit=0
+### frontend tsc gate
+exit=0
+### eslint
+exit=0
+### unit selector + queue-state
+PASS tests/unit/frontend/harness-ui/workspace-queue-state.test.ts
+PASS tests/unit/core/llm/selector.test.ts
+Test Suites: 2 passed, 2 total
+Tests:       18 passed, 18 total
+exit=0
+### server session-fork
+PASS tests/integration/server/session-fork.test.ts
+    ✓ POST /sessions/:id/fork creates a child at the assistant turn boundary without archiving the source (58 ms)
+    ✓ POST /sessions/:id/fork returns 400 for an unknown message and 404 for an unknown session (27 ms)
+    ✓ forked child keeps the copied prefix and parentSessionId while the source keeps its history (53 ms)
+Test Suites: 1 passed, 1 total
+Tests:       3 passed, 3 total
+exit=0
+```
+
+Additional regression runs:
+- `npm run build`: exit 0 (run after the `@HttpCode(200)` fix).
+- LLM/default-model unit pattern (`tests/unit/core/(llm/.*|agent/agent-default-model)\.test\.ts`):
+  `Test Suites: 12 passed, 12 total`, `Tests: 125 passed, 125 total`.
+- Provider/session-default-model integration pattern
+  (`tests/integration/server/(ai-providers-routing|session-default-model)\.test\.ts`):
+  `Test Suites: 2 passed, 2 total`, `Tests: 6 passed, 6 total`.
+
+### Live scenario
+
+All walks ran on the worktree instance (API `127.0.0.1:3987`, web `127.0.0.1:4210`, isolated
+`HARNESS__HOME`/`PERSISTENCE__ROOT`, real `custom`/`pdm` env loaded into the API process only).
+Full details and recorded request/response payloads, DOM texts, geometry and console notes are in
+`evidence/after-live-walk.md` (untracked). Summary:
+
+- S1 C1-C5: `POST /sessions` carried `workspaceId`; sidebar listed the session live; New session
+  and first send mirrored `?sessionId=`; reload reopened; bare route showed greeting only.
+- S2 C6/C9: custom descriptor `models:["pdm"]`, `defaultModel:"pdm"`, `active:true` with others
+  omitting `active`; empty-model restart returned `models:[]`, no `defaultModel`, `active:true`;
+  picker trigger `pdm`, Custom provider active, message body `provider:"Custom", model:"pdm"`.
+- S3 C11-C13: accepted actions (`accepted:true`) published provenance `Sent to the model` and
+  rendered `[genui-action]` + `GENUI-ACK` live without reload; session switch aborted the open
+  stream in 52 ms; intercepted 500 produced `data-status="failed"`, no new stream, no app console
+  error.
+- S4 C14-C16: dock max-width 744 px, translucent background `oklab(0.955 0 0 / 0.85)`, blur 8 px,
+  above composer; en `Allow once`/`Deny`, pt `Permitir uma vez`/`Negar`; Allow/Deny posts
+  `{ approved: true|false }`, removes dock, refreshes and refocuses composer textarea; terminal
+  disabled + 500 intercept => 0 dock, no app console error.
+- S5 C17-C20: en/pt Roll back/Fork labels and aria names, last-assistant rollback disabled while
+  fork enabled; rewind 200 child `rewind-d8e36408...` and route `?sessionId=`; fork 200 child
+  `d0140be2-...` and route `?sessionId=`, copied prefix rendered; sidebar rows recorded.
+- S6 C23-C24: queued message persisted under `dcf-harness-workspace-queue:<sessionId>` and bubble
+  rendered; reload restored it (other session count 0), then idle flush posted the queued message
+  once and removed the key.
+
+### Skipped (per dispatch)
+
+- Full `npm run test:all` / `npm run test:integration` (~18 min, needs all plugin builds, 27
+  pre-existing failing suites `BUG-21-12-2026-10`).
+- Library build and dependency installs.
+- Lane3 flagged decisions remain as recorded above.
+
+STATUS: DONE
