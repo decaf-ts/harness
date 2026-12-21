@@ -57,18 +57,18 @@ export const shellHeaderTheme = {
     'dcf-header sticky top-0 z-40 flex w-full min-w-0 items-center gap-2 px-3.75 py-3 min-[640px]:px-7.5 min-[992px]:px-10 sm:gap-4',
   background: {
     transparent: 'border-b-0 bg-transparent',
-    theme: 'border-b border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-950',
+    theme: 'border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)]',
   },
   left: 'flex min-w-0 flex-1 items-center gap-2 sm:gap-3',
   main: 'flex min-w-0 flex-1 items-center gap-2 sm:gap-3',
   right: 'ml-auto flex shrink-0 items-center gap-2 sm:gap-3',
   menuToggle:
-    'shrink-0 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.03] dark:hover:text-gray-300',
+    'shrink-0 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)]',
   backButton:
-    'shrink-0 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.03] dark:hover:text-gray-300',
-  title: 'min-w-0 truncate text-base font-semibold text-gray-900 dark:text-white',
+    'shrink-0 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)]',
+  title: 'min-w-0 truncate text-base font-semibold text-[var(--dcf-harness-fg)]',
   controls: 'flex shrink-0 items-center gap-2 sm:gap-3',
   themeToggle: 'shrink-0',
   toggle:
-    'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400',
+    'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
 } as const satisfies IShellHeaderTheme;

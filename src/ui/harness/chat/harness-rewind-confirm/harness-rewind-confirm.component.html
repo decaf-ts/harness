@@ -34,7 +34,7 @@
       <p class="m-0">{{ bodyKey() | translateFallback: bodyFallback() }}</p>
       <ul [class]="theme.facts" data-testid="rewind-confirm-facts">
         <li class="grid grid-cols-[7rem_1fr] gap-2">
-          <span class="font-semibold text-gray-500 dark:text-gray-400">
+          <span class="font-semibold text-[var(--dcf-harness-fg-muted)]">
             {{ 'rewind.confirm.forkAt.label' | translateFallback: 'Fork at' }}
           </span>
           <span>
@@ -46,7 +46,7 @@
           </span>
         </li>
         <li class="grid grid-cols-[7rem_1fr] gap-2">
-          <span class="font-semibold text-gray-500 dark:text-gray-400">
+          <span class="font-semibold text-[var(--dcf-harness-fg-muted)]">
             {{ 'rewind.confirm.child.label' | translateFallback: 'Child' }}
           </span>
           <span>
@@ -57,7 +57,7 @@
           </span>
         </li>
         <li class="grid grid-cols-[7rem_1fr] gap-2">
-          <span class="font-semibold text-gray-500 dark:text-gray-400">
+          <span class="font-semibold text-[var(--dcf-harness-fg-muted)]">
             {{ 'rewind.confirm.source.label' | translateFallback: 'Source' }}
           </span>
           <span>

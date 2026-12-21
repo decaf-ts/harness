@@ -39,32 +39,32 @@ export interface IChatToolTrackerTheme {
 
 /** Tailwind theme for the shipment tracker. */
 export const chatToolTrackerTheme = {
-  root: 'dcf-chat-tool-tracker block min-w-0 rounded-xl border border-gray-200 bg-white p-3 text-gray-700 shadow-theme-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300',
+  root: 'dcf-chat-tool-tracker block min-w-0 rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-3 text-[var(--dcf-harness-fg)] shadow-theme-xs',
   header: 'flex flex-wrap items-center gap-2',
-  title: 'm-0 flex-1 text-sm font-semibold text-gray-900 dark:text-white',
+  title: 'm-0 flex-1 text-sm font-semibold text-[var(--dcf-harness-fg)]',
   status:
-    'rounded-full bg-primary-50 px-2 py-1 text-xs text-primary-700 dark:bg-primary-500/[0.12] dark:text-primary-300',
+    'rounded-full bg-[var(--dcf-harness-interactive-active)] px-2 py-1 text-xs text-[var(--dcf-harness-fg)]',
   timeline: 'my-4 flex items-center',
   step: 'flex min-w-0 flex-col items-center gap-1 text-center',
   node: 'flex h-9 w-9 items-center justify-center rounded-full',
-  stepLabel: 'text-xs text-gray-500 dark:text-gray-400',
+  stepLabel: 'text-xs text-[var(--dcf-harness-fg-muted)]',
   connector:
-    'h-1 min-w-2 flex-1 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700',
-  connectorFill: 'block h-full bg-primary-600 dark:bg-primary-200',
+    'h-1 min-w-2 flex-1 overflow-hidden rounded-full bg-[var(--dcf-harness-bg-2)]',
+  connectorFill: 'block h-full bg-[var(--dcf-harness-color-primary)]',
   progress:
-    'block h-2 overflow-hidden rounded-full bg-gray-200 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:bg-gray-700 dark:focus-visible:outline-primary-300',
-  progressFill: 'block h-full bg-primary-600 dark:bg-primary-200',
+    'block h-2 overflow-hidden rounded-full bg-[var(--dcf-harness-bg-2)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  progressFill: 'block h-full bg-[var(--dcf-harness-color-primary)]',
   footer: 'mt-3',
-  progressLabel: 'text-sm font-semibold text-gray-800 dark:text-gray-100',
-  description: 'mt-1 text-sm text-gray-500 dark:text-gray-400',
+  progressLabel: 'text-sm font-semibold text-[var(--dcf-harness-fg)]',
+  description: 'mt-1 text-sm text-[var(--dcf-harness-fg-muted)]',
   stepState: {
     complete:
-      'border border-success-500 bg-success-50 text-success-700 dark:bg-success-500/[0.12] dark:text-success-tint',
+      'border border-[var(--dcf-harness-color-success)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-success)]',
     active:
-      'border border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-500/[0.12] dark:text-primary-300',
+      'border border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)]',
     pending:
-      'border border-gray-300 bg-white text-gray-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-400',
+      'border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg-muted)]',
     cancelled:
-      'border border-error-500 bg-error-50 text-danger-shade dark:bg-error-500/[0.12] dark:text-danger-tint',
+      'border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-text-danger)]',
   },
 } as const satisfies IChatToolTrackerTheme;

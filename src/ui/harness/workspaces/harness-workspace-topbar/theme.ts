@@ -10,9 +10,9 @@ export interface IHarnessWorkspaceTopbarTheme {
 }
 
 export const harnessWorkspaceTopbarTheme = {
-  root: 'flex min-w-0 flex-1 items-center border-b border-gray-200 dark:border-white/[0.07]',
+  root: 'flex min-w-0 flex-1 items-center border-b border-[var(--dcf-harness-color-border)]',
   tabsRow: 'flex min-w-0 flex-1 items-center gap-1',
   tabHost: 'min-w-0 flex-1 [&_[role=tablist]]:border-b-0',
   action:
-    'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-gray-500 outline-none hover:bg-gray-100 hover:text-gray-900 focus-visible:ring-3 focus-visible:ring-primary-500/20 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white',
+    'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[var(--dcf-harness-fg-muted)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-alias-border-focus)]',
 } as const satisfies IHarnessWorkspaceTopbarTheme;

@@ -53,7 +53,7 @@ export interface IHarnessWorkspaceChatTheme {
 export const harnessWorkspaceChatTheme = {
   root: '@container relative flex h-full min-h-0 w-full flex-col gap-3 overflow-hidden',
   error:
-    'rounded-lg border border-error-200 bg-error-50 px-3 py-2 text-sm text-error-700 dark:border-error-500/40 dark:bg-error-500/10 dark:text-error-400',
+    'rounded-lg border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] px-3 py-2 text-sm text-[var(--dcf-harness-color-text-danger)]',
   conversation: 'min-h-0 flex-1',
   messageColumn:
     'mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-[var(--dcf-harness-space-4_5)]',
@@ -66,7 +66,7 @@ export const harnessWorkspaceChatTheme = {
   timestampAssistant:
     'px-1 text-[11px] leading-[16.5px] tabular-nums text-[var(--dcf-harness-fg-muted)] opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none motion-reduce:duration-0! whitespace-nowrap',
   queuedBubble:
-    'w-fit max-w-[min(78%,560px)] self-end rounded-[10px] border border-dashed border-gray-300 bg-transparent px-3 py-2.5 text-sm leading-[1.55] text-gray-500 dark:border-white/15 dark:text-gray-400',
+    'w-fit max-w-[min(78%,560px)] self-end rounded-[10px] border border-dashed border-[var(--dcf-harness-color-border)] bg-transparent px-3 py-2.5 text-sm leading-[1.55] text-[var(--dcf-harness-fg-muted)]',
   approvalDock:
     'mx-auto w-full min-w-0 max-w-[744px] rounded-[14px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)]/85 px-1 py-[2px] backdrop-blur-sm',
   approvalCard: 'bg-transparent! dark:bg-transparent! shadow-none!',

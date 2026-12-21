@@ -20,7 +20,7 @@ type LangToggleThemeInput = NonNullable<
  * @memberOf module:app/components/shell-menu-footer/theme
  */
 export const shellMenuFooterLangToggleTheme = {
-  icon: "text-gray-900 hover:bg-gray-100 dark:text-white dark:hover:bg-white/[0.03]",
+  icon: "text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)]",
 } as LangToggleThemeInput;
 
 /**
@@ -93,23 +93,23 @@ export interface IShellMenuFooterTheme {
  * @memberOf module:app/components/shell-menu-footer/theme
  */
 export const shellMenuFooterTheme = {
-  bar: "flex flex-col gap-1 bg-white px-3 pb-1 text-sm text-gray-600 dark:bg-gray-900 dark:text-gray-300",
+  bar: "flex flex-col gap-1 bg-[var(--dcf-harness-bg)] px-3 pb-1 text-sm text-[var(--dcf-harness-fg-muted)]",
   barCollapsed:
-    "flex flex-col items-center gap-1 bg-white px-2 pb-1 text-sm text-gray-600 dark:bg-gray-900 dark:text-gray-300",
+    "flex flex-col items-center gap-1 bg-[var(--dcf-harness-bg)] px-2 pb-1 text-sm text-[var(--dcf-harness-fg-muted)]",
   themeGroup: "flex ",
   themeGroupCollapsed: "flex flex-col items-center gap-1",
   themeOption:
-    "dcf-touch-target inline-flex flex-1 shrink-0 cursor-pointer items-center justify-center rounded-md p-1.5 text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400",
+    "dcf-touch-target inline-flex flex-1 shrink-0 cursor-pointer items-center justify-center rounded-md p-1.5 text-xs font-medium text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]",
   themeOptionActive:
-    "dcf-touch-target inline-flex flex-1 shrink-0 cursor-pointer items-center justify-center rounded-md bg-primary-50 p-1.5 text-xs font-semibold text-primary-500 hover:bg-primary-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-primary-500/[0.12] dark:text-primary-400 dark:hover:bg-primary-500/[0.2] dark:focus-visible:outline-primary-400",
+    "dcf-touch-target inline-flex flex-1 shrink-0 cursor-pointer items-center justify-center rounded-md bg-[var(--dcf-harness-interactive-active)] p-1.5 text-xs font-semibold text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]",
   themeOptionCollapsed:
-    "dcf-touch-target inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400",
+    "dcf-touch-target inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]",
   themeOptionActiveCollapsed:
-    "dcf-touch-target inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-primary-50 text-primary-500 hover:bg-primary-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:bg-primary-500/[0.12] dark:text-primary-400 dark:hover:bg-primary-500/[0.2] dark:focus-visible:outline-primary-400",
+    "dcf-touch-target inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]",
   language: "w-full",
   languageCollapsed: "flex justify-center",
   action:
-    "dcf-touch-target flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-theme-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-300 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400",
+    "dcf-touch-target flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-theme-sm font-medium text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]",
   actionCollapsed:
-    "dcf-touch-target flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400",
+    "dcf-touch-target flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]",
 } as const satisfies IShellMenuFooterTheme;

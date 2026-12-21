@@ -69,8 +69,8 @@ export class HarnessWorkspaceTopbarComponent {
               : "border-b-2 px-4 py-3";
       const focus =
         mode === "default"
-          ? "focus-visible:border-gray-900 dark:focus-visible:border-white"
-          : "focus-visible:inset-ring-2 focus-visible:inset-ring-primary-500";
+          ? "focus-visible:border-[var(--dcf-harness-color-border)]"
+          : "focus-visible:inset-ring-2 focus-visible:inset-ring-[var(--dcf-harness-alias-border-focus)]";
       return `inline-flex shrink-0 items-center justify-center gap-2 text-sm font-medium transition-colors focus-visible:outline-none ${focus} ${shape} max-w-[var(--dcf-harness-size-shell-tab-max)] min-w-0 [&>span]:truncate`;
     },
   };

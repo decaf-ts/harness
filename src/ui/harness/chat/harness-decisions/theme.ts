@@ -95,55 +95,55 @@ export const harnessDecisionsTheme = {
   root: 'dcf-harness-decisions mx-auto flex w-full max-w-[820px] flex-col gap-2',
   header: 'flex items-center gap-2',
   title:
-    'm-0 text-xs font-bold tracking-[0.03em] text-gray-500 uppercase dark:text-gray-400',
+    'm-0 text-xs font-bold tracking-[0.03em] text-[var(--dcf-harness-fg-muted)] uppercase',
   count:
-    'rounded-full bg-gray-100 px-[7px] text-[10.5px] tabular-nums text-gray-500 dark:bg-white/10 dark:text-gray-400',
+    'rounded-full bg-[var(--dcf-harness-bg-2)] px-[7px] text-[10.5px] tabular-nums text-[var(--dcf-harness-fg-muted)]',
   card:
-    'rounded-[10px] border border-l-[3px] border-gray-200 bg-white px-3 py-2.5 text-gray-900 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white',
+    'rounded-[10px] border border-l-[3px] border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-3 py-2.5 text-[var(--dcf-harness-fg)]',
   cardHead: 'flex items-center gap-1.5',
   kind: 'rounded-[5px] px-[7px] text-[9.5px] font-bold uppercase',
   kindTone: {
-    question: 'bg-primary-50 text-primary-600 dark:bg-primary-500/[0.12] dark:text-primary-400',
-    approval: 'bg-warning-50 text-warning-700 dark:bg-warning-500/10 dark:text-warning-400',
+    question: 'bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)]',
+    approval: 'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-warning)]',
   },
-  headerText: 'text-[11px] text-gray-500 dark:text-gray-400',
+  headerText: 'text-[11px] text-[var(--dcf-harness-fg-muted)]',
   status:
-    'ml-auto rounded-[5px] bg-gray-100 px-[7px] text-[9.5px] font-[650] uppercase dark:bg-white/10',
+    'ml-auto rounded-[5px] bg-[var(--dcf-harness-bg-2)] px-[7px] text-[9.5px] font-[650] uppercase',
   statusTone: {
-    pass: 'text-success-600 dark:text-success-400',
-    fail: 'text-error-600 dark:text-error-400',
+    pass: 'text-[var(--dcf-harness-color-success)]',
+    fail: 'text-[var(--dcf-harness-color-text-danger)]',
   },
   accent: {
-    pending: 'border-l-primary-500 dark:border-l-primary-400',
-    answered: 'border-l-success-500 dark:border-l-success-400',
-    approved: 'border-l-success-500 dark:border-l-success-400',
-    rejected: 'border-l-error-500 dark:border-l-error-400',
-    cancelled: 'border-l-error-500 dark:border-l-error-400',
+    pending: 'border-l-[var(--dcf-harness-color-primary)]',
+    answered: 'border-l-[var(--dcf-harness-color-success)]',
+    approved: 'border-l-[var(--dcf-harness-color-success)]',
+    rejected: 'border-l-[var(--dcf-harness-color-danger)]',
+    cancelled: 'border-l-[var(--dcf-harness-color-danger)]',
   },
   question:
-    'my-1.5 text-[13px] font-semibold leading-[1.4] text-gray-900 dark:text-white',
+    'my-1.5 text-[13px] font-semibold leading-[1.4] text-[var(--dcf-harness-fg)]',
   options: 'm-0 flex list-none flex-col gap-1.5 p-0',
   option:
-    'flex w-full cursor-pointer items-start gap-2 rounded-lg border border-gray-200 bg-transparent px-2.5 py-[7px] text-left text-gray-900 hover:border-primary-500 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-default disabled:opacity-70 dark:border-gray-700 dark:text-white dark:hover:border-primary-400 dark:hover:bg-white/[0.04] dark:focus-visible:outline-primary-400',
+    'flex w-full cursor-pointer items-start gap-2 rounded-lg border border-[var(--dcf-harness-color-border)] bg-transparent px-2.5 py-[7px] text-left text-[var(--dcf-harness-fg)] hover:border-[var(--dcf-harness-color-primary)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-default disabled:opacity-70',
   optionChosen:
-    'flex w-full cursor-pointer items-start gap-2 rounded-lg border border-success-500 bg-success-50 px-2.5 py-[7px] text-left text-gray-900 hover:border-success-600 hover:bg-success-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-default disabled:opacity-70 dark:border-success-400 dark:bg-success-500/10 dark:text-white dark:hover:border-success-400 dark:hover:bg-success-500/15 dark:focus-visible:outline-primary-400',
+    'flex w-full cursor-pointer items-start gap-2 rounded-lg border border-[var(--dcf-harness-color-success)] bg-[var(--dcf-harness-bg-2)] px-2.5 py-[7px] text-left text-[var(--dcf-harness-fg)] hover:border-[var(--dcf-harness-color-success)] hover:bg-[var(--dcf-harness-bg-2)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-default disabled:opacity-70',
   optionRecommended:
-    'inset-ring-1 inset-ring-primary-500 dark:inset-ring-primary-400',
+    'inset-ring-1 inset-ring-[var(--dcf-harness-alias-border-focus)]',
   optionIndex:
-    'grid h-5 w-5 flex-none place-items-center rounded-[5px] bg-gray-100 text-[10.5px] font-bold text-gray-500 dark:bg-white/10 dark:text-gray-400',
+    'grid h-5 w-5 flex-none place-items-center rounded-[5px] bg-[var(--dcf-harness-bg-2)] text-[10.5px] font-bold text-[var(--dcf-harness-fg-muted)]',
   optionIndexActive:
-    'grid h-5 w-5 flex-none place-items-center rounded-[5px] bg-primary-500 text-[10.5px] font-bold text-white dark:bg-primary-400 dark:text-gray-900',
+    'grid h-5 w-5 flex-none place-items-center rounded-[5px] bg-[var(--dcf-harness-color-primary)] text-[10.5px] font-bold text-[var(--dcf-harness-color-primary-contrast)]',
   optionContent: 'flex min-w-0 flex-1 flex-col gap-0.5',
   optionLabel: 'flex items-center gap-1.5 text-xs font-semibold',
   recommendation:
-    'rounded-[5px] bg-primary-50 px-1.5 text-[9px] font-bold text-primary-600 uppercase dark:bg-primary-500/[0.12] dark:text-primary-400',
-  consequence: 'text-[10.5px] text-gray-500 dark:text-gray-400',
-  estimate: 'font-mono text-[10px] text-gray-500 dark:text-gray-400',
+    'rounded-[5px] bg-[var(--dcf-harness-interactive-active)] px-1.5 text-[9px] font-bold text-[var(--dcf-harness-fg)] uppercase',
+  consequence: 'text-[10.5px] text-[var(--dcf-harness-fg-muted)]',
+  estimate: 'font-mono text-[10px] text-[var(--dcf-harness-fg-muted)]',
   actions: 'mt-2 flex gap-2',
   button:
-    'h-[26px] cursor-pointer rounded-[7px] border border-gray-200 bg-transparent px-2.5 text-[11.5px] text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
-  chosen: 'mt-2 mb-0 text-[11px] text-gray-500 dark:text-gray-400',
-  chosenBy: 'text-gray-500 dark:text-gray-400',
+    'h-[26px] cursor-pointer rounded-[7px] border border-[var(--dcf-harness-color-border)] bg-transparent px-2.5 text-[11.5px] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  chosen: 'mt-2 mb-0 text-[11px] text-[var(--dcf-harness-fg-muted)]',
+  chosenBy: 'text-[var(--dcf-harness-fg-muted)]',
   empty:
-    'rounded-lg p-2.5 text-center text-[11.5px] text-gray-500 dark:text-gray-400',
+    'rounded-lg p-2.5 text-center text-[11.5px] text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IHarnessDecisionsTheme;

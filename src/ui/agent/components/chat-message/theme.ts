@@ -120,44 +120,44 @@ const bodyLayout =
  * @memberOf module:agent/components/chat-message/theme
  */
 export const chatMessageTheme = {
-  root: 'dcf-chat-message flex min-w-0 items-start gap-2 text-neutral-800 dark:text-neutral-100',
+  root: 'dcf-chat-message flex min-w-0 items-start gap-2 text-[var(--dcf-harness-fg)]',
   avatar:
-    'inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 text-neutral-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300',
-  body: `${bodyLayout} border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900`,
+    'inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-fg-muted)]',
+  body: `${bodyLayout} border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)]`,
   meta: 'flex flex-wrap items-baseline gap-1.5',
-  role: 'text-[0.68rem] uppercase tracking-widest text-neutral-600 dark:text-neutral-400',
-  time: 'text-[0.66rem] text-neutral-600 dark:text-neutral-400',
-  streaming: 'text-[0.66rem] text-success-700 dark:text-success-400',
+  role: 'text-[0.68rem] uppercase tracking-widest text-[var(--dcf-harness-fg-muted)]',
+  time: 'text-[0.66rem] text-[var(--dcf-harness-fg-muted)]',
+  streaming: 'text-[0.66rem] text-[var(--dcf-harness-color-success)]',
   content: 'flex min-w-0 flex-col gap-1',
   text: 'm-0 whitespace-pre-wrap break-words text-sm leading-6',
   textUser: '',
-  textStreaming: 'text-neutral-900 dark:text-neutral-100',
+  textStreaming: 'text-[var(--dcf-harness-fg)]',
   caret:
-    'inline-block h-4 w-2 animate-pulse rounded-sm bg-primary-600 motion-reduce:animate-none dark:bg-gray-200',
-  part: 'rounded-md border border-dashed border-neutral-300 p-2 text-xs text-neutral-600 dark:border-neutral-700 dark:text-neutral-300',
+    'inline-block h-4 w-2 animate-pulse rounded-sm bg-[var(--dcf-harness-color-primary)] motion-reduce:animate-none',
+  part: 'rounded-md border border-dashed border-[var(--dcf-harness-color-border)] p-2 text-xs text-[var(--dcf-harness-fg-muted)]',
   toolHeader: 'flex items-center gap-1',
-  toolName: 'font-semibold text-neutral-900 dark:text-neutral-100',
+  toolName: 'font-semibold text-[var(--dcf-harness-fg)]',
   toolStatus: 'ml-auto text-[0.65rem] uppercase tracking-wide',
-  toolError: 'mt-1 text-xs text-error-700 dark:text-error-300',
+  toolError: 'mt-1 text-xs text-[var(--dcf-harness-color-text-danger)]',
   toolDetails: 'mt-1',
   toolSummary:
-    'inline-flex min-h-6 min-w-6 cursor-pointer items-center text-[0.72rem] text-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-neutral-400 dark:focus-visible:outline-primary-300',
+    'inline-flex min-h-6 min-w-6 cursor-pointer items-center text-[0.72rem] text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   toolJson:
-    'my-1 overflow-auto rounded-md bg-neutral-950 p-2 font-mono text-xs text-neutral-100',
+    'my-1 overflow-auto rounded-md bg-[var(--dcf-harness-fg)] p-2 font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
   attachment:
-    'inline-flex items-center gap-1 rounded-full border border-warning-300 bg-warning-50 px-2 py-1 text-xs text-warning-900 dark:border-warning-800 dark:bg-warning-950 dark:text-warning-100',
-  attachmentMeta: 'text-[0.65rem] text-neutral-600 dark:text-neutral-400',
+    'inline-flex items-center gap-1 rounded-full border border-[var(--dcf-harness-color-warning)] bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-xs text-[var(--dcf-harness-color-warning)]',
+  attachmentMeta: 'text-[0.65rem] text-[var(--dcf-harness-fg-muted)]',
   attachments: 'm-0 flex list-none flex-wrap gap-1 p-0',
   actions: 'm-0 flex list-none flex-wrap gap-1 p-0',
   actionChip:
-    'rounded-full border border-warning-300 bg-warning-50 px-2 py-1 text-xs text-warning-900 dark:border-warning-800 dark:bg-warning-950 dark:text-warning-100',
+    'rounded-full border border-[var(--dcf-harness-color-warning)] bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-xs text-[var(--dcf-harness-color-warning)]',
   rolePending:
-    'text-[0.68rem] uppercase tracking-widest text-neutral-900 dark:text-neutral-100',
+    'text-[0.68rem] uppercase tracking-widest text-[var(--dcf-harness-fg)]',
   metaUser: 'justify-end',
   listsUser: 'justify-end',
   toolGroup: 'group/toolgroup flex min-w-0 flex-col',
   toolGroupButton:
-    'flex h-5 w-full min-w-0 items-center gap-2 rounded-md border-0 bg-transparent py-0.5 pr-1 pl-0 text-left text-sm text-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-neutral-400 dark:focus-visible:outline-primary-300',
+    'flex h-5 w-full min-w-0 items-center gap-2 rounded-md border-0 bg-transparent py-0.5 pr-1 pl-0 text-left text-sm text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   toolGroupLabel: 'shrink-0 whitespace-nowrap text-sm leading-4',
   toolGroupChevron:
     'inline-flex size-4 shrink-0 items-center justify-center transition-[opacity,transform] duration-150 motion-reduce:transition-none',
@@ -172,14 +172,14 @@ export const chatMessageTheme = {
     active: '',
   },
   bodyState: {
-    user: `${bodyLayout} border-primary-300 bg-primary-50 dark:border-primary-700 dark:bg-primary-950`,
-    system: `${bodyLayout} border-dashed border-neutral-200 bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-800`,
-    error: `${bodyLayout} border-error-500 bg-error-50 text-error-900 dark:border-error-400 dark:bg-error-950 dark:text-error-100`,
+    user: `${bodyLayout} border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)]`,
+    system: `${bodyLayout} border-dashed border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)]`,
+    error: `${bodyLayout} border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-text-danger)]`,
     pending: 'border-dashed',
   },
   toolState: {
-    succeeded: 'text-success-700 dark:text-success-400',
-    failed: 'text-error-700 dark:text-error-300',
-    running: 'text-warning-600 dark:text-warning-400',
+    succeeded: 'text-[var(--dcf-harness-color-success)]',
+    failed: 'text-[var(--dcf-harness-color-text-danger)]',
+    running: 'text-[var(--dcf-harness-color-warning)]',
   },
 } as const satisfies IChatMessageTheme;

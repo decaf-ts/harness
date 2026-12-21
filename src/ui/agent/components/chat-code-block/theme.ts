@@ -14,7 +14,7 @@ import type { AgentChatCodeTokenType } from './chat-code-block.component';
  * `dcf-chat-code-block` hook. Palette-dependent
  * surfaces carry their `dark:` counterparts in the same string, so light and dark never drift
  * apart. Syntax token colours use the documented palette scales on the permanent
- * `bg-neutral-950` code surface.
+ * `bg-[var(--dcf-harness-fg)]` code surface.
  * @property {string} root - Root figure classes (surface, border and text colour).
  * @property {string} header - Header row classes shown when `showHeader` is true.
  * @property {string} title - Header title classes (single-line ellipsis).
@@ -55,26 +55,26 @@ export interface IChatCodeBlockTheme {
  * @memberOf module:agent/components/chat-code-block/theme
  */
 export const chatCodeBlockTheme = {
-  root: 'dcf-chat-code-block m-0 min-w-0 overflow-hidden rounded-lg border border-neutral-700 bg-neutral-950 text-neutral-100 dark:border-neutral-600 dark:bg-neutral-950',
+  root: 'dcf-chat-code-block m-0 min-w-0 overflow-hidden rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-fg)] text-[var(--dcf-harness-fg-muted)]',
   header:
-    'flex min-h-10 items-center gap-2 border-b border-neutral-700 bg-neutral-900 px-3 py-1 text-neutral-300 dark:border-neutral-600 dark:bg-neutral-900',
+    'flex min-h-10 items-center gap-2 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-fg)] px-3 py-1 text-[var(--dcf-harness-fg-muted)]',
   title:
-    'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-xs text-neutral-100',
-  copy: 'ml-auto inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1 rounded-md border border-neutral-600 bg-transparent px-2 py-1 text-xs text-neutral-200 hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-300 motion-reduce:transition-none forced-colors:border-[ButtonText]',
+    'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
+  copy: 'ml-auto inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1 rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-2 py-1 text-xs text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] motion-reduce:transition-none forced-colors:border-[ButtonText]',
   actions: 'ml-auto flex items-center gap-0.5',
   wrap: '',
   wrapActive: '',
   preWrap: 'whitespace-pre-wrap break-words',
-  pre: 'm-0 max-h-96 overflow-auto p-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-300',
+  pre: 'm-0 max-h-96 overflow-auto p-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   code: 'whitespace-pre font-mono text-xs leading-6 [tab-size:2]',
   token: '',
   tokens: {
-    plain: 'text-neutral-100',
-    comment: 'italic text-gray-400',
-    string: 'text-success-300',
-    number: 'text-warning-300',
-    keyword: 'font-semibold text-primary-300',
+    plain: 'text-[var(--dcf-harness-fg-muted)]',
+    comment: 'italic text-[var(--dcf-harness-fg-muted)]',
+    string: 'text-[var(--dcf-harness-color-success)]',
+    number: 'text-[var(--dcf-harness-color-warning)]',
+    keyword: 'font-semibold text-[var(--dcf-harness-fg)]',
     literal: 'text-secondary-light-300',
-    punctuation: 'text-gray-300',
+    punctuation: 'text-[var(--dcf-harness-fg-muted)]',
   },
 } as const satisfies IChatCodeBlockTheme;

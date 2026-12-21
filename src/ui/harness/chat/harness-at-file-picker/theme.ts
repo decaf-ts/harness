@@ -57,20 +57,20 @@ export interface IHarnessAtFilePickerTheme {
  * @memberOf module:harness-ui/chat/harness-at-file-picker/theme
  */
 export const harnessAtFilePickerTheme = {
-  root: 'origin-bottom flex max-h-64 w-full flex-col overflow-hidden rounded-[10px] border border-gray-200 bg-white text-gray-900 shadow-lg dark:border-gray-700 dark:bg-white/[0.03] dark:text-white',
-  header: 'flex items-center gap-2 border-b border-gray-200 px-3 py-1.5 dark:border-gray-700',
-  title: 'text-[11px] font-[650] tracking-[0.02em] text-gray-500 dark:text-gray-400',
+  root: 'origin-bottom flex max-h-64 w-full flex-col overflow-hidden rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg)] shadow-lg',
+  header: 'flex items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-3 py-1.5',
+  title: 'text-[11px] font-[650] tracking-[0.02em] text-[var(--dcf-harness-fg-muted)]',
   list: 'm-0 flex list-none flex-col overflow-y-auto p-1',
-  row: 'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[0.82rem] text-gray-900 transition-[background-color,transform] duration-100 ease-out hover:bg-primary-50 dark:text-white dark:hover:bg-primary-500/[0.12]',
+  row: 'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[0.82rem] text-[var(--dcf-harness-fg)] transition-[background-color,transform] duration-100 ease-out hover:bg-[var(--dcf-harness-interactive-hover)]',
   rowActive:
-    'flex cursor-pointer items-center gap-2 rounded-md bg-primary-50 px-2 py-1.5 text-[0.82rem] text-gray-900 transition-[background-color,transform] duration-100 ease-out hover:bg-primary-50 dark:bg-primary-500/[0.12] dark:text-white dark:hover:bg-primary-500/[0.12]',
-  icon: 'shrink-0 text-gray-500 dark:text-gray-400',
+    'flex cursor-pointer items-center gap-2 rounded-md bg-[var(--dcf-harness-interactive-active)] px-2 py-1.5 text-[0.82rem] text-[var(--dcf-harness-fg)] transition-[background-color,transform] duration-100 ease-out hover:bg-[var(--dcf-harness-interactive-hover)]',
+  icon: 'shrink-0 text-[var(--dcf-harness-fg-muted)]',
   name: 'min-w-0 truncate',
-  status: 'm-0 px-3 py-2 text-[0.72rem] text-gray-500 dark:text-gray-400',
-  error: 'm-0 px-3 py-2 text-[0.72rem] text-error-600 dark:text-error-400',
-  empty: 'm-0 px-3 py-2 text-[0.72rem] text-gray-500 dark:text-gray-400',
+  status: 'm-0 px-3 py-2 text-[0.72rem] text-[var(--dcf-harness-fg-muted)]',
+  error: 'm-0 px-3 py-2 text-[0.72rem] text-[var(--dcf-harness-color-text-danger)]',
+  empty: 'm-0 px-3 py-2 text-[0.72rem] text-[var(--dcf-harness-fg-muted)]',
   truncated:
-    'm-0 border-t border-gray-200 px-3 py-1.5 text-[0.72rem] text-gray-500 dark:border-gray-700 dark:text-gray-400',
+    'm-0 border-t border-[var(--dcf-harness-color-border)] px-3 py-1.5 text-[0.72rem] text-[var(--dcf-harness-fg-muted)]',
   panelEnter: 'animate-[dcfh-fade-rise_150ms_ease-out_both]',
   panelLeave: 'animate-[dcfh-fade-out_100ms_ease-out_both]',
   stateEnter: 'animate-[dcfh-fade-in_120ms_ease-out_both]',

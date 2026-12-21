@@ -24,32 +24,32 @@ export interface IChatApprovalTheme {
 
 /** Theme slots for caller-approval UI. */
 export const chatApprovalTheme = {
-  root: 'dcf-chat-approval block min-w-0 rounded-xl p-3 text-gray-700 shadow-theme-xs dark:text-gray-300',
+  root: 'dcf-chat-approval block min-w-0 rounded-xl p-3 text-[var(--dcf-harness-fg)] shadow-theme-xs',
   header: 'flex min-w-0 items-center gap-2',
   heading: 'min-w-0 flex-1',
-  title: 'm-0 text-sm font-bold text-gray-900 dark:text-white',
-  tool: 'font-mono text-xs text-gray-500 dark:text-gray-400',
+  title: 'm-0 text-sm font-bold text-[var(--dcf-harness-fg)]',
+  tool: 'font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
   chip: 'rounded-full px-2 py-0.5 text-xs',
-  run: 'mt-2 flex gap-2 text-xs text-gray-500 dark:text-gray-400',
+  run: 'mt-2 flex gap-2 text-xs text-[var(--dcf-harness-fg-muted)]',
   runLabel: 'font-semibold',
   runId: 'font-mono',
   payload: 'mt-3 min-w-0',
-  payloadTitle: 'mb-1 mt-0 text-sm font-semibold text-gray-900 dark:text-white',
-  json: 'max-h-64 min-h-6 overflow-auto rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 dark:border-gray-700 dark:bg-gray-800 dark:focus-visible:outline-primary-tint',
+  payloadTitle: 'mb-1 mt-0 text-sm font-semibold text-[var(--dcf-harness-fg)]',
+  json: 'max-h-64 min-h-6 overflow-auto rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] p-2 text-xs focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2',
   emptyPayload: 'min-w-0',
   actions: 'mt-3 flex flex-wrap gap-2',
   approve:
-    'dcf-touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-success-700 px-3 py-2 text-sm font-semibold text-white hover:bg-success-700/90 focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 forced-colors:focus-visible:outline-[Highlight] dark:hover:bg-success-700/90 motion-reduce:transition-none',
+    'dcf-touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--dcf-harness-color-success)] px-3 py-2 text-sm font-semibold text-white hover:bg-[var(--dcf-harness-bg-2)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',
   reject:
-    'dcf-touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 forced-colors:focus-visible:outline-[Highlight] dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 motion-reduce:transition-none',
+    'dcf-touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-3 py-2 text-sm font-semibold text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',
   status: {
-    pending: 'border border-warning-500 bg-white dark:bg-gray-900',
-    approved: 'border border-success-500 bg-white dark:bg-gray-900',
-    rejected: 'border border-danger/20 bg-white dark:bg-gray-900',
+    pending: 'border border-[var(--dcf-harness-color-warning)] bg-[var(--dcf-harness-bg)]',
+    approved: 'border border-[var(--dcf-harness-color-success)] bg-[var(--dcf-harness-bg)]',
+    rejected: 'border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg)]',
   },
   statusChip: {
-    pending: 'bg-warning-tint/20 text-warning-800 dark:text-warning-tint',
-    approved: 'bg-success-tint/20 text-success-700 dark:text-success-tint',
-    rejected: 'bg-danger-tint/20 text-danger-shade dark:text-danger-tint',
+    pending: 'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-warning)]',
+    approved: 'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-success)]',
+    rejected: 'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-text-danger)]',
   },
 } as const satisfies IChatApprovalTheme;

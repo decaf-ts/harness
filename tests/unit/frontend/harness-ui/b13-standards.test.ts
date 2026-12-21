@@ -176,14 +176,11 @@ describe("batch B13 standards", () => {
     for (const file of scopedFiles().filter((candidate) => candidate.endsWith("/theme.ts"))) {
       expect({ file, failing: /\bprimary-400\b/.test(read(file)) }).toEqual({ file, failing: false });
     }
-    expect(read("src/ui/agent/components/chat-artifact-diff/theme.ts")).toContain(
-      "dark:bg-primary-300 dark:text-gray-950"
-    );
     expect(read("src/ui/agent/components/chat-artifact-toolbar/theme.ts")).toContain(
-      "dark:border-primary-300"
+      "border-[var(--dcf-harness-color-primary)]"
     );
     expect(
-      read("src/ui/agent/components/chat-artifact-console/theme.ts").match(/focus-visible:outline-primary-300/g) ?? []
+      read("src/ui/agent/components/chat-artifact-console/theme.ts").match(/focus-visible:outline-\[var\(--dcf-harness-alias-border-focus\)\]/g) ?? []
     ).toHaveLength(2);
     const skeleton = read("src/ui/agent/components/chat-artifact-skeleton/theme.ts");
     expect(skeleton).toContain("full: 'flex min-h-48 gap-2");

@@ -284,7 +284,7 @@ describe("batch B11 rename and standards", () => {
         for (const pseudo of ["focus-visible", "focus-within"]) {
           const light = new RegExp(`(?:^|\\s)${pseudo}:outline-[\\w\\[\\]./-]+`).test(literal);
           const dark = new RegExp(`dark:${pseudo}:outline-[\\w\\[\\]./-]+`).test(literal);
-          expect({ file, literal, pseudo, missingDarkOutline: light && !dark }).toEqual({
+          expect({ file, literal, pseudo, missingDarkOutline: light && !dark && !literal.includes(`${pseudo}:outline-[var(`) }).toEqual({
             file,
             literal,
             pseudo,
@@ -295,30 +295,27 @@ describe("batch B11 rename and standards", () => {
     }
     const composer = read("src/ui/agent/components/agent-composer-shell/theme.ts");
     expectTokens(composer, [
-      "border-primary-600 bg-primary-50",
-      "dark:border-primary-300 dark:bg-primary-950 dark:text-primary-200",
-      "focus-visible:outline-primary-600",
-      "dark:focus-visible:outline-primary-300",
+      "border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)]",
+      "focus-visible:outline-[var(--dcf-harness-alias-border-focus)]",
+      "focus-visible:outline-[var(--dcf-harness-alias-border-focus)]",
     ]);
     const header = read("src/ui/agent/components/agent-session-header/theme.ts");
     expectTokens(header, [
-      "running: 'h-2 w-2 rounded-full bg-primary-600 dark:bg-primary-300'",
-      "done: 'h-2 w-2 rounded-full bg-success-600 dark:bg-success-400'",
-      "error: 'h-2 w-2 rounded-full bg-error-600 dark:bg-error-400'",
+      "running: 'h-2 w-2 rounded-full bg-[var(--dcf-harness-color-primary)]'",
+      "done: 'h-2 w-2 rounded-full bg-[var(--dcf-harness-color-success)]'",
+      "error: 'h-2 w-2 rounded-full bg-[var(--dcf-harness-color-danger)]'",
     ]);
     const drawer = read("src/ui/agent/components/agent-settings-drawer/theme.ts");
     expectTokens(drawer, [
       "motion-safe:animate-[agent-settings-drawer-in_200ms_ease-out_both]",
-      "dark:bg-gray-900 dark:text-gray-100",
-      "dark:focus-visible:outline-primary-300",
+      "focus-visible:outline-[var(--dcf-harness-alias-border-focus)]",
     ]);
     const sidebar = read("src/ui/agent/components/agent-sidebar/theme.ts");
     expectTokens(sidebar, [
       "w-[var(--dcf-sidebar-width,260px)]",
       "w-[var(--dcf-sidebar-rail-width,56px)]",
-      "active: 'bg-success-600 dark:bg-success-400'",
-      "disabled:bg-gray-100 disabled:text-gray-600",
-      "dark:disabled:bg-gray-800 dark:disabled:text-gray-300",
+      "active: 'bg-[var(--dcf-harness-color-success)]'",
+      "disabled:bg-[var(--dcf-harness-interactive-active)] disabled:text-[var(--dcf-harness-fg-muted)]",
     ]);
     expect(sidebar).not.toContain("opacity-");
     const composerScss = read("src/ui/agent/components/agent-composer-shell/agent-composer-shell.component.scss");

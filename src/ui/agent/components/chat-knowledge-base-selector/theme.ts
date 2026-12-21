@@ -72,57 +72,57 @@ export interface IChatKnowledgeBaseSelectorTheme {
  */
 export const chatKnowledgeBaseSelectorTheme = {
   root: 'dcf-chat-knowledge-base-selector fixed inset-0 z-50 flex items-center justify-center p-4',
-  backdrop: 'absolute inset-0 bg-slate-950/50',
+  backdrop: 'absolute inset-0 bg-[var(--dcf-harness-fg)]',
   panel:
-    'relative z-20 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900 shadow-2xl dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100',
+    'relative z-20 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg)] shadow-2xl',
   header:
-    'flex items-start justify-between gap-4 border-b border-gray-200 p-4 dark:border-gray-700',
+    'flex items-start justify-between gap-4 border-b border-[var(--dcf-harness-color-border)] p-4',
   heading: 'flex min-w-0 items-center gap-3',
   title: 'm-0 text-base font-semibold',
   badge:
-    'inline-flex min-h-6 min-w-6 items-center justify-center rounded-full bg-teal-100 px-2 text-xs font-semibold text-teal-900 dark:bg-teal-900 dark:text-teal-100',
+    'inline-flex min-h-6 min-w-6 items-center justify-center rounded-full bg-[var(--dcf-harness-interactive-active)] px-2 text-xs font-semibold text-[var(--dcf-harness-fg)]',
   headerActions: 'flex items-center gap-2',
   iconButton:
-    'inline-flex min-h-6 min-w-6 items-center justify-center rounded-md bg-transparent p-1 text-gray-700 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:outline-cyan-600',
+    'inline-flex min-h-6 min-w-6 items-center justify-center rounded-md bg-transparent p-1 text-[var(--dcf-harness-fg)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-40',
   fileInput: 'sr-only absolute h-px w-px opacity-0',
   body: 'min-h-0 flex-1 space-y-3 overflow-y-auto p-4',
-  status: 'm-0 text-center text-sm text-gray-600 dark:text-gray-400',
+  status: 'm-0 text-center text-sm text-[var(--dcf-harness-fg-muted)]',
   skeletonRow:
-    'flex animate-pulse items-center gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700',
-  skeletonCheck: 'h-5 w-5 rounded bg-gray-200 dark:bg-gray-700',
+    'flex animate-pulse items-center gap-3 rounded-lg border border-[var(--dcf-harness-color-border)] p-3',
+  skeletonCheck: 'h-5 w-5 rounded bg-[var(--dcf-harness-bg-2)]',
   skeletonLines: 'flex flex-1 flex-col gap-2',
-  skeletonLine: 'h-3 w-3/4 rounded bg-gray-200 dark:bg-gray-700',
-  skeletonLineShort: 'h-2 w-1/3 rounded bg-gray-100 dark:bg-gray-800',
+  skeletonLine: 'h-3 w-3/4 rounded bg-[var(--dcf-harness-bg-2)]',
+  skeletonLineShort: 'h-2 w-1/3 rounded bg-[var(--dcf-harness-bg-2)]',
   empty: 'flex flex-col items-center gap-3 py-8 text-center',
   emptyState: 'border-0 bg-transparent p-0 shadow-none',
-  emptyText: 'm-0 text-sm text-gray-600 dark:text-gray-400',
+  emptyText: 'm-0 text-sm text-[var(--dcf-harness-fg-muted)]',
   uploadAction:
-    'inline-flex min-h-6 items-center gap-2 rounded-md bg-cyan-700 px-3 py-1 text-sm font-medium text-white outline-none hover:bg-cyan-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 dark:bg-cyan-600 dark:text-gray-950 dark:hover:bg-teal-200 dark:focus-visible:outline-cyan-600',
+    'inline-flex min-h-6 items-center gap-2 rounded-md bg-[var(--dcf-harness-color-primary)] px-3 py-1 text-sm font-medium text-[var(--dcf-harness-color-primary-contrast)] outline-none hover:bg-[var(--dcf-harness-color-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   toolbar:
-    'flex items-center justify-between gap-3 border-b border-gray-200 pb-3 dark:border-gray-700',
+    'flex items-center justify-between gap-3 border-b border-[var(--dcf-harness-color-border)] pb-3',
   selectAll: 'flex items-center',
   clear:
-    'inline-flex min-h-6 items-center rounded-md bg-transparent px-2 py-1 text-sm text-cyan-700 outline-none hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 dark:text-teal-200 dark:hover:bg-gray-800 dark:focus-visible:outline-cyan-600',
+    'inline-flex min-h-6 items-center rounded-md bg-transparent px-2 py-1 text-sm text-[var(--dcf-harness-fg)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   list: 'm-0 flex list-none flex-col gap-2 p-0',
-  row: 'flex items-center justify-between gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700',
+  row: 'flex items-center justify-between gap-3 rounded-lg border border-[var(--dcf-harness-color-border)] p-3',
   entry: 'flex min-w-0 flex-1 flex-col gap-1',
   entryCheckbox:
     'min-h-6 min-w-6 shrink-0 cursor-pointer items-center',
   entryName: 'min-w-0',
-  entryMeta: 'pl-8 text-xs text-gray-500 dark:text-gray-400',
+  entryMeta: 'pl-8 text-xs text-[var(--dcf-harness-fg-muted)]',
   entryActions: 'flex shrink-0 items-center gap-1',
   danger:
-    'inline-flex min-h-6 min-w-6 items-center justify-center rounded-md bg-transparent p-1 text-red-700 outline-none hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-300 dark:hover:bg-red-950 dark:focus-visible:outline-red-300',
-  queue: 'rounded-lg border border-gray-200 p-3 dark:border-gray-700',
+    'inline-flex min-h-6 min-w-6 items-center justify-center rounded-md bg-transparent p-1 text-[var(--dcf-harness-color-text-danger)] outline-none hover:bg-[var(--dcf-harness-bg-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-danger)] disabled:cursor-not-allowed disabled:opacity-40',
+  queue: 'rounded-lg border border-[var(--dcf-harness-color-border)] p-3',
   queueTitle: 'mb-2 mt-0 text-sm font-semibold',
   queueList: 'm-0 flex list-none flex-col gap-2 p-0',
   queueRow: 'flex min-h-6 items-center gap-2 text-sm',
   queueName: 'min-w-0 flex-1 truncate',
-  queueStatus: 'text-xs text-gray-500 dark:text-gray-400',
+  queueStatus: 'text-xs text-[var(--dcf-harness-fg-muted)]',
   queueDismiss:
-    'inline-flex min-h-6 min-w-6 items-center justify-center rounded bg-transparent text-gray-600 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:focus-visible:outline-cyan-600',
+    'inline-flex min-h-6 min-w-6 items-center justify-center rounded bg-transparent text-[var(--dcf-harness-fg-muted)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   footer:
-    'flex items-center justify-between gap-3 border-t border-gray-200 p-4 dark:border-gray-700',
-  footerCount: 'text-sm text-gray-600 dark:text-gray-400',
-  done: 'inline-flex min-h-6 items-center rounded-md bg-cyan-700 px-4 py-1 text-sm font-semibold text-white outline-none hover:bg-cyan-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 dark:bg-cyan-600 dark:text-gray-950 dark:hover:bg-teal-200 dark:focus-visible:outline-cyan-600',
+    'flex items-center justify-between gap-3 border-t border-[var(--dcf-harness-color-border)] p-4',
+  footerCount: 'text-sm text-[var(--dcf-harness-fg-muted)]',
+  done: 'inline-flex min-h-6 items-center rounded-md bg-[var(--dcf-harness-color-primary)] px-4 py-1 text-sm font-semibold text-[var(--dcf-harness-color-primary-contrast)] outline-none hover:bg-[var(--dcf-harness-color-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
 } as const satisfies IChatKnowledgeBaseSelectorTheme;

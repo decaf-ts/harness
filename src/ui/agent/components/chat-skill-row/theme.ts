@@ -56,24 +56,24 @@ export interface IChatSkillRowTheme {
  * @memberOf module:agent/components/chat-skill-row/theme
  */
 export const chatSkillRowTheme = {
-  root: 'dcf-chat-skill-row overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300',
+  root: 'dcf-chat-skill-row overflow-hidden rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg-muted)]',
   trigger:
-    'flex w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2.5 py-1.5 text-left text-[0.8rem] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500 disabled:cursor-default dark:focus-visible:outline-primary-400',
-  label: 'font-semibold text-neutral-900 dark:text-neutral-100',
+    'flex w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2.5 py-1.5 text-left text-[0.8rem] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-default',
+  label: 'font-semibold text-[var(--dcf-harness-fg)]',
   separator: 'opacity-50',
-  name: 'max-w-80 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-neutral-900 dark:text-neutral-100',
+  name: 'max-w-80 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[var(--dcf-harness-fg)]',
   nameRunning: 'opacity-75',
   status: 'ml-auto inline-flex items-center gap-1 text-[0.72rem] capitalize',
   chevron: 'shrink-0',
-  error: 'm-0 px-2.5 pb-1.5 text-[0.78rem] text-error-700 dark:text-error-300',
+  error: 'm-0 px-2.5 pb-1.5 text-[0.78rem] text-[var(--dcf-harness-color-text-danger)]',
   instructions:
-    'border-t border-neutral-200 bg-white px-2.5 py-2 dark:border-neutral-700 dark:bg-neutral-900',
-  instructionsError: 'border-t-error-500 dark:border-t-error-400',
+    'border-t border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-2.5 py-2',
+  instructionsError: 'border-t-[var(--dcf-harness-color-danger)]',
   body: 'm-0 max-h-72 overflow-auto whitespace-pre-wrap break-words font-mono text-[0.74rem] leading-[1.45]',
   state: {
-    running: 'border-l-4 border-l-primary-500',
-    ok: 'border-l-4 border-l-success-500',
-    error: 'border-l-4 border-l-error-500',
-    stopped: 'border-l-4 border-l-neutral-400',
+    running: 'border-l-4 border-l-[var(--dcf-harness-color-primary)]',
+    ok: 'border-l-4 border-l-[var(--dcf-harness-color-success)]',
+    error: 'border-l-4 border-l-[var(--dcf-harness-color-danger)]',
+    stopped: 'border-l-4 border-l-[var(--dcf-harness-color-border)]',
   },
 } as const satisfies IChatSkillRowTheme;

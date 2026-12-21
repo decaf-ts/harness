@@ -38,5 +38,5 @@ export const atFileComposerTheme = {
   root: 'at-file-composer flex flex-col gap-[0.15rem]',
   surface: 'at-file-composer__surface relative',
   picker: 'at-file-composer__picker absolute bottom-[calc(100%+0.35rem)] left-0 right-0 z-20',
-  error: 'at-file-composer__error m-0 mt-[0.2rem] text-[0.72rem] text-error-600 dark:text-error-400',
+  error: 'at-file-composer__error m-0 mt-[0.2rem] text-[0.72rem] text-[var(--dcf-harness-color-text-danger)]',
 } as const satisfies IAtFileComposerTheme;

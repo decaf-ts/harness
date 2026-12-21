@@ -25,49 +25,49 @@ export interface IChatArtifactDocumentTheme {
 }
 
 export const chatArtifactDocumentTheme = {
-  root: 'dcf-agent-artifact-document flex min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
+  root: 'dcf-agent-artifact-document flex min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
   header:
-    'flex min-w-0 items-center gap-2 border-b border-gray-200 px-3 py-2 text-xs dark:border-gray-700 forced-colors:border-[CanvasText]',
-  tool: 'inline-flex min-w-0 items-center gap-1 text-gray-600 dark:text-gray-300 forced-colors:text-[CanvasText]',
+    'flex min-w-0 items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-3 py-2 text-xs forced-colors:border-[CanvasText]',
+  tool: 'inline-flex min-w-0 items-center gap-1 text-[var(--dcf-harness-fg-muted)] forced-colors:text-[CanvasText]',
   toolName:
-    'truncate rounded bg-gray-100 px-1.5 py-0.5 font-mono text-gray-800 dark:bg-gray-800 dark:text-gray-100 forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
+    'truncate rounded bg-[var(--dcf-harness-bg-2)] px-1.5 py-0.5 font-mono text-[var(--dcf-harness-fg)] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
   status:
     'ml-auto shrink-0 rounded-full border px-2 py-0.5 text-[0.68rem] font-semibold capitalize',
   statusState: {
     pending:
-      'border-gray-300 text-gray-600 dark:border-gray-600 dark:text-gray-300 forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]',
+      'border-[var(--dcf-harness-color-border)] text-[var(--dcf-harness-fg-muted)] forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]',
     loading:
-      'border-primary-500 text-primary-700 dark:border-primary-400 dark:text-primary-300 forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
+      'border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
     succeeded:
-      'border-green-600 text-green-700 dark:border-green-400 dark:text-green-300 forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
+      'border-[var(--dcf-harness-color-success)] text-[var(--dcf-harness-color-success)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
     failed:
-      'border-red-600 text-red-700 dark:border-red-400 dark:text-red-300 forced-colors:border-[Mark] forced-colors:text-[Mark]',
+      'border-[var(--dcf-harness-color-danger)] text-[var(--dcf-harness-color-text-danger)] forced-colors:border-[Mark] forced-colors:text-[Mark]',
   },
   error:
-    'flex min-w-0 items-start gap-2 bg-red-50 p-3 text-red-900 dark:bg-red-950 dark:text-red-100 forced-colors:bg-[Canvas] forced-colors:text-[Mark]',
+    'flex min-w-0 items-start gap-2 bg-[var(--dcf-harness-bg-2)] p-3 text-[var(--dcf-harness-color-text-danger)] forced-colors:bg-[Canvas] forced-colors:text-[Mark]',
   errorIcon: 'mt-1 shrink-0',
   errorMessage: 'm-0 min-w-0 flex-1 text-sm',
   retry:
-    'dcf-touch-target min-h-11 min-w-11 focus-visible:outline-2 focus-visible:outline-primary-600 focus-visible:outline-offset-2 dark:focus-visible:outline-primary-300 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',
+    'dcf-touch-target min-h-11 min-w-11 focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',
   preview: 'min-w-0',
   previewHeader:
-    'flex min-w-0 items-center gap-2 border-b border-gray-100 px-3 py-2 dark:border-gray-800 forced-colors:border-[CanvasText]',
+    'flex min-w-0 items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-3 py-2 forced-colors:border-[CanvasText]',
   kind: 'rounded-full border px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wide',
   kindState: {
-    text: 'border-gray-300 text-gray-600 dark:border-gray-600 dark:text-gray-300 forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]',
-    code: 'border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300 forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
+    text: 'border-[var(--dcf-harness-color-border)] text-[var(--dcf-harness-fg-muted)] forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]',
+    code: 'border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
     image:
-      'border-primary-500 text-primary-700 dark:border-primary-400 dark:text-primary-300 forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
+      'border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
     sheet:
-      'border-success-600 text-success-700 dark:border-success-400 dark:text-success-300 forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
+      'border-[var(--dcf-harness-color-success)] text-[var(--dcf-harness-color-success)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
   },
   title: 'my-0 min-w-0 flex-1 truncate text-sm font-semibold',
-  version: 'shrink-0 text-xs text-gray-500 dark:text-gray-400',
+  version: 'shrink-0 text-xs text-[var(--dcf-harness-fg-muted)]',
   image: 'mx-auto block max-h-[28rem] max-w-full object-contain p-3',
   content:
     'm-0 max-h-[28rem] min-w-0 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-sm leading-relaxed',
   empty:
-    'm-0 px-3 py-5 text-sm text-gray-500 dark:text-gray-400 forced-colors:text-[CanvasText]',
+    'm-0 px-3 py-5 text-sm text-[var(--dcf-harness-fg-muted)] forced-colors:text-[CanvasText]',
   placeholder:
-    'flex min-h-20 items-center gap-2 px-3 py-4 text-sm text-gray-500 dark:text-gray-400 forced-colors:text-[CanvasText]',
+    'flex min-h-20 items-center gap-2 px-3 py-4 text-sm text-[var(--dcf-harness-fg-muted)] forced-colors:text-[CanvasText]',
 } as const satisfies IChatArtifactDocumentTheme;

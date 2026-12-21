@@ -13,8 +13,8 @@ export const chatMessageEditorTheme = {
   root: 'dcf-chat-message-editor block min-w-0 space-y-2',
   input: '',
   actions: 'flex flex-wrap justify-end gap-2',
-  save: 'dcf-touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 forced-colors:focus-visible:outline-[Highlight] dark:bg-primary-500 dark:focus-visible:outline-primary-300',
+  save: 'dcf-touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--dcf-harness-color-primary)] px-3 py-2 text-sm font-semibold text-[var(--dcf-harness-color-primary-contrast)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 forced-colors:focus-visible:outline-[Highlight]',
   cancel:
-    'dcf-touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 forced-colors:focus-visible:outline-[Highlight] dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:focus-visible:outline-primary-300',
-  error: 'text-sm text-danger-shade dark:text-danger-tint',
+    'dcf-touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-3 py-2 text-sm text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 forced-colors:focus-visible:outline-[Highlight]',
+  error: 'text-sm text-[var(--dcf-harness-color-text-danger)]',
 } as const satisfies IChatMessageEditorTheme;

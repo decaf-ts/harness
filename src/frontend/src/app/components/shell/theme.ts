@@ -97,8 +97,8 @@ export interface IRootShellTheme {
  * @memberOf module:components/root-shell/theme
  */
 export const rootShellTheme = {
-  root: 'relative grid min-w-0 flex-1 h-dvh max-h-dvh overflow-hidden bg-gray-50 text-gray-900 [grid-template-columns:var(--rs-dock-left,0px)_minmax(var(--rs-center-min,0px),1fr)_var(--rs-dock-right,0px)] [grid-template-rows:var(--rs-dock-top,0px)_auto_auto_minmax(0,1fr)_auto_var(--rs-dock-bottom,0px)_var(--rs-footer,0px)] dark:bg-gray-950 dark:text-white',
-  backdrop: 'fixed inset-0 z-[999] bg-black/40',
+  root: 'relative grid min-w-0 flex-1 h-dvh max-h-dvh overflow-hidden bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] [grid-template-columns:var(--rs-dock-left,0px)_minmax(var(--rs-center-min,0px),1fr)_var(--rs-dock-right,0px)] [grid-template-rows:var(--rs-dock-top,0px)_auto_auto_minmax(0,1fr)_auto_var(--rs-dock-bottom,0px)_var(--rs-footer,0px)]',
+  backdrop: 'fixed inset-0 z-[999] bg-[var(--dcf-harness-alias-surface-scrim)]',
   menuHeaderStack: 'flex w-full min-w-0 flex-col gap-3',
   menuHeaderStackRail: 'flex min-w-0 flex-col items-center gap-1',
   menuHeaderRow: 'flex w-full min-w-0 items-center justify-between gap-2',
@@ -107,9 +107,9 @@ export const rootShellTheme = {
   menuActions: 'flex min-w-0 flex-1 items-center',
   menuActionsRail: 'flex items-center justify-center',
   menuPinButton:
-    'relative flex shrink-0 cursor-pointer items-center gap-3 rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300',
+    'relative flex shrink-0 cursor-pointer items-center gap-3 rounded-lg p-2 text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dcf-harness-alias-border-focus)]',
   menuPinButtonRail:
-    'absolute inset-0 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-transparent text-gray-500 opacity-0 hover:bg-gray-100 hover:text-gray-700 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group-hover/brand:opacity-100 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300',
+    'absolute inset-0 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-transparent text-[var(--dcf-harness-fg-muted)] opacity-0 hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dcf-harness-alias-border-focus)] group-hover/brand:opacity-100',
   expandSidebarButton:
-    'absolute left-3 top-3 z-20 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 shadow-theme-xs hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/[0.06] dark:hover:text-white dark:focus-visible:outline-primary-400',
+    'absolute left-3 top-3 z-20 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg-muted)] shadow-theme-xs hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
 } as const satisfies IRootShellTheme;

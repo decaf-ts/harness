@@ -66,32 +66,32 @@ export interface IChatModelSelectorTheme {
 export const chatModelSelectorTheme = {
   root: 'dcf-chat-model-selector relative inline-flex flex-col',
   trigger:
-    'inline-flex h-10 items-center gap-2 rounded-lg bg-gray-100 px-3 text-sm font-semibold text-gray-700 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] hover:bg-gray-200 focus-visible:ring-3 focus-visible:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700 dark:focus-visible:ring-primary-400/30 forced-colors:forced-color-adjust-auto',
+    'inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--dcf-harness-bg-2)] px-3 text-sm font-semibold text-[var(--dcf-harness-fg)] outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50 forced-colors:forced-color-adjust-auto',
   compactGroup: 'inline-flex items-center gap-1',
   compactTrigger:
-    'inline-flex size-9 items-center justify-center rounded-lg text-gray-500 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] hover:bg-gray-100 hover:text-gray-900 focus-visible:ring-3 focus-visible:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white',
+    'inline-flex size-9 items-center justify-center rounded-lg text-[var(--dcf-harness-fg-muted)] outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50',
   label: 'sr-only',
-  current: 'max-w-40 truncate whitespace-nowrap text-gray-700 dark:text-gray-100',
-  placeholder: 'max-w-40 truncate whitespace-nowrap text-gray-600 dark:text-gray-400',
+  current: 'max-w-40 truncate whitespace-nowrap text-[var(--dcf-harness-fg)]',
+  placeholder: 'max-w-40 truncate whitespace-nowrap text-[var(--dcf-harness-fg-muted)]',
   panel:
-    'absolute bottom-full left-0 z-40 mb-1 flex max-h-80 w-72 flex-col gap-2 overflow-y-auto rounded-xl border border-gray-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-800 dark:shadow-none',
-  header: 'flex items-center border-b border-gray-200 pb-1 dark:border-gray-700',
-  back: 'inline-flex min-h-8 items-center gap-2 rounded-md px-2 text-xs font-semibold text-gray-700 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] hover:bg-gray-100 focus-visible:ring-3 focus-visible:ring-primary-500/20 dark:text-gray-100 dark:hover:bg-gray-700 dark:focus-visible:ring-primary-400/30 forced-colors:forced-color-adjust-auto',
+    'absolute bottom-full left-0 z-40 mb-1 flex max-h-80 w-72 flex-col gap-2 overflow-y-auto rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-2 shadow-lg dark:shadow-none',
+  header: 'flex items-center border-b border-[var(--dcf-harness-color-border)] pb-1',
+  back: 'inline-flex min-h-8 items-center gap-2 rounded-md px-2 text-xs font-semibold text-[var(--dcf-harness-fg)] outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-alias-border-focus)] forced-colors:forced-color-adjust-auto',
   backIcon: 'inline-flex h-4 w-5 shrink-0 items-center justify-center',
-  paneTitle: 'text-left text-xs font-semibold text-gray-700 dark:text-gray-100',
-  row: 'inline-flex min-h-9 w-full items-center gap-2 rounded-md bg-transparent px-2 text-left text-sm text-gray-800 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] hover:bg-gray-100 focus-visible:ring-3 focus-visible:ring-primary-500/20 dark:text-gray-100 dark:hover:bg-gray-700 dark:focus-visible:ring-primary-400/30 forced-colors:forced-color-adjust-auto',
+  paneTitle: 'text-left text-xs font-semibold text-[var(--dcf-harness-fg)]',
+  row: 'inline-flex min-h-9 w-full items-center gap-2 rounded-md bg-transparent px-2 text-left text-sm text-[var(--dcf-harness-fg)] outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-alias-border-focus)] forced-colors:forced-color-adjust-auto',
   rowCheck: 'inline-flex h-4 w-5 shrink-0 items-center justify-center',
-  rowLabel: 'text-xs font-medium text-gray-700 dark:text-gray-300',
+  rowLabel: 'text-xs font-medium text-[var(--dcf-harness-fg)]',
   rowValue:
-    'ml-auto truncate text-right text-xs font-semibold text-gray-800 dark:text-gray-100',
+    'ml-auto truncate text-right text-xs font-semibold text-[var(--dcf-harness-fg)]',
   optionLabel:
-    'min-w-0 flex-1 truncate text-left text-xs font-semibold text-gray-800 dark:text-gray-100',
+    'min-w-0 flex-1 truncate text-left text-xs font-semibold text-[var(--dcf-harness-fg)]',
   group: 'flex flex-col gap-1',
   groupTitle:
-    'pl-9 pr-2 pt-1 text-left text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400',
+    'pl-9 pr-2 pt-1 text-left text-[10px] font-semibold uppercase tracking-wide text-[var(--dcf-harness-fg-muted)]',
   searchField: 'w-full',
   list: 'flex max-h-52 flex-col gap-1 overflow-y-auto',
-  empty: 'p-2 text-center text-xs text-gray-600 dark:text-gray-400',
+  empty: 'p-2 text-center text-xs text-[var(--dcf-harness-fg-muted)]',
   emptyState: 'border-0 bg-transparent p-0 shadow-none',
   panelTrigger:
     'inline-flex h-7 min-w-0 items-center gap-1.5 rounded-lg bg-transparent px-2 text-[13px] leading-none text-[var(--dcf-harness-fg)] outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-color-brand-logo)]/20 disabled:cursor-not-allowed disabled:opacity-50 forced-colors:forced-color-adjust-auto',

@@ -46,18 +46,18 @@ export interface IAtFilePickerTheme {
  * @memberOf module:files/components/at-file-picker/theme
  */
 export const atFilePickerTheme = {
-  root: 'at-file-picker flex max-h-64 flex-col gap-1 overflow-hidden rounded-[10px] border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-white/[0.03]',
+  root: 'at-file-picker flex max-h-64 flex-col gap-1 overflow-hidden rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] shadow-lg',
   status:
-    'at-file-picker__status m-0 px-[0.6rem] py-[0.35rem] text-[0.72rem] text-gray-500 dark:text-gray-400',
+    'at-file-picker__status m-0 px-[0.6rem] py-[0.35rem] text-[0.72rem] text-[var(--dcf-harness-fg-muted)]',
   list: 'at-file-picker__list m-0 list-none overflow-y-auto p-1',
-  row: 'at-file-picker__row flex cursor-pointer items-baseline gap-[0.45rem] rounded-md px-2 py-[0.3rem] text-[0.82rem] text-gray-900 hover:bg-primary-50 dark:text-white dark:hover:bg-primary-500/[0.12]',
+  row: 'at-file-picker__row flex cursor-pointer items-baseline gap-[0.45rem] rounded-md px-2 py-[0.3rem] text-[0.82rem] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)]',
   rowActive:
-    'at-file-picker__row at-file-picker__row--active flex cursor-pointer items-baseline gap-[0.45rem] rounded-md bg-primary-50 px-2 py-[0.3rem] text-[0.82rem] text-gray-900 dark:bg-primary-500/[0.12] dark:text-white',
-  kind: 'at-file-picker__kind w-[0.8rem] text-gray-500 dark:text-gray-400',
+    'at-file-picker__row at-file-picker__row--active flex cursor-pointer items-baseline gap-[0.45rem] rounded-md bg-[var(--dcf-harness-interactive-active)] px-2 py-[0.3rem] text-[0.82rem] text-[var(--dcf-harness-fg)]',
+  kind: 'at-file-picker__kind w-[0.8rem] text-[var(--dcf-harness-fg-muted)]',
   text: 'at-file-picker__text flex min-w-0 flex-col',
   name: 'at-file-picker__name font-semibold',
   detail:
-    'at-file-picker__path overflow-hidden text-[0.72rem] text-ellipsis whitespace-nowrap text-gray-500 dark:text-gray-400',
+    'at-file-picker__path overflow-hidden text-[0.72rem] text-ellipsis whitespace-nowrap text-[var(--dcf-harness-fg-muted)]',
   empty:
-    'at-file-picker__empty m-0 px-[0.6rem] py-[0.35rem] text-[0.72rem] text-gray-500 dark:text-gray-400',
+    'at-file-picker__empty m-0 px-[0.6rem] py-[0.35rem] text-[0.72rem] text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IAtFilePickerTheme;

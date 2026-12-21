@@ -55,34 +55,34 @@ export interface IHarnessSessionActivitiesTheme {
 
 /** @description Tailwind classes consumed by the session activities template. @const harnessSessionActivitiesTheme @type {IHarnessSessionActivitiesTheme} */
 export const harnessSessionActivitiesTheme = {
-  root: 'dcf-harness-session-activities flex flex-col gap-1.5 rounded-[10px] border border-gray-200 bg-white px-2 pt-1.5 pb-2 dark:border-gray-700 dark:bg-white/[0.03]',
+  root: 'dcf-harness-session-activities flex flex-col gap-1.5 rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-2 pt-1.5 pb-2',
   header: 'flex items-center',
   toggle:
-    'flex min-h-6 w-full cursor-pointer items-center gap-1.5 rounded border-0 bg-transparent px-0 py-0.5 text-[11px] font-bold tracking-[0.03em] text-gray-500 uppercase hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-400 dark:hover:text-gray-200 dark:focus-visible:outline-primary-400',
+    'flex min-h-6 w-full cursor-pointer items-center gap-1.5 rounded border-0 bg-transparent px-0 py-0.5 text-[11px] font-bold tracking-[0.03em] text-[var(--dcf-harness-fg-muted)] uppercase hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   chevron: 'w-[10px] text-[9px] leading-none',
   total:
-    'ml-auto rounded-full bg-gray-100 px-[7px] text-[10px] text-gray-500 dark:bg-white/10 dark:text-gray-400',
+    'ml-auto rounded-full bg-[var(--dcf-harness-bg-2)] px-[7px] text-[10px] text-[var(--dcf-harness-fg-muted)]',
   sections: 'flex flex-col gap-2',
   section: 'flex flex-col gap-1',
   sectionHeader: 'flex items-center gap-1.5',
-  sectionTitle: 'm-0 text-[11px] font-[650] text-gray-900 dark:text-white',
+  sectionTitle: 'm-0 text-[11px] font-[650] text-[var(--dcf-harness-fg)]',
   count:
-    'rounded-full bg-gray-100 px-1.5 text-[9.5px] tabular-nums text-gray-500 dark:bg-white/10 dark:text-gray-400',
+    'rounded-full bg-[var(--dcf-harness-bg-2)] px-1.5 text-[9.5px] tabular-nums text-[var(--dcf-harness-fg-muted)]',
   items: 'm-0 flex list-none flex-col gap-0.5 p-0',
-  item: 'flex items-baseline gap-1.5 py-0.5 text-[11px] text-gray-900 dark:text-white',
+  item: 'flex items-baseline gap-1.5 py-0.5 text-[11px] text-[var(--dcf-harness-fg)]',
   dot: {
-    attention: 'h-1.5 w-1.5 flex-none rounded-full bg-warning-500 dark:bg-warning-400',
-    running: 'h-1.5 w-1.5 flex-none rounded-full bg-primary-500 dark:bg-primary-400',
-    waiting: 'h-1.5 w-1.5 flex-none rounded-full bg-gray-400 dark:bg-gray-500',
-    done: 'h-1.5 w-1.5 flex-none rounded-full bg-success-500 dark:bg-success-400',
-    failed: 'h-1.5 w-1.5 flex-none rounded-full bg-error-500 dark:bg-error-400',
-    canceled: 'h-1.5 w-1.5 flex-none rounded-full bg-gray-300 dark:bg-gray-600',
-    inactive: 'h-1.5 w-1.5 flex-none rounded-full bg-gray-300 dark:bg-gray-600',
+    attention: 'h-1.5 w-1.5 flex-none rounded-full bg-[var(--dcf-harness-color-warning)]',
+    running: 'h-1.5 w-1.5 flex-none rounded-full bg-[var(--dcf-harness-color-primary)]',
+    waiting: 'h-1.5 w-1.5 flex-none rounded-full bg-[var(--dcf-harness-fg-muted)]',
+    done: 'h-1.5 w-1.5 flex-none rounded-full bg-[var(--dcf-harness-color-success)]',
+    failed: 'h-1.5 w-1.5 flex-none rounded-full bg-[var(--dcf-harness-color-danger)]',
+    canceled: 'h-1.5 w-1.5 flex-none rounded-full bg-[var(--dcf-harness-fg-muted)]',
+    inactive: 'h-1.5 w-1.5 flex-none rounded-full bg-[var(--dcf-harness-fg-muted)]',
   },
   text: 'flex min-w-0 flex-col',
   itemText: 'truncate',
-  itemDetail: 'truncate text-[9.5px] text-gray-500 dark:text-gray-400',
-  time: 'text-[9.5px] tabular-nums text-gray-500 dark:text-gray-400',
+  itemDetail: 'truncate text-[9.5px] text-[var(--dcf-harness-fg-muted)]',
+  time: 'text-[9.5px] tabular-nums text-[var(--dcf-harness-fg-muted)]',
   status:
-    'ml-auto whitespace-nowrap text-[9.5px] text-gray-500 dark:text-gray-400',
+    'ml-auto whitespace-nowrap text-[9.5px] text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IHarnessSessionActivitiesTheme;

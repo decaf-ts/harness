@@ -68,30 +68,30 @@ export interface IChatMarkdownTheme {
  * @memberOf module:agent/components/chat-markdown/theme
  */
 export const chatMarkdownTheme = {
-  root: 'dcf-chat-markdown flex min-w-0 flex-col text-sm leading-[22.12px] text-gray-900 dark:text-gray-100',
+  root: 'dcf-chat-markdown flex min-w-0 flex-col text-sm leading-[22.12px] text-[var(--dcf-harness-fg)]',
   paragraph: 'my-2 break-words',
-  heading: 'font-semibold text-gray-900 dark:text-gray-100',
+  heading: 'font-semibold text-[var(--dcf-harness-fg)]',
   heading1: 'mt-3.5 mb-1.5 text-[length:var(--dcf-harness-font-size-subtitle)] leading-snug',
   heading2: 'mt-3 mb-1 text-sm leading-[22.12px]',
   heading3: 'mt-3 mb-1 text-sm leading-[22.12px]',
-  quote: 'my-2.5 border-l border-gray-200 pl-3 text-gray-600 dark:border-gray-700 dark:text-gray-400',
+  quote: 'my-2.5 border-l border-[var(--dcf-harness-color-border)] pl-3 text-[var(--dcf-harness-fg-muted)]',
   list: 'my-2 flex min-w-0 flex-col gap-1',
   listOrdered: 'list-decimal pl-4',
   listUnordered: 'list-disc pl-4',
   listItem: 'break-words',
   nestedList: 'mt-1',
-  tableWrap: 'my-2 max-w-full overflow-x-auto rounded-[8px] border border-gray-200 dark:border-gray-700',
+  tableWrap: 'my-2 max-w-full overflow-x-auto rounded-[8px] border border-[var(--dcf-harness-color-border)]',
   table: 'w-full border-collapse text-xs leading-4',
-  tableRow: 'border-b border-gray-200 last:border-b-0 dark:border-gray-700',
+  tableRow: 'border-b border-[var(--dcf-harness-color-border)] last:border-b-0',
   tableHead:
-    'px-2.5 py-1.5 text-left font-medium whitespace-nowrap text-gray-500 dark:text-gray-400',
-  tableCell: 'px-2.5 py-1.5 align-top whitespace-nowrap text-gray-900 dark:text-gray-100',
+    'px-2.5 py-1.5 text-left font-medium whitespace-nowrap text-[var(--dcf-harness-fg-muted)]',
+  tableCell: 'px-2.5 py-1.5 align-top whitespace-nowrap text-[var(--dcf-harness-fg)]',
   inlineCode:
-    'rounded-[4px] bg-gray-100 px-[5px] py-[2px] font-mono text-xs leading-4 text-primary-700 dark:bg-gray-800 dark:text-primary-300',
+    'rounded-[4px] bg-[var(--dcf-harness-bg-2)] px-[5px] py-[2px] font-mono text-xs leading-4 text-[var(--dcf-harness-fg)]',
   strong: 'font-semibold',
   em: 'italic',
-  link: 'cursor-pointer text-primary-700 underline underline-offset-2 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200',
-  hr: 'my-2 border-0 border-t border-gray-200 dark:border-gray-700',
+  link: 'cursor-pointer text-[var(--dcf-harness-fg)] underline underline-offset-2 hover:text-[var(--dcf-harness-fg)]',
+  hr: 'my-2 border-0 border-t border-[var(--dcf-harness-color-border)]',
   caret:
-    'ml-0.5 inline-block h-4 w-2 translate-y-0.5 animate-pulse rounded-sm bg-primary-600 align-middle motion-reduce:animate-none dark:bg-gray-200',
+    'ml-0.5 inline-block h-4 w-2 translate-y-0.5 animate-pulse rounded-sm bg-[var(--dcf-harness-color-primary)] align-middle motion-reduce:animate-none',
 } as const satisfies IChatMarkdownTheme;

@@ -40,10 +40,10 @@ export interface IShellRightTheme {
   readonly body: string;
 }
 
-const skin = `flex min-h-0 min-w-0 flex-col overflow-hidden border-gray-200 bg-white text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 ${shellResizeBorder}`;
+const skin = `flex min-h-0 min-w-0 flex-col overflow-hidden border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] ${shellResizeBorder}`;
 const focus =
-  'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400';
-const iconButton = `inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 ${focus} dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white`;
+  'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]';
+const iconButton = `inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] ${focus}`;
 
 /**
  * @description Theme of the shell right sidebar.
@@ -62,9 +62,9 @@ export const shellRightTheme = {
   floating: `${skin} fixed z-[1000] rounded-xl border shadow-2xl`,
   drawer: `${skin} fixed inset-y-0 end-0 z-[1000] w-[min(320px,92vw)] border-l shadow-2xl`,
   hidden: 'hidden',
-  bar: 'flex shrink-0 items-center gap-1 border-b border-gray-200 px-2 py-1 dark:border-gray-700',
+  bar: 'flex shrink-0 items-center gap-1 border-b border-[var(--dcf-harness-color-border)] px-2 py-1',
   barFloating:
-    'flex shrink-0 cursor-move touch-none select-none items-center gap-1 border-b border-gray-200 px-2 py-1 dark:border-gray-700',
+    'flex shrink-0 cursor-move touch-none select-none items-center gap-1 border-b border-[var(--dcf-harness-color-border)] px-2 py-1',
   grip: `${iconButton} cursor-move`,
   spacer: 'flex-1',
   expand: iconButton,

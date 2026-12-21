@@ -94,40 +94,40 @@ export interface IChatStructuredObjectTheme {
  * @memberOf module:agent/components/chat-structured-object/theme
  */
 export const chatStructuredObjectTheme = {
-  root: 'dcf-chat-structured-object overflow-hidden rounded-lg border border-gray-200 bg-white text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100',
+  root: 'dcf-chat-structured-object overflow-hidden rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)]',
   header:
-    'flex items-center gap-2 border-b border-gray-200 px-3 py-2 dark:border-gray-700',
+    'flex items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-3 py-2',
   title: 'm-0 text-sm font-semibold',
   stateLabel:
-    'ml-auto inline-flex items-center gap-1 rounded-full border border-gray-300 px-2 py-1 text-[0.68rem] uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400',
-  empty: 'flex items-start gap-2 p-3 text-gray-500 dark:text-gray-400',
-  emptyIcon: 'shrink-0 text-primary-600 dark:text-primary-300',
-  emptyTitle: 'm-0 text-sm font-semibold text-gray-900 dark:text-gray-100',
+    'ml-auto inline-flex items-center gap-1 rounded-full border border-[var(--dcf-harness-color-border)] px-2 py-1 text-[0.68rem] uppercase tracking-wide text-[var(--dcf-harness-fg-muted)]',
+  empty: 'flex items-start gap-2 p-3 text-[var(--dcf-harness-fg-muted)]',
+  emptyIcon: 'shrink-0 text-[var(--dcf-harness-fg)]',
+  emptyTitle: 'm-0 text-sm font-semibold text-[var(--dcf-harness-fg)]',
   emptyMessage: 'm-0 text-xs leading-5',
-  emptyLine: 'm-0 p-3 text-xs text-gray-500 dark:text-gray-400',
+  emptyLine: 'm-0 p-3 text-xs text-[var(--dcf-harness-fg-muted)]',
   raw: 'block p-2',
   rows: 'm-0 max-h-96 list-none overflow-auto py-1',
   row: 'flex items-baseline gap-2 px-3 py-1 text-xs leading-5',
-  key: 'min-w-24 flex-none wrap-anywhere font-mono text-gray-500 dark:text-gray-400',
+  key: 'min-w-24 flex-none wrap-anywhere font-mono text-[var(--dcf-harness-fg-muted)]',
   value: 'min-w-0 flex-1 wrap-anywhere font-mono',
-  waiting: 'm-0 px-3 py-2 text-xs italic text-gray-500 dark:text-gray-400',
-  history: 'border-t border-gray-200 px-3 py-2 dark:border-gray-700',
+  waiting: 'm-0 px-3 py-2 text-xs italic text-[var(--dcf-harness-fg-muted)]',
+  history: 'border-t border-[var(--dcf-harness-color-border)] px-3 py-2',
   historyTitle:
-    'mb-1 text-[0.7rem] uppercase tracking-wide text-gray-500 dark:text-gray-400',
+    'mb-1 text-[0.7rem] uppercase tracking-wide text-[var(--dcf-harness-fg-muted)]',
   historyList: 'm-0 grid list-none gap-1 p-0',
   historyItem: 'min-w-0',
   historyButton:
-    'flex min-h-11 min-w-[24px] w-full cursor-pointer items-baseline gap-2 rounded-md border border-transparent bg-transparent px-2 py-1 text-left text-xs hover:border-gray-300 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:hover:border-gray-700 dark:hover:bg-gray-800 dark:focus-visible:outline-primary-300 forced-colors:border-[ButtonText]',
-  historyRun: 'flex-none font-mono text-gray-900 dark:text-gray-100',
+    'flex min-h-11 min-w-[24px] w-full cursor-pointer items-baseline gap-2 rounded-md border border-transparent bg-transparent px-2 py-1 text-left text-xs hover:border-[var(--dcf-harness-color-border)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] forced-colors:border-[ButtonText]',
+  historyRun: 'flex-none font-mono text-[var(--dcf-harness-fg)]',
   historySummary:
-    'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-gray-500 dark:text-gray-400',
-  historyTime: 'flex-none text-[0.66rem] text-gray-500 dark:text-gray-400',
+    'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[var(--dcf-harness-fg-muted)]',
+  historyTime: 'flex-none text-[0.66rem] text-[var(--dcf-harness-fg-muted)]',
   state: {
     ghost: '',
     stateLabelGhost:
-      'border-primary-600 text-primary-700 dark:border-primary-300 dark:text-primary-300',
-    rowsGhost: 'text-gray-600 dark:text-gray-300',
+      'border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)]',
+    rowsGhost: 'text-[var(--dcf-harness-fg-muted)]',
     committed: '',
-    container: 'text-gray-500 dark:text-gray-400',
+    container: 'text-[var(--dcf-harness-fg-muted)]',
   },
 } as const satisfies IChatStructuredObjectTheme;

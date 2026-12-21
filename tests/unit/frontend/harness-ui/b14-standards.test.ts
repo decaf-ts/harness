@@ -167,7 +167,7 @@ describe("batch B14 standards", () => {
       }
     }
     const attachmentInputTheme = read("src/ui/agent/components/chat-attachment-input/theme.ts");
-    expect(attachmentInputTheme).toMatch(/error:\s*'[^']*text-red-700/);
+    expect(attachmentInputTheme).toMatch(/error:\s*'[^']*text-\[var\(--dcf-harness-color-text-danger\)\]/);
     const historyItemTheme = read("src/ui/agent/components/chat-history-item/theme.ts");
     expect(historyItemTheme).toMatch(/active:\s*'[^']*forced-colors:outline-1/);
   });
@@ -176,23 +176,20 @@ describe("batch B14 standards", () => {
     for (const file of scopedFiles().filter((candidate) => candidate.endsWith("/theme.ts"))) {
       expect({ file, failing: /\bprimary-400\b/.test(read(file)) }).toEqual({ file, failing: false });
     }
-    expect(read("src/ui/agent/components/chat-header/theme.ts")).toContain(
-      "dark:bg-primary-300 dark:text-gray-950"
-    );
     expect(read("src/ui/agent/components/chat-history-item/theme.ts")).toContain(
-      "dark:border-primary-300"
+      "border-[var(--dcf-harness-color-primary)]"
     );
     expect(read("src/ui/agent/components/chat-greeting/theme.ts")).toContain(
-      "dark:border-primary-300 dark:bg-primary-500/10 dark:text-primary-300"
+      "border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)]"
     );
     const attachment = read("src/ui/agent/components/chat-attachment-input/theme.ts");
     expect(attachment).toContain(
       "root: 'dcf-chat-attachment-input relative inline-flex items-center gap-2'"
     );
-    expect(attachment).toContain("dark:focus-visible:outline-primary-300");
-    expect(attachment).toContain("dark:focus-visible:ring-primary-300/30");
+    expect(attachment).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
+    expect(attachment).toContain("focus-visible:ring-[var(--dcf-harness-alias-border-focus)]");
     expect(
-      read("src/ui/agent/components/chat-code-block/theme.ts").match(/focus-visible:outline-primary-300/g) ?? []
+      read("src/ui/agent/components/chat-code-block/theme.ts").match(/focus-visible:outline-\[var\(--dcf-harness-alias-border-focus\)\]/g) ?? []
     ).toHaveLength(2);
   });
 

@@ -35,7 +35,7 @@ export interface IShellRegionMenuTheme {
 }
 
 const focus =
-  'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400';
+  'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]';
 
 /**
  * @description Theme of the shell region menu.
@@ -45,15 +45,15 @@ const focus =
  */
 export const shellRegionMenuTheme = {
   root: 'relative',
-  trigger: `dropdown-toggle inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 ${focus} dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-white`,
+  trigger: `dropdown-toggle inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] ${focus}`,
   panel:
-    'absolute end-0 top-full z-[1100] mt-1 w-64 rounded-xl border border-gray-200 bg-white p-2 text-sm text-gray-900 shadow-lg dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100',
-  heading: 'px-2 pb-1 pt-0.5 text-gray-500 dark:text-gray-400',
+    'absolute end-0 top-full z-[1100] mt-1 w-64 rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-2 text-sm text-[var(--dcf-harness-fg)] shadow-lg',
+  heading: 'px-2 pb-1 pt-0.5 text-[var(--dcf-harness-fg-muted)]',
   positions: 'flex items-center gap-1 px-1 pb-1',
-  position: `inline-flex size-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 ${focus} dark:text-gray-300 dark:hover:bg-white/[0.06]`,
-  positionCurrent: `inline-flex size-9 items-center justify-center rounded-lg bg-gray-100 text-gray-900 ${focus} dark:bg-white/[0.1] dark:text-white`,
-  separator: 'my-1 h-px bg-gray-200 dark:bg-gray-700',
-  item: `flex w-full items-center gap-3 rounded-lg px-2 py-2 text-start hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 ${focus} dark:hover:bg-white/[0.06]`,
+  position: `inline-flex size-9 items-center justify-center rounded-lg text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] ${focus}`,
+  positionCurrent: `inline-flex size-9 items-center justify-center rounded-lg bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-fg)] ${focus}`,
+  separator: 'my-1 h-px bg-[var(--dcf-harness-bg-2)]',
+  item: `flex w-full items-center gap-3 rounded-lg px-2 py-2 text-start hover:bg-[var(--dcf-harness-interactive-hover)] disabled:cursor-not-allowed disabled:opacity-50 ${focus}`,
   itemLabel: 'flex-1',
-  shortcut: 'text-gray-500 dark:text-gray-400',
+  shortcut: 'text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IShellRegionMenuTheme;

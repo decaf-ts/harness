@@ -183,35 +183,32 @@ describe("batch B15 standards (agent chat message family)", () => {
 
   it("keeps the reviewed AA colour decisions on the B15 themes", () => {
     const message = read("src/ui/agent/components/chat-message/theme.ts");
-    expect(message).toContain("text-neutral-600");
-    expect(message).toContain("dark:text-neutral-300");
+    expect(message).toContain("text-[var(--dcf-harness-fg-muted)]");
+    expect(message).toContain("text-[var(--dcf-harness-fg-muted)]");
     expect(message).toContain("toolSummary");
-    expect(message).toContain("dark:focus-visible:outline-primary-300");
+    expect(message).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
     expect(message).toMatch(/pending:\s*'border-dashed'/);
     expect(message).not.toMatch(/opacity-\d/);
-    expect(message).toContain("succeeded: 'text-success-700 dark:text-success-400'");
-    expect(message).toContain("failed: 'text-error-700 dark:text-error-300'");
+    expect(message).toContain("succeeded: 'text-[var(--dcf-harness-color-success)]'");
+    expect(message).toContain("failed: 'text-[var(--dcf-harness-color-text-danger)]'");
     const nested = read("src/ui/agent/components/chat-nested-agent/theme.ts");
-    expect(nested).toContain("dark:bg-error-950 dark:text-error-100");
-    expect(nested).toContain("dark:bg-gray-900 dark:text-success-400");
-    expect(nested).toContain("dark:bg-warning-950 dark:text-warning-100");
-    expect(nested).toContain("dark:border-primary-300 dark:bg-primary-500/20");
+    expect(nested).toContain("border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)]");
     const progress = read("src/ui/agent/components/chat-progress/theme.ts");
-    expect(progress).toContain("border-gray-500 bg-gray-100 dark:border-gray-400 dark:bg-gray-800");
-    expect(progress).toContain("bg-primary-600");
-    expect(progress).toContain("dark:bg-gray-200");
-    expect(progress).toContain("bg-success-600");
-    expect(progress).toContain("dark:bg-success-400");
+    expect(progress).toContain("border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)]");
+    expect(progress).toContain("bg-[var(--dcf-harness-color-primary)]");
+    expect(progress).toContain("bg-[var(--dcf-harness-bg-2)]");
+    expect(progress).toContain("bg-[var(--dcf-harness-color-success)]");
+    expect(progress).toContain("bg-[var(--dcf-harness-color-success)]");
     const notification = read("src/ui/agent/components/chat-notification/theme.ts");
-    expect(notification).toContain("border-error-500 dark:border-error-400");
+    expect(notification).toContain("border-[var(--dcf-harness-color-danger)]");
     const reasoning = read("src/ui/agent/components/chat-reasoning/theme.ts");
-    expect(reasoning).toContain("text-neutral-600 dark:text-neutral-400");
-    expect(reasoning).toContain("text-success-700 dark:text-success-400");
-    expect(reasoning).toContain("border-gray-500 pl-3 dark:border-gray-400");
-    expect(reasoning).toContain("dark:focus-visible:outline-primary-300");
+    expect(reasoning).toContain("text-[var(--dcf-harness-fg-muted)]");
+    expect(reasoning).toContain("text-[var(--dcf-harness-color-success)]");
+    expect(reasoning).toContain("border-[var(--dcf-harness-color-border)] pl-3");
+    expect(reasoning).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
     const reference = read("src/ui/agent/components/chat-reference-text/theme.ts");
-    expect(reference).toContain("border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300");
-    expect(reference).toContain("border-dashed border-gray-500 dark:border-gray-400");
+    expect(reference).toContain("border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)]");
+    expect(reference).toContain("border-dashed border-[var(--dcf-harness-color-border)]");
   });
 
   it("keeps dark primary accents on the AA-safe primary-300 step across every B15 theme", () => {
@@ -225,10 +222,10 @@ describe("batch B15 standards (agent chat message family)", () => {
       "src/ui/agent/components/chat-structured-object/theme.ts"
     );
     expect(structured).toContain(
-      "emptyIcon: 'shrink-0 text-primary-600 dark:text-primary-300'"
+      "emptyIcon: 'shrink-0 text-[var(--dcf-harness-fg)]'"
     );
     expect(structured).toContain(
-      "dark:border-primary-300 dark:text-primary-300"
+      "border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)]"
     );
   });
 

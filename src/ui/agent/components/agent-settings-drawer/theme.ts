@@ -37,19 +37,19 @@ export interface IAgentSettingsDrawerTheme {
  * @type {IAgentSettingsDrawerTheme}
  */
 export const agentSettingsDrawerTheme = {
-  root: 'dcf-agent-settings-drawer box-border flex flex-col border-0 bg-white text-gray-900 shadow-2xl dark:bg-gray-900 dark:text-gray-100',
+  root: 'dcf-agent-settings-drawer box-border flex flex-col border-0 bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg)] shadow-2xl',
   variant: {
     drawer:
       'fixed inset-y-0 right-0 z-[41] max-h-screen w-[min(420px,100vw)] motion-safe:animate-[agent-settings-drawer-in_200ms_ease-out_both] motion-reduce:animate-none',
     panel: 'relative z-auto max-h-none w-full rounded-lg',
   },
-  scrim: 'fixed inset-0 z-40 bg-gray-950/40',
+  scrim: 'fixed inset-0 z-40 bg-[var(--dcf-harness-fg)]',
   header:
-    'flex flex-none items-center justify-between gap-3 border-b-[0.5px] border-gray-200 px-5 py-4 dark:border-gray-700',
-  title: 'm-0 text-base font-semibold leading-6 text-gray-900 dark:text-white',
+    'flex flex-none items-center justify-between gap-3 border-b-[0.5px] border-[var(--dcf-harness-color-border)] px-5 py-4',
+  title: 'm-0 text-base font-semibold leading-6 text-[var(--dcf-harness-fg)]',
   close:
-    'inline-flex h-7 w-7 flex-none items-center justify-center rounded-sm bg-transparent text-xl leading-none text-gray-600 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary-600 focus-visible:outline-offset-[-2px] dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white dark:focus-visible:outline-primary-300 forced-colors:focus-visible:outline-[Highlight]',
+    'inline-flex h-7 w-7 flex-none items-center justify-center rounded-sm bg-transparent text-xl leading-none text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-[-2px] forced-colors:focus-visible:outline-[Highlight]',
   body: 'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-6 pt-4',
-  card: 'box-border rounded-lg border-[0.5px] border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800',
-  empty: 'm-0 px-2 py-6 text-center text-sm text-gray-600 dark:text-gray-300',
+  card: 'box-border rounded-lg border-[0.5px] border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] p-4',
+  empty: 'm-0 px-2 py-6 text-center text-sm text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IAgentSettingsDrawerTheme;

@@ -45,12 +45,12 @@ export interface IChatReferenceTextTheme {
 export const chatReferenceTextTheme = {
   root: 'dcf-chat-reference-text whitespace-pre-wrap break-words',
   run: 'whitespace-pre-wrap',
-  chip: 'inline-flex items-center gap-1 mx-0.5 max-w-80 overflow-hidden rounded-md border bg-gray-100 px-2 py-0.5 font-mono text-xs text-gray-900 dark:bg-gray-800 dark:text-gray-100',
+  chip: 'inline-flex items-center gap-1 mx-0.5 max-w-80 overflow-hidden rounded-md border bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 font-mono text-xs text-[var(--dcf-harness-fg)]',
   label: 'overflow-hidden text-ellipsis whitespace-nowrap',
   chips: {
-    file: 'border-success-600 dark:border-success-400',
-    folder: 'border-dashed border-gray-500 dark:border-gray-400',
+    file: 'border-[var(--dcf-harness-color-success)]',
+    folder: 'border-dashed border-[var(--dcf-harness-color-border)]',
     skill:
-      'border-teal-600 text-teal-700 dark:border-teal-400 dark:text-teal-300',
+      'border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)]',
   },
 } as const satisfies IChatReferenceTextTheme;

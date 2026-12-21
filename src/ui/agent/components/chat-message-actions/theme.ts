@@ -16,7 +16,7 @@ export interface IChatMessageActionsTheme {
 }
 
 export const chatMessageActionsTheme = {
-  root: 'dcf-chat-message-actions flex items-center gap-1 text-neutral-600 dark:text-neutral-400',
+  root: 'dcf-chat-message-actions flex items-center gap-1 text-[var(--dcf-harness-fg-muted)]',
   visibility: {
     always: '',
     hover:
@@ -24,18 +24,18 @@ export const chatMessageActionsTheme = {
     never: 'hidden',
   },
   action:
-    'inline-flex min-h-11 min-w-[24px] items-center justify-center rounded-md border border-transparent bg-transparent p-2 text-current transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-neutral-800 motion-reduce:transition-none forced-colors:border-[ButtonText]',
+    'inline-flex min-h-11 min-w-[24px] items-center justify-center rounded-md border border-transparent bg-transparent p-2 text-current transition-colors hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none forced-colors:border-[ButtonText]',
   actionLabeled:
-    'inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-current transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-neutral-800 motion-reduce:transition-none forced-colors:border-[ButtonText]',
-  danger: 'text-error-700 dark:text-error-300',
+    'inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-current transition-colors hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none forced-colors:border-[ButtonText]',
+  danger: 'text-[var(--dcf-harness-color-text-danger)]',
   overflow: 'relative inline-flex',
   backdrop: 'fixed inset-0 z-10 bg-transparent',
-  menu: 'absolute right-0 top-[calc(100%+0.25rem)] z-[11] flex min-w-48 flex-col rounded-lg border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-800 dark:bg-gray-900',
+  menu: 'absolute right-0 top-[calc(100%+0.25rem)] z-[11] flex min-w-48 flex-col rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-1 shadow-lg',
   menuItem:
-    'flex w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-inherit hover:bg-gray-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-gray-800 motion-reduce:transition-none',
-  menuItemDanger: 'text-error-700 dark:text-error-300',
+    'flex w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-inherit hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none',
+  menuItemDanger: 'text-[var(--dcf-harness-color-text-danger)]',
   menuLabel: 'truncate',
   state: {
-    active: 'text-primary-700 dark:text-primary-300',
+    active: 'text-[var(--dcf-harness-fg)]',
   },
 } as const satisfies IChatMessageActionsTheme;

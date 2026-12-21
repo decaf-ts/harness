@@ -12,8 +12,8 @@
 /**
  * @description Tailwind class slots rendered by the harness workspace files tab.
  * @summary Colours come from the palette (`gray-*`, `white`, `primary-*` and `error-*`); muted
- * text uses `text-gray-500 dark:text-gray-400`, surfaces use `bg-white dark:bg-white/[0.03]`
- * and borders use `border-gray-200 dark:border-gray-700`. The measured geometry stays exact:
+ * text uses `text-[var(--dcf-harness-fg-muted)]`, surfaces use `bg-[var(--dcf-harness-bg)]`
+ * and borders use `border-[var(--dcf-harness-color-border)]`. The measured geometry stays exact:
  * a 30 px up box, a 34 px minimum entry height, a 32 px retry height, a 2 px list gap, 0.5 rem
  * root gap and padding, 0.82 rem state text, 0.72/0.75 rem path text and a 60 % preview cap.
  * @property {string} root - Root layout, gap, padding and base text palette.
@@ -58,22 +58,22 @@ export interface IHarnessWorkspaceFilesTabTheme {
  * @memberOf module:harness-ui/workspaces/harness-workspace-files-tab/theme
  */
 export const harnessWorkspaceFilesTabTheme = {
-  root: 'dcf-harness-workspace-files flex min-h-0 flex-col gap-2 p-2 text-gray-900 dark:text-white',
+  root: 'dcf-harness-workspace-files flex min-h-0 flex-col gap-2 p-2 text-[var(--dcf-harness-fg)]',
   header: 'flex items-center justify-between gap-2',
-  path: 'break-all text-[0.75rem] text-gray-500 dark:text-gray-400',
-  up: 'h-[30px] w-[30px] flex-none cursor-pointer rounded-[0.5rem] border border-gray-200 bg-transparent text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:focus-visible:outline-primary-400',
+  path: 'break-all text-[0.75rem] text-[var(--dcf-harness-fg-muted)]',
+  up: 'h-[30px] w-[30px] flex-none cursor-pointer rounded-[0.5rem] border border-[var(--dcf-harness-color-border)] bg-transparent text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   list: 'm-0 flex list-none flex-col gap-[2px] overflow-auto p-0',
   entry:
-    'flex min-h-[34px] w-full cursor-pointer items-center gap-[0.4rem] rounded-[0.5rem] border-0 bg-transparent px-2 py-[0.3rem] text-left font-[inherit] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
+    'flex min-h-[34px] w-full cursor-pointer items-center gap-[0.4rem] rounded-[0.5rem] border-0 bg-transparent px-2 py-[0.3rem] text-left font-[inherit] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   entryDirectory:
-    'flex min-h-[34px] w-full cursor-pointer items-center gap-[0.4rem] rounded-[0.5rem] border-0 bg-transparent px-2 py-[0.3rem] text-left font-[inherit] font-medium text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
-  state: 'm-0 text-[0.82rem] text-gray-500 dark:text-gray-400',
-  stateError: 'm-0 text-[0.82rem] text-error-700 dark:text-error-400',
+    'flex min-h-[34px] w-full cursor-pointer items-center gap-[0.4rem] rounded-[0.5rem] border-0 bg-transparent px-2 py-[0.3rem] text-left font-[inherit] font-medium text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  state: 'm-0 text-[0.82rem] text-[var(--dcf-harness-fg-muted)]',
+  stateError: 'm-0 text-[0.82rem] text-[var(--dcf-harness-color-text-danger)]',
   retry:
-    'mt-2 min-h-[32px] cursor-pointer rounded-[0.625rem] border border-gray-200 bg-transparent px-3 py-0 font-[inherit] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:text-white dark:focus-visible:outline-primary-400',
+    'mt-2 min-h-[32px] cursor-pointer rounded-[0.625rem] border border-[var(--dcf-harness-color-border)] bg-transparent px-3 py-0 font-[inherit] text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   preview:
-    'flex max-h-[60%] min-h-0 flex-col gap-2 border-t border-gray-200 bg-white pt-2 dark:border-gray-700 dark:bg-white/[0.03]',
+    'flex max-h-[60%] min-h-0 flex-col gap-2 border-t border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] pt-2',
   previewHeader: 'flex items-center justify-between gap-2',
   previewPath:
-    'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[0.72rem] text-gray-500 dark:text-gray-400',
+    'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[0.72rem] text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IHarnessWorkspaceFilesTabTheme;

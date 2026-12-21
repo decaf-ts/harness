@@ -14,15 +14,15 @@ export interface IChatVisibilitySelectorTheme {
 export const chatVisibilitySelectorTheme = {
   root: 'dcf-chat-visibility-selector relative inline-flex flex-col',
   trigger:
-    'inline-flex h-10 items-center gap-2 rounded-lg bg-gray-100 px-3 text-sm font-semibold text-gray-700 outline-none hover:bg-gray-200 focus-visible:ring-3 focus-visible:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700 dark:focus-visible:ring-primary-400/30 forced-colors:forced-color-adjust-auto',
+    'inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--dcf-harness-bg-2)] px-3 text-sm font-semibold text-[var(--dcf-harness-fg)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50 forced-colors:forced-color-adjust-auto',
   label: 'sr-only',
   value: 'truncate',
   panel:
-    'absolute bottom-full right-0 z-40 mb-1 flex w-64 flex-col gap-1 rounded-lg border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-800',
+    'absolute bottom-full right-0 z-40 mb-1 flex w-64 flex-col gap-1 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-1 shadow-lg',
   option:
-    'flex min-h-6 min-w-6 w-full flex-col items-start rounded-md bg-transparent px-2 py-1 text-left text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-shade dark:text-gray-100 dark:hover:bg-gray-700 dark:focus-visible:outline-primary-tint forced-colors:forced-color-adjust-auto',
+    'flex min-h-6 min-w-6 w-full flex-col items-start rounded-md bg-transparent px-2 py-1 text-left text-[var(--dcf-harness-fg)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] forced-colors:forced-color-adjust-auto',
   optionSelected:
-    'flex min-h-6 min-w-6 w-full flex-col items-start rounded-md bg-gray-100 px-2 py-1 text-left text-gray-900 outline-none hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-shade dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-700 dark:focus-visible:outline-primary-tint forced-colors:forced-color-adjust-auto',
+    'flex min-h-6 min-w-6 w-full flex-col items-start rounded-md bg-[var(--dcf-harness-interactive-active)] px-2 py-1 text-left text-[var(--dcf-harness-fg)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] forced-colors:forced-color-adjust-auto',
   name: 'text-xs font-semibold',
-  hint: 'text-left text-[11px] leading-snug text-gray-600 dark:text-gray-300',
+  hint: 'text-left text-[11px] leading-snug text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IChatVisibilitySelectorTheme;

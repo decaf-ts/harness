@@ -40,21 +40,21 @@ export interface IChatAttachmentPartTheme {
  * @memberOf module:agent/components/chat-attachment-part/theme
  */
 export const chatAttachmentPartTheme = {
-  root: 'dcf-chat-attachment-part inline-flex max-w-[22rem] flex-col gap-1 rounded-lg border border-gray-200 p-1 text-gray-900 dark:border-gray-700 dark:text-white',
+  root: 'dcf-chat-attachment-part inline-flex max-w-[22rem] flex-col gap-1 rounded-lg border border-[var(--dcf-harness-color-border)] p-1 text-[var(--dcf-harness-fg)]',
   kind: {
-    image: 'bg-gray-100 dark:bg-gray-800',
-    text: 'bg-gray-50 dark:bg-gray-900',
-    file: 'bg-white dark:bg-gray-800',
+    image: 'bg-[var(--dcf-harness-bg-2)]',
+    text: 'bg-[var(--dcf-harness-bg)]',
+    file: 'bg-[var(--dcf-harness-bg)]',
   },
   image:
-    'block max-h-64 max-w-full rounded-md bg-gray-200 object-contain dark:bg-gray-700',
+    'block max-h-64 max-w-full rounded-md bg-[var(--dcf-harness-bg-2)] object-contain',
   text: 'flex min-w-0 flex-col gap-1',
-  caption: 'flex min-w-0 items-center gap-1 text-xs text-gray-600 dark:text-gray-400',
+  caption: 'flex min-w-0 items-center gap-1 text-xs text-[var(--dcf-harness-fg-muted)]',
   content:
-    'm-0 max-h-48 overflow-auto rounded-md bg-white p-2 font-mono text-xs leading-relaxed text-gray-900 whitespace-pre-wrap break-words dark:bg-gray-950 dark:text-white',
+    'm-0 max-h-48 overflow-auto rounded-md bg-[var(--dcf-harness-bg)] p-2 font-mono text-xs leading-relaxed text-[var(--dcf-harness-fg)] whitespace-pre-wrap break-words',
   fallback:
-    'inline-flex min-w-0 items-center gap-2 rounded-md bg-gray-200 px-2 py-1 text-sm text-gray-900 dark:bg-gray-700 dark:text-white',
+    'inline-flex min-w-0 items-center gap-2 rounded-md bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-sm text-[var(--dcf-harness-fg)]',
   name: 'max-w-48 overflow-hidden text-ellipsis whitespace-nowrap',
-  chip: 'shrink-0 rounded-full bg-gray-200 px-1.5 py-0.5 text-[10px] text-gray-700 dark:bg-gray-600 dark:text-gray-200',
+  chip: 'shrink-0 rounded-full bg-[var(--dcf-harness-bg-2)] px-1.5 py-0.5 text-[10px] text-[var(--dcf-harness-fg)]',
   emptyState: 'block',
 } as const satisfies IChatAttachmentPartTheme;

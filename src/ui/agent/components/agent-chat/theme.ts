@@ -61,24 +61,24 @@ export interface IAgentChatTheme {
  * @memberOf module:agent/components/agent-chat/theme
  */
 export const agentChatTheme = {
-  root: 'dcf-agent-chat flex h-full min-h-0 min-w-0 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100',
+  root: 'dcf-agent-chat flex h-full min-h-0 min-w-0 flex-col gap-2 rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] p-3 text-[var(--dcf-harness-fg)]',
   banner:
-    'rounded-lg border border-error-600 bg-error-50 px-3 py-2 text-sm text-error-800 dark:border-error-400 dark:bg-error-950 dark:text-error-100',
+    'rounded-lg border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] px-3 py-2 text-sm text-[var(--dcf-harness-color-text-danger)]',
   body: 'grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-3 min-[901px]:grid-cols-[minmax(12rem,0.28fr)_minmax(0,1fr)]',
   history:
-    'min-h-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800',
+    'min-h-0 overflow-hidden rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)]',
   main: 'flex min-h-0 min-w-0 flex-col gap-2',
   empty: 'min-w-0',
   message: 'flex min-w-0 max-w-[88%] flex-col gap-1 self-start max-[600px]:max-w-[96%]',
   userMessage: 'self-end',
   assistantMessage: 'min-w-0',
   errorMessage: 'max-w-full',
-  systemMessage: 'text-gray-600 dark:text-gray-300',
+  systemMessage: 'text-[var(--dcf-harness-fg-muted)]',
   messageContent: 'min-w-0',
   typing: 'self-start',
   telemetry: 'shrink-0',
   structured:
-    'max-h-80 shrink-0 overflow-auto rounded-lg border border-gray-200 bg-gray-50 p-2 dark:border-gray-700 dark:bg-gray-800',
-  composer: 'flex flex-col gap-2 border-t border-gray-200 pt-2 dark:border-gray-700',
+    'max-h-80 shrink-0 overflow-auto rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] p-2',
+  composer: 'flex flex-col gap-2 border-t border-[var(--dcf-harness-color-border)] pt-2',
   composerSelectors: 'flex flex-wrap items-center gap-2',
 } as const satisfies IAgentChatTheme;

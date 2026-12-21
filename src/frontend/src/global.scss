@@ -337,3 +337,15 @@ ngx-decaf-page:has([data-testid="workspace-chat"]) {
     inset: 0;
   }
 }
+
+/* Library surfaces on the app shell that class maps cannot reach: take the harness tokens. */
+app-root-shell ion-split-pane,
+app-root-shell ion-content {
+  --ion-background-color: var(--dcf-harness-bg);
+}
+
+app-workspace-right-panel ngx-decaf-searchbar [class~="bg-white"] {
+  background-color: var(--dcf-harness-bg-1);
+  border-color: var(--dcf-harness-color-border);
+  color: var(--dcf-harness-fg);
+}

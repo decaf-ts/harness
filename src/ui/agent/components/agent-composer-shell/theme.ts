@@ -45,17 +45,17 @@ export interface IAgentComposerShellTheme {
 export const agentComposerShellTheme = {
   root: 'dcf-agent-composer-shell flex w-full flex-col items-center px-6 pb-1',
   notice:
-    'mb-1.5 w-full max-w-[760px] rounded-md bg-gray-100 px-2 py-1 text-xs leading-[18px] text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-  dock: 'flex max-w-full items-center justify-center gap-3 pt-1 text-gray-600 dark:text-gray-300',
-  card: 'relative flex w-full max-w-[760px] flex-col rounded-xl border border-gray-200 bg-white pt-2 shadow-theme-sm dark:border-gray-700 dark:bg-gray-900',
+    'mb-1.5 w-full max-w-[760px] rounded-md bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-xs leading-[18px] text-[var(--dcf-harness-fg)]',
+  dock: 'flex max-w-full items-center justify-center gap-3 pt-1 text-[var(--dcf-harness-fg-muted)]',
+  card: 'relative flex w-full max-w-[760px] flex-col rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] pt-2 shadow-theme-sm',
   accessory: 'flex items-center gap-2 px-4 pt-2.5',
   editor: 'min-w-0',
   tools: 'flex items-center gap-2 px-4 pb-3 pt-1',
   toolsSlot: 'flex min-w-0 flex-1 items-center gap-2',
   permissions:
-    'inline-flex flex-none cursor-pointer items-center gap-1 rounded-sm border border-gray-300 bg-transparent px-2.5 py-1 text-xs leading-[18px] text-gray-700 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary-600 focus-visible:outline-offset-1 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white dark:focus-visible:outline-primary-300 forced-colors:border-[ButtonText] forced-colors:focus-visible:outline-[Highlight]',
+    'inline-flex flex-none cursor-pointer items-center gap-1 rounded-sm border border-[var(--dcf-harness-color-border)] bg-transparent px-2.5 py-1 text-xs leading-[18px] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-1 forced-colors:border-[ButtonText] forced-colors:focus-visible:outline-[Highlight]',
   permissionsActive:
-    'inline-flex flex-none cursor-pointer items-center gap-1 rounded-sm border border-primary-600 bg-primary-50 px-2.5 py-1 text-xs leading-[18px] text-primary-700 hover:bg-primary-100 hover:text-primary-800 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary-600 focus-visible:outline-offset-1 dark:border-primary-300 dark:bg-primary-950 dark:text-primary-200 dark:hover:bg-primary-900 dark:hover:text-primary-100 dark:focus-visible:outline-primary-300 forced-colors:border-[ButtonText] forced-colors:focus-visible:outline-[Highlight]',
+    'inline-flex flex-none cursor-pointer items-center gap-1 rounded-sm border border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)] px-2.5 py-1 text-xs leading-[18px] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-1 forced-colors:border-[ButtonText] forced-colors:focus-visible:outline-[Highlight]',
   footer:
-    'flex w-full max-w-[760px] items-center justify-center pt-1 text-xs leading-[18px] text-gray-600 dark:text-gray-300',
+    'flex w-full max-w-[760px] items-center justify-center pt-1 text-xs leading-[18px] text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IAgentComposerShellTheme;

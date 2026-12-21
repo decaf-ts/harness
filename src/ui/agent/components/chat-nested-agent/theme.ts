@@ -25,33 +25,33 @@ export interface IChatNestedAgentTheme {
 export const chatNestedAgentTheme = {
   root: 'dcf-chat-nested-agent block min-w-0 rounded-xl p-3',
   header: 'flex min-w-0 items-center gap-2',
-  icon: 'flex h-6 w-6 shrink-0 items-center justify-center text-neutral-600 dark:text-neutral-400',
+  icon: 'flex h-6 w-6 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
   heading: 'flex min-w-0 flex-1 flex-col',
-  name: 'text-sm font-semibold text-gray-900 dark:text-white',
-  run: 'font-mono text-xs text-neutral-600 dark:text-neutral-400',
-  ancestry: 'max-w-40 truncate text-xs text-neutral-600 dark:text-neutral-400',
+  name: 'text-sm font-semibold text-[var(--dcf-harness-fg)]',
+  run: 'font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
+  ancestry: 'max-w-40 truncate text-xs text-[var(--dcf-harness-fg-muted)]',
   chip: 'rounded-full px-2 py-0.5 text-xs',
   statusIcon:
-    'flex h-6 w-6 items-center justify-center text-neutral-600 dark:text-neutral-400',
+    'flex h-6 w-6 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
   text: 'my-2 whitespace-pre-wrap break-words text-sm',
   caret:
-    'ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-primary-600 motion-reduce:animate-none dark:bg-gray-200',
+    'ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-[var(--dcf-harness-color-primary)] motion-reduce:animate-none',
   errors: 'flex flex-col gap-1',
   error:
-    'flex items-start gap-2 rounded-lg border border-error-500 bg-error-50 p-2 text-sm text-error-900 dark:border-error-400 dark:bg-error-950 dark:text-error-100',
+    'flex items-start gap-2 rounded-lg border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] p-2 text-sm text-[var(--dcf-harness-color-text-danger)]',
   errorTool: 'shrink-0 font-mono font-semibold',
   errorMessage: 'break-words',
   status: {
     running:
-      'border border-primary-500 bg-primary-50 text-gray-700 dark:border-primary-300 dark:bg-primary-500/20 dark:text-gray-300',
+      'border border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)]',
     success:
-      'border border-success-600 bg-success-50 text-success-700 dark:border-success-400 dark:bg-gray-900 dark:text-success-400',
+      'border border-[var(--dcf-harness-color-success)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-success)]',
     failed:
-      'border border-error-500 bg-error-50 text-error-900 dark:border-error-400 dark:bg-error-950 dark:text-error-100',
+      'border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-text-danger)]',
     suspended:
-      'border border-warning-600 bg-warning-50 text-warning-900 dark:border-warning-400 dark:bg-warning-950 dark:text-warning-100',
+      'border border-[var(--dcf-harness-color-warning)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-warning)]',
     waiting:
-      'border border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300',
+      'border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)]',
   },
   depth: {
     0: 'pl-0',

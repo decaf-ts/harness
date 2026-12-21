@@ -37,27 +37,27 @@ export interface IChatGreetingTheme {
 
 /** @description Tailwind classes consumed by the greeting template. @const chatGreetingTheme @type {IChatGreetingTheme} */
 export const chatGreetingTheme = {
-  root: 'dcf-chat-greeting min-w-0 text-gray-700 dark:text-gray-300',
+  root: 'dcf-chat-greeting min-w-0 text-[var(--dcf-harness-fg)]',
   variant: {
     greeting: 'flex flex-col items-center justify-center gap-2 p-6 text-center',
-    info: 'flex flex-col items-start justify-center gap-2 rounded-xl border border-gray-200 bg-white p-4 text-left dark:border-gray-700 dark:bg-gray-900 forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
+    info: 'flex flex-col items-start justify-center gap-2 rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] p-4 text-left forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
   },
   animated:
     'animate-[dcf-chat-greeting-enter_320ms_ease-out_both] motion-reduce:animate-none',
   iconContainer:
-    'inline-flex h-11 w-11 items-center justify-center rounded-full border border-primary-500 bg-primary-50 text-primary-600 dark:border-primary-300 dark:bg-primary-500/10 dark:text-primary-300 forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
+    'inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)] forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
   icon: 'block',
   titleRow: 'flex min-w-0 flex-wrap items-center justify-center gap-2',
-  title: 'm-0 text-lg font-semibold text-gray-900 dark:text-white',
+  title: 'm-0 text-lg font-semibold text-[var(--dcf-harness-fg)]',
   titleInfo:
-    'm-0 text-base font-semibold text-gray-900 dark:text-white',
+    'm-0 text-base font-semibold text-[var(--dcf-harness-fg)]',
   badge:
-    'inline-flex items-center whitespace-nowrap rounded-full border border-primary-300 bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700 dark:border-primary-300 dark:bg-primary-500/10 dark:text-primary-300 forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
-  message: 'm-0 max-w-xl text-sm leading-6 text-gray-500 dark:text-gray-400',
+    'inline-flex items-center whitespace-nowrap rounded-full border border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)] px-2 py-0.5 text-xs font-medium text-[var(--dcf-harness-fg)] forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
+  message: 'm-0 max-w-xl text-sm leading-6 text-[var(--dcf-harness-fg-muted)]',
   content: {
     greeting: 'flex min-w-0 flex-col items-center gap-2',
     info: 'flex min-w-0 flex-col items-start gap-2',
   },
-  link: 'dcf-touch-target inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1 rounded px-2 text-sm font-medium text-primary-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary-700 focus-visible:outline-offset-2 dark:text-primary-300 dark:focus-visible:outline-primary-300 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',
+  link: 'dcf-touch-target inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1 rounded px-2 text-sm font-medium text-[var(--dcf-harness-fg)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',
   linkIcon: 'h-4 w-4 -rotate-90',
 } as const satisfies IChatGreetingTheme;

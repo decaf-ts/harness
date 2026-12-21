@@ -27,6 +27,6 @@ export interface IShellFooterTheme {
  * @memberOf module:components/root-shell/footer/theme
  */
 export const shellFooterTheme = {
-  visible: `relative min-w-0 overflow-auto border-t border-gray-200 bg-white [grid-column:2] [grid-row:7] max-[769px]:hidden dark:border-gray-700 dark:bg-white/[0.03] ${shellResizeBorder}`,
+  visible: `relative min-w-0 overflow-auto border-t border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] [grid-column:2] [grid-row:7] max-[769px]:hidden ${shellResizeBorder}`,
   hidden: 'hidden',
 } as const satisfies IShellFooterTheme;

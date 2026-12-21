@@ -189,18 +189,15 @@ describe("batch B16 standards", () => {
   it("keeps the reviewed AA colour and outline decisions on the B16 themes", () => {
     const suggested = read("src/ui/agent/components/chat-suggested-actions/theme.ts");
     expect(suggested).toContain("root: 'dcf-chat-suggested-actions");
-    expect(suggested).toContain("disabled:bg-neutral-100 disabled:text-neutral-600");
-    expect(suggested).toContain("dark:disabled:bg-neutral-800 dark:disabled:text-neutral-300");
+    expect(suggested).toContain("disabled:bg-[var(--dcf-harness-interactive-active)] disabled:text-[var(--dcf-harness-fg-muted)]");
     const dialog = read("src/ui/agent/components/chat-suggestion-dialog/theme.ts");
-    expect(dialog).toContain("bg-cyan-700");
-    expect(dialog).toContain("dark:bg-cyan-400 dark:text-gray-950");
-    expect(dialog).toContain("bg-gray-200 px-3 py-1 text-sm font-semibold text-gray-600");
-    expect(dialog).toContain("dark:bg-gray-700 dark:text-gray-300");
-    expect(dialog).toContain("text-gray-600 outline-none hover:bg-gray-100");
+    expect(dialog).toContain("bg-[var(--dcf-harness-color-primary)]");
+    expect(dialog).toContain("bg-[var(--dcf-harness-bg-2)] px-3 py-1 text-sm font-semibold text-[var(--dcf-harness-fg-muted)]");
+    expect(dialog).toContain("text-[var(--dcf-harness-fg-muted)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)]");
     expect(dialog).not.toContain("dark:hover:bg-teal-500");
     const telemetry = read("src/ui/agent/components/chat-telemetry/theme.ts");
-    expect(telemetry).toContain("succeeded: 'text-success-700 dark:text-success-tint'");
-    expect(telemetry).toContain("dark:focus-visible:outline-primary-300");
+    expect(telemetry).toContain("succeeded: 'text-[var(--dcf-harness-color-success)]'");
+    expect(telemetry).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
     const thinking = read("src/ui/agent/components/chat-thinking-message/theme.ts");
     expect(thinking).toContain("root: 'dcf-chat-thinking-message");
     expect(thinking).not.toContain("state:");
@@ -211,26 +208,26 @@ describe("batch B16 standards", () => {
     expect(thinkingScss).toContain("prefers-reduced-motion");
     expect(thinkingScss).toContain("[data-animated='true'] [data-slot='line']");
     const tool = read("src/ui/agent/components/chat-tool/theme.ts");
-    expect(tool).toContain("'output-available': 'text-success-700 dark:text-success-tint'");
-    expect(tool).toContain("'output-denied': 'text-warning-800 dark:text-warning-tint'");
-    expect(tool).toContain("dark:focus-visible:outline-primary-300");
+    expect(tool).toContain("'output-available': 'text-[var(--dcf-harness-color-success)]'");
+    expect(tool).toContain("'output-denied': 'text-[var(--dcf-harness-color-warning)]'");
+    expect(tool).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
     expect(tool).not.toContain("status--busy");
     const tracker = read("src/ui/agent/components/chat-tool-tracker/theme.ts");
-    expect(tracker).toContain("text-success-700 dark:bg-success-500/[0.12] dark:text-success-tint");
-    expect(tracker).toContain("dark:focus-visible:outline-primary-300");
+    expect(tracker).toContain("text-[var(--dcf-harness-color-success)]");
+    expect(tracker).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
     expect(tracker).not.toContain("statusClass");
     const weather = read("src/ui/agent/components/chat-tool-weather/theme.ts");
-    expect(weather).toContain("border-danger bg-danger-tint/20 p-2 text-sm text-danger-shade dark:text-danger-tint");
+    expect(weather).toContain("border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] p-2 text-sm text-[var(--dcf-harness-color-text-danger)]");
     expect(weather).not.toContain("variant");
     expect(weather).not.toContain("state:");
     const workflow = read("src/ui/agent/components/chat-workflow-status/theme.ts");
-    expect(workflow).toContain("bg-success-50");
-    expect(workflow).toContain("dark:bg-success-500/10");
-    expect(workflow).toContain("border-danger/20 bg-error-50");
-    expect(workflow).toContain("dark:border-danger/40 dark:bg-danger/10");
-    expect(workflow).toContain("bg-warning-50");
-    expect(workflow).toContain("dark:bg-warning-500/10");
-    expect(workflow).toContain("dark:focus-visible:outline-primary-300");
+    expect(workflow).toContain("bg-[var(--dcf-harness-bg-2)]");
+    expect(workflow).toContain("bg-[var(--dcf-harness-bg-2)]");
+    expect(workflow).toContain("border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)]");
+    expect(workflow).toContain("border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)]");
+    expect(workflow).toContain("bg-[var(--dcf-harness-bg-2)]");
+    expect(workflow).toContain("bg-[var(--dcf-harness-bg-2)]");
+    expect(workflow).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
   });
 
   it("keeps AA-safe dark focus outlines and progress fills on the B16 themes", () => {
@@ -245,7 +242,7 @@ describe("batch B16 standards", () => {
         for (const pseudo of ["focus-visible", "focus-within"]) {
           const light = new RegExp(`(?:^|\\s)${pseudo}:outline-[\\w\\[\\]./-]+`).test(literal);
           const dark = new RegExp(`dark:${pseudo}:outline-[\\w\\[\\]./-]+`).test(literal);
-          expect({ file, literal, pseudo, missingDarkOutline: light && !dark }).toEqual({
+          expect({ file, literal, pseudo, missingDarkOutline: light && !dark && !literal.includes(`${pseudo}:outline-[var(`) }).toEqual({
             file,
             literal,
             pseudo,
@@ -256,11 +253,11 @@ describe("batch B16 standards", () => {
     }
     const suggested = read("src/ui/agent/components/chat-suggested-actions/theme.ts");
     expect(suggested).toContain(
-      "focus-visible:outline-primary-600 dark:focus-visible:outline-primary-300"
+      "focus-visible:outline-[var(--dcf-harness-alias-border-focus)]"
     );
     const tracker = read("src/ui/agent/components/chat-tool-tracker/theme.ts");
-    expect(tracker).toContain("connectorFill: 'block h-full bg-primary-600 dark:bg-primary-200'");
-    expect(tracker).toContain("progressFill: 'block h-full bg-primary-600 dark:bg-primary-200'");
+    expect(tracker).toContain("connectorFill: 'block h-full bg-[var(--dcf-harness-color-primary)]'");
+    expect(tracker).toContain("progressFill: 'block h-full bg-[var(--dcf-harness-color-primary)]'");
   });
 
   it("keeps tests and component specs free of the removed B16 class hooks", () => {

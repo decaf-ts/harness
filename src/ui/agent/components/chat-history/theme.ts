@@ -52,7 +52,7 @@ export interface IChatHistoryTheme {
  * @memberOf module:agent/components/chat-history/theme
  */
 export const chatHistoryTheme = {
-  root: 'dcf-chat-history block min-w-0 border-r border-gray-200 bg-white text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100',
+  root: 'dcf-chat-history block min-w-0 border-r border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)]',
   variant: {
     panel: 'relative flex h-full w-full flex-col',
     drawer:
@@ -60,28 +60,28 @@ export const chatHistoryTheme = {
   },
   drawerOpen: 'translate-x-0',
   drawerClosed: '-translate-x-[102%]',
-  backdrop: 'fixed inset-0 z-40 bg-gray-950/40',
-  header: 'flex flex-col gap-2 border-b border-gray-200 p-4 dark:border-gray-700',
-  title: 'm-0 text-sm font-semibold text-gray-900 dark:text-white',
+  backdrop: 'fixed inset-0 z-40 bg-[var(--dcf-harness-fg)]',
+  header: 'flex flex-col gap-2 border-b border-[var(--dcf-harness-color-border)] p-4',
+  title: 'm-0 text-sm font-semibold text-[var(--dcf-harness-fg)]',
   headerActions: 'flex items-center gap-2',
   newChat:
-    'dcf-touch-target flex min-h-11 min-w-11 flex-1 items-center justify-center gap-2 rounded-lg border border-primary-300 bg-primary-50 px-3 text-sm font-semibold text-primary-800 hover:bg-primary-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary-600 focus-visible:outline-offset-2 dark:border-primary-800 dark:bg-primary-950 dark:text-primary-200 dark:hover:bg-primary-900 dark:focus-visible:outline-primary-300 forced-colors:focus-visible:outline-[Highlight]',
+    'dcf-touch-target flex min-h-11 min-w-11 flex-1 items-center justify-center gap-2 rounded-lg border border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)] px-3 text-sm font-semibold text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]',
   close:
-    'dcf-touch-target flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-gray-300 text-gray-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary-600 focus-visible:outline-offset-2 dark:border-gray-700 dark:text-gray-300 dark:focus-visible:outline-primary-300 forced-colors:focus-visible:outline-[Highlight]',
+    'dcf-touch-target flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[var(--dcf-harness-color-border)] text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]',
   list: 'm-0 flex min-h-0 flex-1 list-none flex-col gap-1 overflow-y-auto p-2',
   entry: 'block min-w-0',
   skeletonRow: 'flex items-start gap-2 p-2',
   skeletonAvatar:
-    'h-8 w-8 shrink-0 animate-pulse rounded-full bg-gray-200 motion-reduce:animate-none dark:bg-gray-700',
+    'h-8 w-8 shrink-0 animate-pulse rounded-full bg-[var(--dcf-harness-bg-2)] motion-reduce:animate-none',
   skeletonLines: 'flex min-w-0 flex-1 flex-col gap-2 pt-1',
   skeletonLine:
-    'h-2 animate-pulse rounded-full bg-gray-200 motion-reduce:animate-none dark:bg-gray-700',
+    'h-2 animate-pulse rounded-full bg-[var(--dcf-harness-bg-2)] motion-reduce:animate-none',
   skeletonShort: 'w-1/2',
   status:
-    'flex items-center justify-center gap-2 p-3 text-center text-sm text-gray-600 dark:text-gray-300',
+    'flex items-center justify-center gap-2 p-3 text-center text-sm text-[var(--dcf-harness-fg-muted)]',
   empty: 'flex flex-1 items-center justify-center p-4 text-center',
   emptyComponent: 'w-full',
   more: 'block min-w-0 pt-2',
   loadMore:
-    'dcf-touch-target flex min-h-11 min-w-11 w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-gray-50 px-3 text-sm text-gray-800 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary-600 focus-visible:outline-offset-2 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:focus-visible:outline-primary-300 forced-colors:focus-visible:outline-[Highlight]',
+    'dcf-touch-target flex min-h-11 min-w-11 w-full items-center justify-center gap-2 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-3 text-sm text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 disabled:opacity-60 forced-colors:focus-visible:outline-[Highlight]',
 } as const satisfies IChatHistoryTheme;

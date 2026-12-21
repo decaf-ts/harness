@@ -37,8 +37,8 @@ export interface IAtFileDockTheme {
  */
 export const atFileDockTheme = {
   root: 'at-file-dock flex flex-wrap gap-[0.35rem] px-[0.15rem] py-[0.3rem]',
-  row: 'at-file-dock__row inline-flex items-center gap-[0.15rem] rounded-full border border-gray-200 bg-white px-[0.3rem] py-[0.1rem] dark:border-gray-700 dark:bg-white/[0.03]',
-  path: 'at-file-dock__path max-w-72 cursor-pointer overflow-hidden border-0 bg-transparent text-[0.74rem] text-ellipsis whitespace-nowrap text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-primary-500 dark:text-white dark:focus-visible:outline-primary-400',
+  row: 'at-file-dock__row inline-flex items-center gap-[0.15rem] rounded-full border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-[0.3rem] py-[0.1rem]',
+  path: 'at-file-dock__path max-w-72 cursor-pointer overflow-hidden border-0 bg-transparent text-[0.74rem] text-ellipsis whitespace-nowrap text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   remove:
-    'at-file-dock__remove cursor-pointer border-0 bg-transparent text-[0.9rem] leading-none text-error-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-primary-500 dark:text-error-400 dark:focus-visible:outline-primary-400',
+    'at-file-dock__remove cursor-pointer border-0 bg-transparent text-[0.9rem] leading-none text-[var(--dcf-harness-color-text-danger)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
 } as const satisfies IAtFileDockTheme;

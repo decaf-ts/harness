@@ -15,11 +15,11 @@ export interface IMainTheme {
 }
 
 export const mainTheme = {
-  root: 'flex w-full flex-col text-sm text-gray-700 dark:text-gray-200',
+  root: 'flex w-full flex-col text-sm text-[var(--dcf-harness-fg)]',
   body: 'flex w-full flex-col gap-3 pt-3',
-  error: 'm-0 rounded-lg border border-error-200 bg-error-50 px-3 py-2 text-sm text-error-700 dark:border-error-500/40 dark:bg-error-500/10 dark:text-error-300',
+  error: 'm-0 rounded-lg border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] px-3 py-2 text-sm text-[var(--dcf-harness-color-text-danger)]',
   state: 'flex flex-col items-center gap-2 py-6 text-center',
-  stateText: 'text-gray-700 dark:text-gray-200',
+  stateText: 'text-[var(--dcf-harness-fg)]',
   contentEnter: 'animate-[dcfh-fade-in_150ms_ease-out_both]',
   contentLeave: 'animate-[dcfh-fade-out_100ms_ease-out_both]',
   stateEnter: 'animate-[dcfh-fade-in_150ms_ease-out_both]',

@@ -64,29 +64,29 @@ export interface IHarnessPlanTableTheme {
  * @memberOf module:harness-ui/chat/harness-plan-table/theme
  */
 export const harnessPlanTableTheme = {
-  root: 'dcf-harness-plan-table w-full overflow-hidden rounded-[10px] border border-gray-200 bg-white text-gray-900 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white',
+  root: 'dcf-harness-plan-table w-full overflow-hidden rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)]',
   header:
-    'flex items-center gap-2 border-b border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-white/[0.04]',
-  icon: 'text-xs text-primary-500 dark:text-primary-400',
+    'flex items-center gap-2 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-3 py-2',
+  icon: 'text-xs text-[var(--dcf-harness-fg)]',
   title: 'm-0 text-[11.5px] font-[650] tracking-[0.02em]',
   count:
-    'rounded-full bg-gray-100 px-[7px] text-[10.5px] font-[650] tabular-nums text-gray-500 dark:bg-white/10 dark:text-gray-400',
+    'rounded-full bg-[var(--dcf-harness-bg-2)] px-[7px] text-[10.5px] font-[650] tabular-nums text-[var(--dcf-harness-fg-muted)]',
   table: 'w-full border-collapse text-[11.5px]',
   columnHeader:
-    'border-b border-gray-200 px-2.5 py-[5px] text-left text-[9.5px] font-bold tracking-[0.03em] text-gray-500 uppercase dark:border-gray-700 dark:text-gray-400',
+    'border-b border-[var(--dcf-harness-color-border)] px-2.5 py-[5px] text-left text-[9.5px] font-bold tracking-[0.03em] text-[var(--dcf-harness-fg-muted)] uppercase',
   columnNumber: 'w-[2.2rem]',
   columnState: 'w-28',
-  number: 'w-[2.2rem] font-mono tabular-nums text-gray-500 dark:text-gray-400',
+  number: 'w-[2.2rem] font-mono tabular-nums text-[var(--dcf-harness-fg-muted)]',
   label: 'font-[550] leading-[1.4]',
   state:
-    'inline-block rounded-[5px] bg-gray-100 px-[7px] text-[9.5px] font-[650] tracking-[0.02em] uppercase whitespace-nowrap dark:bg-white/10',
+    'inline-block rounded-[5px] bg-[var(--dcf-harness-bg-2)] px-[7px] text-[9.5px] font-[650] tracking-[0.02em] uppercase whitespace-nowrap',
   stateTone: {
-    pending: 'text-gray-500 dark:text-gray-400',
-    in_progress: 'text-primary-600 dark:text-primary-400',
-    completed: 'text-success-600 dark:text-success-400',
+    pending: 'text-[var(--dcf-harness-fg-muted)]',
+    in_progress: 'text-[var(--dcf-harness-fg)]',
+    completed: 'text-[var(--dcf-harness-color-success)]',
   },
-  row: 'border-b border-gray-200 last:border-b-0 dark:border-gray-700',
+  row: 'border-b border-[var(--dcf-harness-color-border)] last:border-b-0',
   cell: 'px-2.5 py-1.5 align-top',
   empty:
-    'm-0 px-3 py-2.5 text-center text-[11.5px] text-gray-500 dark:text-gray-400',
+    'm-0 px-3 py-2.5 text-center text-[11.5px] text-[var(--dcf-harness-fg-muted)]',
 } as const satisfies IHarnessPlanTableTheme;
