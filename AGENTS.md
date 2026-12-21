@@ -23,10 +23,12 @@ design; update it with every token or menu change.
 1. Client-server: `for-nest` backend + `for-angular` frontend. Electron is a
    later carrier; nothing in the architecture blocks it.
 2. LLM seam is a `ClientBasedService` (`BaseLlmService`), not a decaf adapter.
-   `DeepSeekLlmService`, `OpenAiCompatibleLlmService` (the first-class `custom`
-   provider), and `MockLlmService` are product providers selected by
-   `env.harness.llm.provider`; an unknown id with a configured base URL also
-   falls back to the OpenAI-compatible service.
+   The product providers are `DeepSeekLlmService` (`deepseek`, defaults to
+   `deepseek-flash`), `OpenAiCompatibleLlmService` (`custom`, no default model
+   and requires `HARNESS__LLM__MODEL`), `OpenAiLlmService` (`openai`, contributed
+   by the built-in provider bundle), and `MockLlmService` (`mock`); they are
+   selected by `env.harness.llm.provider`, and an unknown id with a configured
+   base URL also falls back to the OpenAI-compatible service.
 3. Persistence: `SessionEvent` log through decaf `ModelService`; fs adapter by
    default, RAM for unit tests, CouchDB switchable by config.
 4. Plugins are npm packages with a `decaf.plugin` manifest, loaded by
@@ -166,7 +168,7 @@ src/
                projection publication (projectionRegistry.ts), provider-owned
                SessionDataService (sessionData.ts), forks, compaction, titles,
                query, checkpoints; the Session/SessionEvent models live in shared
-    llm/       BaseLlmService, DeepSeek, Mock, provider selection
+    llm/       BaseLlmService, DeepSeek, OpenAiCompatible, OpenAi, Mock, provider selection
     tools/     tool contract, registry, guarded pipeline, built-ins
     prompt/    system prompt and tool-schema assembly
     agent/     Agent model + turn/step loop
@@ -182,15 +184,40 @@ src/
   cli/         `harness` command line (`bin.ts` is the executable entry)
 src/frontend/  for-angular app (Angular CLI project under src/):
                src/app shell, pages, transport, runtime, plugin contribution plane
+src/ui/        harness-owned Angular components consumed through the @harness/* aliases:
+  harness/     shell, chat, settings, workspaces, projects, workflow, graph, evals and shared UI
+  gen-ui/      declarative decaf-ui renderer components and themes
+  slots/       slot contribution components
+  agent/       agent chat, composer, sidebar, header and settings drawer components
+  files/       workspace file browser and preview components
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
-  terminal/    dsh-tui capability port: user questions, approvals, web surface
-  workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
+  audit/       append-only activity trail from core events, read controllers, page and rail badge
+  board/       board page, columns and local board source
+  board-github/ GitHub board source for the board page
+  board-jira/  Jira board source for the board page
+  browser/     agent browser tools, live screencast panel and site permissions
+  cost/        AI usage/cost screen, usage widgets and budget settings
+  creator/     merged creator skill plugin: five first-party skills, theme, optional gated decaf subset
+  dummy/       creator-mode acceptance demo: GET /dummy/ping and Click me panel
+  evals/       eval-plane screens for suites, runs, results and prompt evaluation
+  extensions-marketplace/ curated catalog of installable first-party plugins and Extensions page
   files/       dsh-at-file capability port: bounded workspace path search and @path references (no file content)
   gen-ui/      dsh-genui capability port: decaf-ui fence, guard pipeline, render_ui/validate tools, action loop, skill
+  inbox/       core-event attention items, read/mark-read controllers, page and rail badge
   memory/      dsh-mnemon capability port: layered working/project/cross-session memory, provider registry, View/Route/Action receipts, prompt assembly, memory-backed skills
   modlens/     @liustack/modlens capability port: modlens_read_image vision bridge, provider failover, SSRF-guarded remote images, agent-CLI isolation, skill
   office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe, built outside build:plugins
-  creator/     merged creator skill plugin: five first-party skills, theme, optional gated decaf subset
+  projects/    projects page and settings contributions
+  providers/   AI model provider screen and provider contributions
+  rewind/      session rewind/retract backend: fork at the completed turn before a retracted message and archive the source
+  runners/     AI agent runner screen and runner contributions
+  sandbox-bwrap/ Bubblewrap OS sandbox runner: fail-closed Linux confinement of shell and subprocess argv
+  session-auto-resume/ interrupted-turn recovery, resume/ask/off policy, crash-loop protection and recovery endpoints
+  studio-agents/ Studio Agents screen: agent library and editor surface
+  studio-workflows/ Studio Workflows screen: single mixed-block workflow canvas
+  terminal/    dsh-tui capability port: user questions, approvals, web surface
+  workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
+  workspaces/  workspaces page and files inspector contributions
 tests/         unit and integration suites (tests/unit, tests/integration);
                Angular unit specs are *.spec.ts beside their source in src/frontend/src
 workdocs/      evidence, reports, screenshot comparisons (not published)
