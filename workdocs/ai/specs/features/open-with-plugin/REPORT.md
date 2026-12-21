@@ -5,29 +5,41 @@
 (The planner started when HEAD was `840909d49513887acfb148ce3e491cbbe452d9f6`; the sibling task
 `BUG-21-12-2026-17` landed `e9f609b`, `b9ed5f6` and `d306d51` on the shared branch
 `task/f49ca29c` while this planner was reading. `d306d51` is the clean HEAD before this task's
-first commit. Other uncommitted changes in the worktree belong to that sibling task
-and were not touched.)
+first commit (`7e6a0f0`); the spec was revised by the owner corrections below. Other uncommitted
+changes in the worktree belong to that sibling task and were not touched.)
 
 ## Playbook
 
 `feature` (spec route, `spec-fast`). Route: the task is a new capability (a default-enabled plugin
-with backend detection/launch routes, a workspace settings field and a workspace topbar action),
-no existing spec, no data migration or breaking public contract; it touches more than 10 files not
-counting tests, docs and generated files. Source ticket `TICKET-21-12-2026-14` in
-`workdocs/ai/artifacts/` (main checkout, read-only here; the orchestrator moves it to `.history/`
-on close). Spec folder name `open-with-plugin` follows the owner's dispatch path, not the
-artifact-name rule.
+with backend machine application discovery, launch and icon routes, a workspace settings field and
+a workspace topbar action), no existing spec, no data migration or breaking public contract; it
+touches more than 10 files not counting tests, docs and generated files. Source ticket
+`TICKET-21-12-2026-14` in `workdocs/ai/artifacts/` (main checkout, read-only here; the orchestrator
+moves it to `.history/` on close). Spec folder name `open-with-plugin` follows the owner's dispatch
+path, not the artifact-name rule.
 
 ## Decision
 
 P1 minimal and local, judged against `evidence/PROPOSALS.md` (written by the planner itself;
 specification-only run, no subagent): a new plugin package `@decaf-ts/harness-open-with`
-(`plugins/open-with`) owns its catalog (file manager, terminal, `vscode`, `cursor`, `zed`,
-`sublime`), resolver, launcher wrapper, `OpenWithService` and `OpenWithController`
-(`GET /open-with/apps`, `POST /open-with/launch`). The host `/host/open` service and its catalog
-stay untouched (parity-tested), and the plugin duplicates only the small executable resolver /
-detached launcher shape already present in `plugins/files/src/backend/open.ts` and
-`src/server/host/open-in-app/resolver.ts`, because a plugin package cannot import host internals.
+(`plugins/open-with`) owns the machine discovery adapters, icon resolver, launch-spec builder,
+launcher wrapper, `OpenWithService` and `OpenWithController` (`GET /open-with/apps`,
+`GET /open-with/apps/:id/icon`, `POST /open-with/launch`). The host `/host/open` service and its
+fixed catalog stay untouched (parity-tested), and the plugin's backend is self-contained because a
+plugin package cannot import host internals.
+
+Owner correction 2026-12-21 supersedes any fixed catalog shape: the editor and terminal lists come
+from the machine, not from a product list. `discoverApps` enumerates installed applications at
+request time — on Linux the `[Desktop Entry]` files under `$XDG_DATA_HOME/applications`,
+`$XDG_DATA_DIRS/applications`, the flatpak exports directories, `/var/lib/snapd/desktop/applications`
+and the JetBrains Toolbox directories, classified by `Categories` (`TerminalEmulator` ->
+`terminal`; `Development`, `IDE`, `TextEditor` -> `editor`; the `inode/directory` mime default or a
+`FileManager` entry -> `file-manager`); on macOS `.app` bundles in `/Applications`,
+`/System/Applications` and `~/Applications` via `Info.plist`; on Windows Start Menu shortcuts and
+`App Paths` entries. Each entry keeps its own `Name` and its own icon (served by the icon route,
+fallback kind icon when absent). Any installed editor or terminal appears even if nobody named it;
+the owner's named products are test fixtures only, never an allowlist. Discovered application ids
+are server-derived from the machine entry and are the only `appId` accepted by the launch route.
 
 - Rejected P2 (extend host `OpenInAppService`/catalog and delegate from the plugin): changes the
   parity-tested host catalog (`["vscode","cursor","file-manager"]`) and couples the plugin to a
@@ -37,7 +49,8 @@ detached launcher shape already present in `plugins/files/src/backend/open.ts` a
 - Settings: the owner's "workspace settings gain Default editor" puts the field in the shared
   `workspace` settings group (`WorkspacePreferences.defaultEditor: string | null`), not a plugin
   settings section; the settings form select is non-required so the library's empty choice clears
-  it to `null`.
+  it to `null`. Ids from discovery use `/^[a-z0-9][a-z0-9._-]{0,127}$/` (updated for desktop-file
+  and bundle ids such as `code.desktop` or `com.microsoft.vscode`).
 - Topbar action: the client plugin plane is static (`browser-panel.registration.ts` imported by
   `WorkspacePageModel`, `right-panel.registration.ts` signal registry); a new
   `workspace-topbar.registration.ts` + `WorkspaceTopbarHostComponent` wrapper mirrors
@@ -47,11 +60,31 @@ detached launcher shape already present in `plugins/files/src/backend/open.ts` a
   default plugin list (`boot-config.test.ts`) and the host open-in-app catalog test are updated or
   kept as guards.
 
-DECISION FLAGGED FOR REVIEW: P1 plugin-owned backend (catalog/resolver/service/controller inside
-`plugins/open-with`) vs P2 extending host `OpenInAppService`/`OpenInAppCatalog` and delegating
-from the plugin — P1 leaves the parity-tested host surface untouched and matches the files plugin
-precedent; P2 would share detection code but change the host app list and couple the plugin to a
-host service key.
+DECISION FLAGGED FOR REVIEW: P1 plugin-owned backend (discovery adapters, icon resolver,
+launch-spec builder, service/controller inside `plugins/open-with`) vs P2 extending host
+`OpenInAppService`/`OpenInAppCatalog` and delegating from the plugin — P1 leaves the parity-tested
+host surface untouched and matches the files plugin precedent; P2 would change the host app list
+and couple the plugin to a host service key.
+
+DECISION FLAGGED FOR REVIEW: machine discovery per request (Linux desktop entries by category
+including snap, flatpak, JetBrains Toolbox and XDG user/system dirs; macOS `.app` bundles; Windows
+Start Menu shortcuts and `App Paths`) vs a maintained catalog of products — the owner correction
+requires any installed editor or terminal to appear with its own name and icon; the named product
+list is only a fixture set for verification.
+
+DECISION FLAGGED FOR REVIEW: discovered application ids are server-derived from the machine entry
+(sanitized desktop-file id, macOS bundle identifier, Windows shortcut/executable identity) and
+matching `/^[a-z0-9][a-z0-9._-]{0,127}$/`; the client never builds one and the launch request
+accepts only ids from the current discovery — vs client-chosen slugs or exposing paths/commands.
+The id doubles as the persisted `defaultEditor`, so an app missing later is ignored by the client
+and the main action falls back to the discovered file manager.
+
+DECISION FLAGGED FOR REVIEW: per-app icons come from the machine entry (Linux `Icon=` resolved
+through icon theme search paths and pixmaps; macOS `.icns` converted to PNG via `sips` when
+available, else `icon: null`; Windows executable/shortcut icon) served by
+`GET /open-with/apps/:id/icon` behind the same REST guard, with a kind fallback icon in the UI —
+vs embedding data URIs in `/apps` or ignoring the machine icon. The icon route keeps `/apps` small
+and authenticated; converting `.icns` is best-effort with a readable fallback.
 
 DECISION FLAGGED FOR REVIEW: the split button goes in the Workspace page (`/workspace/:workspaceId`)
 topbar as its rightmost control, after the existing new-session `+` button, vs the Home page
@@ -66,10 +99,10 @@ which is the existing Settings > Workspace section backed by the global workspac
 existing PUT replaces the whole workspace group, so a client omitting the field resets it to
 `null`, consistent with the other workspace fields today.
 
-DECISION FLAGGED FOR REVIEW: launch statuses — unknown `workspaceId` `404`, unknown/uninstalled
-`appId` `400`, non-loopback peer `403`, missing/invalid bearer token `401` (existing REST guard
-runs first), launcher failure or an unavailable workspace folder `502` naming the application and
-reason — vs returning `404` for a missing workspace folder or `409` for an unavailable app; the
+DECISION FLAGGED FOR REVIEW: launch statuses — unknown `workspaceId` `404`, undiscovered `appId`
+`400`, non-loopback peer `403`, missing/invalid bearer token `401` (existing REST guard runs
+first), launcher failure or an unavailable workspace folder `502` naming the application and
+reason — vs returning `404` for a missing workspace folder or `409` for an undiscovered app; the
 `502` choice keeps the ticket's rule that a failed launch names the application and why (existing
 host open failure is also `502`).
 
@@ -79,12 +112,12 @@ host open failure is also `502`).
   before the server integration proofs and default-enabled check can run; the shared settings
   shape (`defaultEditor`) must land before the settings registry, preferences service and topbar
   host read it.
-- Independent workstreams: backend plugin package (catalog/resolver/service/controller and unit
-  tests) and frontend settings/topbar wiring (shared settings shape, settings model/registry,
-  topbar host, plugin UI, Angular spec) touch disjoint files except the shared
-  `workspace-preferences.ts` contract and the integration test wiring; run them in sequence on one
-  implementer: first the shared settings + plugin backend slice, then the frontend slice, then
-  docs and integration proofs.
+- Independent workstreams: backend plugin package (discovery adapters, icon resolver, launch-spec
+  builder, service/controller and unit tests) and frontend settings/topbar wiring (shared settings
+  shape, settings model/registry, topbar host, plugin UI, Angular spec) touch disjoint files
+  except the shared `workspace-preferences.ts` contract and the integration test wiring; run them
+  in sequence on one implementer: first the shared settings + plugin backend slice, then the
+  frontend slice, then docs and integration proofs.
 - Shared mutable state: `tests/unit/shared/settings/workspace-preferences.test.ts` and
   `tests/unit/server/boot-config.test.ts` are shared with the baseline; one implementer owns them.
 - Smallest safe decomposition: one implementer, one worktree; slices end in checks (S1-S2 backend,
@@ -113,19 +146,23 @@ host open failure is also `502`).
   `plugins/files/src/backend/open.ts`).
 - Data shape named: `WorkspacePreferences.defaultEditor: string | null` (stored in the
   `Settings` singleton row); `OpenWithApp` rows `{ id, name, kind, icon }` with kinds
-  `file-manager | terminal | editor`; `OpenWithLaunchRequest` `{ workspaceId, appId }`; the
-  backend catalog entry `{ id, name, kind, icon, platforms: { darwin|linux|win32: locator } }`
-  where a locator is a bin, bundle or command plus argv tokens `{path}` / `{dir}`; the client pure
-  model (`open-with-model.ts`) computes the main target and menu rows.
+  `file-manager | terminal | editor`, produced by `discoverApps` from machine entries (a Linux
+  desktop entry with `Name`, `Icon`, `Categories`, `Exec`, `Terminal`, `TryExec`; a macOS
+  `Info.plist` bundle; a Windows Start Menu shortcut / `App Paths` entry); `OpenWithLaunchRequest`
+  `{ workspaceId, appId }` where `appId` is a discovered id; the icon route serves the discovered
+  entry's own icon bytes; the client pure model (`open-with-model.ts`) computes the main target,
+  menu rows and icon fallback.
 
 ### Live scenario
 
 Open `/workspace/<registered id>` in the running client: the split button is the rightmost topbar
-control; its menu lists File Manager, Terminal, installed editors and Copy path; clicking the main
-part invokes `POST /open-with/launch` with the stored Default editor (or `file-manager` when none
-is chosen/installed); Settings > Workspace lists only installed editors and saving one persists it;
-a failed launcher shows an alert naming the application and reason. Pass predicate: the checks C1,
-C5, C11, C12, C14-C18 are green and the live walk shows the same sequence.
+control; its menu lists the discovered file manager, every discovered terminal, every discovered
+editor (own names and icons) and Copy path; clicking the main part invokes `POST /open-with/launch`
+with the stored Default editor id (or the discovered file-manager id when none is chosen or the
+stored id is not discovered); Settings > Workspace lists every discovered editor and saving one
+persists its id; a failed launcher shows an alert naming the application and reason. Pass
+predicate: the checks C1, C8, C14, C15, C17-C21 are green and the live walk shows the same
+sequence with entries that were not in the named example list when the host has any installed.
 
 ### Already there
 
@@ -150,22 +187,23 @@ Recorded in `evidence/BASELINE.md`. Summary at base `b9ed5f6`:
 ## Complexity
 
 - Score: 8
-- Justification: 22 checks in 5 slices, 4 one-way doors, new default-enabled plugin package
-  (backend catalog/resolver/service/controller + UI component), shared settings contract change
-  and frontend topbar/settings wiring across ~35 files; above the single-builder comfort band and
-  likely requiring a fresh-context handoff between slices, but following established plugin,
-  settings and registration patterns with no data migration.
+- Justification: 24 checks in 5 slices, 5 one-way doors, new default-enabled plugin package
+  (machine discovery adapters for Linux desktop entries, macOS bundles and Windows Start Menu/App
+  Paths, icon resolver with its own route, launch-spec builder, service/controller + UI component),
+  shared settings contract change and frontend topbar/settings wiring across ~40 files; above the
+  single-builder comfort band and likely requiring a fresh-context handoff between slices, but
+  following established plugin, settings and registration patterns with no data migration.
 
 ## Regression test
 
 required: extend `tests/unit/shared/settings/workspace-preferences.test.ts` to guard
 `normalizeWorkspacePreferences` for the new `defaultEditor` field (omitted/null/empty -> `null`,
-valid id accepted, non-string and malformed ids rejected with 400) and keep the existing
-`sidebarCollapse`/`sidebarActions`/`workFolder` cases; extend `tests/unit/server/boot-config.test.ts`
-to guard that `DEFAULT_ENABLED_PLUGINS` contains `@decaf-ts/harness-open-with` while an explicit
-`enabledPlugins` list still replaces defaults and `PLUGINS__ENABLED__N` appends after the
-defaults; keep `tests/unit/server/host/open-in-app.test.ts` green as the guard that the
-parity-tested host open-in-app catalog is unchanged; extend
+valid discovered ids accepted, non-string, malformed and over-length ids rejected with 400) and
+keep the existing `sidebarCollapse`/`sidebarActions`/`workFolder` cases; extend
+`tests/unit/server/boot-config.test.ts` to guard that `DEFAULT_ENABLED_PLUGINS` contains
+`@decaf-ts/harness-open-with` while an explicit `enabledPlugins` list still replaces defaults and
+`PLUGINS__ENABLED__N` appends after the defaults; keep `tests/unit/server/host/open-in-app.test.ts`
+green as the guard that the parity-tested host open-in-app catalog is unchanged; extend
 `tests/integration/server/settings-workspace-branding.test.ts` with the `defaultEditor`
 round-trip and invalid-value rejection.
 
