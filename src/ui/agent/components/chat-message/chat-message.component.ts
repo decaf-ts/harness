@@ -192,8 +192,11 @@ export class DcfChatMessageComponent implements IDecafComponent {
   /**
    * @description Conversation session id used as the GenUI action/provenance scope
    * @summary Forwarded into every {@link GenuiRenderContext} built by
-   * {@link DcfChatMessageComponent.genuiContext}, so inline GenUI blocks and the
-   * session panel resolve the same interaction state and action provenance.
+   * {@link DcfChatMessageComponent.genuiContext}. That base context covers the
+   * whole part; {@link GenuiFenceComponent} derives one identity per GenUI fence
+   * segment (a single fence keeps the base context unchanged), so inline blocks
+   * and the session panel resolve the same interaction state and action
+   * provenance.
    */
   readonly sessionId = input<string>('');
   readonly className = input('');
@@ -303,7 +306,7 @@ export class DcfChatMessageComponent implements IDecafComponent {
   }
 
   /**
-   * @description Whether a text part contains at least one `dsh-ui` fence
+   * @description Whether a text part contains at least one `decaf-ui` fence
    * @summary Cheaply skips plain text (no triple backticks) before splitting
    * fences, then reports whether any segment parsed as GenUI. The template uses
    * this to choose the fence renderer over the plain text renderer.
@@ -358,11 +361,14 @@ export class DcfChatMessageComponent implements IDecafComponent {
   }
 
   /**
-   * @description Build the GenUI render context for one inline part
+   * @description Build the base GenUI render context for one inline part
    * @summary Uses the message part id as the block id and derives a stable
-   * inline spec id, keeping each fence's interaction state independent.
+   * inline spec id. This is the per-part base context: a part with a single
+   * GenUI fence keeps it unchanged, while a part with several fences carries a
+   * suffix per fence segment, applied by {@link GenuiFenceComponent} through
+   * the segment-context helper, so each block's interaction state is unique.
    * @param {AgentChatMessagePart} part The part being rendered.
-   * @returns {GenuiRenderContext} The context for the inline fence.
+   * @returns {GenuiRenderContext} The base context for the inline fences.
    */
   genuiContext(part: AgentChatMessagePart): GenuiRenderContext {
     return {

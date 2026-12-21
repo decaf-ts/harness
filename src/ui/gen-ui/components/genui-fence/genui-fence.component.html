@@ -9,7 +9,7 @@
     } @else if (segment.spec !== null) {
       <ngx-decaf-genui-block
         [spec]="segment.spec"
-        [context]="context()"
+        [context]="segmentContexts()[$index]"
         (action)="action.emit($event)"
         (openLink)="openLink.emit($event)"
       />

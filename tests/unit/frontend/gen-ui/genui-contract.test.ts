@@ -13,6 +13,7 @@ import {
   normalizeFenceLanguage,
   splitGenuiFences,
 } from "../../../../src/ui/gen-ui/fence";
+import { genuiSegmentContext } from "../../../../src/ui/gen-ui/render-context";
 
 const FIXTURE_ROOT = resolve(process.cwd(), "tests/fixtures");
 
@@ -80,6 +81,27 @@ describe("decaf-ui fence contract for the new kinds", () => {
     expect(isGenuiFenceLanguage("decaf-ui")).toBe(true);
     expect(isGenuiFenceLanguage("dsh-ui")).toBe(true);
     expect(normalizeFenceLanguage("DSH-UI>")).toBe("decaf-ui");
+  });
+
+  it("C26 genui fence segments give each block a distinct context", () => {
+    const base = { sessionId: "session-1", blockId: "text:6", specId: "text:6:inline" };
+    const first = genuiSegmentContext(base, 0, 2);
+    const second = genuiSegmentContext(base, 1, 2);
+
+    expect(first).not.toEqual(second);
+    expect(first).toEqual({ sessionId: "session-1", blockId: "text:6", specId: "text:6:inline:0" });
+    expect(second).toEqual({ sessionId: "session-1", blockId: "text:6", specId: "text:6:inline:1" });
+  });
+
+  it("C27 a single GenUI fence keeps its existing block and spec identity", () => {
+    const base = { sessionId: "session-1", blockId: "part-7", specId: "part-7:inline" };
+
+    expect(genuiSegmentContext(base, 0, 1)).toEqual({
+      sessionId: "session-1",
+      blockId: "part-7",
+      specId: "part-7:inline",
+    });
+    expect(genuiSegmentContext(base, 0, 1)).toBe(base);
   });
 
   it("parses each new kind as a standalone component root", () => {

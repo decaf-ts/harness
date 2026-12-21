@@ -85,6 +85,28 @@ export const EMPTY_GENUI_CONTEXT: GenuiRenderContext = {
 };
 
 /**
+ * @description Derive the render context for one GenUI fence segment
+ * @summary A text part with a single GenUI fence keeps the base context
+ * unchanged so previously persisted interaction state rehydrates. When a part
+ * carries more than one GenUI fence, the segment index is appended to `specId`
+ * so every block reads, writes and relays its own identity.
+ * @param {GenuiRenderContext} context Base context built for the text part.
+ * @param {number} index Zero-based index of the GenUI segment within the part.
+ * @param {number} total Total number of GenUI segments in the part.
+ * @returns {GenuiRenderContext} The context for this segment.
+ * @function genuiSegmentContext
+ * @memberOf module:gen-ui
+ */
+export function genuiSegmentContext(
+  context: GenuiRenderContext,
+  index: number,
+  total: number,
+): GenuiRenderContext {
+  if (total <= 1) return context;
+  return { ...context, specId: `${context.specId}:${index}` };
+}
+
+/**
  * @description Reactive interaction state for one rendered GenUI block
  * @summary Holds the spec, render context, field values, choice answers, and
  * the submit/lock round as Angular signals. Derived signals expose the

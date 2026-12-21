@@ -8,6 +8,7 @@ import { GenuiI18nService } from '../../i18n/genui-i18n';
 import { GenuiPanelService } from '../../genui-panel.service';
 import {
   EMPTY_GENUI_CONTEXT,
+  genuiSegmentContext,
   type GenuiActionRequest,
   type GenuiOpenLinkEvent,
   type GenuiRenderContext,
@@ -58,7 +59,7 @@ export class GenuiFenceComponent implements IDecafComponent {
 
   /** @description Assistant message text containing zero or more GenUI fences. */
   readonly text = input.required<string>();
-  /** @description Block identity applied to every inline segment. */
+  /** @description Base block identity for the part; inline segments derive per-fence contexts from it. */
   readonly context = input<GenuiRenderContext>(EMPTY_GENUI_CONTEXT);
 
   /** @description Re-emitted action from an inline block. */
@@ -68,6 +69,24 @@ export class GenuiFenceComponent implements IDecafComponent {
 
   /** @description Parsed text/GenUI segments for the message. */
   readonly segments = computed(() => splitGenuiFences(this.text()));
+
+  /** @description Number of GenUI segments in the message text. */
+  readonly genuiSegmentCount = computed(
+    () => this.segments().filter((segment) => segment.kind === 'genui').length,
+  );
+
+  /** @description Render context aligned with {@link GenuiFenceComponent.segments}; multi-fence parts get one distinct identity per fence. */
+  readonly segmentContexts = computed<GenuiRenderContext[]>(() => {
+    const base = this.context();
+    const total = this.genuiSegmentCount();
+    let genuiIndex = 0;
+    return this.segments().map((segment) => {
+      if (segment.kind !== 'genui') return base;
+      const index = genuiIndex;
+      genuiIndex += 1;
+      return genuiSegmentContext(base, index, total);
+    });
+  });
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input('');
