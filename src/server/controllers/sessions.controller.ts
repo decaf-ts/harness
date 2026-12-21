@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
   Param,
   Post,
   Query,
@@ -27,6 +28,8 @@ import {
   type CancelTurnResult,
   type CreateSessionBody,
   type EnqueuedMessage,
+  type ForkSessionBody,
+  type ForkSessionView,
   type SessionContextView,
   type SetSessionContextBody,
 } from "../services/SessionsApiService";
@@ -94,6 +97,28 @@ export class SessionsController {
     @Param("id") id: string
   ): Promise<Session & { graph?: SessionGraphSignal }> {
     return this.sessions.getWithGraph(id, this.context);
+  }
+
+  /**
+   * @description Fork a session at one of its durable messages
+   * @summary Creates a child session copying the source prefix through the
+   * closing `turn/end` of the message's turn (or the message event seq when no
+   * turn end follows) with `origin: "fork"`; the source stays active and listed.
+   * @param {string} id - the source session id.
+   * @param {ForkSessionBody} body - `{ messageId, title? }`.
+   * @return {Promise<ForkSessionView>} `{ sessionId, sourceSessionId, boundarySeq }`.
+   * @throws {HarnessError} `400` when `messageId` is missing or unknown.
+   * @throws {SessionNotFoundError} `404` when the session does not exist.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Post(":id/fork")
+  @HttpCode(200)
+  fork(
+    @Param("id") id: string,
+    @Body() body: Partial<ForkSessionBody> = {}
+  ): Promise<ForkSessionView> {
+    return this.sessions.forkSession(id, body ?? {}, this.context);
   }
 
   /**

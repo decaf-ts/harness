@@ -85,6 +85,34 @@ export interface SetSessionContextBody {
 }
 
 /**
+ * @description Request accepted by `POST /sessions/:id/fork`
+ * @summary `messageId` names a durable `assistant/message` or `user/message`
+ * event of the source session; `title` optionally overrides the child title.
+ * @interface ForkSessionBody
+ * @category Server
+ */
+export interface ForkSessionBody {
+  /** Durable id of the message event to fork at. */
+  messageId: string;
+  /** Optional child title; defaults to the source title. */
+  title?: string;
+}
+
+/**
+ * @description Result of a session fork route request
+ * @interface ForkSessionView
+ * @category Server
+ */
+export interface ForkSessionView {
+  /** Child session the fork created. */
+  sessionId: string;
+  /** Source session, left active and listed. */
+  sourceSessionId: string;
+  /** Inclusive durable boundary seq copied into the child. */
+  boundarySeq: number;
+}
+
+/**
  * @description Result of enqueuing a user message
  * @interface EnqueuedMessage
  * @category Server
@@ -534,6 +562,84 @@ export class SessionsApiService extends Service {
   }
 
   /**
+   * @description Fork a session at a durable message
+   * @summary Validates the session (404 when unknown) and resolves `messageId`
+   * to a durable `assistant/message` or `user/message` event (400 when
+   * unknown). The boundary is the closing `turn/end` seq of the message's turn,
+   * or the message event seq when no completed turn end follows. Forks through
+   * {@link SessionLogService.forkSession} with `origin: "fork"` and leaves the
+   * source session active and listed; no child is created on error.
+   * @param {string} sessionId - the source session id.
+   * @param {ForkSessionBody} body - message id and optional child title.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<ForkSessionView>} the child session id, source id and boundary seq.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @throws {HarnessError} `400` when `messageId` is missing or unknown.
+   * @method
+   * @memberOf SessionsApiService
+   */
+  async forkSession(
+    sessionId: string,
+    body: Partial<ForkSessionBody> = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<ForkSessionView> {
+    const { log } = (await this.logCtx(args, "forkSession", true)).for(
+      this.forkSession
+    );
+    const messageId =
+      typeof body?.messageId === "string" ? body.messageId.trim() : "";
+    if (!messageId) {
+      throw new HarnessError(
+        "A fork requires the message id",
+        "ValidationError",
+        400
+      );
+    }
+    await this.sessions.getSession(sessionId, ...args);
+    const events = await this.sessions.history(sessionId, ...args);
+    const targetIndex = events.findIndex((event) =>
+      forkMessageMatches(event, messageId)
+    );
+    if (targetIndex < 0) {
+      throw new HarnessError(
+        `Session "${sessionId}" has no durable message "${messageId}" to fork at`,
+        "SessionForkError",
+        400
+      );
+    }
+    let boundarySeq = events[targetIndex].seq;
+    for (let index = targetIndex + 1; index < events.length; index += 1) {
+      const candidate = events[index];
+      if (candidate.type === "turn/end") {
+        boundarySeq = candidate.seq;
+        break;
+      }
+      if (candidate.type === "turn/start") break;
+    }
+    const title =
+      typeof body?.title === "string" && body.title.trim().length > 0
+        ? body.title.trim()
+        : undefined;
+    const result = await this.sessions.forkSession(
+      {
+        sourceSessionId: sessionId,
+        boundarySeq,
+        origin: "fork",
+        ...(title ? { title } : {}),
+      },
+      ...args
+    );
+    log.info(
+      `Forked session "${sessionId}" into "${result.childSessionId}" at seq ${result.boundarySeq}`
+    );
+    return {
+      sessionId: result.childSessionId,
+      sourceSessionId: result.sourceSessionId,
+      boundarySeq: result.boundarySeq,
+    };
+  }
+
+  /**
    * @description Enqueue a user message and start an agent turn
    * @summary The message is committed by the agent loop (as `user/message`), so
    * this method only validates and schedules. Before queuing, the session's
@@ -733,4 +839,25 @@ export class SessionsApiService extends Service {
       release();
     }
   }
+}
+
+/** Whether a durable event is the fork target for `messageId`. */
+function forkMessageMatches(
+  event: Pick<SessionEvent, "id" | "type" | "payload">,
+  messageId: string
+): boolean {
+  const payload = (event.payload ?? {}) as Record<string, any>;
+  if (event.type === "user/message") {
+    return event.id === messageId || payload["id"] === messageId;
+  }
+  if (event.type === "assistant/message") {
+    const message = payload["message"];
+    return (
+      event.id === messageId ||
+      (!!message &&
+        typeof message === "object" &&
+        (message as Record<string, unknown>)["id"] === messageId)
+    );
+  }
+  return false;
 }
