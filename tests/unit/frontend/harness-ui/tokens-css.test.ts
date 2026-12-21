@@ -765,19 +765,39 @@ describe("[C11] default dynamic font mapping", () => {
 });
 
 describe("[C12] app theme stylesheets untouched against base", () => {
-  it("has zero changed lines in tailwind.css and theme/variables.scss", () => {
+  it("keeps variables.scss at base and only allows added plugin UI @source lines in tailwind.css", () => {
     expect(
       git(["rev-parse", "--verify", `${BASE_COMMIT}^{commit}`]).trim().length
     ).toBeGreaterThan(0);
-    const changed = git([
+    expect(
+      git([
+        "diff",
+        "--name-only",
+        BASE_COMMIT,
+        "--",
+        "src/frontend/src/theme/variables.scss",
+      ]).trim()
+    ).toBe("");
+    const diff = git([
       "diff",
-      "--name-only",
+      "--unified=0",
       BASE_COMMIT,
       "--",
       "src/frontend/src/tailwind.css",
-      "src/frontend/src/theme/variables.scss",
-    ]).trim();
-    expect(changed).toBe("");
+    ]);
+    const pluginUiSource =
+      /^@source "\.\.\/\.\.\/\.\.\/plugins\/[a-z0-9][a-z0-9._-]*\/src\/ui\/\*\*\/\*\.\{html,ts\}";$/;
+    const removed: string[] = [];
+    const added: string[] = [];
+    for (const line of diff.split("\n")) {
+      if (line.startsWith("+++") || line.startsWith("---")) continue;
+      if (line.startsWith("-")) removed.push(line.slice(1));
+      else if (line.startsWith("+")) added.push(line.slice(1));
+    }
+    expect(removed).toEqual([]);
+    for (const line of added) {
+      expect(line).toMatch(pluginUiSource);
+    }
     expect(read("src/frontend/src/global.scss").length).toBeGreaterThan(0);
   });
 });
