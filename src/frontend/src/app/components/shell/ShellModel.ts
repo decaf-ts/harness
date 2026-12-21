@@ -16,6 +16,9 @@ import { Model, model, type ModelArg } from '@decaf-ts/decorator-validation';
 import { uimodel } from '@decaf-ts/ui-decorators';
 import type { MenuFilterHandler } from '@decaf-ts/for-angular';
 
+/** Sidebar logo size in pixels, the same on every route: icon side and full-logo height. */
+const SHELL_LOGO_SIZE = 24;
+
 /**
  * @description Menu/split-pane configuration of the shell.
  * @summary Drives `ion-split-pane [when]`, `ngx-decaf-imenu [glassEffect]` and its optional
@@ -141,21 +144,21 @@ export class ShellLogo extends Model {
    * @summary Numbers are interpreted as pixels; strings may use any CSS width unit.
    */
   @prop()
-  logoWidth?: string | number;
+  logoWidth?: string | number = 'auto';
 
   /**
    * @description Optional height shared by the light and dark full-logo images.
    * @summary Numbers are interpreted as pixels; strings may use any CSS height unit.
    */
   @prop()
-  logoHeight?: string | number;
+  logoHeight?: string | number = SHELL_LOGO_SIZE;
 
   /**
    * @description Optional square size of the collapsed-rail icon.
    * @summary Numbers are interpreted as pixels; strings may use any CSS size unit.
    */
   @prop()
-  iconSize?: string | number;
+  iconSize?: string | number = SHELL_LOGO_SIZE;
 
   /**
    * @description Optional alternative text for the logo images.
