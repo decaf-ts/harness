@@ -96,11 +96,13 @@ const SAFE_SCHEME = /^(https?:\/\/[^/\\]|mailto:|#|\/(?![/\\])|\.{1,2}\/)/i;
  * @param href - Raw link target.
  * @returns `true` for `http(s)://`, `mailto:`, absolute paths, fragments and relative paths;
  * `false` for any other scheme (including `javascript:` and `data:`), control characters
- * inside a scheme and protocol-relative URLs.
+ * inside a scheme, backslashes (URL parsers treat them as slashes) and protocol-relative
+ * URLs.
  */
 export function isSafeMarkdownHref(href: string): boolean {
   const value = href.trim();
   if (!value) return false;
+  if (value.includes("\\")) return false;
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
     if (code <= 0x1f || code === 0x7f) return false;

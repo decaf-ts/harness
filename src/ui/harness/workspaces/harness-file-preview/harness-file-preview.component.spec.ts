@@ -30,10 +30,6 @@ const UNSAFE_HREFS = [
   '\\evil.example',
   '\\\\evil.example',
   'https://\\evil.example',
-  // Policy: only explicit `./` and `../` relative links are rendered; bare
-  // relative paths stay plain text.
-  'foo.md',
-  'docs/guide.md',
   'javascript:alert',
   'data:text/html,hello',
 ] as const;
@@ -44,6 +40,8 @@ const SAFE_HREFS = [
   '../',
   './foo.md',
   '../docs/guide.md',
+  'foo.md',
+  'docs/guide.md',
   'https://example.com',
   'mailto:user@example.com',
   '#anchor',
@@ -63,6 +61,7 @@ const ALL_BLOCKS = [
   '```ts',
   'const answer = 42;',
   '```',
+  '| Name | Value |\n| --- | --- |\n| one | two |',
   'Paragraph with [docs](/local) and `inline` text.',
 ].join('\n\n');
 
@@ -133,20 +132,21 @@ describe('HarnessFilePreviewComponent', () => {
       const root = harnessRoot(fixture);
 
       expect(tokens.some((token) => token.type === 'link')).toBe(false);
-      expect(tokens).toEqual([{ type: 'text', value: markdown }]);
+      expect(tokens).toEqual([{ type: 'text', value: 'link' }]);
       expect(root.querySelectorAll('a')).toHaveLength(0);
-      expect(root.textContent).toContain(markdown);
+      expect(root.textContent?.replace(/\s+/g, ' ').trim()).toBe('link');
     });
 
     it.each(SAFE_HREFS)('renders a safe anchor for %s with the expected target and rel', (href) => {
       const fixture = render({ kind: 'markdown', text: `[link](${href})` });
       const anchors = harnessRoot(fixture).querySelectorAll('a');
+      const external = /^https?:\/\//i.test(href);
 
       expect(anchors).toHaveLength(1);
       expect(anchors[0].getAttribute('href')).toBe(href);
       expect(anchors[0].textContent?.replace(/\s+/g, ' ').trim()).toBe('link');
-      expect(anchors[0].getAttribute('target')).toBe('_blank');
-      expect(anchors[0].getAttribute('rel')).toBe('noopener noreferrer');
+      expect(anchors[0].getAttribute('target')).toBe(external ? '_blank' : null);
+      expect(anchors[0].getAttribute('rel')).toBe(external ? 'noopener noreferrer' : null);
     });
 
     it('renders only the safe link when safe and unsafe links share a markdown document', () => {
@@ -159,8 +159,9 @@ describe('HarnessFilePreviewComponent', () => {
 
       expect(anchors).toHaveLength(1);
       expect(anchors[0].getAttribute('href')).toBe('/local');
-      expect(root.textContent).toContain('[unsafe](//evil.example)');
-      expect(root.textContent).toContain('[data](data:text/html,hello)');
+      expect(root.textContent).toContain('unsafe');
+      expect(root.textContent).toContain('data');
+      expect(root.textContent).not.toContain('](data:');
     });
   });
 
@@ -232,6 +233,11 @@ describe('HarnessFilePreviewComponent', () => {
       expectSlotRendered(markdown, harnessFilePreviewTheme.heading4);
       expectSlotRendered(markdown, harnessFilePreviewTheme.heading5);
       expectSlotRendered(markdown, harnessFilePreviewTheme.list);
+      expectSlotRendered(markdown, harnessFilePreviewTheme.tableWrap);
+      expectSlotRendered(markdown, harnessFilePreviewTheme.table);
+      expectSlotRendered(markdown, harnessFilePreviewTheme.tableRow);
+      expectSlotRendered(markdown, harnessFilePreviewTheme.tableHead);
+      expectSlotRendered(markdown, harnessFilePreviewTheme.tableCell);
       expectSlotRendered(markdown, harnessFilePreviewTheme.quote);
       expectSlotRendered(markdown, harnessFilePreviewTheme.hr);
       expectSlotRendered(markdown, harnessFilePreviewTheme.link);

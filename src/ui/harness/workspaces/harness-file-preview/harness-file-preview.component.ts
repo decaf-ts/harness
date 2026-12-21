@@ -1,9 +1,9 @@
 /**
  * @module harness-ui/workspaces/harness-file-preview/harness-file-preview.component
  * @description In-harness preview for workspace files.
- * @summary Renders markdown as a small subset of blocks, images from an authenticated blob URL
- * and everything else as preformatted text, through an external template and the
- * `harnessFilePreviewTheme` slots.
+ * @summary Renders markdown through the shared `parseChatMarkdown` block model from
+ * `@harness/agent`, images from an authenticated blob URL and everything else as
+ * preformatted text, through an external template and the `harnessFilePreviewTheme` slots.
  */
 import { NgTemplateOutlet } from "@angular/common";
 import {
@@ -27,12 +27,22 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import {
+  isSafeMarkdownHref,
+  parseChatMarkdown,
+  tokenizeChatMarkdownInline,
+} from "@harness/agent";
 import type {
-  HarnessFilePreviewKind,
-  IHarnessFilePreviewTheme,
-  InlineToken,
-  MarkdownBlock,
-} from "./theme";
+  ChatMarkdownBlock,
+  ChatMarkdownCodeBlock,
+  ChatMarkdownHeadingBlock,
+  ChatMarkdownInline,
+  ChatMarkdownListBlock,
+  ChatMarkdownParagraphBlock,
+  ChatMarkdownQuoteBlock,
+  ChatMarkdownTableBlock,
+} from "@harness/agent";
+import type { HarnessFilePreviewKind, IHarnessFilePreviewTheme } from "./theme";
 import { harnessFilePreviewTheme } from "./theme";
 
 /**
@@ -125,26 +135,6 @@ const CODE_BASENAMES = new Set([
   "gemfile",
   "rakefile",
 ]);
-/**
- * @description Allowed scheme/path prefix for rendered markdown links.
- * @summary Rejects `javascript:` and other active schemes before a link is rendered; only
- * http(s), mailto, absolute paths, fragments, and relative paths are permitted.
- * @const {RegExp} SAFE_SCHEME
- * @category Harness UI
- */
-const SAFE_SCHEME = /^(https?:\/\/[^/\\]|mailto:|#|\/(?![/\\])|\.{1,2}\/)/i;
-
-/**
- * @description Check whether a markdown link target is safe to render.
- * @summary Trims the href and tests it against {@link SAFE_SCHEME}.
- * @param {string} href - the raw link target.
- * @returns {boolean} `true` when the target uses an allowed scheme or path.
- * @function isSafeHref
- * @category Harness UI
- */
-function isSafeHref(href: string): boolean {
-  return SAFE_SCHEME.test(href.trim());
-}
 
 /**
  * @description Extract the lowercase extension or code basename from a path.
@@ -185,189 +175,14 @@ export function filePreviewKind(path: string): HarnessFilePreviewKind {
 }
 
 /**
- * @description Tokenize one line of inline markdown into renderable tokens.
- * @summary Recognizes inline code spans, safe markdown links, bold (`**`), and emphasis (`*`
- * or `_`). Unmatched delimiters stay as literal text, and links whose href fails
- * {@link isSafeHref} are left as text.
- * @param {string} text - the inline markdown text to tokenize.
- * @param {boolean} [bold=false] - suppresses link parsing while nested in bold.
- * @returns {InlineToken[]} the ordered inline tokens.
- * @function tokenizeInline
- * @category Harness UI
- */
-function tokenizeInline(text: string, bold = false): InlineToken[] {
-  const tokens: InlineToken[] = [];
-  let buffer = "";
-  const flush = (): void => {
-    if (buffer.length > 0) {
-      tokens.push({ type: "text", value: buffer });
-      buffer = "";
-    }
-  };
-  let index = 0;
-  while (index < text.length) {
-    const char = text[index];
-    if (char === "`") {
-      const end = text.indexOf("`", index + 1);
-      if (end > index) {
-        flush();
-        tokens.push({ type: "code", value: text.slice(index + 1, end) });
-        index = end + 1;
-        continue;
-      }
-    }
-    if (char === "[" && !bold) {
-      const close = text.indexOf("]", index + 1);
-      const open = close >= 0 ? text.indexOf("(", close + 1) : -1;
-      const end = open >= 0 ? text.indexOf(")", open + 1) : -1;
-      if (close > index && open === close + 1 && end > open) {
-        const label = text.slice(index + 1, close);
-        const href = text.slice(open + 1, end);
-        if (isSafeHref(href)) {
-          flush();
-          tokens.push({ type: "link", value: label, href: href.trim() });
-          index = end + 1;
-          continue;
-        }
-      }
-    }
-    if (char === "*" && text[index + 1] === "*") {
-      const end = text.indexOf("**", index + 2);
-      if (end > index + 1) {
-        flush();
-        tokens.push({ type: "strong", value: text.slice(index + 2, end) });
-        index = end + 2;
-        continue;
-      }
-    }
-    if (char === "*" || char === "_") {
-      const end = text.indexOf(char, index + 1);
-      if (end > index + 1) {
-        flush();
-        tokens.push({ type: "em", value: text.slice(index + 1, end) });
-        index = end + 1;
-        continue;
-      }
-    }
-    buffer += char;
-    index += 1;
-  }
-  flush();
-  return tokens;
-}
-
-/**
- * @description Parse markdown text into the preview's block model.
- * @summary Supports fenced code, ATX headings, horizontal rules, block quotes, ordered and
- * unordered lists, and paragraphs separated by blank lines. It is intentionally a small
- * subset and never interprets raw HTML.
- * @param {string} source - the markdown source text.
- * @returns {MarkdownBlock[]} the parsed blocks in document order.
- * @function parseMarkdown
- * @category Harness UI
- */
-function parseMarkdown(source: string): MarkdownBlock[] {
-  const lines = source.replace(/\r\n?/g, "\n").split("\n");
-  const blocks: MarkdownBlock[] = [];
-  let index = 0;
-  const paragraph: string[] = [];
-
-  const flushParagraph = (): void => {
-    if (paragraph.length === 0) return;
-    blocks.push({ type: "paragraph", text: paragraph.join(" ").trim() });
-    paragraph.length = 0;
-  };
-
-  while (index < lines.length) {
-    const line = lines[index];
-    const trimmed = line.trim();
-
-    const fence = /^```(.*)$/.exec(trimmed);
-    if (fence) {
-      flushParagraph();
-      const lang = fence[1].trim() || undefined;
-      const body: string[] = [];
-      index += 1;
-      while (index < lines.length && !/^```/.test(lines[index].trim())) {
-        body.push(lines[index]);
-        index += 1;
-      }
-      index += 1;
-      blocks.push({
-        type: "code",
-        text: body.join("\n"),
-        ...(lang ? { lang } : {}),
-      });
-      continue;
-    }
-
-    if (trimmed === "") {
-      flushParagraph();
-      index += 1;
-      continue;
-    }
-
-    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-      flushParagraph();
-      blocks.push({ type: "hr" });
-      index += 1;
-      continue;
-    }
-
-    const heading = /^(#{1,6})\s+(.*)$/.exec(trimmed);
-    if (heading) {
-      flushParagraph();
-      blocks.push({
-        type: "heading",
-        level: heading[1].length,
-        text: heading[2].trim(),
-      });
-      index += 1;
-      continue;
-    }
-
-    if (/^>\s?/.test(trimmed)) {
-      flushParagraph();
-      const quote: string[] = [];
-      while (index < lines.length && /^>\s?/.test(lines[index].trim())) {
-        quote.push(lines[index].trim().replace(/^>\s?/, ""));
-        index += 1;
-      }
-      blocks.push({ type: "quote", text: quote.join(" ").trim() });
-      continue;
-    }
-
-    const ordered = /^\d+\.\s+/.test(trimmed);
-    const unordered = /^[-*+]\s+/.test(trimmed);
-    if (ordered || unordered) {
-      flushParagraph();
-      const items: string[] = [];
-      const matcher = ordered ? /^\d+\.\s+/ : /^[-*+]\s+/;
-      while (index < lines.length) {
-        const current = lines[index].trim();
-        if (!matcher.test(current)) break;
-        items.push(current.replace(matcher, "").trim());
-        index += 1;
-      }
-      blocks.push({ type: "list", ordered, items });
-      continue;
-    }
-
-    paragraph.push(trimmed);
-    index += 1;
-  }
-
-  flushParagraph();
-  return blocks;
-}
-
-/**
  * @description In-harness preview for workspace files
  * (`ngx-decaf-harness-file-preview`).
- * @summary Renders markdown as a small subset of blocks, images from an authenticated blob
- * URL, and everything else as preformatted text. It is a pure presentational component: the
- * host supplies the path, preview kind, text, and optional image URL. Every visual class comes
- * from {@link harnessFilePreviewTheme}; the host palette follows {@link NgxMediaService}.
+ * @summary Renders markdown through the shared `parseChatMarkdown` block model (`@harness/agent`)
+ * — headings, paragraphs, nested lists, tables, quotes, fenced code and horizontal rules —
+ * images from an authenticated blob URL, and everything else as preformatted text. It is a
+ * pure presentational component: the host supplies the path, preview kind, text, and optional
+ * image URL. Every visual class comes from {@link harnessFilePreviewTheme}; the host palette
+ * follows {@link NgxMediaService}.
  * @class HarnessFilePreviewComponent
  * @category Harness UI
  */
@@ -410,8 +225,8 @@ export class HarnessFilePreviewComponent implements IDecafComponent {
   /** Whether the component follows the media service's dark palette. */
   readonly enableDarkMode = input(true);
 
-  /** Markdown blocks derived from {@link text}. */
-  readonly markdownBlocks = computed(() => parseMarkdown(this.text()));
+  /** Markdown blocks derived from {@link text} through the shared `parseChatMarkdown` parser. */
+  readonly markdownBlocks = computed(() => parseChatMarkdown(this.text()));
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() =>
@@ -433,14 +248,98 @@ export class HarnessFilePreviewComponent implements IDecafComponent {
   }
 
   /**
-   * @description Tokenize one line of inline markdown for template rendering.
-   * @summary Delegates to {@link tokenizeInline}; the template calls this for paragraph, list,
-   * and quote text.
-   * @param {string} text - the inline markdown text.
-   * @returns {InlineToken[]} the ordered inline tokens.
+   * @description Narrows a block for the template's paragraph branch.
+   * @param {ChatMarkdownBlock} block - block from {@link markdownBlocks}.
+   * @returns {ChatMarkdownParagraphBlock} the paragraph-shaped block.
    * @method
    */
-  inline(text: string): InlineToken[] {
-    return tokenizeInline(text);
+  asParagraph(block: ChatMarkdownBlock): ChatMarkdownParagraphBlock {
+    return block as ChatMarkdownParagraphBlock;
+  }
+
+  /**
+   * @description Narrows a block for the template's heading branch.
+   * @param {ChatMarkdownBlock} block - block from {@link markdownBlocks}.
+   * @returns {ChatMarkdownHeadingBlock} the heading-shaped block.
+   * @method
+   */
+  asHeading(block: ChatMarkdownBlock): ChatMarkdownHeadingBlock {
+    return block as ChatMarkdownHeadingBlock;
+  }
+
+  /**
+   * @description Narrows a block for the template's code branch.
+   * @param {ChatMarkdownBlock} block - block from {@link markdownBlocks}.
+   * @returns {ChatMarkdownCodeBlock} the code-shaped block.
+   * @method
+   */
+  asCode(block: ChatMarkdownBlock): ChatMarkdownCodeBlock {
+    return block as ChatMarkdownCodeBlock;
+  }
+
+  /**
+   * @description Narrows a block for the template's quote branch.
+   * @param {ChatMarkdownBlock} block - block from {@link markdownBlocks}.
+   * @returns {ChatMarkdownQuoteBlock} the quote-shaped block.
+   * @method
+   */
+  asQuote(block: ChatMarkdownBlock): ChatMarkdownQuoteBlock {
+    return block as ChatMarkdownQuoteBlock;
+  }
+
+  /**
+   * @description Narrows a block for the template's list branch.
+   * @param {ChatMarkdownBlock} block - block from {@link markdownBlocks}.
+   * @returns {ChatMarkdownListBlock} the list-shaped block.
+   * @method
+   */
+  asList(block: ChatMarkdownBlock): ChatMarkdownListBlock {
+    return block as ChatMarkdownListBlock;
+  }
+
+  /**
+   * @description Narrows a block for the template's table branch.
+   * @param {ChatMarkdownBlock} block - block from {@link markdownBlocks}.
+   * @returns {ChatMarkdownTableBlock} the table-shaped block.
+   * @method
+   */
+  asTable(block: ChatMarkdownBlock): ChatMarkdownTableBlock {
+    return block as ChatMarkdownTableBlock;
+  }
+
+  /**
+   * @description Resolve the href of an inline link token.
+   * @summary Returns the target only for link tokens that pass the shared
+   * {@link isSafeMarkdownHref} policy; unsafe links render as plain text.
+   * @param {ChatMarkdownInline} token - inline token to resolve.
+   * @returns {string | null} the safe href, or `null` when the token is not a safe link.
+   * @method
+   */
+  linkHref(token: ChatMarkdownInline): string | null {
+    return token.type === "link" && isSafeMarkdownHref(token.href)
+      ? token.href
+      : null;
+  }
+
+  /**
+   * @description Check whether an inline link token points to an external HTTP(S) target.
+   * @summary External links render with `target="_blank"` and `rel="noopener noreferrer"`.
+   * @param {ChatMarkdownInline} token - inline token to inspect.
+   * @returns {boolean} `true` when the token is a link to an `http(s)://` target.
+   * @method
+   */
+  isExternalLink(token: ChatMarkdownInline): boolean {
+    return token.type === "link" && /^https?:\/\//i.test(token.href);
+  }
+
+  /**
+   * @description Tokenize one line of inline markdown for template rendering.
+   * @summary Delegates to the shared `tokenizeChatMarkdownInline` helper.
+   * @param {string} text - the inline markdown text.
+   * @returns {ChatMarkdownInline[]} the ordered inline tokens.
+   * @method
+   */
+  inline(text: string): ChatMarkdownInline[] {
+    return tokenizeChatMarkdownInline(text);
   }
 }

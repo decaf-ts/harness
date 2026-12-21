@@ -334,10 +334,6 @@ export {
 export type {
   HarnessFilePreviewKind,
   IHarnessFilePreviewTheme,
-  InlineToken,
-  InlineTokenType,
-  MarkdownBlock,
-  MarkdownBlockType,
 } from "./workspaces/harness-file-preview/theme";
 export {
   parsePatchFiles,

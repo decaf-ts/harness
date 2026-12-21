@@ -33,86 +33,119 @@
           @for (block of markdownBlocks(); track $index) {
             @switch (block.type) {
               @case ('heading') {
-                @switch (block.level) {
+                @let heading = asHeading(block);
+                @switch (heading.level) {
                   @case (1) {
-                    <h1 [class]="theme.heading1">{{ block.text }}</h1>
+                    <h1 [class]="theme.heading1">
+                      <ng-container
+                        [ngTemplateOutlet]="inlineTpl"
+                        [ngTemplateOutletContext]="{ $implicit: heading.inline }"
+                      />
+                    </h1>
                   }
                   @case (2) {
-                    <h2 [class]="theme.heading2">{{ block.text }}</h2>
+                    <h2 [class]="theme.heading2">
+                      <ng-container
+                        [ngTemplateOutlet]="inlineTpl"
+                        [ngTemplateOutletContext]="{ $implicit: heading.inline }"
+                      />
+                    </h2>
                   }
                   @case (3) {
-                    <h3 [class]="theme.heading3">{{ block.text }}</h3>
+                    <h3 [class]="theme.heading3">
+                      <ng-container
+                        [ngTemplateOutlet]="inlineTpl"
+                        [ngTemplateOutletContext]="{ $implicit: heading.inline }"
+                      />
+                    </h3>
                   }
                   @case (4) {
-                    <h4 [class]="theme.heading4">{{ block.text }}</h4>
+                    <h4 [class]="theme.heading4">
+                      <ng-container
+                        [ngTemplateOutlet]="inlineTpl"
+                        [ngTemplateOutletContext]="{ $implicit: heading.inline }"
+                      />
+                    </h4>
                   }
                   @default {
-                    <h5 [class]="theme.heading5">{{ block.text }}</h5>
+                    <h5 [class]="theme.heading5">
+                      <ng-container
+                        [ngTemplateOutlet]="inlineTpl"
+                        [ngTemplateOutletContext]="{ $implicit: heading.inline }"
+                      />
+                    </h5>
                   }
                 }
               }
               @case ('code') {
+                @let code = asCode(block);
                 <pre
                   [class]="theme.codeBlock"
                   data-testid="harness-file-preview-pre"
-                ><code [attr.data-lang]="block.lang ?? ''">{{ block.text }}</code></pre>
+                ><code [attr.data-lang]="code.language ?? ''">{{ code.code }}</code></pre>
               }
               @case ('list') {
-                @if (block.ordered) {
-                  <ol
-                    [class]="theme.list"
-                    class="list-decimal"
-                  >
-                    @for (item of block.items ?? []; track $index) {
-                      <li>
-                        @for (token of inline(item); track $index) {
-                          <ng-container
-                            [ngTemplateOutlet]="tokenTpl"
-                            [ngTemplateOutletContext]="{ $implicit: token }"
-                          />
+                @let list = asList(block);
+                <ng-container
+                  [ngTemplateOutlet]="listTpl"
+                  [ngTemplateOutletContext]="{ $implicit: list }"
+                />
+              }
+              @case ('table') {
+                @let table = asTable(block);
+                <div
+                  [class]="theme.tableWrap"
+                  data-testid="harness-file-preview-table-wrap"
+                >
+                  <table [class]="theme.table" data-testid="harness-file-preview-table">
+                    <thead>
+                      <tr [class]="theme.tableRow">
+                        @for (cell of table.header; track $index) {
+                          <th [class]="theme.tableHead" scope="col">
+                            <ng-container
+                              [ngTemplateOutlet]="inlineTpl"
+                              [ngTemplateOutletContext]="{ $implicit: cell }"
+                            />
+                          </th>
                         }
-                      </li>
-                    }
-                  </ol>
-                } @else {
-                  <ul
-                    [class]="theme.list"
-                    class="list-disc"
-                  >
-                    @for (item of block.items ?? []; track $index) {
-                      <li>
-                        @for (token of inline(item); track $index) {
-                          <ng-container
-                            [ngTemplateOutlet]="tokenTpl"
-                            [ngTemplateOutletContext]="{ $implicit: token }"
-                          />
-                        }
-                      </li>
-                    }
-                  </ul>
-                }
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of table.rows; track $index) {
+                        <tr [class]="theme.tableRow">
+                          @for (cell of row; track $index) {
+                            <td [class]="theme.tableCell">
+                              <ng-container
+                                [ngTemplateOutlet]="inlineTpl"
+                                [ngTemplateOutletContext]="{ $implicit: cell }"
+                              />
+                            </td>
+                          }
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
               }
               @case ('quote') {
+                @let quote = asQuote(block);
                 <blockquote [class]="theme.quote">
-                  @for (token of inline(block.text ?? ''); track $index) {
-                    <ng-container
-                      [ngTemplateOutlet]="tokenTpl"
-                      [ngTemplateOutletContext]="{ $implicit: token }"
-                    />
-                  }
+                  <ng-container
+                    [ngTemplateOutlet]="inlineTpl"
+                    [ngTemplateOutletContext]="{ $implicit: quote.inline }"
+                  />
                 </blockquote>
               }
               @case ('hr') {
                 <hr [class]="theme.hr" />
               }
               @default {
+                @let paragraph = asParagraph(block);
                 <p>
-                  @for (token of inline(block.text ?? ''); track $index) {
-                    <ng-container
-                      [ngTemplateOutlet]="tokenTpl"
-                      [ngTemplateOutletContext]="{ $implicit: token }"
-                    />
-                  }
+                  <ng-container
+                    [ngTemplateOutlet]="inlineTpl"
+                    [ngTemplateOutletContext]="{ $implicit: paragraph.inline }"
+                  />
                 </p>
               }
             }
@@ -126,36 +159,81 @@
   </div>
 </section>
 
-<ng-template
-  #tokenTpl
-  let-token
->
-  @switch (token.type) {
-    @case ('code') {
-      <code
-        class="rounded bg-gray-100 px-1 py-0.5 font-mono text-[0.85em] text-gray-800 dark:bg-white/[0.08] dark:text-gray-100"
-      >
+<ng-template #inlineTpl let-tokens>
+  @for (token of tokens; track $index) {
+    @switch (token.type) {
+      @case ('code') {
+        <code
+          class="rounded bg-gray-100 px-1 py-0.5 font-mono text-[0.85em] text-gray-800 dark:bg-white/[0.08] dark:text-gray-100"
+        >
+          {{ token.value }}
+        </code>
+      }
+      @case ('strong') {
+        <strong>{{ token.value }}</strong>
+      }
+      @case ('em') {
+        <em>{{ token.value }}</em>
+      }
+      @case ('link') {
+        @if (linkHref(token); as href) {
+          <a
+            [class]="theme.link"
+            [href]="href"
+            [attr.target]="isExternalLink(token) ? '_blank' : null"
+            [attr.rel]="isExternalLink(token) ? 'noopener noreferrer' : null"
+          >
+            {{ token.value }}
+          </a>
+        } @else {
+          {{ token.value }}
+        }
+      }
+      @default {
         {{ token.value }}
-      </code>
+      }
     }
-    @case ('strong') {
-      <strong>{{ token.value }}</strong>
-    }
-    @case ('em') {
-      <em>{{ token.value }}</em>
-    }
-    @case ('link') {
-      <a
-        [class]="theme.link"
-        [href]="token.href"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        {{ token.value }}
-      </a>
-    }
-    @default {
-      {{ token.value }}
-    }
+  }
+</ng-template>
+
+<ng-template #listTpl let-list>
+  @if (list.ordered) {
+    <ol
+      [class]="theme.list"
+      class="list-decimal"
+      [attr.start]="list.start > 1 ? list.start : null"
+    >
+      @for (item of list.items; track $index) {
+        <li>
+          <ng-container
+            [ngTemplateOutlet]="inlineTpl"
+            [ngTemplateOutletContext]="{ $implicit: item.inline }"
+          />
+          @for (child of item.children; track $index) {
+            <ng-container
+              [ngTemplateOutlet]="listTpl"
+              [ngTemplateOutletContext]="{ $implicit: child }"
+            />
+          }
+        </li>
+      }
+    </ol>
+  } @else {
+    <ul [class]="theme.list" class="list-disc">
+      @for (item of list.items; track $index) {
+        <li>
+          <ng-container
+            [ngTemplateOutlet]="inlineTpl"
+            [ngTemplateOutletContext]="{ $implicit: item.inline }"
+          />
+          @for (child of item.children; track $index) {
+            <ng-container
+              [ngTemplateOutlet]="listTpl"
+              [ngTemplateOutletContext]="{ $implicit: child }"
+            />
+          }
+        </li>
+      }
+    </ul>
   }
 </ng-template>
