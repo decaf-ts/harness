@@ -7,9 +7,10 @@ Sidebar header actions area rendered in the Workspace left sidebar header row
 
 - `collapsed` (`input<boolean>`, default `false`) — renders the buttons at rail size.
 - Registry (`menu-actions.registry.ts`):
-  - `IMenuAction` — `id`, `labelKey`, `icon`, `order`, optional `route` or `handler`.
+  - `IMenuAction` — `id`, `labelKey`, `icon`, `order`, optional `route` or `handler`, optional `shortcut` (shortcut command id).
   - `registerMenuAction(entry)` — registers or replaces by `id`; returns a disposer.
   - `menuActions` — read-only signal sorted by `order`.
+  - `HARNESS_SHORTCUT_KEYS` — optional injection token (`ShortcutKeyLookup`) returning the bound shortcut keys for a command id; its root default returns an empty list, so a row renders no shortcut text until a host provides bound keys.
   - Seeded with `HOME_MENU_ACTION` (`id: "home"`, `menu.home`, `ti-home`, route `/home`) only.
 
 ## Behavior
@@ -19,7 +20,16 @@ Sidebar header actions area rendered in the Workspace left sidebar header row
   (orders 1-3), so all four render inline with no overflow button.
 - Extra actions move into an overflow "..." button opening the library `ngx-decaf-dropdown` with
   `ngx-decaf-dropdown-item` rows (route navigates; otherwise `handler` runs).
-- Every button carries a translated `aria-label` and the library tooltip.
+- In `list` mode (`HarnessPreferencesService.workspace().sidebarActions === "list"`) on an expanded
+  or pinned sidebar the same registered actions render as a vertical list of labelled rows below
+  the logo line, above the workspace selector, with no overflow button
+  (`data-testid="shell-menu-action-row-<id>"`). Each row renders the icon, the translated label and,
+  when the action names a shortcut with a bound key lookup, the shortcut keys right-aligned
+  (`data-testid="shell-menu-action-shortcut"`); rows with no shortcut or an unbound one render no
+  shortcut text. A row runs the same route or handler as the icon button.
+- In the collapsed rail `list` mode falls back to the icon buttons (the rail has no room for
+  labels). The mode switch is signal-driven and needs no reload.
+- Every button carries a translated `aria-label`; icon-only buttons also carry the library tooltip.
 
 ## Gotchas
 

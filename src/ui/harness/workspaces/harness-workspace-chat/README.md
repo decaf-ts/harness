@@ -54,8 +54,19 @@ scrolls `[data-slot="transcript"]` so the target message is at the top (reduced 
 a scroll listener tracks the user message in the transcript top area as the active mark. Items
 and previews update live while a reply streams.
 
+## Branding readers
+
+The empty-session greeting injects the root `HarnessPreferencesService` (`src/ui/harness/settings`):
+a non-empty `branding.heroHeadline` replaces the translated `harness.workspace.greeting.title` as
+the greeting title, and a non-empty `branding.heroBadge` renders through the greeting's `badge`
+input (empty or whitespace-only values render neither override). The workspace greeting theme
+override carries the badge styling with harness tokens. Saving branding text in Settings updates
+the signals, so the readers update without a reload.
+
 ## Gotchas
 
+- The workspace chat reads branding through `HarnessPreferencesService` provided by the host app
+  (`HARNESS_PREFERENCES_API` bound to `HarnessApiClient`).
 - Do not regress `data-testid="workspace-chat"`, `workspace-composer`, `workspace-footer`,
   `workspace-footer-folder`, `workspace-footer-local`, `workspace-footer-branch` and
   `data-nav-id`; the workspace walks select them.

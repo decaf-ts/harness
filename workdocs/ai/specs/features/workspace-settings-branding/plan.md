@@ -1,6 +1,6 @@
 # Workspace settings and branding
 
-**Approved**: 2026-12-21 - user: "reduz o tamanho da logo do workspace tmbm, vai em [the reference application] e pega as configs que temos pra trazer tmbm. ja pega tmbm a parte da marca. usa o o planner do time para criar duas spec leans, uma para os ajutes mais simples, outra para essa segunda parte de [the reference application]" (team mode: plan review waived; verification is the team reviewer's; the reference application's name is redacted from the quote by the repository rule)
+**Approved**: 2026-12-21 - user: "reduz o tamanho da logo do workspace tmbm, vai em [the reference application] e pega as configs que temos pra trazer tmbm. ja pega tmbm a parte da marca. usa o o planner do time para criar duas spec leans, uma para os ajutes mais simples, outra para essa segunda parte de [the reference application]" and "to indo dormir, segue sozinho até finalizar a fila inteira que combinamos" (team mode: plan review waived; verification is the team reviewer's; the reference application's name is redacted from the quote by the repository rule)
 
 ## Problem
 
@@ -212,7 +212,7 @@ Implementer and reviewer load these before touching the area (project-local firs
 - `decaf-angular-component` - the changed `src/ui` components (`chat-greeting`, workspace chat) and the actions component keep the `theme.ts` class map
 - `decaf-angular-styling` - list-mode rows, badge and the expand button use Tailwind tokens with `dark:` pairs
 - `decaf-angular-pages` - the settings menu entries and their routes
-- `decaf-angular-testing` - the `*.regression.spec.ts` specs
+- `decaf-angular-testing` - the frontend test rules; the frontend Vitest runner is red at base (`BUG-17-12-2026-05`, `TICKET-17-12-2026-11`, `TICKET-20-12-2026-04`), so no `*.spec.ts` is written and the unit tests are Jest under `tests/unit` (the browser walks are the UI proof)
 - `harness-plugin` - the settings registry shares the plugin settings contract (`PLUGIN_SETTINGS`)
 - `frontend-design` (global) - mandatory UI gate of the repo contract
 - `angular` (global) - signals, effects, the root service
@@ -260,4 +260,4 @@ None - the product matches the source
 - ai-memory `notes/harness-ui-pending-fixes-queue.md` (2026-12-21), item 3 - the actions display modes switched in workspace settings
 - owner screenshots 4, 5 and 6 (list rows, workspace preferences, branding) - reference only, not stored in the repository (orchestrator instruction: never copy them into the repo)
 - the reference application's settings code (read-only, surveyed 2026-12-21) - the inventory above, the caps 512 KB / 256 KB, the media types, the 80-character headline and the work folder rule
-- spec `workspace-sidebar-fixes` - must land first: it moves the actions to the logo line that list mode switches
+- spec `workspace-sidebar-fixes` (landed at `567d4ab`) - moved the actions to the logo line that list mode switches

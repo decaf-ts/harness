@@ -22,6 +22,7 @@ import { DcfChatGreetingComponent } from '@decaf-ts/for-angular/agent';
 | --- | --- | --- |
 | `variant` | `'greeting'` | `'greeting'` hero or `'info'` panel; invalid values fall back to greeting. |
 | `title` | `null` | Overrides the translated heading and section accessible name. |
+| `badge` | `null` | Optional badge rendered beside the heading when its trimmed value is non-empty (`data-slot="badge"`). |
 | `message` | `null` | Overrides the translated body copy. |
 | `icon` | `'sparkles'` | Tabler icon name shown in the info variant. |
 | `iconSize` | `28` | Icon size in pixels. |
@@ -39,7 +40,7 @@ conversation state itself. The caller owns projected content and link behavior.
 
 ## Theme and accessibility
 
-`chatGreetingTheme` defines the root, variant, icon, copy, projection and link slots. The greeting
+`chatGreetingTheme` defines the root, variant, icon, copy, projection, title row (`titleRow`), badge and link slots. The title row groups the heading and optional badge; the badge uses the primary tint pair in both palettes. The greeting
 uses translated defaults from `component.agent.greeting` in both catalogs; supplied text inputs
 take precedence. The section is a named note. The optional link uses `DcfButtonComponent` with
 link semantics, a visible focus outline and a touch target larger than 24px. Its arrow and the
@@ -54,6 +55,7 @@ defines the keyframes used by the entrance animation and the host's block layout
 - Keep the upstream `greeting` and `info` variants and their defaults.
 - Preserve projected content and render it in both variants.
 - Keep caller title, message and link-label overrides.
+- Keep the badge hidden when `badge` is null or whitespace-only; keep `titleRow` wrapping the heading and badge.
 - Render the link only when `linkHref` is supplied and forward its click event.
 - Keep the icon visible only for the `info` variant.
 - Keep the Dcf-prefixed class, signals API and dark-palette reaction.
