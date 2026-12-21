@@ -3,6 +3,10 @@ generated_at: 2026-12-21T00:15:28Z
 author: claude/opus-5.5
 session: not available
 goal: "resolve the gen-ui, chat and settings artifacts in a separate worktree"
+resolved_by: "claude/sonnet-5.5"
+resolved_session: "2f58d598-8f5d-43b1-a4b3-463d809b5934"
+resolved_at: "2026-12-21"
+resolution: "resumed"
 ---
 
 # Handoff — 2026-12-21
