@@ -39,6 +39,15 @@ import { asError } from "../../utils/errors";
 import type { IMainTheme } from "./main.theme";
 import { mainTheme } from "./main.theme";
 
+/** Extracts the server validation detail from a client request error. */
+function saveErrorMessage(error: unknown): string {
+  const raw = asError(error).message;
+  const unwrapped = raw.replace(/^\[[^\]]+\]\[\d+\]\s*/, "");
+  const match = /^Harness REST \w+ .+ failed: ([\s\S]*) \(HTTP \d+\)$/.exec(unwrapped);
+  const detail = match ? match[1] : unwrapped;
+  return detail.replace(/^\[[^\]]+\]\[\d+\]\s*/, "").trim() || raw;
+}
+
 @Dynamic()
 @Component({
   selector: "app-main",
@@ -241,7 +250,7 @@ export class MainComponent {
         this.translate.instant("main.settingsSavedToast")
       );
     } catch (error) {
-      const message = asError(error).message;
+      const message = saveErrorMessage(error);
       this.submitError.set(message);
       void getNgxToast().error(
         `${this.translate.instant("main.settingsSaveError")} ${message}`

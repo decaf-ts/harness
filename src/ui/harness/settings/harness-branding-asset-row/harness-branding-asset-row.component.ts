@@ -33,10 +33,12 @@ const PICKER_MAX_FILE_SIZE_MB = 2;
 /** Extracts a readable message from an unknown rejection. */
 function errorMessage(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
-  const match = /^Harness REST \w+ [^:]+ failed: ([\s\S]*) \(HTTP \d+\)$/.exec(
-    raw
+  const unwrapped = raw.replace(/^\[[^\]]+\]\[\d+\]\s*/, "");
+  const match = /^Harness REST \w+ .+ failed: ([\s\S]*) \(HTTP \d+\)$/.exec(
+    unwrapped
   );
-  return match ? match[1] : raw;
+  const detail = match ? match[1] : unwrapped;
+  return detail.replace(/^\[[^\]]+\]\[\d+\]\s*/, "").trim() || raw;
 }
 
 /** Parses the first data URL emitted by the file upload into its type and base64 payload. */

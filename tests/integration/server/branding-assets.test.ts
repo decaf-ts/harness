@@ -205,6 +205,7 @@ describe("branding asset routes", () => {
   });
 
   test("C38 a foreign origin cannot upload branding", async () => {
+    await remove("logo");
     const before = await brandingSettings();
     const response = await fetch(`${baseUrl}/branding/logo`, {
       method: "PUT",

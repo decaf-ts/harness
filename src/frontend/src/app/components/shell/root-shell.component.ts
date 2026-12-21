@@ -233,12 +233,12 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
    * @description Brand text for a logo title or alternative text
    * @summary Uses the configured harness name when non-empty, otherwise the
    * supplied fallback.
-   * @param {string} fallback - value used when no harness name is set.
+   * @param {string} [fallback] - value used when no harness name is set.
    * @return {string} the branding text.
    */
-  protected logoText(fallback: string): string {
+  protected logoText(fallback?: string): string {
     const name = this.preferences.branding().harnessName.trim();
-    return name.length ? name : fallback;
+    return name.length ? name : (fallback ?? "");
   }
 
   /**
@@ -246,8 +246,9 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
    * @return {void}
    */
   protected handleExpandSidebar(): void {
+    // Pin first: a freshly mounted desktop menu re-collapses unless it is fixed.
+    this.menuService.fixed.set(true);
     this.menuService.collapsed.set(false);
-    this.menuService.fixed.set(false);
   }
 
   /**
