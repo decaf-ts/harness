@@ -725,3 +725,44 @@ Incremental diff only (`git diff f5f6a9e..HEAD`: commits `e7f640a`, `6e7c430`;
 STATUS: DONE
 
 VERDICT1: CHANGES REQUESTED
+
+## Fix round 2
+
+**Finding addressed:** refusing finding 1 (round 1 re-review, MEDIUM) — `mergeActionTranscript`
+duplicated an intervening normal turn when a later GenUI action completed.
+
+**Root cause.** `mergeActionTranscript` sliced durable history from the FIRST `genui/action` event in
+the whole session. Any normal turn between that first action and the current action was therefore
+re-projected; live messages for that turn carry SDK ids (`sdk-...`, `harness:...:assistant`) while
+the replayed messages carry durable ids, so the id-set dedupe appended duplicate copies.
+
+**Fix.** `src/ui/harness/workspaces/harness-session-transcript.ts`: `mergeActionTranscript` now finds
+the LAST `genui/action` event (reverse scan, ES2022-safe) and projects only from there, so only the
+current action turn is appended; earlier normal turns stay as their live messages. JSDoc updated and
+the workspace chat README wording tightened.
+
+**Guarding test.** `tests/unit/core/agent/turn-activity.test.ts`:
+`does not duplicate an intervening normal turn when a later GenUI action completes` builds
+action 1 -> normal live turn (SDK ids) -> action 2 and asserts the merged ids contain exactly the
+current live list plus the two new action-2 durable messages, with no `user-3`, no `s:11`, one `MID`
+and `Picked A.`.
+
+**Affected checks rerun:**
+- root tsc exit 0; frontend tsc gate exit 0; eslint on changed files exit 0.
+- unit (`turn-activity.test.ts`, `selector.test.ts`, `workspace-queue-state.test.ts`):
+  `Test Suites: 3 passed, 3 total`, `Tests: 24 passed, 24 total`, exit 0.
+- live walk C11 (`evidence/fix2-live-walk.md`, raw `evidence/fix2-live-walk.json`): fresh workspace
+  session `agent-chat-1797848333591-1`, real `custom`/`pdm` env into API only, isolated data dirs,
+  page via `HARNESS_API_BASE_URL` init script. Pick B (action seq 19, turn end 29) -> normal turn
+  `Reply with exactly: MID` -> Pick A on same block (action seq 40, turn end 50). After Pick A:
+  `midUser: 1`, `midReply: 1`, `pickA: 1`, `pickB: 1`, 8 messages (user/assistant x4); blocks stayed
+  `text:4` / `text:4:inline:0` / `text:4:inline:1`; provenance `data-status="sent"` `pick_a` on block
+  0 and `pick_b` on block 1; no application console error. Servers stopped by PID; `environment.ts`
+  untouched.
+
+**Files changed:** `src/ui/harness/workspaces/harness-session-transcript.ts`,
+`src/ui/harness/workspaces/harness-workspace-chat/README.md`,
+`tests/unit/core/agent/turn-activity.test.ts`, plus this `REPORT.md` and `checks.md` (evidence files
+left untracked).
+
+FIX2: DONE

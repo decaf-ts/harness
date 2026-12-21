@@ -330,4 +330,69 @@ describe("Workspace turn activity live parity", () => {
     const durableOnly = events.filter((entry) => entry.type !== "genui/action");
     expect(mergeActionTranscript(durableOnly, live as never)).toBe(live as never);
   });
+
+  it("does not duplicate an intervening normal turn when a later GenUI action completes", () => {
+    const sessionId = "s";
+    const event = (
+      seq: number,
+      type: string,
+      payload: Record<string, unknown>,
+      ts: number
+    ): SessionEvent =>
+      new SessionEvent({
+        id: `${sessionId}:${seq}`,
+        sessionId,
+        seq,
+        type,
+        payload,
+        ts,
+      });
+    const actionUser = (name: string) => `[genui-action] ${name}\n{"label":"${name}"}`;
+    const events = [
+      event(0, "turn/start", { turnId: "turn-0" }, 1000),
+      event(1, "user/message", { id: "user-1", role: "user", content: "show options" }, 1100),
+      event(2, "assistant/message", { message: { id: "a-1", role: "assistant", content: [{ type: "text", text: "options" }] } }, 1500),
+      event(3, "turn/end", { turnId: "turn-0", status: "done" }, 2000),
+      event(4, "genui/action", { sessionId, name: "pick_b" }, 2100),
+      event(5, "turn/start", { turnId: "turn-1" }, 2200),
+      event(6, "user/message", { id: "user-action-1", role: "user", content: actionUser("pick_b") }, 2300),
+      event(7, "assistant/message", { message: { id: "a-2", role: "assistant", content: [{ type: "text", text: "Picked B." }] } }, 2800),
+      event(8, "turn/end", { turnId: "turn-1", status: "done" }, 3000),
+      event(9, "turn/start", { turnId: "turn-mid" }, 3100),
+      event(10, "user/message", { id: "user-3", role: "user", content: "Reply with exactly: MID" }, 3200),
+      event(11, "assistant/message", { message: { id: "a-mid", role: "assistant", content: [{ type: "text", text: "MID" }] } }, 3500),
+      event(12, "turn/end", { turnId: "turn-mid", status: "done" }, 4000),
+      event(13, "genui/action", { sessionId, name: "pick_a" }, 4100),
+      event(14, "turn/start", { turnId: "turn-2" }, 4200),
+      event(15, "user/message", { id: "user-action-2", role: "user", content: actionUser("pick_a") }, 4300),
+      event(16, "assistant/message", { message: { id: "a-3", role: "assistant", content: [{ type: "text", text: "Picked A." }] } }, 4800),
+      event(17, "turn/end", { turnId: "turn-2", status: "done" }, 5000),
+    ];
+    const live = [
+      { id: "sdk-user-1", role: "user", parts: [{ type: "text", text: "show options" }] },
+      { id: "harness:run-1:assistant", role: "assistant", parts: [{ type: "text", text: "options" }] },
+      { id: "user-action-1", role: "user", parts: [{ type: "text", text: actionUser("pick_b") }] },
+      { id: "s:7", role: "assistant", parts: [{ type: "text", text: "Picked B." }] },
+      { id: "sdk-user-2", role: "user", parts: [{ type: "text", text: "Reply with exactly: MID" }] },
+      { id: "harness:run-2:assistant", role: "assistant", parts: [{ type: "text", text: "MID" }] },
+    ];
+
+    const merged = mergeActionTranscript(events, live as never) as unknown as Array<Record<string, any>>;
+
+    expect(merged.map((message) => message["id"])).toEqual([
+      "sdk-user-1",
+      "harness:run-1:assistant",
+      "user-action-1",
+      "s:7",
+      "sdk-user-2",
+      "harness:run-2:assistant",
+      "user-action-2",
+      "s:16",
+    ]);
+    expect(merged).toHaveLength(live.length + 2);
+    expect(JSON.stringify(merged)).not.toContain("user-3");
+    expect(JSON.stringify(merged)).not.toContain("s:11");
+    expect(JSON.stringify(merged).match(/"MID"/g)).toHaveLength(1);
+    expect(JSON.stringify(merged.at(-1))).toContain("Picked A.");
+  });
 });

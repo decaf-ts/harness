@@ -131,8 +131,9 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
  * @description Append durable GenUI action turns to an existing live transcript
  * @summary Preserves the current messages (and their live block components) so part ids
  * and per-block action provenance stay stable across the action turn end, and appends only
- * messages projected from the first `genui/action` event onward whose ids are not already in
- * the current transcript.
+ * messages projected from the last `genui/action` event onward whose ids are not already in
+ * the current transcript. Slicing from the last action keeps earlier normal turns out of the
+ * projection so their live and durable ids cannot duplicate them.
  * @param {HarnessSessionEvent[]} events - durable session events in ascending `seq`.
  * @param {ChatMessages} current - messages currently rendered in the SDK chat.
  * @return {ChatMessages} the current list plus any new action-turn messages (same reference when none).
@@ -143,7 +144,13 @@ export function mergeActionTranscript(
   events: HarnessSessionEvent[],
   current: ChatMessages
 ): ChatMessages {
-  const actionIndex = events.findIndex((event) => event.type === "genui/action");
+  let actionIndex = -1;
+  for (let index = events.length - 1; index >= 0; index--) {
+    if (events[index]?.type === "genui/action") {
+      actionIndex = index;
+      break;
+    }
+  }
   if (actionIndex < 0) return current;
   const { messages: durable } = sessionTranscript(events.slice(actionIndex));
   const existing = new Set(
