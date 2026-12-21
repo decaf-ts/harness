@@ -258,13 +258,15 @@ Hard rules (from the library contract):
 - **Library components first.** Use `@decaf-ts/for-angular` components before
   any native element or hand-built markup; a missing capability is a
   workaround plus a ticket, not a fork.
-- **Harness, gen-ui, slots and agent components live in `src/ui`, not in
+- **Harness, gen-ui, slots, agent and files components live in `src/ui`, not in
   `@decaf-ts/for-angular`.** The sources under `src/ui/harness`, `src/ui/gen-ui`,
-  `src/ui/slots` and `src/ui/agent` are the only copy of those components for
-  this repository (the owner moved them out of the library). Import them
-  through the `tsconfig` aliases `@harness/ui` (`src/ui/harness/public-api.ts`),
-  `@harness/gen-ui`, `@harness/slots` and `@harness/agent`, never from
-  `@decaf-ts/for-angular/harness-ui`, `.../gen-ui`, `.../slots` or `.../agent`:
+  `src/ui/slots`, `src/ui/agent` and `src/ui/files` are the only copy of those
+  components for this repository (the owner moved them out of the library).
+  Import them through the `tsconfig` aliases `@harness/ui`
+  (`src/ui/harness/public-api.ts`), `@harness/gen-ui`, `@harness/slots`,
+  `@harness/agent` and `@harness/files` (`src/ui/files/public-api.ts`), never
+  from `@decaf-ts/for-angular/harness-ui`, `.../gen-ui`, `.../slots`, `.../agent`
+  or `.../files`:
   those library entries resolve through the `node_modules` symlink to the old
   `angular-lib` build and are stale. Look for a ready component in `src/ui/*`
   first, and change it there; a change made only in the library has to be

@@ -44,7 +44,7 @@ allowlist.
   rewrite, bounded walker, config, and errors.
 - Does not own the harness seams it consumes (`BundleContext`, `EventBus`,
   `ToolRegistry`, `SessionLogService`, the `agent/request` hook). The Angular
-  widgets live in `for-angular/src/files` (`@decaf-ts/for-angular/files`) and
+  widgets live in `src/ui/files` of the harness (`@harness/files`) and
   remain the rendered UI.
 - `harness/upstream/plugins/**` is reference-only. Never modify it, never
   import from it, and never reference `upstream/` from shipped code.

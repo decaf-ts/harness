@@ -1210,7 +1210,8 @@ node bin/harness.cjs web
 | `FILES__SURFACE__ENABLED` | `true` | Mount `/files`. |
 
 The reusable UI (`ngx-decaf-at-file-composer`, `-picker`, `-dock`, `-settings`)
-lives in the `@decaf-ts/for-angular/files` entry point; it wraps the existing
+lives in `src/ui/files` of the harness (imported through `@harness/files`); it
+wraps the existing
 `ngx-decaf-chat-composer` rather than forking it. The chat page mounts the
 at-file composer only when the files plugin is actually mounted (it probes
 `GET /files/settings`) and falls back to the default composer shell otherwise,
