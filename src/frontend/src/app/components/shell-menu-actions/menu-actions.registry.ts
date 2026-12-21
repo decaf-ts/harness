@@ -5,7 +5,7 @@
  * Each entry carries a stable id, an i18n label key, a Tabler icon, an order and either a route
  * or a handler; registering returns a disposer. The registry is seeded with ONLY the Home action.
  */
-import { signal } from '@angular/core';
+import { InjectionToken, signal } from '@angular/core';
 
 /** One action rendered in the sidebar header actions area. */
 export interface IMenuAction {
@@ -21,6 +21,8 @@ export interface IMenuAction {
   readonly route?: string;
   /** Callback invoked when the action is chosen and no route is set. */
   readonly handler?: () => void;
+  /** Optional shortcut command id whose bound keys render in list mode. */
+  readonly shortcut?: string;
 }
 
 const registered = signal<readonly IMenuAction[]>([]);
@@ -57,3 +59,12 @@ export const HOME_MENU_ACTION: IMenuAction = {
 };
 
 registerMenuAction(HOME_MENU_ACTION);
+
+/** Lookup returning the bound shortcut keys of a shortcut command id, or an empty list. */
+export type ShortcutKeyLookup = (commandId: string) => readonly string[];
+
+/** Optional injection token supplying bound shortcut keys for list-mode rows. */
+export const HARNESS_SHORTCUT_KEYS = new InjectionToken<ShortcutKeyLookup>(
+  'HARNESS_SHORTCUT_KEYS',
+  { providedIn: 'root', factory: () => () => [] },
+);

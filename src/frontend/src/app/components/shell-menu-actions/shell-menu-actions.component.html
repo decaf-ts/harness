@@ -1,3 +1,27 @@
+@if (listMode()) {
+  <div
+    [class]="theme.listRoot"
+    role="group"
+    [attr.aria-label]="'shell.menuActions.label' | translate"
+    data-testid="shell-menu-actions"
+  >
+    @for (action of actions(); track action.id) {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.listAction"
+        [attr.data-testid]="'shell-menu-action-row-' + action.id"
+        (clickEvent)="handleAction(action)"
+      >
+        <ngx-decaf-icon [name]="action.icon" size="small" aria-hidden="true" />
+        <span [class]="theme.listLabel">{{ action.labelKey | translate }}</span>
+        @if (shortcutText(action); as keys) {
+          <span [class]="theme.listShortcut">{{ keys }}</span>
+        }
+      </ngx-decaf-button>
+    }
+  </div>
+} @else {
 <div
   [class]="collapsed() ? theme.rootRail : theme.root"
   role="group"
@@ -55,3 +79,4 @@
     </div>
   }
 </div>
+}

@@ -3,7 +3,9 @@
  * @description Sidebar header actions area.
  * @summary Renders the entries of {@link menuActions} as icon buttons in `order`: the first
  * {@link MAX_INLINE_ACTIONS} inline, the rest grouped in an overflow "..." button backed by the
- * library dropdown. Route entries navigate through the Angular router; handler entries call
+ * library dropdown. In `list` display mode on an expanded or pinned sidebar the same actions
+ * render as a vertical list of labelled rows with no overflow button; the collapsed rail always
+ * falls back to icons. Route entries navigate through the Angular router; handler entries call
  * their callback. Only the Home action is seeded by the registry.
  * @class ShellMenuActionsComponent
  * @memberOf module:app/components/shell-menu-actions
@@ -25,8 +27,9 @@ import {
   DcfIconComponent,
   DcfTooltipDirective,
 } from "@decaf-ts/for-angular";
+import { HarnessPreferencesService } from "@harness/ui";
 import type { IMenuAction } from "./menu-actions.registry";
-import { menuActions } from "./menu-actions.registry";
+import { HARNESS_SHORTCUT_KEYS, menuActions } from "./menu-actions.registry";
 import type { IShellMenuActionsTheme } from "./theme";
 import { shellMenuActionsTheme } from "./theme";
 
@@ -60,12 +63,40 @@ export class ShellMenuActionsComponent {
   /** Id of the overflow dropdown panel. */
   protected readonly overflowMenuId = OVERFLOW_MENU_ID;
   private readonly router = inject(Router);
+  private readonly preferences = inject(HarnessPreferencesService);
+  private readonly shortcutLookup = inject(HARNESS_SHORTCUT_KEYS);
 
   /** Whether the sidebar renders its 64px collapsed rail. */
   readonly collapsed = input(false);
 
   /** Registered actions, sorted by `order`. */
   protected readonly actions = computed(() => menuActions());
+  /** Whether the labelled vertical list renders (list mode outside the rail). */
+  protected readonly listMode = computed(
+    () =>
+      this.preferences.workspace().sidebarActions === "list" && !this.collapsed(),
+  );
+
+  /**
+   * @description Shortcut keys bound to an action, ready for display
+   * @summary Returns no keys when the action names no shortcut, the shortcut
+   * is unbound, or its binding has an issue or conflict.
+   * @param {IMenuAction} action - action row.
+   * @return {string[]} the display keys, possibly empty.
+   */
+  protected shortcutKeys(action: IMenuAction): string[] {
+    if (!action.shortcut) return [];
+    return [...this.shortcutLookup(action.shortcut)];
+  }
+
+  /**
+   * @description Shortcut text right-aligned in one list row
+   * @param {IMenuAction} action - action row.
+   * @return {string} the joined keys, or an empty string.
+   */
+  protected shortcutText(action: IMenuAction): string {
+    return this.shortcutKeys(action).join("+");
+  }
   /** Actions rendered inline in the row. */
   protected readonly inlineActions = computed(() =>
     this.actions().slice(0, MAX_INLINE_ACTIONS)
