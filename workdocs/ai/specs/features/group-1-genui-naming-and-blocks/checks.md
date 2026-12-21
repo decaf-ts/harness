@@ -95,11 +95,11 @@ Proof: run jest | ✓ C22 STATE.md holds the fence and tool alias decisions
 
 **C23** - A real-model turn emits a ```decaf-ui fence and calls `validate_decaf_ui`; the browser renders the UI block (AC 24)
 Proof: walk - boot the worktree on free ports with isolated data and the real `custom` provider (model `pdm`, never the mock, key never printed), open the workspace chat, ask for a small table UI (≥3 nodes or a table triggers validation): record the durable `assistant/message` text (```decaf-ui fence, no `dsh-ui`), the durable `tool/call` name `validate_decaf_ui` (no `validate_dsh_ui`), and the rendered component in the browser; save AFTER evidence under `<spec>/evidence/`
-**Walked:**
+**Walked:** session `agent-chat-1797838747604-1`, `custom`/`pdm`; durable events have `tool/call` `validate_decaf_ui` and an `assistant/message` text with a ```decaf-ui table fence (no legacy names); browser rendered the table (`Generated interface`, Option A/Option B); evidence `after-table-light-wide.png`, `after-table-hover-dark-wide.png`, details `evidence/after-live-walk.md` (API 3987 / web 4210).
 
 **C24** - A persisted session with a legacy ```dsh-ui fence renders its component on reopen, and a historical `validate_dsh_ui` call resolves through `ToolRegistry` (AC 25)
 Proof: walk - seed/open a session whose assistant message contains a ```dsh-ui fence (JSON component tree), open it in the browser: record the rendered GenUI component and the absence of a raw code block; execute a `validate_dsh_ui` call through the booted server and record `isError: false` and `status=valid`; save AFTER evidence under `<spec>/evidence/`
-**Walked:**
+**Walked:** NOT PROVEN live — the boot used the RAM session adapter and the job scratch store was removed when the session ended, so a legacy `dsh-ui` session could not be seeded/reopened; legacy fence and tool alias paths are proven by Jest C1, C4, C5, C6, C8, C13 and the paused spec legacy cases (`evidence/after-live-walk.md`).
 
 **C25** - Existing GenUI guard, render and fence-feedback behaviour is unchanged (regression guards)
 Proof: run jest | ✓ renders a valid spec and carries the repaired spec in presentationMeta
@@ -115,13 +115,13 @@ Proof: run jest | ✓ C27 a single GenUI fence keeps its existing block and spec
 
 **C28** - Two blocks of one part each restore their own typed input after reload, and the second block relays its own blockId/specId (AC 28)
 Proof: walk - open a real-model reply with two `decaf-ui` fences each containing a text input in the workspace chat, type `alpha` in the first and `beta` in the second, reload the page: read both inputs and the baseline localStorage keys; trigger an action in the second block and read the `POST /genui/actions` body (`blockId`, `specId` distinct); also open a reply with one fence and confirm its stored key stays `<partId>` / `<partId>:inline`; save AFTER evidence under `<spec>/evidence/`
-  **Walked:** 
+  **Walked:** PARTIAL / NOT PROVEN — live DOM showed distinct `data-genui-block`/`data-genui-spec` (`text:4` with `text:4:inline:0` / `text:4:inline:1`) and localStorage keys/values `first=alpha` and `second=beta` under the `:0` and `:1` keys; after reload the replay part id changed from `text:4` to `text:1` (`AgentChatService.projectParts` index-based `text:${index}` at `src/ui/agent/services/AgentChatService.ts:399`), both inputs came back empty and the action relay was not triggered. Pre-existing part-id drift outside this spec's files; finding recorded in `REPORT.md` and `evidence/after-live-walk.md`.
 
 ### S6 - GenUI table row hover
 
 **C29** - Hovering a GenUI table row paints a non-transparent background in light and dark palettes and returns to transparent on leave (AC 29)
 Proof: walk - in a `decaf-ui` reply with a table hover a body row, read computed `background-color` of the row and a cell in light and in `.dcf-palette-dark`, move the pointer away and read it again; record the four measured values (`hoverLight`, `hoverDark`, rest both)
-  **Walked:** 
+  **Walked:** hoverLight `tr`/`td` = `oklch(0.985 0.002 247.839)`; hoverDark `tr`/`td` = `oklab(0.999994 0.0000455678 0.0000200868 / 0.05)`; rest light and dark `tr`/`td` = `rgba(0, 0, 0, 0)` (pointer over first body row, `.dcf-palette-dark` present on `html` for dark); details `evidence/after-live-walk.md`.
 
 **C30** - The GenUI table row theme uses the light/dark hover token pair and no literal colour (AC 30)
 Proof: run jest | ✓ C30 GenUI table base carries the light and dark hover utilities
@@ -162,8 +162,8 @@ Proof: run jest | ✓ C30 GenUI table base carries the light and dark hover util
 
 ## Handoff
 
-- **Settled mid-build:** none
+- **Settled mid-build:** C28 exposed a pre-existing part-id drift: `AgentChatService.projectParts` ids text parts by array index (`text:${index}`), so a live part id `text:4` becomes `text:1` on replay after reload; persisted single- and multi-fence GenUI state therefore does not rehydrate after reload despite distinct per-segment keys. Out of this spec's file list; flagged in `REPORT.md`.
 - **Dispatched:** none
-- **Boundary:** none yet
+- **Boundary:** hover pair is on `TABLE_CELL_BASE` per plan and additionally on the table body `<tr>` in `genui-node.component.html` so the row element's computed background is non-transparent (plan AC 29); flagged in `REPORT.md`.
 - **Abandoned:** none
-- **Walked:** none yet
+- **Walked:** C23 walked (real model `custom`/`pdm`, `decaf-ui` table fence + `validate_decaf_ui` call, rendered table); C24 not proven live (RAM session store lost when the session ended; Jest aliases C1/C4/C5/C6/C8/C13 pass); C28 partially walked (distinct contexts and localStorage per block proven; reload restore failed on pre-existing part-id drift); C29 walked light/dark (`hoverLight`/`hoverDark` non-transparent, rest transparent); evidence in `evidence/after-live-walk.md`.

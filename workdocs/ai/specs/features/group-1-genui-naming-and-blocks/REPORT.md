@@ -163,3 +163,155 @@ C28 is the browser walk for persisted per-block state and action identity.
 - planner: not available
 
 PLANNER: DONE
+
+---
+
+# Implementer completion report — group-1-genui-naming-and-blocks
+
+**Implementer:** 2026-12-21, worktree `.claude/worktrees/genui`, branch `task/genui-2f58d598`.
+**Base commit:** `cf7d325230df8f697295a87bbe5ed4c188410364`. Planner `## Decision` (P1) and its
+defaults were adopted as instructed (owner asleep).
+
+## What was built and why
+
+- **Door 1 / S1 — fence vocabulary:** `GENUI_FENCE_LANGUAGE = 'decaf-ui'` and
+  `GENUI_FENCE_LANGUAGES = ['decaf-ui', 'dsh-ui'] as const` in both
+  `plugins/gen-ui/src/shared/fence-language.ts` and `src/ui/gen-ui/fence.ts`; the label matcher is
+  built from the list, `normalizeFenceLanguage` maps either label (case-insensitive, trailing
+  punctuation stripped) to `decaf-ui`, and `isGenuiFenceLanguage` compares against `decaf-ui`.
+  `extractDshUiFences` was renamed `extractGenuiFences` in `backend/fences/feedback.ts`; the
+  existing `splitGenuiFences`/`fenceFailures` paths cover both labels with no extra branch.
+- **Door 2 / S2 — tool rename and deprecated alias:** `GENUI_VALIDATE_TOOL_NAME =
+  "validate_decaf_ui"` and `GENUI_VALIDATE_TOOL_LEGACY_NAME = "validate_dsh_ui"` exported from
+  `backend/tools/genui.tools.ts`; `ValidateGenuiTool(fenceEnabled = true, name = canonical)`
+  exposes `name`/`description` per instance, the legacy description starts with
+  `Deprecated alias of validate_decaf_ui; kept for one release.` followed by the canonical
+  description; `genuiBundle` registers both instances under the same `settings.tools.validate`
+  gate. `RenderUiTool` and `VALIDATE_DESCRIPTION`/`VALIDATE_PARAMETERS` teach `decaf-ui`.
+- **S3 — prompt, skill and copy:** `prompts.ts`, `plugins/gen-ui/skills/genui/SKILL.md` (including
+  the invalid-label row `decafui` / `ds-ui` and `这八个字符`), `GenuiSkillProvider` description,
+  `shared/genui/i18n/{en,zh}.ts` (20 lines each, keys unchanged), frontend `en.json`/`pt.json`
+  `gen-ui`, marketplace `catalog.ts`, and comments in `config.ts`, `fence-repair.ts`,
+  `fence-resolve.ts`, `guard.ts`, `spec.ts`, `parse-partial.ts`, `runtime/schema.ts`,
+  `src/ui/gen-ui/index.ts`, `chat-message.component.ts` now use `decaf-ui`/`validate_decaf_ui`.
+- **S4 — docs and gates:** root/packaging READMEs, `AGENTS.md`, `PARITY.md` (row 500 plus a rename
+  note recording both legacy aliases), plugin workdocs, user guide, plugin catalog, mockup,
+  storyboard, component READMEs, `STATE.md` AD-013/AD-014, paused `src/ui` specs and fixture
+  comment; new `tests/unit/plugins/gen-ui/decaf-naming.test.ts` (C3, C12, C16, C17, C19-C22);
+  tool/fence/skill/integration tests updated for the new names and alias.
+- **S5 — per-segment identity:** new pure `genuiSegmentContext(context, index, total)` in
+  `src/ui/gen-ui/render-context.ts` (re-exported by `index.ts`): total <= 1 returns the base context
+  unchanged, otherwise `specId` becomes `${context.specId}:${index}` keeping `sessionId`/`blockId`.
+  `GenuiFenceComponent` computes `genuiSegmentCount` and `segmentContexts` and binds the segment
+  context to each inline `ngx-decaf-genui-block`; `panel: true` still publishes by
+  `context.sessionId`. `DcfChatMessageComponent.genuiContext` keeps the base per-part context
+  (`blockId: part.id`, `specId: ${part.id}:inline`) and its misleading JSDoc is corrected.
+- **S6 — table row hover:** `TABLE_CELL_BASE` carries `hover:bg-gray-50 dark:hover:bg-white/5`
+  (all cell variants inherit it); the table body `<tr>` in `genui-node.component.html` carries the
+  same pair so the row element's computed background is non-transparent too. New
+  `tests/unit/frontend/gen-ui/genui-node-hover.test.ts` (C30).
+
+**Data shape:** no persisted schema/entity change; one label list per side (canonical + legacy
+alias), one tool-name pair (canonical registration + deprecated second instance), and a per-fence
+`GenuiRenderContext` derived from the per-part base context (single fence unchanged).
+
+## Changed files and commits
+
+| Commit | Summary | Paths |
+| --- | --- | --- |
+| `3b0462f` | S1 fence vocabulary + first spec commit | `plugins/gen-ui/src/shared/fence-language.ts`, `src/ui/gen-ui/fence.ts`, `plugins/gen-ui/src/backend/fences/feedback.ts`, `tests/unit/plugins/gen-ui/{fence-json,fence-feedback,fence-feedback-service}.test.ts`, `tests/unit/frontend/gen-ui/genui-contract.test.ts`, `workdocs/ai/specs/STATE.md`, `workdocs/ai/specs/features/GROUPS.md`, spec folder files |
+| `c58c4c2` | S2 tool rename + deprecated alias | `plugins/gen-ui/src/backend/{tools/genui.tools.ts,bundle.ts}`, `tests/unit/plugins/gen-ui/{tools,visual-kind}.test.ts`, `tests/integration/server/{genui-plugin-boot,genui-plugin-default,genui-plugin-inactive,genui-fence-feedback}.test.ts`, `fixtures/p9v-plug-rows.ts`, `saa-3804-background-flows.test.ts` |
+| `93f19f7` | S3 prompt/skill/copy | `plugins/gen-ui/{src/backend/prompts.ts,skills/genui/SKILL.md,src/backend/skill/GenuiSkillProvider.ts,src/shared/{config,fence-repair,fence-resolve}.ts,src/shared/genui/{guard,spec,parse-partial,runtime/schema,i18n/en,i18n/zh}.ts}`, frontend `i18n/{en,pt}.json`, `plugins/extensions-marketplace/src/catalog.ts`, `src/ui/gen-ui/index.ts`, `tests/unit/plugins/gen-ui/{skill-provider,decaf-naming}.test.ts` |
+| `e6764d6` | S4 docs + paused specs | `AGENTS.md`, `PARITY.md`, `README.md`, `plugins/gen-ui/{AGENTS.md,README.md,package.json,workdocs/1-Header.md,workdocs/4-Description.md,workdocs/jsdocs.json}`, `workdocs/{5-HowToUse.md,plugin-catalog.md,ui-ux-proposal/mockups/extensions.html,user-guide/storyboard.scenario.ts}`, `src/ui/{agent/README.md,gen-ui/README.md,gen-ui/components/genui-fence/README.md}`, paused `src/ui/**/*.spec.ts`, `tests/fixtures/for-angular/agent/components/chat-message/chat-message.component.ts` |
+| `4171c0c` | S5 per-segment identity | `src/ui/gen-ui/render-context.ts`, `src/ui/gen-ui/components/genui-fence/genui-fence.component.{ts,html}`, `src/ui/agent/components/chat-message/chat-message.component.ts`, `tests/unit/frontend/gen-ui/genui-contract.test.ts` |
+| `c2d1c51` | S6 table hover theme/test | `src/ui/gen-ui/components/genui-node/theme.ts`, `tests/unit/frontend/gen-ui/genui-node-hover.test.ts` |
+| `aa62a6c` | S6 row hover + doc sync | `src/ui/gen-ui/components/genui-node/genui-node.component.html`, `theme.ts` property doc, `src/ui/gen-ui/README.md` |
+| final spec commit | checks/report/evidence updates (this file, `checks.md`, `evidence/after-*`) | spec folder |
+
+## Proof results (verbatim, final gates after `aa62a6c`)
+
+Gates, run one at a time in the foreground:
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Gen-ui plugin build | `npm --workspace @decaf-ts/harness-genui run build` | exit 0 (`Scripts built successfully.`) |
+| Server typecheck | `npx tsc -p tsconfig.json --noEmit` | exit 0 (`TypeScript: No errors found`) |
+| Frontend typecheck | `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 \| grep 'error TS' \| grep -vc TS6059)" = 0` | exit 0 |
+| Scoped lint | `npx eslint plugins/gen-ui/src src/ui/gen-ui/fence.ts tests/unit/plugins/gen-ui tests/unit/frontend/gen-ui --no-warn-ignored` | exit 0 (`ESLint: No issues found`) |
+| Scoped Jest (`Run jest` line of `checks.md`) | exact line from `checks.md` | exit 0: `Test Suites: 20 passed, 20 total`; `Tests: 184 passed, 184 total`; `Time: 3.905 s` (full log `evidence/after-jest.log`) |
+
+Exact Jest proof lines from `evidence/after-jest.log`:
+
+```
+✓ C1 canonical decaf-ui and legacy dsh-ui labels normalize to decaf-ui (2 ms)
+✓ C2 lookalike and missing fence labels are rejected
+✓ C3 fence vocabulary constants expose decaf-ui and the dsh-ui legacy alias on both sides (3 ms)
+✓ C4 frontend splitGenuiFences parses decaf-ui and legacy dsh-ui fences (1 ms)
+✓ C5 extractGenuiFences accepts decaf-ui and legacy dsh-ui fences in document order (4 ms)
+✓ C6 fenceFailures classifies decaf-ui and legacy dsh-ui invalid bodies the same (2 ms)
+✓ C7 ValidateGenuiTool is named validate_decaf_ui and teaches decaf-ui (1 ms)
+✓ C8 the legacy validate_dsh_ui alias returns the canonical validation protocol (1 ms)
+✓ C9 ValidateGenuiTool under both names reports unrepairable JSON with repair=failed (1 ms)
+✓ C12 the p9v contribution fixture names validate_decaf_ui
+✓ C15 the genui skill teaches decaf-ui and validate_decaf_ui with no legacy names (2 ms)
+✓ C16 GenUI i18n dictionaries name decaf-ui and carry no legacy labels (2 ms)
+✓ C17 frontend plugin descriptions and marketplace catalog name decaf-ui (1 ms)
+✓ C18 RenderUiTool description names the decaf-ui fence
+✓ C19 shipped source, skill and copy files carry no legacy dsh names (2 ms)
+✓ C20 PARITY.md records the decaf-ui and validate_decaf_ui rename (1 ms)
+✓ C21 READMEs, workdocs and plugin docs name decaf-ui with no legacy names (2 ms)
+✓ C22 STATE.md holds the fence and tool alias decisions
+✓ C26 genui fence segments give each block a distinct context
+✓ C27 a single GenUI fence keeps its existing block and spec identity (1 ms)
+✓ C30 GenUI table base carries the light and dark hover utilities (2 ms)
+✓ renders a valid spec and carries the repaired spec in presentationMeta (6 ms)
+✓ keeps a valid spec and reports matching declared/rendered counts (10 ms)
+✓ STEP 1 - the allowlist activates genui and registers prompt sections, tools, skill and surface (495 ms)
+✓ STEP 2 ToolRegistry executes validate_decaf_ui and the legacy validate_dsh_ui alias (36 ms)
+✓ STEP 1 - booting with no explicit plugin list activates genui (151 ms)
+✓ STEP 1 - an explicit disabledPlugins entry turns the default plugin off (112 ms)
+✓ STEP 1 - the loader discovers genui but leaves it inactive and mounts no surface (388 ms)
+✓ STEP 1 the allowlist activates genui (assertions in genui-plugin-boot STEP 1 include catalogue ids and alias prefix)
+```
+
+Walked checks (full notes in `evidence/after-live-walk.md`):
+
+- **C23 — WALKED:** API `127.0.0.1:3987`, web `127.0.0.1:4210`, isolated `PERSISTENCE__ROOT`/`HARNESS__HOME`, real `custom`/`pdm` (key never printed/written). Session `agent-chat-1797838747604-1`: durable `tool/call` named `validate_decaf_ui` and `assistant/message` with a ```decaf-ui table fence; no legacy names; browser rendered the table. Evidence screenshots `evidence/after-table-light-wide.png`, `evidence/after-table-hover-dark-wide.png`.
+- **C29 — WALKED:** light hover row/cell `oklch(0.985 0.002 247.839)`; dark hover row/cell `oklab(0.999994 0.0000455678 0.0000200868 / 0.05)`; rest light and dark row/cell `rgba(0, 0, 0, 0)`.
+- **C28 — PARTIAL, NOT PROVEN:** live two-fence reply `283cf4a8-6913-4403-8120-31d53aa37e76` had distinct `data-genui-spec` `text:4:inline:0` / `text:4:inline:1` and separate localStorage state (`first=alpha`, `second=beta`) under `:0`/`:1` keys; after reload the replay part id was `text:1` (live `text:4`), inputs restored empty and action relay was not triggered. Root cause is pre-existing: `AgentChatService.projectParts` ids text parts by array index (`src/ui/agent/services/AgentChatService.ts:399`), so `blockId: part.id` drifts live→replay (also observed for single-fence parts: `text:6` live, `text:1` after reload). Outside the spec's file list, not fixed.
+- **C24 — NOT WALKED / NOT PROVEN:** the boot used the RAM session adapter and the job scratch store was removed when the run was interrupted, so a legacy ```dsh-ui session could not be seeded/reopened; Jest covers the legacy label/tool alias paths (C1/C4/C5/C6/C8/C13) and the paused fence/chat specs gained legacy cases.
+
+## Permission prompt and environment cleanup
+
+The command that was waiting for approval and was denied by the automated check was the cleanup
+compound command `git show HEAD:src/frontend/src/environments/environment.ts > src/frontend/src/environments/environment.ts && rm -f .env.genui-walk src/frontend/node_modules && rm -rf .playwright-mcp && git status ...`
+(blocked by the `rm -rf` rule). Environment restore and temp symlink removal were then run
+separately; `src/frontend/src/environments/environment.ts` is restored to `HEAD`, `.env.genui-walk`
+and `src/frontend/node_modules` are removed, ports 3987/4210 are free, and the gitignored
+`.playwright-mcp/` directory was left in place. No key was printed or committed.
+
+## Deviations, difficulties and flagged decisions
+
+- `DECISION FLAGGED FOR REVIEW: added the hover:bg-gray-50 dark:hover:bg-white/5 pair to the table body <tr> in genui-node.component.html in addition to TABLE_CELL_BASE, because plan AC 29 requires the row and cells to paint a non-transparent hover background (the prompt wording said td only; the tr class makes row and cell both measure non-transparent, rest transparent).`
+- `DECISION FLAGGED FOR REVIEW: C28 reload restore does not pass because of a pre-existing part-id drift (AgentChatService.projectParts uses array indices for text part ids, live text:4 vs replay text:1), outside the spec's files; not fixed, needs a follow-up on stable part identity (or the spec's expectation adjusted).`
+- `DECISION FLAGGED FOR REVIEW: C24 was not walked live after the run was interrupted and the RAM session store/scratch data disappeared; legacy alias behaviour is proven by Jest and paused legacy spec cases only.`
+- `DECISION FLAGGED FOR REVIEW: planner defaults/P1 adopted (second ValidateGenuiTool instance for the deprecated alias; docs name only decaf-ui/validate_decaf_ui; DSH demo copy untouched) as instructed.`
+- `DECISION FLAGGED FOR REVIEW: PARITY.md carries the legacy names only in the upstream column and the new rename note; all other docs name only decaf-ui/validate_decaf_ui.`
+- **Difficulties:** the live walk was cut short by a permission denial on cleanup; the Angular dev server hot reload rebuilt the template and switched the session route id; the two-fence replay exposed the pre-existing part-id drift.
+
+## Documented symbols
+
+- `GENUI_FENCE_LANGUAGE`, `GENUI_FENCE_LANGUAGES`, `normalizeFenceLanguage`, `isGenuiFenceLanguage` (server `fence-language.ts` and renderer `fence.ts`) JSDoc/comments updated to canonical `decaf-ui` + legacy `dsh-ui` alias.
+- `extractGenuiFences` JSDoc updated in `backend/fences/feedback.ts`.
+- `GENUI_VALIDATE_TOOL_NAME`, `GENUI_VALIDATE_TOOL_LEGACY_NAME`, `ValidateGenuiTool` class JSDoc (both names) and `RenderUiTool`/`VALIDATE_DESCRIPTION`/`VALIDATE_PARAMETERS` copy updated; `genuiBundle` JSDoc, fence section description and turn-stopping description updated.
+- `GenuiSkillProvider.description` updated.
+- Comments updated in `config.ts`, `fence-repair.ts`, `fence-resolve.ts`, `guard.ts`, `spec.ts`, `parse-partial.ts`, `runtime/schema.ts`, `src/ui/gen-ui/index.ts`, `chat-message.component.ts`.
+- New `genuiSegmentContext` JSDoc in `render-context.ts`; `GenuiFenceComponent.genuiSegmentCount`, `segmentContexts`, `context` input JSDoc; `DcfChatMessageComponent.genuiContext` and `sessionId` input JSDoc corrected.
+- `genuiNodeTheme.tableCellBase` property doc updated; `genui-fence/README.md`, `gen-ui/README.md`, `agent/README.md` updated.
+
+## Tokens
+
+- implementer: not available
+- reviewer: not available
+
+STATUS: BLOCKED - C24 live walk not proven (RAM session store lost when the run was interrupted) and C28 reload restore failed on pre-existing part-id drift in AgentChatService.projectParts (outside spec files)
