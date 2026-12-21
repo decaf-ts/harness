@@ -3,6 +3,14 @@
 **Approved**: not yet — human review pending (spec-only task; approval happens
 on the spec, before any build batch starts).
 
+**Status (2026-12-21)**: superseded for its backend scope by
+`workdocs/ai/specs/features/browser-backend/` (`REPORT.md`, "Previous browser-plugin plan - kept,
+changed, dropped"), which covers B1-B7 and the panel's no-Chrome/install slice. That spec is
+approved but not built yet (its `checks.md` Handoff: "no source file edited";
+`plugins/browser/src/backend/index.ts` is still an `export {}` stub). The panel of B8 exists in
+`plugins/browser/src/ui/`. This plan stays as the reference for the remaining client items (B9);
+it is not rewritten here.
+
 Reference: `analysis.md` beside this file — the full dsh inventory with
 file:line citations. All dsh paths below are
 `/home/demerson/development/saaskit/harness/dsh/…`, read-only.
@@ -410,11 +418,15 @@ The user sees and drives the conversation's browser from the right panel.
 | B6 | Memory/evidence/recall | `browser_recall` tool + facts validator + bundles over the session event log (SessionLogService query), state-change notice, context preparation **within what the harness session API supports** | assumption A3 — verify surface/projection APIs first; simplified fallback documented in Differences |
 | B7 | Screencast registry + controller | `src/backend/services/screencast/` (registry shared/owned modes, pacer, motion, permissions store + page script, auth/dialog/select handling, inspect runtime), `src/backend/http/BrowserController.ts` (SSE + command routes) | pure-rule tests + registry tests with fake CDP/socket |
 | B8 | Frontend panel | `plugins/browser/src/ui/` (decorated `BrowserSettings` model, pure helpers: frame codec, input mapping, reconnect plan, client URL policy), `BrowserPanelComponent` + overlays + theme.ts; frontend wiring: static import, `shell.right` list declaration + boot registration, settings entry in `plugin-settings.registry.ts`, i18n `assets/i18n` en | Angular specs beside source; visual verification against the running app |
-| B9 | Permissions modal + inspect chip + parity gates | permissions modal component, inspect chip into the workspace composer, `PARITY.md` §4.1 subsection, plugin README/AGENTS.md finalization, `npm run parity:*` extension if the gate framework covers new plugins | end-to-end manual checklist ported from dsh `VALIDATE-SKT-BROWSER.txt` |
+| B9 | Permissions modal + inspect chip + parity gates | permissions modal (already inline in `BrowserPanelComponent`, `browser-panel.component.html:400`: edit it there), inspect chip into the workspace composer (placement: open question Q1), `PARITY.md` §4.1 subsection, plugin README/AGENTS.md finalization, `npm run parity:*` extension if the gate framework covers new plugins | end-to-end manual checklist ported from dsh `VALIDATE-SKT-BROWSER.txt` |
 
-Owner decision needed: the panel exists in `plugins/browser/src/ui/` (predates the placement rule that
-puts UI components in `src/ui/harness`). Move it to `src/ui/harness/browser/`, or edit it in place until a
-task asks to move it.
+Placement (owner rule 2026-12-21, `harness-ui-components`): a plugin owns its UI, so the browser UI
+stays in `plugins/browser/src/ui/` and is imported as `@decaf-ts/harness-browser/ui`. The existing
+`BrowserPanelComponent` keeps its path (entry root) and its class name; it is not moved into
+`components/` unless a task asks. A new browser component goes to
+`plugins/browser/src/ui/components/<name>/` with a `DcfHarnessBrowser<Name><Type>` class name and
+reaches the server through an injection token (interface in `src/shared`, token and default client
+in `src/ui/transport/`).
 
 ## Test strategy
 
@@ -455,7 +467,7 @@ untouched (reference-only rule).
 | Skill | Why it applies |
 | --- | --- |
 | `harness-plugin` (repo-local) | plugin scaffold, manifest, bundle context, allowlist, build |
-| `harness-ui-components` (repo-local) | placement: UI components live in `src/ui/harness` |
+| `harness-ui-components` (repo-local) | placement and naming: the plugin owns its UI in `plugins/browser/src/ui` (`@decaf-ts/harness-browser/ui`); existing components edited in place; new classes `DcfHarness<Name><Type>`; transport by injection token; this plugin is the wiring reference |
 | `decaf-angular-consumer` (repo-local) | frontend bootstrap, static plugin-ui import pattern, app wiring |
 | `decaf-angular-component` (repo-local) | the panel component: theme.ts class map, `@Dynamic`, naming |
 | `decaf-angular-styling` (repo-local) | Tailwind tokens, dark palette, styleUrl rules |
@@ -491,6 +503,19 @@ an existing reference design, it does not originate one.
 
 **Open questions:** none blocking — A1–A6 are assumptions with defaults the
 owner can veto at plan review; each names its verification point.
+
+**Open questions for the owner:**
+
+- Q1: Where the inspection chip (AC 39) lives. It is browser capability, but it renders inside the
+  core workspace composer, and core `src/ui` never imports a plugin. Recommended: a plugin-owned
+  `DcfHarnessBrowserInspectChipComponent` in `plugins/browser/src/ui/components/harness-browser-inspect-chip/`,
+  registered into the composer by `src/frontend` wiring (as `browser-panel.registration.ts` does for
+  the panel). Alternative: a generic core composer chip in `src/ui/agent` that the plugin feeds with
+  data only.
+- Q2: How plugin `ui/` specs run. `plugins/browser/jest.config.cjs` only runs `tests/**`, and
+  `src/frontend/tsconfig.spec.json` does not include `plugins/browser/src/ui/**/*.spec.ts`, so
+  `browser-panel.component.spec.ts` and the helper specs run nowhere today. Recommended: add the glob
+  to `src/frontend/tsconfig.spec.json` until the planned ng-packagr build of plugin `ui/` entries.
 
 ## Differences from the source
 

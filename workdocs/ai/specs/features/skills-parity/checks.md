@@ -8,7 +8,7 @@ Plan: workdocs/ai/specs/features/skills-parity/plan.md
 
 ## Intent
 
-27 checks in 6 slices · 5 one-way doors · 4 open, of which 0 block
+27 checks in 6 slices · 5 one-way doors · 5 open, of which 0 block
 
 ## Checks
 

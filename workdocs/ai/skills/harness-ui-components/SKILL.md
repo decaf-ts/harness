@@ -1,37 +1,70 @@
 ---
 name: harness-ui-components
-description: Where harness UI components live and how to lay them out (src/ui, @harness/*), including plugin screens and panels. Use when creating, placing or changing a UI component, screen or panel - "create a component", "plugin screen", "add a panel", "criar componente", "tela do plugin", "novo painel", "onde fica o componente". Do NOT use for component internals of the decaf library (decaf-angular-component), styling details (decaf-angular-styling), or plugin backend and registration (harness-plugin).
+description: Where harness UI components live and how to lay them out (plugin-owned UI in plugins/<id>/src/ui, core UI in src/ui), including plugin screens and panels. Use when creating, placing or changing a UI component, screen or panel - "create a component", "plugin screen", "add a panel", "criar componente", "tela do plugin", "novo painel", "onde fica o componente". Do NOT use for component internals of the decaf library (decaf-angular-component), styling details (decaf-angular-styling), or plugin backend and registration (harness-plugin).
 ---
 
 # Harness UI components
 
-Owner rule (`workdocs/ai/project/instructions.md`, Decisions): every UI component
-lives in `src/ui`, so it can be reused, plugin screens and panels included.
-`src/frontend` is only the app shell. It wins over page or plugin skills that say
-otherwise. Move an existing component from elsewhere only when a task asks.
+Owner rule (`workdocs/ai/project/instructions.md`, Decisions, 2026-12-21): **a
+plugin owns its UI.** A component that belongs to a plugin's capability lives in
+that plugin, next to its backend; only the product core (shell, chat, settings,
+theme, agent, slots, ...) lives in `src/ui`. `src/frontend` is only the app shell.
+This wins over page or plugin skills that say otherwise. Move an existing
+component only when a task asks (the migration of `src/ui/harness` is planned in
+`workdocs/ai/analisys/ANALYSIS-21-12-2026-plugin-owned-ui-packaging.md`).
 
 ## Choose the folder
 
-| The component | Folder | Alias |
+| The component | Folder | Import |
 |:--|:--|:--|
-| Is used across the whole product (today: terminal, files, agent, gen-ui, slots) | `src/ui/<name>/` | `@harness/<name>` |
-| Belongs to a harness screen or panel (default) | `src/ui/harness/<area>/<name>/` | `@harness/ui` |
+| Belongs to a plugin's capability (board, projects, workspaces, terminal, ...) | `plugins/<id>/src/ui/components/<name>/` | `@decaf-ts/harness-<id>/ui` |
+| Product core, no plugin owns it, used across the product | `src/ui/<entry>/` (today: agent, files, gen-ui, slots; `terminal` until it moves to `plugins/terminal`) | `@harness/<entry>` |
+| Product core screen or panel, until the core migration lands | `src/ui/harness/<area>/<name>/` | `@harness/ui` |
 
-A new root folder needs the owner's word.
+Plugin tree (`plugins/<id>/src/`):
 
-## What stays outside `src/ui`
+```
+shared/     isomorphic contracts, DTOs, models; no node:*, @nestjs/*, @angular/*
+backend/    Node/Nest services, controllers, tools, bundle
+ui/         Angular only
+  public-api.ts (or index.ts)     the ./ui entry
+  components/<name>/              one folder per component (shape below)
+  transport/                      injection token + default HTTP client
+  helpers/  testing/
+```
+
+- `ui/` imports only `../shared`, `@decaf-ts/harness/shared`, the core
+  `@harness/*` entries and `@decaf-ts/for-angular*`. Never `../backend`, never
+  another plugin's `ui/`.
+- A component that talks to a server receives its transport through an
+  injection token (interface in `shared/`, token and default client in
+  `ui/transport/`); it never hardcodes the harness URL.
+- Core `src/ui` never imports a plugin.
+- A new `src/ui` root entry needs the owner's word.
+
+Wiring a plugin `ui/` into the app today (see the `browser` plugin, the reference):
+add `"@decaf-ts/harness-<id>/ui": ["../../plugins/<id>/src/ui/index.ts"]` to the
+`paths` and the plugin `src/ui/**/*.ts` and `src/shared/**/*.ts` globs to the
+`include` (specs excluded) of `src/frontend/src/app/plugins/tsconfig.browser-app.json`
+(the Angular build config), plus a type shim like
+`src/frontend/src/app/plugins/browser-ui.d.ts` mapped in `src/frontend/tsconfig.json`
+for the plain `tsc` gate. The ng-packagr build of plugin `ui/` entries is part of
+the planned migration, not available yet.
+
+## What stays outside the component folders
 
 | File | Place |
 |:--|:--|
-| Routes, menu, registrations, boot wiring, i18n | `src/frontend` |
-| Plugin backend, shared models, registration metadata | `plugins/<id>/src/` |
+| Routes, menu, registrations, providers (transport), boot wiring, i18n | `src/frontend` |
+| Plugin backend, shared models, registration metadata | `plugins/<id>/src/{backend,shared}` |
 
-Code in `src/ui` never imports from `src/frontend`: take API base, token and ids
-as inputs or injection tokens.
+Code in `src/ui` or `plugins/*/src/ui` never imports from `src/frontend`: take API
+base, token and ids as inputs or injection tokens.
 
 ## Folder shape
 
-Copy `src/ui/harness/chat/harness-rewind-confirm`:
+Copy the structure of `src/ui/harness/chat/harness-rewind-confirm` (its class name
+predates the Naming rule below: name the new class by that rule, not by the example):
 
 - `<name>.component.ts`: `@Dynamic()`, standalone, `OnPush`, selector
   `ngx-decaf-harness-...`, `templateUrl`, `styleUrl`.
@@ -39,7 +72,8 @@ Copy `src/ui/harness/chat/harness-rewind-confirm`:
 - `theme.ts`: `I...Theme` interface plus a `const ... as const satisfies I...Theme` class map.
 - `<name>.component.spec.ts`: see `decaf-angular-testing`.
 - `README.md`.
-- One `export { ... } from` line in the folder's `public-api.ts`.
+- One `export { ... } from` line in the entry's `public-api.ts` (`plugins/<id>/src/ui`
+  or the `src/ui` entry).
 
 ## Naming
 
@@ -76,7 +110,8 @@ are public API, and the rename is planned as its own task. Existing names on
 
 ## Before reporting done
 
-- Component is under `src/ui`, exported, and `src/frontend` imports it by its `@harness/*` alias.
+- Component is in the folder the table above gives, exported from its entry, and
+  `src/frontend` imports it by `@decaf-ts/harness-<id>/ui` or the `@harness/*` alias.
 - The spec actually ran: check its name in the runner output
   (`npm run test:frontend`). `src/frontend/tsconfig.spec.json` does not include
   every `src/ui/harness` spec.

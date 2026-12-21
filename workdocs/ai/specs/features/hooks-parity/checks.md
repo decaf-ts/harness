@@ -1,12 +1,12 @@
 # Hooks parity checks
 
-Build: npx tsc -p tsconfig.json --noEmit; cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | grep -vc TS6059)" = 0; npx eslint plugins/hooks/src plugins/webhook/src src/core/agent/AgentLoopService.ts src/ui/harness/settings
+Build: npx tsc -p tsconfig.json --noEmit; cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | grep -vc TS6059)" = 0; npx eslint plugins/hooks/src plugins/webhook/src src/core/agent/AgentLoopService.ts
 Run unit: NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/plugins/hooks tests/unit/plugins/webhook tests/unit/core/agent/turn-stop-decision.test.ts --runInBand --verbose
 Run integration: NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=12288" npx jest tests/integration/plugins/hooks tests/integration/plugins/webhook --runInBand --verbose
-Run fe: npm run test:frontend -- 'src/ui/harness/settings/harness-hooks-settings/harness-hooks-settings.component.spec.ts' 'src/ui/harness/settings/harness-webhook-settings/harness-webhook-settings.component.spec.ts'
+Run fe: npm run test:frontend -- 'plugins/hooks/src/ui/components/harness-hooks-settings/harness-hooks-settings.component.spec.ts' 'plugins/webhook/src/ui/components/harness-webhook-settings/harness-webhook-settings.component.spec.ts'
 Plan: workdocs/ai/specs/features/hooks-parity/plan.md
 
-35 checks in 5 slices · 7 one-way doors · 7 open, of which 0 block
+35 checks in 5 slices · 7 one-way doors · 8 open, of which 0 block
 
 ## Checks
 

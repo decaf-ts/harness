@@ -31,7 +31,7 @@ Settings.
 
 Reuses `SkillRegistryService`, `SkillFsProvider`, `SkillCatalogPublisher`, `SkillTool`,
 `SettingsService` (settings document, `PUT /settings`), `chat-skill-row`, `chat-reference-text`,
-and the commands-parity `CommandDirectory` for the `/` menu.
+and the commands-parity `DcfHarnessCommandDirectoryService` for the `/` menu.
 
 1. `SkillFsProvider` (exists) - scans six ranked roots, parses frontmatter including invocation
    keys, rejects oversized files and symlinks escaping their root, reports `complete`
@@ -206,6 +206,7 @@ The skill catalog is configurable and persisted.
 - OD-2: skill-badge provider - recommended out of scope (dsh branding); owner may want a decaf badge equivalent later.
 - OD-3: `GET /skills/:name/source` vs. reusing the workspace file preview - chose the new bounded endpoint because user-root skills sit outside the workspace.
 - OD-4: settings take effect live for cap and exclusions; `customRoots` and `watch` re-register the provider live (recommended) vs. on restart.
+- OD-5: the component that renders the skill source in the right sidebar (AC 17) is not named. Recommended: new core UI `DcfHarnessSkillSourcePreviewComponent` in `src/ui/agent/components/harness-skill-source-preview/` (no plugin owns skills), fetching through the `src/ui/agent/tokens/` injection token and registered by `src/frontend` through `right-panel.registration.ts`. Also: `src/frontend/tsconfig.spec.json` does not include `../ui/agent/**/*.spec.ts`, so the `Run fe` agent specs need that glob (shared with commands-parity; whichever lands first adds it).
 
 ## Sources
 
@@ -215,12 +216,12 @@ The skill catalog is configurable and persisted.
 - `upstream/packages/experimental/skill-badge/README.md`, `badge-skill-bundle/README.md`, `connector/upstream-skills/README.md` - out-of-scope rationale
 - `src/core/skills/*`, `src/core/tools/builtin/skill.tool.ts`, `src/server/controllers/skills.controller.ts`, `src/plugins/builtin/base.bundle.ts`, `src/ui/agent/components/chat-skill-row/`, `src/ui/agent/components/chat-reference-text/` - current state
 - `PARITY.md` (skill rows, §3 dropped items) - existing decisions
-- Touch points: `workdocs/ai/specs/features/commands-parity/plan.md` (`CommandDirectory` contributed rows, host command wins), `workdocs/ai/specs/features/hooks-parity/plan.md`
+- Touch points: `workdocs/ai/specs/features/commands-parity/plan.md` (`DcfHarnessCommandDirectoryService` contributed rows, host command wins), `workdocs/ai/specs/features/hooks-parity/plan.md`
 
 ## Skills
 
 - `harness-plugin` (repo) - skill providers and base bundle registration.
-- `harness-ui-components` (repo) - placement: every UI component lives in `src/ui/harness` (`@harness/ui`).
+- `harness-ui-components` (repo) - placement and naming: the skill UI is product core and no plugin owns it, so `chat-skill-row` and `chat-reference-text` are edited where they are, in `src/ui/agent` (existing classes `DcfChatSkillRowComponent` and `DcfChatReferenceTextComponent` keep their names); the `GET /skills/:name/source` preview fetch goes through an injection token in `src/ui/agent/tokens/` (interface in `src/shared`), never through `src/frontend`; any new class is `DcfHarness<Name><Type>`.
 - `decaf-angular-consumer` (repo) - Settings section and chat screen, library-first.
 - `decaf-angular-component` (repo) - `chat-skill-row` and `chat-reference-text` with `theme.ts`.
 - `decaf-angular-styling` (repo) - Tailwind tokens, `dark:` pairs, `dcf-` prefix.

@@ -57,12 +57,17 @@ ordering, dispatch-kind resolution and every command grammar are pure functions,
 
 1. The user types `/` or presses `+` in `harness-workspace-chat` (exists). The composer reports the
    slash query and the menu opens.
-2. `CommandDirectory` (new, `src/ui/agent`) holds the per-session catalogue fetched by
-   `GET /sessions/:id/commands` (door 2). It is invalidated on SSE `plugins/changed` and on
-   reconnect.
+2. `DcfHarnessCommandDirectoryService` (new, `src/ui/agent/services/`) holds the per-session
+   catalogue fetched by `GET /sessions/:id/commands` (door 2). It is invalidated on SSE
+   `plugins/changed` and on reconnect. It reaches the server through the `AGENT_COMMAND_TRANSPORT`
+   injection token (new, beside `AGENT_CHAT_TRANSPORT` in `src/ui/agent/tokens/agent-chat.tokens.ts`;
+   interface in `src/shared/commands`), never through `harness-api.client.ts`: `src/ui` does not
+   import `src/frontend`. `src/frontend` provides the token with a client over
+   `harness-api.client.ts` (`listCommands`/`dispatchCommand` plus the new session routes).
 3. `DcfChatSlashCommandsComponent` (exists) renders the sections, rows and fuzzy matches.
    `resolveCommandKind` (new) picks one of four kinds per row:
-   - `popupSelect`: Model and Permission open `DcfCommandPopupSelectComponent` (new).
+   - `popupSelect`: Model and Permission open `DcfHarnessCommandPopupSelectComponent` (new,
+     `src/ui/agent/components/harness-command-popup-select/`).
    - `action`: File and Plan run a client callback.
    - `leadingInput`: Goal and Feedback with text keep the claim in the draft.
    - `execute`: Compact and Export run at once.
@@ -86,7 +91,7 @@ ordering, dispatch-kind resolution and every command grammar are pure functions,
 ```mermaid
 sequenceDiagram
     participant C as harness-workspace-chat
-    participant D as CommandDirectory
+    participant D as DcfHarnessCommandDirectoryService
     participant M as DcfChatSlashCommandsComponent
     participant S as SessionsController
     participant X as CommandDispatcherService
@@ -323,7 +328,7 @@ Every new path is bounded and never reaches the model or the filesystem outside 
 | Excluded | Why |
 | --- | --- |
 | IM chat commands (`experimental/im-session-commands`: `/stop`, `/clear`, `/new`, `/status`, `/help`) and their config (`allow`, `admins`, `passthrough`, `resettable`, `locale`, `retentionMs`) | The harness has no IM channel. They are the only dsh command settings, so they come with an IM feature. |
-| Skills as slash commands | Skills spec (touch point: `CommandDirectory` accepts contributed rows, and a skill provider may register `command` contributions). |
+| Skills as slash commands | Skills spec (touch point: `DcfHarnessCommandDirectoryService` accepts contributed rows, and a skill provider may register `command` contributions). |
 | Hooks on command lifecycle | Hooks spec (touch point: `command/run` and `command/done` on the EventBus are the hook events). |
 | Agent-scoped command shadowing (dsh `ctx.commands` child contexts) | One agent per harness session today. Recorded as an open decision. |
 | Session header "Copy Session as Markdown" and "Download session log" menu items | Session header UI, not the command plane. Only `/export` is in scope. |
@@ -381,18 +386,35 @@ behaviour where it can.
 - `upstream/packages/experimental/im-session-commands/README.md` - non-binding - out of scope, cited
   for its settings.
 
-Owner decision needed: this plan places new components (popup select, claim chip, feedback dialog) in
-`src/ui/agent`, but the placement rule in `instructions.md` names `src/ui/harness`. Confirm `src/ui/agent`
-or move them (paths here and in `checks.md` would change).
+Placement (owner rule 2026-12-21, `harness-ui-components`): the command plane is product core and
+no plugin owns it, so the new client pieces live in the core `src/ui/agent` entry (`@harness/agent`):
+
+| Piece | Path | Class |
+| --- | --- | --- |
+| Slash menu (exists, evolved) | `src/ui/agent/components/chat-slash-commands/` | `DcfChatSlashCommandsComponent` (kept) |
+| Popup select (new) | `src/ui/agent/components/harness-command-popup-select/` | `DcfHarnessCommandPopupSelectComponent` |
+| Feedback dialog (new) | `src/ui/agent/components/harness-feedback-dialog/` | `DcfHarnessFeedbackDialogComponent` |
+| Command claim chip (new, if it is a component and not a composer template slot) | `src/ui/agent/components/harness-command-claim-chip/` | `DcfHarnessCommandClaimChipComponent` |
+| Catalogue (new) | `src/ui/agent/services/harness-command-directory.service.ts` | `DcfHarnessCommandDirectoryService` |
+| Workspace chat (exists) | `src/ui/harness/workspaces/harness-workspace-chat/` | kept |
+
+The feedback dialog posts `POST /sessions/:id/feedback` through the same `AGENT_COMMAND_TRANSPORT`
+token. Each new component and service is exported from `src/ui/agent/public-api.ts`.
+`src/frontend/tsconfig.spec.json` does not include `../ui/agent/**/*.spec.ts` today: add that glob
+(and the `@harness/agent` alias where the runner needs it) so the `Run fe` specs actually run, and
+check their names in the runner output.
 
 ## Skills
 
 - `harness-plugin` (repo) - the first-party commands are a built-in bundle using
   `command` contributions plus `registerCommand`.
-- `harness-ui-components` (repo) - placement: every UI component lives in `src/ui/harness` (`@harness/ui`).
+- `harness-ui-components` (repo) - placement and naming: a plugin owns its UI in
+  `plugins/<id>/src/ui`; product-core UI lives in `src/ui` (here the core `src/ui/agent` entry, since no
+  plugin owns the command plane); new classes are `DcfHarness<Name><Type>`, existing names are kept;
+  server access through an injection token.
 - `decaf-angular-consumer` (repo) - the workspace chat screen and the library-first rule.
-- `decaf-angular-component` (repo) - the popover, popup select, claim chip and feedback dialog in
-  `src/ui/agent`, each with a mandatory `theme.ts`.
+- `decaf-angular-component` (repo) - the popover (existing), popup select, claim chip and feedback
+  dialog in `src/ui/agent/components/`, each with a mandatory `theme.ts`.
 - `decaf-angular-styling` (repo) - Tailwind tokens, `dark:` pairs, `dcf-` prefix, and the
   menu geometry from `DESIGN.md`.
 - `decaf-angular-testing` (repo) - the `*.spec.ts` beside each component.

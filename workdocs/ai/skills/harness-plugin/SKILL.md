@@ -6,9 +6,10 @@ description: Create, wire and enable a v2 plugin in the decaf harness (backend s
 # Harness plugin: create and use
 
 A plugin is an npm package under `plugins/<name>/` (workspace) with a
-`package.json#decaf.plugin` manifest. The package holds the server side, shared
-models and registration; UI components live in `src/ui/harness` (skill
-`harness-ui-components`). Reference model: `plugins/dummy` (smallest plugin:
+`package.json#decaf.plugin` manifest. The package owns its whole capability:
+`src/shared` (isomorphic models and contracts), `src/backend` (server side and
+registration) and `src/ui` (its Angular components, in `src/ui/components/<name>/`;
+folder rules, naming and wiring in skill `harness-ui-components`). Reference model: `plugins/dummy` (smallest plugin:
 one `@panel` plus one Nest controller). Always copy its layout; do not invent
 a new one.
 
@@ -49,7 +50,7 @@ plugins/<id>/
     backend/          server only: services, controllers, tools, models
       index.ts
       <name>.controller.ts
-    ui/               client entry: re-export models only, no components
+    ui/               client entry (./ui): components/<name>/, transport/, helpers/; never imports backend/
       index.ts
     index.ts          re-exports shared + backend
   theme/<id>.css      CSS-only theming (optional)
@@ -195,10 +196,12 @@ consumer must be wired explicitly.
 
 2. Custom component: set `component: "<ComponentName>"` on the panel (dummy:
    `slot: "dock"`, `component: "DummyPluginPanelComponent"`). Needed for browser
-   APIs (microphone, canvas, ...). The component lives in `src/ui/harness` and is
-   exported through `@harness/ui` (see `harness-ui-components`; thin plugin `ui`
-   entry example: `plugins/files/src/ui/index.ts`). `plugins/browser/src/ui` and
-   `plugins/open-with/src/ui` predate this rule: do not copy them. In
+   APIs (microphone, canvas, ...). The component lives in the plugin,
+   `plugins/<id>/src/ui/components/<name>/`, exported from the plugin `ui` entry
+   and imported by the client as `@decaf-ts/harness-<id>/ui` (see
+   `harness-ui-components`; reference: `plugins/browser/src/ui`, whose
+   `browser-panel.component.ts` still sits at the entry root and lacks a README:
+   copy its wiring, not those two gaps). In
    the merged shell there is no generic `PluginUiModuleLoader` or
    `contribution-renderer`: a custom component must be statically imported and
    registered by the client (for example in the right-panel registry, as
@@ -260,7 +263,8 @@ Prefer the real `PluginLoaderService` over a built plugin; run
 
 1. Scaffold or copy `plugins/dummy`; set name, `id`, `capabilities`, `entry`.
 2. Put decorated models in `src/shared/`, server code in `src/backend/`, and
-   UI components in the repository `src/ui/harness/`, never in the plugin.
+   UI components in the plugin's `src/ui/components/<name>/`; `src/ui` never
+   imports `src/backend`.
 3. Pick the slot from the fixed plugin v1 vocabulary; add `component` only if
    needed, and wire a custom component into the merged client explicitly (for
    example the Workspace right-panel registry).

@@ -258,7 +258,7 @@ and pass the same list to any delegated agent:
 
 | Skill | Use it to |
 |:--|:--|
-| `harness-ui-components` | Create or place any component, screen or panel, plugin UI included (`src/ui/harness`, `@harness/ui`) |
+| `harness-ui-components` | Create or place any component, screen or panel: plugin UI in `plugins/<id>/src/ui`, core UI in `src/ui`; naming `DcfHarness*` |
 | `decaf-angular-consumer` | Build or change any screen, component, theme or route in `src/frontend` (consumer-side rules, library-first, gap workflow) |
 | `decaf-angular-styling` | Any visual change: Tailwind 4, tokens, dark mode |
 | `decaf-angular-component` | Component structure: mandatory `theme.ts` class map, `@Dynamic`, naming |
@@ -288,11 +288,12 @@ Hard rules (from the library contract):
 - **Library components first.** Use `@decaf-ts/for-angular` components before
   any native element or hand-built markup; a missing capability is a
   workaround plus a ticket, not a fork.
-- **Every new UI component lives in `src/ui/harness`** (imported through
-  `@harness/ui`), plugin screens and panels included; a plugin keeps backend,
-  shared models and registration. `src/frontend` is only the app shell: routes,
-  registrations, boot wiring, i18n. Move existing components only when a task
-  asks (skill `harness-ui-components`).
+- **A plugin owns its UI.** A new component of a plugin's capability lives in
+  `plugins/<id>/src/ui/components/<name>/` and is imported as
+  `@decaf-ts/harness-<id>/ui`; `ui/` imports `../shared`, never `../backend`.
+  Only product-core UI lives in `src/ui`. `src/frontend` is only the app shell:
+  routes, registrations, boot wiring, i18n. Move existing components only when a
+  task asks (skill `harness-ui-components`).
 - **Harness, gen-ui, slots, agent and files components live in `src/ui`, not in
   `@decaf-ts/for-angular`.** The sources under `src/ui/harness`, `src/ui/gen-ui`,
   `src/ui/slots`, `src/ui/agent`, `src/ui/files` and `src/ui/terminal` are the only copy of those

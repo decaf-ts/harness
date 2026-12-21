@@ -148,6 +148,34 @@ New: `hook/invoked`, `hook/result` events; `HookTrust` record; `HookSource` entr
 config; webhook config. One-way constraints: `handlerId` unique per turn (door 1); trust keyed by
 workspace path plus file sha256 (door 3).
 
+**UI placement** (owner rule 2026-12-21, `harness-ui-components`): each settings section belongs to
+the capability of its new plugin (door 6), so it lives in that plugin's `ui/`, not in `src/ui`:
+
+| Piece | Path | Class | Import |
+| --- | --- | --- | --- |
+| Hooks settings section (new) | `plugins/hooks/src/ui/components/harness-hooks-settings/` | `DcfHarnessHooksSettingsComponent` | `@decaf-ts/harness-hooks/ui` |
+| Webhook settings section (new) | `plugins/webhook/src/ui/components/harness-webhook-settings/` | `DcfHarnessWebhookSettingsComponent` | `@decaf-ts/harness-webhook/ui` |
+
+- The field validators that disable `Save` (AC 19, AC 34) and the 400 the server returns for the same
+  input are one pure function per plugin in `plugins/<id>/src/shared`: `ui/` imports `../shared`,
+  never `../backend`.
+- Each component reaches the server through an injection token: the transport interface in
+  `plugins/<id>/src/shared`, the token and the default HTTP client in `plugins/<id>/src/ui/transport/`
+  (hooks: `GET /hooks/sources`, `POST`/`DELETE /hooks/trust`, the plugin config route; webhook: the
+  plugin config route). The client takes the API base as input, never from `src/frontend`.
+- Wiring, copied from the `browser` plugin: `package.json` `exports` gains `./ui`;
+  `src/frontend/src/app/plugins/tsconfig.browser-app.json` gains the `@decaf-ts/harness-<id>/ui` path
+  and the plugin `src/ui/**/*.ts` and `src/shared/**/*.ts` include globs (specs excluded); a
+  `<id>-ui.d.ts` shim beside `browser-ui.d.ts` is mapped in `src/frontend/tsconfig.json` and
+  `src/frontend/tsconfig.spec.json`; `plugin-settings.registry.ts` imports the components from
+  `@decaf-ts/harness-<id>/ui`; the `/settings/hooks` and `/settings/webhooks` routes stay in
+  `src/frontend`.
+- The plugin `jest.config.cjs` (copied from `plugins/browser`) only runs `tests/**`, and
+  `src/frontend/tsconfig.spec.json` does not include any `plugins/*/src/ui/**/*.spec.ts` today, so
+  the `Run fe` specs would run nowhere. Add `../../plugins/hooks/src/ui/**/*.spec.ts` and
+  `../../plugins/webhook/src/ui/**/*.spec.ts` to that `include` and check the spec names in the
+  runner output (see OD-8).
+
 ## Surface
 
 | Route | In | Out | Status | Who |
@@ -358,6 +386,11 @@ A signed GitHub delivery can start a session through a trusted rule.
   risk), versus no cap for strict parity.
 - open - OD-7: Project-file trust by sha256 (recommended) versus Claude Code's whole-workspace
   trust dialog.
+- open - OD-8: How plugin `ui/` specs run. Recommended: add the plugin `src/ui/**/*.spec.ts` globs to
+  `src/frontend/tsconfig.spec.json` (Angular unit-test builder) for now, as a stopgap until the planned
+  ng-packagr build of plugin `ui/` entries
+  (`workdocs/ai/analisys/ANALYSIS-21-12-2026-plugin-owned-ui-packaging.md`) gives each plugin its own
+  runner. The existing `plugins/browser/src/ui/browser-panel.component.spec.ts` has the same gap.
 
 ## Differences from the source
 
@@ -378,9 +411,9 @@ cap, per-file trust) that wait for the owner; door 5 tightens dsh's overridable 
 ## Skills
 
 - `harness-plugin` (repo) - both packages are v2 plugins with backend services, controllers and a settings contribution.
-- `harness-ui-components` (repo) - placement: every UI component lives in `src/ui/harness` (`@harness/ui`).
-- `decaf-angular-consumer` (repo) - settings sections registered in the frontend app (components in `src/ui/harness`) and the library-first rule.
-- `decaf-angular-component` (repo) - hooks/webhook settings components in `src/ui/harness`, each with `theme.ts`.
+- `harness-ui-components` (repo) - placement and naming: a plugin owns its UI, so the settings sections live in `plugins/hooks/src/ui/components/` and `plugins/webhook/src/ui/components/` (`@decaf-ts/harness-<id>/ui`); `DcfHarness<Name><Type>` class names; transport by injection token; wiring after the `browser` plugin.
+- `decaf-angular-consumer` (repo) - settings sections registered in the frontend app (`plugin-settings.registry.ts`, components imported from the plugin `ui` entries) and the library-first rule.
+- `decaf-angular-component` (repo) - hooks/webhook settings components in their plugin `src/ui/components/`, each with `theme.ts`.
 - `decaf-angular-styling` (repo) - Tailwind tokens, `dcf-` prefix, dark pair for status badges.
 - `decaf-angular-pages` (repo) - `/settings/hooks` and `/settings/webhooks` routes and menu.
 - `decaf-angular-renderer` (repo) - when the settings are decorated models rendered by `ngx-decaf-renderer`.
