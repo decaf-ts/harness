@@ -163,6 +163,11 @@ export interface HarnessApiMockOptions {
   /** Overrides the installed plugin list (default {@link PLUGINS}). */
   plugins?: Array<Record<string, unknown>>;
   /**
+   * `GET /workspaces` rows. When omitted the route falls through to the
+   * generic `{}` answer, which the workspace page reads as an empty list.
+   */
+  workspaces?: Array<Record<string, unknown>>;
+  /**
    * `GET /creator/status` result. `null` answers with 404 so the page shows its
    * unavailable state; an object is merged over {@link CREATOR_LOCKED_STATUS}.
    */
@@ -302,6 +307,10 @@ export async function mockHarnessApi(
       return workflowSettings === null
         ? json(route, 404, { message: "Workflow plugin is not mounted" })
         : json(route, 200, workflowSettings);
+    }
+
+    if (path === "/workspaces" && method === "GET" && options.workspaces) {
+      return json(route, 200, options.workspaces);
     }
 
     if (path === "/plugins" && method === "GET") return json(route, 200, plugins);

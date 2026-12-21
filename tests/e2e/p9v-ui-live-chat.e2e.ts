@@ -244,7 +244,7 @@ test.describe("SAA-3803 chat UI live", () => {
     await skill.click();
     // The chat route mounts both the agent-chat composer and the at-file
     // composer; scope to the active composer the skills bar writes into.
-    await expect(page.locator(".at-file-composer [data-testid='chat-composer-input'] textarea")).toHaveValue(
+    await expect(page.locator("[data-testid='workspace-composer'] [data-testid='chat-composer-input'] textarea")).toHaveValue(
       new RegExp(`^/${name}`),
     );
     await capture(
@@ -263,7 +263,7 @@ test.describe("SAA-3803 chat UI live", () => {
     await pointClientAtApi(page);
     await openApp(page, `/chat/${sessionId}`);
 
-    const input = page.locator(".at-file-composer [data-testid='chat-composer-input'] textarea");
+    const input = page.locator("[data-testid='workspace-composer'] [data-testid='chat-composer-input'] textarea");
     await input.click();
     await input.fill("/");
     const palette = page.locator('[data-testid="chat-slash-palette"]');
@@ -289,13 +289,13 @@ test.describe("SAA-3803 chat UI live", () => {
     await pointClientAtApi(page);
     await openApp(page, `/chat/${sessionId}`);
 
-    const input = page.locator(".at-file-composer [data-testid='chat-composer-input'] textarea");
+    const input = page.locator("[data-testid='workspace-composer'] [data-testid='chat-composer-input'] textarea");
     await input.click();
     await input.fill("@");
-    const picker = page.locator(".at-file-picker");
+    const picker = page.locator("[data-testid='harness-at-file-picker']");
     await expect(picker).toBeVisible();
     await expect
-      .poll(async () => picker.locator(".at-file-picker__row").count())
+      .poll(async () => picker.locator("[role='option']").count())
       .toBeGreaterThan(0);
     await capture(
       page,
@@ -315,12 +315,12 @@ test.describe("SAA-3803 chat UI live", () => {
     await pointClientAtApi(page);
     await openApp(page, `/chat/${sessionId}`);
 
-    const input = page.locator(".at-file-composer [data-testid='chat-composer-input'] textarea");
+    const input = page.locator("[data-testid='workspace-composer'] [data-testid='chat-composer-input'] textarea");
     await input.click();
     await input.fill("/");
     await expect(page.locator('[data-testid="chat-slash-palette"]')).toBeVisible();
     await input.fill("@");
-    await expect(page.locator(".at-file-picker")).toBeVisible();
+    await expect(page.locator("[data-testid='harness-at-file-picker']")).toBeVisible();
     await capture(
       page,
       {

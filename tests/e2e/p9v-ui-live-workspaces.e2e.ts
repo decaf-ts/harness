@@ -229,7 +229,7 @@ test.describe("SAA-3803 workspaces UI live", () => {
     if (await mention.count()) {
       await mention.click();
       await expect(
-        page.locator(".at-file-composer [data-testid='chat-composer-input'] textarea").first(),
+        page.locator("[data-testid='workspace-composer'] [data-testid='chat-composer-input'] textarea").first(),
       ).toHaveValue(/README\.md/);
     }
     await capture(

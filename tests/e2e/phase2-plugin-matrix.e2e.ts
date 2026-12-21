@@ -1209,7 +1209,9 @@ test("files: composer and settings panel disappear and /files/settings is not po
   });
 
   await openApp(pageRef, "/chat");
-  await expect(pageRef.locator("ngx-decaf-at-file-composer")).toBeVisible();
+  await expect(
+    pageRef.locator("[data-testid='chat-composer-input'] textarea").first()
+  ).toBeVisible();
   await openApp(pageRef, "/plugin-demo");
   await expect(
     pageRef.locator('[data-contribution-id="files.settings"]')
@@ -1221,8 +1223,10 @@ test("files: composer and settings panel disappear and /files/settings is not po
   await expect(toggle).toHaveAttribute("aria-checked", "false");
 
   await openApp(pageRef, "/chat");
-  await expect(pageRef.locator("ngx-decaf-at-file-composer")).toHaveCount(0);
-  await expect(pageRef.locator("ngx-decaf-dcfh-composer-shell")).toBeVisible();
+  await expect(pageRef.locator("[data-testid='workspace-composer']")).toBeVisible();
+  await expect(
+    pageRef.locator("[data-testid='harness-at-file-picker']")
+  ).toHaveCount(0);
   await openApp(pageRef, "/plugin-demo");
   await expect(
     pageRef.locator('[data-contribution-id="files.settings"]')
