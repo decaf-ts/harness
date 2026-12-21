@@ -33,6 +33,10 @@ export type HarnessPersistenceAdapter = "fs" | "ram";
  * `PERSISTENCE__ADAPTER=ram`, `PLUGINS__ROOTS__0=./fixtures`,
  * `PLUGINS__ENABLED__0=my-harness-plugin`. `plugins.enabled` is the boot
  * allowlist; `plugins.disabled` is the kill-switch and wins over it.
+ * `DEFAULT_ENABLED_PLUGINS` (`@decaf-ts/harness-genui`) are always added on
+ * top of `plugins.enabled`, so `PLUGINS__ENABLED__N` entries only add plugins
+ * and `PLUGINS__DISABLED__N` is the only way to turn a default off. An explicit
+ * `enabledPlugins` boot option replaces defaults and environment alike.
  * `harness.auth.token` (empty by default) is the bearer token required by the
  * REST and live-event-stream guards; when it is empty those guards only permit
  * requests while the server is bound to loopback, so a non-loopback bind fails
@@ -228,6 +232,45 @@ export function envStringArray(value: unknown): string[] {
     const entry = (value as Record<number, unknown>)[index];
     if (typeof entry === "undefined") break;
     out.push(String(entry));
+  }
+  return out;
+}
+
+/**
+ * @description Plugin packages enabled on every boot unless disabled
+ * @summary The default plugin layer is applied by `resolveEnabledPlugins`, so
+ * seeded values never live inside the `plugins.enabled` environment array and
+ * cannot be erased by an indexed `PLUGINS__ENABLED__0` override. Operators turn
+ * a default off with `PLUGINS__DISABLED__N`; embedders and tests pass an
+ * explicit `enabledPlugins` boot option to replace the whole allowlist.
+ * @const DEFAULT_ENABLED_PLUGINS
+ * @category Core
+ */
+export const DEFAULT_ENABLED_PLUGINS: readonly string[] = [
+  "@decaf-ts/harness-genui",
+];
+
+/**
+ * @description Resolve the effective plugin allowlist from defaults, env and CLI
+ * @summary Returns the default plugins followed by the environment and
+ * command-line entries, de-duplicated with empty strings removed.
+ * `plugins.disabled` is not consulted here; the loader gives it precedence.
+ * @param {string[]} fromEnv - entries read from `PLUGINS__ENABLED__N`.
+ * @param {string[]} [fromCli] - entries read from the command line.
+ * @param {readonly string[]} [defaults] - default plugin names to prepend.
+ * @return {string[]} the resolved allowlist.
+ * @function resolveEnabledPlugins
+ * @category Core
+ */
+export function resolveEnabledPlugins(
+  fromEnv: string[],
+  fromCli: string[] = [],
+  defaults: readonly string[] = DEFAULT_ENABLED_PLUGINS
+): string[] {
+  const out: string[] = [];
+  for (const value of [...defaults, ...fromEnv, ...fromCli]) {
+    const name = value.trim();
+    if (name && !out.includes(name)) out.push(name);
   }
   return out;
 }

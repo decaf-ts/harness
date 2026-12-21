@@ -3,6 +3,7 @@ import {
   bootstrapHarnessServer,
   env,
   envStringArray,
+  resolveEnabledPlugins,
   resolvePersistenceRoot,
   type AgentLoopService,
   type HarnessBootstrapOptions,
@@ -54,7 +55,8 @@ export function resolveBootstrapOptions(
     },
     pluginRoots: options.pluginRoots ?? envStringArray(env.plugins.roots),
     enabledPlugins:
-      options.enabledPlugins ?? envStringArray(env.plugins.enabled),
+      options.enabledPlugins ??
+      resolveEnabledPlugins(envStringArray(env.plugins.enabled)),
     disabledPlugins:
       options.disabledPlugins ?? envStringArray(env.plugins.disabled),
     patchPath: options.patchPath,

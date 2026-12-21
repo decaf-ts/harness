@@ -131,9 +131,11 @@ import {
 } from "./module";
 import { SettingsService } from "./services/SettingsService";
 import {
+  DEFAULT_ENABLED_PLUGINS,
   env,
   envStringArray,
   harnessHomePath,
+  resolveEnabledPlugins,
   resolvePersistenceRoot,
   type HarnessPersistenceAdapter,
 } from "../core/config";
@@ -1010,10 +1012,11 @@ function normalizePluginLoadingMode(
 function mergePluginNames(
   explicit: string[] | undefined,
   fromEnv: string[],
-  fromCli: string[] | undefined
+  fromCli: string[] | undefined,
+  defaults: readonly string[] = []
 ): string[] {
   if (explicit) return uniqueNames(explicit);
-  return uniqueNames([...fromEnv, ...(fromCli ?? [])]);
+  return resolveEnabledPlugins(fromEnv, fromCli ?? [], defaults);
 }
 
 function normalizeDefaultModelConfig(
@@ -1146,7 +1149,8 @@ export function resolveHarnessBootConfig(
     enabledPlugins: mergePluginNames(
       options.enabledPlugins,
       envStringArray(env.plugins.enabled),
-      cli.enabledPlugins
+      cli.enabledPlugins,
+      DEFAULT_ENABLED_PLUGINS
     ),
     disabledPlugins: mergePluginNames(
       options.disabledPlugins,

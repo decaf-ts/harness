@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { env, envStringArray } from "../../server";
+import { env, envStringArray, resolveEnabledPlugins } from "../../server";
 import { CliError } from "../errors";
 import { printJson, redact, writeOut } from "../output";
 
@@ -67,7 +67,7 @@ export function configSnapshot(): ConfigSnapshot {
       mode: env.plugins.mode,
       roots: envStringArray(env.plugins.roots),
       sourceRoots: envStringArray(env.plugins.sourceRoots),
-      enabled: envStringArray(env.plugins.enabled),
+      enabled: resolveEnabledPlugins(envStringArray(env.plugins.enabled)),
       disabled: envStringArray(env.plugins.disabled),
       registries: envStringArray(env.plugins.registries),
     },
