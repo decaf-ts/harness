@@ -3,6 +3,7 @@ import type {
   ToolCall,
   ToolDefinition,
   ToolErrorInfo,
+  ToolExecutionContext,
   ToolResult,
 } from "./Tool";
 
@@ -73,6 +74,7 @@ export interface ToolPipelineContext {
   call: ToolCall;
   tool: ToolDefinition;
   sessionId?: string;
+  context?: ToolExecutionContext;
   decision?: ToolGuardDecision;
   deadline?: ToolDeadline;
 }
@@ -193,7 +195,14 @@ export function createGuardListener(
   approvalHandler?: ToolApprovalHandler
 ): EventHandler<ToolPipelineContext> {
   return async (payload) => {
-    if (!payload.tool.requiresApproval) return;
+    const needsApproval =
+      typeof payload.tool.requiresApprovalFor === "function"
+        ? payload.tool.requiresApprovalFor(
+            payload.call.args ?? {},
+            payload.context
+          )
+        : payload.tool.requiresApproval === true;
+    if (!needsApproval) return;
 
     if (mode === "auto") {
       return {
@@ -218,7 +227,8 @@ export function createGuardListener(
         ...payload,
         decision: {
           kind: "deny",
-          reason: "no approval handler is configured",
+          reason:
+            "no approval handler is configured; enable an approval-capable surface (the terminal plugin with interactive approvals, or the web approval broker via HARNESS__APPROVAL__BROKER=true) and keep guard mode ask",
           code: "APPROVAL_UNAVAILABLE",
         },
       };
@@ -255,7 +265,7 @@ export function createGuardListener(
         ...payload,
         decision: {
           kind: "deny",
-          reason: `approval unavailable: ${message}`,
+          reason: `approval unavailable: ${message}; enable an approval-capable surface (the terminal plugin with interactive approvals, or the web approval broker via HARNESS__APPROVAL__BROKER=true)`,
           code: "APPROVAL_UNAVAILABLE",
         },
       };

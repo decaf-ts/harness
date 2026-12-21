@@ -17,6 +17,7 @@ jest.mock("@nestjs/common", () => {
     Get: () => methodDecorator(),
     Post: () => methodDecorator(),
     Body: () => () => undefined,
+    Headers: () => () => undefined,
     Res: () => () => undefined,
   };
 });

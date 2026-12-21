@@ -25,6 +25,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "ask";
 process.env.HARNESS__GUARD__MODE = "ask";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
+process.env.HARNESS__APPROVAL__BROKER = "false";
 process.env.MODLENS__TOOL__REQUIRES_APPROVAL = "true";
 
 jest.setTimeout(60000);

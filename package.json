@@ -176,7 +176,7 @@
     "@decaf-ts/db-decorators": "^1.0.0",
     "@decaf-ts/decoration": "^1.0.0",
     "@decaf-ts/decorator-validation": "^1.26.1",
-    "@decaf-ts/for-angular": "^1.6.0",
+    "@decaf-ts/for-angular": "^1.7.2",
     "@decaf-ts/for-nest": "^1.2.0",
     "@decaf-ts/harness-audit": "^0.2.0",
     "@decaf-ts/harness-board": "^0.3.0",
@@ -216,6 +216,7 @@
     "ionicons": "^8.1.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "semver": "^7.7.4",
     "zone.js": "^0.15.1"
   },
   "devDependencies": {

@@ -76,7 +76,7 @@ const log = Logging.for("HarnessFilesPlugin");
 export const filesBundle: FilesHarnessBundle = {
   name: "files",
   async registerAlways(ctx: FilesBundleContext): Promise<void> {
-    ctx.effect(ctx.registerModel(FilesSettings));
+    ctx.effect(ctx.registerModel(FilesSettings, { always: true }));
     if (ctx.registerController) {
       ctx.effect(
         ctx.registerController(FilesSettingsController, { always: true })

@@ -23,6 +23,10 @@ export interface ToolDefinition {
   description: string;
   parameters: JsonSchema;
   requiresApproval?: boolean;
+  requiresApprovalFor?: (
+    args: Record<string, any>,
+    context?: ToolExecutionContext
+  ) => boolean;
 }
 
 /**
@@ -168,6 +172,11 @@ export abstract class Tool {
    */
   readonly requiresApproval: boolean = false;
 
+  requiresApprovalFor?: (
+    args: Record<string, any>,
+    context?: ToolExecutionContext
+  ) => boolean;
+
   /**
    * @description Describe this tool for registration and LLM request schemas
    * @summary Returns a fresh {@link ToolDefinition} carrying the tool's name,
@@ -180,6 +189,9 @@ export abstract class Tool {
       description: this.description,
       parameters: this.parameters,
       requiresApproval: this.requiresApproval,
+      ...(this.requiresApprovalFor
+        ? { requiresApprovalFor: this.requiresApprovalFor }
+        : {}),
     };
   }
 

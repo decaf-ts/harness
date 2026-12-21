@@ -38,21 +38,23 @@ Version 2 is the standard manifest:
 | `apiVersion` | v2 | `2` selects the entry-scan path. |
 | `id` | v2 | Stable id used by the contribution catalog and `BundleContext.pluginId`. |
 | `entry` | v2 | Module scanned for contributions and bundles. Defaults to the package entry. |
-| `capabilities` | no | Declared capability set; recorded on the status and used to restrict the bundle context. |
-| `dependsOn` | no | Dependency ranges. Recorded but **not** used for ordering or activation gating. |
+| `capabilities` | no | Declared capability set, validated against `PLUGIN_CAPABILITIES` (`panels`, `models`, `tools`, `services`, `controllers`, `events`, `skills`, `llm`, `generator`, `commands`; singular/shorthand aliases are normalized). Unknown names are rejected. |
+| `dependsOn` | no | Dependency ranges; **enforced** for ordering and activation gating. Semver ranges are validated, activation follows deterministic topological order, missing dependencies leave the plugin `pending` (`missingDependencies`), and cycles report the cycle path. Service `inject` is reactive. |
+| `compatibility` | no | `compatibility.harness` (or `engines.harness`) semver range checked against the running harness alongside `apiVersion` `1\|2`; failures are reported in status and block activation/placement. |
+| `config` | no | JSON-schema-style config declaration (bounded JSON: depth/node/key/array/string limits); runtime values arrive as `ctx.config` and update via `updateConfig`/`onConfigChange`. |
 | `bundles` | v1 | Legacy list of imperative bundle entrypoints. Supported as an escape hatch. |
 
-The 26 shipped packages under `plugins/*` are working v2 examples. They split
+The 27 shipped packages under `plugins/*` are working v2 examples. They split
 into the six parity capability ports (`terminal`, `workflow`, `files`, `gen-ui`,
 `memory`, `modlens`), the merged `creator` skill plugin, the backend-only
 `office` tools plugin, extension surfaces (`audit`, `inbox`, `projects`,
 `workspaces`, `cost`, `runners`, `studio-agents`, `studio-workflows`, `evals`,
 `extensions-marketplace`, `board`, `board-github`, `board-jira`), AI-plane and
-session plugins (`providers`, `rewind`, `session-auto-resume`, `sandbox-bwrap`),
-and the `dummy` acceptance demo. All use `apiVersion: 2`; the capability plugins
-point at `entry: "./lib/esm/index.js"` while `creator` builds to
-`entry: "./dist/index.js"`. For what each package adds and how to enable it, see
-the [plugin catalog](./plugin-catalog.md).
+session plugins (`browser`, `providers`, `rewind`, `session-auto-resume`,
+`sandbox-bwrap`), and the `dummy` acceptance demo. All use `apiVersion: 2`; most
+point at `entry: "./lib/esm/index.js"`, while `browser`, `creator`, and `dummy`
+build to `entry: "./dist/index.js"`. For what each package adds and how to
+enable it, see the [plugin catalog](./plugin-catalog.md).
 
 ## Loading modes and activation
 
@@ -66,14 +68,21 @@ are resolved:
 - `auto` (default) resolves to `source` when compiled-source roots or plugin
   directories are configured, otherwise `npm`.
 
-Activation is still allowlist-only in every mode: add the package name to
-`PLUGINS__ENABLED__<n>`, and remember `plugins.disabled` wins. `npm run mmpm`
+Activation is still allowlist-only in every mode with disabled-wins
+precedence: the effective boot allowlist is
+`(plugins.enabled ∪ patch.plugins.enable) − plugins.disabled − patch.plugins.disable`,
+folded before `activateAll()`. Add the package name to `PLUGINS__ENABLED__<n>`
+(or the patch overlay's `plugins.enable`), and remember both `plugins.disabled`
+and the patch overlay's `plugins.disable` win. `npm run mmpm`
 boots every built plugin from source with a clean data directory, which is the
-fastest way to exercise the whole catalog. Creator mode is available only in
-`source` mode; in `npm` mode its bundle is skipped at boot and an explicit
-enable raises `PluginLoadError`. Read
-[plugin loading modes](./plugin-loading-modes.md) for the full matrix and the
-creator-gating rules.
+fastest way to exercise the whole catalog. Source roots can be scoped with
+`PLUGINS__SOURCE_ROOTS__<n>`; optional file watching is opt-in via
+`PLUGINS__WATCH=true` (debounced by `PLUGINS__WATCH_DEBOUNCE_MS`, default 150ms)
+and ignores loader-internal paths. Creator mode is decoupled from loading mode
+(D5): the creator console and skills work in `source`, `npm`, and `auto`.
+
+Read [plugin loading modes](./plugin-loading-modes.md) for the full matrix and
+creator/workspace rules.
 
 ## Authoring SDK
 
@@ -242,8 +251,17 @@ export const notesBundle = defineBundle({
 export const bundles = [notesBundle];
 ```
 
-Every registration must be reversible. `ctx.effect(disposer)` is the only
-containment mechanism on disable/uninstall.
+Every registration must be reversible. `ctx.effect(disposer, options?)` is the
+only containment mechanism on disable/uninstall. The disposer may be
+synchronous or return a promise: unwinding awaits each disposer in reverse
+registration order before continuing, bounded per disposer by
+`PluginLoaderConfig.effectDisposeTimeoutMs` (default `30000` ms; `0` or
+`Infinity` waits indefinitely). A disposer that throws, rejects, or times out is
+logged once and recorded in `PluginStatus.unwindErrors` without blocking the
+remaining disposers. Optional `{ label, group }` metadata feeds the plugin's
+`PluginStatus.effects` diagnostics; both are secret-redacted, control/ANSI
+stripped, and truncated to 128 characters, while recorded unwind messages are
+sanitized the same way and truncated to 500 characters.
 
 ## BundleContext
 
@@ -266,10 +284,15 @@ containment mechanism on disable/uninstall.
 | `plugin` | `InstalledPlugin` identity. |
 | `pluginId` / `apiVersion` | manifest identity and negotiated API version. |
 | `contributions` | optional server-plane `ContributionRegistry`. |
-| `effect(disposer)` | collect a reversible effect. |
-| `registerModel(Model)` | flavour a persisted model before the Nest module is built. |
-| `registerController(controller)` | mount a plugin Nest controller before the Nest module is built; disabling the plugin makes its routes answer `404` on the next request. |
-| `registerRoute(descriptor)` | mount a plain `{ method, path, handler }` HTTP route before the framework router; it can be added or removed at runtime, and disabling the plugin makes it answer `404`. |
+| `config` | current validated, bounded plugin configuration object. |
+| `onConfigChange(listener)` | subscribe to runtime config updates; returns a disposer. |
+| `services` | `provide(key, impl)`, `resolve(key)`, `require(key)`, `replace(key, impl)` for service registration and allowed core-seam replacement. |
+| `inject` | reactive service access; re-resolves when a provider changes. |
+| `scope` | optional logical `ServiceScope` (`extend`, `isolate`); isolated keys raise `serviceIsolationError`. Logical scope is **not** OS isolation. |
+| `effect(disposer, options?)` | collect a reversible effect; sync or async `disposer` awaited under the dispose timeout, optional redacted/truncated `{ label, group }` diagnostics (128-char cap). |
+| `registerModel(Model)` | register a persisted model; the gateway mounts its generated REST routes live at any point in the plugin lifecycle (disable/enable/update are live). |
+| `registerController(controller)` | mount a plugin Nest controller live through `PluginHttpRegistry`; disabling the plugin (including its `disabling` transition) makes its routes answer `404` on the next request. |
+| `registerRoute(descriptor)` | mount a plain `{ method, path, handler }` HTTP route live; it can be added or removed at runtime, and disabling the plugin (including while its effects unwind) makes it answer `404`. |
 | `enableSse()` | mount the SSE bridge for plugins that stream frames. |
 | `registerPanel/Page/FlowStep/Theme/LocaleNamespace(contribution)` | register a declarative contribution imperatively. |
 | `registerLlmProvider(contribution)` | register an LLM provider with `LlmSelector` and the catalog. |
@@ -296,10 +319,12 @@ the desktop secret as soon as one is configured; a non-loopback bind without a
 token rejects every plugin route with `401`. A browser CORS preflight (`OPTIONS`
 with no registered route) passes through to CORS, while an explicit plugin
 `options` route is a real handler and must authenticate. Disabling a plugin
-makes its runtime route and gated controller answer `404` on the next request
-without a restart, and the controller gate matches paths case-insensitively so
-a mixed-case prefix cannot bypass it. Push the disposer returned by either
-method through `ctx.effect(...)`.
+starts a `disabling` transition before effects unwind; `isEnabled` already
+returns `false` during the transition, so the runtime route and gated controller
+answer `404` on the next request without a restart while unwinding, not only
+after it finishes. The controller gate matches paths case-insensitively so a
+mixed-case prefix cannot bypass it. Push the disposer returned by either method
+through `ctx.effect(...)`.
 
 ## Extension points
 
@@ -307,29 +332,26 @@ method through `ctx.effect(...)`.
 |:--|:--|
 | Tools | Subclass `Tool` and `ctx.tools.register(...)`; push the disposer through `ctx.effect`. |
 | Prompt sections / tool schemas | `ctx.prompts.section(...)` / `ctx.prompts.tools(...)`. |
-| Events | `ctx.bus.register(channel, mode, handler)`; dispose via `ctx.effect`. |
+| Events | `ctx.bus.register(channel, mode, handler)` to observe any channel; `dispatch`/`emit`/`observable` are confined to the plugin's own `plugin:<id>/*` namespace (`PluginChannelError` otherwise). Dispose via `ctx.effect`. |
 | Session event types | `sessionEventTypes.register(definition)`; set `messageRole`/`messageField` to make it message-producing. |
-| Persisted models + REST | `ctx.registerModel(Model)` before the Nest module is built; `for-nest` generates the routes. |
-| Controllers / routes | `ctx.registerController(Controller)` before the Nest module is built, or `ctx.registerRoute({ method, path, handler })` for a runtime route; both answer `404` while the owning plugin is disabled (see [HTTP route auth and reserved prefixes](#bundlecontext)). |
+| Persisted models + REST | `ctx.registerModel(Model)`; the gateway mounts the generated for-nest routes live (no `@routePrefix`; not in the static OpenAPI document). |
+| Controllers / routes | `ctx.registerController(Controller)` or `ctx.registerRoute({ method, path, handler })`; both mount through `PluginHttpRegistry` live and answer `404` while the owning plugin is disabled (see [HTTP route auth and reserved prefixes](#bundlecontext)). |
 | Skill providers | Implement `discover`/`load` (optional `save`/`watch`) and `ctx.skills.registerProvider(...)`. |
 | LLM providers | `@llmProvider({ id, models })` on a service class, or `ctx.registerLlmProvider(...)`. |
 | UI panels/pages/flows | `@panel`/`@page`/`@flow` decorators or `ctx.registerPanel`/`Page`/`FlowStep`. |
 | Themes | Register a `ThemeContribution` as data (`@theme` for compatibility, or `ctx.registerTheme`); the visuals live in CSS (see [Theming](#theming-data--css)). |
 | Locales | `@locale` decorator or `ctx.registerLocaleNamespace`. |
-| Services | decaf `@service("key")` on the class, or `ctx.registerService(key, value)`. |
+| Services | decaf `@service("key")` on the class, `ctx.services.provide(key, value)`, or `ctx.registerService(key, value)`. Allowed core seams (`tools`, `prompts`, `llm`, `sessions`, `agents`) can be replaced reversibly with `ctx.services.replace(...)`; protected seams are refused. |
+| Config | Declare a manifest `config` schema; read `ctx.config` and subscribe with `ctx.onConfigChange(listener)`. Runtime updates use `harness_plugins update_config` or `POST /plugins/:id/config`. |
 | Message actions | Register a `message-action` contribution (`MESSAGE_ACTION_KIND`) with `messageActionKindDefinition()`; the host renders it in the per-message overflow menu and emits the selected action. See [`user-guide/rewind.md`](./user-guide/rewind.md#message-action-contribution-contract-plugin-authors). |
-| Assets | Resolve `shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:` references through `PluginAssetResolver`. |
+| Assets | Server-served plugin UI/theme assets: `GET /plugins/:id/ui/index.js` and `GET /plugins/:id/theme/:file`; plugins with own assets serve them from their controllers. The pre-merge client `PluginAssetResolver` (`shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:` resolution) is not ported into the merged shell. |
 
 ## Theming: data + CSS
 
 A theme is **data plus CSS**, not a model or wrapper class. The contribution is
-just `{ kind: "theme", id, name, stylesheets: string[] }`. Same-origin
-stylesheets are applied as ordered `<link data-plugin data-theme data-plugin-id
-data-theme-id rel="stylesheet">` elements after the core token layer;
-cross-origin stylesheets are fetched and validated first and attached as
-`<style>` elements with the same identity metadata once they pass. There is no
+just `{ kind: "theme", id, name, stylesheets: string[] }`. There is no
 `ThemeModel`/`createThemeModel` and no generated `*-theme.model.ts` — the
-`@theme` decorator and `ctx.registerTheme` remain for compatibility, but the
+`@theme` decorator and `ctx.registerTheme` remain for compatibility, while the
 imperative or decorator-free data path is the default:
 
 ```ts
@@ -349,78 +371,43 @@ export function registerBackend(context: BackendPluginContext): void {
 ```
 
 All visual work is in `theme/<id>.css`, which the plugin `package.json` ships
-under `"files"` and `PluginAssetResolver` maps from `theme:` to
-`/plugins/<id>/theme/...`.
+under `"files"`. The server publishes registered themes in the contribution
+catalog (`GET /plugins/ui-contributions`) and serves each referenced stylesheet
+through `GET /plugins/:id/theme/:file`, resolved inside the plugin's `theme/`
+directory with a realpath containment check so a traversal attempt cannot read
+outside the plugin. The scaffold generates this layout (`theme/<id>.css`, no
+theme model).
 
-### Active theme and token allowlist (security boundary)
-
-A theme may restyle the host only while it is the active theme. The client
-`ThemeService` sets `html[data-harness-plugin-theme="<themeId>"]` through
-`activateTheme(id)` (or `setActiveTheme(id | name)`); `deactivateTheme()` clears
-it and switching replaces it, so exactly one theme's host-token overrides apply
-at a time. A compliant stylesheet:
-
-- scopes every host-token override under
-  `:root[data-harness-plugin-theme="<themeId>"]` and never emits an unscoped
-  `:root` block;
-- overrides only the allowlisted host token families `--dsw-alias-*` and
-  `--dsh-*`;
-- keeps plugin-private tokens (`--ds-plugin-<id>-*`) and plugin-owned DOM rules
-  under `[data-plugin-id="<id>"]`.
-
-`theme-token-policy.ts` owns that policy: `HOST_THEME_TOKEN_FAMILIES` /
-`HOST_THEME_TOKEN_ALLOWLIST`, the activation-selector helpers
-(`activeThemeRootSelector`, `isActiveThemeRootSelector`), and
-`validateThemeCss(css, { themeId, pluginId? })`, which returns deterministic
-`unscoped-root`, `non-allowlisted-token`, and
-`host-token-outside-active-selector` findings. Run it before shipping a theme.
-
-The stylesheet URL is a second boundary. `PluginAssetResolver.resolveStylesheet`
-accepts only an `http`/`https` URL on the harness or document origin, a
-root-relative URL, or an origin listed in the comma-separated
-`HARNESS_PLUGIN_STYLESHEET_ORIGINS` global; `data:`, `javascript:`, and
-third-party origins resolve to an empty string and are skipped. Author-time
-validation is advisory, so `ThemeService` also re-runs `validateThemeCss` on a
-same-origin sheet's readable `cssRules` on `load` and detaches the link
-immediately when it finds an unscoped `:root`, a non-allowlisted
-`--dsw-alias-*`/`--dsh-*` token, or unreadable rules (fail-closed). A
-cross-origin sheet (document origin differs from the stylesheet origin, for
-example the creator theme served from the API origin under a dev client) is
-never attached as a `<link>` before validation: `ThemeService` fetches the CSS
-once with CORS (`mode: "cors"`, `credentials: "omit"`, `cache: "no-store"`, 10s
-timeout), validates that exact text, and only then attaches it as a `<style>`
-element with the same identity metadata; a fetch failure, timeout, or policy
-violation attaches nothing.
-
-```css
-/* theme/creator.css — host tokens only while this theme is active */
-:root[data-harness-plugin-theme="creator"] {
-  --dsw-alias-bg-base: #0f1115;
-  --dsw-alias-label-primary: #f4f6fb;
-  --dsw-alias-border-l3: #2a2f3a;
-}
-
-/* Plugin-owned DOM and plugin-private tokens */
-[data-plugin-id="creator"] {
-  --ds-plugin-creator-accent: #7c5cff;
-}
-[data-plugin-id="creator"] .creator-card {
-  border: 1px solid var(--dsw-alias-border-l3);
-}
-```
-
-The scaffold generates exactly this layout (`theme/<id>.css`, no theme model).
-Because CSS can restyle the whole shell, treat the active-theme selector and the
-token allowlist as security boundaries, not just style conventions.
+**Not ported into the merged shell.** The pre-merge client theme pipeline —
+`PluginAssetResolver` (`shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:`
+resolution and `resolveStylesheet` origin checks), the client `ThemeService`
+(`activateTheme`/`setActiveTheme`/`deactivateTheme` and
+`html[data-harness-plugin-theme]` switching), `theme-token-policy.ts`
+(`HOST_THEME_TOKEN_FAMILIES`/`HOST_THEME_TOKEN_ALLOWLIST`,
+`validateThemeCss`, and the unscoped-root/non-allowlisted-token findings), and
+the cross-origin CSS fetch-and-validate flow are not part of the merged
+`src/frontend` shell. The merged app theme is
+`src/frontend/src/app/app.theme.ts` plus per-component Tailwind class maps over
+Tailwind 4 tokens (dark mode via the `.dcf-palette-dark` class); plugin theme
+stylesheets are published in the server catalog and served from
+`/plugins/:id/theme/:file` but are not loaded by the client. See `PARITY.md`
+§4.3 for the authoritative gap list.
 
 ## Panels, slots, and dynamic rendering
 
-A panel targets a host slot through `PanelContribution.slot`. The v1 vocabulary
-is frozen at `sidebar`, `dock`, `chat-region`, `pages`, and `desktop.overlay`.
-A dotted target resolves to its root outlet. The `/plugin-demo` page mounts the
-`sidebar` and `dock` outlets (the shell renders no global dock); `chat-region`
-mounts in the chat page (and on `/plugin-demo`), `pages` through
-`decaf-page-outlet`, and the desktop overlay at the app root.
+A panel targets a host slot through `PanelContribution.slot`. The v1 slot
+vocabulary published in the server catalog is `sidebar`, `dock`, `chat-region`,
+`pages`, and `desktop.overlay`; dotted targets resolve to their root. In the
+merged shell there is no plugin panel outlet (`decaf-slot`), page outlet
+(`decaf-page-outlet`), `/plugin-demo` page, or desktop overlay
+(`decaf-desktop-overlay`) — those pre-merge client surfaces were not ported.
+The merged client routes are the fixed `AppRoutes` set (`/login`, `/home`,
+`/workspace`, `/settings`, `/settings/:plugin`), and the host shell slots
+(`shell.top|main|bottom|footer|right|absolute` in `@harness/slots`) are filled
+by `@uislot` page models through `PageSlotsService` and rendered by
+`SlotOutletComponent`. Plugin catalog contributions are consumed by
+`ContributionCatalog` and the workspace right-panel registry; a contributed
+component payload has no generic client renderer yet in the merged shell.
 
 There is no `@slot` decorator, no slot registry, and no `DynamicModelBuilding`
 class. The panel body is a decorated decaf model rendered through:
@@ -428,12 +415,12 @@ class. The panel body is a decorated decaf model rendered through:
 `@uimodel`/`@uilayout`/`@uielement`/`@uilayoutprop` → `ModelRendererComponent`
 → `Renderable.render` → `RenderingEngine` → `NgxRenderingEngine`.
 
-Ordering uses `order` (server and client) and `weight` (client only). Width uses
-a preset or CSS width. Layer/stacking controls (`layer`, `z`, `position`,
-`pointerEvents`) apply to the desktop overlay. Same-plugin keys replace;
-different plugins partition by `pluginId`, so two plugins can ship the same
-`kind:id` without either disappearing. See `PARITY.md` §4.3 for the exact
-precedence and known gaps.
+Ordering uses `order` (server catalog sorts by `order`, then `id`); `weight`,
+`width`, `layer`, `z`, `position`, and `pointerEvents` were consumed by the
+pre-merge client panel outlet and desktop overlay, which are not ported into
+the merged shell. Same-plugin keys replace; different plugins partition by
+`pluginId`, so two plugins can ship the same `kind:id` without either
+disappearing. See `PARITY.md` §4.3 for the exact precedence and known gaps.
 
 ## Plugin detail and the generated contribution catalogue
 
@@ -501,18 +488,54 @@ Use [the plugin catalog](./plugin-catalog.md) for the cross-package view.
 
 ## Lifecycle
 
-1. **Discover.** The loader scans configured roots and reads manifests.
-2. **Allowlist.** Only `plugins.enabled` packages activate; `plugins.disabled`
-   wins. Discovery alone never runs a plugin.
-3. **Activate.** Entry modules are imported through `ObjectLoader`; decorator
-   contributions and LLM providers register; definitions and bundles run
-   `register(ctx)`. A failure unwinds the pending effects and previously
-   registered bundles and raises `PluginLoadError`.
-4. **Disable / enable.** Disposers unwind in reverse order; enabling
-   re-registers. Tools, prompts, events, LLM providers, and UI contributions are
-   live-reversible; model routes are not.
-5. **Install / remove / update.** Available only through the approval-gated
-   `harness_plugins` tool. Install never activates.
+1. **Discover.** The loader scans `plugins.roots` and `plugins.sourceRoots`,
+   reads manifests, and validates compatibility (`compatibility.harness` /
+   `engines.harness` range and `apiVersion` 1\|2), entry, and capabilities.
+   Stale entries whose directory disappeared are pruned under the per-plugin
+   lifecycle lock; an enabled stale plugin is first unwound (awaited, bounded
+   disposer timeouts) under a `disabling` transition before removal.
+2. **Allowlist.** The effective boot allowlist is
+   `(plugins.enabled ∪ patch.plugins.enable) − plugins.disabled − patch.plugins.disable`,
+   excluding uninstalled names, folded into the loader's trust state before
+   `activateAll()`; boot `plugins.disabled` is the immutable kill-switch and
+   wins over every enable source. Discovery alone never runs a plugin.
+3. **Activate.** Lifecycle operations (`activate`/`enable`, `disable`,
+   `setEnabled`, `update`, `updateConfig`, `remove`, and discovery prune) are
+   serialized per plugin. Dependencies are resolved first (`dependsOn` semver,
+   topological order); missing dependencies leave the plugin `pending` with
+   `missingDependencies`, missing services appear in `missingServices`, and a
+   cycle fails with the cycle path. Entry modules are imported through
+   `ObjectLoader`; decorator contributions and LLM providers register;
+   definitions and bundles run `register(ctx)` under an `activating`
+   transition. Effect labels/groups are redacted, control/ANSI-stripped, and
+   truncated to 128 characters when collected. A failure unwinds the pending
+   effects and previously registered bundles with awaited, timeout-bounded
+   disposal and sanitized diagnostics, and raises `PluginLoadError`.
+4. **Disable / enable.** `disable()` enters a `disabling` transition so
+   `isEnabled` returns `false` and plugin routes/controllers answer `404` while
+   unwinding. Disposers unwind in reverse order (dependent-stop order), awaiting
+   each async disposer up to `PluginLoaderConfig.effectDisposeTimeoutMs`
+   (default `30000` ms; `0` or `Infinity` waits indefinitely) and continuing
+   past throw, rejection, and timeout failures, which are logged once with
+   sanitized labels/messages (truncated to 128/500 characters) and recorded in
+   `PluginStatus.unwindErrors`. Enabling re-registers under an `activating`
+   transition. Models, controllers/routes, tools, prompts, events, services,
+   LLM providers, and UI contributions are live-reversible.
+5. **Install / remove / update / config.** Exposed through `harness_plugins`
+   (`list` is read-only and free; every mutating action is approval-gated) and,
+   for config, `POST /plugins/:id/config`. Install validates manifest/
+   compatibility before placement and never activates. Source plugins support a
+   logical uninstall (`uninstalled` status); managed copies are removed from the
+   install root. Update is transactional: a versioned full-package snapshot is
+   installed under `plugins/module-cache/<name>/<digest>`, the whole module
+   graph is reloaded (multi-file ESM/CJS), and on activation/verification
+   failure the previous snapshot is restored (`PluginManagementError` reports
+   both original and restore failures). `update_config` merges (default) or
+   replaces config, persists it, and notifies `onConfigChange` listeners.
+6. **Watch (opt-in).** With `PLUGINS__WATCH=true`, `PluginWatcherService`
+   debounces source changes and reloads affected plugins under the lifecycle
+   lock, ignoring `node_modules`, `upstream`, `module-cache`, backups, and
+   in-flight staging paths. Off by default.
 
 ## Testing a plugin
 
@@ -537,17 +560,43 @@ component, REST route, or upstream transcript source changes.
 Enabling a plugin grants it full process-level trust: it runs in the harness
 process with the service graph, environment (including LLM credentials), the
 persistence root, and network access. `effect()` disposers are containment for
-reversible registrations, not a sandbox. Only run plugins you trust as much as
-the harness itself. `harness_plugins` requires approval on every action because
-enable and install are trust-boundary changes. The optional
-`extensions.marketplace` plugin serves a curated first-party catalog; it is not
-a public registry browser and has no REST install route, and there is no
-vm-based runner — plugins run in-process.
+reversible registrations, not a sandbox; their awaited disposal is bounded by
+the configurable timeout (and bootstrap bundle unwinders by a fixed 30000 ms
+bound), and their labels/groups/unwind diagnostics are redacted and truncated,
+but that containment still does not isolate plugin code. Only run plugins you
+trust as much as the harness itself. `harness_plugins` gates every mutating
+action (enable/disable/install/remove/update/update_config) through
+`requiresApprovalFor`; read-only `list` needs no approval. Guarded-tool approval
+decisions route through the approval broker by default (`GET /approvals`,
+`GET /approvals/:id`, `POST /approvals/session`, `POST /approvals/:id`, SSE
+`/sse/approvals/stream`); when the terminal plugin is enabled it replaces the
+guard's approval handler, so guarded-tool approvals use approval-kind
+`POST /terminal/interactions/:id/answer` and `/cancel` instead. Creator
+`approve`/`apply`/`rollback` use the dedicated
+`POST /creator/requests/:id/approve|apply|rollback` routes. All approval
+mutation paths require a verified human credential (static token in
+`x-harness-approval-token` or `Authorization: Bearer`, or the configured desktop
+secret in `x-harness-desktop-secret`) or a single-use session nonce minted by
+`POST /approvals/session`, derive the actor server-side, and fail closed with
+`401` on loopback when no credential is configured; approval-kind terminal
+cancellation follows the same rule. `approvalChannel` is `interactive` when
+guard mode is `ask` with a configured human approval handler, otherwise
+`unavailable`.
+Plugin event dispatch is
+confined to the plugin's own `plugin:<id>/*` channel namespace; subscriptions
+may observe any channel and are disposed with the plugin. Logical scopes and
+creator sandbox limits reduce reach inside the process but are **not** OS
+isolation. The optional `extensions.marketplace` plugin serves a curated
+first-party catalog; it is not a public registry browser and has no REST
+install route, and the dynamic vm runner was intentionally dropped (D8) —
+runtime improvement goes through approved plugin packages and confined creator
+builds.
 
 ## Reference
 
 - `PARITY.md` §1 — upstream admission mapping.
 - `PARITY.md` §4.3 — validated extension surfaces, panel/slot model, precedence.
+- `PARITY.md` §8 — Cordis gap-closure traceability (G-01…G-17, matrix rows 1–25).
 - `src/plugins/AGENTS.md` — loader, manifest, `BundleContext`, lifecycle,
   trust model, and testing rules.
 - `harness-plugin-sdk/src/**` — SDK source and examples.

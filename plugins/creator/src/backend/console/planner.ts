@@ -7,6 +7,7 @@ import type {
   CreatorAction,
   CreatorPlan,
   CreatorPlanStep,
+  CreatorSourceKind,
 } from "./types.js";
 
 /**
@@ -76,8 +77,10 @@ export interface PlanInput {
   registry?: string;
   /** Optional confined local source directory. */
   source?: string;
-  /** Whether content is scaffolded or copied from a local source. */
-  sourceKind: "scaffold" | "local";
+  /** Whether content is scaffolded, copied from a local source, or authored as files. */
+  sourceKind: CreatorSourceKind;
+  /** Optional authored source files digest (included in `planHash`). */
+  filesDigest?: string;
   /** Optional creation timestamp override, defaults to `Date.now()`. */
   createdAt?: number;
 }
@@ -463,7 +466,7 @@ export function derivePluginName(
 
 function stepsFor(
   action: CreatorAction,
-  sourceKind: "scaffold" | "local"
+  sourceKind: CreatorSourceKind
 ): CreatorPlanStep[] {
   const buildStep: CreatorPlanStep =
     sourceKind === "local"
@@ -472,11 +475,17 @@ function stepsFor(
           title: "Copy the local package into an isolated sandbox workspace",
           detail: "Confined to the configured source roots; node_modules and git metadata are skipped.",
         }
-      : {
-          id: "sandbox-build",
-          title: "Scaffold the plugin package in an isolated sandbox workspace",
-          detail: "Package manifest, bundle entrypoint, and README are generated from the request.",
-        };
+      : sourceKind === "files"
+        ? {
+            id: "sandbox-build",
+            title: "Materialize the authored proposal files in an isolated sandbox workspace",
+            detail: "Paths are validated POSIX-relative and confined; only hashes are persisted.",
+          }
+        : {
+            id: "sandbox-build",
+            title: "Scaffold the plugin package in an isolated sandbox workspace",
+            detail: "Package manifest, bundle entrypoint, and README are generated from the request.",
+          };
   if (action === "remove") {
     return [
       { id: "plan", title: "Resolve the installed plugin and snapshot it for rollback" },
@@ -512,6 +521,7 @@ function risksFor(action: CreatorAction): string[] {
   const common = [
     "Enabling a plugin grants process-level trust; installation and enablement are separate approval-gated steps.",
     "No secret value is persisted, returned, logged, or rendered; only masked metadata and references are kept.",
+    "Proposals touching protected harness areas (guard/approval, secrets, evaluator, loader trust, audit/redaction, or creator policy) are rejected.",
   ];
   if (action === "remove") {
     return [
@@ -584,6 +594,7 @@ export function buildPlan(
       ? { source: redactSecrets(input.source, environment) }
       : {}),
     sourceKind: input.sourceKind,
+    ...(input.filesDigest ? { filesDigest: input.filesDigest } : {}),
     summary: redactSecrets(
       summaryFor(input.action, pluginName, input.sourceKind),
       environment
@@ -600,6 +611,8 @@ export function buildPlan(
         pluginName: planWithoutHash.pluginName,
         registry: planWithoutHash.registry,
         source: planWithoutHash.source,
+        sourceKind: planWithoutHash.sourceKind,
+        filesDigest: planWithoutHash.filesDigest,
         prompt,
       })
     )
@@ -610,12 +623,14 @@ export function buildPlan(
 function summaryFor(
   action: CreatorAction,
   pluginName: string,
-  sourceKind: "scaffold" | "local"
+  sourceKind: CreatorSourceKind
 ): string {
   const origin =
     sourceKind === "local"
       ? "from the provided local package"
-      : "by scaffolding a new package from the request";
+      : sourceKind === "files"
+        ? "from the authored proposal files"
+        : "by scaffolding a new package from the request";
   if (action === "remove") {
     return `Remove the installed plugin ${pluginName}; a snapshot is kept so the change can be rolled back.`;
   }

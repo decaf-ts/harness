@@ -5,15 +5,28 @@ import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
 import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
 import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
 import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
-import { ProbeTool, removeDir } from "../core/tools/support";
+import { removeDir } from "../core/tools/support";
 import {
   REGISTER_COMMAND_BUNDLE,
   REGISTER_PANEL_BUNDLE,
-  REGISTER_PROBE_TOOL_BUNDLE,
   createPluginRoot,
   writeBundlePlugin,
   writeEntryPlugin,
 } from "./fixture-support";
+
+function probeToolBundle(name: string): string {
+  return `export const bundles = [{
+  name: "probe-tools-bundle",
+  register(ctx) {
+    ctx.effect(ctx.tools.register({
+      name: ${JSON.stringify(name)},
+      description: "Test probe tool",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+      async execute() { return "capability tool ok"; },
+    }));
+  },
+}];\n`;
+}
 
 
 const CAPABILITY_SCAN_ENTRY = `const { panel } = require("@decaf-ts/ui-decorators/plugin");
@@ -64,7 +77,6 @@ describe("plugin capability enforcement (F4)", () => {
         ({
           plugin,
           tools,
-          probeTool: new ProbeTool(toolName, () => "capability tool ok"),
           registry: {} as any,
           prompts: {
             section: () => () => undefined,
@@ -77,7 +89,7 @@ describe("plugin capability enforcement (F4)", () => {
 
     await writeBundlePlugin(root, "cap-none-tools", {
       plugin: v2Manifest("cap-none-tools", []),
-      bundleSource: REGISTER_PROBE_TOOL_BUNDLE,
+      bundleSource: probeToolBundle(toolName),
     });
     await writeEntryPlugin(root, "cap-none-scan", {
       id: "cap-none-scan",
@@ -97,7 +109,7 @@ describe("plugin capability enforcement (F4)", () => {
     });
     await writeBundlePlugin(root, "cap-panels-tools-denied", {
       plugin: v2Manifest("cap-panels-tools-denied", ["panels"]),
-      bundleSource: REGISTER_PROBE_TOOL_BUNDLE,
+      bundleSource: probeToolBundle(toolName),
     });
     await writeBundlePlugin(root, "cap-panels-command-denied", {
       plugin: v2Manifest("cap-panels-command-denied", ["panels"]),
@@ -109,7 +121,7 @@ describe("plugin capability enforcement (F4)", () => {
     });
     await writeBundlePlugin(root, "cap-tools-allow", {
       plugin: v2Manifest("cap-tools-allow", ["tools"]),
-      bundleSource: REGISTER_PROBE_TOOL_BUNDLE,
+      bundleSource: probeToolBundle(toolName),
     });
     await writeBundlePlugin(root, "cap-tools-panels-denied", {
       plugin: v2Manifest("cap-tools-panels-denied", ["tools"]),
@@ -117,7 +129,7 @@ describe("plugin capability enforcement (F4)", () => {
     });
     await writeBundlePlugin(root, "legacy-tools-allow", {
       plugin: { bundles: ["./bundle.mjs"] },
-      bundleSource: REGISTER_PROBE_TOOL_BUNDLE,
+      bundleSource: probeToolBundle(toolName),
     });
     await loader.status();
   });

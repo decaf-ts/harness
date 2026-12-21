@@ -124,18 +124,15 @@ their own `IBrowserFeed` through `[feed]`.
 - Frontend app typecheck: `./node_modules/.bin/tsc -p src/frontend/tsconfig.app.json --noEmit --rootDir src`
   (the plain check resolves `@decaf-ts/harness-browser/ui` through
   `src/frontend/src/app/plugins/browser-ui.d.ts`; the Angular build uses
-  `src/frontend/src/app/plugins/tsconfig.browser-app.json`, which maps the alias to the plugin
-  source so the Angular compiler processes the component template).
-  - **Merge note (flagged):** `tsconfig.browser-app.json` copies the base `paths` because
-    TypeScript `paths` do not merge; main's uncommitted `@harness/agent` alias must be added
-    there at merge (and `src/frontend/tsconfig.json` keeps both `@harness/agent` and
-    `@decaf-ts/harness-browser/ui`). Not added here per scope.
+  `src/frontend/src/app/plugins/tsconfig.browser-app.json`, which maps both
+  `@decaf-ts/harness-browser/ui` and `@harness/agent` to their sources so the Angular compiler
+  processes the component template).
 - Angular panel spec: compiled/typechecked separately; the frontend test runner discovers only
   specs under `src/frontend/src` and currently fails on pre-existing `root-shell.component.spec.ts`
   type errors, so the panel spec was not executed by that runner (see final report).
 - Visual verification (worktree dev server on 127.0.0.1:4320, `/home?browserFixture=1`, expanded
-  panel with free-size bar open so every control is visible; 1440×900 viewport):
-  `workdocs/reports/browser-panel-light.png` and `workdocs/reports/browser-panel-dark.png`.
+  panel with free-size bar open so every control is visible; 1440×900 viewport) was performed in
+  both light and dark modes; the screenshots are not committed in this tree.
 - Two-entry layout verified on `/workspace?browserFixture=1`: body 859px client / 1718px scroll,
   Workspace inspector at y=41 h=859, browser panel at y=900 h=859 (stacked full height).
 

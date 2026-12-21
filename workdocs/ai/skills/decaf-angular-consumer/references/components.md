@@ -19,10 +19,10 @@ component README (`<lib-repo>/src/lib/components/<name>/README.md`) before bindi
 | Surface / box | `ngx-decaf-card` (`title`, `description`, `size`, `className`); never a hand-made bordered box | `decaf-code-smells` S1 |
 | Button | `ngx-decaf-button` (`color`, `fill`, `size`, `startIcon`, `endIcon`, `label`, `ariaLabel`); icon-only needs `ariaLabel` (translated) | |
 | Status chip | `ngx-decaf-badge` (`content`, `color`, `fill`, `startIcon`) | |
-| List fed by a handler | `ngx-decaf-list` with `customSource: true` (or `source`), `type: 'infinite' | 'paginated'`, `limit`, `item: { tag }`, `empty` | `src/app/models/GraphListModels.ts` |
+| List fed by a handler | `ngx-decaf-list` with `customSource: true` (or `source`), `type: 'infinite' \| 'paginated'`, `limit`, `item: { tag }`, `empty` | `src/app/models/GraphListModels.ts` |
 | Empty state | list `empty` input, or `ngx-decaf-empty-state` | |
 | Single field outside a model form | `ngx-decaf-crud-field` (`type`: text, number, date, datetime-local, select, textarea, checkbox, radio, ...) | |
-| Toggle switch | crud-field `type: 'checkbox'`, `switcher: true`; standalone: `ngx-decaf-checkbox [switcher]="true"` and listen to `(changeEvent)` (`{ value: 'true' | 'false' }`) | `src/app/models/SiblingVisibilityDemoModel.ts` |
+| Toggle switch | crud-field `type: 'checkbox'`, `switcher: true`; standalone: `ngx-decaf-checkbox [switcher]="true"` and listen to `(changeEvent)` (`{ value: 'true' \| 'false' }`) | `src/app/models/SiblingVisibilityDemoModel.ts` |
 | Conditional fields | `@uion({ [ComponentEventNames.Change]: () => Handler })` on the driver field; the handler finds siblings with `component.findComponent(name)`, sets `visibility.set({ hidden })` and disables the hidden control (a disabled control is not submitted) | `src/app/handlers/SiblingVisibilityDemoHandler.ts` |
 | Static hide / show by operation | `@hideOn`, `@hideFor`, `@hidden`, `@showFor`, `@renderIf`; `includeHidden: true` keeps a hidden field submitted | `<lib-repo>/workdocs/5-HowToUse.md`, "Forms and hidden fields" |
 | Disable submit while busy | the crud-form `disabledRegistry` model (`{ submit?, secondary? }`); a disabled submit never runs | `<lib-repo>/src/lib/components/crud-form/crud-form.component.ts` |

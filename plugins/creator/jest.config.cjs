@@ -14,6 +14,7 @@ const config = {
     ],
   },
   moduleNameMapper: { "^(\\.{1,2}/.*)\\.js$": "$1" },
+  resolver: "../../jest.decaf-resolver.cjs",
   testEnvironment: "node",
   testRegex: "/tests/.*\\.(test|spec)\\.(ts|tsx)$",
   testPathIgnorePatterns: ["/node_modules/", "/dist/"],

@@ -1,8 +1,8 @@
 # Architecture
 
 > Generated snapshot (2026-12-18), pinned at repository revision 4783081a8daf3863bddad0143b456fc7c0ed0e93.
-> Derived entirely from [system-map/candidate.json](file:///home/demerson/development/pdm/harness/workdocs/ai/project/system-map/candidate.json) — same nodes and links, nothing added from other sources; what the JSON does not carry stays `[TODO]`.
-> Rendered diagram: [system-map/system-map.html](file:///home/demerson/development/pdm/harness/workdocs/ai/project/system-map/system-map.html) (finalize gates pass; 34 repository references verified at the pin; the receipt flags 3 route crossings + 1 detour; perceptual review was not performed).
+> Derived entirely from [system-map/candidate.json](./system-map/candidate.json) — same nodes and links, nothing added from other sources; what the JSON does not carry stays `[TODO]`.
+> Rendered diagram: [system-map/system-map.html](./system-map/system-map.html) (finalize gates pass; 34 repository references verified at the pin; the receipt flags 3 route crossings + 1 detour; perceptual review was not performed).
 
 ### 1. Architectural Style
 

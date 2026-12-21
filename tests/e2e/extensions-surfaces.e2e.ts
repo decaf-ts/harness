@@ -21,6 +21,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  creatorApprovalRequest,
   installExtensionsApi,
   SURFACE_PLUGINS,
   type ExtensionsApi,
@@ -231,16 +232,39 @@ test.describe("creator console panel", () => {
 
     await panel.getByRole("button", { name: "Build preview", exact: true }).click();
     await expect(panel.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Apply", exact: true })).toBeVisible();
+    const applyBeforeApproval = panel.getByRole("button", { name: "Apply", exact: true });
+    await expect(applyBeforeApproval).toBeVisible();
+    await expect(applyBeforeApproval).toBeDisabled();
+
+    // Explicit confirmation: opening the confirmation does not POST; cancel
+    // leaves the request untouched.
+    await panel.getByRole("button", { name: "Approve", exact: true }).click();
+    const confirm = panel.locator('[data-testid="creator-confirm"]');
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toHaveAttribute("data-confirm-kind", "approve");
+    await expect(confirm).toContainText("digest-req-created-1");
+    expect(api.callsOf("POST", `/creator/requests/${id}/approve`)).toHaveLength(0);
+    await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(confirm).toHaveCount(0);
+    expect(api.callsOf("POST", `/creator/requests/${id}/approve`)).toHaveLength(0);
 
     await panel.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(confirm).toHaveAttribute("data-confirm-kind", "approve");
+    await confirm.getByRole("button", { name: "Confirm approve", exact: true }).click();
     await expect(panel.getByRole("button", { name: "Apply", exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Apply", exact: true })).toBeEnabled();
     await expect(panel.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
 
     await panel.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(confirm).toHaveAttribute("data-confirm-kind", "apply");
+    expect(api.callsOf("POST", `/creator/requests/${id}/apply`)).toHaveLength(0);
+    await confirm.getByRole("button", { name: "Confirm apply", exact: true }).click();
     await expect(panel.getByRole("button", { name: "Roll back", exact: true })).toBeVisible();
 
     await panel.getByRole("button", { name: "Roll back", exact: true }).click();
+    await expect(confirm).toHaveAttribute("data-confirm-kind", "rollback");
+    expect(api.callsOf("POST", `/creator/requests/${id}/rollback`)).toHaveLength(0);
+    await confirm.getByRole("button", { name: "Confirm rollback", exact: true }).click();
     await expect(panel.getByRole("button", { name: "Roll back", exact: true })).toHaveCount(0);
     await expect(panel.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
 
@@ -258,7 +282,11 @@ test.describe("creator console panel", () => {
     ]);
 
     const approve = api.callsOf("POST", `/creator/requests/${id}/approve`)[0];
-    expect(approve.body).toMatchObject({ approved: true, actor: "creator-console" });
+    expect(approve.body).toMatchObject({
+      approved: true,
+      actor: "creator-console",
+      previewDigest: "digest-req-created-1",
+    });
   });
 
   test("reject records a denied approval and keeps the request in preview", async ({ page }) => {
@@ -275,15 +303,21 @@ test.describe("creator console panel", () => {
     await panel.getByRole("button", { name: "Build preview", exact: true }).click();
 
     await panel.getByRole("button", { name: "Reject", exact: true }).click();
+    const confirm = panel.locator('[data-testid="creator-confirm"]');
+    await expect(confirm).toHaveAttribute("data-confirm-kind", "reject");
+    expect(api.callsOf("POST", `/creator/requests/${id}/approve`)).toHaveLength(0);
+    await confirm.getByRole("button", { name: "Confirm reject", exact: true }).click();
 
     await expect(banner(panel)).toContainText("Request rejected.");
     await expect
       .poll(() => api.callsOf("POST", `/creator/requests/${id}/approve`).length)
       .toBe(1);
-    expect(api.callsOf("POST", `/creator/requests/${id}/approve`)[0].body).toMatchObject({
+    const rejectBody = api.callsOf("POST", `/creator/requests/${id}/approve`)[0].body;
+    expect(rejectBody).toMatchObject({
       approved: false,
       actor: "creator-console",
     });
+    expect((rejectBody as Record<string, unknown>)["previewDigest"]).toBeUndefined();
     await expect(panel.locator(".plugin-surface__badge").first()).toContainText("Preview");
   });
 
@@ -316,6 +350,43 @@ test.describe("creator console panel", () => {
     await openApp(page, "/creator");
     const panel = page.locator("ngx-harness-creator-console");
     await expect(banner(panel)).toBeVisible({ timeout: 3_000 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Approval broker panel (embedded in the creator console)
+// ---------------------------------------------------------------------------
+
+test.describe("approval broker panel", () => {
+  test("renders pending approval details and posts an explicit decision", async ({ page }) => {
+    const api = await install(page, { approvals: [creatorApprovalRequest()] });
+    await openApp(page, "/creator");
+    const broker = page.locator("ngx-harness-approval-broker");
+    const row = broker.locator('[data-approval-id="approval-1"]');
+
+    await expect(row).toBeVisible();
+    await expect(row).toHaveAttribute("data-approval-tool", "creator.apply");
+    await expect(row).toContainText("digest-approval-1");
+    await expect(row).toContainText("+ added index.js");
+    await expect(row).toContainText("workspace, files");
+    await expect(row.locator("details pre")).toContainText('"previewDigest": "digest-approval-1"');
+
+    // Mounting the broker never auto-submits an approval decision.
+    expect(api.callsOf("POST", "/approvals/approval-1")).toHaveLength(0);
+
+    await row.locator("#approval-reason-approval-1").fill("reviewed the diff");
+    await row.getByRole("button", { name: "Approve", exact: true }).click();
+
+    await expect
+      .poll(() => api.callsOf("POST", "/approvals/approval-1").length)
+      .toBe(1);
+    expect(api.callsOf("POST", "/approvals/approval-1")[0].body).toMatchObject({
+      approved: true,
+      actor: "web-human",
+      reason: "reviewed the diff",
+    });
+    await expect(row).toHaveCount(0);
+    await expect(broker.getByTestId("approval-notice")).toContainText("Approval granted.");
   });
 });
 

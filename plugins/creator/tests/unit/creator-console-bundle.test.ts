@@ -20,6 +20,7 @@ jest.mock("@nestjs/common", () => {
     Delete: () => methodDecorator(),
     Body: () => () => undefined,
     Param: () => () => undefined,
+    Headers: () => () => undefined,
     Res: () => () => undefined,
   };
 });
@@ -40,6 +41,7 @@ import {
 import { CreatorAuditEvent, CreatorRequest } from "../../src/backend/console/models.js";
 import { CreatorRequestsController } from "../../src/backend/console/http/CreatorRequestsController.js";
 import type { CreatorPluginOperations } from "../../src/backend/console/types.js";
+import { HarnessImproveTool } from "../../src/backend/tools/harness-improve.tool.js";
 
 const PACKAGE_ROOT = resolve(__dirname, "../..");
 const CREATOR_SKILLS_ROOT = join(PACKAGE_ROOT, "skills", "creator");
@@ -177,5 +179,30 @@ describe("creator console bundle mount", () => {
     expect(harness.effects).toHaveLength(4);
     expect(harness.themes).toEqual([CREATOR_THEME]);
     expect(pipeline().isConfigured()).toBe(false);
+  });
+
+  it("registers harness_improve with an effect disposer when the host exposes a tool registry", async () => {
+    pipeline().reset();
+    const harness = createFakeContext({ registerModel: true });
+    const registered: unknown[] = [];
+    (harness.context as Record<string, unknown>).tools = {
+      register(tool: unknown): () => void {
+        registered.push(tool);
+        return () => {
+          const index = registered.indexOf(tool);
+          if (index >= 0) registered.splice(index, 1);
+        };
+      },
+    };
+    const bundle = createCreatorBundle({
+      creatorSkillsRoot: CREATOR_SKILLS_ROOT,
+      environment: {},
+    });
+    await bundle.register(harness.context as unknown as CreatorBundleContext);
+    expect(registered).toHaveLength(1);
+    expect(registered[0]).toBeInstanceOf(HarnessImproveTool);
+    expect((registered[0] as HarnessImproveTool).requiresApproval).toBe(false);
+    while (harness.effects.length) harness.effects.pop()!();
+    expect(registered).toHaveLength(0);
   });
 });

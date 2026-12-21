@@ -71,13 +71,26 @@ const KEY_CAPABILITIES: Readonly<
   prompts: ["tools"],
   skills: ["skills"],
   skillCatalog: ["skills"],
+  registerSkillProvider: ["skills"],
   sessions: ["services"],
   agents: ["services"],
   secrets: ["services"],
   llm: ["llm", "services"],
   plugins: ["services"],
+  pluginWatcher: ["services"],
+  services: ["services"],
+  provide: ["services"],
+  registerService: ["services"],
+  scope: ["services"],
+  inject: ["services"],
+  extend: ["services"],
+  isolate: ["services"],
+  resolve: ["services"],
+  require: ["services"],
   registry: ["panels", "services"],
   contributions: ["panels"],
+  pluginHttp: ["controllers"],
+  commands: ["commands"],
   registerContribution: ["panels"],
   registerCommand: ["commands"],
   registerModel: ["models"],
@@ -92,6 +105,17 @@ const KEY_CAPABILITIES: Readonly<
   registerController: ["controllers"],
   registerRoute: ["controllers"],
 };
+
+const SAFE_CONTEXT_KEYS = new Set([
+  "plugin",
+  "pluginId",
+  "apiVersion",
+  "context",
+  "config",
+  "onConfigChange",
+  "effect",
+  "kinds",
+]);
 
 /**
  * @description Normalize the capability strings a manifest declares
@@ -113,6 +137,32 @@ export function normalizePluginCapabilities(
     if (capability) granted.add(capability);
   }
   return granted;
+}
+
+/**
+ * @description List capability strings that do not map to a known capability
+ * @summary Used by manifest validation to reject unknown v2 capability names
+ * while still accepting the documented singular/legacy aliases. Non-string
+ * entries are reported as unknown so malformed capability arrays fail closed.
+ * @param {unknown[]} raw - declared capability entries.
+ * @return {string[]} the raw unknown entries in declaration order.
+ * @function unknownPluginCapabilities
+ * @category Plugins
+ */
+export function unknownPluginCapabilities(
+  raw: readonly unknown[] | undefined
+): string[] {
+  const unknown: string[] = [];
+  for (const entry of raw ?? []) {
+    if (typeof entry !== "string") {
+      unknown.push(String(entry));
+      continue;
+    }
+    if (!CAPABILITY_ALIASES[entry.trim().toLowerCase()]) {
+      unknown.push(entry);
+    }
+  }
+  return unknown;
 }
 
 /**
@@ -157,6 +207,24 @@ function deniedSurface(
   });
 }
 
+function deniedUnlistedSurface(surface: string): any {
+  const fail = (): never => {
+    throw new HarnessError(
+      `Plugin surface "${surface}" is not available to capability-restricted plugins`,
+      "PluginCapabilityError",
+      403
+    );
+  };
+  return new Proxy(fail, {
+    apply: fail,
+    construct: fail,
+    get: (_target, property) => {
+      if (property === "then") return undefined;
+      return fail;
+    },
+  });
+}
+
 /**
  * @description Restrict a bundle context to the declared capability set
  * @summary Wraps the fully populated context in a proxy that replaces every
@@ -178,30 +246,45 @@ export function restrictBundleContext<T extends BundleContext>(
   granted: ReadonlySet<PluginCapability>
 ): T {
   const denied = (
+    _target: object,
     property: string
-  ): readonly PluginCapability[] | undefined => {
+  ):
+    | { required: readonly PluginCapability[] }
+    | { unlisted: true }
+    | undefined => {
     const required = KEY_CAPABILITIES[property];
-    return required && !required.some((capability) => granted.has(capability))
-      ? required
-      : undefined;
+    if (required) {
+      return required.some((capability) => granted.has(capability))
+        ? undefined
+        : { required };
+    }
+    if (SAFE_CONTEXT_KEYS.has(property) || property === "then") return undefined;
+    return { unlisted: true };
   };
+  const stub = (
+    property: string,
+    denial: { required: readonly PluginCapability[] } | { unlisted: true }
+  ): unknown =>
+    "unlisted" in denial
+      ? deniedUnlistedSurface(property)
+      : deniedSurface(property, denial.required);
   return new Proxy(context, {
     get(target, property, receiver) {
       if (typeof property === "string") {
-        const required = denied(property);
-        if (required) return deniedSurface(property, required);
+        const denial = denied(target, property);
+        if (denial) return stub(property, denial);
       }
       return Reflect.get(target, property, receiver);
     },
     getOwnPropertyDescriptor(target, property) {
       if (typeof property === "string") {
-        const required = denied(property);
-        if (required) {
+        const denial = denied(target, property);
+        if (denial) {
           return {
             configurable: true,
             enumerable: false,
             writable: false,
-            value: deniedSurface(property, required),
+            value: stub(property, denial),
           };
         }
       }

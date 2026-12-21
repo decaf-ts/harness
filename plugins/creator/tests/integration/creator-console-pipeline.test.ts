@@ -23,6 +23,7 @@ jest.mock("@nestjs/common", () => {
     Delete: () => methodDecorator(),
     Body: () => () => undefined,
     Param: () => () => undefined,
+    Headers: () => () => undefined,
     Res: () => () => undefined,
   };
 });
@@ -40,8 +41,10 @@ import {
 } from "../../src/backend/console/CreatorPipelineService.js";
 import {
   CreatorApprovalRequiredError,
+  CreatorApprovalUnauthorizedError,
   CreatorPipelineError,
   CreatorRequestNotFoundError,
+  CreatorSandboxError,
   CreatorStageError,
 } from "../../src/backend/console/errors.js";
 import { REDACTED } from "../../src/backend/console/redaction.js";
@@ -451,7 +454,7 @@ describe("creator console pipeline", () => {
       const { pipeline, loader } = harness;
       const id = await createPlanned(pipeline, "idem");
       await pipeline.build(id);
-      await pipeline.approve(id, { approved: true });
+      await pipeline.approve(id, { approved: true, actor: "tester" });
 
       const first = await pipeline.apply(id);
       const second = await pipeline.apply(id);
@@ -478,7 +481,7 @@ describe("creator console pipeline", () => {
       const { pipeline } = harness;
       const id = await createPlanned(pipeline, "delete");
       await pipeline.build(id);
-      await pipeline.approve(id, { approved: true });
+      await pipeline.approve(id, { approved: true, actor: "tester" });
       await pipeline.apply(id);
 
       await expect(pipeline.remove(id)).rejects.toBeInstanceOf(
@@ -520,7 +523,7 @@ describe("creator console pipeline", () => {
       ).id;
       await pipeline.plan(installId, { source: v1 });
       await pipeline.build(installId);
-      await pipeline.approve(installId, { approved: true });
+      await pipeline.approve(installId, { approved: true, actor: "tester" });
       await pipeline.apply(installId);
       expect(loader.records.get("acme-update")?.version).toBe("0.1.0");
       await loader.setEnabled("acme-update", true);
@@ -535,7 +538,7 @@ describe("creator console pipeline", () => {
       expect(plannedUpdate.plan?.sourceKind).toBe("local");
       const builtUpdate = await pipeline.build(updateId);
       expect(builtUpdate.preview?.baseState).toBe("installed");
-      await pipeline.approve(updateId, { approved: true });
+      await pipeline.approve(updateId, { approved: true, actor: "tester" });
       const appliedUpdate = await pipeline.apply(updateId);
       expect(appliedUpdate.apply?.previousVersion).toBe("0.1.0");
       expect(appliedUpdate.apply?.previousEnabled).toBe(true);
@@ -575,7 +578,7 @@ describe("creator console pipeline", () => {
       ).id;
       await pipeline.plan(installId, { source: v1 });
       await pipeline.build(installId);
-      await pipeline.approve(installId, { approved: true });
+      await pipeline.approve(installId, { approved: true, actor: "tester" });
       await pipeline.apply(installId);
       await loader.setEnabled("acme-remove", true);
 
@@ -590,7 +593,7 @@ describe("creator console pipeline", () => {
       const builtRemove = await pipeline.build(removeId);
       expect(builtRemove.preview?.baseState).toBe("installed");
       expect(builtRemove.diff?.removed).toBeGreaterThan(0);
-      await pipeline.approve(removeId, { approved: true });
+      await pipeline.approve(removeId, { approved: true, actor: "tester" });
       const appliedRemove = await pipeline.apply(removeId);
       expect(appliedRemove.apply?.previousVersion).toBe("0.3.0");
       expect(loader.records.has("acme-remove")).toBe(false);
@@ -659,7 +662,7 @@ describe("creator console pipeline", () => {
       expect(JSON.stringify(built)).not.toContain(skToken);
       expect(JSON.stringify(built)).not.toContain(sentinel);
 
-      await pipeline.approve(created.id, { approved: true });
+      await pipeline.approve(created.id, { approved: true, actor: "tester" });
       const applied = await pipeline.apply(created.id);
       expect(JSON.stringify(applied)).not.toContain(sentinel);
       expect(JSON.stringify(applied)).not.toContain(skToken);
@@ -691,6 +694,13 @@ describe("creator console pipeline", () => {
 
   it("exposes the Nest controller surface over the configured pipeline", async () => {
     const harness = await bootHarness("controller");
+    const approvalToken = "saa-4861-creator-console-approval-token";
+    const approvalActor = "human-reviewer";
+    const approvalHeaders = { "x-harness-approval-token": approvalToken };
+    const previousToken = process.env.HARNESS__APPROVAL__TOKEN;
+    const previousActor = process.env.HARNESS__APPROVAL__ACTOR;
+    process.env.HARNESS__APPROVAL__TOKEN = approvalToken;
+    process.env.HARNESS__APPROVAL__ACTOR = approvalActor;
     try {
       const controller = new CreatorRequestsController();
 
@@ -721,20 +731,61 @@ describe("creator console pipeline", () => {
       expect(diff.requestId).toBe(created.id);
       expect(diff.diff?.added).toBeGreaterThan(0);
 
-      const approved = await controller.approve(created.id, {
-        approved: true,
-      });
+      let denied: unknown;
+      try {
+        await controller.approve(
+          created.id,
+          { approved: true, actor: "attacker" },
+          {}
+        );
+      } catch (error) {
+        denied = error;
+      }
+      expect(denied).toBeInstanceOf(CreatorApprovalUnauthorizedError);
+      expect((denied as CreatorApprovalUnauthorizedError).code).toBe(401);
+
+      let deniedApply: unknown;
+      try {
+        await controller.apply(created.id, {});
+      } catch (error) {
+        deniedApply = error;
+      }
+      expect(deniedApply).toBeInstanceOf(CreatorApprovalUnauthorizedError);
+      expect((deniedApply as CreatorApprovalUnauthorizedError).code).toBe(401);
+
+      let deniedRollback: unknown;
+      try {
+        await controller.rollback(created.id, {});
+      } catch (error) {
+        deniedRollback = error;
+      }
+      expect(deniedRollback).toBeInstanceOf(CreatorApprovalUnauthorizedError);
+      expect((deniedRollback as CreatorApprovalUnauthorizedError).code).toBe(
+        401
+      );
+
+      const approved = await controller.approve(
+        created.id,
+        { approved: true, actor: "attacker" },
+        approvalHeaders
+      );
       expect(approved.status).toBe("approved");
-      const applied = await controller.apply(created.id);
+      expect(approved.approval?.actor).toBe(approvalActor);
+      const applied = await controller.apply(created.id, approvalHeaders);
       expect(applied.status).toBe("applied");
+      expect(applied.apply?.actor).toBe(approvalActor);
 
       const audit = await controller.audit(created.id);
       expect(audit.map((event) => event.stage)).toEqual(
         expect.arrayContaining(["create", "plan", "build", "approve", "apply"])
       );
 
-      const rolledBack = await controller.rollback(created.id);
+      const rolledBack = await controller.rollback(
+        created.id,
+        approvalHeaders
+      );
       expect(rolledBack.status).toBe("rolled_back");
+      expect(rolledBack.rollback?.actor).toBe(approvalActor);
 
       const removable = await controller.create({
         prompt: "install the cancel-demo plugin",
@@ -747,6 +798,10 @@ describe("creator console pipeline", () => {
       const removed = await controller.remove(created.id);
       expect(removed).toEqual({ id: created.id, removed: true });
     } finally {
+      if (previousToken === undefined) delete process.env.HARNESS__APPROVAL__TOKEN;
+      else process.env.HARNESS__APPROVAL__TOKEN = previousToken;
+      if (previousActor === undefined) delete process.env.HARNESS__APPROVAL__ACTOR;
+      else process.env.HARNESS__APPROVAL__ACTOR = previousActor;
       await harness.dispose();
     }
   });
@@ -769,6 +824,12 @@ describe("creator console security regressions (SAA-3353)", () => {
         .catch((reason) => reason);
       expect(stringDecision).toBeInstanceOf(CreatorPipelineError);
       expect((stringDecision as CreatorPipelineError).code).toBe(400);
+
+      const missingActor = await pipeline
+        .approve(id, { approved: true })
+        .catch((reason) => reason);
+      expect(missingActor).toBeInstanceOf(CreatorPipelineError);
+      expect((missingActor as CreatorPipelineError).code).toBe(400);
 
       const stillPreview = await pipeline.get(id);
       expect(stillPreview.status).toBe("preview");
@@ -840,7 +901,7 @@ describe("creator console security regressions (SAA-3353)", () => {
       const { pipeline, loader } = harness;
       const id = await createPlanned(pipeline, "redact-demo");
       await pipeline.build(id);
-      await pipeline.approve(id, { approved: true });
+      await pipeline.approve(id, { approved: true, actor: "tester" });
 
       loader.failInstall(
         new Error(
@@ -1005,7 +1066,7 @@ describe("creator console security regressions (SAA-3353)", () => {
       ).id;
       await pipeline.plan(id, { source: v1 });
       await pipeline.build(id);
-      await pipeline.approve(id, { approved: true });
+      await pipeline.approve(id, { approved: true, actor: "tester" });
       await pipeline.apply(id);
 
       const installed = loader.records.get("acme-identity");
@@ -1057,7 +1118,7 @@ describe("creator console security regressions (SAA-3353)", () => {
       ).id;
       await pipeline.plan(installId, { source: v1 });
       await pipeline.build(installId);
-      await pipeline.approve(installId, { approved: true });
+      await pipeline.approve(installId, { approved: true, actor: "tester" });
       await pipeline.apply(installId);
       await loader.setEnabled("acme-update-fail", true);
 
@@ -1069,7 +1130,7 @@ describe("creator console security regressions (SAA-3353)", () => {
       ).id;
       await pipeline.plan(updateId, { source: v2 });
       await pipeline.build(updateId);
-      await pipeline.approve(updateId, { approved: true });
+      await pipeline.approve(updateId, { approved: true, actor: "tester" });
 
       loader.failInstall(new Error("install blew up mid-update"));
       const error = await pipeline.apply(updateId).catch((reason) => reason);
@@ -1104,7 +1165,7 @@ describe("creator console security regressions (SAA-3353)", () => {
       ).id;
       await pipeline.plan(installId, { source: v1 });
       await pipeline.build(installId);
-      await pipeline.approve(installId, { approved: true });
+      await pipeline.approve(installId, { approved: true, actor: "tester" });
       await pipeline.apply(installId);
       expect(loader.records.get("acme-remove-fail")?.version).toBe("0.4.0");
       await loader.setEnabled("acme-remove-fail", true);
@@ -1119,7 +1180,7 @@ describe("creator console security regressions (SAA-3353)", () => {
       await pipeline.plan(removeId);
       const builtRemove = await pipeline.build(removeId);
       expect(builtRemove.preview?.baseState).toBe("installed");
-      await pipeline.approve(removeId, { approved: true });
+      await pipeline.approve(removeId, { approved: true, actor: "tester" });
 
       loader.failRemove(new Error("remove blew up mid-apply"));
       const error = await pipeline.apply(removeId).catch((reason) => reason);
@@ -1204,10 +1265,10 @@ describe("creator console security regressions (SAA-3353)", () => {
     }
   });
 
-  it("does not copy a symlink that escapes a local source package", async () => {
+  it("rejects a symlink that escapes a local source package", async () => {
     const harness = await bootHarness("symlink-escape");
     try {
-      const { pipeline, sourceRoot, sandboxRoot } = harness;
+      const { pipeline, loader, sourceRoot, sandboxRoot } = harness;
       const directory = await writeLocalPackage(sourceRoot, {
         name: "acme-symlink",
         version: "0.1.0",
@@ -1220,11 +1281,15 @@ describe("creator console security regressions (SAA-3353)", () => {
         action: "install",
       });
       await pipeline.plan(created.id, { source: directory });
-      const built = await pipeline.build(created.id);
-
-      const files = (built.preview?.files ?? []).map((file) => file.path);
-      expect(files).toContain("package.json");
-      expect(files).not.toContain("escape");
+      const error = await pipeline
+        .build(created.id)
+        .catch((reason) => reason);
+      expect(error).toBeInstanceOf(CreatorSandboxError);
+      expect(String((error as Error).message)).toMatch(/symlink/i);
+      const view = await pipeline.get(created.id);
+      expect(view.status).toBe("failed");
+      expect(view.preview).toBeUndefined();
+      expect(loader.installCalls).toBe(0);
       await expect(
         fs.lstat(join(sandboxRoot, created.id, "build", "escape"))
       ).rejects.toBeDefined();

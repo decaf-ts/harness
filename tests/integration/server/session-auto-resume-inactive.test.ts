@@ -107,33 +107,22 @@ describe("harness server integration: inactive session auto-resume plugin", () =
     );
   }
 
-  // Known defect, encoded as an expected failure so the suite stays green
-  // until the owner fixes it: `PluginHttpRegistry.serveController` serializes
-  // every controller return value with `response.json(value)`
-  // (src/plugins/PluginHttpRegistry.ts:698) instead of handing an Observable to
-  // Nest's SSE writer, so a controller mounted at runtime answers
-  // `GET /session-auto-resume/stream` with `application/json` and a serialized
-  // Subject. A boot-time allowlisted controller is mounted by Nest and streams
-  // correctly (see session-auto-resume-plugin.test.ts).
-  it.failing(
-    "KNOWN DEFECT: a runtime-enabled controller keeps its SSE stream",
-    async () => {
-      const enabled = await toggle("enable");
-      expect(enabled.status).toBe(201);
-      const abort = new AbortController();
-      try {
-        const stream = await fetch(`${baseUrl}/session-auto-resume/stream`, {
-          headers: { accept: "text/event-stream" },
-          signal: abort.signal,
-        });
-        expect(stream.status).toBe(200);
-        expect(stream.headers.get("content-type") ?? "").toContain(
-          "text/event-stream"
-        );
-      } finally {
-        abort.abort();
-        await toggle("disable");
-      }
+  it("a runtime-enabled controller keeps its SSE stream", async () => {
+    const enabled = await toggle("enable");
+    expect(enabled.status).toBe(201);
+    const abort = new AbortController();
+    try {
+      const stream = await fetch(`${baseUrl}/session-auto-resume/stream`, {
+        headers: { accept: "text/event-stream" },
+        signal: abort.signal,
+      });
+      expect(stream.status).toBe(200);
+      expect(stream.headers.get("content-type") ?? "").toContain(
+        "text/event-stream"
+      );
+    } finally {
+      abort.abort();
+      await toggle("disable");
     }
-  );
+  });
 });

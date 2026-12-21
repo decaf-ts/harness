@@ -18,7 +18,7 @@ All commands were run by the Verifier from the repository root unless a `cd` is 
 | Shared subpath (C4) | `node -e "const m = require('@decaf-ts/harness/shared'); if (typeof m.HarnessError !== 'function') process.exit(1)"` | exit 0, `HarnessError: function`, `Session: function`, `llmProvider: function` |
 | Frontend build (C16) | `cd frontend && (timeout -k 10 180 npx ng build > /tmp/src-boundaries-ng.log 2>&1; grep -q "Application bundle generation complete" /tmp/src-boundaries-ng.log) && test -f ../dist/client/browser/index.html` | grep exit 0, artifact exit 0; `ng build` itself is reaped by the documented 180 s timeout (`NG_TIMEOUT_EXIT:124`) |
 | CLI (C21) | `node bin/harness.cjs --help` | exit 0, usage printed |
-| Unit (C24) | `npm run test:unit` | exit 0; `Test Suites: 1 skipped, 343 passed, 343 of 344`; `Tests: 10 skipped, 3253 passed, 3263`; 195.377 s; pattern `(/tests/unit|/frontend/src/)` |
+| Unit (C24) | `npm run test:unit` | exit 0; `Test Suites: 1 skipped, 343 passed, 343 of 344`; `Tests: 10 skipped, 3253 passed, 3263`; 195.377 s; pattern `(/tests/unit\|/frontend/src/)` |
 | Integration | `npm run test:integration` | exit 0; `Test Suites: 10 skipped, 229 passed, 229 of 239`; `Tests: 15 skipped, 754 passed, 769`; 932.624 s; the three `tests/integration/frontend` suites pass |
 
 ## Checks

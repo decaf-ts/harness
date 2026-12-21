@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { column, pk, table } from "@decaf-ts/core";
 import { version } from "@decaf-ts/db-decorators";
 import {
+  list,
   Model,
   type ModelArg,
   model,
@@ -17,6 +18,7 @@ import type {
   CreatorPreview,
   CreatorRequestStatus,
   CreatorRollback,
+  CreatorSourceFileMeta,
 } from "./types.js";
 
 /**
@@ -83,6 +85,15 @@ export class CreatorRequest extends Model {
   /** Optional registry URL used for install. */
   @column()
   registry?: string;
+
+  /** Optional confined local source directory retained for build. */
+  @column("source_dir")
+  sourceDir?: string;
+
+  /** Authored source file metadata (paths, sizes, digests; never content). */
+  @list(() => Object)
+  @column("source_files")
+  sourceFiles?: CreatorSourceFileMeta[];
 
   /** Persisted plan, when planned. */
   @column("plan")

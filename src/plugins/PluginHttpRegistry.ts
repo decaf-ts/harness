@@ -6,11 +6,18 @@ import {
   PATH_METADATA,
   RESPONSE_PASSTHROUGH_METADATA,
   ROUTE_ARGS_METADATA,
+  SSE_METADATA,
 } from "@nestjs/common/constants";
 import { RouteParamtypes } from "@nestjs/common/enums/route-paramtypes.enum";
-import { DecafRequestContext, contextualizeRequestContext } from "@decaf-ts/for-nest";
+import { invokeRuntimeController } from "@decaf-ts/for-nest";
+import { isObservable } from "rxjs";
 import { Logging } from "@decaf-ts/logging";
-import { HarnessError } from "../shared/errors";
+import {
+  HarnessError,
+  PluginRouteConflictError,
+} from "../shared/errors";
+
+export { PluginRouteConflictError };
 
 /**
  * @description Raw Node/Express response handler used by a runtime plugin route.
@@ -71,22 +78,28 @@ export interface PluginRouteDescriptor {
   handler: PluginRouteHandler;
 }
 
-interface MountedRoute {
-  key: string;
+/**
+ * @description One live gateway route as exposed to inspection surfaces.
+ * @interface MountedOwnerRoute
+ * @category Plugins
+ */
+export interface MountedOwnerRoute {
+  owner: string;
+  surface: "route" | "controller" | "model";
   method: string;
   path: string;
-  pluginName: string;
-  handler: PluginRouteHandler;
+  enabled: boolean;
 }
 
-interface MountedDynamicRoute {
-  key: string;
-  method: string;
-  path: string;
-  regexp: RegExp;
-  keys: string[];
-  pluginName: string;
-  handler: PluginRouteHandler;
+/**
+ * @description Options accepted when mounting a controller through the gateway.
+ * @interface MountControllerOptions
+ * @category Plugins
+ */
+export interface MountControllerOptions {
+  managed?: boolean;
+  surface?: "controller" | "model";
+  always?: boolean;
 }
 
 interface ControllerGate {
@@ -123,14 +136,52 @@ interface CompiledControllerRoute {
   handlerName: string;
   hasResponseParam: boolean;
   passthrough: boolean;
+  sse: boolean;
 }
 
 interface MountedController {
-  pluginName: string;
+  owner: string;
   controller: any;
+  managed: boolean;
+  surface: "controller" | "model";
   routes: CompiledControllerRoute[];
   always: boolean;
 }
+
+interface BindingBase {
+  canonicalKey: string;
+  owner: string;
+  surface: "route" | "controller" | "model";
+  method: string;
+  path: string;
+  managed: boolean;
+  active: boolean;
+  always?: boolean;
+  previous?: RouteBinding;
+}
+
+interface StaticRouteBinding extends BindingBase {
+  kind: "static";
+  handler: PluginRouteHandler;
+}
+
+interface DynamicRouteBinding extends BindingBase {
+  kind: "dynamic";
+  regexp: RegExp;
+  keys: string[];
+  handler: PluginRouteHandler;
+}
+
+interface ControllerRouteBinding extends BindingBase {
+  kind: "controller";
+  entry: MountedController;
+  route: CompiledControllerRoute;
+}
+
+type RouteBinding =
+  | StaticRouteBinding
+  | DynamicRouteBinding
+  | ControllerRouteBinding;
 
 const REQUEST_BODY_METHODS = new Set(["post", "put", "patch", "delete"]);
 const MAX_PLUGIN_BODY_BYTES = 100 * 1024;
@@ -212,6 +263,7 @@ function buildControllerRoutes(controller: any): CompiledControllerRoute[] {
     const passthrough = Boolean(
       Reflect.getMetadata(RESPONSE_PASSTHROUGH_METADATA, controller, handlerName)
     );
+    const sse = Boolean(Reflect.getMetadata(SSE_METADATA, handler));
     const method = requestMethodName(methodMetadata);
     for (const prefix of prefixes) {
       for (const subPath of subPaths.length ? subPaths : [""]) {
@@ -225,82 +277,12 @@ function buildControllerRoutes(controller: any): CompiledControllerRoute[] {
           handlerName,
           hasResponseParam,
           passthrough,
+          sse,
         });
       }
     }
   }
   return routes;
-}
-
-function controllerParamValue(
-  paramtype: number,
-  data: string | undefined,
-  request: any,
-  response: any,
-  next: (error?: unknown) => void
-): unknown {
-  switch (paramtype) {
-    case RouteParamtypes.REQUEST:
-      return request;
-    case RouteParamtypes.RESPONSE:
-      return response;
-    case RouteParamtypes.NEXT:
-      return next;
-    case RouteParamtypes.BODY:
-      return data && request?.body ? request.body[data] : request?.body;
-    case RouteParamtypes.QUERY:
-      return data ? request?.query?.[data] : request?.query;
-    case RouteParamtypes.PARAM:
-      return data ? request?.params?.[data] : request?.params;
-    case RouteParamtypes.HEADERS:
-      return data
-        ? request?.headers?.[String(data).toLowerCase()]
-        : request?.headers;
-    case RouteParamtypes.IP:
-      return request?.ip;
-    default:
-      return undefined;
-  }
-}
-
-function controllerArguments(
-  controller: any,
-  handlerName: string,
-  request: any,
-  response: any,
-  next: (error?: unknown) => void
-): unknown[] {
-  const metadata =
-    Reflect.getMetadata(ROUTE_ARGS_METADATA, controller, handlerName) ?? {};
-  const args: unknown[] = [];
-  for (const [key, value] of Object.entries(metadata as Record<string, any>)) {
-    const [paramtype, index] = key.split(":");
-    args[Number(index)] = controllerParamValue(
-      Number(paramtype),
-      value?.data,
-      request,
-      response,
-      next
-    );
-  }
-  return args;
-}
-
-function isRequestContextType(type: unknown): boolean {
-  return (
-    type === DecafRequestContext ||
-    (typeof type === "function" && type.name === "DecafRequestContext")
-  );
-}
-
-function instantiateController(controller: any, context: DecafRequestContext): any {
-  const paramtypes = Reflect.getMetadata("design:paramtypes", controller);
-  if (Array.isArray(paramtypes) && paramtypes.length) {
-    return new controller(
-      ...paramtypes.map((type) => (isRequestContextType(type) ? context : undefined))
-    );
-  }
-  return controller.length > 0 ? new controller(context) : new controller();
 }
 
 function readJsonBody(request: any): Promise<unknown> {
@@ -367,9 +349,6 @@ function controllerPrefixes(controller: unknown): string[] {
   if (typeof controller !== "function") return [];
   const raw = Reflect.getMetadata(PATH_METADATA, controller);
   const values = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : [];
-  // Nest/Express route matching is case-insensitive, so the gate must store
-  // prefixes in a canonical case and compare the request path the same way.
-  // A mixed-case prefix would otherwise leak a disabled controller's routes.
   return [
     ...new Set(values.map((entry) => normalizePath(entry).toLowerCase())),
   ].filter((entry) => entry !== "/");
@@ -387,11 +366,6 @@ function isExactReservedRoot(path: string): boolean {
   return RESERVED_PREFIXES.some((prefix) => lower === prefix);
 }
 
-/**
- * Normalize the case of a reserved prefix so `/HOST/Ping` mounts at
- * `/host/Ping`; the guard already matches reserved prefixes case-insensitively,
- * so a route must not rely on a mixed-case spelling to look unguarded.
- */
 function normalizeReservedPrefix(path: string): string {
   const lower = path.toLowerCase();
   for (const prefix of RESERVED_PREFIXES) {
@@ -416,6 +390,96 @@ function tokensMatch(provided: string, expected: string): boolean {
   return timingSafeEqual(digest(provided), digest(expected));
 }
 
+function methodMatches(routeMethod: string, method: string): boolean {
+  return (
+    routeMethod === "all" ||
+    routeMethod === method ||
+    (method === "head" && routeMethod === "get")
+  );
+}
+
+function errorStatusOf(error: unknown): number | undefined {
+  const candidate = error as any;
+  if (!candidate) return undefined;
+  if (typeof candidate.getStatus === "function") {
+    try {
+      const status = Number(candidate.getStatus());
+      if (Number.isInteger(status) && status >= 400 && status <= 599) {
+        return status;
+      }
+    } catch {
+      // fall through to numeric fields
+    }
+  }
+  for (const key of ["status", "statusCode", "code"]) {
+    const value = Number(candidate[key]);
+    if (Number.isInteger(value) && value >= 400 && value <= 599) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+function errorMessageOf(error: unknown): string {
+  const message = (error as any)?.message;
+  if (typeof message === "string" && message.length) return message;
+  try {
+    return String(error);
+  } catch {
+    return "Internal Server Error";
+  }
+}
+
+function serializeSseLines(value: string, prefix: string): string {
+  return value
+    .split(/\r\n|\r|\n/)
+    .map((line) => `${prefix}${line}\n`)
+    .join("");
+}
+
+function formatSseMessage(
+  message: unknown,
+  lastEventId: number
+): { text: string; nextId: number } {
+  const raw =
+    typeof message === "object" && message !== null
+      ? (message as Record<string, any>)
+      : { data: message };
+  const commentOnly =
+    raw.comment !== undefined &&
+    raw.comment !== null &&
+    raw.data === undefined &&
+    raw.type === undefined &&
+    raw.retry === undefined;
+  const sanitize = (value: unknown): string =>
+    String(value).replace(/[\r\n]/g, "");
+  let id = raw.id;
+  let nextId = lastEventId;
+  if ((id === undefined || id === null) && !commentOnly) {
+    nextId += 1;
+    id = String(nextId);
+  }
+  let text = "";
+  if (raw.type !== undefined && raw.type !== null) {
+    text += `event: ${sanitize(raw.type)}\n`;
+  }
+  if (id !== undefined && id !== null) {
+    text += `id: ${sanitize(id)}\n`;
+  }
+  if (raw.retry !== undefined && raw.retry !== null) {
+    text += `retry: ${sanitize(raw.retry)}\n`;
+  }
+  if (raw.comment !== undefined && raw.comment !== null) {
+    text += serializeSseLines(String(raw.comment), ": ");
+  }
+  if (raw.data !== undefined && raw.data !== null) {
+    const data =
+      typeof raw.data === "string" ? raw.data : JSON.stringify(raw.data);
+    text += serializeSseLines(data, "data: ");
+  }
+  return { text: `${text}\n`, nextId };
+}
+
 /**
  * @description Live HTTP surface for plugin routes and plugin-owned controllers.
  * @summary The harness mounts one middleware from this registry before the Nest
@@ -428,11 +492,10 @@ function tokensMatch(provided: string, expected: string): boolean {
  * @category Plugins
  */
 export class PluginHttpRegistry {
-  private readonly routes = new Map<string, MountedRoute>();
-  private readonly dynamicRoutes: MountedDynamicRoute[] = [];
+  private readonly bindings = new Map<string, RouteBinding>();
   private readonly gates: ControllerGate[] = [];
   private readonly registeredControllers = new Set<unknown>();
-  private readonly mountedControllers = new Map<unknown, MountedController>();
+  private resolveDependency?: (token: any) => unknown;
 
   /**
    * @param {function(string): boolean | undefined} enabledOf - returns the
@@ -443,6 +506,78 @@ export class PluginHttpRegistry {
     private readonly enabledOf: (pluginName: string) => boolean | undefined,
     private readonly auth: PluginHttpAuth = {}
   ) {}
+
+  /**
+   * @description Sets the dependency resolver used to instantiate controllers
+   * @param {function(any): unknown} [resolver] - maps a provider token to an instance.
+   * @return {void}
+   * @method
+   */
+  setResolver(resolver?: (token: any) => unknown): void {
+    this.resolveDependency = resolver;
+  }
+
+  /**
+   * @description Lists every mounted route with its owning plugin and live state
+   * @return {MountedOwnerRoute[]} route ownership records for inspection.
+   * @method
+   */
+  describeRoutes(): MountedOwnerRoute[] {
+    return [...this.bindings.values()].map((binding) => ({
+      owner: binding.owner,
+      surface: binding.surface,
+      method: binding.method,
+      path: binding.path,
+      enabled: this.bindingActive(binding),
+    }));
+  }
+
+  private canonicalKey(method: string, path: string): string {
+    return `${method} ${path.toLowerCase()}`;
+  }
+
+  private bindingActive(binding: {
+    owner: string;
+    managed: boolean;
+    always?: boolean;
+  }): boolean {
+    if (binding.always === true) return true;
+    if (!binding.managed) return true;
+    return this.enabledOf(binding.owner) === true;
+  }
+
+  private assertNoConflict(
+    owner: string,
+    canonicalKey: string,
+    method: string,
+    path: string
+  ): void {
+    const existing = this.bindings.get(canonicalKey);
+    if (!existing || existing.owner === owner) return;
+    throw new PluginRouteConflictError(
+      `Plugin route conflict for "${method.toUpperCase()} ${path}": owner "${existing.owner}" is already registered and owner "${owner}" cannot replace it`
+    );
+  }
+
+  private installBinding(binding: RouteBinding): void {
+    const existing = this.bindings.get(binding.canonicalKey);
+    binding.previous =
+      existing && existing.owner === binding.owner ? existing : undefined;
+    binding.active = true;
+    this.bindings.set(binding.canonicalKey, binding);
+  }
+
+  private removeBinding(binding: RouteBinding): void {
+    binding.active = false;
+    if (this.bindings.get(binding.canonicalKey) !== binding) return;
+    let previous = binding.previous;
+    while (previous && !previous.active) previous = previous.previous;
+    if (previous) {
+      this.bindings.set(binding.canonicalKey, previous);
+    } else {
+      this.bindings.delete(binding.canonicalKey);
+    }
+  }
 
   /**
    * @description Register a plain runtime HTTP route.
@@ -470,35 +605,42 @@ export class PluginHttpRegistry {
     }
     const path = normalizeReservedPrefix(normalized);
     const methods = normalizeMethods(descriptor.method);
-    // A route with `:param` or `*` segments is mounted as a compiled matcher so
-    // a runtime feature can expose one dynamic path without a restart. Plain
-    // paths keep the exact-match fast path.
     const dynamic = path.includes(":") || path.includes("*");
     const compiled = dynamic ? compileRoutePath(path) : undefined;
-    const keys: string[] = [];
+    const managed = this.enabledOf(pluginName) !== undefined;
+    const bindings: RouteBinding[] = [];
+    const seen = new Set<string>();
     for (const method of methods) {
-      const key = `${method} ${path}`;
+      const canonicalKey = this.canonicalKey(method, path);
+      if (seen.has(canonicalKey)) continue;
+      seen.add(canonicalKey);
+      this.assertNoConflict(pluginName, canonicalKey, method, path);
+      const base = {
+        canonicalKey,
+        owner: pluginName,
+        surface: "route" as const,
+        method,
+        path,
+        managed,
+        active: true,
+      };
       if (compiled) {
-        this.dynamicRoutes.push({
-          key,
-          method,
-          path,
+        bindings.push({
+          ...base,
+          kind: "dynamic",
           regexp: compiled.regexp,
           keys: compiled.keys,
-          pluginName,
           handler: descriptor.handler,
         });
       } else {
-        this.routes.set(key, {
-          key,
-          method,
-          path,
-          pluginName,
+        bindings.push({
+          ...base,
+          kind: "static",
           handler: descriptor.handler,
         });
       }
-      keys.push(key);
     }
+    for (const binding of bindings) this.installBinding(binding);
     log.debug(`Mounted plugin route "${path}"`, {
       plugin: pluginName,
       methods,
@@ -508,18 +650,7 @@ export class PluginHttpRegistry {
     return () => {
       if (disposed) return;
       disposed = true;
-      for (const key of keys) {
-        const mounted = this.routes.get(key);
-        if (mounted && mounted.pluginName === pluginName) {
-          this.routes.delete(key);
-        }
-        for (let index = this.dynamicRoutes.length - 1; index >= 0; index -= 1) {
-          const entry = this.dynamicRoutes[index];
-          if (entry.key === key && entry.pluginName === pluginName) {
-            this.dynamicRoutes.splice(index, 1);
-          }
-        }
-      }
+      for (const binding of bindings) this.removeBinding(binding);
       log.debug(`Unmounted plugin route "${path}"`, {
         plugin: pluginName,
         methods,
@@ -536,58 +667,101 @@ export class PluginHttpRegistry {
    * plugin does not silently lose its gate.
    * @param {string} pluginName - owning plugin package name.
    * @param {unknown} controller - the controller class registered by the plugin.
+   * @param {Object} [options] - registration options.
+   * @param {boolean} [options.always] - when `true`, skips creating the
+   * disable-time gate so the controller stays reachable while the plugin is
+   * disabled.
    * @return {function(): void} an idempotent no-op disposer.
    * @method
    */
-  registerController(pluginName: string, controller: unknown): () => void {
-    if (this.registeredControllers.has(controller)) return () => undefined;
-    if (this.enabledOf(pluginName) === undefined) return () => undefined;
-    const prefixes = controllerPrefixes(controller);
-    if (!prefixes.length) return () => undefined;
-    this.registeredControllers.add(controller);
-    this.gates.push({
-      pluginName,
-      prefixes,
-      routes: buildControllerRoutes(controller),
-    });
-    log.debug(`Gated plugin controller`, { plugin: pluginName, prefixes });
-    return () => undefined;
-  }
-
-  mountController(
+  registerController(
     pluginName: string,
     controller: unknown,
     options?: { always?: boolean }
   ): () => void {
     if (this.registeredControllers.has(controller)) return () => undefined;
-    if (this.mountedControllers.has(controller)) {
-      const existing = this.mountedControllers.get(controller)!;
-      return () => {
-        if (this.mountedControllers.get(controller) === existing) {
-          this.mountedControllers.delete(controller);
-        }
-      };
+    if (this.enabledOf(pluginName) === undefined) return () => undefined;
+    const prefixes = controllerPrefixes(controller);
+    if (!prefixes.length) return () => undefined;
+    this.registeredControllers.add(controller);
+    if (options?.always !== true) {
+      this.gates.push({
+        pluginName,
+        prefixes,
+        routes: buildControllerRoutes(controller),
+      });
     }
+    log.debug(`Gated plugin controller`, { plugin: pluginName, prefixes });
+    return () => undefined;
+  }
+
+  /**
+   * @description Mounts a controller under a plugin-owned, reversible route set
+   * @summary Builds routes from controller decorators, rejects conflicts, gates
+   * managed plugins by their live enabled state, and returns a disposer that
+   * unmounts only this controller's routes.
+   * @param {string} pluginName - owning plugin package name.
+   * @param {unknown} controller - controller class to mount.
+   * @param {MountControllerOptions} [options] - managed flag and route surface metadata.
+   * @return {function(): void} idempotent disposer unmounting the routes.
+   * @method
+   */
+  mountController(
+    pluginName: string,
+    controller: unknown,
+    options: MountControllerOptions = {}
+  ): () => void {
     const routes = buildControllerRoutes(controller);
     if (!routes.length) return () => undefined;
+    const managed =
+      options.managed ?? this.enabledOf(pluginName) !== undefined;
+    const surface = options.surface ?? "controller";
+    const always = options.always === true;
     const entry: MountedController = {
-      pluginName,
+      owner: pluginName,
       controller,
+      managed,
+      surface,
       routes,
-      always: options?.always === true,
+      always,
     };
-    this.mountedControllers.set(controller, entry);
+    const bindings: ControllerRouteBinding[] = [];
+    const seen = new Set<string>();
+    for (const route of routes) {
+      const canonicalKey = this.canonicalKey(route.method, route.path);
+      if (seen.has(canonicalKey)) continue;
+      seen.add(canonicalKey);
+      this.assertNoConflict(
+        pluginName,
+        canonicalKey,
+        route.method,
+        route.path
+      );
+      bindings.push({
+        canonicalKey,
+        owner: pluginName,
+        surface,
+        method: route.method,
+        path: route.path,
+        managed,
+        active: true,
+        always,
+        kind: "controller",
+        entry,
+        route,
+      });
+    }
+    for (const binding of bindings) this.installBinding(binding);
     log.debug(`Mounted plugin controller routes at runtime`, {
       plugin: pluginName,
+      surface,
       routes: routes.map((route) => `${route.method.toUpperCase()} ${route.path}`),
     });
     let disposed = false;
     return () => {
       if (disposed) return;
       disposed = true;
-      if (this.mountedControllers.get(controller) === entry) {
-        this.mountedControllers.delete(controller);
-      }
+      for (const binding of bindings) this.removeBinding(binding);
       log.debug(`Unmounted plugin controller routes`, {
         plugin: pluginName,
         routes: routes.map((route) => `${route.method.toUpperCase()} ${route.path}`),
@@ -595,31 +769,55 @@ export class PluginHttpRegistry {
     };
   }
 
-  /**
-   * @description Match a request against the dynamic route table
-   * @summary Tries each compiled route in registration order, respecting the
-   * `all` method and the `HEAD`-as-`GET` fallback, and decodes `:param`
-   * captures into a params object (a malformed escape keeps the raw value).
-   * @param {string} method - the lowercased request method.
-   * @param {string} path - the normalized request path.
-   * @return {object | undefined} the matched route with its params, or undefined.
-   * @method
-   * @memberOf PluginHttpRegistry
-   */
+  private findStaticRoute(
+    method: string,
+    path: string
+  ): StaticRouteBinding | undefined {
+    const binding = this.bindings.get(this.canonicalKey(method, path));
+    if (!binding || binding.kind !== "static") return undefined;
+    if (binding.path !== path) return undefined;
+    return binding;
+  }
+
   private findDynamicRoute(
     method: string,
     path: string
   ):
-    | { route: MountedDynamicRoute; params: Record<string, string> }
+    | { binding: DynamicRouteBinding; params: Record<string, string> }
     | undefined {
-    for (const route of this.dynamicRoutes) {
-      if (
-        route.method !== "all" &&
-        route.method !== method &&
-        !(method === "head" && route.method === "get")
-      ) {
-        continue;
+    for (const binding of this.bindings.values()) {
+      if (binding.kind !== "dynamic") continue;
+      if (!methodMatches(binding.method, method)) continue;
+      const match = binding.regexp.exec(path);
+      if (!match) continue;
+      const params: Record<string, string> = {};
+      binding.keys.forEach((key, index) => {
+        const raw = match[index + 1] ?? "";
+        try {
+          params[key] = decodeURIComponent(raw);
+        } catch {
+          params[key] = raw;
+        }
+      });
+      return { binding, params };
+    }
+    return undefined;
+  }
+
+  private findControllerRoute(
+    method: string,
+    path: string
+  ):
+    | {
+        binding: ControllerRouteBinding;
+        route: CompiledControllerRoute;
+        params: Record<string, string>;
       }
+    | undefined {
+    for (const binding of this.bindings.values()) {
+      if (binding.kind !== "controller") continue;
+      if (!methodMatches(binding.method, method)) continue;
+      const route = binding.route;
       const match = route.regexp.exec(path);
       if (!match) continue;
       const params: Record<string, string> = {};
@@ -631,76 +829,166 @@ export class PluginHttpRegistry {
           params[key] = raw;
         }
       });
-      return { route, params };
+      return { binding, route, params };
     }
     return undefined;
   }
 
-  private findControllerRoute(
-    method: string,
-    path: string
-  ):
-    | {
-        entry: MountedController;
-        route: CompiledControllerRoute;
-        params: Record<string, string>;
+  private serveSse(
+    value: unknown,
+    request: any,
+    response: any
+  ): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (!isObservable(value)) {
+        reject(
+          new HarnessError(
+            "SSE controller handler must return an Observable",
+            "PluginRouteError",
+            500
+          )
+        );
+        return;
       }
-    | undefined {
-    for (const entry of this.mountedControllers.values()) {
-      for (const route of entry.routes) {
-        if (
-          route.method !== "all" &&
-          route.method !== method &&
-          !(method === "head" && route.method === "get")
-        ) {
-          continue;
+      if (response?.writableEnded) {
+        resolve();
+        return;
+      }
+      const isHttp2 = (request?.httpVersionMajor ?? 1) > 1;
+      const headers: Record<string, string> = {
+        "Content-Type": "text/event-stream",
+        ...(isHttp2 ? {} : { Connection: "keep-alive" }),
+        "Cache-Control":
+          "private, no-cache, no-store, must-revalidate, max-age=0, no-transform",
+        Pragma: "no-cache",
+        Expires: "0",
+        "X-Accel-Buffering": "no",
+      };
+      if (typeof response.writeHead === "function") {
+        response.writeHead(200, headers);
+        response.flushHeaders?.();
+      } else {
+        response.status?.(200);
+        for (const [name, headerValue] of Object.entries(headers)) {
+          response.setHeader?.(name, headerValue);
         }
-        const match = route.regexp.exec(path);
-        if (!match) continue;
-        const params: Record<string, string> = {};
-        route.keys.forEach((key, index) => {
-          const raw = match[index + 1] ?? "";
-          try {
-            params[key] = decodeURIComponent(raw);
-          } catch {
-            params[key] = raw;
-          }
-        });
-        return { entry, route, params };
       }
-    }
-    return undefined;
+      response.write?.("\n");
+      if (String(request?.method ?? "").toLowerCase() === "head") {
+        response.end?.();
+        resolve();
+        return;
+      }
+      let lastEventId = 0;
+      let settled = false;
+      let subscription: { unsubscribe(): void } | undefined;
+      const cleanup = () => {
+        response.removeListener?.("close", onClose);
+        response.removeListener?.("finish", onClose);
+        request?.socket?.removeListener?.("close", onClose);
+        try {
+          subscription?.unsubscribe();
+        } catch {
+          // ignore teardown errors
+        }
+      };
+      const endStream = () => {
+        if (!response.writableEnded) response.end?.();
+        resolve();
+      };
+      const onClose = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        endStream();
+      };
+      response.on?.("close", onClose);
+      request?.socket?.once?.("close", onClose);
+      if (request?.socket?.destroyed || response?.writableEnded) {
+        onClose();
+        return;
+      }
+      try {
+        subscription = value.subscribe({
+          next: (message: unknown) => {
+            if (settled) return;
+            try {
+              const formatted = formatSseMessage(message, lastEventId);
+              lastEventId = formatted.nextId;
+              response.write?.(formatted.text);
+            } catch (error) {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              if (!response.headersSent) {
+                reject(error);
+              } else {
+                endStream();
+              }
+            }
+          },
+          error: (error: unknown) => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            if (!response.headersSent) {
+              reject(error);
+            } else {
+              endStream();
+            }
+          },
+          complete: () => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            endStream();
+          },
+        });
+      } catch (error) {
+        if (!settled) {
+          settled = true;
+          cleanup();
+          reject(error);
+        }
+        return;
+      }
+      if (settled) {
+        try {
+          subscription?.unsubscribe();
+        } catch {
+          // ignore teardown errors
+        }
+      }
+    });
   }
 
   private serveController(
-    entry: MountedController,
-    route: CompiledControllerRoute,
+    binding: ControllerRouteBinding,
     params: Record<string, string>,
     request: any,
     response: any,
     next: (error?: unknown) => void
   ): void {
+    const entry = binding.entry;
+    const route = binding.route;
     const run = async (): Promise<void> => {
-      if (!entry.always && this.enabledOf(entry.pluginName) !== true) {
+      if (!this.bindingActive(binding)) {
         this.notFound(response);
         return;
       }
       request.params = { ...(request.params ?? {}), ...params };
-      const context = new DecafRequestContext(request);
-      contextualizeRequestContext(context, request);
-      const instance = instantiateController(entry.controller, context);
-      const args = controllerArguments(
-        entry.controller,
-        route.handlerName,
+      const value = await invokeRuntimeController({
+        controller: entry.controller,
+        handlerName: route.handlerName,
         request,
         response,
-        next
-      );
-      const result = instance[route.handlerName](...args);
-      const value =
-        result && typeof (result as Promise<unknown>).then === "function"
-          ? await result
-          : result;
+        next,
+        resolveDependency: this.resolveDependency,
+      });
+      if (route.sse) {
+        await this.serveSse(value, request, response);
+        return;
+      }
       if (response.headersSent) return;
       if (route.hasResponseParam && !route.passthrough) return;
       const method = String(request?.method ?? route.method).toLowerCase();
@@ -726,7 +1014,34 @@ export class PluginHttpRegistry {
     };
     Promise.resolve()
       .then(start)
-      .catch(next);
+      .catch((error) => {
+        if (response?.headersSent) {
+          next(error);
+          return;
+        }
+        const status = errorStatusOf(error);
+        if (status === undefined) {
+          next(error);
+          return;
+        }
+        const body = JSON.stringify({
+          status,
+          error: errorMessageOf(error),
+          timestamp: new Date().toISOString(),
+          path: request?.url,
+          method: request?.method,
+        });
+        if (typeof response?.status === "function") {
+          response.status(status);
+          response.setHeader?.(
+            "content-type",
+            "application/json; charset=utf-8"
+          );
+          response.end(body);
+          return;
+        }
+        next(error);
+      });
   }
 
   /**
@@ -743,7 +1058,7 @@ export class PluginHttpRegistry {
   middleware = (request: any, response: any, next: (error?: unknown) => void): void => {
     const path = normalizePath(request?.url ?? request?.path ?? "/");
     const method = String(request?.method ?? "GET").toLowerCase();
-    const route = this.routes.get(`${method} ${path}`);
+    const route = this.findStaticRoute(method, path);
     const dynamicMatch = route
       ? undefined
       : this.findDynamicRoute(method, path);
@@ -757,15 +1072,6 @@ export class PluginHttpRegistry {
       controllerMatch !== undefined;
     const reserved = isReservedPath(path);
 
-    // The REST guard intentionally exempts `/host` (and the stream guard owns
-    // `/sse`/`/events`), so a plugin route mounted under one of those prefixes
-    // would otherwise answer before Nest with no authentication. Authenticate
-    // here as well: a plugin route never relies on a guard that skips its
-    // prefix.
-    //
-    // A browser preflight (`OPTIONS` with no registered route) carries no auth
-    // header and must fall through to CORS. An explicit plugin `options` route
-    // is a real handler, not a preflight, so it must still authenticate.
     const preflight = method === "options" && !handled;
     if (
       !preflight &&
@@ -778,7 +1084,7 @@ export class PluginHttpRegistry {
     }
 
     if (route) {
-      if (this.enabledOf(route.pluginName) === true) {
+      if (this.bindingActive(route)) {
         try {
           const result = route.handler(request, response, next);
           if (result && typeof (result as Promise<void>).catch === "function") {
@@ -794,10 +1100,10 @@ export class PluginHttpRegistry {
     }
 
     if (dynamicMatch) {
-      if (this.enabledOf(dynamicMatch.route.pluginName) === true) {
+      if (this.bindingActive(dynamicMatch.binding)) {
         request.params = { ...(request.params ?? {}), ...dynamicMatch.params };
         try {
-          const result = dynamicMatch.route.handler(request, response, next);
+          const result = dynamicMatch.binding.handler(request, response, next);
           if (result && typeof (result as Promise<void>).catch === "function") {
             (result as Promise<void>).catch(next);
           }
@@ -812,8 +1118,7 @@ export class PluginHttpRegistry {
 
     if (controllerMatch) {
       this.serveController(
-        controllerMatch.entry,
-        controllerMatch.route,
+        controllerMatch.binding,
         controllerMatch.params,
         request,
         response,
@@ -824,9 +1129,6 @@ export class PluginHttpRegistry {
 
     for (const gate of this.gates) {
       if (!this.matchesGate(method, path, gate)) continue;
-      // A gate only exists for a managed plugin, so anything other than a
-      // live `enabled` state means the controller must answer 404: disabled,
-      // or removed altogether.
       if (this.enabledOf(gate.pluginName) !== true) {
         this.notFound(response);
         return;
@@ -855,9 +1157,6 @@ export class PluginHttpRegistry {
     ) {
       return true;
     }
-    // The desktop secret protects the reserved host/stream surface. When it is
-    // configured, a loopback bind must not leave a plugin route under `/host`
-    // (or `/sse`/`/events`) open just because no bearer token is set.
     return reserved && (this.auth.desktopSecret ?? "").trim().length > 0;
   }
 

@@ -33,6 +33,8 @@ export interface ExtensionsApiOptions {
   inbox?: SurfaceControl & { items?: Json[] };
   audit?: SurfaceControl & { entries?: Json[] };
   creator?: SurfaceControl & { requests?: Json[] };
+  /** Pending approval broker requests returned by `GET /approvals`. */
+  approvals?: Json[];
 }
 
 export interface ExtensionsCall {
@@ -55,6 +57,7 @@ export interface ExtensionsApi {
     readonly inbox: Json[];
     readonly audit: Json[];
     readonly creator: Json[];
+    readonly approvals: Json[];
   };
   requestsFor(prefix: string): ExtensionsCall[];
   callsOf(method: string, path: string): ExtensionsCall[];
@@ -80,6 +83,7 @@ export const SURFACE_PLUGINS: Json[] = [
     directory: "/plugins/creator",
     bundles: ["base"],
     enabled: true,
+    approvalChannel: "interactive",
   },
   {
     name: "@decaf-ts/harness-inbox",
@@ -257,10 +261,11 @@ export function creatorPlan(id: string, action = "install"): Json {
     version: 1,
     action,
     pluginName: "@decaf-ts/harness-terminal",
-    sourceKind: "local",
+    sourceKind: "files",
+    filesDigest: `files-digest-${id}`,
     summary: "Scaffold and install the plugin",
     steps: [{ id: "step-1", title: "Scaffold the plugin package" }],
-    risks: [],
+    risks: ["Runs build scripts in the sandbox"],
     secretReferences: [],
     createdAt: T0,
     planHash: `hash-${id}`,
@@ -271,13 +276,29 @@ export function creatorPreview(id: string): Json {
   return {
     pluginName: "@decaf-ts/harness-terminal",
     version: "0.1.0",
-    sourceKind: "scaffold",
+    sourceKind: "files",
     baseState: "not-installed",
     files: [{ path: "index.js", size: 10, sha256: `sha-${id}` }],
     fileCount: 1,
     truncated: false,
     secretScan: { found: false, kinds: [], secretReferences: [] },
     summary: "Preview built",
+    digest: `digest-${id}`,
+    build: {
+      commands: [
+        {
+          script: "test",
+          argv: ["npm", "test"],
+          exitCode: 0,
+          durationMs: 42,
+          stdoutTail: "tests passed",
+          stderrTail: "",
+          timedOut: false,
+        },
+      ],
+      durationMs: 50,
+    },
+    policy: { allowed: true, violations: [], checkedFiles: 1 },
     generatedAt: T0,
   };
 }
@@ -286,13 +307,36 @@ export function creatorDiff(id: string, action = "install"): Json {
   return {
     base: "not-installed",
     action,
-    entries: [{ path: "index.js", kind: "added" }],
+    entries: [
+      {
+        path: "index.js",
+        kind: "added",
+        afterSha256: `after-sha-${id}`,
+        afterSize: 10,
+      },
+    ],
     added: 1,
     removed: 0,
     changed: 0,
     truncated: false,
     summary: "1 file added",
     generatedAt: T0,
+  };
+}
+
+export function creatorApprovalRequest(overrides: Json = {}): Json {
+  const id = String(overrides.id ?? "approval-1");
+  return {
+    id,
+    tool: "creator.apply",
+    args: {
+      previewDigest: `digest-${id}`,
+      diff: "+ added index.js",
+      surfaces: ["workspace", "files"],
+    },
+    sessionId: "session-approval-1",
+    createdAt: T0,
+    ...overrides,
   };
 }
 
@@ -365,6 +409,7 @@ export async function installExtensionsApi(
     creator: clone(
       options.creator?.requests ?? [creatorRequest()],
     ),
+    approvals: clone(options.approvals ?? []),
   };
 
   const controls: Record<SurfaceName, SurfaceControl> = {
@@ -429,27 +474,47 @@ export async function installExtensionsApi(
     if (stage === "plan") {
       row.status = "planned";
       row.plan = creatorPlan(row.id, row.action);
+      row.sourceFiles = [{ path: "index.js", size: 10, sha256: `sha-${row.id}` }];
     } else if (stage === "build") {
       row.status = "preview";
       row.preview = creatorPreview(row.id);
       row.diff = creatorDiff(row.id, row.action);
     } else if (stage === "approve") {
       const approved = payload.approved === true;
-      row.approval = { approved, actor: payload.actor ?? "creator-console", at: now };
+      const previewDigest =
+        typeof payload.previewDigest === "string"
+          ? payload.previewDigest
+          : row.preview?.digest;
+      row.approval = {
+        approved,
+        actor: payload.actor ?? "creator-console",
+        ...(previewDigest ? { previewDigest } : {}),
+        ...(typeof payload.note === "string" ? { note: payload.note } : {}),
+        at: now,
+      };
       row.status = approved ? "approved" : "preview";
     } else if (stage === "apply") {
       row.status = "applied";
+      row.rollbackAvailable = true;
       row.apply = {
         status: "applied",
         action: row.action,
         pluginName: row.target ?? "plugin",
+        plugin: {
+          name: row.target ?? "plugin",
+          version: "0.1.0",
+          enabled: true,
+          bundles: ["base"],
+        },
         appliedVersion: "0.1.0",
         noop: false,
+        rollbackAvailable: true,
         idempotencyKey: `apply-${row.id}`,
         at: now,
       };
     } else if (stage === "rollback") {
       row.status = "rolled_back";
+      row.rollbackAvailable = false;
       row.rollback = {
         status: "rolled_back",
         action: row.action,
@@ -580,6 +645,72 @@ export async function installExtensionsApi(
     }
 
     return json(route, 404, { message: "Audit entry not found" });
+  });
+
+  // --- approval broker ----------------------------------------------------
+  await page.route("**/harness-api/sse/approvals/stream", async (route) => {
+    record(route);
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: "",
+    });
+  });
+
+  await page.route("**/harness-api/approvals**", async (route) => {
+    const call = record(route);
+    const { method, path } = call;
+
+    if (path === "/approvals" && method === "GET") {
+      return json(route, 200, state.approvals);
+    }
+
+    const respond = /^\/approvals\/([^/]+)$/.exec(path);
+    if (respond) {
+      const id = decodeURIComponent(respond[1]);
+      const index = state.approvals.findIndex((entry) => entry["id"] === id);
+      const item = index >= 0 ? state.approvals[index] : undefined;
+      if (!item) {
+        return json(route, 404, {
+          message: `Approval request "${id}" was not found`,
+        });
+      }
+      if (method === "GET") {
+        return json(route, 200, {
+          id,
+          status: "pending",
+          request: item,
+          tool: { name: String(item["tool"] ?? "tool") },
+        });
+      }
+      if (method === "POST") {
+        const payload = (call.body ?? {}) as Json;
+        if (typeof payload["approved"] !== "boolean") {
+          return json(route, 400, {
+            code: "ApprovalValidationError",
+            message: "Approval responses require an explicit boolean approved flag",
+          });
+        }
+        state.approvals.splice(index, 1);
+        return json(route, 200, {
+          id,
+          status: payload["approved"] ? "approved" : "rejected",
+          request: item,
+          tool: { name: String(item["tool"] ?? "tool") },
+          decision: {
+            id,
+            approved: payload["approved"],
+            actor: payload["actor"] ?? "web-human",
+            ...(typeof payload["reason"] === "string"
+              ? { reason: payload["reason"] }
+              : {}),
+            at: Date.now(),
+          },
+        });
+      }
+    }
+
+    return json(route, 404, { message: "Unknown approval route" });
   });
 
   // --- creator console ----------------------------------------------------

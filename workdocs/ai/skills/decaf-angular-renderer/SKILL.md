@@ -24,13 +24,13 @@ Explicit tag override does not replace model source; selected model supplies its
 
 Canonical implementation references:
 
-- [`DcfRendererComponent`](file:///home/demerson/development/saaskit/angular/src/lib/components/renderer/renderer.component.ts)
-- [`RenderRequest` and `RenderSession`](file:///home/demerson/development/saaskit/angular/src/lib/engine/types.ts)
-- [`NgxRenderingEngine`](file:///home/demerson/development/saaskit/angular/src/lib/engine/NgxRenderingEngine.ts)
-- [Renderer & engine architecture reference](file:///home/demerson/development/saaskit/angular/workdocs/ai/skills/decaf-angular-renderer/references/renderer-architecture.md)
-- [Decorators → engine contract (verified, with proofs)](file:///home/demerson/development/saaskit/angular/workdocs/ai/skills/decaf-angular-renderer/references/decorators-engine-contract.md) — **read before touching decorators, `@uichild`, layouts or engine**: one table of what each decorator produces, how `@uichild` replaces child's class `tag`/`props`, selection precedence and current differences from upstream, each pinned by spec in `src/lib/engine/contract/`.
-- [Handler-driven component state (model routes)](file:///home/demerson/development/saaskit/angular/workdocs/ai/skills/decaf-angular-renderer/references/handler-driven-state.md) — **read before moving page's signals/actions into handler**: unbound handler members, `handlers`/`events` registry precondition, `model()` vs `input()`, `propsMapperFn` limits and event routing.
-- [Contract ground truth & decisions](file:///home/demerson/development/saaskit/angular/workdocs/ai/skills/decaf-angular-renderer/references/contract-ground-truth.md) — **read before changing any renderer input** (`globals`, `props`, `operation`, `model`/`tag`): verified ui-decorators/upstream semantics, parity gaps and D1–D4 decisions. Non-regression: whatever upstream expresses through `globals` must keep working through `globals`.
+- `DcfRendererComponent` — `saaskit/angular/src/lib/components/renderer/renderer.component.ts`
+- `RenderRequest` and `RenderSession` — `saaskit/angular/src/lib/engine/types.ts`
+- `NgxRenderingEngine` — `saaskit/angular/src/lib/engine/NgxRenderingEngine.ts`
+- [Renderer & engine architecture reference](./references/renderer-architecture.md)
+- [Decorators → engine contract (verified, with proofs)](./references/decorators-engine-contract.md) — **read before touching decorators, `@uichild`, layouts or engine**: one table of what each decorator produces, how `@uichild` replaces child's class `tag`/`props`, selection precedence and current differences from upstream, each pinned by spec in `src/lib/engine/contract/`.
+- [Handler-driven component state (model routes)](./references/handler-driven-state.md) — **read before moving page's signals/actions into handler**: unbound handler members, `handlers`/`events` registry precondition, `model()` vs `input()`, `propsMapperFn` limits and event routing.
+- [Contract ground truth & decisions](./references/contract-ground-truth.md) — **read before changing any renderer input** (`globals`, `props`, `operation`, `model`/`tag`): verified ui-decorators/upstream semantics, parity gaps and D1–D4 decisions. Non-regression: whatever upstream expresses through `globals` must keep working through `globals`.
 
 ## Choose the source deliberately
 
@@ -171,7 +171,7 @@ Lazy route models (`model: () => import(...)` in `@uipage`) resolve through rout
 
 Model with `@uimodel` and no `@uilistmodel` and no operation resolves to **CREATE** through `NgxRenderingEngine.resolveOperation` (used by `renderRequest`, renderer and page's `globals`/`isList`). Never hand list props (`type: 'infinite'`, `createButton`) to form render as globals: they override every field's `type`.
 
-Canonical page reference: [`model.page.ts`](file:///home/demerson/development/saaskit/angular/src/app/pages/model/model.page.ts) and [`model.page.html`](file:///home/demerson/development/saaskit/angular/src/app/pages/model/model.page.html).
+Canonical page reference: `saaskit/angular/src/app/pages/model/model.page.ts` and `saaskit/angular/src/app/pages/model/model.page.html`.
 
 ## Gotchas checklist
 
@@ -197,6 +197,6 @@ Canonical page reference: [`model.page.ts`](file:///home/demerson/development/sa
 
 ## Related local skills
 
-- [`decaf-angular-component`](file:///home/demerson/development/saaskit/angular/workdocs/ai/skills/decaf-angular-component/SKILL.md) for component implementation and dynamic provider ownership.
-- [`decaf-angular-pages`](file:///home/demerson/development/saaskit/angular/workdocs/ai/skills/decaf-angular-pages/SKILL.md) for page route, menu, and hosted-component wiring.
-- [`decaf-angular-testing`](file:///home/demerson/development/saaskit/angular/workdocs/ai/skills/decaf-angular-testing/SKILL.md) for validation and renderer behavior tests.
+- [`decaf-angular-component`](../decaf-angular-component/SKILL.md) for component implementation and dynamic provider ownership.
+- [`decaf-angular-pages`](../decaf-angular-pages/SKILL.md) for page route, menu, and hosted-component wiring.
+- [`decaf-angular-testing`](../decaf-angular-testing/SKILL.md) for validation and renderer behavior tests.

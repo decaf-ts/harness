@@ -67,6 +67,21 @@ export class CreatorStageError extends CreatorPipelineError {
 }
 
 /**
+ * @description Error raised when a human approval operation lacks a valid credential
+ * @summary Maps to HTTP 401 because approval decisions, apply, and rollback
+ * require a verified human credential or single-use nonce.
+ * @class CreatorApprovalUnauthorizedError
+ * @extends CreatorPipelineError
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export class CreatorApprovalUnauthorizedError extends CreatorPipelineError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "CreatorApprovalUnauthorizedError", 401);
+  }
+}
+
+/**
  * @description Error raised when apply is attempted without a recorded approval.
  * @summary Maps to HTTP 403 because apply requires an explicit approval after
  * the preview.
@@ -113,12 +128,45 @@ export class CreatorSandboxError extends CreatorPipelineError {
  * @category Plugins
  */
 export class CreatorBuildError extends CreatorPipelineError {
-  /**
-   * @description Builds a build error with code `422`.
-   * @param {string | Error | unknown} msg The message or cause describing the failure.
-   */
-  constructor(msg: string | Error | unknown) {
+  /** Optional partial build result captured when a build step failed. */
+  readonly buildResult?: unknown;
+
+  constructor(msg: string | Error | unknown, buildResult?: unknown) {
     super(msg, "CreatorBuildError", 422);
+    this.buildResult = buildResult;
+  }
+}
+
+/**
+ * @description Conflict error raised when an approval digest no longer matches
+ * the current preview digest
+ * @summary Maps to HTTP 409 to force a fresh preview review before apply.
+ * @class CreatorPreviewDigestMismatch
+ * @extends CreatorPipelineError
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export class CreatorPreviewDigestMismatch extends CreatorPipelineError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "CreatorPreviewDigestMismatch", 409);
+  }
+}
+
+/**
+ * @description Forbidden error raised when generated files violate creator policy
+ * @summary Maps to HTTP 403 and carries the redacted violation labels.
+ * @class CreatorPolicyError
+ * @extends CreatorPipelineError
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export class CreatorPolicyError extends CreatorPipelineError {
+  /** Redacted policy violation labels that caused the rejection. */
+  readonly violations: string[];
+
+  constructor(msg: string | Error | unknown, violations: string[] = []) {
+    super(msg, "CreatorPolicyError", 403);
+    this.violations = [...violations];
   }
 }
 

@@ -24,6 +24,7 @@ const ACTIONS = [
   "install",
   "remove",
   "update",
+  "update_config",
 ] as const;
 
 type HarnessPluginsAction = (typeof ACTIONS)[number];
@@ -46,6 +47,17 @@ const HARNESS_PLUGINS_PARAMETERS: JsonSchema = {
     registry: {
       type: "string",
       description: "Optional npm registry to try before configured fallbacks.",
+    },
+    config: {
+      type: "object",
+      description:
+        "Plugin config object for update_config. Validated against the plugin's manifest config schema.",
+      additionalProperties: true,
+    },
+    merge: {
+      type: "boolean",
+      description:
+        "For update_config, merge into the existing config (default true) or replace it when false.",
     },
   },
 };
@@ -82,7 +94,7 @@ export class HarnessPluginsTool extends Tool {
    * @description Model-facing description including the trust boundary
    */
   readonly description =
-    "List, enable, disable, install, remove, or update harness plugins. Enable and install grant process-level trust: a plugin bundle runs in the harness process with the full service graph, environment, and network access. Installation never activates a plugin; use enable explicitly. Every call requires approval.";
+    "List, enable, disable, install, remove, update, or update_config harness plugins. Enable and install grant process-level trust: a plugin bundle runs in the harness process with the full service graph, environment, and network access. Installation never activates a plugin; use enable explicitly. update_config validates and persists runtime plugin config against the manifest schema. list is read-only and needs no approval; every mutating action requires approval.";
 
   /**
    * @description JSON schema describing `action`, `target`, and `registry`
@@ -94,6 +106,9 @@ export class HarnessPluginsTool extends Tool {
    * so the guard pipeline always decides it.
    */
   override readonly requiresApproval = true;
+
+  override readonly requiresApprovalFor = (args: Record<string, any>): boolean =>
+    args?.action !== "list";
 
   /**
    * @description Create the plugin management tool
@@ -179,6 +194,24 @@ export class HarnessPluginsTool extends Tool {
         );
         return this.output(context, { action, plugin: status });
       }
+      case "update_config": {
+        const config = this.requireConfig(args.config);
+        const merge = args.merge === undefined ? true : args.merge;
+        if (typeof merge !== "boolean") {
+          throw new HarnessError(
+            'Plugin action "update_config" requires merge to be a boolean',
+            "PluginActionError",
+            400
+          );
+        }
+        const status = await this.loader.updateConfig(
+          this.requireTarget(action, target),
+          config,
+          { merge },
+          ...ctxArgs
+        );
+        return this.output(context, { action, plugin: status });
+      }
     }
   }
 
@@ -201,6 +234,17 @@ export class HarnessPluginsTool extends Tool {
       );
     }
     return target;
+  }
+
+  private requireConfig(value: unknown): Record<string, unknown> {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new HarnessError(
+        'Plugin action "update_config" requires a config object',
+        "PluginActionError",
+        400
+      );
+    }
+    return value as Record<string, unknown>;
   }
 
   private output(

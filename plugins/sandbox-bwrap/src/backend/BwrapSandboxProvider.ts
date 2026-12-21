@@ -1,17 +1,21 @@
 import "reflect-metadata";
 import { spawnSync } from "node:child_process";
-import { realpathSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative } from "node:path";
 import { Logging } from "@decaf-ts/logging";
 import type {
+  SandboxBwrapBuildPolicy,
   SandboxBwrapConfinedArgv,
   SandboxBwrapPolicy,
   SandboxBwrapProviderContract,
 } from "../shared/contracts";
 import {
+  BWRAP_BUILD_DEFAULT_RUNTIME_ROOTS,
   BWRAP_DENIAL_SIGNATURES,
   BWRAP_PROGRAM,
   BWRAP_RUNNER_FAILURE_RULES,
+  bwrapBuildProfileArgs,
+  bwrapBuildRunnerArgv,
   bwrapProfileArgs,
   bwrapRunnerArgv,
   isConfinedBwrapMode,
@@ -164,7 +168,7 @@ export class BwrapSandboxProvider implements SandboxBwrapProviderContract {
   private readonly probeTimeoutMs: number;
   private readonly platform: NodeJS.Platform | string;
   private readonly probe: BwrapProbe;
-  private availability: boolean | undefined;
+  private readonly availability = new Map<string, boolean>();
 
   constructor(config: BwrapSandboxProviderConfig = {}) {
     this.program =
@@ -236,42 +240,76 @@ export class BwrapSandboxProvider implements SandboxBwrapProviderContract {
         ? {}
         : { additionalWritableRoots }),
     };
-    if (!this.isAvailable()) {
+    const buildProfile =
+      normalized.profile === "build" ||
+      (policy as SandboxBwrapBuildPolicy).minimalRoot === true;
+    const profileArgs = buildProfile
+      ? bwrapBuildProfileArgs(this.normalizeBuildPolicy(normalized))
+      : bwrapProfileArgs({
+          mode: "read-only",
+          workspaceRoot: "/",
+        });
+    if (!this.isAvailable(profileArgs, buildProfile)) {
       throw new SandboxBwrapUnavailableError(
-        `the ${JSON.stringify(this.program)} executable could not create a read-only namespace on this Linux host`
+        buildProfile
+          ? `the ${JSON.stringify(this.program)} executable could not create the confined build namespace on this Linux host`
+          : `the ${JSON.stringify(this.program)} executable could not create a read-only namespace on this Linux host`
       );
     }
     return {
-      argv: [...bwrapRunnerArgv(normalized), "--", ...resolvedArgv],
+      argv: buildProfile
+        ? [
+            ...bwrapBuildRunnerArgv(this.normalizeBuildPolicy(normalized)),
+            "--",
+            ...resolvedArgv,
+          ]
+        : [...bwrapRunnerArgv(normalized), "--", ...resolvedArgv],
       enforcement: "full",
       denialSignatures: [...BWRAP_DENIAL_SIGNATURES],
       runnerFailureRules: [...BWRAP_RUNNER_FAILURE_RULES],
     };
   }
 
-  private isAvailable(): boolean {
-    if (this.availability === undefined) {
-      const profile = bwrapProfileArgs({
-        mode: "read-only",
-        workspaceRoot: "/",
-      });
-      const available = (() => {
-        try {
-          return this.probe(this.program, profile, this.probeTimeoutMs);
-        } catch (error: unknown) {
-          log.debug("bwrap availability probe threw", {
-            error: String(error),
-          });
-          return false;
-        }
-      })();
-      this.availability = available;
-      log.debug("bwrap availability probed", {
-        program: this.program,
-        available,
-      });
-    }
-    return this.availability;
+  private normalizeBuildPolicy(
+    policy: SandboxBwrapPolicy
+  ): SandboxBwrapBuildPolicy {
+    const candidate = policy as SandboxBwrapBuildPolicy;
+    const runtimeRoots = (
+      candidate.runtimeRoots && candidate.runtimeRoots.length > 0
+        ? candidate.runtimeRoots
+        : BWRAP_BUILD_DEFAULT_RUNTIME_ROOTS
+    ).filter((root) => existsSync(root));
+    const network = candidate.network === "host" ? "host" : "none";
+    return {
+      ...candidate,
+      profile: "build",
+      minimalRoot: true,
+      network,
+      runtimeRoots,
+    };
+  }
+
+  private isAvailable(profile: readonly string[], buildProfile: boolean): boolean {
+    const key = JSON.stringify([buildProfile, profile]);
+    const cached = this.availability.get(key);
+    if (cached !== undefined) return cached;
+    const available = (() => {
+      try {
+        return this.probe(this.program, profile, this.probeTimeoutMs);
+      } catch (error: unknown) {
+        log.debug("bwrap availability probe threw", {
+          error: String(error),
+        });
+        return false;
+      }
+    })();
+    this.availability.set(key, available);
+    log.debug("bwrap availability probed", {
+      program: this.program,
+      buildProfile,
+      available,
+    });
+    return available;
   }
 
   /**
@@ -282,7 +320,7 @@ export class BwrapSandboxProvider implements SandboxBwrapProviderContract {
    * @memberOf BwrapSandboxProvider
    */
   dispose(): void {
-    this.availability = undefined;
+    this.availability.clear();
   }
 }
 

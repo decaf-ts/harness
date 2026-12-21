@@ -38,6 +38,7 @@ const PLUGINS = [
     directory: "/fixtures/harness-fixture-plugin",
     bundles: ["base", "web-app"],
     enabled: true,
+    approvalChannel: "interactive",
   },
   {
     name: "harness-diagram-plugin",
@@ -99,6 +100,177 @@ const SKILLS = [
     description: "Author @panel and @page contributions the decaf way.",
     source: "creator",
     path: "with-ai://skills/harness-ui-contrib/SKILL.md",
+  },
+];
+
+const CREATOR_T0 = Date.parse("2026-12-01T09:00:00.000Z");
+
+const CREATOR_REQUESTS = [
+  {
+    id: "creator-fixture-preview",
+    prompt: "Install the demo workspace plugin",
+    action: "install",
+    target: "@decaf-ts/harness-demo",
+    status: "preview",
+    plan: {
+      version: 1,
+      action: "install",
+      pluginName: "@decaf-ts/harness-demo",
+      sourceKind: "files",
+      filesDigest: "files-digest-fixture",
+      summary: "Scaffold and install the demo plugin",
+      steps: [
+        {
+          id: "step-1",
+          title: "Scaffold the plugin package",
+          detail: "Create package.json and source files",
+        },
+        { id: "step-2", title: "Run build and tests" },
+      ],
+      risks: ["Runs build scripts in the sandbox"],
+      secretReferences: [],
+      createdAt: CREATOR_T0,
+      planHash: "plan-hash-fixture",
+    },
+    preview: {
+      pluginName: "@decaf-ts/harness-demo",
+      version: "0.1.0",
+      sourceKind: "files",
+      baseState: "not-installed",
+      files: [{ path: "index.js", size: 10, sha256: "sha-fixture" }],
+      fileCount: 1,
+      truncated: false,
+      secretScan: { found: false, kinds: [], secretReferences: [] },
+      summary: "Preview built",
+      digest: "preview-digest-fixture",
+      build: {
+        commands: [
+          {
+            script: "test",
+            argv: ["npm", "test"],
+            exitCode: 0,
+            durationMs: 42,
+            stdoutTail: "tests passed",
+            stderrTail: "",
+            timedOut: false,
+          },
+        ],
+        durationMs: 50,
+      },
+      policy: { allowed: true, violations: [], checkedFiles: 1 },
+      generatedAt: CREATOR_T0,
+    },
+    diff: {
+      base: "not-installed",
+      action: "install",
+      entries: [
+        {
+          path: "index.js",
+          kind: "changed",
+          beforeSha256: "before-sha-fixture",
+          afterSha256: "after-sha-fixture",
+        },
+      ],
+      added: 0,
+      removed: 0,
+      changed: 1,
+      truncated: false,
+      summary: "1 file changed",
+      generatedAt: CREATOR_T0,
+    },
+    sourceFiles: [
+      { path: "src/index.ts", size: 42, sha256: "file-sha-fixture" },
+    ],
+    createdAt: CREATOR_T0,
+    updatedAt: CREATOR_T0,
+  },
+  {
+    id: "creator-fixture-applied",
+    prompt: "Update the demo workspace plugin",
+    action: "update",
+    target: "@decaf-ts/harness-demo",
+    status: "applied",
+    preview: {
+      pluginName: "@decaf-ts/harness-demo",
+      version: "0.1.0",
+      sourceKind: "files",
+      baseState: "installed",
+      files: [{ path: "index.js", size: 12, sha256: "sha-applied" }],
+      fileCount: 1,
+      truncated: false,
+      secretScan: { found: false, kinds: [], secretReferences: [] },
+      summary: "Updated preview built",
+      digest: "preview-digest-applied",
+      build: {
+        commands: [
+          {
+            script: "test",
+            argv: ["npm", "test"],
+            exitCode: 0,
+            durationMs: 38,
+            stdoutTail: "tests passed",
+            stderrTail: "",
+            timedOut: false,
+          },
+        ],
+      },
+      policy: { allowed: true, violations: [], checkedFiles: 1 },
+      generatedAt: CREATOR_T0,
+    },
+    approval: {
+      approved: true,
+      actor: "creator-console",
+      note: "Approved for the fixture",
+      previewDigest: "preview-digest-fixture",
+      at: CREATOR_T0,
+    },
+    apply: {
+      status: "applied",
+      action: "update",
+      pluginName: "@decaf-ts/harness-demo",
+      plugin: {
+        name: "@decaf-ts/harness-demo",
+        version: "0.1.0",
+        enabled: true,
+        bundles: ["base"],
+      },
+      appliedVersion: "0.1.0",
+      noop: false,
+      rollbackAvailable: true,
+      idempotencyKey: "apply-fixture",
+      at: CREATOR_T0,
+    },
+    rollbackAvailable: true,
+    createdAt: CREATOR_T0,
+    updatedAt: CREATOR_T0,
+  },
+];
+
+const CREATOR_AUDIT = [
+  {
+    id: "creator-audit-1",
+    requestId: "creator-fixture-preview",
+    stage: "build",
+    action: "install",
+    outcome: "ok",
+    message: "Preview and diff built",
+    metadata: { digest: "preview-digest-fixture", files: 1 },
+    createdAt: CREATOR_T0,
+  },
+];
+
+const APPROVALS = [
+  {
+    id: "approval-fixture-1",
+    tool: "creator.apply",
+    args: {
+      previewDigest: "preview-digest-fixture",
+      diff: "+ added index.js",
+      surfaces: ["workspace", "files"],
+      command: "npm test",
+    },
+    sessionId: "chat-fixture",
+    createdAt: CREATOR_T0,
   },
 ];
 
@@ -478,6 +650,77 @@ async function handleApi(request, response, url) {
       ignorePastedMentions: true,
     });
     return true;
+  }
+
+  if (request.method === "GET" && path === "/creator/requests") {
+    writeJson(response, 200, CREATOR_REQUESTS);
+    return true;
+  }
+
+  const creatorAudit = /^\/creator\/requests\/([^/]+)\/audit$/.exec(path);
+  if (request.method === "GET" && creatorAudit) {
+    writeJson(response, 200, CREATOR_AUDIT);
+    return true;
+  }
+
+  if (request.method === "GET" && path === "/approvals") {
+    writeJson(response, 200, APPROVALS);
+    return true;
+  }
+
+  if (request.method === "GET" && path === "/sse/approvals/stream") {
+    response.writeHead(200, {
+      "content-type": "text/event-stream",
+      "cache-control": "no-store",
+      connection: "keep-alive",
+    });
+    response.flushHeaders?.();
+    response.write(": connected\n\n");
+    return true;
+  }
+
+  const approvalMatch = /^\/approvals\/([^/]+)$/.exec(path);
+  if (approvalMatch) {
+    const id = decodeURIComponent(approvalMatch[1]);
+    const index = APPROVALS.findIndex((entry) => entry.id === id);
+    const row = index >= 0 ? APPROVALS[index] : undefined;
+    if (!row) {
+      writeJson(response, 404, { message: `Approval request "${id}" was not found` });
+      return true;
+    }
+    if (request.method === "GET") {
+      writeJson(response, 200, {
+        id,
+        status: "pending",
+        request: row,
+        tool: { name: row.tool },
+      });
+      return true;
+    }
+    if (request.method === "POST") {
+      if (!body || typeof body.approved !== "boolean") {
+        writeJson(response, 400, {
+          code: "ApprovalValidationError",
+          message: "Approval responses require an explicit boolean approved flag",
+        });
+        return true;
+      }
+      APPROVALS.splice(index, 1);
+      writeJson(response, 200, {
+        id,
+        status: body.approved ? "approved" : "rejected",
+        request: row,
+        tool: { name: row.tool },
+        decision: {
+          id,
+          approved: body.approved,
+          actor: typeof body.actor === "string" ? body.actor : "web-human",
+          ...(typeof body.reason === "string" ? { reason: body.reason } : {}),
+          at: Date.now(),
+        },
+      });
+      return true;
+    }
   }
 
   if (request.method === "GET" && path === "/plugins") {

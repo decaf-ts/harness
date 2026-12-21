@@ -9,8 +9,8 @@
 
 | Area | Value | Evidence |
 |------|-------|----------|
-| Primary language | TypeScript (strict mode) | [tsconfig.json](file:///home/demerson/development/pdm/harness/tsconfig.json) |
-| Runtime + version | Node.js >= 20, npm >= 10 | `engines` in [package.json](file:///home/demerson/development/pdm/harness/package.json) |
+| Primary language | TypeScript (strict mode) | [tsconfig.json](../../../tsconfig.json) |
+| Runtime + version | Node.js >= 20, npm >= 10 | `engines` in [package.json](../../../package.json) |
 | Package manager | npm with npm workspaces (`harness-plugin-sdk`, `plugins/*`) | package.json `workspaces` |
 | Module/build system | Dual ESM+CJS library build (`build-scripts`, outputs `lib/esm`, `lib/cjs`, `lib/types`), separate Angular CLI client build; `"type": "module"` | package.json `exports`, `type` |
 
@@ -20,7 +20,7 @@
 |------------|---------|----------------|----------|
 | @decaf-ts/core, db-decorators, decoration, decorator-validation, logging, injectable-decorators, ui-decorators | 1.x | decaf base stack: services, decorators, validation, logging, environment | package.json `dependencies` |
 | @decaf-ts/for-nest | ^1.2.0 | NestJS application layer (controllers, bootstrap, request contexts) | package.json; `src/server` |
-| @decaf-ts/for-angular | ^1.6.0 | Angular component library consumed by the client app | package.json; `src/frontend` |
+| @decaf-ts/for-angular | ^1.7.2 | Angular component library consumed by the client app | package.json; `src/frontend` |
 | @nestjs/* (common, core, platform-express, swagger) | ^12 | HTTP layer under for-nest | package.json `dependencies` |
 | @angular/* (core, router, forms, cdk, common, animations) | ^21.2 | Client app framework | package.json `dependencies` |
 | @ionic/angular + ionicons | ^9 | Mobile-style UI kit in the client | package.json `dependencies` |
@@ -30,8 +30,8 @@
 
 ### 2b. Plugin packages (npm workspaces, `plugins/*`)
 
-26 workspace plugin packages, each built by `npm run build:plugins`: audit, board,
-board-github, board-jira, cost, creator, dummy, evals, extensions-marketplace,
+27 workspace plugin packages, each built by `npm run build:plugins`: audit, board,
+board-github, board-jira, browser, cost, creator, dummy, evals, extensions-marketplace,
 files, gen-ui, inbox, memory, modlens, office, projects, providers, rewind,
 runners, sandbox-bwrap, session-auto-resume, studio-agents, studio-workflows,
 terminal, workflow, workspaces. (Evidence: `ls plugins/`, package.json
