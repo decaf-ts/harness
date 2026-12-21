@@ -1,6 +1,7 @@
-# `@decaf-ts/for-angular/agent`
+# `@harness/agent` (`src/ui/agent`)
 
-Agent conversation UI for a graph workflow run. The entry point ships the
+Agent conversation UI for a graph workflow run. In this repository the library is imported
+through the `@harness/agent` path alias (`src/ui/agent/public-api.ts`). The entry point ships the
 standalone `ngx-decaf-agent-chat` component, its injectable transport contract
 and the default SSE-backed transport, the Decaf composer/message models, the
 event-envelope fold with its `UIMessageChunk` producer, and the translation
@@ -9,10 +10,10 @@ state machine (optional peer): `Chat` owns transcript and streaming state from
 the transport seam onward, and `AgentChatService` projects it into the
 component read model.
 
-The component composes the graph I/O viewer from
-[`/diagrams`](../diagrams) and the artifact editor from
-[`/code-editor`](../code-editor), through their public entry-point specifiers.
-Structured message rendering composes from [`/gen-ui`](../gen-ui):
+The component composes the graph I/O viewer from the
+`@decaf-ts/for-angular/diagrams` entry point and the artifact editor from
+`@decaf-ts/for-angular/code-editor`, through their public entry-point specifiers.
+Structured message rendering composes from [`@harness/gen-ui`](../gen-ui):
 `DcfChatMessageComponent` expands `decaf-ui` fences inside text parts through
 `ngx-decaf-genui-fence` (driven by `hasGenui`) and renders a `render_ui` tool
 result carrying a repaired spec under `meta` or `meta.presentationMeta` through
@@ -25,11 +26,12 @@ keeps its own persisted state and action identity.
 ## Install
 
 ```bash
-npm install @decaf-ts/for-angular @decaf-ts/as-graph@^0.6.0 ng-diagram@^1.4.0 @ai-sdk/angular@^3.0.166
+npm install @decaf-ts/for-angular @decaf-ts/as-graph@^0.13.0 ng-diagram@^1.4.0 @ai-sdk/angular@^3.0.166
 ```
 
-`@decaf-ts/as-graph`, `ng-diagram` and `@ai-sdk/angular` are **optional peer
-dependencies** of `@decaf-ts/for-angular`. `/agent` reuses the `/diagrams`
+`@decaf-ts/as-graph` is a direct dependency (pinned at `^0.13.0`), while
+`ng-diagram` and `@ai-sdk/angular` are **optional peer dependencies** of
+`@decaf-ts/for-angular`. `/agent` reuses the `/diagrams`
 transcript viewer, so it needs the same optional peers as that entry point,
 plus `@ai-sdk/angular@^3.0.166`, which backs the `Chat` state machine driving
 the conversation. It also uses the required
@@ -39,27 +41,27 @@ and `@decaf-ts/ui-decorators`.
 
 ### Compatibility
 
-| Package                 | Tested range               |
-| ----------------------- | -------------------------- |
-| `@angular/*`            | `21.2.17` – `21.2.25`      |
-| `@decaf-ts/as-graph`    | `^0.6.0` (optional peer)   |
-| `ng-diagram`            | `^1.4.0` (optional peer)   |
-| `@ai-sdk/angular`       | `^3.0.166` (optional peer) |
-| `@decaf-ts/for-angular` | `0.11.x`                   |
+| Package | Tested range |
+| --- | --- |
+| `@angular/*` | `21.2.17` – `21.2.25` |
+| `@decaf-ts/as-graph` | `^0.13.0` (direct dependency) |
+| `ng-diagram` | `^1.4.0` (optional peer) |
+| `@ai-sdk/angular` | `^3.0.166` (optional peer) |
+| `@decaf-ts/for-angular` | `^1.7.2` |
 
 `@decaf-ts/as-graph` is MIT-licensed; `ng-diagram` is Apache-2.0. See the
-package `NOTICE` and the [`/diagrams` install note](../diagrams/README.md)
-for the shared optional-peer guidance.
+package `NOTICE` and the `@decaf-ts/for-angular/diagrams` entry point for the
+shared optional-peer guidance.
 
 ## Usage
 
 ```ts
-import { Component } from "@angular/core";
+import { Component } from '@angular/core';
 import {
   AGENT_CHAT_TRANSPORT,
   DcfAgentChatComponent,
   AgentChatTransport,
-} from "@decaf-ts/for-angular/agent";
+} from '@harness/agent';
 
 @Component({
   standalone: true,
@@ -72,7 +74,7 @@ import {
   `,
 })
 export class WorkflowChatComponent {
-  readonly workflowId = "my-workflow";
+  readonly workflowId = 'my-workflow';
   readonly knowledgeSources = [];
 }
 
@@ -91,14 +93,14 @@ directly (`AgentChatSdkTransport`) is used as-is.
 
 ### API
 
-| Member                | Type                                    | Purpose                                                      |
-| --------------------- | --------------------------------------- | ------------------------------------------------------------ |
-| `workflow`            | `GraphWorkflowDocument \| null` (input) | Inline workflow document; overrides `workflowId`.            |
-| `workflowId`          | `string \| null` (input)                | Backend workflow id used when no inline document is set.     |
-| `sessionId`           | `string \| null` (input)                | Conversation session id; generated per service when omitted. |
-| `headerTitleKey`      | `string` (input)                        | i18n key for the header title.                               |
-| `headerTitleFallback` | `string` (input)                        | Fallback header title.                                       |
-| `knowledgeSources`    | `AgentChatKnowledgeSource[]` (input)    | Knowledge-base options in the composer.                      |
+| Member | Type | Purpose |
+| --- | --- | --- |
+| `workflow` | `GraphWorkflowDocument \| null` (input) | Inline workflow document; overrides `workflowId`. |
+| `workflowId` | `string \| null` (input) | Backend workflow id used when no inline document is set. |
+| `sessionId` | `string \| null` (input) | Conversation session id; generated per service when omitted. |
+| `headerTitleKey` | `string` (input) | i18n key for the header title. |
+| `headerTitleFallback` | `string` (input) | Fallback header title. |
+| `knowledgeSources` | `AgentChatKnowledgeSource[]` (input) | Knowledge-base options in the composer. |
 
 Selector: `<ngx-decaf-agent-chat>`.
 
@@ -141,7 +143,7 @@ application-specific transport.
 
 ## Agent tool presentation components
 
-The `@decaf-ts/for-angular/agent` entry point also exports these standalone
+The `@harness/agent` entry point also exports these standalone
 tool and run-state renderers:
 
 - `DcfChatToolComponent`
@@ -189,8 +191,8 @@ reasoning specs are enabled individually with the completed message family check
 
 ## License
 
-`@decaf-ts/as-graph` and `ng-diagram` are external optional peers and are not
-vendored.
+`@decaf-ts/as-graph` is a direct dependency and `ng-diagram` is an external
+optional peer; neither is vendored.
 
 ## Reference and skill rows, agent shells
 

@@ -17,11 +17,11 @@
 | `src/ui/` | Harness-owned UI areas (harness/, gen-ui/, slots/, agent/) via aliases @harness/ui, @harness/gen-ui, @harness/slots | AGENTS.md Frontend section; tsconfig.json aliases |
 | `src/frontend/` | Angular app: shell, pages, harness-api.client.ts, harness-agent-chat.transport.ts, runtime/connection/sse-stream.ts, i18n en/pt | codegraph paths; src/frontend/tsconfig.json |
 | `harness-plugin-sdk/` | npm workspace: thin adapter of the integrations plugin SDK + skills BundledSkillProvider | README:42; package.json workspaces |
-| `plugins/` | 26 npm-workspace plugin packages (list in STACK.md §2b) | ls plugins/; scripts.build:plugins |
+| `plugins/` | 27 npm-workspace plugin packages (list in STACK.md §2b) | ls plugins/; scripts.build:plugins |
 | `bin/` | harness.cjs, mmpm.cjs, server.cjs, init-env.mjs, patch-env.mjs, ng-serve.mjs, vite-runner.mjs, check-decaf-packages.cjs, release-workspaces.cjs, lib-sync.sh | ls bin/; package.json scripts |
 | `tests/` | unit/, integration/, e2e/, parity/, fixtures/ | ls tests/; test scripts |
 | `workdocs/` | Human docs (architecture.md, plugin-development.md), parity evidence, AI project docs | README:58-63; PARITY.md 4.2 |
-| `.harness/` | Default fs-adapter data root (PERSISTENCE__ROOT=./.harness/data); per-model dirs named after tables | .env.template:427; ls .harness/data/fs/ |
+| `.harness/` | Default fs-adapter data root (PERSISTENCE__ROOT=./.harness/data); per-model dirs named after tables | .env.template:45; ls .harness/data/fs/ |
 | `Dockerfile` | ghcr.io/decaf-ts/harness image | package.json scripts.docker:* |
 
 ### 2. Entry Points
@@ -61,4 +61,4 @@ covered by tests/unit/structure/import-boundaries.test.ts (AGENTS.md Module boun
 - package.json (workspaces, bin, scripts)
 - AGENTS.md (module map + module boundaries)
 - tsconfig.json (aliases, strictness)
-- .env.template:427
+- .env.template:45

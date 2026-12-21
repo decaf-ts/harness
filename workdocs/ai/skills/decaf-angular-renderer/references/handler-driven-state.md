@@ -1,6 +1,6 @@
 # Handler-driven component state (model routes)
 
-Model route has no page template, so nothing binds `[loading]`, `[filter]` or `[content]` to signals as hand-written page does. State page used to own lives in a **handler class with static members** wired through `@uionrender` / `@uionclick`. Reference implementation: [`KanbanHandler.ts`](file:///home/demerson/development/saaskit/angular/src/app/handlers/KanbanHandler.ts) with model [`KanbanPageModel.ts`](file:///home/demerson/development/saaskit/angular/src/app/models/KanbanPageModel.ts) and spec `KanbanHandler.spec.ts` (kanban toolbar: search, state radio, status badge, reset). `ew-frontend` uses same shape (`EwBaseHandler.instance`, `LeafletResolverHandler.listComponent`).
+Model route has no page template, so nothing binds `[loading]`, `[filter]` or `[content]` to signals as hand-written page does. State page used to own lives in a **handler class with static members** wired through `@uionrender` / `@uionclick`. Reference implementation: `KanbanHandler.ts` (`saaskit/angular/src/app/handlers/KanbanHandler.ts`) with model `KanbanPageModel.ts` (`saaskit/angular/src/app/models/KanbanPageModel.ts`) and spec `KanbanHandler.spec.ts` (kanban toolbar: search, state radio, status badge, reset). `ew-frontend` uses same shape (`EwBaseHandler.instance`, `LeafletResolverHandler.listComponent`).
 
 ## The recipe
 

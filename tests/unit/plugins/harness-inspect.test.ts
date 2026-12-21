@@ -9,6 +9,7 @@ import {
 import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
 import type { SkillProvider } from "../../../src/core/skills/SkillRegistryService";
 import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
+import { INSPECTOR_PROVIDER_IDS } from "../../../src/plugins/inspect/types";
 import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
 import {
   HARNESS_INSPECT_TOOL_NAME,
@@ -114,20 +115,43 @@ describe("harness_inspect: read-only live snapshot shape", () => {
     expect(tool.parameters).toEqual({
       type: "object",
       additionalProperties: false,
-      properties: {},
+      properties: {
+        provider: {
+          type: "string",
+          enum: [...INSPECTOR_PROVIDER_IDS],
+          description: expect.any(String),
+        },
+        id: {
+          type: "string",
+          description: expect.any(String),
+        },
+        detail: {
+          type: "string",
+          enum: ["summary", "full"],
+          description: expect.any(String),
+        },
+      },
     });
     expect(Object.keys((snapshot as any))).toEqual(
       expect.arrayContaining([
         "services",
         "eventChannels",
         "sessionEventTypes",
+        "approvalChannel",
+        "guardMode",
         "tools",
         "skills",
         "promptSections",
         "plugins",
+        "pluginWatcher",
+        "routes",
+        "compatibility",
         "config",
       ])
     );
+    expect(snapshot.routes).toEqual([]);
+    expect(snapshot.compatibility.ok).toBe(true);
+    expect(Array.isArray(snapshot.compatibility.plugins)).toBe(true);
     expect((snapshot.services as any[]).length).toBe(
       HARNESS_CAPABILITIES.length
     );

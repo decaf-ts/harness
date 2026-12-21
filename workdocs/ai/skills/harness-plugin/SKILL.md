@@ -12,8 +12,8 @@ one `@panel` plus one Nest controller). Always copy its layout; do not invent
 a new one.
 
 Authoritative docs (read before non-trivial work):
-`src/plugins/AGENTS.md`, `workdocs/plugin-development.md`, `PARITY.md` §1, §4.1, §4.3,
-`src/client/AGENTS.md`.
+`src/plugins/AGENTS.md`, `workdocs/plugin-development.md`, `workdocs/architecture.md`,
+`PARITY.md` §1, §4.1, §4.3.
 
 ## 1. Scaffold
 
@@ -82,13 +82,18 @@ Rules from `plugins/dummy/AGENTS.md`:
   `@panel`/`@page`/`@flow`/`@theme`/`@locale`/`@generator` (from
   `@decaf-ts/ui-decorators/plugin`) and `@llmProvider` (from `@decaf-ts/harness`),
   plus exported `{ name, register }` bundles (array, default or named exports).
-- `capabilities` and `dependsOn` are informational. The host fails closed on
-  unknown capabilities, duplicate ids and bad dependencies.
+- `capabilities` is validated against `PLUGIN_CAPABILITIES`; unknown names are
+  rejected. `dependsOn` is **enforced** for activation ordering: semver ranges
+  are validated, activation follows deterministic topological order, missing
+  dependencies leave the plugin `pending` (`missingDependencies`), and cycles
+  fail with the cycle path. The host also fails closed on duplicate ids and bad
+  manifest/dependency metadata.
 - v1 `bundles` list is still supported as an escape hatch.
 - The package `exports` should expose `.`, `./shared`, `./backend`, `./ui`
   (see `plugins/terminal/package.json`) so each side imports only its part.
-- Entry path differs between packages (`./dist/index.js` in dummy,
-  `./lib/esm/index.js` in terminal): follow the build output of the package.
+- Entry path differs between packages (`./dist/index.js` in `browser`, `creator`,
+  and `dummy`; `./lib/esm/index.js` in most others): follow the build output of
+  the package.
 
 ## 4. Backend side
 
@@ -104,7 +109,7 @@ Rules from `plugins/dummy/AGENTS.md`:
 | Persisted model + generated REST | `ctx.registerModel(Model)` |
 | Live SSE frames | `ctx.enableSse()` |
 | Skill provider | `ctx.skills.registerProvider(provider)` |
-| Session event type | `sessionEventTypes.register(def)` (`src/core/session/models.ts`) |
+| Session event type | `sessionEventTypes.register(def)` (`src/shared/session/models.ts`) |
 | LLM provider | `@llmProvider({ id, models })` on a class, or `ctx.registerLlmProvider(...)` |
 | Panel/page/flow/theme/locale | decorators (preferred) or `ctx.registerPanel/Page/FlowStep/Theme/LocaleNamespace` |
 
@@ -132,39 +137,50 @@ Heavier backend example: `plugins/terminal/src/backend/` (services with
 
 ## 5. Frontend side: how UI is attached
 
-The client does not host plugin apps. Plugins contribute metadata; the shell
-renders it.
+The merged client shell (`src/frontend`) does not host plugin apps or mount
+generic plugin panel/page outlets. Plugins contribute metadata; the server
+publishes it and the merged client consumes it through explicit registries.
 
 Flow: decorators -> loader v2 scan -> server `ContributionRegistry` ->
 `GET /plugins/ui-contributions` (+ SSE `plugin.catalog`) -> client
-`ContributionRegistry` -> `<decaf-slot>` / `<decaf-page-outlet>` mount it.
+`ContributionCatalog` (`src/frontend/src/app/runtime/contributions/catalog.ts`)
+and the Workspace right-panel registry
+(`src/frontend/src/app/plugins/right-panel.registration.ts`).
 
-### Slots (fixed, not model-driven)
+### Host slots and plugin vocabulary
 
-Vocabulary is frozen in `src/client/app/plugins/slot-vocabulary.ts`:
-`sidebar`, `dock`, `chat-region`, `pages`, `desktop.overlay`. Dotted
-sub-slots (`sidebar.right.pane.tab`) resolve to their root. A contribution
-with an unknown root is silently not mounted.
+The plugin v1 vocabulary published in the server catalog is `sidebar`, `dock`,
+`chat-region`, `pages`, `desktop.overlay`; dotted sub-slots (for example
+`sidebar.right.pane.tab`) resolve to their root. The merged client shell has no
+plugin panel/page/overlay outlet, so those catalog slots are not mounted
+generically. There is no `slot-vocabulary.ts` file in the merged tree.
 
-Outlets are hard-coded in client templates:
+The merged host shell has its own framework-neutral slot registry in
+`src/ui/slots` (`@harness/slots`, kinds `single`, `keyed`, `list`, `chain`,
+`hoc`) with shell regions `shell.top`, `shell.main`, `shell.bottom`,
+`shell.footer`, `shell.right`, and `shell.absolute`. Page models fill them with
+`@uislot(Component, slot?, props?, options?)`
+(`src/frontend/src/app/slots/slot.decorator.ts`) through `PageSlotsService`
+(`src/frontend/src/app/services/page-slots.service.ts`), rendered by
+`SlotOutletComponent`. This is not a plugin slot API.
 
-| Slot | Outlet |
-|:--|:--|
-| `sidebar` | `src/client/app/shell/app-shell.component.html` |
-| `dock` | `src/client/app/shell/app-shell.component.html` |
-| `desktop.overlay` | `<decaf-desktop-overlay />` in the shell |
-| `chat-region` | `src/client/app/pages/chat/chat.page.html` |
-| `pages` | `<decaf-page-outlet>` via `/plugins/pages/:pageId` |
+The Workspace right panel is a separate ordered, signal-reactive registry
+(`registerRightPanelEntry` in
+`src/frontend/src/app/plugins/right-panel.registration.ts`). The browser plugin
+registers `BrowserPanelComponent` there as `browser.panel` (`order: 100`) through
+`src/frontend/src/app/plugins/browser-panel.registration.ts`.
 
 The plugin only chooses `slot: "..."` in `@panel`/`@page`. There is no `@slot`
-decorator and no slot registry. A new root slot needs: an outlet in a client
-template, a name in `PLUGIN_V1_SLOTS`, and a minor `apiVersion` bump.
+decorator and no plugin slot registry. A new root slot needs a server-side
+vocabulary change and a client outlet/consumer; in the merged shell that
+consumer must be wired explicitly.
 
 ### Panel body: two options
 
 1. Decorated model (no Angular code): `@panel({...})` + `@uimodel(...)` +
    `@uielement(...)` on a `@model()` class. Rendered by `ModelRendererComponent`
-   -> `NgxRenderingEngine`. Example: `plugins/terminal/src/shared/models/terminal-settings.model.ts`.
+   -> `Renderable.render` -> `RenderingEngine` -> `NgxRenderingEngine`.
+   Example: `plugins/terminal/src/shared/models/TerminalSettings.ts`.
 
    ```ts
    @panel({ id: "x.settings", slot: "sidebar", title: "X", order: 60 })
@@ -178,27 +194,33 @@ template, a name in `PLUGIN_V1_SLOTS`, and a minor `apiVersion` bump.
 
 2. Custom component: set `component: "<ComponentName>"` on the panel (dummy:
    `slot: "dock"`, `component: "DummyPluginPanelComponent"`). Needed for browser
-   APIs (microphone, canvas, ...). The component ships in `src/ui/` and is loaded
-   by the client `PluginUiModuleLoader` from `/plugins/<id>/ui/index.js`
-   (or `HARNESS_PLUGIN_UI_BASE`). Loading is best-effort: restrictive CSP,
-   `HARNESS_PLUGIN_UI_DYNAMIC=false`, a missing route or a rejected import fall
-   back to model rendering. Components using `@Dynamic()` must be pinned in
-   `src/client/app/dynamic-components.ts`, or production tree-shaking drops them.
+   APIs (microphone, canvas, ...). The component ships in `src/ui/` and is served
+   by the host at `/plugins/<id>/ui/index.js` (or `HARNESS_PLUGIN_UI_BASE`). In
+   the merged shell there is no generic `PluginUiModuleLoader` or
+   `contribution-renderer`: a custom component must be statically imported and
+   registered by the client (for example in the right-panel registry, as
+   `browser-panel.registration.ts` does) so `@Dynamic()` metadata also survives
+   tree-shaking.
 
-Ordering: `order` (server + client) and `weight` (client only). Width: preset
-or CSS. Layer/z/position/pointerEvents only for the desktop overlay.
-Same-plugin key replaces; different plugins partition by `pluginId`.
+Ordering: `order` (server catalog sorts by `order`, then `id`) and client
+metadata fields (`weight`, `width`, `layer`, `z`, `position`, `pointerEvents`)
+that have no consumer in the merged shell until the pre-merge panel outlet is
+ported. Same-plugin key replaces; different plugins partition by `pluginId`.
 
 ### Themes, locales, assets
 
-- `@theme({ name, stylesheets })` -> `<link data-plugin data-theme>`; only
-  allowlisted token families (`--dsw-alias-*`, `--dsh-*`) may be overridden;
-  scope under `:root[data-decaf-plugin-theme="<id>"]` and
-  `[data-plugin-id="<id>"]`; private tokens `--ds-plugin-<id>-*`.
-- `@locale({ namespace, files })` -> merged via `TranslateService`.
-- Asset references (`shared:`, `ui:`, `backend:`, `assets:`, `theme:`,
-  `locale:`) resolve through `PluginAssetResolver` to
-  `/plugins/<id>/<root>/<path>`.
+- `@theme({ name, stylesheets })` publishes theme metadata in the server
+  catalog and serves the CSS at `GET /plugins/:id/theme/:file` with a realpath
+  containment check. The pre-merge client theme pipeline
+  (`PluginAssetResolver`, `ThemeService`, token policy) is not ported into the
+  merged shell; the app theme is `src/frontend/src/app/app.theme.ts` plus
+  per-component Tailwind class maps.
+- `@locale({ namespace, files })` publishes locale contributions in the server
+  catalog; the pre-merge client namespace merge is not ported, while core
+  en/pt i18n remains wired in `app.config.ts`.
+- Plugin asset URLs are served under `/plugins/:id/...`
+  (`GET /plugins/:id/ui/index.js`, `GET /plugins/:id/theme/:file`); plugins with
+  their own assets serve them from their controllers.
 
 ## 6. Build, enable, verify
 
@@ -236,7 +258,9 @@ Prefer the real `PluginLoaderService` over a built plugin; run
 1. Scaffold or copy `plugins/dummy`; set name, `id`, `capabilities`, `entry`.
 2. Put decorated models in `src/shared/`, server code in `src/backend/`,
    client code in `src/ui/`.
-3. Pick the slot from the fixed vocabulary; add `component` only if needed.
+3. Pick the slot from the fixed plugin v1 vocabulary; add `component` only if
+   needed, and wire a custom component into the merged client explicitly (for
+   example the Workspace right-panel registry).
 4. Register everything through `ctx.effect(...)`.
 5. Add the package to the workspaces and `build:plugins`.
 6. Build, add to `plugins.enabled`, check `/plugins` and `/plugins/ui-contributions`.
@@ -245,9 +269,12 @@ Prefer the real `PluginLoaderService` over a built plugin; run
 ## Not verified when this skill was written
 
 - How a string `component` name in `@panel` is resolved to a class at runtime
-  (read `src/client/app/plugins/contribution-renderer.component.ts` and
-  `PluginUiModuleLoader`).
-- Where exactly the `chat-region` outlet sits inside the chat page relative to
-  the composer.
+  in the merged client: the pre-merge `contribution-renderer` is not ported, so
+  custom components are registered explicitly (see
+  `src/frontend/src/app/plugins/browser-panel.registration.ts`).
+- Where exactly the pre-merge `chat-region` outlet sat inside the chat page
+  relative to the composer: the merged shell does not port the plugin panel
+  outlet; the workspace chat is composed in `WorkspacePageModel` with
+  `@harness/agent`.
 - Whether the workspaces/`build:plugins` lists need manual edits for a new
   package (check root `package.json`).

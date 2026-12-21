@@ -23,8 +23,14 @@ more depth:
 If the with-ai decaf-ts skills are unavailable, this skill still works: the
 specialist skills are conveniences, not a runtime dependency.
 
-> Creator mode does not bypass trust or approval. `harness_plugins`
-> install/enable runs code with process trust and is approval-gated.
+> Creator mode does not bypass trust or approval. `harness_plugins` mutations
+> (enable/disable/install/remove/update/update_config) run code with process
+> trust and are approval-gated; `list` is read-only and free. The model-facing
+> `harness_improve` tool drives `create`/`plan`/`build`/`preview`/`diff`/`get`/
+> `list`/`audit`/`cancel` only; a human must review the preview/diff and
+> approve/apply on the creator console (`POST /creator/requests/:id/approve` and
+> `/apply`). Approval is human-only (D3) and bound to the preview digest (D6
+> apply re-checks the digest).
 
 ## The loop (with token budgets)
 
@@ -34,8 +40,8 @@ specialist skills are conveniences, not a runtime dependency.
 | 1. Inspect | Read live plugins, skills, tools, config (secrets redacted) | `harness_inspect` | <=400 |
 | 2. Design | Map each requested behavior to the smallest decorator set; list ids/slots | `harness-ui-contrib` tables | <=500 |
 | 3. Write | Scaffold or edit only `src/shared/`, the entry, and the needed backend file | file tools / scaffold | <=1500 |
-| 4. Build | Compile and lint the package | `npm run build`, `npm run lint` | <=300 |
-| 5. Install | Install the built package (stays disabled) | `harness_plugins install` | <=300 |
+| 4. Build | Author `files` or a local source, then confined build/preview/diff | `harness_improve` `{ action: "build" }` / `preview` | <=300 |
+| 5. Install | Human approves and applies the previewed digest on the console | console `/creator/requests/:id/approve` + `/apply` | <=300 |
 | 6. Enable | Explicitly enable, then read the catalog | `harness_plugins enable` | <=200 |
 | 7. Verify | Confirm the contribution and the visible outcome | catalog / `harness_inspect` | <=500 |
 | 8. Report | Name files, ids, commands, result; stop | response | <=200 |
@@ -104,7 +110,7 @@ theme, and make it live."*
    `@theme({ name: "notes-dark", stylesheets: ["./theme/notes-dark.css"] })`.
 4. Write `src/shared/notes-panel.model.ts` and `notes-theme.ts`, the CSS file,
    import both in `src/shared/plugin.ts`, set the manifest capabilities
-   `["panels", "theme", "models"]`.
+   `["panels", "models"]` (the `theme` alias also normalizes to `panels`).
 5. `npm run build` -> exit 0.
 6. `harness_plugins install target=<dir>` -> installed, disabled.
 7. `harness_plugins enable target=@acme/notes` -> enabled, no error.
@@ -125,7 +131,8 @@ and the panel/theme are live with no host change.
 - Same `kind`+`id` replaces; cross-plugin collisions fail activation, so scope
   ids.
 - Ask before enabling process trust. If the request is only to author, stop
-  before install/enable.
+  before install/enable. Never approve/apply a creator request yourself: human
+  review on the creator console is required.
 - Report the exact files, ids, commands, and result. If blocked, name the
   blocker and the owner.
 

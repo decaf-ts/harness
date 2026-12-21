@@ -62,8 +62,14 @@ test.describe("creator runtime feature (real backend)", () => {
     await expect(console.getByText("Preview", { exact: true }).first()).toBeVisible();
 
     await console.getByRole("button", { name: "Approve", exact: true }).click();
+    const confirm = console.locator('[data-testid="creator-confirm"]');
+    await expect(confirm).toHaveAttribute("data-confirm-kind", "approve");
+    await confirm.getByRole("button", { name: "Confirm approve", exact: true }).click();
     await expect(console.getByRole("button", { name: "Apply", exact: true })).toBeVisible();
+    await expect(console.getByRole("button", { name: "Apply", exact: true })).toBeEnabled();
     await console.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(confirm).toHaveAttribute("data-confirm-kind", "apply");
+    await confirm.getByRole("button", { name: "Confirm apply", exact: true }).click();
     await expect(console.getByText("Applied", { exact: true }).first()).toBeVisible();
     await screenshot(page, "02-new-feature");
 
@@ -120,6 +126,9 @@ test.describe("creator runtime feature (real backend)", () => {
     const console2 = page.locator("ngx-harness-creator-console");
     await console2.getByRole("button", { name: "Open" }).first().click();
     await console2.getByRole("button", { name: "Roll back" }).click();
+    const confirm2 = console2.locator('[data-testid="creator-confirm"]');
+    await expect(confirm2).toHaveAttribute("data-confirm-kind", "rollback");
+    await confirm2.getByRole("button", { name: "Confirm rollback", exact: true }).click();
     await expect(console2.getByText("Rolled back", { exact: true }).first()).toBeVisible();
 
     await openApp(page, "/plugins");

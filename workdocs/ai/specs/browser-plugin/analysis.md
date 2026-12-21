@@ -318,7 +318,7 @@ observation?, imageState?}`, `runtime.ts:13-21`; abortable navigation
 | `browser_scroll_next_screen` | `scroll.ts` — one screen up/down in a container |
 | `browser_scroll_to_page` | `scroll.ts` — absolute page position in the scroll map |
 | `browser_execute_script` | `script.ts` — `wrapScript` in-page; `guide:true` returns the guide; return value becomes `extraction` on the observation |
-| `browser_observe` | `observe.ts` — full/incremental snapshot (`format html|markdown`) |
+| `browser_observe` | `observe.ts` — full/incremental snapshot (`format html\|markdown`) |
 | `browser_view_elements` | `observe.ts` — render `[view:ID]` visual elements as images |
 | `browser_wait` | `wait.ts` — bounded delay |
 

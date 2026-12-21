@@ -43,8 +43,8 @@ a capability-surface port only; this package implements that surface.
 |:--|:--|
 | `ask_user_question` backend / `UserQuestionService` | `ask_user_question` tool + `TerminalQuestionsService` (`harness-terminal-questions`); the model-facing tool blocks on a persisted `TerminalInteraction` until the web surface answers. |
 | User-question provider seat guard | `TerminalQuestionsService.registerProvider` keeps the upstream seat semantics: one provider, a private verification tag for the host provider, and a loud alert instead of a silent replacement for an unverified incumbent (a live `terminal/seat` alert on the EventBus). |
-| Approval service (sandbox-escalation answerer) | `TerminalApprovalService` (`harness-terminal-approvals`) is wired as the `ToolRegistry` approval handler. It preserves the existing `auto` / `ask` / `never` guard modes and fails closed on timeout, abort, cancellation, or a missing interaction. |
-| Interactive terminal front-door surface | `TerminalSurfaceService` (`harness-terminal-surface`) + `TerminalController` (`/terminal/interactions`) expose pending questions and approvals and accept answers/decisions. Durable `terminal/question`, `terminal/approval`, `terminal/answer`, and `terminal/decision` events ride the existing session event stream (and therefore SSE). |
+| Approval service (sandbox-escalation answerer) | `TerminalApprovalService` (`harness-terminal-approvals`) is wired as the `ToolRegistry` approval handler and preserves the existing `auto` / `ask` / `never` guard modes, failing closed on timeout, abort, cancellation, or a missing interaction. When enabled it replaces the approval broker as the guard's handler, so guarded-tool approvals use approval-kind `/terminal/interactions/:id/{answer,cancel}` rather than `/approvals/:id`. |
+| Interactive terminal front-door surface | `TerminalSurfaceService` (`harness-terminal-surface`) + `TerminalController` (`/terminal/interactions`) expose pending questions and approvals and accept answers/decisions. Approval-kind answers and cancellations require a verified human credential or single-use nonce (`401` on loopback without one) and record a server-derived actor; question-kind answers/cancels remain unauthenticated. Durable `terminal/question`, `terminal/approval`, `terminal/answer`, and `terminal/decision` events ride the existing session event stream (and therefore SSE). |
 | Preset/patch and plugin admission invariants | Kept at the decaf layer instead of ported code: allowlist-gated activation (`PluginLoaderService`), reversible bundle effects, and the seat guard above. |
 
 The reusable web components for the surface live in `for-angular` under a
@@ -92,13 +92,38 @@ Config is read with `Environment.accumulate` under `TERMINAL__...`:
 ## HTTP contract
 
 All routes flow a decaf request context and use the persisted interaction rows.
+Read routes are loopback-usable; approval-kind mutations are human-authenticated
+even on loopback.
 
 - `GET /terminal/interactions?sessionId=<id>` — pending interactions.
 - `GET /terminal/interactions/:id` — one interaction snapshot.
 - `POST /terminal/interactions/:id/answer` — body `{ "answer": { ... }, "reason"?: string }`.
-  - Questions: `answer.answers` is the ordered answer array.
-  - Approvals: `answer.approved` is the decision boolean.
+  - Questions: `answer.answers` is the ordered answer array; answers stay unauthenticated.
+  - Approvals: `answer.approved` is the decision boolean. Approval-kind answers
+    require the verified human approval credential through
+    `harness-approval-access`: a static credential in `x-harness-approval-token`
+    (or `Authorization: Bearer`) matching `HARNESS__APPROVAL__TOKEN`,
+    `HARNESS__AUTH__TOKEN`, or `HARNESS__HOST__TOKEN`; the desktop secret in
+    `x-harness-desktop-secret` matching `HARNESS__HOST__DESKTOP_SECRET` or
+    `HARNESS__HOST__DESKTOP__SECRET`; or a short-lived single-use nonce minted
+    by `POST /approvals/session` and sent in `x-harness-approval-token` (or
+    `Authorization: Bearer`). The recorded `actor` and `credentialSource` are
+    server-derived (body-supplied identity fields are ignored and only
+    `approved` is stored). Missing, invalid, expired, or reused credentials
+    return `401` and leave the interaction pending; loopback alone is not
+    authentication (fail closed `401`), and a missing verifier service also
+    fails closed `401`.
 - `POST /terminal/interactions/:id/cancel` — body `{ "reason"?: string }`.
+  Approval-kind cancellations require the same human credential/nonce contract
+  and record the server-derived actor; question-kind cancellations stay
+  unauthenticated.
+
+When the plugin is enabled, `terminalBundle` installs `TerminalApprovalService`
+as the `ToolRegistry` approval handler (restoring the previous handler on
+disable). Guarded-tool approvals therefore surface as approval-kind interactions
+here rather than on the approval broker's `POST /approvals/:id`; the broker
+remains mounted when enabled but receives no guarded-tool requests while the
+terminal handler is active.
 
 Live and replayable events are appended to the session log with
 `type` values `terminal/question`, `terminal/approval`, `terminal/answer`, and
@@ -203,7 +228,7 @@ So if you can, if this project in any way. either by learning something or simpl
 
 ## License
 
-This project is licensed under the [GNU Affero General Public License v3.0 (AGPL-3.0)](./LICENSE.md).
+This project is released under the license detailed in [LICENSE.md](./LICENSE.md).
 
 By developers, for developers...
 

@@ -8,8 +8,8 @@
 | System | Type | Purpose | Auth model | Criticality | Evidence |
 |--------|------|---------|------------|-------------|----------|
 | LLM provider APIs | HTTPS streaming API (OpenAI-style frames) | model completions | API key via credential seam; per-request scoped, fail closed | high | LlmService.ts:1851-1919, 1641-1686; bootstrap.ts:1533-1551 |
-| DeepSeek | LLM provider | default provider | API key | high | DeepSeekLlmService.ts:69-116; .env.template:449 |
-| custom (OpenAI-compatible) | LLM provider | first-class custom provider | API key + base URL | high | OpenAiCompatibleLlmService.ts:27-56; .env.template:450-456 |
+| DeepSeek | LLM provider | default code provider | API key | high | DeepSeekLlmService.ts:69-116; .env.template:68-81 |
+| custom (OpenAI-compatible) | LLM provider | first-class custom provider | API key + base URL | high | OpenAiCompatibleLlmService.ts:27-56; .env.template:68-81 |
 | openai | LLM provider | OpenAI direct (code-level service class) | API key | med | OpenAiLlmService.ts:52 |
 | mock | in-process provider | deterministic tests | none | med | MockLlmService.ts:27 |
 | Angular client | HTTP/SSE consumer | REST + GET /events/stream + jobs stream | bearer token (loopback-trusted when unset) | high | harness-agent-chat.transport.ts:39-76; events.controller.ts:39-158 |
@@ -20,9 +20,9 @@
 
 | Store | Role | Access layer | Key risk | Evidence |
 |-------|------|--------------|----------|----------|
-| fs adapter | durable session/settings/skills data | decaf ModelService over HarnessFilesystemAdapter; root PERSISTENCE__ROOT (default ./.harness/data) | file-level locking only (locks/ dir); single-instance posture | bootstrap.ts:1487-1504; .env.template:424-430; ls .harness/data/fs/ |
+| fs adapter | durable session/settings/skills data | decaf ModelService over HarnessFilesystemAdapter; root PERSISTENCE__ROOT (default ./.harness/data) | file-level locking only (locks/ dir); single-instance posture | bootstrap.ts:1487-1504; .env.template:42-48; ls .harness/data/fs/ |
 | RAM adapter | deterministic tests | RamAdapter (bootstrap selects ram or fs) | none (volatile) | bootstrap.ts:1487-1488 |
-| couchdb | [ASK USER] advertised in template; bootstrap implements only ram/fs | [TODO] | divergence | .env.template:424 vs bootstrap.ts:1487-1488 |
+| couchdb | [ASK USER] advertised in template; bootstrap implements only ram/fs | [TODO] | divergence | .env.template:42 vs bootstrap.ts:1487-1488 |
 
 ### 3. Secrets and Credentials Handling
 
@@ -34,7 +34,7 @@
 ### 4. Reliability and Failure Behavior
 
 - Fallback: agent loop streams with provider fallback (streamWithFallback, AgentLoopService.ts:699); routing primary/cheap/fallback documented in README.md:48
-- Timeout policy: HARNESS__LLM__TIMEOUT_MS default 3000000 (.env.template:459); tool timeouts default 30000 (ToolRegistry.ts:102)
+- Timeout policy: HARNESS__LLM__TIMEOUT_MS code/README default 60000 (src/core/llm/LlmService.ts:445); `.env.template:77` currently ships 3000000; tool timeouts default 30000 (ToolRegistry.ts:102)
 - Circuit-breaker: [TODO]; retry/backoff: [TODO]
 
 ### 5. Observability for Integrations

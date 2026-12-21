@@ -66,7 +66,7 @@ const POTETO_FALLBACK =
 export const workflowBundle: WorkflowHarnessBundle = {
   name: "workflow",
   async registerAlways(ctx: WorkflowBundleContext): Promise<void> {
-    ctx.effect(ctx.registerModel(WorkflowPreferences));
+    ctx.effect(ctx.registerModel(WorkflowPreferences, { always: true }));
     if (ctx.registerController) {
       ctx.effect(
         ctx.registerController(WorkflowSettingsController, { always: true })

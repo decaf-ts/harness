@@ -124,9 +124,10 @@ export class NotesLlmService extends BaseLlmService {
 ```
 
 Export the class from the plugin entry (`src/index.ts`); the loader scan finds
-it. The package manifest (`package.json#decaf.plugin`) must list `llm-provider`
-in `capabilities` for the scan to register it. Nothing needs to call
-`registerLlmProvider` for the decorator path.
+it. The package manifest (`package.json#decaf.plugin`) must list `llm` in
+`capabilities` for the scan to register it (`llm-provider` is accepted as a
+shorthand alias). Nothing needs to call `registerLlmProvider` for the decorator
+path.
 
 A metadata-only contribution is valid for listing models/settings, but the
 provider becomes selectable only when the decorated class implements the

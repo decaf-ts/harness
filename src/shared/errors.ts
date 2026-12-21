@@ -92,17 +92,99 @@ export class LlmServiceError extends ConnectionError {
  * ```
  */
 export class PluginLoadError extends InternalError {
+  readonly details?: Record<string, unknown>;
+  readonly originalError?: unknown;
+  readonly restoreError?: unknown;
+
+  constructor(
+    msg: string | Error | unknown,
+    options?: {
+      code?: number;
+      details?: Record<string, unknown>;
+      originalError?: unknown;
+      restoreError?: unknown;
+    }
+  ) {
+    super(msg, "PluginLoadError", options?.code ?? 500);
+    this.details = options?.details;
+    this.originalError = options?.originalError;
+    this.restoreError = options?.restoreError;
+  }
+}
+
+/**
+ * @description Error (409) raised when two plugin owners register the same route
+ * @summary Extends {@link HarnessError}; the message names both owners so the
+ * collision is actionable.
+ * @class PluginRouteConflictError
+ * @category Errors
+ */
+export class PluginRouteConflictError extends HarnessError {
   constructor(msg: string | Error | unknown) {
-    super(msg, "PluginLoadError", 500);
+    super(msg, "PluginRouteConflictError", 409);
+  }
+}
+
+/**
+ * @description Error (500) raised when a plugin management operation fails
+ * @summary Covers install/update/remove/activation-management failures that
+ * leave the loader in a clearly reported state. For transactional updates the
+ * message carries both the original update failure and any rollback failure so
+ * operators can distinguish a restored plugin from a partially restored one.
+ * @class PluginManagementError
+ * @category Errors
+ * @example
+ * ```typescript
+ * throw new PluginManagementError("Failed to update plugin \"demo\": register threw");
+ * ```
+ */
+export class PluginManagementError extends HarnessError {
+  readonly originalError?: unknown;
+  readonly restoreError?: unknown;
+
+  constructor(
+    msg: string | Error | unknown,
+    originalError?: unknown,
+    restoreError?: unknown
+  ) {
+    super(msg, "PluginManagementError", 500);
+    this.originalError = originalError;
+    this.restoreError = restoreError;
+  }
+}
+
+/**
+ * @description Describe any thrown value as a safe, non-empty error message
+ * @summary Returns `error.message` for `Error` instances, stringifies any other
+ * thrown value, and falls back to `"Unknown error"` when the message is empty or
+ * coercion throws. Hostile thrown values therefore cannot crash diagnostics;
+ * {@link asHarnessError} uses this helper to preserve the original message.
+ * @param {unknown} error - the thrown value to describe.
+ * @return {string} a non-empty description safe for logs and status fields.
+ * @function describeError
+ * @category Errors
+ */
+export function describeError(error: unknown): string {
+  try {
+    if (error instanceof Error) {
+      const message = error.message;
+      if (typeof message === "string" && message.length > 0) return message;
+      return "Unknown error";
+    }
+    const text = String(error);
+    return text.length > 0 ? text : "Unknown error";
+  } catch {
+    return "Unknown error";
   }
 }
 
 /**
  * @description Normalize any thrown value into a harness {@link BaseError}
  * @summary Returns the original error untouched when it already belongs to the
- * decaf {@link BaseError} hierarchy; otherwise wraps it in a
- * {@link HarnessError} while preserving the original message. Use this at
- * service boundaries so no raw `Error` escapes the runtime.
+ * decaf {@link BaseError} hierarchy (inspecting the value is guarded against
+ * hostile throws); otherwise wraps it in a {@link HarnessError} using the
+ * detail from {@link describeError} to preserve the original message. Use this
+ * at service boundaries so no raw `Error` escapes the runtime.
  * @param {unknown} error - the thrown value to normalize.
  * @param {string} message - the context message describing the failed operation.
  * @param {string} [name] - the name recorded on the wrapped harness error.
@@ -115,7 +197,11 @@ export function asHarnessError(
   message: string,
   name: string = "HarnessError"
 ): BaseError {
-  if (error instanceof BaseError) return error;
-  const detail = error instanceof Error ? error.message : String(error);
+  try {
+    if (error instanceof BaseError) return error;
+  } catch {
+    // Hostile thrown values fall through to the safe description path.
+  }
+  const detail = describeError(error);
   return new HarnessError(`${message}: ${detail}`, name);
 }

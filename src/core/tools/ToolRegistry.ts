@@ -291,6 +291,30 @@ export class ToolRegistry extends Service {
   }
 
   /**
+   * @description Reports whether guarded tools have a live human approval channel
+   * @param {MaybeContextualArg<any>} [args] - optional decaf context argument.
+   * @return {"interactive" | "unavailable"} `interactive` when guard mode is `ask`
+   * and an approval handler is configured; otherwise `unavailable`.
+   * @method approvalChannel
+   */
+  approvalChannel(args?: MaybeContextualArg<any>): "interactive" | "unavailable" {
+    const { log } = this.logCtx(
+      withHarnessContext(args === undefined ? [] : [args]),
+      this.approvalChannel
+    );
+    const channel =
+      this.config.guardMode === "ask" &&
+      typeof this.config.approvalHandler === "function"
+        ? "interactive"
+        : "unavailable";
+    log.debug("Resolved tool approval channel", {
+      channel,
+      guardMode: this.config.guardMode,
+    });
+    return channel;
+  }
+
+  /**
    * @description Register a tool and return its disposer
    * @summary Adds the tool under its `name` and idempotently removes exactly
    * that instance when the disposer is called. Re-registering a name that is

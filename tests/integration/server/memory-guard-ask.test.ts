@@ -26,6 +26,24 @@ const TERMINAL_PLUGIN = "@decaf-ts/harness-terminal";
 const CONTENT = "ask-approved-memory-row";
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-memory-guard-ask-"));
 
+const AUTH_ENV_KEYS = [
+  "HARNESS__APPROVAL__TOKEN",
+  "HARNESS__APPROVAL__ACTOR",
+  "HARNESS__APPROVAL__NONCE_TTL_MS",
+  "HARNESS__AUTH__TOKEN",
+  "HARNESS__HOST__TOKEN",
+  "HARNESS__HOST__DESKTOP_SECRET",
+  "HARNESS__HOST__DESKTOP__SECRET",
+];
+const previousAuthEnv = new Map(
+  AUTH_ENV_KEYS.map((name) => [name, process.env[name]])
+);
+for (const name of AUTH_ENV_KEYS) delete process.env[name];
+
+const APPROVAL_TOKEN = "saa-4878-memory-ask-approval-token";
+const APPROVAL_ACTOR = "saa-4878-memory-ask-human";
+const APPROVAL_HEADERS = { "x-harness-approval-token": APPROVAL_TOKEN };
+
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "ask";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
@@ -50,11 +68,18 @@ describe("harness server integration: R1 memory action approval under HARNESS__G
     });
     baseUrl = serverUrl(server);
     registry = await libService<LibToolRegistry>("harness-tools");
+    process.env.HARNESS__APPROVAL__TOKEN = APPROVAL_TOKEN;
+    process.env.HARNESS__APPROVAL__ACTOR = APPROVAL_ACTOR;
   });
 
   afterAll(async () => {
     await server?.close();
     await removeDir(workspaceRoot);
+    for (const name of AUTH_ENV_KEYS) {
+      const value = previousAuthEnv.get(name);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
   });
 
   void itReportsOnFailure(
@@ -120,10 +145,21 @@ describe("harness server integration: R1 memory action approval under HARNESS__G
 
       const approved = await postJson<Record<string, any>>(
         `${baseUrl}/terminal/interactions/${interaction.id}/answer`,
-        { answer: { approved: true } }
+        { answer: { approved: true } },
+        APPROVAL_HEADERS
       );
       report.assertToBe(201, approved.status, "approve status");
       report.assertToBe("approved", approved.body.status, "interaction approved");
+      report.assertToBe(
+        APPROVAL_ACTOR,
+        approved.body.actor,
+        "interaction records the verified actor"
+      );
+      report.assertToBe(
+        "approval-token",
+        approved.body.credentialSource,
+        "interaction records the credential source"
+      );
 
       const [result] = await executing;
       report.assertToBe(false, result.isError, "approved action ran");

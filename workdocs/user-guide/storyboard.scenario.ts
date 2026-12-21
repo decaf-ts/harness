@@ -999,7 +999,7 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       target: ".plugin-card__actions",
       title: "Creator — build the preview and diff",
       content:
-        "Build scaffolds the plugin in an isolated sandbox, validates the manifest, and renders a preview plus a file diff against the installed state.",
+        "Build scaffolds the plugin in a hardened, confined sandbox (network and dependency install off by default) under the persistent creator-sandbox root, runs declared build/typecheck/test scripts, validates the manifest, and renders a preview plus a file diff. Hashing and policy fail closed on symlinks, oversized trees or files, and unreadable or unsupported content.",
       why: "A preview makes the change reviewable before anything is installed.",
       action: 'Click "Build preview".',
       detect: {
@@ -1017,11 +1017,11 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       target: ".plugin-card__actions",
       title: "Creator — approve the preview",
       content:
-        "Approve records an explicit approval with an actor and optional note. Apply is rejected until this approval exists.",
+        "Approve records an explicit human approval through the creator endpoint. The console authenticates with a human credential or one-time session nonce; the server derives the actor, and approval is bound to the complete preview digest. Apply is rejected until this approval exists.",
       why: "A runtime change must have a deliberate, audited human decision.",
       action: 'Click "Approve".',
       detect: { type: "click", selector: '.plugin-card__actions button:text-is("Approve")' },
-      knobs: ["explicit approval", "actor", "audit"],
+      knobs: ["explicit approval", "human credential", "audit"],
       plugin: "creator",
       waitMs: 1600,
     }),
@@ -1032,7 +1032,7 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       target: ".plugin-card__actions",
       title: "Creator — apply the change live",
       content:
-        "Apply installs the built package through the plugin loader. Installation is separate from enablement, so the new plugin arrives disabled.",
+        "Apply re-verifies the approval digest and build tree, rejects tampered, extra, missing, or symlinked files, and hands only an immutable verified copy of the approved regular files to the plugin loader. Installation is separate from enablement, so the new plugin arrives disabled.",
       why: "This is the moment the running application actually changes.",
       action: 'Click "Apply".',
       detect: { type: "click", selector: '.plugin-card__actions button:text-is("Apply")' },

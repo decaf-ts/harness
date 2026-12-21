@@ -15,6 +15,7 @@ import "../core/llm/LlmSelector";
 import "../core/llm/DeepSeekLlmService";
 import "../core/llm/MockLlmService";
 import "../core/tools/ToolRegistry";
+import "../core/tools/ApprovalBrokerService";
 import "../core/tools/builtin/index";
 import "../core/ai/routing/LlmRoutingService";
 import "../core/board/BoardService";
@@ -61,14 +62,23 @@ import {
 import { HarnessFilesystemAdapter } from "../core/persistence/HarnessFilesystemAdapter";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import {
+  buildModelController,
   DecafCoreModule,
+  getRouteGateEvaluator,
+  setRouteGateEvaluator,
   type DecafModuleOptions,
 } from "@decaf-ts/for-nest";
+import type { ModelConstructor } from "@decaf-ts/decorator-validation";
 import { Logging } from "@decaf-ts/logging";
 import { AgentLoopService } from "../core/agent/AgentLoopService";
 import { Context } from "@decaf-ts/core";
+import { redactSecrets } from "@decaf-ts/harness-plugin-sdk";
 import { EventBus } from "../core/events/EventBus";
-import { HarnessError, asHarnessError } from "../shared/errors";
+import {
+  HarnessError,
+  asHarnessError,
+  describeError,
+} from "../shared/errors";
 import { LlmSelector } from "../core/llm/LlmSelector";
 import { setDefaultLlmCredentialResolver } from "../core/credentials";
 import {
@@ -84,6 +94,18 @@ import { DEFAULT_ORGANIZATION_ID } from "../core/scoping/models";
 import { SystemPromptService } from "../core/prompt/SystemPromptService";
 import { HarnessRegistry } from "../core/registry/HarnessRegistry";
 import {
+  installInjectableServiceProxy,
+  REPLACEABLE_SEAM_KEYS,
+  REPLACEABLE_SEAM_SERVICE_KEYS,
+  type ReplaceableSeamKey,
+} from "../core/registry/ReplaceableService";
+import {
+  isServiceIsolated,
+  PluginServiceScope,
+  serviceIsolationError,
+  type ServiceScope,
+} from "../plugins/scope";
+import {
   SessionLogService,
   type SessionLogAdapterKind,
 } from "../core/session/SessionLogService";
@@ -94,6 +116,7 @@ import {
   PluginLoaderService,
   registerAdapterModel,
 } from "../plugins/PluginLoaderService";
+import { PluginWatcherService } from "../plugins/PluginWatcherService";
 import {
   PluginHttpRegistry,
   type PluginHttpAuth,
@@ -107,6 +130,8 @@ import {
 } from "../plugins/builtin/index";
 import type {
   BundleContext,
+  BundleServices,
+  EffectDisposer,
   HarnessBundle,
   HarnessProfile,
   InstalledPlugin,
@@ -114,11 +139,14 @@ import type {
 import {
   applyHarnessPatch,
   applyPatchPromptSections,
+  patchSetPluginConfig,
   patchSetPluginEnabled,
+  patchSetPluginUninstalled,
   readHarnessPatch,
   updateHarnessPatch,
   type HarnessPatch,
 } from "./patch";
+import { jsonEqual } from "../plugins/config";
 import { resolveHostConfig } from "./host/config";
 import {
   AgentDefaultModelRegistry,
@@ -129,6 +157,7 @@ import { HarnessExceptionFilter } from "./exception-filter";
 import {
   HARNESS_SERVER_MODELS,
   createHarnessServerModule,
+  resolveHarnessControllerExposure,
 } from "./module";
 import { SettingsService } from "./services/SettingsService";
 import {
@@ -169,6 +198,13 @@ export interface HarnessBootstrapOptions {
   pluginDirs?: string[];
   enabledPlugins?: string[];
   disabledPlugins?: string[];
+  /** Opt-in plugin file watcher configuration. */
+  plugins?: {
+    /** Start the file watcher; defaults to false. */
+    watch?: boolean;
+    /** Per-plugin debounce window in milliseconds; defaults to 150. */
+    debounceMs?: number;
+  };
   patchPath?: string | false;
   /**
    * Delete the persistence root before boot, only when this option is
@@ -221,6 +257,10 @@ export interface ResolvedHarnessBootConfig {
   pluginLoadingMode: "source" | "npm" | "auto";
   enabledPlugins: string[];
   disabledPlugins: string[];
+  plugins: {
+    watch: boolean;
+    debounceMs: number;
+  };
   patchPath?: string | false;
   /**
    * Whether the explicit reset option or flag deletes the persistence root
@@ -514,6 +554,9 @@ export interface HarnessServer {
   sessions: SessionLogService;
   settings: SettingsService;
   loader: PluginLoaderService;
+  pluginWatcher: PluginWatcherService;
+  patchWatcher?: PluginWatcherService;
+  pluginHttp: PluginHttpRegistry;
   contributions: ContributionRegistry;
   sse: SseBridgeService;
   profile: HarnessProfile;
@@ -523,7 +566,21 @@ export interface HarnessServer {
   config: ResolvedHarnessBootConfig;
   /** Agent default-model registry, including patch-supplied overrides. */
   defaultModel: AgentDefaultModelRegistry;
+  /**
+   * Starts listening on the configured host and port, resolving with this server.
+   * @returns {Promise<HarnessServer>} this server once it is listening.
+   */
   listen(): Promise<HarnessServer>;
+  /**
+   * Stops the server: disables active plugins under their per-plugin lifecycle
+   * locks (each plugin disposer bounded by the loader's
+   * `effectDisposeTimeoutMs`), drains every registered bundle effect in reverse
+   * order awaiting sync or async disposers with a fixed 30000ms bound per
+   * disposer, disposes the contribution catalog, and closes the Nest
+   * application. Bundle unwind failures are secret-redacted and logged without
+   * aborting the remaining unwinds.
+   * @returns {Promise<void>} resolves once the server has closed.
+   */
   close(): Promise<void>;
 }
 
@@ -1039,6 +1096,34 @@ function normalizePluginLoadingMode(
   );
 }
 
+function parseBooleanFlag(
+  value: unknown,
+  name: string
+): boolean | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value !== 0;
+  const raw = String(value).trim().toLowerCase();
+  if (!raw) return undefined;
+  if (["1", "true", "yes", "on"].includes(raw)) return true;
+  if (["0", "false", "no", "off"].includes(raw)) return false;
+  throw commandLineError(
+    `Invalid boolean value "${String(value)}" for ${name}; expected true or false`
+  );
+}
+
+function resolveWatchDebounceMs(value: unknown): number {
+  if (value === undefined || value === null) return 150;
+  const numeric =
+    typeof value === "number" ? value : Number(String(value).trim());
+  if (!Number.isFinite(numeric) || numeric < 0) {
+    throw commandLineError(
+      `Invalid plugin watch debounce "${String(value)}"; expected a non-negative number of milliseconds`
+    );
+  }
+  return Math.floor(numeric);
+}
+
 function mergePluginNames(
   explicit: string[] | undefined,
   fromEnv: string[],
@@ -1187,6 +1272,30 @@ export function resolveHarnessBootConfig(
       envStringArray(env.plugins.disabled),
       cli.disabledPlugins
     ),
+    plugins: {
+      watch: Boolean(
+        firstDefined(
+          parseBooleanFlag(options.plugins?.watch, "plugins.watch"),
+          parseBooleanFlag(
+            (
+              globalThis as typeof globalThis & {
+                process?: { env?: Record<string, string | undefined> };
+              }
+            ).process?.env?.HARNESS__PLUGINS__WATCH,
+            "HARNESS__PLUGINS__WATCH"
+          ),
+          parseBooleanFlag(env.plugins.watch, "PLUGINS__WATCH"),
+          false
+        )
+      ),
+      debounceMs: resolveWatchDebounceMs(
+        firstDefined(
+          options.plugins?.debounceMs,
+          env.plugins.watchDebounceMs,
+          150
+        )
+      ),
+    },
     patchPath,
     resetData,
     agentDefaultModel: normalizeDefaultModelConfig(
@@ -1602,8 +1711,8 @@ export async function bootstrapHarnessServer(
 
   await Service.boot();
 
-  const sessions = Service.get<SessionLogService>("harness-sessions");
-  await sessions.initialize(
+  const sessionsBase = Service.get<SessionLogService>("harness-sessions");
+  await sessionsBase.initialize(
     {
       adapter: adapter.flavour as SessionLogAdapterKind,
       alias: adapter.alias,
@@ -1615,25 +1724,61 @@ export async function bootstrapHarnessServer(
   const bus = Service.get<EventBus>("harness-event-bus");
   const contributions = new ContributionRegistry(bus);
   const registry = Service.get<HarnessRegistry>("harness-registry");
-  const tools = Service.get<ToolRegistry>("harness-tools");
-  const prompts = Service.get<SystemPromptService>("harness-prompts");
+  const toolsBase = Service.get<ToolRegistry>("harness-tools");
+  const promptsBase = Service.get<SystemPromptService>("harness-prompts");
   const skills = Service.get<SkillRegistryService>("harness-skills");
   const skillCatalog = Service.get<SkillCatalogPublisher>(
     "harness-skill-catalog"
   );
-  const agents = Service.get<AgentLoopService>("harness-agents");
-  const llm = Service.get<LlmSelector>("harness-llm");
+  const agentsBase = Service.get<AgentLoopService>("harness-agents");
+  const llmBase = Service.get<LlmSelector>("harness-llm");
   const sse = Service.get<SseBridgeService>("harness-sse");
   const settings = Service.get<SettingsService>("harness-settings");
   const loader = Service.get<PluginLoaderService>("harness-plugins");
+  const pluginWatcher = new PluginWatcherService();
+
+  const BUILTIN_OWNER = "@decaf-ts/harness";
+  const seamBases: Record<ReplaceableSeamKey, object> = {
+    tools: toolsBase,
+    prompts: promptsBase,
+    llm: llmBase,
+    sessions: sessionsBase,
+    agents: agentsBase,
+  };
+  const seamProxies = {} as Record<ReplaceableSeamKey, object>;
+  const coreSeamCleanups: Array<() => void> = [];
+  for (const key of REPLACEABLE_SEAM_KEYS) {
+    const seam = registry.defineSeam(key, seamBases[key]);
+    const proxy = seam.proxy();
+    seamProxies[key] = proxy;
+    coreSeamCleanups.push(registry.provide(key, proxy, BUILTIN_OWNER));
+    coreSeamCleanups.push(
+      installInjectableServiceProxy(REPLACEABLE_SEAM_SERVICE_KEYS[key], proxy)
+    );
+  }
+  const sessions = seamProxies.sessions as SessionLogService;
+  const tools = seamProxies.tools as ToolRegistry;
+  const prompts = seamProxies.prompts as SystemPromptService;
+  const agents = seamProxies.agents as AgentLoopService;
+  const llm = seamProxies.llm as LlmSelector;
 
   const profile = resolveProfile(config.profile);
   const builtinPlugin: InstalledPlugin = {
-    name: "@decaf-ts/harness",
+    name: BUILTIN_OWNER,
     version: "builtin",
     directory: process.cwd(),
     manifest: { bundles: [...profile.bundles] },
   };
+  const controllerExposure = resolveHarnessControllerExposure(
+    options.controllerExposure
+  );
+  const modelControllerOptions = {
+    flavour: adapter.flavour,
+    controllerExposure,
+    globalDefaults: { allowGroupingQueries: false },
+  };
+  const pluginOwnedModels = new Set<ModelConstructor<any>>();
+  if (!getRouteGateEvaluator()) setRouteGateEvaluator(() => false);
 
   const pluginAuth: PluginHttpAuth = {};
   const pluginHttp = new PluginHttpRegistry(
@@ -1641,62 +1786,156 @@ export async function bootstrapHarnessServer(
     pluginAuth
   );
   const extraControllers: Array<any> = [];
-  const runtimeControllerMount: {
-    mount?: (
-      pluginName: string,
-      controller: any,
-      options?: { always?: boolean }
-    ) => () => void;
-  } = {};
-  const contextFor = (plugin: InstalledPlugin): BundleContext => ({
-    plugin,
-    context,
-    bus,
-    registry,
-    sessions,
-    tools,
-    prompts,
-    skills,
-    skillCatalog,
-    agents,
-    llm,
-    secrets: secretStore,
-    plugins: loader,
-    registerModel: (model) => registerAdapterModel(adapter.alias, model),
-    effect: () => undefined,
-    enableSse: () => sse.enable(),
-    registerLlmProvider: (contribution) => {
-      const disposeProvider = llm.registerProvider(contribution);
-      const disposeCatalog = contributions.registerLlmProvider(contribution);
-      return () => {
-        disposeCatalog();
-        disposeProvider();
-      };
-    },
-    registerController: (controller: any, options?: { always?: boolean }) => {
-      if (runtimeControllerMount.mount) {
-        return runtimeControllerMount.mount(plugin.name, controller, options);
-      }
-      extraControllers.push(controller);
-      if (options?.always !== true) {
-        pluginHttp.registerController(plugin.name, controller);
-      }
-      let disposed = false;
-      return () => {
-        if (disposed) return;
-        disposed = true;
-        const index = extraControllers.indexOf(controller);
-        if (index >= 0) extraControllers.splice(index, 1);
-      };
-    },
-    registerRoute: (route) => pluginHttp.registerRoute(plugin.name, route),
-    registerCommand: (registration) =>
-      loader.commands.register(registration, {
-        pluginId: plugin.manifest.id ?? plugin.name,
-      }),
-  });
+  const createBaseContext = (
+    plugin: InstalledPlugin,
+    scope: ServiceScope,
+    overrides: Partial<BundleContext> & Record<string, unknown> = {}
+  ): BundleContext => {
+    const owner = plugin.manifest.id ?? plugin.name;
+    const services: BundleServices = {
+      provide: (key, value, metadata) =>
+        registry.provide(key, value, owner, metadata?.version),
+      resolve: <T = unknown>(key: string) => scope.resolve<T>(key),
+      require: <T = unknown>(key: string) => scope.resolve<T>(key),
+      replace: <T extends object>(seamKey: string, impl: T) =>
+        registry.replaceSeam(seamKey, impl, owner),
+    };
+    const target: Record<string, unknown> = {
+      plugin,
+      context,
+      bus,
+      registry,
+      sessions,
+      tools,
+      prompts,
+      skills,
+      skillCatalog,
+      agents,
+      llm,
+      secrets: secretStore,
+      plugins: loader,
+      pluginWatcher,
+      contributions,
+      pluginHttp,
+      commands: loader.commands,
+      services,
+      extend(
+        nextOverrides: Partial<BundleContext> & Record<string, unknown>
+      ): BundleContext {
+        return createBaseContext(
+          plugin,
+          scope.extend(nextOverrides ?? {}),
+          nextOverrides
+        );
+      },
+      isolate(keys: readonly string[]): BundleContext {
+        return createBaseContext(plugin, scope.isolate(keys ?? []), {});
+      },
+      resolve<T = unknown>(key: string): T {
+        return scope.resolve<T>(key);
+      },
+      require<T = unknown>(key: string): T {
+        return scope.resolve<T>(key);
+      },
+      registerModel: (
+        model: any,
+        options?: { always?: boolean }
+      ) => {
+        const releaseFlavour = registerAdapterModel(adapter.alias, model);
+        if (plugin.name === BUILTIN_OWNER) return releaseFlavour;
+        pluginOwnedModels.add(model);
+        const controller = buildModelController(model, modelControllerOptions);
+        if (!controller) return releaseFlavour;
+        const unmount = pluginHttp.mountController(plugin.name, controller, {
+          surface: "model",
+          ...(options?.always === true ? { always: true } : {}),
+        });
+        let disposed = false;
+        return () => {
+          if (disposed) return;
+          disposed = true;
+          unmount();
+          releaseFlavour();
+        };
+      },
+      effect: () => undefined,
+      enableSse: () => sse.enable(),
+      registerLlmProvider: (contribution: any) => {
+        const disposeProvider = llm.registerProvider(contribution);
+        const disposeCatalog = contributions.registerLlmProvider(contribution);
+        return () => {
+          disposeCatalog();
+          disposeProvider();
+        };
+      },
+      registerController: (
+        controller: any,
+        options?: { always?: boolean }
+      ) => {
+        if (plugin.name !== BUILTIN_OWNER) {
+          return pluginHttp.mountController(plugin.name, controller, {
+            ...(options?.always === true ? { always: true } : {}),
+          });
+        }
+        extraControllers.push(controller);
+        pluginHttp.registerController(plugin.name, controller, options);
+        let disposed = false;
+        return () => {
+          if (disposed) return;
+          disposed = true;
+          const index = extraControllers.indexOf(controller);
+          if (index >= 0) extraControllers.splice(index, 1);
+        };
+      },
+      registerRoute: (route: any) =>
+        pluginHttp.registerRoute(plugin.name, route),
+      registerCommand: (registration: any) =>
+        loader.commands.register(registration, {
+          pluginId: plugin.manifest.id ?? plugin.name,
+        }),
+    };
+    const reserved = new Set([
+      "services",
+      "extend",
+      "isolate",
+      "resolve",
+      "require",
+      "effect",
+      "registerModel",
+      "registerLlmProvider",
+      "registerController",
+      "registerRoute",
+      "registerCommand",
+      "plugin",
+      "context",
+      "registry",
+      "plugins",
+      "contributions",
+      "pluginHttp",
+      "commands",
+      "pluginId",
+      "apiVersion",
+    ]);
+    for (const [key, value] of Object.entries(overrides ?? {})) {
+      if (reserved.has(key)) continue;
+      target[key] = value;
+    }
+    return new Proxy(target as unknown as BundleContext, {
+      get(obj, property, receiver) {
+        if (
+          typeof property === "string" &&
+          isServiceIsolated(scope, property)
+        ) {
+          throw serviceIsolationError(property);
+        }
+        return Reflect.get(obj, property, receiver);
+      },
+    });
+  };
+  const contextFor = (plugin: InstalledPlugin): BundleContext =>
+    createBaseContext(plugin, new PluginServiceScope(registry));
 
-  const unwinders: Array<() => void> = [];
+  const unwinders: Array<EffectDisposer> = [];
   log.info(`Mounting harness profile "${profile.name}"`, {
     bundles: profile.bundles,
   });
@@ -1714,6 +1953,11 @@ export async function bootstrapHarnessServer(
     ]);
   const patchPath =
     config.patchPath === false ? undefined : config.patchPath;
+  let patch: HarnessPatch | undefined;
+  if (patchPath) {
+    patch = await readHarnessPatch(patchPath, log);
+  }
+  let currentPatchSerialized = JSON.stringify(patch ?? {});
   const loadingMode = config.pluginLoadingMode;
   // Compiled-source plugins are the harness `plugins/*` folders: each is a
   // built plugin package loaded in place. This is NOT the same thing as an npm
@@ -1741,33 +1985,233 @@ export async function bootstrapHarnessServer(
       pluginDirs: unique([...compiledPluginDirs, ...(options.pluginDirs ?? [])]),
       enabled: config.enabledPlugins,
       disabled: config.disabledPlugins,
+      patchEnabled: patch?.plugins?.enable ?? [],
+      patchDisabled: patch?.plugins?.disable ?? [],
       adapterAlias: adapter.alias,
       installRoot: harnessHomePath("plugins"),
       registries: envStringArray(env.plugins.registries),
       contributions,
+      uninstalled: patch?.plugins?.uninstalled ?? [],
+      config: patch?.plugins?.config ?? {},
       persistEnabled: async (name: string, enabled: boolean) => {
         if (!patchPath) return;
-        await updateHarnessPatch(
+        const written = await updateHarnessPatch(
           patchPath,
           (current: HarnessPatch) =>
             patchSetPluginEnabled(current, name, enabled),
           log
         );
+        patch = written;
+        currentPatchSerialized = JSON.stringify(written);
         log.info(`Persisted plugin "${name}" ${enabled ? "enable" : "disable"}`);
       },
+      persistUninstalled: async (name: string, uninstalled: boolean) => {
+        if (!patchPath) return;
+        const written = await updateHarnessPatch(
+          patchPath,
+          (current: HarnessPatch) =>
+            patchSetPluginUninstalled(current, name, uninstalled),
+          log
+        );
+        patch = written;
+        currentPatchSerialized = JSON.stringify(written);
+        log.info(
+          `Persisted plugin "${name}" ${
+            uninstalled ? "uninstall" : "reinstall"
+          }`
+        );
+      },
+      persistConfig: async (
+        name: string,
+        config: Record<string, unknown>
+      ) => {
+        if (!patchPath) return;
+        const written = await updateHarnessPatch(
+          patchPath,
+          (current: HarnessPatch) =>
+            patchSetPluginConfig(current, name, config),
+          log
+        );
+        patch = written;
+        currentPatchSerialized = JSON.stringify(written);
+        log.info(`Persisted plugin "${name}" config`);
+      },
     },
-    contextFor
+    contextFor,
+    registry
   );
   await loader.activateAll();
 
-  let patch: HarnessPatch | undefined;
-  if (patchPath) {
-    patch = await readHarnessPatch(patchPath, log);
-    if (patch) {
-      unwinders.push(...applyPatchPromptSections(patch, prompts));
-      await applyHarnessPatch(
-        { settings: patch.settings, plugins: patch.plugins },
-        { settings, loader }
+  let patchPromptDisposers: Array<() => void> = [];
+  if (patch) {
+    patchPromptDisposers = applyPatchPromptSections(patch, prompts);
+    await applyHarnessPatch(
+      { settings: patch.settings, plugins: patch.plugins },
+      { settings, loader }
+    );
+  }
+
+  let stopPluginWatcher: (() => void) | undefined;
+  if (config.plugins.watch) {
+    try {
+      stopPluginWatcher = pluginWatcher.start({
+        roots: loader.watchRoots(),
+        loader,
+        debounceMs: config.plugins.debounceMs,
+      });
+      log.info("Enabled opt-in plugin file watcher", {
+        roots: pluginWatcher.status().roots,
+        debounceMs: config.plugins.debounceMs,
+      });
+    } catch (error) {
+      log.error(
+        "Failed to start the plugin file watcher",
+        asHarnessError(
+          error,
+          "Failed to start the plugin file watcher",
+          "PluginLoadError"
+        )
+      );
+    }
+  }
+
+  let patchWatcher: PluginWatcherService | undefined;
+  let stopPatchWatcher: (() => void) | undefined;
+  if (config.plugins.watch && patchPath) {
+    patchWatcher = new PluginWatcherService();
+    const patchFile = resolvePath(patchPath);
+    const envDerivedSettings = new Set([
+      "profile",
+      "llm",
+      "persistence",
+      "logging",
+      "guard",
+      "host",
+      "port",
+      "auth",
+      "cors",
+      "tools",
+    ]);
+    const changedSettingsKeys = (
+      previous: Record<string, any> | undefined,
+      next: Record<string, any> | undefined
+    ): string[] => {
+      const keys = new Set([
+        ...Object.keys(previous ?? {}),
+        ...Object.keys(next ?? {}),
+      ]);
+      return [...keys].filter(
+        (key) => !jsonEqual(previous?.[key], next?.[key])
+      );
+    };
+    const applyPatchFileChange = async (): Promise<void> => {
+      const nextPatch = (await readHarnessPatch(patchPath, log)) ?? {};
+      const serialized = JSON.stringify(nextPatch);
+      if (serialized === currentPatchSerialized) return;
+      const previousPatch = patch ?? {};
+      const applyCurrentPatch = async (
+        targetPatch: HarnessPatch
+      ): Promise<void> => {
+        await applyHarnessPatch(
+          {
+            settings: targetPatch.settings,
+            plugins: targetPatch.plugins,
+            agentDefaultModel: targetPatch.agentDefaultModel,
+          },
+          { settings, loader, agentDefaultModel: defaultModels }
+        );
+      };
+      const replacePromptSections = (targetPatch: HarnessPatch): void => {
+        for (const dispose of patchPromptDisposers.splice(0)) {
+          try {
+            dispose();
+          } catch {
+            void 0;
+          }
+        }
+        patchPromptDisposers = applyPatchPromptSections(targetPatch, prompts);
+      };
+      try {
+        if (!jsonEqual(previousPatch.prompt, nextPatch.prompt)) {
+          replacePromptSections(nextPatch);
+        }
+        await applyCurrentPatch(nextPatch);
+        const changedSettings = changedSettingsKeys(
+          previousPatch.settings,
+          nextPatch.settings
+        );
+        const envChanged = changedSettings.filter((key) =>
+          envDerivedSettings.has(key)
+        );
+        if (envChanged.length) {
+          const reason = `Harness patch changed env-derived setting(s) ${envChanged.join(
+            ", "
+          )}; HARNESS__* configuration is boot-only and requires a restart`;
+          loader.markRestartRequired(reason);
+          log.warn(reason, { settings: envChanged });
+        }
+        const nextDefault = normalizeDefaultModelConfig(
+          nextPatch.agentDefaultModel
+        );
+        if (nextDefault) {
+          await applyAgentDefaultModelConfig(defaultModels, llm, nextDefault);
+        }
+        patch = nextPatch;
+        currentPatchSerialized = serialized;
+        log.info(`Applied harness patch overlay change from ${patchPath}`);
+      } catch (error) {
+        if (!jsonEqual(previousPatch.prompt, nextPatch.prompt)) {
+          try {
+            replacePromptSections(previousPatch);
+          } catch {
+            void 0;
+          }
+        }
+        const pluginName = (error as { details?: { plugin?: unknown } })
+          ?.details?.plugin;
+        if (
+          typeof pluginName === "string" &&
+          pluginName.length > 0 &&
+          loader.hasPlugin(pluginName)
+        ) {
+          try {
+            await loader.recordWatcherError(pluginName, error);
+          } catch {
+            void 0;
+          }
+        }
+        log.error(
+          "Failed to apply harness patch overlay change",
+          asHarnessError(
+            error,
+            "Failed to apply harness patch overlay change",
+            "HarnessPatchError"
+          )
+        );
+        throw error;
+      }
+    };
+    try {
+      stopPatchWatcher = patchWatcher.start({
+        roots: [dirname(patchPath)],
+        debounceMs: config.plugins.debounceMs,
+        onFileChange: async (change) => {
+          if (resolvePath(change.path) !== patchFile) return;
+          await applyPatchFileChange();
+        },
+      });
+      log.info("Enabled harness patch file watcher", {
+        path: patchPath,
+        debounceMs: config.plugins.debounceMs,
+      });
+    } catch (error) {
+      log.error(
+        "Failed to start the harness patch file watcher",
+        asHarnessError(
+          error,
+          "Failed to start the harness patch file watcher",
+          "PluginLoadError"
+        )
       );
     }
   }
@@ -1791,7 +2235,8 @@ export async function bootstrapHarnessServer(
     decaf,
     flavour: adapter.flavour,
     includeWeb: includesWebSurface(profile),
-    controllerExposure: options.controllerExposure,
+    controllerExposure,
+    controllerFilter: (model) => !pluginOwnedModels.has(model),
     extraControllers,
     contributions,
   });
@@ -1807,9 +2252,28 @@ export async function bootstrapHarnessServer(
   // JSON and urlencoded parsers.
   app.useBodyParser("json", { limit: "2mb" });
   app.useBodyParser("urlencoded", { extended: true, limit: "2mb" });
-  app.useGlobalFilters(
-    new HarnessExceptionFilter(app.get(ModuleRef, { strict: false }))
-  );
+  const moduleRef = app.get(ModuleRef, { strict: false });
+  app.useGlobalFilters(new HarnessExceptionFilter(moduleRef));
+  pluginHttp.setResolver((token) => {
+    try {
+      const resolved = moduleRef.get(token, { strict: false });
+      if (typeof resolved !== "undefined") return resolved;
+    } catch {
+      // Fall through to decaf service resolution.
+    }
+    if (
+      typeof token === "string" ||
+      typeof token === "symbol" ||
+      typeof token === "function"
+    ) {
+      try {
+        return Service.get(token as any);
+      } catch {
+        return undefined;
+      }
+    }
+    return undefined;
+  });
   const corsOrigins = envStringArray(env.harness.cors.origins);
   const authToken = (env.harness.auth?.token ?? "").trim();
   if (!isLoopbackHostname(host.trim().toLowerCase()) && !authToken) {
@@ -1847,8 +2311,6 @@ export async function bootstrapHarnessServer(
   // routes, while disabled plugin routes still answer 404 and enabled runtime
   // routes resolve without a restart.
   app.use(pluginHttp.middleware);
-  runtimeControllerMount.mount = (pluginName, controller, options) =>
-    pluginHttp.mountController(pluginName, controller, options);
   app.enableShutdownHooks();
 
   const server: HarnessServer = {
@@ -1857,6 +2319,9 @@ export async function bootstrapHarnessServer(
     sessions,
     settings,
     loader,
+    pluginWatcher,
+    ...(patchWatcher ? { patchWatcher } : {}),
+    pluginHttp,
     contributions,
     sse,
     profile,
@@ -1872,6 +2337,27 @@ export async function bootstrapHarnessServer(
       return server;
     },
     async close(): Promise<void> {
+      stopPluginWatcher?.();
+      stopPluginWatcher = undefined;
+      stopPatchWatcher?.();
+      stopPatchWatcher = undefined;
+      try {
+        await pluginWatcher.whenIdle();
+      } catch {
+        // watcher drain failures must not block server shutdown
+      }
+      try {
+        await patchWatcher?.whenIdle();
+      } catch {
+        // watcher drain failures must not block server shutdown
+      }
+      for (const dispose of patchPromptDisposers.splice(0)) {
+        try {
+          dispose();
+        } catch {
+          void 0;
+        }
+      }
       try {
         const statuses = await loader.status();
         for (const status of statuses) {
@@ -1885,13 +2371,36 @@ export async function bootstrapHarnessServer(
       }
       while (unwinders.length) {
         try {
-          unwinders.pop()!();
+          await disposeBundleEffect(unwinders.pop()!);
+        } catch (error) {
+          try {
+            const detail = redactSecrets(describeError(error));
+            log.error(
+              "Failed to unwind a harness bundle effect",
+              new HarnessError(
+                `Bundle unwind failed: ${detail}`,
+                "BundleUnloadError"
+              )
+            );
+          } catch {
+            // Diagnostic failures must never abort the remaining bundle unwinds.
+          }
+        }
+      }
+      while (coreSeamCleanups.length) {
+        try {
+          coreSeamCleanups.pop()!();
         } catch (error) {
           log.error(
-            "Failed to unwind a harness bundle effect",
-            asHarnessError(error, "Bundle unwind failed", "BundleUnloadError")
+            "Failed to clean up a core seam",
+            asHarnessError(error, "Failed to clean up a core seam", "SeamCleanupError")
           );
         }
+      }
+      try {
+        registry.clearSeams();
+      } catch {
+        // Registry teardown must not abort server close.
       }
       try {
         contributions.dispose();
@@ -1927,15 +2436,75 @@ export async function startHarnessServer(
   return server.listen();
 }
 
+/**
+ * @description Maximum time in milliseconds to await one harness bundle disposer on server close
+ * @summary Bundle effects registered by built-in profile bundles are bounded by
+ * this fixed timeout; plugin effects use the loader's configurable
+ * `effectDisposeTimeoutMs`.
+ * @const BUNDLE_EFFECT_DISPOSE_TIMEOUT_MS
+ * @category Server
+ */
+const BUNDLE_EFFECT_DISPOSE_TIMEOUT_MS = 30_000;
+
+/**
+ * @description Awaits one harness bundle disposer with a bounded timeout
+ * @summary Races the bundle `EffectDisposer` against an unref'd 30000ms timer
+ * and clears the timer when the disposer settles. A timeout rejects with an
+ * `Error` that `HarnessServer.close()` secret-redacts and logs before
+ * continuing with the remaining bundle unwinds.
+ * @param {EffectDisposer} disposer - Sync or async bundle disposer to await.
+ * @return {Promise<void>} Resolves when the disposer settles; rejects on disposer error or timeout.
+ * @function disposeBundleEffect
+ * @category Server
+ */
+async function disposeBundleEffect(disposer: EffectDisposer): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.resolve().then(() => disposer()),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(
+              new Error(
+                `Disposer timed out after ${BUNDLE_EFFECT_DISPOSE_TIMEOUT_MS}ms`
+              )
+            ),
+          BUNDLE_EFFECT_DISPOSE_TIMEOUT_MS
+        );
+        (timer as { unref?: () => void }).unref?.();
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * @description Registers one harness bundle and collects its effect disposers
+ * @summary Runs `bundle.register` against a context whose `effect` collector
+ * captures sync or async disposers into a local list (ignoring optional effect
+ * diagnostics metadata), then appends them to the shared `unwinders` stack only
+ * after registration succeeds. On server close the stack is popped in reverse
+ * registration order and each disposer is awaited through
+ * {@link disposeBundleEffect}; failures are secret-redacted and logged safely
+ * without aborting the remaining unwinds.
+ * @param {HarnessBundle} bundle - Bundle to register.
+ * @param {BundleContext} base - Context surface provided by the server.
+ * @param {Array<EffectDisposer>} unwinders - Shared stack that receives the bundle's disposers.
+ * @return {Promise<void>} Resolves once registration completes.
+ * @function registerBundle
+ * @category Server
+ */
 async function registerBundle(
   bundle: HarnessBundle,
   base: BundleContext,
-  unwinders: Array<() => void>
+  unwinders: Array<EffectDisposer>
 ): Promise<void> {
-  const disposers: Array<() => void> = [];
+  const disposers: Array<EffectDisposer> = [];
   const collector: BundleContext = {
     ...base,
-    effect: (disposer: () => void) => disposers.push(disposer),
+    effect: (disposer: EffectDisposer) => disposers.push(disposer),
   };
   await bundle.register(collector);
   unwinders.push(...disposers);

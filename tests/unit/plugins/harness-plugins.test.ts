@@ -388,13 +388,120 @@ describe("harness_plugins: local install round-trip without a registry", () => {
       ).rejects.toBeDefined();
 
       registry.configure({ guardMode: "never" });
-      const [denied] = await registry.execute(session.sessionId, [
-        toolCall("plugins-list-denied", HARNESS_PLUGINS_TOOL_NAME, {
+      const [listedUnderNever] = await registry.execute(session.sessionId, [
+        toolCall("plugins-list-never", HARNESS_PLUGINS_TOOL_NAME, {
           action: "list",
+        }),
+      ]);
+      expect(listedUnderNever.isError).toBe(false);
+      expect(JSON.parse(listedUnderNever.content).action).toBe("list");
+
+      const [denied] = await registry.execute(session.sessionId, [
+        toolCall("plugins-enable-denied", HARNESS_PLUGINS_TOOL_NAME, {
+          action: "enable",
+          target: "harness-tool-fixture",
         }),
       ]);
       expect(denied.isError).toBe(true);
       expect(denied.error?.code).toBe("APPROVAL_REJECTED");
+    } finally {
+      dispose();
+    }
+  });
+
+  it("requires approval for mutating actions but not list across guard modes", async () => {
+    const registry = new ToolRegistry();
+    const session = await sessions.createSession({ title: "approval predicate" });
+    const dispose = registerHarnessPluginsTool(registry, loader);
+    const tool = new HarnessPluginsTool(loader);
+    expect(tool.requiresApproval).toBe(true);
+    expect(tool.requiresApprovalFor?.({ action: "list" })).toBe(false);
+    expect(tool.requiresApprovalFor?.({ action: "enable" })).toBe(true);
+    const approvalTool = tool.definition();
+    expect(approvalTool.requiresApproval).toBe(true);
+    expect(approvalTool.requiresApprovalFor?.({ action: "list" })).toBe(false);
+
+    try {
+      registry.configure({
+        guardMode: "auto",
+        workspaceRoot: base,
+        maxConcurrent: 1,
+      });
+      const autoList = await registry.execute(session.sessionId, [
+        toolCall("predicate-auto-list", HARNESS_PLUGINS_TOOL_NAME, {
+          action: "list",
+        }),
+      ]);
+      expect(autoList[0].isError).toBe(false);
+
+      const approvals: string[] = [];
+      registry.configure({
+        guardMode: "ask",
+        workspaceRoot: base,
+        maxConcurrent: 1,
+        approvalHandler: (request) => {
+          approvals.push(request.call.id);
+          return true;
+        },
+      });
+      const askList = await registry.execute(session.sessionId, [
+        toolCall("predicate-ask-list", HARNESS_PLUGINS_TOOL_NAME, {
+          action: "list",
+        }),
+      ]);
+      expect(askList[0].isError).toBe(false);
+      expect(approvals).toEqual([]);
+      const askEnable = await registry.execute(session.sessionId, [
+        toolCall("predicate-ask-enable", HARNESS_PLUGINS_TOOL_NAME, {
+          action: "enable",
+          target: "missing-plugin",
+        }),
+      ]);
+      expect(approvals).toEqual(["predicate-ask-enable"]);
+      expect(askEnable[0].error?.code).not.toBe("APPROVAL_REJECTED");
+      expect(askEnable[0].error?.code).not.toBe("APPROVAL_UNAVAILABLE");
+
+      registry.configure({
+        guardMode: "ask",
+        workspaceRoot: base,
+        maxConcurrent: 1,
+        approvalHandler: undefined,
+      });
+      const unavailableList = await registry.execute(session.sessionId, [
+        toolCall("predicate-ask-list-no-handler", HARNESS_PLUGINS_TOOL_NAME, {
+          action: "list",
+        }),
+      ]);
+      expect(unavailableList[0].isError).toBe(false);
+      const unavailableEnable = await registry.execute(session.sessionId, [
+        toolCall(
+          "predicate-ask-enable-no-handler",
+          HARNESS_PLUGINS_TOOL_NAME,
+          { action: "enable", target: "missing-plugin" }
+        ),
+      ]);
+      expect(unavailableEnable[0].isError).toBe(true);
+      expect(unavailableEnable[0].error?.code).toBe("APPROVAL_UNAVAILABLE");
+
+      registry.configure({
+        guardMode: "never",
+        workspaceRoot: base,
+        maxConcurrent: 1,
+      });
+      const neverList = await registry.execute(session.sessionId, [
+        toolCall("predicate-never-list", HARNESS_PLUGINS_TOOL_NAME, {
+          action: "list",
+        }),
+      ]);
+      expect(neverList[0].isError).toBe(false);
+      const neverEnable = await registry.execute(session.sessionId, [
+        toolCall("predicate-never-enable", HARNESS_PLUGINS_TOOL_NAME, {
+          action: "enable",
+          target: "missing-plugin",
+        }),
+      ]);
+      expect(neverEnable[0].isError).toBe(true);
+      expect(neverEnable[0].error?.code).toBe("APPROVAL_REJECTED");
     } finally {
       dispose();
     }

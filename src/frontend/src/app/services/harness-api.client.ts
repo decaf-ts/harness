@@ -9,6 +9,7 @@ import type {
 } from "@decaf-ts/ui-decorators/plugin";
 import type {
   TerminalApprovalDecision,
+  TerminalInteractionKind,
   TerminalInteractionSnapshot,
   TerminalQuestionResult,
 } from "@decaf-ts/for-angular/terminal";
@@ -157,7 +158,9 @@ export interface CostTotals {
   calls: number;
 }
 
+/** Scope a budget applies to: the whole company or one project. */
 export type HarnessBudgetScope = "company" | "project";
+/** Computed state of a budget against its warning and hard-stop thresholds. */
 export type HarnessBudgetState = "unset" | "ok" | "warning" | "hard-stop";
 
 /** Per-provider cap usage folded into a `GET /ai/budget` view. */
@@ -200,25 +203,30 @@ export interface HarnessBudgetUpdate {
   providerCaps?: Record<string, number>;
 }
 
+/** Logical routing role used to select a model for a request. */
 export type HarnessRoutingRole = "primary" | "cheap" | "fallback";
 
+/** Ordered list of the routing roles accepted by the routing API. */
 export const HARNESS_ROUTING_ROLES: readonly HarnessRoutingRole[] = [
   "primary",
   "cheap",
   "fallback",
 ];
 
+/** Provider/model pair configured for one routing role. */
 export interface HarnessRoutingRoleSelection {
   provider?: string;
   model?: string;
 }
 
+/** Routing policy mapping each role to an optional provider/model selection. */
 export interface HarnessRoutingPolicy {
   primary?: HarnessRoutingRoleSelection;
   cheap?: HarnessRoutingRoleSelection;
   fallback?: HarnessRoutingRoleSelection;
 }
 
+/** Resolved provider/model chosen for a role, with an optional reason. */
 export interface HarnessRoutingSelection {
   provider: string;
   model: string;
@@ -226,6 +234,7 @@ export interface HarnessRoutingSelection {
   reason?: string;
 }
 
+/** Effective routing plan returned by `GET`/`PUT /ai/routing`. */
 export interface HarnessRoutingPlan {
   configured: boolean;
   plan: Partial<Record<HarnessRoutingRole, HarnessRoutingSelection>>;
@@ -310,6 +319,7 @@ export interface HarnessPluginStatus {
   bundles: readonly string[];
   enabled: boolean;
   error?: string;
+  approvalChannel?: "interactive" | "unavailable";
 }
 
 /** One contribution owned by a plugin, as shown in its contribution map. */
@@ -536,6 +546,47 @@ export interface HarnessCreatorPlanStep {
   detail?: string;
 }
 
+/** Source of creator files: a built-in scaffold, a local path, or inline files. */
+export type HarnessCreatorSourceKind = "scaffold" | "local" | "files";
+
+/** One source file supplied to the creator pipeline. */
+export interface HarnessCreatorSourceFile {
+  path: string;
+  content: string;
+}
+
+/** Size and digest metadata for one creator source file. */
+export interface HarnessCreatorSourceFileMeta {
+  path: string;
+  size: number;
+  sha256: string;
+}
+
+/** Outcome of one build/test step run by the creator pipeline. */
+export interface HarnessCreatorBuildStepResult {
+  script: string;
+  argv: string[];
+  exitCode: number | null;
+  durationMs: number;
+  stdoutTail: string;
+  stderrTail: string;
+  timedOut: boolean;
+}
+
+/** Aggregated result of the creator build/test steps. */
+export interface HarnessCreatorBuildResult {
+  commands: HarnessCreatorBuildStepResult[];
+  note?: string;
+  durationMs?: number;
+}
+
+/** Policy evaluation result for creator-generated source files. */
+export interface HarnessCreatorPolicyDecision {
+  allowed: boolean;
+  violations: string[];
+  checkedFiles: number;
+}
+
 /** Immutable redacted plan produced for a creator request. */
 export interface HarnessCreatorPlan {
   version: 1;
@@ -543,7 +594,8 @@ export interface HarnessCreatorPlan {
   pluginName: string;
   registry?: string;
   source?: string;
-  sourceKind: "scaffold" | "local";
+  sourceKind: HarnessCreatorSourceKind;
+  filesDigest?: string;
   summary: string;
   steps: HarnessCreatorPlanStep[];
   risks: string[];
@@ -570,7 +622,7 @@ export interface HarnessCreatorSecretScan {
 export interface HarnessCreatorPreview {
   pluginName: string;
   version: string;
-  sourceKind: "scaffold" | "local" | "installed";
+  sourceKind: "scaffold" | "local" | "files" | "installed";
   baseState: "not-installed" | "installed";
   manifest?: {
     name: string;
@@ -586,6 +638,9 @@ export interface HarnessCreatorPreview {
   truncated: boolean;
   secretScan: HarnessCreatorSecretScan;
   summary: string;
+  digest: string;
+  build?: HarnessCreatorBuildResult;
+  policy?: HarnessCreatorPolicyDecision;
   generatedAt: number;
 }
 
@@ -617,6 +672,7 @@ export interface HarnessCreatorApproval {
   approved: boolean;
   actor: string;
   note?: string;
+  previewDigest: string;
   at: number;
 }
 
@@ -636,6 +692,7 @@ export interface HarnessCreatorApply {
   previousVersion?: string;
   previousEnabled?: boolean;
   noop: boolean;
+  rollbackAvailable?: boolean;
   idempotencyKey: string;
   at: number;
 }
@@ -664,6 +721,8 @@ export interface HarnessCreatorRequest {
   apply?: HarnessCreatorApply;
   rollback?: HarnessCreatorRollback;
   error?: string;
+  rollbackAvailable?: boolean;
+  sourceFiles?: HarnessCreatorSourceFileMeta[];
   createdAt: number;
   updatedAt: number;
 }
@@ -687,6 +746,69 @@ export interface HarnessCreateCreatorRequestInput {
   target?: string;
   registry?: string;
   source?: string;
+  files?: HarnessCreatorSourceFile[];
+}
+
+/** Pending human approval request for a guarded tool call. */
+export interface HarnessApprovalRequest {
+  id: string;
+  tool: string;
+  args: unknown;
+  sessionId?: string;
+  createdAt: number;
+}
+
+/** Explicit human decision resolving an approval request. */
+export interface HarnessApprovalDecision {
+  id: string;
+  approved: boolean;
+  actor: string;
+  reason?: string;
+  at: number;
+}
+
+/** Tool descriptor shown alongside an approval request. */
+export interface HarnessApprovalTool {
+  name: string;
+  description?: string;
+  parameters?: Record<string, any>;
+}
+
+/** Current state of an approval request for UI and REST consumers. */
+export interface HarnessApprovalSnapshot {
+  id: string;
+  status: "pending" | "approved" | "rejected";
+  request: HarnessApprovalRequest;
+  tool: HarnessApprovalTool;
+  decision?: HarnessApprovalDecision;
+}
+
+/** Request body accepted by `POST /approvals/:id`. */
+export interface HarnessApprovalResponseInput {
+  approved: boolean;
+  reason?: string;
+  at?: number;
+}
+
+/** Stream event published when an approval request is opened. */
+export interface HarnessApprovalRequestedEvent {
+  id: string;
+  request: HarnessApprovalRequest;
+  tool?: HarnessApprovalTool;
+}
+
+/** Stream event published when an approval request is resolved. */
+export interface HarnessApprovalResolvedEvent extends HarnessApprovalRequestedEvent {
+  decision: HarnessApprovalDecision;
+}
+
+/** Callback handlers accepted by {@link HarnessApiClient.startApprovalStream}. */
+export interface HarnessApprovalStreamHandlers {
+  onRequested?(event: HarnessApprovalRequestedEvent): void;
+  onResolved?(event: HarnessApprovalResolvedEvent): void;
+  onFrame?(frame: HarnessSseFrame): void;
+  onError(error: unknown): void;
+  onClose?(): void;
 }
 
 /**
@@ -823,6 +945,164 @@ export function resolveHarnessApiToken(): string | undefined {
     : undefined;
 }
 
+/** Header carrying a human approval token or single-use nonce. */
+export const HARNESS_APPROVAL_TOKEN_HEADER = "x-harness-approval-token";
+/** Header carrying the desktop session secret for human approval actions. */
+export const HARNESS_DESKTOP_SECRET_HEADER = "x-harness-desktop-secret";
+
+/** Kind of approval credential the client can enter or resolve. */
+export type HarnessApprovalCredentialKind =
+  | "approval-token"
+  | "desktop-secret"
+  | "nonce";
+
+/** Credential sources used to authenticate human approval actions. */
+export interface HarnessApprovalCredential {
+  /** Configured approval token sent as `x-harness-approval-token`. */
+  approvalToken?: string;
+  /** Configured desktop secret sent as `x-harness-desktop-secret`. */
+  desktopSecret?: string;
+  /** Bearer API token sent as `Authorization: Bearer`. */
+  apiToken?: string;
+  /** One-time approval nonce sent as `x-harness-approval-token`. */
+  nonce?: string;
+}
+
+/** Server-issued short-lived single-use approval session token. */
+export interface HarnessApprovalSession {
+  /** Single-use token to send on exactly one mutating approval request. */
+  token: string;
+  /** Epoch milliseconds when the token expires. */
+  expiresAt: number;
+  /** Token lifetime in milliseconds. */
+  ttlMs: number;
+  /** Human actor derived by the server from the verified credential. */
+  actor: string;
+  /** Header name to carry the token on the mutating request. */
+  header: string;
+  /** Marker that the token is single-use. */
+  singleUse: true;
+}
+
+/** Optional per-call credential override for mutating approval requests. */
+export interface HarnessApprovalAccessInput {
+  /** Explicit credential to use instead of the resolved globals. */
+  credential?: HarnessApprovalCredential;
+}
+
+/**
+ * @description Approval access options for one terminal interaction request
+ * @summary Carries the interaction kind and an optional human approval
+ * credential override so approval answers and cancellations are authenticated
+ * while question interactions stay credential-free.
+ * @interface TerminalInteractionAccessInput
+ * @extends HarnessApprovalAccessInput
+ * @category Client
+ */
+export interface TerminalInteractionAccessInput
+  extends HarnessApprovalAccessInput {
+  /** Interaction kind; inferred from the answer or fetched snapshot when omitted. */
+  kind?: TerminalInteractionKind;
+}
+
+function isTerminalApprovalDecision(
+  value: unknown,
+): value is TerminalApprovalDecision {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    typeof (value as { approved?: unknown }).approved === "boolean"
+  );
+}
+
+function readGlobalString(
+  scope: Record<string, unknown>,
+  ...keys: string[]
+): string | undefined {
+  for (const key of keys) {
+    const value = scope[key];
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value.trim();
+    }
+  }
+  return undefined;
+}
+
+/**
+ * @description Resolves the configured human approval credential
+ * @summary Reads the approval token, desktop secret, and API bearer token
+ * globals exposed by the embedding page or desktop host.
+ * @return {HarnessApprovalCredential} the resolved credential sources, with only configured fields populated.
+ * @function resolveHarnessApprovalCredential
+ */
+export function resolveHarnessApprovalCredential(): HarnessApprovalCredential {
+  const scope = globalThis as unknown as Record<string, unknown>;
+  return {
+    approvalToken: readGlobalString(
+      scope,
+      "HARNESS_APPROVAL_TOKEN",
+      "HARNESS__APPROVAL__TOKEN",
+    ),
+    desktopSecret: readGlobalString(
+      scope,
+      "HARNESS_DESKTOP_SECRET",
+      "HARNESS_HOST_DESKTOP_SECRET",
+      "HARNESS__HOST__DESKTOP_SECRET",
+    ),
+    apiToken: resolveHarnessApiToken(),
+  };
+}
+
+/**
+ * @description Tests whether any human approval credential source is available
+ * @param {HarnessApprovalCredential} [credential] Optional credential override to test; falls back to the resolved globals.
+ * @return {boolean} true when an approval token, desktop secret, API token, or nonce is present.
+ * @function hasHarnessApprovalCredential
+ */
+export function hasHarnessApprovalCredential(
+  credential?: HarnessApprovalCredential,
+): boolean {
+  const value = credential ?? resolveHarnessApprovalCredential();
+  return Boolean(
+    value.approvalToken ||
+      value.desktopSecret ||
+      value.apiToken ||
+      value.nonce,
+  );
+}
+
+function hasStaticApprovalCredential(
+  credential: HarnessApprovalCredential,
+): boolean {
+  return Boolean(
+    credential.approvalToken || credential.desktopSecret || credential.apiToken,
+  );
+}
+
+function effectiveApprovalCredential(
+  credential?: HarnessApprovalCredential,
+): HarnessApprovalCredential {
+  return credential && hasHarnessApprovalCredential(credential)
+    ? credential
+    : resolveHarnessApprovalCredential();
+}
+
+function approvalCredentialHeaders(
+  credential: HarnessApprovalCredential,
+): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (credential.desktopSecret) {
+    headers[HARNESS_DESKTOP_SECRET_HEADER] = credential.desktopSecret;
+  }
+  if (credential.approvalToken) {
+    headers[HARNESS_APPROVAL_TOKEN_HEADER] = credential.approvalToken;
+  }
+  if (credential.apiToken) {
+    headers["Authorization"] = `Bearer ${credential.apiToken}`;
+  }
+  return headers;
+}
+
 /**
  * REST + SSE client for the harness server.
  *
@@ -870,16 +1150,19 @@ export class HarnessApiClient {
     return this.request<HarnessBudgetView>("PUT", "/ai/budget", update);
   }
 
+  /** Fetch the effective AI routing plan. */
   async routingPlan(): Promise<HarnessRoutingPlan> {
     return this.request<HarnessRoutingPlan>("GET", "/ai/routing");
   }
 
+  /** Persist an AI routing policy and return the recomputed plan. */
   async setRoutingPolicy(
     policy: HarnessRoutingPolicy,
   ): Promise<HarnessRoutingPlan> {
     return this.request<HarnessRoutingPlan>("PUT", "/ai/routing", { policy });
   }
 
+  /** List the configured LLM providers and their models. */
   async aiProviders(): Promise<LlmProviderDescriptor[]> {
     return this.request<LlmProviderDescriptor[]>("GET", "/ai/providers");
   }
@@ -1851,7 +2134,13 @@ export class HarnessApiClient {
   /** Plan a creator request and record its redacted plan. */
   async planCreatorRequest(
     id: string,
-    body?: { action?: string; target?: string; registry?: string; source?: string },
+    body?: {
+      action?: string;
+      target?: string;
+      registry?: string;
+      source?: string;
+      files?: HarnessCreatorSourceFile[];
+    },
   ): Promise<HarnessCreatorRequest> {
     return this.request<HarnessCreatorRequest>(
       "POST",
@@ -1868,31 +2157,80 @@ export class HarnessApiClient {
     );
   }
 
-  /** Record an approval decision for a previewed creator request. */
+  /**
+   * @description Records an approval decision for a previewed creator request
+   * @param {string} id The creator request id.
+   * @param {object} body Approval decision payload with `approved` and optional `note`/`previewDigest`.
+   * @param {HarnessApprovalAccessInput} [access] Optional human approval credential override.
+   * @return {Promise<HarnessCreatorRequest>} the updated creator request view.
+   * @method
+   */
   async approveCreatorRequest(
     id: string,
-    body: { approved: boolean; actor?: string; note?: string },
+    body: {
+      approved: boolean;
+      note?: string;
+      previewDigest?: string;
+    },
+    access?: HarnessApprovalAccessInput,
   ): Promise<HarnessCreatorRequest> {
+    const payload: {
+      approved: boolean;
+      note?: string;
+      previewDigest?: string;
+    } = {
+      approved: body.approved,
+      ...(body.note !== undefined ? { note: body.note } : {}),
+      ...(body.previewDigest !== undefined
+        ? { previewDigest: body.previewDigest }
+        : {}),
+    };
+    const headers = await this.approvalAuthHeaders(access?.credential);
     return this.request<HarnessCreatorRequest>(
       "POST",
       `/creator/requests/${encodeURIComponent(id)}/approve`,
-      body,
+      payload,
+      { headers },
     );
   }
 
-  /** Apply an approved creator request through the plugin loader. */
-  async applyCreatorRequest(id: string): Promise<HarnessCreatorRequest> {
+  /**
+   * @description Applies an approved creator request through the plugin loader
+   * @param {string} id The creator request id.
+   * @param {HarnessApprovalAccessInput} [access] Optional human approval credential override.
+   * @return {Promise<HarnessCreatorRequest>} the applied creator request view.
+   * @method
+   */
+  async applyCreatorRequest(
+    id: string,
+    access?: HarnessApprovalAccessInput,
+  ): Promise<HarnessCreatorRequest> {
+    const headers = await this.approvalAuthHeaders(access?.credential);
     return this.request<HarnessCreatorRequest>(
       "POST",
       `/creator/requests/${encodeURIComponent(id)}/apply`,
+      {},
+      { headers },
     );
   }
 
-  /** Roll back an applied creator request. */
-  async rollbackCreatorRequest(id: string): Promise<HarnessCreatorRequest> {
+  /**
+   * @description Rolls back an applied creator request
+   * @param {string} id The creator request id.
+   * @param {HarnessApprovalAccessInput} [access] Optional human approval credential override.
+   * @return {Promise<HarnessCreatorRequest>} the rolled-back creator request view.
+   * @method
+   */
+  async rollbackCreatorRequest(
+    id: string,
+    access?: HarnessApprovalAccessInput,
+  ): Promise<HarnessCreatorRequest> {
+    const headers = await this.approvalAuthHeaders(access?.credential);
     return this.request<HarnessCreatorRequest>(
       "POST",
       `/creator/requests/${encodeURIComponent(id)}/rollback`,
+      {},
+      { headers },
     );
   }
 
@@ -1909,6 +2247,73 @@ export class HarnessApiClient {
     return this.request<HarnessCreatorAuditEvent[]>(
       "GET",
       `/creator/requests/${encodeURIComponent(id)}/audit`,
+    );
+  }
+
+  /**
+   * @description Mints a short-lived single-use approval session token
+   * @param {HarnessApprovalCredential} [credential] Optional static human credential; a nonce-only credential is rejected.
+   * @return {Promise<HarnessApprovalSession>} the issued token, expiry, derived actor, and header name.
+   * @throws {HarnessError} with status 401 when no static credential is available or the session mint is refused.
+   * @method
+   */
+  async approvalSession(
+    credential?: HarnessApprovalCredential,
+  ): Promise<HarnessApprovalSession> {
+    const resolved = effectiveApprovalCredential(credential);
+    if (resolved.nonce && !hasStaticApprovalCredential(resolved)) {
+      throw new HarnessError(
+        "A one-time approval nonce cannot mint another approval session",
+        "HarnessApprovalCredentialError",
+        401,
+      );
+    }
+    const headers = approvalCredentialHeaders(resolved);
+    return this.request<HarnessApprovalSession>(
+      "POST",
+      "/approvals/session",
+      undefined,
+      { headers },
+    );
+  }
+
+  /** List pending human approvals from the web approval broker. */
+  async approvals(): Promise<HarnessApprovalRequest[]> {
+    return this.request<HarnessApprovalRequest[]>("GET", "/approvals");
+  }
+
+  /** Read one approval snapshot by id. */
+  async approval(id: string): Promise<HarnessApprovalSnapshot> {
+    return this.request<HarnessApprovalSnapshot>(
+      "GET",
+      `/approvals/${encodeURIComponent(id)}`,
+    );
+  }
+
+  /**
+   * @description Records an explicit human approve/deny decision for a pending approval
+   * @param {string} id The approval request id.
+   * @param {HarnessApprovalResponseInput} body Decision payload containing `approved` and optional `reason`/`at`.
+   * @param {HarnessApprovalAccessInput} [access] Optional human approval credential override.
+   * @return {Promise<HarnessApprovalSnapshot>} the updated approval snapshot.
+   * @method
+   */
+  async respondApproval(
+    id: string,
+    body: HarnessApprovalResponseInput,
+    access?: HarnessApprovalAccessInput,
+  ): Promise<HarnessApprovalSnapshot> {
+    const payload: HarnessApprovalResponseInput = {
+      approved: body.approved,
+      ...(body.reason !== undefined ? { reason: body.reason } : {}),
+      ...(body.at !== undefined ? { at: body.at } : {}),
+    };
+    const headers = await this.approvalAuthHeaders(access?.credential);
+    return this.request<HarnessApprovalSnapshot>(
+      "POST",
+      `/approvals/${encodeURIComponent(id)}`,
+      payload,
+      { headers },
     );
   }
 
@@ -1940,37 +2345,66 @@ export class HarnessApiClient {
   }
 
   /**
-   * Answer a terminal question or record an approval decision.
-   * @summary Pass `quiet` to keep an expected failure out of the application log.
+   * @description Answer a terminal question or record an approval decision
+   * @summary Approval-kind requests mint or reuse a human approval credential
+   * header and reduce the answer to the boolean decision; question answers are
+   * posted unchanged without a credential.
+   * @param {string} id The interaction id.
+   * @param {TerminalQuestionResult | TerminalApprovalDecision} answer The question answer or approval decision.
+   * @param {string} [reason] Optional reason recorded with the decision.
+   * @param {TerminalInteractionAccessInput} [access] Kind and optional credential override.
+   * @return {Promise<TerminalInteractionSnapshot>} the settled interaction snapshot.
+   * @throws {HarnessError} with status 401 when an approval lacks a usable human credential.
+   * Pass `quiet` in `access` to keep an expected failure out of the application log.
    */
   async answerTerminalInteraction(
     id: string,
     answer: TerminalQuestionResult | TerminalApprovalDecision,
     reason?: string,
-    options: { quiet?: boolean } = {},
+    access?: TerminalInteractionAccessInput & { quiet?: boolean },
   ): Promise<TerminalInteractionSnapshot> {
+    const approval =
+      access?.kind === "approval" || isTerminalApprovalDecision(answer);
+    const headers = approval
+      ? await this.approvalAuthHeaders(access?.credential)
+      : undefined;
+    const payloadAnswer = approval
+      ? { approved: (answer as TerminalApprovalDecision).approved }
+      : answer;
     return this.request<TerminalInteractionSnapshot>(
       "POST",
       `/terminal/interactions/${encodeURIComponent(id)}/answer`,
-      { answer, ...(reason ? { reason } : {}) },
-      options,
+      { ...(headers ? { headers } : {}), quiet: access?.quiet },
     );
   }
 
   /**
-   * Cancel a pending terminal interaction.
-   * @summary Pass `quiet` to keep an expected failure out of the application log.
+   * @description Cancel a pending terminal interaction
+   * @summary Resolves the interaction kind from the snapshot when omitted,
+   * mints or reuses a human approval credential header for approval-kind
+   * cancellations, and keeps question cancellation credential-free.
+   * @param {string} id The interaction id.
+   * @param {string} [reason] Optional cancellation reason.
+   * @param {TerminalInteractionAccessInput} [access] Kind and optional credential override.
+   * @return {Promise<TerminalInteractionSnapshot>} the cancelled interaction snapshot.
+   * @throws {HarnessError} with status 401 when an approval cancellation lacks a usable human credential.
+   * Pass `quiet` in `access` to keep an expected failure out of the application log.
    */
   async cancelTerminalInteraction(
     id: string,
     reason?: string,
-    options: { quiet?: boolean } = {},
+    access?: TerminalInteractionAccessInput & { quiet?: boolean },
   ): Promise<TerminalInteractionSnapshot> {
+    const kind = access?.kind ?? (await this.terminalInteraction(id)).kind;
+    const headers =
+      kind === "approval"
+        ? await this.approvalAuthHeaders(access?.credential)
+        : undefined;
     return this.request<TerminalInteractionSnapshot>(
       "POST",
       `/terminal/interactions/${encodeURIComponent(id)}/cancel`,
       reason ? { reason } : {},
-      options,
+      { ...(headers ? { headers } : {}), quiet: access?.quiet },
     );
   }
 
@@ -2006,6 +2440,57 @@ export class HarnessApiClient {
       };
     });
     void this.consumeStream(url, controller, handlers, () => settle?.resolve(), (error) => settle?.reject(error));
+    return { controller, ready };
+  }
+
+  /**
+   * Open the live SSE stream for tool approval requested/resolved events.
+   * @param {HarnessApprovalStreamHandlers} handlers - event callbacks and abort hooks.
+   * @return {HarnessEventStream} stream controller and readiness promise.
+   * @method
+   */
+  startApprovalStream(
+    handlers: HarnessApprovalStreamHandlers,
+  ): HarnessEventStream {
+    const controller = new AbortController();
+    const url = `${this.baseUrl}/sse/approvals/stream`;
+    let settle: { resolve: () => void; reject: (error: unknown) => void } | null = null;
+    const ready = new Promise<void>((resolve, reject) => {
+      settle = {
+        resolve: () => {
+          if (!settle) return;
+          settle = null;
+          resolve();
+        },
+        reject: (error) => {
+          if (!settle) return;
+          settle = null;
+          reject(error);
+        },
+      };
+    });
+    void this.consumeStream(
+      url,
+      controller,
+      {
+        onFrame: (frame) => {
+          handlers.onFrame?.(frame);
+          if (frame.channel === "approval/resolved") {
+            const event = normalizeApprovalResolved(frame.data);
+            if (event) handlers.onResolved?.(event);
+            return;
+          }
+          if (frame.channel === "approval/requested") {
+            const event = normalizeApprovalRequested(frame.data);
+            if (event) handlers.onRequested?.(event);
+          }
+        },
+        onError: handlers.onError,
+        onClose: handlers.onClose,
+      },
+      () => settle?.resolve(),
+      (error) => settle?.reject(error),
+    );
     return { controller, ready };
   }
 
@@ -2110,26 +2595,72 @@ export class HarnessApiClient {
     }
   }
 
+  private async approvalAuthHeaders(
+    credential?: HarnessApprovalCredential,
+  ): Promise<Record<string, string>> {
+    const resolved = effectiveApprovalCredential(credential);
+    if (resolved.nonce) {
+      return { [HARNESS_APPROVAL_TOKEN_HEADER]: resolved.nonce };
+    }
+    const session = await this.approvalSession(credential);
+    const token =
+      typeof session?.token === "string" ? session.token.trim() : "";
+    if (!token) {
+      throw new HarnessError(
+        "The harness approval session did not return a session token",
+        "HarnessApprovalSessionError",
+        401,
+      );
+    }
+    const header =
+      typeof session.header === "string" && session.header.trim().length > 0
+        ? session.header.trim()
+        : HARNESS_APPROVAL_TOKEN_HEADER;
+    return { [header]: token };
+  }
+
   private async request<T>(
     method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
     body?: unknown,
-    options: { quiet?: boolean } = {},
+    options: {
+      quiet?: boolean;
+      headers?: Record<string, string>;
+    } = {},
   ): Promise<T> {
     const url = `${this.baseUrl}${path}`;
+    const headers =
+      options.headers && Object.keys(options.headers).length > 0
+        ? options.headers
+        : undefined;
+    const httpOptions = headers ? { headers } : undefined;
     try {
       if (method === "GET") {
-        return await firstValueFrom(this.http.get<T>(url));
+        return await firstValueFrom(
+          httpOptions
+            ? this.http.get<T>(url, httpOptions)
+            : this.http.get<T>(url),
+        );
       }
       if (method === "PUT") {
-        return await firstValueFrom(this.http.put<T>(url, body ?? {}));
+        return await firstValueFrom(
+          httpOptions
+            ? this.http.put<T>(url, body ?? {}, httpOptions)
+            : this.http.put<T>(url, body ?? {}),
+        );
       }
       if (method === "DELETE") {
         return (await firstValueFrom(
-          this.http.delete<void>(url)
+          httpOptions
+            ? this.http.delete<void>(url, httpOptions)
+            : this.http.delete<void>(url),
         )) as unknown as T;
       }
-      return await firstValueFrom(this.http.post<T>(url, body ?? {}));
+      return await firstValueFrom(
+        httpOptions
+          ? this.http.post<T>(url, body ?? {}, httpOptions)
+          : this.http.post<T>(url, body ?? {}),
+      );
     } catch (error) {
       if (!options.quiet) {
         this.log.error(`Harness REST ${method} ${path} failed`, asError(error));
@@ -2151,6 +2682,107 @@ export class HarnessApiClient {
     const detail = error instanceof Error ? error.message : String(error);
     return new HarnessError(`${message}: ${detail}`, "HarnessClientError", 500);
   }
+}
+
+function normalizeApprovalRequest(value: unknown): HarnessApprovalRequest | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const id = typeof record["id"] === "string" ? record["id"] : "";
+  const tool = typeof record["tool"] === "string" ? record["tool"] : "";
+  if (!id || !tool) return null;
+  const createdAt =
+    typeof record["createdAt"] === "number" && Number.isFinite(record["createdAt"])
+      ? record["createdAt"]
+      : Date.now();
+  const sessionId =
+    typeof record["sessionId"] === "string" && record["sessionId"]
+      ? record["sessionId"]
+      : undefined;
+  return {
+    id,
+    tool,
+    args: record["args"] ?? {},
+    ...(sessionId ? { sessionId } : {}),
+    createdAt,
+  };
+}
+
+function normalizeApprovalTool(
+  value: unknown,
+  fallbackName: string,
+): HarnessApprovalTool {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    const name =
+      typeof record["name"] === "string" && record["name"]
+        ? record["name"]
+        : fallbackName;
+    const description =
+      typeof record["description"] === "string" ? record["description"] : undefined;
+    const parameters =
+      record["parameters"] && typeof record["parameters"] === "object"
+        ? (record["parameters"] as Record<string, any>)
+        : undefined;
+    return {
+      name,
+      ...(description ? { description } : {}),
+      ...(parameters ? { parameters } : {}),
+    };
+  }
+  return { name: fallbackName };
+}
+
+function normalizeApprovalDecision(value: unknown): HarnessApprovalDecision | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record["approved"] !== "boolean") return null;
+  const id = typeof record["id"] === "string" ? record["id"] : "";
+  const actor =
+    typeof record["actor"] === "string" && record["actor"]
+      ? record["actor"]
+      : "unknown";
+  const reason =
+    typeof record["reason"] === "string" && record["reason"]
+      ? record["reason"]
+      : undefined;
+  const at =
+    typeof record["at"] === "number" && Number.isFinite(record["at"])
+      ? record["at"]
+      : Date.now();
+  return {
+    id,
+    approved: record["approved"],
+    actor,
+    ...(reason ? { reason } : {}),
+    at,
+  };
+}
+
+function normalizeApprovalRequested(
+  data: Record<string, any> | undefined,
+): HarnessApprovalRequestedEvent | null {
+  if (!data) return null;
+  const request = normalizeApprovalRequest(data["request"] ?? data);
+  if (!request) return null;
+  const id = typeof data["id"] === "string" && data["id"] ? data["id"] : request.id;
+  return {
+    id,
+    request: { ...request, id },
+    tool: normalizeApprovalTool(data["tool"], request.tool),
+  };
+}
+
+function normalizeApprovalResolved(
+  data: Record<string, any> | undefined,
+): HarnessApprovalResolvedEvent | null {
+  const requested = normalizeApprovalRequested(data);
+  if (!requested) return null;
+  const decision = normalizeApprovalDecision(data?.["decision"]);
+  if (!decision) return null;
+  return {
+    ...requested,
+    decision: { ...decision, id: decision.id || requested.id },
+  };
 }
 
 /** Parse one raw SSE event block into a harness frame. */
@@ -2189,9 +2821,16 @@ function extractHttpDetail(error: HttpErrorResponse): string {
   if (typeof body === "string" && body.length > 0) return body;
   if (body && typeof body === "object") {
     const record = body as Record<string, unknown>;
+    const code =
+      typeof record["code"] === "string" && record["code"].length > 0
+        ? record["code"]
+        : undefined;
+    const withCode = (text: string): string =>
+      code && !text.includes(code) ? `${text} (${code})` : text;
     const message = record["message"] ?? record["error"];
-    if (typeof message === "string") return message;
-    if (Array.isArray(message)) return message.join(", ");
+    if (typeof message === "string") return withCode(message);
+    if (Array.isArray(message)) return withCode(message.join(", "));
+    if (code) return code;
   }
   return error.message;
 }

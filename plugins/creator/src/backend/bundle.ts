@@ -26,6 +26,7 @@ import {
 } from "./console/CreatorPipelineService.js";
 import { CreatorAuditEvent, CreatorRequest } from "./console/models.js";
 import type { CreatorPluginOperations } from "./console/types.js";
+import { createHarnessImproveTool } from "./tools/harness-improve.tool.js";
 
 const log = Logging.for("HarnessCreatorPlugin");
 
@@ -55,6 +56,10 @@ export interface CreatorBundleContext extends BackendPluginContext {
   readonly context?: unknown;
   /** Harness plugin loader, used by the creator console apply/rollback stages. */
   readonly plugins?: CreatorPluginOperations;
+  /** Harness tool registry, used to expose the model-facing creator tool. */
+  readonly tools?: {
+    register(tool: unknown, ...args: unknown[]): () => void;
+  };
   /** Harness skill registry, used when `registerSkillProvider` is absent. */
   readonly skills?: {
     registerProvider(
@@ -221,12 +226,18 @@ async function registerConsole(
     const pipeline = Service.get<CreatorPipelineService>(
       CREATOR_PIPELINE_SERVICE_KEY
     );
-    pipeline.configure({
-      loader,
-      decafContext: context.context,
-      environment,
-      settings: options.console,
-    });
+    await pipeline
+      .configure({
+        loader,
+        decafContext: context.context,
+        environment,
+        settings: options.console,
+      })
+      .catch((error: unknown) => {
+        log.warn("Creator boot reconciliation failed", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
     context.effect(() => pipeline.reset());
     for (const model of [CreatorRequest, CreatorAuditEvent]) {
       context.effect(surface.registerModel.call(context, model));
@@ -235,6 +246,11 @@ async function registerConsole(
       "./console/http/CreatorRequestsController.js"
     );
     context.effect(context.registerController(CreatorRequestsController));
+    if (context.tools && typeof context.tools.register === "function") {
+      context.effect(
+        context.tools.register(createHarnessImproveTool(), context.context)
+      );
+    }
     log.info("Registered creator request pipeline surface");
   } catch (error: unknown) {
     log.warn("The creator console could not be mounted; continuing without it", {

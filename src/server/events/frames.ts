@@ -30,6 +30,8 @@ export const HARNESS_AGENT_EVENT_CHANNELS = [
   "tool/call",
   "tool/result",
   "llm/stream",
+  "approval/requested",
+  "approval/resolved",
 ] as const;
 
 /**

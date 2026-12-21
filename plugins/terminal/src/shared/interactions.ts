@@ -103,6 +103,21 @@ export interface TerminalApprovalDecision {
 }
 
 /**
+ * @description Server-verified human identity attached to an approval decision
+ * @summary Derived from an {@link ApprovalAccessGrant} after human credential
+ * verification; never populated from request bodies.
+ * @interface TerminalApprovalAuthorization
+ * @category Plugins
+ * @memberOf module:harness-terminal
+ */
+export interface TerminalApprovalAuthorization {
+  /** Actor derived from the verified human credential or nonce. */
+  actor: string;
+  /** Credential source that authorized the decision. */
+  credentialSource: string;
+}
+
+/**
  * @description Serialized view of one terminal interaction
  * @summary This is the wire shape returned by the `/terminal/interactions`
  * routes and pushed to the web surface over SSE; it contains no service state.
@@ -125,6 +140,10 @@ export interface TerminalInteractionSnapshot {
   answer?: Record<string, any>;
   /** Cancellation or decision reason. */
   reason?: string;
+  /** Verified human actor recorded on an approval decision. */
+  actor?: string;
+  /** Credential source that authorized an approval decision. */
+  credentialSource?: string;
   /** Creation timestamp in epoch milliseconds. */
   createdAt: number;
   /** Last update timestamp in epoch milliseconds. */

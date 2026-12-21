@@ -31,7 +31,7 @@ the injected-SVG sizing exception and the entry's `_genui-palette.scss` dark mix
 | `title`          | `null`         | Input; rendered as the themed `figcaption` when provided.                                                                                                                     |
 | `height`         | `null`         | Input; caps the render: `max-height` in pixels on the figure and the same bound, as `--genui-svg-max-height`, on the injected `svg` so the drawing never paints past the frame. |
 | `fallback`       | `image.failed` | Localized fallback text resolved at construction.                                                                                                                               |
-| `html`           | Computed       | `SafeHtml                                                                                                                                                                       | null`; `null` when the cleaned markup is empty. |
+| `html`           | Computed       | `SafeHtml \| null`; `null` when the cleaned markup is empty. |
 | `uid`            | Generated      | `IDecafComponent` instance id (`dcf-genui-svg-<random>`).                                                                                                                       |
 | `className`      | `''`           | Caller classes appended to the root slot.                                                                                                                                       |
 | `elementClass`   | Computed       | Root slot plus caller classes, bound on the figure.                                                                                                                             |

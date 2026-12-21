@@ -55,6 +55,95 @@ export interface CreatorPlanStep {
 }
 
 /**
+ * @description Source of a creator proposal's files
+ * @typedef CreatorSourceKind
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export type CreatorSourceKind = "scaffold" | "local" | "files";
+
+/**
+ * @description One authored source file in a creator proposal
+ * @interface CreatorSourceFile
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export interface CreatorSourceFile {
+  /** POSIX relative path confined to the package root. */
+  path: string;
+  /** UTF-8 text content; binary proposals use a local source directory. */
+  content: string;
+}
+
+/**
+ * @description Size and digest metadata for one creator source file
+ * @interface CreatorSourceFileMeta
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export interface CreatorSourceFileMeta {
+  /** POSIX relative path confined to the package root. */
+  path: string;
+  /** UTF-8 byte length. */
+  size: number;
+  /** SHA-256 digest of the content. */
+  sha256: string;
+}
+
+/**
+ * @description Outcome of one confined build, typecheck, or test step
+ * @interface CreatorBuildStepResult
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export interface CreatorBuildStepResult {
+  /** Package script name (`build`, `typecheck`, or `test`). */
+  script: string;
+  /** Executed argv (`npm run <script> --silent`). */
+  argv: string[];
+  /** Exit status, or `null` on timeout/signal. */
+  exitCode: number | null;
+  /** Wall-clock duration in milliseconds. */
+  durationMs: number;
+  /** Redacted bounded stdout tail. */
+  stdoutTail: string;
+  /** Redacted bounded stderr tail. */
+  stderrTail: string;
+  /** Whether the step was killed by a timeout. */
+  timedOut: boolean;
+}
+
+/**
+ * @description Aggregated result of the creator build stage
+ * @interface CreatorBuildResult
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export interface CreatorBuildResult {
+  /** Executed build/typecheck/test steps in order. */
+  commands: CreatorBuildStepResult[];
+  /** Informational note, for example when no scripts were declared. */
+  note?: string;
+  /** Total build stage duration in milliseconds. */
+  durationMs?: number;
+}
+
+/**
+ * @description Policy guardrail decision for a creator proposal
+ * @interface CreatorPolicyDecision
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export interface CreatorPolicyDecision {
+  /** Whether the proposal passed the protected-area guardrail. */
+  allowed: boolean;
+  /** Redacted violation labels, empty when allowed. */
+  violations: string[];
+  /** Number of files inspected. */
+  checkedFiles: number;
+}
+
+/**
  * @description Immutable plan produced for a creator request.
  * @summary Captures the resolved action, plugin identity, provenance, ordered
  * steps, risks, and the `planHash` used to bind an approval to what was
@@ -74,8 +163,10 @@ export interface CreatorPlan {
   registry?: string;
   /** Optional confined local source directory for an update/install. */
   source?: string;
-  /** Whether the package is scaffolded from the prompt or copied from a local source. */
-  sourceKind: "scaffold" | "local";
+  /** Whether the package is scaffolded from the prompt, copied locally, or authored as files. */
+  sourceKind: CreatorSourceKind;
+  /** SHA-256 over sorted authored source file hashes, when `sourceKind` is `files`. */
+  filesDigest?: string;
   /** Redacted one-line summary of the plan. */
   summary: string;
   /** Ordered steps the pipeline executes for this action. */
@@ -157,8 +248,8 @@ export interface CreatorPreview {
   pluginName: string;
   /** Target plugin version. */
   version: string;
-  /** Where the previewed content came from: scaffold, local copy, or installed package. */
-  sourceKind: "scaffold" | "local" | "installed";
+  /** Where the previewed content came from: scaffold, files, local copy, or installed package. */
+  sourceKind: "scaffold" | "local" | "files" | "installed";
   /** Whether the plugin is already installed before the change. */
   baseState: "not-installed" | "installed";
   /** Sanitized manifest projection, when readable. */
@@ -173,6 +264,12 @@ export interface CreatorPreview {
   secretScan: CreatorSecretScan;
   /** Human-readable summary of the preview. */
   summary: string;
+  /** Single digest over plugin identity, manifest, sorted file hashes, and capabilities. */
+  digest: string;
+  /** Confined build/test results when the build stage ran. */
+  build?: CreatorBuildResult;
+  /** Protected-area policy decision for the previewed content. */
+  policy?: CreatorPolicyDecision;
   /** Epoch milliseconds when the preview was generated. */
   generatedAt: number;
 }
@@ -234,10 +331,12 @@ export interface CreatorDiff {
 export interface CreatorApproval {
   /** Whether the request was approved. */
   approved: boolean;
-  /** Redacted actor label (defaults to `creator-console`). */
+  /** Redacted actor label derived from the verified human credential or nonce. */
   actor: string;
   /** Optional redacted approval note. */
   note?: string;
+  /** Digest of the exact preview the approver saw. */
+  previewDigest: string;
   /** Epoch milliseconds when the decision was recorded. */
   at: number;
 }
@@ -277,6 +376,8 @@ export interface CreatorApply {
   action: CreatorAction;
   /** Target plugin name. */
   pluginName: string;
+  /** Redacted actor label derived from the verified human credential or nonce. */
+  actor?: string;
   /** Sanitized installed plugin details, absent on a no-op. */
   plugin?: CreatorApplyPlugin;
   /** Version this request put in place, used to guard rollback against newer installs. */
@@ -287,6 +388,8 @@ export interface CreatorApply {
   previousEnabled?: boolean;
   /** Whether the apply changed nothing (for example removing an absent plugin). */
   noop: boolean;
+  /** Whether a rollback backup/snapshot is available for this apply. */
+  rollbackAvailable?: boolean;
   /** Stable key that makes a repeated apply idempotent. */
   idempotencyKey: string;
   /** Epoch milliseconds when the apply completed. */
@@ -306,6 +409,8 @@ export interface CreatorRollback {
   action: CreatorAction;
   /** Target plugin name. */
   pluginName: string;
+  /** Redacted actor label derived from the verified human credential or nonce. */
+  actor?: string;
   /** Stable key that makes a repeated rollback idempotent. */
   idempotencyKey: string;
   /** Epoch milliseconds when the rollback completed. */
@@ -347,6 +452,10 @@ export interface CreatorRequestView {
   rollback?: CreatorRollback;
   /** Redacted last error message, when the request failed. */
   error?: string;
+  /** Whether rollback is available for an applied request. */
+  rollbackAvailable?: boolean;
+  /** Authored proposal file metadata (hashes only, never content). */
+  sourceFiles?: CreatorSourceFileMeta[];
   /** Epoch milliseconds when the request was created. */
   createdAt: number;
   /** Epoch milliseconds when the request was last updated. */
@@ -397,6 +506,8 @@ export interface CreateCreatorRequestInput {
   registry?: unknown;
   /** Optional local source directory, confined to the configured roots. */
   source?: unknown;
+  /** Optional authored proposal files materialized in the per-request sandbox. */
+  files?: unknown;
 }
 
 /**
@@ -414,6 +525,8 @@ export interface PlanCreatorRequestInput {
   registry?: unknown;
   /** Optional local source directory for the plan. */
   source?: unknown;
+  /** Optional authored proposal files overriding the persisted source files. */
+  files?: unknown;
 }
 
 /**
@@ -425,10 +538,23 @@ export interface PlanCreatorRequestInput {
 export interface ApproveCreatorRequestInput {
   /** Approval decision; must be an explicit boolean (`{}` is rejected, not approved). */
   approved?: unknown;
-  /** Actor label recorded with the decision; defaults to `creator-console`. */
+  /** Verified actor supplied by the server after authenticating the human; never trusted from the HTTP body. */
   actor?: unknown;
   /** Optional note recorded with the decision. */
   note?: unknown;
+  /** Optional digest of the preview the approver saw; a mismatch is rejected with 409. */
+  previewDigest?: unknown;
+}
+
+/**
+ * @description Input accepted when applying or rolling back a request.
+ * @interface CreatorMutationInput
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export interface CreatorMutationInput {
+  /** Verified actor supplied by the server after authenticating the human. */
+  actor?: unknown;
 }
 
 /**

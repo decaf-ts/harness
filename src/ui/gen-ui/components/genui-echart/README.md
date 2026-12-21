@@ -28,7 +28,7 @@ Angular shell and holds no local preset switch, sanitizer or token chain.
 | Member                     | Default                        | Contract                                                                                                          |
 | -------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | `node`                     | required                       | Input `GenuiNode` narrowed to `GenuiEChart` (`title`, `height`, `preset`, `data`, `series`, `links`, `option`).   |
-| `state`                    | `null`                         | Input `GenuiBlockState                                                                                            | null`; re-read so computed data values stay reactive. |
+| `state`                    | `null`                         | Input `GenuiBlockState \| null`; re-read so computed data values stay reactive. |
 | `title`                    | Computed                       | Node `title`; renders the `figcaption` and the host `aria-label` (fallback `chart`).                              |
 | `height`                   | Computed                       | Node `height` in pixels; drives the `[ngStyle]` height on the chart host. The stylesheet keeps a `min-height` floor. |
 | `host`                     | -                              | Public `viewChild` of the chart host element (`div#host`), where the canvas mounts.                               |
@@ -74,11 +74,11 @@ Angular shell and holds no local preset switch, sanitizer or token chain.
 `resolveEChartThemeColors` resolves three channels by reading the host computed style
 through token chains that end in the `--dcf-color-*` vocabulary:
 
-| Channel   | Chain                                                                                                                    |
-| --------- | ------------------------------------------------------------------------------------------------------------------------ |
-| primary   | `--dcf-g-font` → `--dcf-alias-label-primary` → `--decaf-text-color` → `--dcf-color-gray-9`                               |
+| Channel | Chain |
+| --- | --- |
+| primary | `--dcf-g-font` → `--dcf-alias-label-primary` → `--decaf-text-color` → `--dcf-color-gray-9` |
 | secondary | `--dcf-g-font-meta` → `--dcf-g-font-data` → `--dcf-alias-label-secondary` → `--decaf-muted-color` → `--dcf-color-gray-6` |
-| border    | `--dcf-g-border-strong` → `--dcf-g-border` → `--decaf-border-color` → `--dcf-color-gray-3`                               |
+| border | `--dcf-g-border-strong` → `--dcf-g-border` → `--decaf-border-color` → `--dcf-color-gray-3` |
 
 Host tokens come first, so a consumer's `--dcf-g-*` / `--dcf-alias-*` overrides still
 win. When no chain member resolves (or there is no view), the palette token expression

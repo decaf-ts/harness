@@ -1,0 +1,18 @@
+{
+  "name": "harness-wp2-dependent-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "wp2-dependent",
+      "capabilities": ["services", "tools"],
+      "entry": "./entry.mjs",
+      "dependsOn": {
+        "wp2-provider": "^1.3.0"
+      },
+      "inject": ["wp2-fixture-service"]
+    }
+  }
+}

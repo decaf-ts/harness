@@ -8,22 +8,23 @@
  * load.
  *
  * When the real key file is absent this helper builds a self-contained fixture:
- * a throwaway `@decaf-ts/harness-creator` package that reuses the built `dist`,
- * `skills`, and `theme` through symlinks but ships a tiny encrypted skill set
+ * a throwaway `@decaf-ts/harness-creator` package that materializes copies of
+ * the built `dist`, `skills`, and `theme` but ships a tiny encrypted skill set
  * under its own `content/decaf`, encrypted with a synthetic key generated here.
  * Booting that fixture package through the real plugin loader exercises the
  * same decrypt + register + status path the release needs, without ever
  * committing a real key or depending on the workspace-local one.
  */
 import {
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { CryptoService } from "@decaf-ts/crypto/integration/services/crypto";
 
 /** Number of synthetic skills encrypted into the fixture payload. */
@@ -70,15 +71,18 @@ function fixtureSkill(name: string, index: number): string {
  *
  * @param realPluginDirectory Absolute path to the real built
  * `@decaf-ts/harness-creator` package (its `dist`, `skills`, and `theme` are
- * symlinked so the fixture exercises the real bundle and first-party skills).
+ * materialized as regular copies so the fixture exercises the real bundle and
+ * first-party skills without symlinks).
  * @return the fixture root, key, skill count, and cleanup handle.
  */
 export async function createCreatorWithAiFixture(
   realPluginDirectory: string
 ): Promise<CreatorWithAiFixture> {
-  // Build the fixture inside the harness tree so the symlinked bundle's
-  // third-party imports (`reflect-metadata`, `@nestjs/*`, `@decaf-ts/*`)
-  // resolve through the harness `node_modules`, exactly like the real package.
+  // Resolve workspace package links once so only trusted package content is
+  // copied, and keep the fixture inside the harness tree so the copied
+  // bundle's third-party imports (`reflect-metadata`, `@nestjs/*`,
+  // `@decaf-ts/*`) resolve through the harness `node_modules`.
+  const realRoot = realpathSync(realPluginDirectory);
   const root = mkdtempSync(
     join(process.cwd(), ".harness-creator-routes-fixture-")
   );
@@ -92,14 +96,14 @@ export async function createCreatorWithAiFixture(
 
   writeFileSync(
     join(packageDirectory, "package.json"),
-    readFileSync(join(realPluginDirectory, "package.json"))
+    readFileSync(join(realRoot, "package.json"))
   );
-  for (const link of ["dist", "skills", "theme"]) {
-    symlinkSync(
-      join(realPluginDirectory, link),
-      join(packageDirectory, link),
-      "dir"
-    );
+  for (const entry of ["dist", "skills", "theme"]) {
+    cpSync(join(realRoot, entry), join(packageDirectory, entry), {
+      recursive: true,
+      dereference: true,
+      filter: (source) => basename(source) !== "node_modules",
+    });
   }
 
   const contentRoot = join(packageDirectory, "content", "decaf");

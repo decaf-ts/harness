@@ -80,7 +80,7 @@ describe("harness server integration: npm-module plugin loading mode", () => {
   });
 
   void itReportsOnFailure(
-    "STEP 1 - npm mode boots without creator mode and without a boot error",
+    "STEP 1 - npm mode boots the creator plugin and registers its bundles",
     async () => {
       const report = newReport();
       const statuses = await server.loader.status();
@@ -89,12 +89,12 @@ describe("harness server integration: npm-module plugin loading mode", () => {
       report.assertToBe("npm", server.loader.loadingMode, "boot loading mode");
       report.assertToBeDefined(creator, "creator discovered");
       report.assertToBe("npm", creator?.loadingMode, "creator discovered in npm mode");
-      report.assertToBe(false, creator?.enabled, "creator disabled in npm mode");
+      report.assertToBe(true, creator?.enabled, "creator enabled in npm mode");
       report.assertToBe(undefined, creator?.error, "creator has no boot error");
       report.assertToBe(
-        0,
+        1,
         (creator?.bundles ?? []).length,
-        "no creator bundle registered in npm mode"
+        "creator bundle registered in npm mode"
       );
 
       await submitReport(reporter, report, {

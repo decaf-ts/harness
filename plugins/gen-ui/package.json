@@ -82,8 +82,7 @@
         "services",
         "controllers",
         "skills",
-        "events",
-        "assets"
+        "events"
       ],
       "entry": "./lib/esm/index.js"
     }

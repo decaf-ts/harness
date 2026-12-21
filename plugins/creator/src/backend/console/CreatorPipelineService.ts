@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { createHash, randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
+import { join } from "node:path";
 import {
   ModelService,
   Service,
@@ -9,16 +10,27 @@ import {
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { Logging } from "@decaf-ts/logging";
-import { CreatorEnvironment, type CreatorConsoleSettings } from "./config.js";
+import {
+  resolveCreatorConsoleSettings,
+  type CreatorConsoleSettings,
+} from "./config.js";
 import {
   CreatorApprovalRequiredError,
   CreatorBuildError,
   CreatorPipelineError,
+  CreatorPreviewDigestMismatch,
+  CreatorPolicyError,
   CreatorRequestNotFoundError,
   CreatorStageError,
   CreatorSandboxError,
   asCreatorPipelineError,
 } from "./errors.js";
+import {
+  buildMetadata,
+  runCreatorBuild,
+  type CreatorSandboxResolver,
+} from "./build.js";
+import { evaluateCreatorPolicy } from "./policy.js";
 import { CreatorAuditEvent, CreatorRequest } from "./models.js";
 import {
   buildPlan,
@@ -41,10 +53,19 @@ import {
   copyPackage,
   diffTrees,
   hashTree,
+  makeTreeReadOnly,
+  makeTreeWritable,
+  materializeVerifiedCopy,
+  materializeSourceFiles,
+  normalizeSourceFiles,
+  previewDigest,
+  previewFiles,
+  previewManifest,
   readPackageIdentity,
   sandboxRoot,
   scaffold,
   scanPackageSecrets,
+  sourceFilesDigest,
   validatePackage,
   workspacePaths,
   writePreviewArtifact,
@@ -59,11 +80,17 @@ import type {
   CreatorApplyPlugin,
   CreatorAuditOutcome,
   CreatorAuditView,
+  CreatorBuildResult,
+  CreatorMutationInput,
   CreatorPlan,
   CreatorPluginOperations,
   CreatorPluginStatus,
+  CreatorPolicyDecision,
+  CreatorPreview,
   CreatorRequestStatus,
   CreatorRequestView,
+  CreatorSourceFileMeta,
+  CreatorSourceKind,
   PlanCreatorRequestInput,
 } from "./types.js";
 
@@ -93,6 +120,8 @@ export interface CreatorPipelineConfig {
   environment?: NodeJS.ProcessEnv;
   /** Optional overrides merged over the accumulated console settings. */
   settings?: Partial<CreatorConsoleSettings>;
+  /** Optional confined build sandbox resolver override (defaults to harness-sandbox-policy). */
+  sandbox?: CreatorSandboxResolver;
 }
 
 function emptyTree(): TreeResult {
@@ -143,12 +172,12 @@ export class CreatorPipelineService extends Service {
   private loader?: CreatorPluginOperations;
   private decafContext?: unknown;
   private environment: NodeJS.ProcessEnv = process.env;
-  private settings: CreatorConsoleSettings = {
-    ...CreatorEnvironment.creator.console,
-  };
+  private settings: CreatorConsoleSettings = resolveCreatorConsoleSettings({});
+  private sandbox?: CreatorSandboxResolver;
   private requestRepo?: ModelService<CreatorRequest>;
   private auditRepo?: ModelService<CreatorAuditEvent>;
   private readonly locks = new Map<string, Promise<void>>();
+  private reconcilePromise?: Promise<void>;
 
   constructor() {
     super();
@@ -157,10 +186,10 @@ export class CreatorPipelineService extends Service {
   /**
    * @description Configures the service with the plugin loader and settings.
    * @param {CreatorPipelineConfig} config The runtime wiring.
-   * @return {void}
+   * @return {Promise<void>} resolves after the pipeline state is reconciled.
    * @throws {CreatorSandboxError} when no loader is supplied.
    */
-  configure(config: CreatorPipelineConfig): void {
+  configure(config: CreatorPipelineConfig): Promise<void> {
     if (!config || !config.loader) {
       throw new CreatorSandboxError(
         "The creator pipeline requires the harness plugin loader"
@@ -169,13 +198,19 @@ export class CreatorPipelineService extends Service {
     this.loader = config.loader;
     this.decafContext = config.decafContext;
     this.environment = config.environment ?? process.env;
-    this.settings = {
-      ...CreatorEnvironment.creator.console,
-      ...(config.settings ?? {}),
-    };
+    this.sandbox = config.sandbox;
+    this.settings = resolveCreatorConsoleSettings(
+      this.environment,
+      config.settings ?? {}
+    );
     log.info("Configured creator pipeline", {
       sandboxRoot: sandboxRoot(this.settings),
       maxFiles: this.settings.maxFiles,
+    });
+    return this.reconcile().catch((error: unknown) => {
+      log.warn("Creator boot reconciliation failed", {
+        reason: error instanceof Error ? error.message : String(error),
+      });
     });
   }
 
@@ -196,8 +231,10 @@ export class CreatorPipelineService extends Service {
   reset(): void {
     this.loader = undefined;
     this.decafContext = undefined;
+    this.sandbox = undefined;
     this.requestRepo = undefined;
     this.auditRepo = undefined;
+    this.reconcilePromise = undefined;
     this.locks.clear();
   }
 
@@ -250,14 +287,41 @@ export class CreatorPipelineService extends Service {
     const action = normalizeAction(input?.action, prompt);
     const target = this.optionalTarget(input?.target);
     const registry = normalizeRegistry(input?.registry);
+    const rawSource = optionalString(input?.source, "source", 1024);
+    const rawFiles = input?.files;
+    if (rawSource && rawFiles !== undefined) {
+      throw new CreatorPipelineError(
+        "Provide either source or files, not both"
+      );
+    }
+    const id = randomUUID();
+    let source: string | undefined;
+    let sourceFiles: CreatorSourceFileMeta[] | undefined;
+    if (rawSource) {
+      source = await confineSource(this.settings, rawSource, this.environment);
+    } else if (rawFiles !== undefined) {
+      const normalized = normalizeSourceFiles(
+        rawFiles,
+        this.settings,
+        this.environment
+      );
+      const paths = workspacePaths(this.settings, id);
+      sourceFiles = await materializeSourceFiles(
+        paths.sourceDir,
+        normalized.files,
+        this.environment
+      );
+    }
     const now = Date.now();
     const row = new CreatorRequest({
-      id: randomUUID(),
+      id,
       prompt,
       action,
       status: "draft",
       target,
       registry,
+      ...(source ? { sourceDir: source } : {}),
+      ...(sourceFiles ? { sourceFiles } : {}),
       createdAt: now,
       updatedAt: now,
     });
@@ -268,7 +332,12 @@ export class CreatorPipelineService extends Service {
       "request",
       "ok",
       "Creator request recorded",
-      { action },
+      {
+        action,
+        ...(sourceFiles
+          ? { sourceKind: "files", filesDigest: sourceFilesDigest(sourceFiles) }
+          : {}),
+      },
       args
     );
     log.info("Created creator request", { requestId: created.id, action });
@@ -303,12 +372,74 @@ export class CreatorPipelineService extends Service {
         const target = this.optionalTarget(input?.target) ?? row.target;
         const registry = normalizeRegistry(input?.registry) ?? row.registry;
         const rawSource = optionalString(input?.source, "source", 1024);
+        const rawFiles = input?.files;
+        if (rawSource && rawFiles !== undefined) {
+          throw new CreatorPipelineError(
+            "Provide either source or files, not both"
+          );
+        }
+        const paths = workspacePaths(this.settings, row.id);
         let source: string | undefined;
-        let sourceKind: "scaffold" | "local" = "scaffold";
+        let sourceKind: CreatorSourceKind = "scaffold";
+        let filesDigest: string | undefined;
+        let sourceFiles = row.sourceFiles;
         let pluginName: string;
         if (rawSource) {
           source = await confineSource(this.settings, rawSource, this.environment);
           sourceKind = "local";
+          sourceFiles = undefined;
+          const identity = await readPackageIdentity(source, this.environment);
+          pluginName = identity.name;
+          if (target && parsePackageName(target) !== pluginName) {
+            throw new CreatorPipelineError(
+              `The request targets "${parsePackageName(target)}" but the source package is "${pluginName}"`
+            );
+          }
+        } else if (rawFiles !== undefined) {
+          const normalized = normalizeSourceFiles(
+            rawFiles,
+            this.settings,
+            this.environment
+          );
+          sourceFiles = await materializeSourceFiles(
+            paths.sourceDir,
+            normalized.files,
+            this.environment
+          );
+          filesDigest = normalized.digest;
+          sourceKind = "files";
+          source = undefined;
+          const fromManifest = await this.sourcePackageName(paths.sourceDir);
+          pluginName = fromManifest ?? derivePluginName(prompt, target, action);
+          if (fromManifest && target && parsePackageName(target) !== pluginName) {
+            throw new CreatorPipelineError(
+              `The request targets "${parsePackageName(target)}" but the authored package is "${pluginName}"`
+            );
+          }
+        } else if (sourceFiles && sourceFiles.length > 0) {
+          sourceKind = "files";
+          filesDigest = sourceFilesDigest(sourceFiles);
+          source = undefined;
+          const exists = await fs
+            .stat(paths.sourceDir)
+            .then((info) => info.isDirectory())
+            .catch(() => false);
+          if (!exists) {
+            throw new CreatorSandboxError(
+              "The authored source files workspace is missing; supply files again"
+            );
+          }
+          const fromManifest = await this.sourcePackageName(paths.sourceDir);
+          pluginName = fromManifest ?? derivePluginName(prompt, target, action);
+          if (fromManifest && target && parsePackageName(target) !== pluginName) {
+            throw new CreatorPipelineError(
+              `The request targets "${parsePackageName(target)}" but the authored package is "${pluginName}"`
+            );
+          }
+        } else if (row.sourceDir) {
+          source = await confineSource(this.settings, row.sourceDir, this.environment);
+          sourceKind = "local";
+          sourceFiles = undefined;
           const identity = await readPackageIdentity(source, this.environment);
           pluginName = identity.name;
           if (target && parsePackageName(target) !== pluginName) {
@@ -327,6 +458,7 @@ export class CreatorPipelineService extends Service {
             registry,
             source,
             sourceKind,
+            filesDigest,
             createdAt: Date.now(),
           },
           this.environment
@@ -337,6 +469,8 @@ export class CreatorPipelineService extends Service {
           target,
           registry,
           plan,
+          sourceDir: source,
+          sourceFiles,
           status: "planned",
           preview: undefined,
           diff: undefined,
@@ -359,6 +493,7 @@ export class CreatorPipelineService extends Service {
             pluginName: plan.pluginName,
             sourceKind: plan.sourceKind,
             planHash: plan.planHash,
+            ...(filesDigest ? { filesDigest } : {}),
             secretReferences: plan.secretReferences,
           },
           args
@@ -402,6 +537,7 @@ export class CreatorPipelineService extends Service {
       const loader = this.requireLoader();
       const paths = workspacePaths(this.settings, row.id);
       try {
+        await makeTreeWritable(paths.buildDir);
         await fs.rm(paths.buildDir, { recursive: true, force: true });
         await fs.rm(paths.previewPath, { force: true });
         await fs.mkdir(paths.buildDir, { recursive: true, mode: 0o700 });
@@ -419,11 +555,23 @@ export class CreatorPipelineService extends Service {
             `Plugin "${plan.pluginName}" is not installed; plan an install instead`
           );
         }
+        const namePolicy = await evaluateCreatorPolicy({
+          pluginName: plan.pluginName,
+        });
+        if (!namePolicy.allowed) {
+          throw new CreatorPolicyError(
+            `The proposal touches protected harness areas: ${namePolicy.violations.join(", ")}`,
+            namePolicy.violations
+          );
+        }
         let identity: PackageIdentity;
         let before = emptyTree();
         let after = emptyTree();
         let base: "not-installed" | "installed" = "not-installed";
-        let sourceKind: "scaffold" | "local" | "installed" = plan.sourceKind;
+        let sourceKind: "scaffold" | "local" | "files" | "installed" =
+          plan.sourceKind;
+        let buildResult: CreatorBuildResult | undefined;
+        let policy: CreatorPolicyDecision = namePolicy;
         if (plan.action === "remove") {
           if (!current) {
             throw new CreatorBuildError(
@@ -438,9 +586,58 @@ export class CreatorPipelineService extends Service {
           );
           base = "installed";
           sourceKind = "installed";
+          policy = await evaluateCreatorPolicy({
+            pluginName: plan.pluginName,
+            directory: current.directory,
+            files: [...before.files.keys()],
+          });
+          if (!policy.allowed) {
+            throw new CreatorPolicyError(
+              `The proposal touches protected harness areas: ${policy.violations.join(", ")}`,
+              policy.violations
+            );
+          }
         } else {
-          if (plan.source) {
-            const source = await confineSource(this.settings, plan.source, this.environment);
+          if (plan.sourceKind === "files") {
+            const sourceFiles = row.sourceFiles ?? [];
+            const expected = plan.filesDigest ?? sourceFilesDigest(sourceFiles);
+            if (!sourceFiles.length || sourceFilesDigest(sourceFiles) !== expected) {
+              throw new CreatorBuildError(
+                "The authored source files metadata is missing or does not match the plan digest"
+              );
+            }
+            const sourceTree = await hashTree(
+              paths.sourceDir,
+              this.settings.maxFiles,
+              this.settings.maxFileBytes
+            );
+            const actual = sourceFilesDigest(
+              [...sourceTree.files.entries()].map(([path, stamp]) => ({
+                path,
+                sha256: stamp.sha256,
+              }))
+            );
+            if (actual !== expected) {
+              throw new CreatorBuildError(
+                "The authored source files are missing or changed since the plan"
+              );
+            }
+            await copyPackage(
+              paths.sourceDir,
+              paths.buildDir,
+              this.settings.maxSnapshotBytes
+            );
+          } else if (plan.sourceKind === "local" || plan.source) {
+            if (!plan.source) {
+              throw new CreatorBuildError(
+                "The local source plan has no confined source directory"
+              );
+            }
+            const source = await confineSource(
+              this.settings,
+              plan.source,
+              this.environment
+            );
             await copyPackage(
               source,
               paths.buildDir,
@@ -455,11 +652,45 @@ export class CreatorPipelineService extends Service {
               `The sandbox package is "${identity.name}" but the plan targets "${plan.pluginName}"`
             );
           }
-          after = await hashTree(
+          const preBuildTree = await hashTree(
             paths.buildDir,
             this.settings.maxFiles,
             this.settings.maxFileBytes
           );
+          policy = await evaluateCreatorPolicy({
+            pluginName: plan.pluginName,
+            directory: paths.buildDir,
+            files: [...preBuildTree.files.keys()],
+          });
+          if (!policy.allowed) {
+            throw new CreatorPolicyError(
+              `The proposal touches protected harness areas: ${policy.violations.join(", ")}`,
+              policy.violations
+            );
+          }
+          buildResult = await runCreatorBuild(
+            paths.buildDir,
+            this.settings,
+            this.environment,
+            this.resolveSandbox()
+          );
+          const postBuildTree = await hashTree(
+            paths.buildDir,
+            this.settings.maxFiles,
+            this.settings.maxFileBytes
+          );
+          const postPolicy = await evaluateCreatorPolicy({
+            pluginName: plan.pluginName,
+            directory: paths.buildDir,
+            files: [...postBuildTree.files.keys()],
+          });
+          if (!postPolicy.allowed) {
+            throw new CreatorPolicyError(
+              `The built package touches protected harness areas: ${postPolicy.violations.join(", ")}`,
+              postPolicy.violations
+            );
+          }
+          policy = postPolicy;
           if (current) {
             before = await hashTree(
               current.directory,
@@ -468,6 +699,11 @@ export class CreatorPipelineService extends Service {
             );
             base = "installed";
           }
+          after = await hashTree(
+            paths.buildDir,
+            this.settings.maxFiles,
+            this.settings.maxFileBytes
+          );
         }
         const diff = diffTrees(before, after, plan.action, base);
         const secretScan = await this.scan(
@@ -483,6 +719,8 @@ export class CreatorPipelineService extends Service {
           diff,
           secretScan,
           sourceKind,
+          ...(buildResult ? { build: buildResult } : {}),
+          policy,
         });
         await writePreviewArtifact(paths.previewPath, preview, diff);
         const next = new CreatorRequest({
@@ -497,6 +735,9 @@ export class CreatorPipelineService extends Service {
           sandboxDir: plan.action === "remove" ? undefined : paths.buildDir,
           updatedAt: Date.now(),
         });
+        if (plan.action !== "remove") {
+          await makeTreeReadOnly(paths.buildDir, false);
+        }
         const updated = await this.requests().update(next, ...this.args(args));
         await this.audit(
           row.id,
@@ -509,7 +750,10 @@ export class CreatorPipelineService extends Service {
             version: preview.version,
             files: preview.fileCount,
             diff: diff.summary,
+            previewDigest: preview.digest,
             secretScan: secretScan.found ? secretScan.kinds : [],
+            policy,
+            ...buildMetadata(buildResult),
           },
           args
         );
@@ -532,15 +776,17 @@ export class CreatorPipelineService extends Service {
    * must be an explicit boolean: `{}` or the string `"false"` throws a 400
    * `CreatorPipelineError` instead of approving. A `true` decision moves the
    * request to `approved`, so apply can proceed; a `false` decision returns it
-   * to `preview`. The actor defaults to `creator-console` and every recorded
-   * string is redacted. Already-applied or rolled-back requests are returned
-   * unchanged. The stage is audited with `ok` or `denied`.
+   * to `preview`. The actor must be a verified human identity supplied by the
+   * authenticated controller and every recorded string is redacted.
+   * Already-applied or rolled-back requests are returned unchanged. The stage
+   * is audited with `ok` or `denied`.
    * @param {string} id The request id.
-   * @param {ApproveCreatorRequestInput} [input] The approval decision, actor, and note.
+   * @param {ApproveCreatorRequestInput} [input] The approval decision, verified actor, and note.
    * @param {...MaybeContextualArg<any>} args Trailing decaf contextual arguments.
    * @return {Promise<CreatorRequestView>} the updated request view.
    * @throws {CreatorStageError} when the status is invalid or no preview exists.
-   * @throws {CreatorPipelineError} when `approved` is not an explicit boolean.
+   * @throws {CreatorPipelineError} when `approved` is not an explicit boolean
+   * or no verified actor is supplied.
    */
   async approve(
     id: string,
@@ -559,23 +805,64 @@ export class CreatorPipelineService extends Service {
           "A preview must be built before the request can be approved"
         );
       }
+      if (!row.preview.digest) {
+        throw new CreatorPreviewDigestMismatch(
+          "The preview has no stored digest; rebuild the preview before approving"
+        );
+      }
+      this.assertStoredPreviewDigest(row.preview);
+      this.assertCompletePreview(row.preview);
+      const suppliedDigest = input?.previewDigest;
+      if (suppliedDigest !== undefined) {
+        if (
+          typeof suppliedDigest !== "string" ||
+          suppliedDigest.trim() !== row.preview.digest
+        ) {
+          throw new CreatorPreviewDigestMismatch(
+            "The supplied preview digest does not match the stored preview digest"
+          );
+        }
+      }
       const decision = input?.approved;
       if (decision !== true && decision !== false) {
         throw new CreatorPipelineError(
           "approve requires approved to be an explicit boolean"
         );
       }
+      const actor = this.mutationActor(input);
+      if (!actor) {
+        throw new CreatorPipelineError(
+          "approve requires a verified human actor"
+        );
+      }
+      const plan = this.requirePlan(row);
+      const paths = workspacePaths(this.settings, row.id);
+      if (plan.action === "remove") {
+        const statuses = await this.requireLoader().status(...this.args(args));
+        const current = statuses.find(
+          (entry) => entry.name === plan.pluginName
+        );
+        if (!current) {
+          throw new CreatorPreviewDigestMismatch(
+            `Plugin "${plan.pluginName}" is no longer installed; rebuild the preview before approving`
+          );
+        }
+        await this.verifyPreviewIntegrity(row, plan, current.directory);
+      } else {
+        await this.verifyPreviewIntegrity(row, plan, paths.buildDir);
+        if (decision) {
+          await makeTreeReadOnly(paths.buildDir);
+        } else {
+          await makeTreeWritable(paths.buildDir).catch(() => undefined);
+        }
+      }
       const approved = decision;
-      const actor =
-        redactSecrets(
-          optionalString(input?.actor, "actor", 120) ?? "creator-console",
-          this.environment
-        ) || "creator-console";
       const note = optionalString(input?.note, "note", 500);
       const approval = {
         approved,
         actor,
         ...(note ? { note: redactSecrets(note, this.environment) } : {}),
+        previewDigest: row.preview.digest,
         at: Date.now(),
       };
       const next = new CreatorRequest({
@@ -592,7 +879,11 @@ export class CreatorPipelineService extends Service {
         "approval",
         approved ? "ok" : "denied",
         approved ? "Request approved for apply" : "Request approval denied",
-        { actor, ...(note ? { note: approval.note } : {}) },
+        {
+          actor,
+          previewDigest: approval.previewDigest,
+          ...(note ? { note: approval.note } : {}),
+        },
         args
       );
       log.info("Recorded creator approval", {
@@ -618,6 +909,7 @@ export class CreatorPipelineService extends Service {
    * update/remove apply restores the prior snapshot and enabled state before the
    * error propagates. The outcome is persisted, audited, and redacted.
    * @param {string} id The request id.
+   * @param {CreatorMutationInput} [input] Optional verified actor identity.
    * @param {...MaybeContextualArg<any>} args Trailing decaf contextual arguments.
    * @return {Promise<CreatorRequestView>} the `applied` request view.
    * @throws {CreatorApprovalRequiredError} when no approval is recorded.
@@ -625,9 +917,11 @@ export class CreatorPipelineService extends Service {
    */
   async apply(
     id: string,
+    input: CreatorMutationInput = {},
     ...args: MaybeContextualArg<any>[]
   ): Promise<CreatorRequestView> {
     this.requireLoader();
+    const actor = this.mutationActor(input);
     return this.serialize(id, async () => {
       const row = await this.row(id, ...args);
       if (row.apply?.status === "applied") {
@@ -648,8 +942,10 @@ export class CreatorPipelineService extends Service {
       const plan = this.requirePlan(row);
       const loader = this.requireLoader();
       const paths = workspacePaths(this.settings, row.id);
+      const verifiedDir = join(paths.requestRoot, "verified");
       const idempotencyKey = this.applyKey(row, plan);
       try {
+        this.assertApprovalDigestMatches(row);
         const statuses = await loader.status(...this.args(args));
         const current = statuses.find(
           (entry) => entry.name === plan.pluginName
@@ -661,11 +957,18 @@ export class CreatorPipelineService extends Service {
               `Plugin "${plan.pluginName}" is already installed; plan an update instead`
             );
           }
-          const installed = await loader.install(
+          await this.verifyPreviewIntegrity(
+            row,
+            plan,
             paths.buildDir,
+            verifiedDir
+          );
+          const installed = await loader.install(
+            verifiedDir,
             { registry: plan.registry },
             ...this.args(args)
           );
+          await makeTreeWritable(installed.directory).catch(() => undefined);
           apply = {
             status: "applied",
             action: plan.action,
@@ -673,6 +976,7 @@ export class CreatorPipelineService extends Service {
             plugin: this.applyPlugin(installed),
             appliedVersion: installed.version,
             noop: false,
+            rollbackAvailable: true,
             idempotencyKey,
             at: Date.now(),
           };
@@ -682,6 +986,7 @@ export class CreatorPipelineService extends Service {
               `Plugin "${plan.pluginName}" is not installed; plan an install instead`
             );
           }
+          await this.verifyPreviewIntegrity(row, plan, paths.buildDir);
           await fs.rm(paths.backupDir, { recursive: true, force: true });
           await copyPackage(
             current.directory,
@@ -692,11 +997,18 @@ export class CreatorPipelineService extends Service {
           try {
             if (current.enabled) await this.setEnabled(loader, current.name, false);
             await loader.remove(current.name, ...this.args(args));
-            const installed = await loader.install(
+            await this.verifyPreviewIntegrity(
+              row,
+              plan,
               paths.buildDir,
+              verifiedDir
+            );
+            const installed = await loader.install(
+              verifiedDir,
               { registry: plan.registry },
               ...this.args(args)
             );
+            await makeTreeWritable(installed.directory).catch(() => undefined);
             if (current.enabled) await this.setEnabled(loader, installed.name, true);
             apply = {
               status: "applied",
@@ -707,6 +1019,7 @@ export class CreatorPipelineService extends Service {
               previousVersion: current.version,
               previousEnabled: current.enabled,
               noop: false,
+              rollbackAvailable: true,
               idempotencyKey,
               at: Date.now(),
             };
@@ -721,10 +1034,16 @@ export class CreatorPipelineService extends Service {
               action: plan.action,
               pluginName: plan.pluginName,
               noop: true,
+              rollbackAvailable: true,
               idempotencyKey,
               at: Date.now(),
             };
           } else {
+            await this.verifyPreviewIntegrity(
+              row,
+              plan,
+              current.directory
+            );
             await fs.rm(paths.backupDir, { recursive: true, force: true });
             await copyPackage(
               current.directory,
@@ -733,6 +1052,7 @@ export class CreatorPipelineService extends Service {
               true
             );
             try {
+              await this.verifyPreviewIntegrity(row, plan, current.directory);
               await loader.remove(current.name, ...this.args(args));
             } catch (error: unknown) {
               await this.restoreBackup(loader, paths, current, current.enabled, args);
@@ -746,11 +1066,13 @@ export class CreatorPipelineService extends Service {
               previousVersion: current.version,
               previousEnabled: current.enabled,
               noop: false,
+              rollbackAvailable: true,
               idempotencyKey,
               at: Date.now(),
             };
           }
         }
+        if (actor) apply.actor = actor;
         const next = new CreatorRequest({
           ...row,
           status: "applied",
@@ -771,6 +1093,11 @@ export class CreatorPipelineService extends Service {
             pluginName: apply.pluginName,
             idempotencyKey,
             previousVersion: apply.previousVersion,
+            previewDigest: apply.rollbackAvailable
+              ? row.approval?.previewDigest
+              : undefined,
+            rollbackAvailable: apply.rollbackAvailable,
+            ...(actor ? { actor } : {}),
           },
           args
         );
@@ -783,6 +1110,13 @@ export class CreatorPipelineService extends Service {
       } catch (error: unknown) {
         await this.fail(id, "apply", error, args);
         throw asCreatorPipelineError(error, "Failed to apply the creator request", this.environment);
+      } finally {
+        await makeTreeWritable(paths.buildDir).catch(() => undefined);
+        await makeTreeWritable(verifiedDir)
+          .then(() =>
+            fs.rm(verifiedDir, { recursive: true, force: true })
+          )
+          .catch(() => undefined);
       }
     });
   }
@@ -797,6 +1131,7 @@ export class CreatorPipelineService extends Service {
    * successful rollback. It is idempotent via `idempotencyKey` and audited; a
    * no-op apply rolls back as a no-op.
    * @param {string} id The request id.
+   * @param {CreatorMutationInput} [input] Optional verified actor identity.
    * @param {...MaybeContextualArg<any>} args Trailing decaf contextual arguments.
    * @return {Promise<CreatorRequestView>} the `rolled_back` request view.
    * @throws {CreatorStageError} when the request has not been applied or the
@@ -804,9 +1139,11 @@ export class CreatorPipelineService extends Service {
    */
   async rollback(
     id: string,
+    input: CreatorMutationInput = {},
     ...args: MaybeContextualArg<any>[]
   ): Promise<CreatorRequestView> {
     this.requireLoader();
+    const actor = this.mutationActor(input);
     return this.serialize(id, async () => {
       const row = await this.row(id, ...args);
       if (row.rollback?.status === "rolled_back") {
@@ -855,12 +1192,14 @@ export class CreatorPipelineService extends Service {
           status: "rolled_back" as const,
           action: apply.action,
           pluginName: apply.pluginName,
+          ...(actor ? { actor } : {}),
           idempotencyKey,
           at: Date.now(),
         };
         const next = new CreatorRequest({
           ...row,
           status: "rolled_back",
+          apply: { ...apply, rollbackAvailable: false },
           rollback,
           error: undefined,
           updatedAt: Date.now(),
@@ -874,7 +1213,11 @@ export class CreatorPipelineService extends Service {
           apply.noop
             ? "Nothing to roll back; recorded as a no-op"
             : `Rolled back ${apply.action} for ${apply.pluginName}`,
-          { pluginName: apply.pluginName, idempotencyKey },
+          {
+            pluginName: apply.pluginName,
+            idempotencyKey,
+            ...(actor ? { actor } : {}),
+          },
           args
         );
         log.info("Rolled back creator request", {
@@ -914,6 +1257,8 @@ export class CreatorPipelineService extends Service {
     return this.serialize(id, async () => {
       const row = await this.row(id, ...args);
       this.requireStatus(row, ["draft", "planned", "preview", "approved", "failed"], "cancel");
+      const paths = workspacePaths(this.settings, row.id);
+      await makeTreeWritable(paths.buildDir).catch(() => undefined);
       const next = new CreatorRequest({
         ...row,
         status: "cancelled",
@@ -933,7 +1278,7 @@ export class CreatorPipelineService extends Service {
    * cleans the workspace.
    * @param {string} id The request id.
    * @param {...MaybeContextualArg<any>} args Trailing decaf contextual arguments.
-   * @return {Promise<{ id: string; removed: boolean }>} the deleted id and a `removed` flag.
+   * @return {Promise<object>} an object with the deleted `id` and a `removed` flag.
    * @throws {CreatorStageError} when the request is still applied.
    */
   async remove(
@@ -975,6 +1320,425 @@ export class CreatorPipelineService extends Service {
       .filter((event) => event.requestId === id)
       .sort((left, right) => left.createdAt - right.createdAt)
       .map((event) => this.auditView(event));
+  }
+
+  /**
+   * @description Reconciles persisted creator requests with plugin/rebuild state
+   * @summary Serializes concurrent reconciliation calls, resolves stale
+   * applied/rolled-back requests against the loader, and prunes expired
+   * sandbox workspaces.
+   * @param {...MaybeContextualArg<any>} args Trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves when reconciliation completes.
+   */
+  async reconcile(...args: MaybeContextualArg<any>[]): Promise<void> {
+    if (!this.loader) return;
+    if (this.reconcilePromise) return this.reconcilePromise;
+    this.reconcilePromise = this.doReconcile(args).finally(() => {
+      this.reconcilePromise = undefined;
+    });
+    return this.reconcilePromise;
+  }
+
+  private async doReconcile(args: MaybeContextualArg<any>[]): Promise<void> {
+    let rows: CreatorRequest[];
+    try {
+      rows = (await this.requests()
+        .select()
+        .execute(...this.args(args))) as CreatorRequest[];
+    } catch (error: unknown) {
+      log.warn("Creator reconciliation could not read persisted requests", {
+        reason: this.errorMessage(error),
+      });
+      return;
+    }
+    for (const row of rows) {
+      try {
+        await this.reconcileRow(row, args);
+      } catch (error: unknown) {
+        log.warn("Creator reconciliation failed for a request", {
+          requestId: row.id,
+          reason: this.errorMessage(error),
+        });
+      }
+    }
+    await this.pruneWorkspaces(rows).catch(() => undefined);
+  }
+
+  private async reconcileRow(
+    row: CreatorRequest,
+    args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    const paths = workspacePaths(this.settings, row.id);
+    if (
+      row.status === "planned" ||
+      row.status === "preview" ||
+      row.status === "approved"
+    ) {
+      let failure: string | undefined;
+      const plan = row.plan;
+      if (!plan) {
+        failure = "Reconciliation: the request has no plan";
+      } else if (row.status === "planned") {
+        if (plan.sourceKind === "files") {
+          if (
+            !row.sourceFiles?.length ||
+            sourceFilesDigest(row.sourceFiles) !== plan.filesDigest
+          ) {
+            failure = "Reconciliation: authored source file metadata is missing or changed";
+          } else {
+            try {
+              const sourceTree = await hashTree(
+                paths.sourceDir,
+                this.settings.maxFiles,
+                this.settings.maxFileBytes
+              );
+              const actual = sourceFilesDigest(
+                [...sourceTree.files.entries()].map(([path, stamp]) => ({
+                  path,
+                  sha256: stamp.sha256,
+                }))
+              );
+              if (actual !== plan.filesDigest) {
+                failure = "Reconciliation: authored source files are missing or changed";
+              }
+            } catch {
+              failure = "Reconciliation: authored source workspace is missing";
+            }
+          }
+        }
+        const interruptedBuild = await fs
+          .stat(paths.buildDir)
+          .then(() => true)
+          .catch(() => false);
+        if (!failure && interruptedBuild) {
+          failure = "Reconciliation: an interrupted build left an unverified workspace";
+        }
+      } else if (plan.action === "remove") {
+        try {
+          const loader = this.requireLoader();
+          const statuses = await loader.status(...this.args(args));
+          const current = statuses.find(
+            (entry) => entry.name === plan.pluginName
+          );
+          if (!current) {
+            failure = "Reconciliation: the installed package for removal is missing";
+          } else {
+            await this.verifyPreviewIntegrity(row, plan, current.directory);
+          }
+        } catch (error: unknown) {
+          failure = `Reconciliation: ${this.errorMessage(error)}`;
+        }
+      } else {
+        try {
+          await this.verifyPreviewIntegrity(row, plan, paths.buildDir);
+          const artifactValid = await fs
+            .readFile(paths.previewPath, "utf8")
+            .then((text) => {
+              const parsed = JSON.parse(text) as Record<string, unknown>;
+              return Boolean(parsed.preview && parsed.diff);
+            })
+            .catch(() => false);
+          if (!artifactValid && row.preview && row.diff) {
+            await writePreviewArtifact(paths.previewPath, row.preview, row.diff);
+          }
+        } catch (error: unknown) {
+          failure = `Reconciliation: ${this.errorMessage(error)}`;
+        }
+      }
+      if (failure) {
+        const message = this.errorMessage(failure);
+        await makeTreeWritable(paths.buildDir).catch(() => undefined);
+        const next = new CreatorRequest({
+          ...row,
+          status: "failed",
+          error: message,
+          updatedAt: Date.now(),
+        });
+        await this.requests().update(next, ...this.args(args));
+        await this.audit(
+          row.id,
+          "reconcile",
+          "request",
+          "failed",
+          message,
+          { previousStatus: row.status, reason: message },
+          args
+        );
+      }
+      return;
+    }
+    if (row.status === "applied" && row.apply) {
+      let rollbackAvailable = true;
+      if (
+        !row.apply.noop &&
+        (row.apply.action === "update" || row.apply.action === "remove")
+      ) {
+        const backupAvailable = await fs
+          .stat(join(paths.backupDir, "package.json"))
+          .then((info) => info.isFile())
+          .catch(() => false);
+        rollbackAvailable = backupAvailable;
+      }
+      if (row.apply.rollbackAvailable !== rollbackAvailable) {
+        const next = new CreatorRequest({
+          ...row,
+          apply: { ...row.apply, rollbackAvailable },
+          updatedAt: Date.now(),
+        });
+        await this.requests().update(next, ...this.args(args));
+        await this.audit(
+          row.id,
+          "reconcile",
+          row.apply.action,
+          rollbackAvailable ? "ok" : "failed",
+          rollbackAvailable
+            ? "Reconciliation recorded rollback availability"
+            : "Reconciliation: rollback backup is missing",
+          { rollbackAvailable },
+          args
+        );
+      }
+    }
+  }
+
+  private async pruneWorkspaces(rows: CreatorRequest[]): Promise<void> {
+    const root = sandboxRoot(this.settings);
+    let entries;
+    try {
+      entries = await fs.readdir(root, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const retentionMs =
+      Math.max(0, this.settings.retainAppliedDays ?? 30) * 86_400_000;
+    const now = Date.now();
+    const candidates: Array<{ name: string; age: number }> = [];
+    let total = 0;
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      if (
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          entry.name
+        )
+      ) {
+        continue;
+      }
+      total += 1;
+      const row = byId.get(entry.name);
+      if (
+        row &&
+        (row.status === "planned" ||
+          row.status === "preview" ||
+          row.status === "approved" ||
+          row.status === "applied")
+      ) {
+        continue;
+      }
+      const age = await fs
+        .stat(join(root, entry.name))
+        .then((info) => now - info.mtimeMs)
+        .catch(() => 0);
+      candidates.push({ name: entry.name, age });
+    }
+    candidates.sort((left, right) => right.age - left.age);
+    const maxWorkspaces = Math.max(1, this.settings.maxWorkspaces ?? 20);
+    let excess = Math.max(0, total - maxWorkspaces);
+    for (const candidate of candidates) {
+      if (candidate.age <= retentionMs && excess <= 0) continue;
+      await cleanupWorkspace(this.settings, candidate.name).catch(
+        () => undefined
+      );
+      if (excess > 0) excess -= 1;
+    }
+  }
+
+  private resolveSandbox(): CreatorSandboxResolver | undefined {
+    if (this.sandbox) return this.sandbox;
+    try {
+      const service = Service.get<any>(
+        "harness-sandbox-policy"
+      ) as CreatorSandboxResolver | undefined;
+      return service && typeof service.confine === "function"
+        ? service
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private async sourcePackageName(
+    directory: string
+  ): Promise<string | undefined> {
+    const exists = await fs
+      .stat(join(directory, "package.json"))
+      .then((info) => info.isFile())
+      .catch(() => false);
+    if (!exists) return undefined;
+    const identity = await readPackageIdentity(directory, this.environment);
+    return identity.name;
+  }
+
+  private assertApprovalDigestMatches(row: CreatorRequest): void {
+    if (row.preview) {
+      this.assertStoredPreviewDigest(row.preview);
+      this.assertCompletePreview(row.preview);
+    }
+    const stored = row.preview?.digest;
+    const approved = row.approval?.previewDigest;
+    if (!stored || !approved) {
+      throw new CreatorPreviewDigestMismatch(
+        "Apply requires a stored preview digest bound to the approval"
+      );
+    }
+    if (stored !== approved) {
+      throw new CreatorPreviewDigestMismatch(
+        "The approval preview digest does not match the stored preview"
+      );
+    }
+  }
+
+  private assertStoredPreviewDigest(preview: CreatorPreview): void {
+    if (!preview.digest) {
+      throw new CreatorPreviewDigestMismatch(
+        "The request has no stored preview digest"
+      );
+    }
+    if (previewDigest(preview) !== preview.digest) {
+      throw new CreatorPreviewDigestMismatch(
+        "The stored preview content no longer matches its stored digest"
+      );
+    }
+  }
+
+  private assertCompletePreview(preview: CreatorPreview): void {
+    if (!Array.isArray(preview.files)) {
+      throw new CreatorPreviewDigestMismatch(
+        "The stored preview has no complete file list"
+      );
+    }
+    if (preview.truncated) {
+      throw new CreatorPreviewDigestMismatch(
+        "The stored preview is truncated and incomplete; rebuild the preview before approving or applying"
+      );
+    }
+    if (
+      preview.fileCount !== preview.files.length ||
+      preview.files.some(
+        (file) =>
+          !file ||
+          typeof file.path !== "string" ||
+          typeof file.size !== "number" ||
+          !Number.isFinite(file.size) ||
+          file.size < 0 ||
+          typeof file.sha256 !== "string" ||
+          file.sha256.startsWith("unhashed:") ||
+          !/^[0-9a-f]{64}$/.test(file.sha256)
+      )
+    ) {
+      throw new CreatorPreviewDigestMismatch(
+        "The stored preview is incomplete (file count, size, or hash mismatch); rebuild the preview"
+      );
+    }
+  }
+
+  private async verifyPreviewIntegrity(
+    row: CreatorRequest,
+    plan: CreatorPlan,
+    directory: string,
+    verifiedDirectory?: string
+  ): Promise<void> {
+    const preview = row.preview;
+    if (!preview?.digest) {
+      throw new CreatorPreviewDigestMismatch(
+        "The request has no stored preview digest"
+      );
+    }
+    this.assertStoredPreviewDigest(preview);
+    this.assertCompletePreview(preview);
+    if (row.approval) {
+      if (
+        !row.approval.previewDigest ||
+        row.approval.previewDigest !== preview.digest
+      ) {
+        throw new CreatorPreviewDigestMismatch(
+          "The approval preview digest does not match the stored preview"
+        );
+      }
+    }
+    let tree: TreeResult;
+    try {
+      tree = await hashTree(
+        directory,
+        this.settings.maxFiles,
+        this.settings.maxFileBytes
+      );
+    } catch (error: unknown) {
+      throw new CreatorPreviewDigestMismatch(
+        `Preview verification failed: ${this.errorMessage(error)}`
+      );
+    }
+    if (
+      tree.truncated ||
+      [...tree.files.values()].some((stamp) =>
+        stamp.sha256.startsWith("unhashed:")
+      )
+    ) {
+      throw new CreatorPreviewDigestMismatch(
+        "The previewed tree is truncated or contains unhashed files; rebuild the preview"
+      );
+    }
+    let digest: string;
+    if (plan.action === "remove") {
+      let identity: PackageIdentity;
+      try {
+        identity = await readPackageIdentity(directory, this.environment);
+      } catch (error: unknown) {
+        throw new CreatorPreviewDigestMismatch(
+          `Preview verification failed: ${this.errorMessage(error)}`
+        );
+      }
+      if (identity.name !== plan.pluginName) {
+        throw new CreatorPreviewDigestMismatch(
+          `The installed package is "${identity.name}" but the plan targets "${plan.pluginName}"`
+        );
+      }
+      digest = previewDigest({
+        pluginName: identity.name,
+        version: identity.version,
+        manifest: previewManifest(identity),
+        files: previewFiles(tree),
+        fileCount: tree.files.size,
+        truncated: tree.truncated,
+      });
+    } else {
+      digest = previewDigest({
+        pluginName: preview.pluginName,
+        version: preview.version,
+        manifest: preview.manifest,
+        files: previewFiles(tree),
+        fileCount: tree.files.size,
+        truncated: tree.truncated,
+      });
+    }
+    if (digest !== preview.digest) {
+      throw new CreatorPreviewDigestMismatch(
+        "The previewed files no longer match the stored preview digest; rebuild and approve again"
+      );
+    }
+    if (verifiedDirectory) {
+      try {
+        await materializeVerifiedCopy(
+          directory,
+          verifiedDirectory,
+          preview.files
+        );
+      } catch (error: unknown) {
+        throw new CreatorPreviewDigestMismatch(
+          `Preview verification failed: ${this.errorMessage(error)}`
+        );
+      }
+    }
   }
 
   /**
@@ -1083,7 +1847,7 @@ export class CreatorPipelineService extends Service {
   /**
    * @description Asserts that a request is in an allowed status.
    * @param {CreatorRequest} row The request row.
-   * @param {readonly CreatorRequestStatus[]} allowed Statuses that permit the action.
+   * @param {CreatorRequestStatus[]} allowed Statuses that permit the action.
    * @param {string} action The action name used in the error message.
    * @return {void}
    * @throws {CreatorStageError} when the current status is not allowed.
@@ -1112,6 +1876,7 @@ export class CreatorPipelineService extends Service {
         JSON.stringify({
           request: row.id,
           plan: plan.planHash,
+          previewDigest: row.approval?.previewDigest ?? null,
           approval: row.approval?.at ?? 0,
         })
       )
@@ -1195,6 +1960,9 @@ export class CreatorPipelineService extends Service {
         {},
         ...this.args(args)
       );
+      if (restored) {
+        await makeTreeWritable(restored.directory).catch(() => undefined);
+      }
       if (wasEnabled && restored) {
         await this.setEnabled(loader, restored.name, true).catch(
           () => undefined
@@ -1264,6 +2032,19 @@ export class CreatorPipelineService extends Service {
   }
 
   /**
+   * @description Resolves the redacted actor label for a mutation request.
+   * @param {CreatorMutationInput | undefined} input The mutation input carrying the optional actor.
+   * @return {string | undefined} the redacted actor label, or `undefined` when no usable actor was supplied.
+   * @method mutationActor
+   */
+  private mutationActor(input: CreatorMutationInput | undefined): string | undefined {
+    const supplied = optionalString(input?.actor, "actor", 120);
+    if (!supplied) return undefined;
+    const redacted = redactSecrets(supplied, this.environment);
+    return redacted.length ? redacted : undefined;
+  }
+
+  /**
    * @description Writes a redacted audit event, swallowing persistence errors.
    * @param {string} requestId The request the event belongs to.
    * @param {string} stage The pipeline stage.
@@ -1325,10 +2106,25 @@ export class CreatorPipelineService extends Service {
     args: MaybeContextualArg<any>[]
   ): Promise<void> {
     const message = this.errorMessage(error);
+    const outcome: CreatorAuditOutcome =
+      error instanceof CreatorPolicyError ? "denied" : "failed";
+    const metadata: Record<string, unknown> = {};
+    if (error instanceof CreatorPolicyError) {
+      metadata.policy = {
+        allowed: false,
+        violations: [...error.violations],
+      };
+    }
+    if (error instanceof CreatorBuildError && error.buildResult) {
+      Object.assign(
+        metadata,
+        buildMetadata(error.buildResult as CreatorBuildResult)
+      );
+    }
     try {
       const row = await this.row(id, ...args);
       if (row.status === "applied" || row.status === "rolled_back") {
-        await this.audit(row.id, stage, stage, "failed", message, {}, args);
+        await this.audit(row.id, stage, stage, outcome, message, metadata, args);
         return;
       }
       const next = new CreatorRequest({
@@ -1338,7 +2134,7 @@ export class CreatorPipelineService extends Service {
         updatedAt: Date.now(),
       });
       await this.requests().update(next, ...this.args(args));
-      await this.audit(row.id, stage, stage, "failed", message, {}, args);
+      await this.audit(row.id, stage, stage, outcome, message, metadata, args);
     } catch {
       return;
     }
@@ -1382,6 +2178,10 @@ export class CreatorPipelineService extends Service {
         ? { rollback: redactDeep(row.rollback, this.environment) }
         : {}),
       ...(row.error ? { error: redactSecrets(row.error, this.environment) } : {}),
+      ...(row.apply?.rollbackAvailable !== undefined
+        ? { rollbackAvailable: row.apply.rollbackAvailable }
+        : {}),
+      ...(row.sourceFiles ? { sourceFiles: redactDeep(row.sourceFiles, this.environment) } : {}),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };

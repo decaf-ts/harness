@@ -1,0 +1,20 @@
+---
+author: claude/sonnet-5.5
+session: 14bbc4d1-6f56-42f4-b8a5-2cc6f6cae830
+date: 2026-12-21
+---
+
+# Merged `refactoring` needs unpublished `for-nest` APIs
+
+## Problem
+
+1. `npx tsc -p tsconfig.json --noEmit` fails after merging `refactoring`:
+   - `src/plugins/PluginHttpRegistry.ts`: `invokeRuntimeController` is not exported by `@decaf-ts/for-nest`.
+   - `src/server/bootstrap.ts`: `buildModelController` is not exported.
+   - `src/server/module.ts`: `controllerFilter` is not part of `DecafModuleOptions`.
+   `@decaf-ts/for-nest` 1.2.0 (locked, and the newest on npm) has none of them, and no local checkout was found with them.
+2. `npm ci` fails with ERESOLVE: `for-angular` 1.7.2 peers `@ionic/angular ^8`, the project uses 9. HEAD failed the same way before the merge.
+
+## Next step
+
+Publish or link the `for-nest` version that has these APIs. Widen the `for-angular` peer range to Ionic 9.

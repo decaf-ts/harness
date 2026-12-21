@@ -1,21 +1,29 @@
-# Phase-2 live click-by-click storyboard user guide
+# Phase-2 live click-by-click storyboard user guide (pre-merge UI reference)
 
-Runnable Decaf storyboard + live-run recorder for the Phase-2 harness UI. The
-guide is not a screenshot gallery: every step names a stable selector, draws a
-numbered spotlight on it, says **why** it matters, and performs the exact
-`click`/`type`/`select`/`keys` interaction the user would perform. The
-authoritative guide is [`live/live-guide.md`](./live/live-guide.md), regenerated
-from a **live run** (real harness backend + live DeepSeek).
+> **Pre-merge UI reference.** The merged refactoring shell
+> (`src/frontend/src/app/AppRoutes.ts`) routes only `/login`, `/home`,
+> `/workspace`, `/settings`, and `/settings/:plugin`. The pre-merge pages and
+> routes referenced here (`/chat`, `/extensions`, `/plugin-demo`, `/graph`, and
+> related deep-link pages) were **not ported** into the merged shell and are
+> **not planned**; the backend APIs, plugins, and storyboard tooling remain.
+
+Runnable Decaf storyboard + live-run recorder for the pre-merge Phase-2 harness
+UI. The guide is not a screenshot gallery: every step names a stable selector,
+draws a numbered spotlight on it, says **why** it matters, and performs the
+exact `click`/`type`/`select`/`keys` interaction the user would perform. The
+authoritative pre-merge click-by-click guide is `live/live-guide.md`, generated
+from a **live run** (real harness backend + live DeepSeek) and **not committed**
+in this tree; run the recorder commands below to regenerate it.
 
 | File | Purpose |
 |:--|:--|
 | [`storyboard.scenario.ts`](./storyboard.scenario.ts) | The runnable `StoryboardTutorialScenario` (121 actioned steps, 15 chapters) consumed by `@decaf-ts/for-angular/storyboard`. |
 | [`run-guide-recorder.mts`](./run-guide-recorder.mts) | **Live-run recorder.** Playwright walks the scenario against a running client, resolves every selector, draws numbered highlights, performs every action, captures annotated screenshots, and writes the Markdown guide (TOC, chapters, generated plugin catalogue, troubleshooting, known gaps). Fails loudly on a missing target. |
-| [`live/live-guide.md`](./live/live-guide.md) | Generated click-by-click guide from the latest live run. |
-| [`live/guide-NN-*.png`](./live/) | Annotated screenshots from the latest live run. |
+| `live/live-guide.md` | Generated click-by-click guide from the latest live run (not committed in this tree; run the recorder to regenerate). |
+| `live/guide-NN-*.png` | Annotated screenshots from the latest live run (generated, not committed; committed copies live under [`images/`](./images/)). |
 | [`images/`](./images/) | Copies of the latest annotated screenshots used by the guide and `run-guide.mts`. |
 | [`run-guide.mts`](./run-guide.mts) | Headless companion: walks the storyboard engine, validates the image manifest, and smoke-tests the built shell. |
-| [`user-guide.md`](./user-guide.md) | Long-form prose companion (screens, knobs, plugin matrix, known gaps). |
+| [`user-guide.md`](./user-guide.md) | Long-form prose companion (user stories, screens, knobs, plugin matrix, decisions D1–D10, known gaps). |
 | [`rewind.md`](./rewind.md) | Rewind/retract quick reference: enabling `@decaf-ts/harness-rewind`, the per-message action, confirmation copy, disabled state, HTTP contract, and the `message-action` contribution contract. |
 | [`auto-resume.md`](./auto-resume.md) | Auto-resume quick reference: enabling `@decaf-ts/harness-session-auto-resume`, the `resume\|ask\|off` policies and `settleMs` crash-loop protection, the sidebar **Recoverable** group and inline recovery card, disabled behavior, and the HTTP contract. |
 | [`latest-reminder-subagent-sdk-preset.md`](./latest-reminder-subagent-sdk-preset.md) | Maintainer reference for the latest-reminder config (`HARNESS__LATEST_REMINDER__LANGUAGE` / `timeZone` / `registerContextLoaders` options), `SubagentService.continue(...)` vs spawn/fork and the `continuable` capability, and selecting an SDK preset (`HarnessSdkRuntimeOptions.preset`, `initialize({preset})`, recorded per session). |
@@ -30,7 +38,7 @@ Record against a **live** backend + client (what produced the committed guide):
 ```bash
 cd harness
 # build the client
-( cd src/client && node ../../node_modules/@angular/cli/bin/ng.js build --configuration production )
+( cd src/frontend && npx ng build )
 # boot the API with all plugins + live DeepSeek, and serve the built client with
 # window.HARNESS_API_BASE_URL pointing at the API (see user-guide.md)
 GUIDE_BASE_URL=http://127.0.0.1:4498 \
@@ -53,7 +61,7 @@ GUIDE_API_URL=http://127.0.0.1:3595 npx tsx workdocs/user-guide/guide-seed.mts
 ```bash
 cd harness
 # 1. build the client (final UI)
-( cd src/client && node ../../node_modules/@angular/cli/bin/ng.js build --configuration production )
+( cd src/frontend && npx ng build )
 
 # 2. boot the real compiled API (RAM, 23 plugins, live DeepSeek) + static client
 rm -rf /tmp/guide-e2e-home /tmp/guide-ws && mkdir -p /tmp/guide-ws
@@ -61,7 +69,7 @@ HARNESS_REAL_PORT=3595 HARNESS_STATIC_PORT=4718 \
   P9V_HARNESS_HOME=/tmp/guide-e2e-home P9V_CONTROL_PORT=3596 \
   P9V_WORKSPACE_ROOT=/tmp/guide-ws HARNESS__WORKSPACES__ROOTS=/tmp/guide-ws \
   node tests/e2e/harness-p9v-server.mjs &
-HARNESS_STATIC_PORT=4718 HARNESS_CLIENT_ROOT=dist/client/browser \
+HARNESS_STATIC_PORT=4718 HARNESS_CLIENT_ROOT=dist/client2 \
   node tests/e2e/harness-client-static-server.mjs &
 
 # 3. record from the clean boot (auto-seeds; GUIDE_SEED=1 forces it)
@@ -175,7 +183,8 @@ the residual builder's rewrites are overwritten by the stale UI chapter file.
 - The dummy plugin must start **disabled** for the plugin story; `guide-seed.mts`
   disables it before a run, and chapter 11 disables it again after the
   slash-command proof. The contribution chapter re-enables it through the real
-  API before `/plugin-demo`, because that route is guarded by the dummy plugin.
+  API before the pre-merge `/plugin-demo` route (not ported into the merged
+  shell), because that route was guarded by the dummy plugin.
 - The live chapters need seeded projects, workspaces, credentials, tasks,
   agents and a workflow; `guide-seed.mts` provisions them and the generated
   guide's Known gaps records what is still covered only by P9-E rather than by a

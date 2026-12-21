@@ -15,9 +15,26 @@ import {
   type ToolOutput,
 } from "../../core/tools/Tool";
 import { ToolRegistry } from "../../core/tools/ToolRegistry";
-import { env } from "../../core/config";
+import { harnessEnvSnapshot } from "../../core/config";
+import type { CommandRegistry } from "../commands/CommandRegistry";
+import type { ContributionRegistry } from "../contributions/ContributionRegistry";
+import {
+  InspectorProviderRegistry,
+  type InspectorProviderDependencies,
+} from "../inspect";
+import {
+  redactHarnessConfig,
+  type InspectorQuery,
+} from "../inspect";
+import type { PluginHttpRegistry } from "../PluginHttpRegistry";
 import type { PluginLoaderService } from "../PluginLoaderService";
-import type { PluginStatus } from "../types";
+import {
+  DEFAULT_PLUGIN_WATCH_DEBOUNCE_MS,
+  type PluginWatcherService,
+} from "../PluginWatcherService";
+import type { PluginStatus, PluginWatcherStatus } from "../types";
+
+export { redactHarnessConfig };
 
 /**
  * @description Registered name of the runtime inspection tool
@@ -26,79 +43,46 @@ import type { PluginStatus } from "../types";
  */
 export const HARNESS_INSPECT_TOOL_NAME = "harness_inspect";
 
-const HARNESS_INSPECT_PARAMETERS: JsonSchema = {
-  type: "object",
-  additionalProperties: false,
-  properties: {},
-};
-
-const SENSITIVE_KEY =
-  /(api[-_]?key|token|secret|password|credential|authorization|bearer|withai|(?:^|[_-])key$)/i;
-
-const REDACTED = "***redacted***";
-
-const SENSITIVE_VALUE_PATTERNS: Array<[RegExp, string]> = [
-  [/(bearer\s+)([A-Za-z0-9._~+/=-]+)/gi, `$1${REDACTED}`],
-  [
-    /([a-z][a-z0-9+.-]*:\/\/)([^\s/@:]+):([^\s/@]+)@/gi,
-    `$1${REDACTED}@`,
-  ],
-  [
-    /([?&](?:token|access_token|api[-_]?key|apikey|secret|password)=)([^&\s#]+)/gi,
-    `$1${REDACTED}`,
-  ],
-  [/((?:^|\s)_auth(?:Token)?\s*=\s*)(\S+)/gi, `$1${REDACTED}`],
-  [
-    /\b(?:sk|ghp|gho|ghs|github_pat|xox[baprs])[-_][A-Za-z0-9_-]{16,}\b/g,
-    REDACTED,
-  ],
-  [/\bAKIA[0-9A-Z]{16}\b/g, REDACTED],
-  [
-    /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
-    REDACTED,
-  ],
-];
-
-function redactHarnessValue(value: string): string {
-  let output = value;
-  for (const [pattern, replacement] of SENSITIVE_VALUE_PATTERNS) {
-    output = output.replace(pattern, replacement);
-  }
-  return output;
-}
-
 /**
- * @description Redact secret-looking values from a configuration tree
- * @summary Recursively copies arrays and plain objects, replacing the value of
- * any key matching the sensitive-name pattern with `"***redacted***"`; the
- * pattern includes the creator/with-ai key group so an inspect snapshot can
- * never surface the decryption key. String values are additionally scrubbed
- * for secret-shaped content even under an
- * innocuous key: `Bearer` tokens, credentials embedded in URLs
- * (`scheme://user:pass@host`), token/api-key/secret/password query parameters,
- * `_auth`/`_authToken` assignments, common provider key prefixes
- * (`sk-`, `ghp_`, `gho_`, `ghs_`, `github_pat_`, `xox[baprs]-`), AWS access key
- * ids (`AKIA...`), and JWT-shaped triples. Used by {@link HarnessInspectTool}
- * so effective configuration can be inspected without exposing credentials.
- * @param {unknown} value - the configuration value to copy.
- * @return {unknown} the redacted copy.
- * @function redactHarnessConfig
+ * @description JSON schema for the `harness_inspect` tool parameters
+ * @summary Restricts input to a provider name and optional query/detail options.
+ * @const HARNESS_INSPECT_PARAMETERS
  * @category Plugins
  */
-export function redactHarnessConfig(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map((entry) => redactHarnessConfig(entry));
-  }
-  if (typeof value === "string") return redactHarnessValue(value);
-  if (!value || typeof value !== "object") return value;
-  const output: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    output[key] = SENSITIVE_KEY.test(key)
-      ? REDACTED
-      : redactHarnessConfig(entry);
-  }
-  return output;
-}
+export const HARNESS_INSPECT_PARAMETERS: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    provider: {
+      type: "string",
+      enum: [
+        "services",
+        "events",
+        "plugins",
+        "tools",
+        "skills",
+        "prompts",
+        "routes",
+        "config",
+        "api",
+        "all",
+      ],
+      description:
+        "Query provider to run. Omit all arguments for the backward-compatible live snapshot.",
+    },
+    id: {
+      type: "string",
+      description:
+        "Optional exact id/name/owner/path filter for the selected provider.",
+    },
+    detail: {
+      type: "string",
+      enum: ["summary", "full"],
+      description:
+        "Response detail level; summary is the default for provider queries.",
+    },
+  },
+};
 
 /**
  * @description Dependencies read by the inspection tool
@@ -108,13 +92,45 @@ export function redactHarnessConfig(value: unknown): unknown {
  * @interface HarnessInspectDependencies
  * @category Plugins
  */
-export interface HarnessInspectDependencies {
+export interface HarnessInspectDependencies
+  extends InspectorProviderDependencies {
   registry: HarnessRegistry;
   bus: EventBus;
   tools: ToolRegistry;
   skills: SkillRegistryService;
   prompts: SystemPromptService;
   plugins?: PluginLoaderService;
+  pluginHttp?: PluginHttpRegistry;
+  contributions?: ContributionRegistry;
+  commands?: CommandRegistry;
+  environment?: unknown;
+  /** Opt-in plugin file watcher; its status is exposed even when inactive. */
+  pluginWatcher?: PluginWatcherService;
+}
+
+const INACTIVE_PLUGIN_WATCHER_STATUS: PluginWatcherStatus = {
+  enabled: false,
+  active: false,
+  roots: [],
+  debounceMs: DEFAULT_PLUGIN_WATCH_DEBOUNCE_MS,
+  pending: [],
+  reloads: 0,
+  errors: [],
+};
+
+function parseInspectorQuery(
+  args: Record<string, any> | undefined
+): InspectorQuery | undefined {
+  const record = args ?? {};
+  const hasQuery = ["provider", "id", "detail"].some(
+    (key) => record[key] !== undefined
+  );
+  if (!hasQuery) return undefined;
+  return {
+    ...(record.provider !== undefined ? { provider: record.provider } : {}),
+    ...(record.id !== undefined ? { id: record.id } : {}),
+    ...(record.detail !== undefined ? { detail: record.detail } : {}),
+  };
 }
 
 /**
@@ -142,34 +158,94 @@ export class HarnessInspectTool extends Tool {
    * @description Model-facing description of the read-only inspection surface
    */
   readonly description =
-    "Inspect the running harness without changing it: registered services, event channels, session event types, tools, skills, prompt sections, plugin status, and effective configuration with secrets redacted.";
+    "Inspect the running harness without changing it. Omit arguments for the full redacted snapshot, or pass a provider (services, events, plugins, tools, skills, prompts, routes, config, api, all) with an optional id and detail (summary/full) for a bounded query.";
 
   /**
-   * @description JSON schema; the tool takes no arguments
+   * @description JSON schema accepting optional provider, id, and detail query arguments
    */
   readonly parameters = HARNESS_INSPECT_PARAMETERS;
 
+  private readonly inspector: InspectorProviderRegistry;
+
   constructor(private readonly deps: HarnessInspectDependencies) {
     super();
+    this.inspector = new InspectorProviderRegistry(deps);
   }
 
   /**
-   * @description Collect the live runtime snapshot
-   * @param {Record<string, any>} _args - unused; inspection takes no arguments.
+   * @description Collect the live runtime snapshot or answer a bounded inspection query
+   * @param {Record<string, any>} args - optional provider, id, and detail query arguments; omit for the full redacted snapshot.
    * @param {ToolExecutionContext} context - the executing session.
    * @param {...MaybeContextualArg} ctxArgs - optional decaf context arguments.
-   * @returns {Promise<ToolOutput>} the JSON snapshot and the same data in `meta`.
+   * @returns {Promise<ToolOutput>} the JSON snapshot or query result and the same data in `meta`.
    */
   async execute(
-    _args: Record<string, any>,
+    args: Record<string, any>,
     context: ToolExecutionContext,
     ...ctxArgs: MaybeContextualArg<any>[]
   ): Promise<ToolOutput> {
-    const { registry, bus, tools, skills, prompts, plugins } = this.deps;
+    const query = parseInspectorQuery(args);
+    if (query) {
+      const result = await this.inspector.query(query, ...ctxArgs);
+      const meta =
+        result && typeof result === "object" && !Array.isArray(result)
+          ? { ...(result as Record<string, unknown>), sessionId: context.sessionId }
+          : { result, sessionId: context.sessionId };
+      return {
+        content: JSON.stringify(result, null, 2),
+        meta,
+      };
+    }
+    const { registry, bus, tools, skills, prompts, plugins, pluginWatcher } =
+      this.deps;
     const catalog = await skills.catalog(...ctxArgs);
     const pluginStatus: PluginStatus[] = plugins
       ? await plugins.status(...ctxArgs)
       : [];
+    const pluginWatcherStatus: PluginWatcherStatus = pluginWatcher
+      ? pluginWatcher.status()
+      : INACTIVE_PLUGIN_WATCHER_STATUS;
+    const toolSettings =
+      typeof (tools as any).settings === "function"
+        ? (tools as any).settings(ctxArgs[0])
+        : {};
+    const approvalChannel =
+      typeof (tools as any).approvalChannel === "function"
+        ? (tools as any).approvalChannel(ctxArgs[0])
+        : toolSettings?.guardMode === "ask" &&
+            typeof toolSettings?.approvalHandler === "function"
+          ? "interactive"
+          : "unavailable";
+    const routes =
+      this.deps.pluginHttp &&
+      typeof this.deps.pluginHttp.describeRoutes === "function"
+        ? this.deps.pluginHttp.describeRoutes()
+        : [];
+    const harnessVersion = pluginStatus.find(
+      (plugin) => typeof plugin.harnessVersion === "string"
+    )?.harnessVersion;
+    const compatibility = {
+      harnessVersion,
+      ok: pluginStatus.every(
+        (plugin) => plugin.compatibility?.ok !== false
+      ),
+      plugins: pluginStatus.map((plugin) => ({
+        name: plugin.name,
+        id: plugin.id,
+        ok: plugin.compatibility?.ok !== false,
+        ...(plugin.compatibility?.required
+          ? { required: plugin.compatibility.required }
+          : {}),
+        ...(plugin.compatibility?.reason
+          ? { reason: plugin.compatibility.reason }
+          : {}),
+        harnessVersion: plugin.harnessVersion ?? harnessVersion,
+      })),
+    };
+    const restart =
+      typeof plugins?.restartStatus === "function"
+        ? plugins.restartStatus()
+        : undefined;
     const snapshot = {
       services: HARNESS_CAPABILITIES.map((capability) => ({
         capability,
@@ -178,6 +254,16 @@ export class HarnessInspectTool extends Tool {
       })),
       eventChannels: bus.listChannels(...ctxArgs),
       sessionEventTypes: sessionEventTypes.list(),
+      approvalChannel,
+      guardMode: toolSettings?.guardMode,
+      ...(restart?.requiresRestart
+        ? {
+            requiresRestart: true,
+            ...(restart.restartReason
+              ? { restartReason: restart.restartReason }
+              : {}),
+          }
+        : {}),
       tools: tools.list(...ctxArgs).map((definition) => ({
         name: definition.name,
         description: definition.description,
@@ -187,7 +273,12 @@ export class HarnessInspectTool extends Tool {
       skills: catalog,
       promptSections: prompts.listSections(...ctxArgs),
       plugins: pluginStatus,
-      config: redactHarnessConfig(env),
+      pluginWatcher: pluginWatcherStatus,
+      routes,
+      compatibility,
+      config: redactHarnessConfig(
+        this.deps.environment === undefined ? harnessEnvSnapshot() : this.deps.environment
+      ),
     };
     return {
       content: JSON.stringify(snapshot, null, 2),

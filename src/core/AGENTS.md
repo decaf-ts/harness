@@ -11,7 +11,9 @@ and server-only adapters are loaded lazily. Pure contracts live in
 | Path | Responsibility |
 |:--|:--|
 | `events/EventBus.ts` | Decaf service `harness-event-bus`. Cordis-compatible `emit`, `parallel`, `serial`, `waterfall`, `bail` dispatch; reversible `register(...)` disposers; `observable(event)` live stream; `clear()` test/shutdown unwind. |
-| `registry/HarnessRegistry.ts` | Decaf service `harness-registry`. Locates capabilities `tools`, `llm`, `sessions`, `skills`, `prompts`, `agents` via explicit reversible registrations or the service-key convention; publishes `registry/capability-registered`. |
+| `registry/HarnessRegistry.ts` | Decaf service `harness-registry`. Locates capabilities `tools`, `llm`, `sessions`, `skills`, `prompts`, `agents`, `services`, `events` via explicit reversible registrations, provider stacks, or the service-key convention; owns replaceable core seams; publishes `registry/capability-registered` and seam-change notifications, and exposes a `describe()`/inspection snapshot. |
+| `registry/ReplaceableService.ts` | `ReplaceableService<T>` (reversible `replace`/`restore` proxy enforcing allowed seams) plus `REPLACEABLE_SEAM_KEYS` (`tools`, `prompts`, `llm`, `sessions`, `agents`), `PROTECTED_SEAM_KEYS` (guard/approval/secrets/credentials/evaluator/loader/config/audit/policy/creator-policy and aliases), `assertReplaceableSeamKey`, and `CoreSeamCapabilityError`. Protected seams can never be replaced by a plugin (D1). |
+| `session/models.ts` | Decorated `Session` (`harness_sessions`) and `SessionEvent` (`harness_session_events`), the open `SessionEventTypeRegistry` (`sessionEventTypes`), and the `LlmMessage` projection helpers. |
 | `config.ts` | `HarnessServerEnvironment`/`env` — immutable `Environment.accumulate` config (`harness`, `persistence`, `logging`, `plugins`), `resolveToolGuardMode()`, and the path/array helpers. Consumed by `src/server`, `src/plugins` and `src/cli`; it owns the environment shape and the harness home/persistence path rules. |
 | `session/SessionLogService.ts` | Decaf service `harness-sessions`. Append-only log with monotonic per-session `seq`, fs/RAM persistence switch, `createSession`/`getSession`/`history`/`deriveMessages`, live `session/event` broadcast; exposes `sessionData` plus state/projection registration and read methods, and drives registered folds before dispatch. |
 | `session/stateMap.ts` | `SessionStateRegistry`, the incremental State Map. One cell per registered key and data view, lazily folded then advanced one event at a time; reference-counted key registration, stop-at-prefix `apply` failures with `meta.error`, `SESSION_STATE_VERSION_CONFLICT`/`SESSION_STATE_LOG_GAP`/`SESSION_STATE_INVALID_PERSISTED_FORM`, released-key frozen reads, and `stateVersion`+`stateSchema` checkpoint row decode/restore. |
@@ -28,13 +30,13 @@ and server-only adapters are loaded lazily. Pure contracts live in
 | `tools/Tool.ts` | `Tool` base class plus `ToolDefinition`, `ToolCall`, `ToolResult`, `ToolOutput`, and `ConcurrencyLimits` (including optional `signal` for turn/batch cancellation). Tools return model-facing content; the registry owns result identity, timing, and persistence. |
 | `tools/pipeline.ts` | Guarded pipeline vocabulary: `tools/pre-execute` (bail) and `tools/post-execute` (serial) payloads, guard modes `auto`/`ask`/`never`, approval handler contract, and denial results. |
 | `tools/ToolRegistry.ts` | Decaf service `harness-tools`. Reversible `register(tool)` disposers, `configure(...)` guard/workspace settings, `execute(sessionId, batch, limits)` that runs pre-execute, tool body, post-execute, then appends `tool/result` to the session log. `limits.signal` cancels the batch: an unstarted call returns a failed `ToolCancelledError` (499) without invoking the tool body, and `ToolExecutionContext.signal` combines the timeout, deadline and batch signals with `AbortSignal.any`. |
+| `tools/SandboxPolicy.ts` | `SandboxPolicyService` and the logical sandbox policy contract: modes `read-only`, `workspace-write`, `danger-full-access`; provider registration (`SandboxProviderLike`, `LOGICAL_ONLY_SANDBOX_PROVIDER`), confinement options, verdicts, and `sandbox/policy` / `sandbox/mode` session-event types. `enforcement` (`full\|partial\|none`) is reported honestly; logical-only providers do not provide OS isolation. |
 | `tools/builtin/` | `fs_read`/`fs_write` (workspace-rooted path guard), `shell` (argv allowlist, no shell expansion, per-session cwd, scrubbed subprocess environment), `todo_write`/`todo_read`, `web_fetch` (host allowlist), and the `skill` tool wiring. `registerBuiltinTools(registry, config)` installs the non-skill set. |
 | `skills/SkillRegistryService.ts` | Decaf service `harness-skills`. Reversible provider registration, merged `catalog()`, `load(name)`, and `save(name, content, layer)` self-update writes with project > custom > user priority and `skills/change` invalidation. |
 | `skills/SkillFsProvider.ts` | Filesystem provider over project/custom/user roots; parses `SKILL.md` frontmatter, writes to any configured layer, and watches roots with `fs.watch` to invalidate the catalog. A not-yet-existing root is covered by a watcher on its nearest existing ancestor, promoted to a recursive root watcher once the root appears; `observeMutation(path)` lets the tool pipeline invalidate the catalog after a tool-actor `fs_write`/`fs_edit`. |
 | `skills/SkillCatalogPublisher.ts` | Decaf service `harness-skill-catalog`. Seeds one SHA-256 catalog digest per active agent session (`agent/created`) and, on `skills/change`, appends a durable `skills/catalog-update` event (user-role message carrying the replacement catalog) to every session whose digest changed; no-op invalidations are suppressed by the digest. |
 | `context.ts` | Shared `HarnessContext` alias and the synchronous `withHarnessContext(...)` helper used by service methods that must log without awaiting `logCtx`. |
 | `../shared/` | Pure contracts consumed by core: `HarnessError` (500), `SessionNotFoundError` (404), `ToolExecutionError`, `LlmServiceError` (503), `PluginLoadError`, `asHarnessError`, the `Session`/`SessionEvent` models and event-type registry, and the token/statistics projections. Shared imports no `node:*`, Nest or Angular. |
-
 All capability services follow the same `@service`, `logCtx`, and `BaseError`
 conventions.
 
@@ -55,6 +57,24 @@ conventions.
 Services are decorated with core `@service("<key>")`; dependencies are injected
 with `@service("<key>")` properties. `@injectable`/`@inject` are for non-service
 values only.
+
+## Replaceable seams and scopes
+
+- A plugin may replace only the allowed core seams (`tools`, `prompts`, `llm`,
+  `sessions`, `agents`) through `BundleContext.services.replace(...)`; the
+  replacement is reversible and restores the prior implementation on dispose.
+  `ReplaceableService` proxies the live instance so injected consumers see the
+  replacement without re-wiring.
+- Protected keys (`guard`, `approval`/`approval-broker`, `secrets`,
+  `credentials`, `evaluator`, `loader`, `config`, `audit`, `policy`,
+  `creator-policy`, and aliases) always raise `CoreSeamCapabilityError`; they
+  are never editable by a plugin (D1).
+- Per-plugin logical scopes (`ServiceScope.extend` / `isolate`) restrict which
+  service keys are visible or overridable inside a plugin; isolation is logical
+  within the process, not OS-level isolation.
+- Sandbox modes gate tool execution through `SandboxPolicyService`; a
+  `partial` or `none` enforcement provider is surfaced as such rather than
+  claimed as full isolation.
 
 ## EventBus invariants
 
@@ -114,7 +134,9 @@ values only.
   registration and decides only tools whose definition sets
   `requiresApproval`. `auto` allows, `never` denies (`APPROVAL_REJECTED`), `ask`
   delegates to the configured approval handler and fails closed
-  (`APPROVAL_UNAVAILABLE`) when none exists.
+  (`APPROVAL_UNAVAILABLE`) when none exists. A tool may instead implement
+  `requiresApprovalFor(args)` to gate per call (for example `harness_plugins`:
+  `list` free, mutations approved).
 - The guard mode defaults to `ask` in both the core tool environment and the
   server environment, so `shell` and `fs_write` fail closed until an approval
   handler exists; `HARNESS__GUARD__MODE=auto` (core) or `HARNESS__GUARD=auto`

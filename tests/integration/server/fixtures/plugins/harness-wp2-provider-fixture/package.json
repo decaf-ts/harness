@@ -1,0 +1,14 @@
+{
+  "name": "harness-wp2-provider-fixture",
+  "version": "1.3.0",
+  "private": true,
+  "type": "module",
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "wp2-provider",
+      "capabilities": ["services", "tools"],
+      "entry": "./entry.mjs"
+    }
+  }
+}

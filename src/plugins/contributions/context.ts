@@ -23,7 +23,24 @@ import type {
   HarnessCapability,
   HarnessRegistry,
 } from "../../core/registry/HarnessRegistry";
-import type { BundleContext } from "../types";
+import type {
+  BundleContext,
+  BundleServices,
+  EffectDisposer,
+  PluginSurfaceMetadata,
+} from "../types";
+import {
+  isServiceIsolated,
+  PluginServiceScope,
+  serviceIsolationError,
+} from "../scope";
+import {
+  assertPluginServiceKey,
+  assertReplaceableSeamKey,
+  createDelegatingProxy,
+  type CoreSeam,
+  type ReplaceableSeamKey,
+} from "../../core/registry/ReplaceableService";
 import type { CommandRegistry } from "../commands/CommandRegistry";
 import type {
   ContributionRegistry,
@@ -46,7 +63,16 @@ import { HarnessError } from "../../shared/errors";
  * @typedef PluginAwareBundleContext
  * @category Plugins
  */
-export type PluginAwareBundleContext = BundleContext & PluginContext;
+export type PluginAwareBundleContext = BundleContext &
+  PluginContext & {
+    readonly services: BundleServices;
+    extend(
+      overrides: Partial<BundleContext> & Record<string, unknown>
+    ): BundleContext;
+    isolate(keys: readonly string[]): BundleContext;
+    resolve<T = unknown>(key: string): T;
+    require<T = unknown>(key: string): T;
+  };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -196,12 +222,28 @@ export function collectPluginBundles(
       bundles.push(value as unknown as PluginBundle);
     }
   };
-  if (Array.isArray(namespace.bundles)) {
-    for (const entry of namespace.bundles) push(entry);
+  const containers = [
+    namespace,
+    isRecord(namespace.default) ? namespace.default : undefined,
+    isRecord(namespace["module.exports"])
+      ? namespace["module.exports"]
+      : undefined,
+  ].filter((entry): entry is Record<string, unknown> => isRecord(entry));
+  const listContainer = containers.find((entry) =>
+    Array.isArray(entry.bundles)
+  );
+  if (listContainer) {
+    for (const entry of listContainer.bundles as unknown[]) push(entry);
   } else {
     push(namespace.default);
     for (const [key, value] of Object.entries(namespace)) {
-      if (key === "default" || key === "__esModule") continue;
+      if (
+        key === "default" ||
+        key === "__esModule" ||
+        key === "module.exports"
+      ) {
+        continue;
+      }
       push(value);
     }
   }
@@ -248,7 +290,7 @@ function pluginOwnedChannel(channel: string, pluginId: string): boolean {
 function assertPluginChannel(channel: string, pluginId: string): void {
   if (!pluginOwnedChannel(channel, pluginId)) {
     throw new HarnessError(
-      `Plugin "${pluginId}" may only dispatch or observe its own channel namespace (plugin:${pluginId}/*)`,
+      `Plugin "${pluginId}" may only dispatch, emit, or observe its own channel namespace (plugin:${pluginId}/*); register/on may subscribe to any channel`,
       "PluginChannelError",
       403
     );
@@ -257,12 +299,13 @@ function assertPluginChannel(channel: string, pluginId: string): void {
 
 /**
  * @description Per-plugin view of the shared event bus
- * @summary `dispatch`, `observable`, and `emit` are confined to the plugin's
+ * @summary `dispatch`, `emit`, and `observable` are confined to the plugin's
  * own namespace (`plugin:<id>`, `plugin:<id>/*`, and the `.`/`/` separator
  * variants); any other channel throws `PluginChannelError` before reaching the
- * shared bus. The returned bus no longer exposes `clear()`, so a plugin cannot
- * wipe another plugin's or the harness's subscriptions. Subscriptions made with
- * `on()` are tracked per plugin and disposed with it.
+ * shared bus. `register` and `on` may subscribe to any live channel so plugins
+ * can observe harness events; every subscription is tracked and disposed with
+ * the plugin. The returned bus no longer exposes `clear()`, so a plugin cannot
+ * wipe another plugin's or the harness's subscriptions.
  * @param {EventBus} bus - the shared harness event bus.
  * @param {string} pluginId - the plugin being activated.
  * @return {PluginEventBus} the namespaced bus view.
@@ -399,7 +442,8 @@ function restrictPluginLoader(
 
 function createHybridRegistry(
   registry: HarnessRegistry,
-  contributionRegistry: PluginContributionRegistry
+  contributionRegistry: PluginContributionRegistry,
+  pluginId?: string
 ): HarnessRegistry & PluginContributionRegistry {
   const adapter = {
     register: (first: unknown, second?: unknown, ...rest: any[]) => {
@@ -414,6 +458,29 @@ function createHybridRegistry(
     },
     resolve: (...args: any[]) => (registry.resolve as any)(...args),
     has: (...args: any[]) => (registry.has as any)(...args),
+    provide: (key: string, value: unknown, owner?: string, version?: string) => {
+      const serviceKey = assertPluginServiceKey(key);
+      return registry.provide(
+        serviceKey,
+        value,
+        pluginId ??
+          (typeof owner === "string" && owner.trim() ? owner.trim() : "unknown"),
+        version
+      );
+    },
+    resolveService: (...args: any[]) =>
+      registry.resolveService(...(args as [any])),
+    serviceProviders: (...args: any[]) =>
+      registry.serviceProviders(...(args as [any])),
+    hasService: (...args: any[]) => registry.hasService(...(args as [any])),
+    onServiceChange: (...args: any[]) =>
+      registry.onServiceChange(...(args as [any])),
+    defineSeam: (...args: any[]) =>
+      (registry.defineSeam as any)(...args),
+    getSeam: (...args: any[]) => (registry.getSeam as any)(...args),
+    replaceSeam: (...args: any[]) =>
+      (registry.replaceSeam as any)(...args),
+    seamKeys: () => registry.seamKeys(),
     tools: (...args: any[]) => (registry.tools as any)(...args),
     llm: (...args: any[]) => (registry.llm as any)(...args),
     sessions: (...args: any[]) => (registry.sessions as any)(...args),
@@ -439,18 +506,12 @@ function nameOf(value: unknown, fallback: string): string {
   return text(candidate?.name) ?? text(candidate?.id) ?? fallback;
 }
 
-interface PluginSurfaceMetadata {
-  readonly description?: string;
-  readonly label?: string;
-  readonly location?: string;
-  readonly order?: number;
-}
-
 const SURFACE_METADATA_KEYS = new Set([
   "description",
   "label",
   "location",
   "order",
+  "version",
 ]);
 
 function surfaceMetadata(value: unknown): PluginSurfaceMetadata | undefined {
@@ -546,7 +607,11 @@ export function createPluginContext(
   commands?: CommandRegistry
 ): PluginAwareBundleContext {
   const contributionRegistry = createContributionRegistry(contributions, pluginId);
-  const registry = createHybridRegistry(base.registry, contributionRegistry);
+  const registry = createHybridRegistry(
+    base.registry,
+    contributionRegistry,
+    pluginId
+  );
   const kinds = createGenericKindRegistry();
   kinds.registerMany([
     {
@@ -575,15 +640,246 @@ export function createPluginContext(
       description: "An eval dataset provider contribution",
     },
   ]);
-  const services = new Map<string, unknown>();
+  const rootScope = new PluginServiceScope(base.registry);
+  const fallbackServices = new Map<string, unknown>();
+  const localFallbackProvide = (key: string, service: unknown): (() => void) => {
+    fallbackServices.set(key, service);
+    return () => {
+      if (fallbackServices.get(key) === service) fallbackServices.delete(key);
+    };
+  };
   const collectEffect = <T>(disposer: T): T => {
-    base.effect(disposer as unknown as () => void);
+    base.effect(disposer as unknown as EffectDisposer);
     return disposer;
   };
   const recordSurface = (entry: PluginSurfaceEntry): void => {
     collectEffect(
       contributions.registerSurface({ ...entry, pluginId }, { pluginId })
     );
+  };
+  const recordServiceSurface = (
+    key: string,
+    metadata: PluginSurfaceMetadata = {},
+    type = "service"
+  ): void => {
+    const description = text(metadata.description);
+    recordSurface({
+      surface: "service",
+      id: key,
+      label: text(metadata.label) ?? key,
+      ...(description ? { description } : {}),
+      location: text(metadata.location) ?? key,
+      type,
+      ...(typeof metadata.order === "number" ? { order: metadata.order } : {}),
+    });
+  };
+  const provideService = <T = unknown>(
+    key: string,
+    service: T,
+    metadata: PluginSurfaceMetadata = {}
+  ): PluginDisposable => {
+    const serviceKey = assertPluginServiceKey(key);
+    const baseRegistry = base.registry as unknown as Partial<HarnessRegistry>;
+    const dispose =
+      typeof baseRegistry?.provide === "function"
+        ? baseRegistry.provide(serviceKey, service, pluginId, metadata.version)
+        : localFallbackProvide(serviceKey, service);
+    recordServiceSurface(serviceKey, metadata);
+    return collectEffect(dispose);
+  };
+  const replaceSeam = <T extends object>(
+    seamKey: string,
+    impl: T
+  ): PluginDisposable => {
+    const key = assertReplaceableSeamKey(seamKey);
+    const baseRegistry = base.registry as unknown as
+      | Partial<HarnessRegistry>
+      | undefined;
+    const existing =
+      typeof baseRegistry?.getSeam === "function"
+        ? baseRegistry.getSeam<T>(key)
+        : undefined;
+    let seam: CoreSeam<T>;
+    if (existing) {
+      seam = existing;
+    } else {
+      const baseValue = (base as unknown as Record<string, unknown>)[key];
+      if (
+        baseValue === null ||
+        baseValue === undefined ||
+        (typeof baseValue !== "object" && typeof baseValue !== "function")
+      ) {
+        throw new HarnessError(
+          `Core seam "${key}" is not available`,
+          "SeamUnavailableError",
+          503
+        );
+      }
+      if (typeof baseRegistry?.defineSeam !== "function") {
+        throw new HarnessError(
+          `Core seam "${key}" is not registered for replacement`,
+          "SeamUnavailableError",
+          503
+        );
+      }
+      seam = baseRegistry.defineSeam(key, baseValue as T);
+    }
+    const dispose = seam.replace(impl, pluginId);
+    recordServiceSurface(key, {}, "service-seam");
+    return collectEffect(dispose);
+  };
+  const seamProxy = <T extends object>(
+    key: ReplaceableSeamKey
+  ): T | undefined => {
+    const baseRegistry = base.registry as unknown as
+      | Partial<HarnessRegistry>
+      | undefined;
+    if (typeof baseRegistry?.getSeam !== "function") return undefined;
+    const seam = baseRegistry.getSeam<T>(key);
+    return seam ? seam.proxy() : undefined;
+  };
+  const rootHolder: { current?: PluginAwareBundleContext } = {};
+  const rootServices: BundleServices = {
+    provide: provideService,
+    resolve: <T = unknown>(key: string) => rootScope.resolve<T>(key),
+    require: <T = unknown>(key: string) => rootScope.resolve<T>(key),
+    replace: replaceSeam,
+  };
+  const buildScopedContext = (
+    parentContext: BundleContext,
+    childScope: PluginServiceScope,
+    overrides: Partial<BundleContext> & Record<string, unknown> = {}
+  ): BundleContext => {
+    const bindings = childScope.bindings as Map<string, unknown>;
+    const localStacks = new Map<
+      string,
+      Array<{ value: unknown; hadPrevious: boolean; previous?: unknown }>
+    >();
+    const scopedServices: BundleServices = {
+      provide: <T = unknown>(
+        key: string,
+        value: T,
+        metadata: PluginSurfaceMetadata = {}
+      ) => {
+        const normalizedKey = assertPluginServiceKey(key);
+        const stack = localStacks.get(normalizedKey) ?? [];
+        const hadPrevious = bindings.has(normalizedKey);
+        const previous = hadPrevious ? bindings.get(normalizedKey) : undefined;
+        const entry = { value, hadPrevious, previous };
+        stack.push(entry);
+        localStacks.set(normalizedKey, stack);
+        bindings.set(normalizedKey, value);
+        recordServiceSurface(normalizedKey, metadata);
+        let disposed = false;
+        return collectEffect(() => {
+          if (disposed) return;
+          disposed = true;
+          const currentStack = localStacks.get(normalizedKey);
+          if (!currentStack) return;
+          const index = currentStack.lastIndexOf(entry);
+          if (index >= 0) currentStack.splice(index, 1);
+          if (currentStack.length) {
+            bindings.set(
+              normalizedKey,
+              currentStack[currentStack.length - 1].value
+            );
+          } else {
+            localStacks.delete(normalizedKey);
+            if (entry.hadPrevious) bindings.set(normalizedKey, entry.previous);
+            else bindings.delete(normalizedKey);
+          }
+        });
+      },
+      resolve: <T = unknown>(key: string) => childScope.resolve<T>(key),
+      require: <T = unknown>(key: string) => childScope.resolve<T>(key),
+      replace: replaceSeam,
+    };
+    const target: Record<string, unknown> = Object.create(parentContext);
+    Object.defineProperties(target, {
+      services: {
+        value: scopedServices,
+        enumerable: true,
+        configurable: true,
+      },
+      extend: {
+        value: (
+          nextOverrides: Partial<BundleContext> & Record<string, unknown>
+        ) =>
+          buildScopedContext(
+            childContext,
+            childScope.extend(nextOverrides ?? {}) as PluginServiceScope,
+            nextOverrides
+          ),
+        enumerable: true,
+        configurable: true,
+      },
+      isolate: {
+        value: (keys: readonly string[]) =>
+          buildScopedContext(
+            childContext,
+            childScope.isolate(keys ?? []) as PluginServiceScope,
+            {}
+          ),
+        enumerable: true,
+        configurable: true,
+      },
+      resolve: {
+        value: <T = unknown>(key: string) => childScope.resolve<T>(key),
+        enumerable: true,
+        configurable: true,
+      },
+      require: {
+        value: <T = unknown>(key: string) => childScope.resolve<T>(key),
+        enumerable: true,
+        configurable: true,
+      },
+      registerService: {
+        value: (
+          key: string,
+          service: unknown,
+          metadata: PluginSurfaceMetadata = {}
+        ) => scopedServices.provide(key, service, metadata),
+        enumerable: true,
+        configurable: true,
+      },
+      effect: {
+        value: parentContext.effect,
+        enumerable: true,
+        configurable: true,
+      },
+    });
+    const reserved = new Set([
+      "services",
+      "extend",
+      "isolate",
+      "resolve",
+      "require",
+      "registerService",
+      "effect",
+      "pluginId",
+      "apiVersion",
+    ]);
+    for (const [key, value] of Object.entries(overrides ?? {})) {
+      if (reserved.has(key)) continue;
+      Object.defineProperty(target, key, {
+        value,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    }
+    const childContext = new Proxy(target as unknown as BundleContext, {
+      get(obj, property, receiver) {
+        if (
+          typeof property === "string" &&
+          isServiceIsolated(childScope, property)
+        ) {
+          throw serviceIsolationError(property);
+        }
+        return Reflect.get(obj, property, receiver);
+      },
+    });
+    return childContext;
   };
   const bus = recordMethods(
     createPluginEventBus(base.bus, pluginId),
@@ -612,16 +908,25 @@ export function createPluginContext(
     },
     recordSurface
   );
-  const tools = recordMethods(
-    base.tools,
-    {
-      register: (tool: unknown) => {
-        const id = nameOf(tool, "tool");
-        return describeRegistration(tool, "tool", id, id, "tool");
-      },
-    },
-    recordSurface
+  const toolsSource = createDelegatingProxy<typeof base.tools>(
+    () => seamProxy<typeof base.tools>("tools") ?? base.tools
   );
+  let toolsView: typeof base.tools | undefined;
+  const toolsForContext = (): typeof base.tools => {
+    if (!toolsView) {
+      toolsView = recordMethods(
+        toolsSource,
+      {
+        register: (tool: unknown) => {
+          const id = nameOf(tool, "tool");
+          return describeRegistration(tool, "tool", id, id, "tool");
+        },
+      },
+        recordSurface
+      );
+    }
+    return toolsView;
+  };
   const skills = new Proxy(base.skills, {
     get(obj, property) {
       if (property === "registerProvider") {
@@ -697,56 +1002,96 @@ export function createPluginContext(
       return typeof value === "function" ? value.bind(obj) : value;
     },
   }) as typeof base.skills;
-  const prompts = recordMethods(
-    base.prompts,
-    {
-      section: (section: unknown) => {
-        const id = text((section as { name?: unknown })?.name) ?? "section";
-        return describeRegistration(
-          section,
-          "prompt",
-          id,
-          `section:${id}`,
-          "prompt-section"
-        );
-      },
-      addContext: (context: unknown) => {
-        const id = text((context as { name?: unknown })?.name) ?? "context";
-        return describeRegistration(
-          context,
-          "prompt",
-          id,
-          `context:${id}`,
-          "prompt-context"
-        );
-      },
-      variable: (name: unknown) => {
-        const id = typeof name === "string" && name ? name : "variable";
-        return {
-          surface: "prompt",
-          id,
-          label: id,
-          location: `variable:${id}`,
-          type: "prompt-variable",
-        };
-      },
-    },
-    recordSurface
+  const promptsSource = createDelegatingProxy<typeof base.prompts>(
+    () => seamProxy<typeof base.prompts>("prompts") ?? base.prompts
   );
-  return {
+  let promptsView: typeof base.prompts | undefined;
+  const promptsForContext = (): typeof base.prompts => {
+    if (!promptsView) {
+      promptsView = recordMethods(
+        promptsSource,
+      {
+        section: (section: unknown) => {
+          const id = text((section as { name?: unknown })?.name) ?? "section";
+          return describeRegistration(
+            section,
+            "prompt",
+            id,
+            `section:${id}`,
+            "prompt-section"
+          );
+        },
+        addContext: (context: unknown) => {
+          const id = text((context as { name?: unknown })?.name) ?? "context";
+          return describeRegistration(
+            context,
+            "prompt",
+            id,
+            `context:${id}`,
+            "prompt-context"
+          );
+        },
+        variable: (name: unknown) => {
+          const id = typeof name === "string" && name ? name : "variable";
+          return {
+            surface: "prompt",
+            id,
+            label: id,
+            location: `variable:${id}`,
+            type: "prompt-variable",
+          };
+        },
+      },
+        recordSurface
+      );
+    }
+    return promptsView;
+  };
+  const liveSeamValue = <T extends object>(
+    key: ReplaceableSeamKey,
+    fallback: T | undefined
+  ): T | undefined =>
+    fallback === undefined || fallback === null
+      ? fallback
+      : createDelegatingProxy<T>(() => seamProxy<T>(key) ?? fallback);
+  const llmValue = liveSeamValue("llm", base.llm);
+  const sessionsValue = liveSeamValue("sessions", base.sessions);
+  const agentsValue = liveSeamValue("agents", base.agents);
+  const rootTarget = {
     ...base,
     pluginId,
     apiVersion: PLUGIN_API_VERSION,
     kinds,
     bus,
-    tools,
     skills,
-    prompts,
     registry,
     plugins: restrictPluginLoader(base.plugins),
     contributions: contributionRegistry as unknown as ContributionRegistry,
-    registerModel(model) {
-      const dispose = base.registerModel(model);
+    services: rootServices,
+    extend(
+      overrides: Partial<BundleContext> & Record<string, unknown>
+    ): BundleContext {
+      return buildScopedContext(
+        rootHolder.current!,
+        rootScope.extend(overrides ?? {}) as PluginServiceScope,
+        overrides
+      );
+    },
+    isolate(keys: readonly string[]): BundleContext {
+      return buildScopedContext(
+        rootContext,
+        rootScope.isolate(keys ?? []) as PluginServiceScope,
+        {}
+      );
+    },
+    resolve<T = unknown>(key: string): T {
+      return rootScope.resolve<T>(key);
+    },
+    require<T = unknown>(key: string): T {
+      return rootScope.resolve<T>(key);
+    },
+    registerModel(model: any, options?: { always?: boolean }) {
+      const dispose = base.registerModel(model, options);
       collectEffect(dispose);
       const id = nameOf(model, "model");
       recordSurface(
@@ -757,7 +1102,7 @@ export function createPluginContext(
     ...(typeof base.registerController === "function"
       ? {
           registerController(
-            controller: unknown,
+            controller: any,
             options?: { always?: boolean }
           ) {
             const dispose = base.registerController!(controller, options);
@@ -794,7 +1139,7 @@ export function createPluginContext(
           },
         }
       : {}),
-    registerContribution(contribution) {
+    registerContribution(contribution: any) {
       return collectEffect(
         contributions.register(stamp(contribution, pluginId), { pluginId })
       );
@@ -816,53 +1161,37 @@ export function createPluginContext(
       service: T,
       metadata: PluginSurfaceMetadata = {}
     ): PluginDisposable {
-      services.set(key, service);
-      const dispose = () => {
-        if (services.get(key) === service) services.delete(key);
-      };
-      const description = text(metadata.description);
-      recordSurface({
-        surface: "service",
-        id: key,
-        label: text(metadata.label) ?? key,
-        ...(description ? { description } : {}),
-        location: text(metadata.location) ?? key,
-        type: "service",
-        ...(typeof metadata.order === "number"
-          ? { order: metadata.order }
-          : {}),
-      });
-      return collectEffect(dispose);
+      return provideService(key, service, metadata);
     },
-    registerPanel(contribution) {
+    registerPanel(contribution: any) {
       return collectEffect(
         contributions.registerPanel(stamp(contribution, pluginId) as never, {
           pluginId,
         })
       );
     },
-    registerPage(contribution) {
+    registerPage(contribution: any) {
       return collectEffect(
         contributions.registerPage(stamp(contribution, pluginId) as never, {
           pluginId,
         })
       );
     },
-    registerFlowStep(contribution) {
+    registerFlowStep(contribution: any) {
       return collectEffect(
         contributions.registerFlowStep(stamp(contribution, pluginId) as never, {
           pluginId,
         })
       );
     },
-    registerTheme(contribution) {
+    registerTheme(contribution: any) {
       return collectEffect(
         contributions.registerTheme(stamp(contribution, pluginId) as never, {
           pluginId,
         })
       );
     },
-    registerLocaleNamespace(contribution) {
+    registerLocaleNamespace(contribution: any) {
       return collectEffect(
         contributions.registerLocaleNamespace(
           stamp(contribution, pluginId) as never,
@@ -877,7 +1206,7 @@ export function createPluginContext(
         })
       );
     },
-    registerLlmProvider(contribution) {
+    registerLlmProvider(contribution: any) {
       const stamped: LlmProviderContribution = {
         ...contribution,
         pluginId,
@@ -891,5 +1220,48 @@ export function createPluginContext(
         disposeProvider();
       });
     },
-  } as PluginAwareBundleContext;
+  } as unknown as Record<string, unknown>;
+  Object.defineProperties(rootTarget, {
+    tools: {
+      get: () => toolsForContext(),
+      enumerable: true,
+      configurable: true,
+    },
+    prompts: {
+      get: () => promptsForContext(),
+      enumerable: true,
+      configurable: true,
+    },
+    llm: {
+      get: () => llmValue,
+      enumerable: true,
+      configurable: true,
+    },
+    sessions: {
+      get: () => sessionsValue,
+      enumerable: true,
+      configurable: true,
+    },
+    agents: {
+      get: () => agentsValue,
+      enumerable: true,
+      configurable: true,
+    },
+  });
+  const rootContext = new Proxy(
+    rootTarget as unknown as PluginAwareBundleContext,
+    {
+      get(obj, property, receiver) {
+        if (
+          typeof property === "string" &&
+          isServiceIsolated(rootScope, property)
+        ) {
+          throw serviceIsolationError(property);
+        }
+        return Reflect.get(obj, property, receiver);
+      },
+    }
+  );
+  rootHolder.current = rootContext;
+  return rootContext;
 }

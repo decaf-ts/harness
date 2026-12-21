@@ -72,7 +72,7 @@ client-only modules never cross.
     "plugin": {
       "apiVersion": 2,
       "id": "notes",
-      "capabilities": ["panels", "pages", "theme", "i18n", "models", "skills", "assets"],
+      "capabilities": ["panels", "models", "skills", "services", "events"],
       "dependsOn": {}
     }
   }
@@ -81,11 +81,19 @@ client-only modules never cross.
 
 - `id` matches `^[a-z0-9][a-z0-9._-]*$`; it scopes ids, events, theme tokens,
   assets, and skill names.
-- `capabilities` is the closed list: `panels`, `pages`, `flow`, `theme`,
-  `i18n`, `llm-provider`, `tools`, `models`, `assets`, `services`,
-  `controllers`, `skills`, `events`, `generator`.
-- `dependsOn` maps plugin ids to version ranges; missing dependencies fail
-  activation closed.
+- `capabilities` is validated against `PLUGIN_CAPABILITIES`: `panels`,
+  `models`, `tools`, `services`, `controllers`, `events`, `skills`, `llm`,
+  `generator`, `commands`. Shorthand aliases normalize (`page`/`route`/`theme`
+  → plural, `llm-provider` → `llm`); unknown names are rejected.
+- `dependsOn` maps plugin ids to semver ranges and is **enforced**: activation
+  is topologically ordered, missing dependencies leave the plugin `pending`
+  (`missingDependencies`), cycles report the cycle path, and service `inject`
+  is reactive.
+- `compatibility.harness` (or `engines.harness`) declares the supported harness
+  range; `apiVersion` must be `1` or `2`; incompatibility blocks activation and
+  is reported in `PluginStatus.compatibility`/`harnessVersion`.
+- Optional `config` declares the runtime config schema (bounded JSON); read it
+  as `ctx.config` and subscribe with `ctx.onConfigChange`.
 - Legacy bundle-only fields are not needed; keep `main`/`exports` pointing at
   the built entry.
 - `files` must include everything the runtime loads (`dist`, `theme`, `assets`,
@@ -156,33 +164,41 @@ manifest still parses. Scoped packages need `--access public`.
 
 ## 5. Install, enable, verify, remove
 
-Use the model-facing tool (every call is approval-gated) or the REST surface.
+Use the model-facing tool (`list` is read-only and free; every mutating action
+is approval-gated) or the REST surface.
 
 ```jsonc
 // install a built local package directory, or an npm spec
 { "action": "install", "target": "/abs/path/packages/notes" }
 { "action": "install", "target": "@acme/notes" }
 
-{ "action": "list" }                       // installed, disabled by default
+{ "action": "list" }                       // read-only, no approval; disabled by default
 { "action": "enable", "target": "@acme/notes" }
 { "action": "disable", "target": "@acme/notes" }
-{ "action": "update", "target": "@acme/notes" }   // preserves enable state
-{ "action": "remove", "target": "@acme/notes" }   // disable, then delete
+{ "action": "update", "target": "@acme/notes" }   // transactional; preserves enable state
+{ "action": "remove", "target": "@acme/notes" }   // disable, then remove/uninstall
+{ "action": "update_config", "target": "@acme/notes", "config": { } }  // merge default; merge:false replaces
 ```
 
-Local install accepts a package directory (copy, re-validate, roll back on
-failure) or an npm spec (fetched with `npm install` from the configured
-registries). It never activates. REST equivalents: `GET /plugins`,
-`POST /plugins/:id/enable`, `POST /plugins/:id/disable`, and the catalog at
-`GET /plugins/ui-contributions`.
+Local install accepts a package directory (validate manifest/compatibility,
+copy, roll back on failure) or an npm spec (fetched with `npm install` from the
+configured registries). It never activates. `update` installs a versioned
+full-package snapshot, reloads the whole module graph, and restores the previous
+snapshot on failure. `remove` deletes managed copies; source plugins are
+logically uninstalled (`uninstalled` status) without deleting source files.
+REST equivalents: `GET /plugins`, `POST /plugins/:id/enable`,
+`POST /plugins/:id/disable`, `POST /plugins/:id/config`, and the catalog at
+`GET /plugins/ui-contributions`. Plugin models, controllers, and routes mount
+and unmount live through the HTTP gateway (they are not in the static OpenAPI
+document).
 
 Verify after enable:
 
-1. `harness_plugins list` -> enabled, no `error`, `trustModel: "process"`.
-2. `harness_inspect` -> expected model/tools/skills/prompt sections present.
+1. `harness_plugins list` -> enabled, no `error`, `trustModel: "process"`, and expected `compatibility`.
+2. `harness_inspect` with no args, or `{ "provider": "plugins" }` / `{ "provider": "routes" }` -> expected model/routes/tools/skills/prompt sections present.
 3. `GET /plugins/ui-contributions` -> the new panels/pages/theme/locales/
    llmProviders with the plugin id.
-4. Disable -> contributions gone within one catalog revision.
+4. Disable -> contributions and routes gone within one catalog revision (routes `404`).
 
 ## 6. Example prompt and result
 
@@ -239,10 +255,16 @@ is announced:
 
 - `install` is not `enable`; a plugin that "does nothing" is usually installed
   but not allowlisted.
-- Model REST routes exist only for models registered before the Nest module
-  builds; enabling later activates tools/prompts/events but not new routes.
-- Reinstalling with `install` fails when the target exists; use `update`.
-- Removing is only allowed under a managed plugin root; built-ins are refused.
+- Model and controller routes mount live through `PluginHttpRegistry` (disable/
+  enable/update are live); they are not in the static OpenAPI document.
+- Reinstalling with `install` fails when the target exists; use `update`
+  (transactional, preserves enable state, restores the prior snapshot on failure).
+- `remove` deletes managed copies; source plugins are logically uninstalled
+  (`uninstalled` status) without deleting source files; built-ins are refused.
+- Logical scopes and the creator sandbox are not OS isolation; a plugin runs
+  with process trust.
+- Runtime config changes use `update_config` (merge default; `merge:false`
+  replaces) or `POST /plugins/:id/config`; boot-time env is read once.
 - Changing `apiVersion` or adding capabilities is an upgrade gate; fail closed
   rather than partially registering.
 
