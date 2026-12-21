@@ -85,3 +85,77 @@ required: the existing guards must stay green - `tests/unit/core/session/turnTra
 Flow folder: `workdocs/ai/specs/features/chat-screen-adjustments/`
 
 PLANNER: DONE
+
+## Implementer completion
+
+Built the five slices on branch `task/genui-2f58d598`, one commit per slice:
+`3574d77` S1 layout, `46c619b` S2 attach icon, `02e31ef` S3 footer + branch endpoint,
+`3080ef5` S4 turn activity, `1c36ffc` S5 chat navigation, plus this docs/tests commit.
+
+### What changed and why
+
+- **S1 layout**: the workspace route's page chain is height-constrained in `src/frontend/src/global.scss` (scoped by `[data-testid="workspace-chat"]`: `ion-content --overflow: hidden`, container `min-h-screen`/vertical padding neutralised, page/card height-bound) and the chat root becomes a parent-relative `h-full min-h-0` `@container` flex column; the transcript is the only scroller with the composer and footer `shrink-0`. Removed the `100dvh - 134px` / `198px` subtraction.
+- **S2 attach icon**: removed the workspace `glyph` mask override so `ngx-decaf-chat-attachment-input` renders the fallback `ngx-decaf-chat-icon name="plus"` (Tabler `tabler-plus`) at 14 px with the existing aria-label, title and 28 px target.
+- **S3 footer + branch endpoint**: `WorkspaceRegistry.branch()` resolves the workspace root through `requireRoot` and reads the branch through the lazily imported `GitService` (`isRepository()`/`currentBranch()`), returning `{ branch: null }` for non-repos/unreadable paths and `undefined` (404) for unknown ids; `GET /workspaces/:id/branch` exposes it. `WorkspaceService` loads/resets the branch for the active workspace; the chat renders the footer row (folder title, translated `Local`, middle-truncated branch with full title/aria), hiding the branch item when absent. New i18n keys `harness.workspace.footer.local|branch`.
+- **S4 turn activity**: shared `projectSessionTurns` + `formatTurnDuration` in `src/shared/session/projections.ts` exported from `@decaf-ts/harness/shared`; `AgentLoopService` records interpolated `system/message.sections` (`renderPromptSections`), emits frames carrying `ts` (appended event `ts` / `Date.now()` emit-only; `frames.ts` also stamps emit-only agent frames) and appends/emits a durable failed `turn/end` in the catch; `ngx-decaf-chat-telemetry` gains `variant` (`strip` unchanged DOM), `turn` input, `theme` merge and `retryEvent` with the placement-A timer header, divider, injected-context group, expandable producer bodies and failed error block; `WorkspaceService.turns` folds history and live frames recorded from `HarnessAgentChatTransport`; the workspace renders the turn telemetry after each user message with tool rows staying in the assistant message and the reply below. New i18n keys `turn.injected_context`, `turn.loaded` in en/pt.
+- **S5 chat navigation**: new `DcfChatNavigationComponent` (`ngx-decaf-chat-navigation`) + `theme.ts`, `README.md`, barrel export from `@harness/agent` with `items`, `activeId`, `navigate`; the workspace host derives items from `messages()`, adds `data-nav-id` anchors, scrolls the transcript target to the top, tracks the top-area active mark and updates live while streaming. New i18n keys `component.agent.chat_navigation.aria|jump` in en/pt.
+- **Docs**: updated READMEs for chat-telemetry, chat-tool, chat-attachment-input, chat-conversation, chat-message; added READMEs for chat-navigation and harness-workspace-chat; updated `workdocs/ai/design/DESIGN.md` and `PARITY.md` (event table additive turn fields plus the new parity row).
+
+### Deviations and difficulties
+
+- The frontend spec runner is red at base as recorded; verification used the browser walks plus the Jest suites under `tests/unit`.
+- A dev `npm run build` (`build-scripts --dev`, not `build:prod`, not the library) was needed to run the updated server code from `lib/esm` during the live walks; it rewrote `src/frontend/src/environments/environment.ts`, which was restored afterwards and never committed.
+- A DI cycle appeared when the transport injected `WorkspaceService` (WorkspaceService → AgentChatService → transport → WorkspaceService); solved by resolving `WorkspaceService` lazily through `Injector` at frame time.
+- `tool/result` events are appended inside `ToolRegistry`; the loop reads the just-appended durable timestamps from history for those frames so `ts` matches.
+- Plugin-namespaced prompt sections (`genui:fence`, `genui:reference`) are grouped under `runtime-context` like the harness runtime sections; `plan:*` sections keep their last name segment.
+- The dev runtime returned pre-existing 404 console entries after creating a new session (`GET /sessions/:id` before the session list refresh); unrelated to this change.
+
+### Flagged decisions
+
+- DECISION FLAGGED FOR REVIEW: navigation rail visibility threshold set to a 900 px container (`@container (min-width: 900px)`) vs the literal 48 px gutter (864 px container). At 1440x900 with the right panel open the chat container is 880 px (56 px gutter), which would show the rail under the literal threshold; 900 px matches the check C31 expectation and still shows the rail with the right panel closed (1200 px) and hides it at 390 px.
+- DECISION FLAGGED FOR REVIEW: route-scoped layout uses an unlayered global.scss block keyed by `[data-testid="workspace-chat"]` and positions the chat root absolutely inside the height-bound `.dcf-page` vs rewriting the library page chain (library is read-only) or adding a route-local page host. Kept the library DOM untouched; the chat root itself is now `h-full min-h-0`.
+- DECISION FLAGGED FOR REVIEW: `navigate = output<string>()` on `DcfChatNavigationComponent` follows the door-6 literal name instead of the `*Event` output suffix convention.
+- DECISION FLAGGED FOR REVIEW: `SectionProducer` groups every non-`harness:`, non-`plan:` namespaced section as `runtime-context` (plugin runtime rule) instead of using its last name segment.
+- DECISION FLAGGED FOR REVIEW: the workspace footer uses `truncateBranchName` (prefix segment + head/tail of the final segment, default max 30 chars) vs a CSS ellipsis; the function lives in `harness-workspace-chat.component.ts`.
+- DECISION FLAGGED FOR REVIEW: turn-to-message association is ordinal (Nth user message ↔ Nth projected turn); logs without `turn/start` render no timer.
+- DECISION FLAGGED FOR REVIEW: tool/result live frames read appended timestamps via a history lookup after `tools.execute` instead of changing the `ToolResult` contract.
+- DECISION FLAGGED FOR REVIEW: `chat-telemetry` turn variant keeps its default theme slots using `--dcf-harness-*` tokens (works on the workspace page; standalone consumers without those variables fall back to inherited/browser defaults for the token-backed colours). No new theme override was added to the workspace chat because the defaults already use the harness tokens.
+
+### Changed files
+
+`src/shared/session/projections.ts`, `src/shared/index.ts`, `src/core/prompt/SystemPromptService.ts`, `src/core/agent/AgentLoopService.ts`, `src/server/events/frames.ts`, `src/server/controllers/workspace.controller.ts`, `src/core/workspace/WorkspaceRegistry.ts`, `src/ui/harness/workspaces/workspace-api.ts`, `src/ui/harness/workspaces/workspace.service.ts`, `src/ui/harness/workspaces/harness-workspace-chat/{theme.ts,harness-workspace-chat.component.ts,harness-workspace-chat.component.html,README.md}`, `src/ui/agent/components/chat-telemetry/{chat-telemetry.component.ts,chat-telemetry.component.html,chat-telemetry.component.scss,theme.ts,README.md}`, `src/ui/agent/components/chat-navigation/{chat-navigation.component.ts,chat-navigation.component.html,chat-navigation.component.scss,theme.ts,README.md}` (new), `src/ui/agent/components/{chat-tool,chat-attachment-input,chat-conversation,chat-message}/README.md`, `src/ui/agent/index.ts`, `src/frontend/src/app/transport/harness-agent-chat.transport.ts`, `src/frontend/src/app/services/harness-api.client.ts`, `src/frontend/src/global.scss`, `src/frontend/src/assets/i18n/{en,pt}.json`, `tests/unit/core/session/projection-turns.test.ts` (new), `tests/unit/core/agent/turn-activity.test.ts` (new), `workdocs/ai/design/DESIGN.md`, `PARITY.md`, `workdocs/ai/specs/features/chat-screen-adjustments/{checks.md,REPORT.md}`.
+
+### Proof outputs
+
+- Server typecheck: `npx tsc -p tsconfig.json --noEmit` -> `TypeScript: No errors found` (exit 0).
+- Frontend typecheck: `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 | grep 'error TS' | grep -vc TS6059)" = 0` -> exit 0.
+- Scoped lint: `npx eslint src/ui/harness/workspaces/harness-workspace-chat src/shared/session src/core/agent src/server/controllers/workspace.controller.ts src/core/workspace src/ui/agent/components/chat-navigation --no-warn-ignored` -> `ESLint: No issues found` (exit 0).
+- Telemetry/tool/attachment-input lint: `ESLint: 3 errors, 0 warnings in 3 files` (`@angular-eslint/no-output-native` at chat-attachment-input.component.ts:70, chat-telemetry.component.ts:62, chat-tool.component.ts:262) - same 3 pre-existing baseline errors, no new errors.
+- Run unit: `NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/core/session/projection-turns.test.ts tests/unit/core/session/projections.test.ts tests/unit/core/session/projection-stats.test.ts tests/unit/core/session/turnTracking.test.ts tests/unit/core/agent/agent.test.ts tests/unit/core/agent/turn-activity.test.ts tests/unit/frontend/harness-ui/b15-standards.test.ts tests/unit/frontend/harness-ui/b16-standards.test.ts --verbose` -> `Test Suites: 8 passed, 8 total`, `Tests: 57 passed, 57 total`; new test names green: `formats turn durations as 1s, 3s, 1m 5s and 1h 2m`, `projectSessionTurns maps done, cancelled, failed and unclosed turns to their status and duration`, `projectSessionTurns emits entries in log order with one context row per injected section`, `projectSessionTurns falls back to a System prompt row when sections are absent`, `projectSessionTurns marks a replaced unclosed turn failed and keeps the next turn healthy`, `appends and emits a failed turn/end when the provider throws`, `emits agent frames carrying the appended event timestamp`; existing guard `treats an interrupted or disposed turn/end as interrupted` green.
+- C25 proof command -> exit 0.
+- C30 proof command -> exit 0.
+- C36 proof command -> exit 0.
+- C37 proof command -> exit 0 (docs committed).
+- C38 proof -> unrun on the gate (`REF_TERMS` unset in the dispatch); manual check: no reference application name or path appears in changed files, READMEs, this report or commit messages.
+- C39 proof command -> exit 0 (no screenshots/logs committed; evidence stays untracked).
+- C40: 8 suites passed, 8 total (above).
+
+### Documented symbols
+
+`projectSessionTurns`, `formatTurnDuration`, `SessionTurnProjection`, `SessionTurnStatus`, `SessionTurnError`, `TurnPanelEntry` (shared projections); `renderPromptSections` (SystemPromptService); `WorkspaceRegistry.branch`; `WorkspaceController.branch`; `HarnessWorkspaceApi.branch`; `HarnessApiClient.branch`; `WorkspaceService.branch`, `WorkspaceService.turns`, `WorkspaceService.recordLiveFrame`, `WorkspaceLiveFrame`; `ChatTelemetryTurn`, `DcfChatTelemetryComponent` (`theme`, `variant`, `turn`, `retryEvent`, turn methods); `DcfChatNavigationComponent`, `ChatNavigationItem`; `truncateBranchName`; `HarnessWorkspaceChatComponent` navigation/telemetry helpers.
+
+### Visual verification
+
+BEFORE: `evidence/before-wide-{light,dark}.png`, `evidence/before-390-{light,dark}.png` (empty workspace chat at 1300x920 / 390x844, light and dark; dark confirmed `.dcf-palette-dark`). AFTER: `evidence/after-wide-{light,dark}.png`, `evidence/after-turn-panel-{light,dark}.png`, `evidence/after-390-{light,dark}.png`, `evidence/after-footer-branch-{light,dark}.png`; dark screenshots verified dark. Walked states: fixed composer/footer with transcript-only scroll at wide and 390, Tabler plus attach, footer folder/Local/branch with long-branch truncation and hidden branch on non-repo, real-model turn timer/injected-context panel/AGENTS body/tool row/reply, failed/cancelled/old-log turns, navigation rail marks/preview card/scroll/active tracking and hidden states, light and dark palettes.
+
+### Quality checklist
+
+- Decoration: verified - no added decorative chrome; footer/panel/rail use existing harness tokens and Tabler icons; trailing labels/edges follow the owner's screenshot measures.
+- States and feedback: verified - loading/live (Working for Ns), completed, stopped, failed + Retry, empty session greeting, non-git branch omitted without error; live rail count/preview updates while streaming.
+- Accessibility: verified - translated aria-labels, aria-expanded/aria-controls on timer/rows, aria-current on active mark, visible 2 px focus outlines, keyboard Enter/Space, sr-only status announcements without per-second chatter, reduced-motion honoured, contrast measured 6.3:1/8.16:1 muted and 17.9:1/18.5:1 foreground in light/dark; targets 28 px timer/retry and rail marks follow the specified 20x2/10 px pitch geometry (not checked: full screen-reader pass, right-to-left layouts).
+- Not checked: compatibility in browsers without CSS container queries / `:has()` (Chromium walk only).
+
+## Tokens
+- implementer (live run): not available
+
+STATUS: DONE

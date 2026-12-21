@@ -69,3 +69,12 @@ overrides the scroll-to-bottom accessible name (the workspace passes
 and `downloadEnabled` turns off the download toolbar. Projected empty content is still matched by
 the `ngx-decaf-chat-greeting, [chatConversationEmpty]` selector, so wrap projected content in an
 element carrying `chatConversationEmpty` when it needs extra layout.
+
+
+## Workspace fill layout
+
+In the workspace chat the conversation root stays `h-full min-h-0` / `flex-1` inside a
+parent-relative fill column (`h-full min-h-0`), so `[data-slot="transcript"]` is the only
+vertical scroller and the composer, footer and turn navigation rail stay fixed around it; the
+transcript carries the `data-nav-id` anchors on user message wrappers used by the navigation
+rail. No input or output changed.

@@ -50,3 +50,11 @@ row with agent name, task and status) shows formatted `Arguments` and `Result` J
 `formatToolValue`. Running states show a spinner and the translated running label; failed states show the translated failed label in the error tone instead of the running label or edit counts, and an expanded failed edit shows its error result below the diff. Tool input arguments may be an object or a JSON-encoded string (the durable/live tool-call shape); the row helpers parse the string before reading target path/command, diff lines and subagent fields. The exported
 helpers `chatToolKind`, `chatToolTarget`, `chatToolEditPath` and `chatToolDiff` are pure and shared
 with the tool-group summary in `chat-message`.
+
+
+## Workspace turn integration
+
+The workspace chat keeps tool calls inside the assistant message below the turn telemetry panel
+and renders each call through `variant="row"` (single calls directly, consecutive calls through
+the `chat-message` group). No API change: row expansion, arguments/result panes, diff counts and
+failed-state labels are the same contract described above.

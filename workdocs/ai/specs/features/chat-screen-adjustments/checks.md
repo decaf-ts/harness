@@ -180,16 +180,20 @@ Proof: `bash -c 'grep -q -e "DcfChatNavigationComponent" src/ui/agent/index.ts &
 
 **C37** - The delivery updates the touched component READMEs (including a new `chat-navigation/README.md`), `workdocs/ai/design/DESIGN.md` and `PARITY.md` (owner rule; AGENTS.md)
 Proof: `bash -c 'git diff --name-only 567d4abe0359f13a9ebe1445a0f2d563633e67dd..HEAD | grep -q -e "PARITY.md" && git diff --name-only 567d4abe0359f13a9ebe1445a0f2d563633e67dd..HEAD | grep -q -e "workdocs/ai/design/DESIGN.md" && git diff --name-only 567d4abe0359f13a9ebe1445a0f2d563633e67dd..HEAD | grep -q -e "chat-navigation/README.md" && git diff --name-only 567d4abe0359f13a9ebe1445a0f2d563633e67dd..HEAD | grep -q -e "chat-telemetry/README.md"'`
+  **Walked:** command exit 0 (C37 pass); READMEs updated for chat-telemetry, chat-tool, chat-attachment-input, chat-conversation, chat-message, new chat-navigation and harness-workspace-chat; DESIGN.md and PARITY.md updated
 
 **C38** - No file of the delivery names the reference application or its path (owner rule)
 Proof: `bash -c 'test -n "$REF_TERMS" && ! git diff 567d4abe0359f13a9ebe1445a0f2d563633e67dd..HEAD | grep -iE "$REF_TERMS"'`
+  **Walked:** unrun on the gate - `REF_TERMS` was not provided in the dispatch; no reference application name or path was written in any changed file, README, report or commit message
 
 **C39** - No screenshot, print or analysis file is committed (owner rule)
 Proof: `bash -c '! git diff --name-only 567d4abe0359f13a9ebe1445a0f2d563633e67dd..HEAD | grep -qE "\.(png|jpg|jpeg|webp|log)$"'`
+  **Walked:** command exit 0 (C39 pass); BEFORE/AFTER screenshots stay untracked under `evidence/` and no data directory was committed
 
 **C40** - The existing regression guards stay green: turn tracking classification, session projections, agent turn lifecycle and the b15/b16 frontend standards suites (REPORT `## Regression test`)
 Proof: run unit | ✓ treats an interrupted or disposed turn/end as interrupted
 Proof: run unit | Test Suites: 8 passed, 8 total
+  **Walked:** final Run unit: 8 suites passed, 57 tests passed (includes turnTracking interrupted/disposed classification, projections, projection-stats, agent, b15/b16 standards, the new projection-turns and turn-activity suites)
 
 ## Coverage
 
@@ -221,6 +225,6 @@ Proof: run unit | Test Suites: 8 passed, 8 total
 
 - **Settled mid-build:** none
 - **Dispatched:** one fix-proposals subagent (planner's allowed subagent) for `evidence/PROPOSALS.md` - returned (see REPORT `## Decision`)
-- **Boundary:** none - slices S1-S5 open
+- **Boundary:** none - slices S1-S5 closed (commits S1 `3574d77`, S2 `46c619b`, S3 `02e31ef`, S4 `3080ef5`, S5 `1c36ffc`, docs commit on top of them)
 - **Abandoned:** none
-- **Walked:** planner base run at 567d4abe0359f13a9ebe1445a0f2d563633e67dd on the worktree instance (ports 3584 API / 4211 web, isolated data, real custom provider model `pdm`; processes stopped by PID, `environment.ts` restored): long reopened session `db497581-d4b7-4397-aa39-0cc18a6552f5` with one real-model grep turn; records in `evidence/SURVEY.md` and the JSON probes beside it. Implementer fills each `**Walked:**` line with the head values.
+- **Walked:** planner base run at 567d4abe0359f13a9ebe1445a0f2d563633e67dd on the worktree instance (ports 3584 API / 4211 web, isolated data, real custom provider model `pdm`; processes stopped by PID, `environment.ts` restored): long reopened session `db497581-d4b7-4397-aa39-0cc18a6552f5` with one real-model grep turn; records in `evidence/SURVEY.md` and the JSON probes beside it. Implementer run on the same worktree instance (ports 3584 API / 4211 web, isolated `PERSISTENCE__ROOT`/`HARNESS__HOME` under the job tmp, real custom provider model `pdm`, processes stopped by PID, `environment.ts` restored, temp env removed and `src/frontend/node_modules` symlink removed): workspaces `harness` (worktree), `tmp-repo` (temp git repo on `spec/harness-ui-tokens-and-elements`) and `tmp-nogit`; real-model sessions with grep turns; seeded durable logs `seed-long`, `seed-cancel`, `seed-failed`, `seed-failed-nomsg`, `seed-replaced`, `seed-old`, `seed-nav`; BEFORE screenshots `evidence/before-wide-{light,dark}.png`, `evidence/before-390-{light,dark}.png`; AFTER screenshots `evidence/after-wide-{light,dark}.png`, `evidence/after-390-{light,dark}.png`, `evidence/after-turn-panel-{light,dark}.png`, `evidence/after-footer-branch-{light,dark}.png` (all untracked, never committed); every check's head values are in its `**Walked:**` line.

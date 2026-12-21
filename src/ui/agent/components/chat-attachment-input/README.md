@@ -71,4 +71,4 @@ The spec preserves the upstream behavior tests and adds the shared component, th
 | `iconSize` | `number` | `20` | Pixel size of the `+` sprite glyph. |
 | `showHint` | `boolean` | `true` | When `false` the paste-hint paragraph is not rendered. |
 | `tooltip` | `string` | `component.agent.attachment_input.add` | Translation key of the trigger tooltip/title. |
-| `glyph` theme slot | `string` | `''` | Non-empty replaces the sprite glyph with a CSS mask (the workspace passes its 14 px plus glyph). |
+| `glyph` theme slot | `string` | `''` | Non-empty replaces the sprite glyph with a CSS mask. The workspace no longer overrides it: the attach button renders the fallback `ngx-decaf-chat-icon name="plus"` (Tabler `tabler-plus`) at `iconSize` 14. |

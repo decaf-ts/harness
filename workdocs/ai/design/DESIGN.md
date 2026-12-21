@@ -280,7 +280,7 @@ Weights: medium `500`, semibold `600`, bold `700`, extrabold `800`. Line heights
 
 ### Content widths
 
-- Workspace chat transcript column: `max-w-3xl` (768 px) centred with transcript padding `20px 16px 0` and `18px` between turn items; the composer card stays capped at `768px` and centred.
+- Workspace chat transcript column: `max-w-3xl` (768 px) centred with transcript padding `20px 16px 0` and `18px` between turn items; the composer card stays capped at `768px` and centred. The workspace chat fills the shell main region with the transcript as the only vertical scroller; the footer row sits under the composer (24 px high, 12 px top margin) and the navigation rail sits in the trailing gutter.
 - Project page: three-column layout `minmax(180px, 220px) minmax(0, 1fr) minmax(220px, 280px)`, collapsing to two columns at `1280px` and one at `1024px`; the project list is 3 cards per row, 2 at `1024px`, 1 at `640px`.
 - Workspace session page: `minmax(180px, 240px) minmax(0, 1fr) minmax(240px, 320px)`, two columns at `1100px`, one at `640px`.
 - Providers page: main + `minmax(18rem, 22rem)` routing column, one column at `960px`.
@@ -360,6 +360,49 @@ the transcript viewport, so it never covers text. The per-turn timer and approva
 separate slices and remain out of this body pass.
 
 While a turn runs the composer stays editable: Enter with a draft queues it as a dashed, transparent user bubble (`w-fit max-w-[min(78%,560px)]`) that flushes as a normal user turn when the chat goes idle; the Stop button always cancels the turn without queueing and leaves any draft in place; the queue is cleared on session/workspace switch. A failed turn renders an in-turn error block (768 px column, alert-circle title in the danger token, mono 12 px message on the raised fill, ghost 28 px Retry that resends the last user message) and the top banner stays hidden. Live tool rows settle from `tool/call`/`tool/result` with per-step reasoning/text ids; composer and sidebar controls show solid 2 px focus outlines, the hidden file input is not a tab stop, and `/files/settings` is only requested when the Files plugin is enabled. The workspace top tab strip spans the region with flush tabs capped at `--dcf-harness-size-shell-tab-max` (180 px) and ellipsis, scrolling the active tab into view on tab changes and window resize.
+
+### Workspace chat shell, footer, turn activity and navigation
+
+- The workspace route fills the shell main region without page scroll: the route-scoped rules in
+  `src/frontend/src/global.scss` (scoped by `[data-testid="workspace-chat"]`) set `ion-content`
+  `--overflow: hidden`, remove the container's `min-h-screen` and vertical padding and make the
+  page/card chain height-constrained; the chat root is a parent-relative `h-full min-h-0` flex
+  column (`@container`), the transcript is the only scroller, and the composer block and footer
+  are `shrink-0`. The viewport subtraction `100dvh - 134px` is gone.
+- The attach button renders the shared attachment-input fallback `ngx-decaf-chat-icon name="plus"`
+  (Tabler `tabler-plus`) at 14 px; the workspace no longer passes the `/assets/harness/icons/plus.svg`
+  mask glyph.
+- Footer row below the composer: 24 px high, 12 px top margin, muted 13 px text, 14 px Tabler
+  icons (`folder`, `device-laptop`, `git-branch`), 8 px icon-to-label gap, 20 px between the
+  folder, "Local" and branch items. The branch name is middle-truncated keeping the leading
+  segment and the head/tail of the last segment with the full name in `title` and the
+  `Branch: <name>` accessible name; it comes from `GET /workspaces/:workspaceId/branch`
+  (`WorkspaceRegistry` + lazy `GitService`), absent for non-repos/unreadable branches.
+- Turn activity (placement A): between the user message and the assistant message a 28 px header
+  button (8 px padding-bottom, 1 px column divider, 14 px muted text to foreground on hover in
+  100 ms, chevron) reads `Working for Ns` while live (1 s tick), `Completed in <duration>`
+  (`formatTurnDuration`: `1s`, `3s`, `1m 5s`, `1h 2m`), `Stopped` or `Failed`; a visually hidden
+  status region announces only the status words once each. The panel toggles a collapsible
+  "Injected context" group with one row per injected entry in log order (instruction files by
+  display name, runtime/plugin sections as `runtime-context`, time section as `time-context`,
+  latest reminder as `latest-reminder`, skill catalog as `skill-catalog`; old logs fall back to a
+  single `System prompt` row) labelled `Injected context · <producer>`; a row expands a card
+  headed `<producer> · loaded` with a focusable monospace `pre` (max-height 141 px, overflow auto,
+  `tabindex="0"`). A failed turn shows its error block and Retry under the divider. Tool rows
+  stay in the assistant message below the injected-context group and the reply follows. Every
+  timer, divider, row and body surface uses `--dcf-harness-*` tokens in both palettes.
+- Chat navigation rail: a new `ngx-decaf-chat-navigation` component (`DcfChatNavigationComponent`
+  in `src/ui/agent/components/chat-navigation`) renders one 20 x 2 px mark per user message at a
+  10 px pitch in the trailing gutter beside the 768 px column; inactive marks scale to 60% in
+  the muted token, the active mark is full width in the foreground token. The rail hides below
+  two user messages, at 390 px and when the container is under 900 px (the right panel at 1440 px
+  leaves no usable gutter). Hover/focus shows a 300 px preview card to the left (max-height
+  100 px, padding 10x12 px, 14 px radius, elevated surface) with the user title on one 13 px
+  medium truncated line and the reply preview clamped to three 12 px muted lines 4 px below;
+  marks are labelled `button`s (`Jump to message N: <title>`, `aria-current="true"` on the
+  active mark). Activation scrolls the matching user message to the top of the transcript
+  scroller; the active mark tracks the top-area user message while scrolling and items/previews
+  update live while a reply streams; motion respects `prefers-reduced-motion`.
 
 ### Menu/sidebar
 

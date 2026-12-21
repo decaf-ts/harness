@@ -126,3 +126,12 @@ row through `ngx-decaf-chat-tool` with the optional `toolTheme` override. The ex
 The exported `formatMessageTimestamp` helper and the public `formatTimestamp(value, now?)` method
 format timestamps as `HH:MM` (today), `Yesterday · HH:MM` (yesterday), a localized date and time
 (older), or nothing for missing/unparsable values, using `component.agent.message.yesterday`.
+
+
+## Workspace turn layout
+
+The workspace chat renders each assistant message after that turn's `ngx-decaf-chat-telemetry`
+(`variant="turn"`) header and injected-context panel, so tool rows (via `groupTools` and
+`ngx-decaf-chat-tool variant="row"`) appear between the injected-context group and the reply
+text, and the user message wrapper carries the navigation anchor attribute. No input or output
+changed.
