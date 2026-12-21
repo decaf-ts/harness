@@ -1,0 +1,13 @@
+README.md:644:`https://<redacted: internal host>/v1`). The form accepts a raw `apiKey` once; the
+README.md:1749:`https://<redacted: internal host>/v1`. Use a model id exposed by that router for
+README.md:1764:    "baseUrl": "https://<redacted: internal host>/v1",
+plugins/providers/tests/unit/providers-service.test.ts:162:        baseUrl: "https://<redacted: internal host>/v1",
+plugins/providers/tests/unit/providers-service.test.ts:168:    expect(created.baseUrl).toBe("https://<redacted: internal host>/v1");
+src/ui/harness/providers/harness-provider-manager/harness-provider-manager.component.spec.ts:419:      component.formBaseUrl.set('https://<redacted: internal host>/v1');
+src/ui/harness/providers/harness-provider-manager/harness-provider-manager.component.spec.ts:475:        baseUrl: 'https://<redacted: internal host>/v1',
+tests/e2e/saa-4622-first-open-flow.e2e.ts:599:    await expect(baseUrlInput).toHaveValue("https://<redacted: internal host>/v1");
+tests/integration/core/providers/provider-credential-onboarding.test.ts:21:const BASE_URL = "https://<redacted: internal host>/v1";
+workdocs/5-HowToUse.md:538:`https://<redacted: internal host>/v1`). The form accepts a raw `apiKey` once; the
+workdocs/5-HowToUse.md:1642:`https://<redacted: internal host>/v1`. Use a model id exposed by that router for
+workdocs/5-HowToUse.md:1657:    "baseUrl": "https://<redacted: internal host>/v1",
+workdocs/user-guide/user-guide.md:133:   base URL `https://<redacted: internal host>/v1`; paste the provider's API key

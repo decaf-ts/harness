@@ -1,0 +1,15 @@
+plugins/providers/tests/unit/providers-service.test.ts
+README.md
+src/ui/harness/providers/harness-provider-manager/harness-provider-manager.component.spec.ts
+tests/e2e/saa-4622-first-open-flow.e2e.ts
+tests/integration/core/providers/provider-credential-onboarding.test.ts
+workdocs/5-HowToUse.md
+workdocs/user-guide/user-guide.md
+---
+plugins/providers/tests/unit/providers-service.test.ts:2
+README.md:3
+src/ui/harness/providers/harness-provider-manager/harness-provider-manager.component.spec.ts:2
+tests/e2e/saa-4622-first-open-flow.e2e.ts:1
+tests/integration/core/providers/provider-credential-onboarding.test.ts:1
+workdocs/5-HowToUse.md:3
+workdocs/user-guide/user-guide.md:1
