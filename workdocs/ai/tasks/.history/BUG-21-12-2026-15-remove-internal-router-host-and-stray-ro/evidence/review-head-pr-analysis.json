@@ -1,0 +1,214 @@
+{
+  "status": "analyzed",
+  "summary": {
+    "files_changed": 17,
+    "total_additions": 368,
+    "total_deletions": 13,
+    "complexity_score": 4,
+    "complexity_label": "Moderate",
+    "commits": 2
+  },
+  "risks": {
+    "critical": [],
+    "high": [],
+    "medium": [
+      {
+        "name": "analyzer_disable",
+        "severity": "medium",
+        "message": "Static-analyzer rule disabled (ESLint / Roslyn / SuppressMessage / @SuppressWarnings)",
+        "file": "workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/REPORT.md",
+        "count": 1
+      }
+    ],
+    "low": []
+  },
+  "files": [
+    {
+      "path": "plugins/providers/tests/unit/providers-service.test.ts",
+      "status": "modified",
+      "category": "medium",
+      "priority_weight": 3,
+      "additions": 2,
+      "deletions": 2,
+      "risks": []
+    },
+    {
+      "path": "settings-imenu-1440.png",
+      "status": "deleted",
+      "category": "medium",
+      "priority_weight": 2,
+      "additions": 0,
+      "deletions": 0,
+      "risks": []
+    },
+    {
+      "path": "README.md",
+      "status": "modified",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 3,
+      "deletions": 3,
+      "risks": []
+    },
+    {
+      "path": "src/ui/harness/providers/harness-provider-manager/harness-provider-manager.component.spec.ts",
+      "status": "modified",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 2,
+      "deletions": 2,
+      "risks": []
+    },
+    {
+      "path": "tests/e2e/saa-4622-first-open-flow.e2e.ts",
+      "status": "modified",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 1,
+      "deletions": 1,
+      "risks": []
+    },
+    {
+      "path": "tests/integration/core/providers/provider-credential-onboarding.test.ts",
+      "status": "modified",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 1,
+      "deletions": 1,
+      "risks": []
+    },
+    {
+      "path": "workdocs/5-HowToUse.md",
+      "status": "modified",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 3,
+      "deletions": 3,
+      "risks": []
+    },
+    {
+      "path": "workdocs/ai/artifacts/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro.md",
+      "status": "added",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 48,
+      "deletions": 0,
+      "risks": []
+    },
+    {
+      "path": "workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/REPORT.md",
+      "status": "added",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 181,
+      "deletions": 0,
+      "risks": [
+        {
+          "name": "analyzer_disable",
+          "severity": "medium",
+          "message": "Static-analyzer rule disabled (ESLint / Roslyn / SuppressMessage / @SuppressWarnings)",
+          "file": "workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/REPORT.md",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/evidence/REPRO.md",
+      "status": "added",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 79,
+      "deletions": 0,
+      "risks": []
+    },
+    {
+      "path": "workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/evidence/after-host-grep.log",
+      "status": "added",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 2,
+      "deletions": 0,
+      "risks": []
+    },
+    {
+      "path": "workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/evidence/after-stray-file.log",
+      "status": "added",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 3,
+      "deletions": 0,
+      "risks": []
+    },
+    {
+      "path": "workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/evidence/before-derived-check.log",
+      "status": "added",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 12,
+      "deletions": 0,
+      "risks": []
+    },
+    {
+      "path": "workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/evidence/before-host-files.log",
+      "status": "added",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 15,
+      "deletions": 0,
+      "risks": []
+    },
+    {
+      "path": "workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/evidence/before-host-grep.log",
+      "status": "added",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 13,
+      "deletions": 0,
+      "risks": []
+    },
+    {
+      "path": "workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/evidence/before-stray-file.log",
+      "status": "added",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 2,
+      "deletions": 0,
+      "risks": []
+    },
+    {
+      "path": "workdocs/user-guide/user-guide.md",
+      "status": "modified",
+      "category": "low",
+      "priority_weight": 1,
+      "additions": 1,
+      "deletions": 1,
+      "risks": []
+    }
+  ],
+  "commit_issues": [
+    {
+      "commit": "b54fec2",
+      "issue": "Does not follow conventional commit format"
+    },
+    {
+      "commit": "b54fec2",
+      "issue": "Commit message exceeds 72 characters"
+    },
+    {
+      "commit": "73675e1",
+      "issue": "Does not follow conventional commit format"
+    }
+  ],
+  "review_order": [
+    "plugins/providers/tests/unit/providers-service.test.ts",
+    "settings-imenu-1440.png",
+    "README.md",
+    "src/ui/harness/providers/harness-provider-manager/harness-provider-manager.component.spec.ts",
+    "tests/e2e/saa-4622-first-open-flow.e2e.ts",
+    "tests/integration/core/providers/provider-credential-onboarding.test.ts",
+    "workdocs/5-HowToUse.md",
+    "workdocs/ai/artifacts/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro.md",
+    "workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/REPORT.md",
+    "workdocs/ai/tasks/BUG-21-12-2026-15-remove-internal-router-host-and-stray-ro/evidence/REPRO.md"
+  ]
+}

@@ -85,8 +85,8 @@ commits or evidence.
 
 ## Tokens
 
-- planner: not available
-- implementer: not available
+- planner: input=756955 output=48270 cache_read=5072366 cache_write=0 cost_usd=~10.51 (session-usage.py)
+- implementer: input=558556 output=8551 cache_read=1374081 cache_write=0 cost_usd=~4.79 (session-usage.py)
 
 ## Implementation
 
@@ -176,6 +176,7 @@ Full suite not run (not required for this scoped literal/deletion change).
 
 ### Commits
 
-- `PENDING_SHA` — DECAF-895 fix(docs): replace internal router host and remove stray screenshot
+- `b54fec2e1221b0c637a768558282d50ddc97d942` — DECAF-895 fix(docs): replace internal router host and remove stray screenshot
 
 STATUS: DONE
+COMMITTED: b54fec2e1221b0c637a768558282d50ddc97d942
