@@ -18,6 +18,7 @@ import {
   type PromptAssembly,
 } from "../prompt/SystemPromptService";
 import { LlmSelector } from "../llm/LlmSelector";
+import { MockLlmService } from "../llm/MockLlmService";
 import { LlmRoutingService } from "../ai/routing/LlmRoutingService";
 import type { LlmSelection } from "../ai/models";
 import type {
@@ -348,6 +349,7 @@ export class AgentLoopService extends Service {
   protected routing!: LlmRoutingService;
 
   private readonly agents = new Map<string, Agent>();
+  private mock?: MockLlmService;
   private maxSteps = DEFAULT_MAX_STEPS;
 
   /**
@@ -1027,6 +1029,24 @@ export class AgentLoopService extends Service {
     recordHeader: (selection: LlmSelection, request: LlmRequest) => Promise<void>,
     ...args: MaybeContextualArg<any>
   ): Promise<{ response: LlmResponse; selection?: LlmSelection }> {
+    // A mock turn is answered by mock: no routing chain, and never by the
+    // client the selector happens to have booted.
+    if (primary.provider === "mock") {
+      let client = llm;
+      if (llm instanceof LlmSelector && llm.provider !== "mock") {
+        if (!this.mock) {
+          const mock = new MockLlmService();
+          await mock.boot({ provider: "mock", model: primary.model });
+          this.mock = mock;
+        }
+        client = this.mock;
+      }
+      await recordHeader(primary, request);
+      return {
+        response: await client.stream(request, onChunk, ...args),
+        selection: primary,
+      };
+    }
     const routing = this.routing;
     if (!routing) {
       await recordHeader(primary, request);

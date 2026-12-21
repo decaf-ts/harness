@@ -656,7 +656,14 @@ export class SessionsApiService extends Service {
    */
   async sendMessage(
     sessionId: string,
-    input: string | { content: string; attachments?: readonly unknown[] },
+    input:
+      | string
+      | {
+          content: string;
+          attachments?: readonly unknown[];
+          provider?: string;
+          model?: string;
+        },
     ...args: MaybeContextualArg<any>
   ): Promise<EnqueuedMessage> {
     const { log, ctx } = (
@@ -683,17 +690,28 @@ export class SessionsApiService extends Service {
       );
     }
     const session = await this.sessions.getSession(sessionId, ...args);
-    const resolved = this.llm.resolveSelection({
+    let resolved = this.llm.resolveSelection({
       ...(session.provider ? { provider: session.provider } : {}),
       ...(session.model ? { model: session.model } : {}),
     });
-    const selection = {
-      provider: resolved.provider,
-      model:
-        session.model && session.model.length > 0
-          ? session.model
-          : resolved.model,
-    };
+    let model = session.model || resolved.model;
+    const picked = typeof input === "string" ? undefined : input;
+    // Only a pick into or out of mock is honoured here; a pick between real
+    // providers is TICKET-20-12-2026-01.
+    if (
+      picked?.provider &&
+      (picked.provider === "mock" || resolved.provider === "mock")
+    ) {
+      resolved = this.llm.resolveSelection({
+        provider: picked.provider,
+        // no model for mock: an unknown one would resolve to the default provider
+        ...(picked.provider !== "mock" && picked.model
+          ? { model: picked.model }
+          : {}),
+      });
+      model = resolved.model;
+    }
+    const selection = { provider: resolved.provider, model };
     if (
       selection.provider !== session.provider ||
       selection.model !== session.model

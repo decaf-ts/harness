@@ -308,7 +308,7 @@ export class WorkspaceService {
     if (!model) return undefined;
     const effort = this.selectedEffort() ?? undefined;
     return {
-      ...(model.provider ? { provider: model.provider } : {}),
+      ...(model.providerId ? { provider: model.providerId } : {}),
       model: model.id,
       ...(effort ? { reasoningEffort: effort } : {}),
       ...(this.fastMode() && model.supportsFast === true ? { fastMode: true } : {}),

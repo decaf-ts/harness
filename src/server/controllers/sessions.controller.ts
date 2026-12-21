@@ -300,6 +300,8 @@ export class SessionsController {
       message?: string;
       input?: string;
       attachments?: unknown[];
+      provider?: string;
+      model?: string;
     } = {}
   ): Promise<EnqueuedMessage> {
     const content = body?.content ?? body?.message ?? body?.input;
@@ -312,7 +314,14 @@ export class SessionsController {
     }
     return this.sessions.sendMessage(
       id,
-      { content, attachments: body?.attachments },
+      {
+        content,
+        attachments: body?.attachments,
+        ...(typeof body?.provider === "string"
+          ? { provider: body.provider }
+          : {}),
+        ...(typeof body?.model === "string" ? { model: body.model } : {}),
+      },
       this.context
     );
   }
