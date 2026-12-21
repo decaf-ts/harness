@@ -244,3 +244,156 @@ JSDoc/TSDoc updated or added for: `PluginSettingsEntry.model`/`component`/`load`
 - **Quality checklist:** anti-AI-slop/decorative restraint verified from the untracked screenshots matching the existing settings shell; states and feedback verified (loading/not-found/error+Retry, save toast); accessibility verified (translated accessible names, `role="alert"` error state, `aria-expanded`, contrast and alignment measurements, WCAG 2.2 AA 4.5:1 text / 3:1 non-text); both locales and both palettes checked; no library edits, no hex/rgb literals, no `style` attributes.
 
 STATUS: DONE
+
+## Review
+
+**Reviewer:** 2026-12-21, worktree `.claude/worktrees/genui`, branch `task/genui-2f58d598`,
+group 4 head `cc9e6a8108ef22351f450637a47c9a590eb64124`, base
+`cf7d325230df8f697295a87bbe5ed4c188410364`. Group 4 commits reviewed: `27e1376`, `679a3d1`,
+`cc9e6a8` (per-commit `git show` and the task-path diff scoped to the `## Files to change` list
+plus the flagged `DESIGN.md`/`PARITY.md`; other groups' commits on shared i18n/API files
+excluded). Read-only on code except the doc fixes below (`8a370bc`, comment-only). Text evidence:
+`evidence/review-head-gates.txt`, `evidence/review-head-walk.txt`,
+`evidence/review-head-walk.json`, `evidence/review-head-c9-baseline.txt`,
+`evidence/review-head-c11.txt` (all untracked).
+
+Skills reviewed: `decaf-angular-consumer` (settings menu/main/registry reuse the existing library
+components; `HarnessProvidersPage` imported from `@harness/ui`; no library edit),
+`decaf-angular-component` (touched components keep `theme.ts` slots and OnPush; no new component),
+`decaf-angular-styling` (`global.scss` uses `var(--dcf-harness-*)` tokens and dark pairs, no hex/rgb
+literal or inline style), `decaf-angular-renderer` (model renderer flow kept; component-backed
+section through `NgComponentOutlet`), `decaf-angular-testing` (browser walks as proofs per paused
+Vitest at base), `typescript` (typed `HarnessWorkflowPreferences`/`Patch`,
+`HarnessWorkflowCheckpoint`, `PluginSettingsEntry.component`), `skt-code-documenter` (JSDoc on
+touched symbols; two stale module summaries fixed below), `accessibility-audit` (`role="alert"`,
+translated accessible names, `aria-expanded`, contrast), `code-reviewer` (correctness, contract,
+regression and diff hygiene).
+
+### Gates rerun at group 4 head (clean `git archive cc9e6a8` copy, one heavy command at a time)
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Root typecheck | `npx tsc -p tsconfig.json --noEmit` | exit 0 (`TypeScript: No errors found`) |
+| Frontend typecheck gate | `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 \| grep 'error TS' \| grep -vc TS6059)" = 0` | exit 0 |
+| Build | `npm run build` | exit 0 (`Command - Scripts built successfully.`); generated `environment.ts` restored to committed content |
+| C11 diff audit | exact command in `checks.md` (head `cc9e6a8`) | exit 0; no added hex/rgb/rgba/`style=` line and no `node_modules/@decaf-ts/for-angular`/`angular-lib` path changed |
+| Workflow regression guard | `NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=4096" npx jest tests/integration/server/workflow-settings-regression.test.ts --runInBand --verbose` | `Test Suites: 1 passed, 1 total`; `Tests: 2 passed, 2 total`; exit 0 |
+
+Not run per dispatch: frontend Vitest, `npm run lint` / frontend eslint, full test suites, library
+build, dependency installs, remote git.
+
+### Live scenario at head (real `custom` provider env, text evidence only)
+
+API `node --env-file=/home/demerson/development/pdm/harness/.env.local` (model `pdm`, key never
+printed) on `127.0.0.1:4631`, isolated `HARNESS__HOME`/`PERSISTENCE__ROOT` under the job scratch
+dir, `PLUGINS__ENABLED__0=@decaf-ts/harness-workflow`; Angular dev server from the archive copy on
+`127.0.0.1:4632`; Playwright init script set `HARNESS_API_BASE_URL`, `dcf-lang` and
+`dcf-color-scheme`; workspace `Review Head Walk` created under the isolated home; processes
+stopped by PID; ports closed.
+
+- **C1 - PASS**: `/settings/workflow` en labels `Poteto default, Budget, Restrict subagent models,
+  Checkpoint context percent, Checkpoint trigger turns, Checkpoint repeat turns, Updated at`; pt
+  `Poteto predefinido, Orçamento, Restringir modelos de subagente, Percentagem de contexto do
+  checkpoint, Turnos de acionamento do checkpoint, Turnos de repetição do checkpoint, Atualizado
+  em`; `harness.workflow.preferences` DOM matches 0 in both.
+- **C2 - PASS**: `PUT /workflow/settings` seed `{potetoDefault:true, budget:"walk-budget",
+  restrictSubagentModels:true, checkpoint:{contextPercent:42, triggerTurns:5, repeatTurns:2}}`
+  200; `GET /workflow/settings` snapshot `restrictSubagentModels:true`, checkpoint 42/5/2;
+  form reads `potetoDefault=true`, `restrictSubagentModels=true`, checkpoint 42/5/2, budget
+  `walk-budget`.
+- **C3 - PASS**: changed `restrictSubagentModels=false`, `potetoDefault=false`, checkpoint 55/7/3,
+  budget `walk-budget`; `PUT /workflow/settings` body
+  `{"potetoDefault":false,"budget":"walk-budget","restrictSubagentModels":false,"checkpoint":{"contextPercent":55,"triggerTurns":7,"repeatTurns":3}}`
+  -> 200; reopening reads 55/7/3, both booleans false, budget `walk-budget`.
+- **C4 - PASS**: menu en `Back to main menu, Workspace, Branding, Providers, Browser, Files, Gen
+  UI, Memory, Modlens, Terminal, Workflow`; pt `Voltar ao menu principal, Workspace, Marca,
+  Fornecedores, Browser, Files, Gen UI, Memory, Modlens, Terminal, Workflow`; `/settings/providers`
+  title `Providers` (pt `Fornecedores`), heading `Providers` (pt `Provedores`), 4 cards matching
+  `GET /ai/providers` (`provider-deepseek`, `provider-mock`, `provider-custom`, `provider-openai`),
+  `ngx-decaf-harness-provider-manager` count 0 (`providerManagement=false`).
+- **C5 - PASS**: `/settings/does-not-exist` en `Plugin not found / No installed plugin matches
+  this id.`; pt `Plugin não encontrado / Nenhum plugin instalado corresponde a este id.`; loading
+  count 0 in both.
+- **C6 - PASS**: delayed `GET /workflow/settings` then 500: pending `main-loading` count 1
+  (`Loading…`); failure shows `Could not load the installed plugins.` +
+  `[HarnessHttpError][500] Harness REST GET /workflow/settings failed: walk injected failure
+  (HTTP 500)` in `role="alert"` with `Retry`; Retry after unroute loads the form (checkpoint 55,
+  `restrictSubagentModels=false`, error count 0).
+- **C7 - PASS**: light Start Session/Sign In/Update bg `oklch(0.24 0 0)` rgb(31,31,31), text
+  `oklch(0.97 0 0)` rgb(245,245,245), contrast 15.12:1; dark `.dcf-palette-dark` bg
+  `oklch(0.9 0.002 250)` rgb(221,222,223), text `oklch(0.21 0.002 250)` rgb(24,24,25), contrast
+  13.17:1; root tokens match `--dcf-harness-color-primary` / `-primary-contrast`.
+- **C8 - PASS**: light on `workingEnabled` track `oklch(0.24 0 0)` / knob `oklch(0.97 0 0)`
+  15.12:1, light off `enabled` track `oklch(0.48 0 0)` / knob `oklch(0.97 0 0)` 6.04:1; dark on
+  track `oklch(0.9 0.002 250)` / knob `oklch(0.21 0.002 250)` 13.17:1, dark off track
+  `oklch(0.72 0.002 250)` / knob `oklch(0.21 0.002 250)` 7.19:1; colors match
+  `--dcf-harness-color-medium` / `-settings-switch-on` / `-primary-contrast`.
+- **C9 - PASS**: custom skill root label vs sibling switcher labels deltas 0 px on label left, text
+  left, span top-in-label and text-node top-in-label (light and dark); colour equal in both
+  palettes (`oklch(0.373 0.034 259.733)` light, `oklch(0.872 0.01 258.338)` dark; 14px/20px,
+  weight 500); contrast 10.3:1 light vs rgb(255,255,255) and 12.05:1 dark vs
+  `oklch(0.21 0.002 250)` (`evidence/review-head-c9-baseline.txt`).
+- **C10 - PASS**: 390x844 `/home`: en closed `Expand sidebar`/`aria-expanded=false`, open
+  `Collapse sidebar`/`true`, closed again `Expand sidebar`/`false`; pt closed `Expandir barra
+  lateral`/`false`, open `Recolher barra lateral`/`true`, closed again `Expandir barra
+  lateral`/`false`.
+- **C11 - PASS**: diff audit exit 0 at `cc9e6a8` (`evidence/review-head-c11.txt`).
+
+### Static verification
+
+- `updateWorkflowPreferences` matches `WorkflowSettingsController.ts` (`restrictSubagentModels`
+  boolean, nested `checkpoint` object) and `WorkflowPreferencesService.toSnapshot` (`potetoDefault`,
+  `restrictSubagentModels`, nested `checkpoint` numbers, `budget?`, `updatedAt`); save sends
+  `budget: null` when cleared (matches `WorkflowPreferencesPatch` clearing semantics).
+- Both `en.json` and `pt.json` carry the four `harness.workflow.preferences.*.label` keys and
+  `settings.menu.providers`; existing `settings.notFound`/`notFoundHint`/`loadError`/`retry` are
+  present in both; both JSON files parse.
+- `MainComponent` and `SettingsMenuComponent` keep `ChangeDetectionStrategy.OnPush`; `mainSeq`
+  sequence guard preserved on every `loadMain` transition (`loading` -> model/component/notFound/
+  error); Retry closure re-runs `loadMain(key)` and increments the sequence.
+- Visual rules use `var(--dcf-harness-*)` and `var(--color-gray-700/300)` tokens with
+  `.dcf-palette-dark` pairs; no hex/rgb literal, no `style` attribute; no edit under
+  `@decaf-ts/for-angular` or `angular-lib`; no new component, route, dependency or library edit in
+  the three commits.
+- `DESIGN.md` settings-menu/controls and `PARITY.md` settings-pages row updated to match the
+  delivered behaviour; source artifacts in `workdocs/ai/artifacts/` untouched; no
+  screenshot/data/`environment.ts` committed; no reference application name or path added; commit
+  subjects follow `DECAF-895` with no AI attribution.
+
+### Refusing findings
+
+None. All 11 checks pass at group 4 head with reproducing command output; the flagged decisions
+(`HarnessProvidersPage` read-only catalogue, `global.scss` overrides, `budget: null`, component
+prop on the registry entry, narrow-width drawer tracking, shared docs touched) match the approved
+plan and were verified live.
+
+### Notes (non-refusing)
+
+- The implementer report's changed-files list names
+  `src/frontend/src/app/components/main/main.theme.ts` under `27e1376` and claims a constructor
+  JSDoc on `ShellHeaderComponent`; neither is in the commit (`git show --name-only 27e1376`;
+  `main.theme.ts` already carried the used slots and the constructor has no JSDoc block, consistent
+  with repo style). The behaviour is correct; report inaccuracy only.
+- `HarnessProvidersPage` renders its `providers-add` button outside the `providerManagement()` gate
+  (existing component template `src/ui/harness/providers/harness-providers.page.html:509-517`), so
+  the section shows the add control while the embedded manager is hidden
+  (`providerManagement=false`). Pre-existing component behaviour reused as designed in the plan
+  (out of scope).
+- Full `npm run test:all` / `npm run test:integration` not rerun per dispatch
+  (`BUG-21-12-2026-10`); the workflow settings guard passed in the archive copy.
+
+### Documentation fixes (reviewer)
+
+DOC FIXED: `src/frontend/src/app/components/settings-menu/settings-menu.component.ts:4-10` - module
+summary updated for the loading/not-found/error and component-backed publication (commit `8a370bc`).
+DOC FIXED: `src/frontend/src/app/pages/settings/plugin-settings.registry.ts:3-8,51-53` - module
+summary and `PluginSettingsEntry` doc updated for built-in sections and component-backed entries
+(commit `8a370bc`).
+
+### Tokens
+
+- reviewer: not available
+
+STATUS: DONE
+
+VERDICT: APPROVED
