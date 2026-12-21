@@ -83,6 +83,7 @@ Proof: walk - collapse to the rail on the workspace route: only Home among actio
 
 **C17** - The workspace sidebar header logo image renders at 24 x 24 px (AC 17)
 Proof: walk - expanded workspace sidebar, `getBoundingClientRect()` of the `root-shell-menu-logo` image in `**Walked:**`
+**Walked:** expanded workspace sidebar, `root-shell-menu-logo` host and inner `<img>` both `24 x 24` px (`getBoundingClientRect()`).
 
 ## Coverage
 

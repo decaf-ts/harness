@@ -37,7 +37,7 @@
             <ngx-decaf-logo
               [collapsed]="true"
               [iconSrc]="shellModel().logo.iconSrc"
-              [iconSize]="shellModel().logo.iconSize"
+              [iconSize]="shellModel().logo.iconSize ?? 24"
               [alt]="shellModel().logo.alt || ('shell.menuActions.brand' | translate)"
               data-testid="root-shell-menu-logo"
             />

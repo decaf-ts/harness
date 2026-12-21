@@ -91,8 +91,9 @@ const PERSIST_DEBOUNCE_MS = 250;
  *
  * The header carries the footer toggle and the right sidebar toggle (the drawer at 768px and
  * below) in its `slot="end"` projection. When a page left part replaces the route menu
- * (`menuHeader`), the menu header row renders the icon-only logo, the extensible actions area
- * (`app-shell-menu-actions`) and the collapse/pin button; the 48px rail stacks the same pieces.
+ * (`menuHeader`), the menu header row renders the icon-only logo (24 px unless the logo config
+ * sets `iconSize`), the extensible actions area (`app-shell-menu-actions`) and the collapse/pin
+ * button; the 48px rail stacks the same pieces.
  * The right sidebar menu moves it to another edge,
  * expands it over the center column (also Ctrl+Shift+]) or detaches it to a floating window.
  * Each region renders only when the caller projects content into its slot (the projecting
