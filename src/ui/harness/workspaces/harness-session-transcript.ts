@@ -128,6 +128,40 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
 }
 
 /**
+ * @description Append durable GenUI action turns to an existing live transcript
+ * @summary Preserves the current messages (and their live block components) so part ids
+ * and per-block action provenance stay stable across the action turn end, and appends only
+ * messages projected from the first `genui/action` event onward whose ids are not already in
+ * the current transcript.
+ * @param {HarnessSessionEvent[]} events - durable session events in ascending `seq`.
+ * @param {ChatMessages} current - messages currently rendered in the SDK chat.
+ * @return {ChatMessages} the current list plus any new action-turn messages (same reference when none).
+ * @function mergeActionTranscript
+ * @category Client
+ */
+export function mergeActionTranscript(
+  events: HarnessSessionEvent[],
+  current: ChatMessages
+): ChatMessages {
+  const actionIndex = events.findIndex((event) => event.type === "genui/action");
+  if (actionIndex < 0) return current;
+  const { messages: durable } = sessionTranscript(events.slice(actionIndex));
+  const existing = new Set(
+    (current as unknown as Array<{ id?: unknown }>).map((message) =>
+      String(message?.id ?? "")
+    )
+  );
+  const appended = (durable as unknown as Array<{ id?: unknown }>).filter(
+    (message) => !existing.has(String(message?.id ?? ""))
+  );
+  if (!appended.length) return current;
+  return [
+    ...(current as unknown as Array<Record<string, any>>),
+    ...appended,
+  ] as unknown as ChatMessages;
+}
+
+/**
  * @description Show a reopened session's durable history in an agent chat
  * @summary Writes the transcript into the chat and keeps re-reading it while a
  * turn started before the page opened is still unfinished. Stops as soon as the

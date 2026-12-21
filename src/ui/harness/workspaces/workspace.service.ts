@@ -28,7 +28,7 @@ import type { LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from 
 import { filter } from 'rxjs';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import type { TerminalInteractionSnapshot } from '@decaf-ts/for-angular/terminal';
-import { sessionTranscript } from './harness-session-transcript';
+import { mergeActionTranscript, sessionTranscript } from './harness-session-transcript';
 import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
@@ -518,8 +518,10 @@ export class WorkspaceService {
   /**
    * Follow the live session stream opened by an accepted GenUI action.
    * @summary Opens the session SSE stream when the action belongs to the active session, folds
-   * durable `session/event` frames through {@link WorkspaceService.recordLiveFrame}, reloads the
-   * transcript on `turn/end` and aborts the stream. A session switch or destroy closes it first.
+   * durable `session/event` frames through {@link WorkspaceService.recordLiveFrame}, appends the
+   * action turn on `turn/end` without replacing the existing live messages (so block identity and
+   * per-block provenance survive) and aborts the stream. A session switch or destroy closes it
+   * first.
    * @param {GenuiActionNotification} notification - the accepted action notification.
    */
   private followGenuiAction(notification: GenuiActionNotification): void {
@@ -545,7 +547,7 @@ export class WorkspaceService {
         if (!event || event.sessionId !== sessionId) return;
         if (event.type === 'turn/end') {
           finish();
-          void this.loadTranscript(sessionId);
+          void this.appendActionTranscript(sessionId);
         }
       },
       onError: () => finish(),
@@ -553,6 +555,36 @@ export class WorkspaceService {
     });
     this.genuiStream = stream;
     void stream.ready.catch(() => finish());
+  }
+
+  /**
+   * Append the durable GenUI action turn to the current transcript.
+   * @summary Reads the durable history, refreshes context reading and turn events, and appends
+   * only the action-turn messages not already present. Existing live messages keep their object
+   * and part identity so block components and their provenance are not recreated by the reload.
+   * @param {string} sessionId - session whose action turn finished.
+   * @return {Promise<void>}
+   */
+  private async appendActionTranscript(sessionId: string): Promise<void> {
+    const seq = ++this.transcriptSeq;
+    try {
+      const events = await this.api.history(sessionId);
+      if (seq !== this.transcriptSeq || this.activeSessionId() !== sessionId) return;
+      const list = Array.isArray(events) ? events : [];
+      this.applyContextReading(sessionId, list);
+      this.turnEvents.update((current) =>
+        list.reduce((merged, event) => mergeTurnEvent(merged, event), current)
+      );
+      const sdk = this.sdkChat();
+      if (sdk && !this.chat.running()) {
+        sdk.messages = mergeActionTranscript(list, sdk.messages);
+      }
+    } catch (error) {
+      if (seq !== this.transcriptSeq || this.activeSessionId() !== sessionId) return;
+      if (this.sessions().some((session) => session.sessionId === sessionId)) {
+        this.chat.error.set(errorMessageOf(error));
+      }
+    }
   }
 
   /** Closes the GenUI action session stream when one is open. */

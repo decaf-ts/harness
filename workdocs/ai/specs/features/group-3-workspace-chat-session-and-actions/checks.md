@@ -64,8 +64,9 @@ Proof: run unit | ✓ defaultSelectionProblem rejects a stale custom model and r
 ### S3 - GenUI action reply rendered live
 
 **C11** - An accepted `POST /genui/actions` response sets the root `GenuiActionEvents` signal for the session while the block keeps its own provenance (AC 11)
+Proof: run unit | ✓ preserves the clicked block identity and provenance across the GenUI action turn end
 Proof: walk - in a real-model `decaf-ui` reply with two blocks, click an action in the second block: read the `POST /genui/actions` response (`accepted: true`), the block provenance box (`Sent to the model`) and its `blockId`/`specId` distinct from the first block; record them
-**Walked:** walk: Pick B `POST /genui/actions` returned `accepted: true`; provenance `Sent to the model` (`data-status="sent"`, `pick_a`); `pick_b` specId `text:4:inline:1`/blockId `text:4` vs `pick_a` `text:1:inline:0`/`text:1` distinct.
+**Walked:** unit ✓ preserves the clicked block identity and provenance across the GenUI action turn end; walk (FIX1, `evidence/fix1-c11-provenance-survival.md`): Pick B `POST /genui/actions` `accepted: true`, provenance `Sent to the model` (`data-status="sent"`, `pick_b`) still present after the action `turn/end` (reply `[genui-action] pick_b` appended) with stable `data-genui-block="text:4"` / `data-genui-spec="text:4:inline:1"`; sibling block has no provenance; specIds `text:4:inline:1` vs `text:4:inline:0` distinct.
 
 **C12** - The workspace transcript renders the `[genui-action]` user message and the model reply live without reload, folding durable frames and reloading on `turn/end`; the stream closes on session switch/end (AC 12)
 Proof: walk - after the C11 action click wait for the assistant reply in the live transcript without reloading; read the opened `GET /events/stream?sessionId=<id>` request, the new user text (`[genui-action]`) and the assistant message; switch session and read the stream closed; record them

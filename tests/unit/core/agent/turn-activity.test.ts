@@ -3,13 +3,15 @@ import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { EventBus } from "../../../../src/core/events/EventBus";
 import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../../src/core/prompt/SystemPromptService";
 import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
 import { AgentLoopService } from "../../../../src/core/agent/AgentLoopService";
 import { MockLlmService } from "../../../../src/core/llm/MockLlmService";
 import { SessionEvent } from "../../../../src/shared/session/models";
 import { projectSessionTurns } from "../../../../src/shared/session/projections";
-import { sessionTranscript } from "../../../../src/ui/harness/workspaces/harness-session-transcript";
+import {
+  mergeActionTranscript,
+  sessionTranscript,
+} from "../../../../src/ui/harness/workspaces/harness-session-transcript";
 import {
   durableEventFromFrame,
   mergeTurnEvent,
@@ -20,7 +22,6 @@ import type { WorkspaceLiveFrame } from "../../../../src/ui/harness/workspaces/w
 describe("Agent turn activity events", () => {
   let bus: EventBus;
   let sessions: SessionLogService;
-  let prompts: SystemPromptService;
   let tools: ToolRegistry;
   let adapterAlias: string;
 
@@ -30,7 +31,6 @@ describe("Agent turn activity events", () => {
     sessions = new SessionLogService();
     adapterAlias = `harness-turn-activity-${randomUUID()}`;
     await sessions.initialize({ adapter: "ram", alias: adapterAlias });
-    prompts = new SystemPromptService();
     tools = new ToolRegistry();
     tools.configure({
       guardMode: "auto",
@@ -243,5 +243,91 @@ describe("Workspace turn activity live parity", () => {
     const live = turnTelemetryByMessage(liveCandidates, turns);
     expect([...live.keys()]).toEqual(["sdk-1", "sdk-2"]);
     expect(live.has("sdk-old")).toBe(false);
+  });
+
+  it("preserves the clicked block identity and provenance across the GenUI action turn end", () => {
+    const sessionId = "genui-action-session";
+    const event = (
+      seq: number,
+      type: string,
+      payload: Record<string, any>,
+      ts: number
+    ): SessionEvent =>
+      new SessionEvent({
+        id: `${sessionId}:${seq}`,
+        sessionId,
+        seq,
+        type,
+        payload,
+        ts,
+      });
+    const fence = [
+      "```decaf-ui",
+      JSON.stringify({ items: [{ type: "button", label: "Pick B", action: "pick_b" }] }),
+      "```",
+    ].join("\n");
+    const events = [
+      event(0, "turn/start", { turnId: "turn-1" }, 1000),
+      event(1, "user/message", { id: "user-1", role: "user", content: "show options" }, 1100),
+      event(2, "assistant/message", { message: { id: "a-1", role: "assistant", content: [{ type: "text", text: fence }] } }, 1500),
+      event(3, "turn/end", { turnId: "turn-1", status: "done" }, 2000),
+      event(4, "genui/action", { sessionId, name: "pick_b", specId: "text:4:inline:1", blockId: "text:4" }, 2100),
+      event(5, "turn/start", { turnId: "turn-2" }, 2200),
+      event(6, "user/message", { id: "user-action-1", role: "user", content: "[genui-action] pick_b\n{\"label\":\"Pick B\"}" }, 2300),
+      event(7, "assistant/message", { message: { id: "a-2", role: "assistant", content: [{ type: "text", text: "Picked B. Next?" }] } }, 2800),
+      event(8, "turn/end", { turnId: "turn-2", status: "done" }, 3000),
+    ];
+    const liveAssistant = {
+      id: "harness:run-1:assistant",
+      role: "assistant",
+      parts: [
+        { type: "step-start" },
+        { type: "reasoning", text: "deciding" },
+        { type: "tool-skill", toolCallId: "call-1", toolName: "skill", state: "output-available" },
+        { type: "text", text: "options:" },
+        { type: "text", text: fence },
+      ],
+      metadata: { createdAt: new Date(1500).toISOString() },
+    };
+    const liveUser = {
+      id: "sdk-user-1",
+      role: "user",
+      parts: [{ type: "text", text: "show options" }],
+      metadata: { createdAt: new Date(1100).toISOString() },
+    };
+    const live = [liveUser, liveAssistant];
+    const blockContext = { blockId: "text:4", specId: "text:4:inline:1" };
+    const provenance = new WeakMap<object, { name: string; status: string; blockId: string; specId: string }>();
+    provenance.set(liveAssistant, { name: "pick_b", status: "sent", ...blockContext });
+
+    const merged = mergeActionTranscript(events, live as never) as unknown as Array<Record<string, any>>;
+
+    expect(merged[0]).toBe(liveUser);
+    expect(merged[1]).toBe(liveAssistant);
+    expect(merged[1]["parts"]).toBe(liveAssistant.parts);
+    const parts = merged[1]["parts"] as Array<Record<string, any>>;
+    const fenceIndex = parts.findIndex(
+      (part) => part["type"] === "text" && String(part["text"] ?? "").includes("decaf-ui")
+    );
+    expect(`text:${fenceIndex}`).toBe("text:4");
+    expect(provenance.get(merged[1])).toEqual({
+      name: "pick_b",
+      status: "sent",
+      blockId: "text:4",
+      specId: "text:4:inline:1",
+    });
+
+    expect(merged.map((message) => message["id"])).toEqual([
+      "sdk-user-1",
+      "harness:run-1:assistant",
+      "user-action-1",
+      `${sessionId}:7`,
+    ]);
+    expect(merged[2]["role"]).toBe("user");
+    expect(merged[3]["role"]).toBe("assistant");
+    expect(JSON.stringify(merged[3]["parts"])).toContain("Picked B. Next?");
+    expect(mergeActionTranscript(events, merged as never)).toBe(merged as never);
+    const durableOnly = events.filter((entry) => entry.type !== "genui/action");
+    expect(mergeActionTranscript(durableOnly, live as never)).toBe(live as never);
   });
 });

@@ -66,8 +66,9 @@ and previews update live while a reply streams.
 - **Live GenUI action replies.** `GenuiActionEvents` (root signal carrier in `@harness/gen-ui`)
   publishes an accepted `POST /genui/actions` response (`accepted: true`). For the active session
   `WorkspaceService` opens `startEventStream(sessionId)`, folds durable `session/event` frames via
-  `recordLiveFrame`, reloads the transcript on `turn/end` and aborts the stream; switching session
-  or destroying closes it.
+  `recordLiveFrame`, appends the action turn on `turn/end` (keeping the existing live messages so
+  block and part identity, interaction state and per-block provenance stay intact) and aborts the
+  stream; switching session or destroying closes it.
 - **Approval dock.** The oldest pending approval interaction of the active session
   (`WorkspaceService.pendingApproval`, refreshed quietly on session change, after answers, on
   turn finish and by a quiet poll) renders above the composer in a translucent dock

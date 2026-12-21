@@ -588,3 +588,53 @@ DOC FIXED: none.
 STATUS: DONE
 
 VERDICT: CHANGES REQUESTED
+
+## Fix round 1
+
+**Finding addressed:** refusing finding 1 (MEDIUM) — block-scoped GenUI action provenance was
+erased by the turn-end transcript reload.
+
+**Root cause.** `WorkspaceService.followGenuiAction` called `loadTranscript(sessionId)` on the
+action's `turn/end`, which replaced `sdk.messages` with the durable `sessionTranscript`
+projection. That destroyed the existing live assistant message and its GenUI block components
+(and the per-block `GenuiActionService` holding the provenance), and recreated the blocks with the
+pre-existing live→replay part-id drift (`text:4` -> `text:1`).
+
+**Fix.** Added `mergeActionTranscript(events, current)` in
+`src/ui/harness/workspaces/harness-session-transcript.ts`: it projects only events from the first
+`genui/action` event onward and appends durable messages whose ids are not already present,
+returning the current list untouched when there is nothing new. `WorkspaceService` now calls
+`appendActionTranscript(sessionId)` on the action's `turn/end`, which still refreshes context
+reading and turn events from the durable history but uses `mergeActionTranscript` instead of
+replacing `sdk.messages`. Existing live messages, their parts and the mounted block components
+therefore keep their identity and per-block provenance across the action turn end; the action
+user message and assistant reply are appended live. JSDoc updated on `mergeActionTranscript`,
+`WorkspaceService.followGenuiAction`/`appendActionTranscript` and the workspace chat README.
+Deviation from plan item 13 noted: the turn-end transcript refresh appends the durable action turn
+instead of replacing the whole transcript (`loadTranscript`), which is required to preserve block
+identity and provenance; AC 12 behaviour (live `[genui-action]` + reply, stream close) is
+unchanged.
+
+**Guarding test.** `tests/unit/core/agent/turn-activity.test.ts`:
+`preserves the clicked block identity and provenance across the GenUI action turn end` asserts
+the live assistant message object/parts reference (part index `text:4`) and its attached block
+provenance survive the merge, only the action-turn messages append in order, and the merge is
+idempotent / a no-op without a `genui/action` event. Also removed an unused `prompts` local in
+that file so the changed-file ESLint gate passes.
+
+**Affected checks rerun** (`evidence/fix1-proofs.txt`):
+- root tsc exit 0; frontend tsc gate exit 0; eslint on changed files exit 0.
+- unit (`turn-activity.test.ts`, `selector.test.ts`, `workspace-queue-state.test.ts`):
+  `Test Suites: 3 passed, 3 total`, `Tests: 23 passed, 23 total`, exit 0.
+- live C11 re-walk (`evidence/fix1-c11-provenance-survival.md`): before click blocks
+  `text:4`/`text:4:inline:0`/`text:4:inline:1`; at t=50 ms Pick B provenance `data-status="sent"`
+  (`Action: pick_b`, `Sent to the model`); at t=2200 ms action reply appended live
+  (`hasReply: true`) and block ids stayed `text:4` / `text:4:inline:1` with provenance still
+  `sent` / `pick_b`; sibling block `text:4:inline:0` has no provenance. Real `custom`/`pdm` env
+  loaded into API only; page used `HARNESS_API_BASE_URL` init script; `environment.ts` untouched
+  (already dirty from review); servers stopped by PID; symlink removed.
+
+**Files changed:** `src/ui/harness/workspaces/harness-session-transcript.ts`,
+`src/ui/harness/workspaces/workspace.service.ts`,
+`src/ui/harness/workspaces/harness-workspace-chat/README.md`,
+`tests/unit/core/agent/turn-activity.test.ts`, plus this `REPORT.md` and `checks.md`.
