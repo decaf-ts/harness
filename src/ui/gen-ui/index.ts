@@ -28,6 +28,7 @@ export * from './safe-math';
 export * from './interaction-store';
 export * from './render-context';
 export * from './genui.config';
+export * from './genui-action-events';
 export * from './genui-action.service';
 export * from './genui-asset-loader.service';
 export * from './genui-panel.service';

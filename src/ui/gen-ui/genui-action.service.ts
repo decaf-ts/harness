@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { GENUI_CONFIG } from './genui.config';
+import { GenuiActionEvents } from './genui-action-events';
 import type { GenuiActionEvent } from './render-context';
 import { stripSecretFields } from './sanitize';
 
@@ -42,7 +43,9 @@ export interface GenuiActionProvenance {
  * secret fields, and keeps the latest {@link GenuiActionProvenance} in a signal
  * so a component can show that an action was sent. When `autoRelay` is
  * disabled the action is marked `sent` without a network call, which supports
- * read-only embeds that handle actions through the `action` output.
+ * read-only embeds that handle actions through the `action` output. An HTTP
+ * response carrying `accepted: true` also publishes the action on the root
+ * {@link GenuiActionEvents} carrier so the host can follow the model turn.
  * @class GenuiActionService
  * @example
  * ```typescript
@@ -56,6 +59,7 @@ export interface GenuiActionProvenance {
 export class GenuiActionService {
   private readonly http = inject(HttpClient);
   private readonly config = inject(GENUI_CONFIG);
+  private readonly events = inject(GenuiActionEvents);
 
   readonly provenance = signal<GenuiActionProvenance | null>(null);
 
@@ -68,7 +72,9 @@ export class GenuiActionService {
    * and the provenance record. Errors are captured on the provenance signal
    * (`status: "failed"`) instead of being thrown, so a failed relay never
    * breaks the chat surface. When `autoRelay` is `false`, the action is marked
-   * `sent` without a network request.
+   * `sent` without a network request. When the HTTP response carries
+   * `accepted: true`, the action is also published on
+   * {@link GenuiActionEvents}.
    * @param {GenuiActionEvent} event The action and its block/session identity.
    * @param {ReadonlySet<string>} [secretIds] Field ids to remove from the payload.
    * @returns {Promise<void>} Resolves once the relay attempt completes.
@@ -88,8 +94,8 @@ export class GenuiActionService {
       return;
     }
     try {
-      await firstValueFrom(
-        this.http.post(this.config.actionUrl, {
+      const response = await firstValueFrom(
+        this.http.post<unknown>(this.config.actionUrl, {
           sessionId: event.sessionId,
           name: event.name,
           payload,
@@ -100,6 +106,18 @@ export class GenuiActionService {
       this.provenance.update((current) =>
         current === null ? current : { ...current, status: 'sent', at: Date.now() }
       );
+      const accepted =
+        !!response &&
+        typeof response === 'object' &&
+        (response as { accepted?: unknown }).accepted === true;
+      if (accepted) {
+        this.events.notify({
+          sessionId: event.sessionId,
+          name: event.name,
+          blockId: event.blockId,
+          specId: event.specId,
+        });
+      }
     } catch (error: unknown) {
       this.provenance.update((current) =>
         current === null
