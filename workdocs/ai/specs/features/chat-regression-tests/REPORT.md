@@ -17,7 +17,7 @@ One table: check id (C1-C35) -> test file -> `it` title prefixed with the check 
 Runner fix, door 1: `build.configurations.test.plugins = ["./esbuild.test.config.mjs"]` (keep-names only) and `test.options.buildTarget = "harness-client:build:test"`. Cause (evidence/infra-07): the unit-test bundle contains `@angular/core` (`core.mjs`, `_debug_node-chunk.mjs`, ...) while `@angular/core/testing` and `@angular/platform-browser/testing` are external, so TestBed and the library components use two copies; `peer-dedup` resolves peer imports from importers outside `src/` to absolute files, which forces them into the bundle. Rejected: a second build target with no plugins (loses `keepNames`); detecting a test build inside `peer-dedup` (no reliable flag). Not proven before dispatch: the scratch-mirror probe was refused; S1's first run is the proof, and a persisting NG0203 returns to the planner.
 DECISION FLAGGED FOR REVIEW: door 1 vs a separate target with no plugins - keeps keepNames, smallest change; unproven because the probe was refused.
 DECISION FLAGGED FOR REVIEW: no fix-proposals subagent vs dispatching one - the bundle evidence and the bug's own options leave two shapes; cost not justified.
-DECISION FLAGGED FOR REVIEW: new `*.regression.spec.ts` files vs repairing the stale specs beside them - repair is out of scope (TICKET-20-12-2026-03); the runner includes exactly this round.
+DECISION FLAGGED FOR REVIEW: new `*.regression.spec.ts` files vs repairing the stale specs beside them - repair is out of scope (TICKET-20-12-2026-04); the runner includes exactly this round.
 DECISION FLAGGED FOR REVIEW: root-shell spec excluded from discovery and from the test program vs repaired - stale since the sidebar refactor; TICKET-17-12-2026-11 owns it.
 DECISION FLAGGED FOR REVIEW: Bypass hover/active contrast composited as alpha p/100 over bg-elevated in sRGB vs extending resolveColor - the tokens are `color-mix(in oklch, c p%, transparent)`; the resolver does not handle `transparent`.
 DECISION FLAGGED FOR REVIEW: scoped lint budget of 18 (`evidence/eslint-budget.mjs`) vs `npm run lint` - lint crashes at base (BUG-20-12-2026-02).
@@ -45,14 +45,14 @@ Full suite: not run (no shared production code changes in this round).
 
 ## Existing specs out of scope (fail for unrelated reasons)
 - `src/frontend/src/app/components/shell/root-shell.component.spec.ts` (TS2339; TICKET-17-12-2026-11)
-- `src/ui/agent/components/chat-model-selector/chat-model-selector.component.spec.ts`, `chat-composer.component.spec.ts` and the other `src/ui/**/*.spec.ts` (stale or blocked by `axe-core`/`genui-node`; TICKET-20-12-2026-03)
+- `src/ui/agent/components/chat-model-selector/chat-model-selector.component.spec.ts`, `chat-composer.component.spec.ts` and the other `src/ui/**/*.spec.ts` (stale or blocked by `axe-core`/`genui-node`; TICKET-20-12-2026-04)
 - `tokens-css.test.ts` C2/C14/C26/C27 (BUG-20-12-2026-01)
 - `src/frontend/src/app/components/shell/*/*.spec.ts`: result unknown at base (NG0203 in `top.component.spec.ts`); the implementer records them after S1
 
 ## Out-of-scope findings filed
 - workdocs/ai/artifacts/BUG-20-12-2026-01-tokens-css-test-invariants-stale-after-c.md
 - workdocs/ai/artifacts/BUG-20-12-2026-02-npm-run-lint-crashes-missing-angular-esl.md
-- workdocs/ai/artifacts/TICKET-20-12-2026-03-src-ui-specs-not-compiled-by-frontend-te.md
+- workdocs/ai/artifacts/TICKET-20-12-2026-04-src-ui-specs-not-compiled-by-frontend-te.md
 
 ## Complexity
 6 - 19 new or changed test files across two runners plus one test-build door whose NG0203 fix is reasoned from the bundle dump but not proven before dispatch; no production code; 35 checks, each with a mutation run.
@@ -61,7 +61,7 @@ Full suite: not run (no shared production code changes in this round).
 not needed: the deliverable is the regression tests themselves. Instead, every check C5-C35 must be shown to fail against the regression it guards: a named temporary mutation in the working tree (table in IMPLEMENTER-PROMPT "Mutation proof"; most mutations restore the pre-fix shape: F2 radius, F3 token value, F5 send rule, F6 missing model option, F9 signature, F10 label default, `8151303` row guard), output saved to `evidence/mutation-C<n>.txt`, reverted before commit, then green at the head. C1-C4 (runner) are proven by the before runs in `evidence/infra-01..07` and the after runs.
 
 ## Open questions for the owner
-- Installing `angular-eslint` and `axe-core` (dependency installs are forbidden to the team): owner decision; tracked in BUG-20-12-2026-02 and TICKET-20-12-2026-03.
+- Installing `angular-eslint` and `axe-core` (dependency installs are forbidden to the team): owner decision; tracked in BUG-20-12-2026-02 and TICKET-20-12-2026-04.
 
 ## Tokens
 - planner: not available

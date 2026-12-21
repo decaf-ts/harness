@@ -46,7 +46,7 @@ services (Jest over a real `RamAdapter`).
 
 Test placement follows `AGENTS.md`: Angular components and services get a spec beside the source;
 the regression specs are new files named `<name>.regression.spec.ts`, so the stale specs beside them
-stay untouched (`TICKET-20-12-2026-03`). Theme maps, pure utilities, shared folds and server
+stay untouched (`TICKET-20-12-2026-04`). Theme maps, pure utilities, shared folds and server
 services are tested from `tests/` with `.test.ts`.
 
 1. `npm run test:frontend -- <spec>` -> `bin/vite-runner.mjs` (exists) -> `ng test harness-client`
@@ -190,10 +190,10 @@ commits. Each test names, in its `describe`/`it` text, the criterion and finding
 | Fast mode behaviour (toggle, carry-over, `fastMode` in the request, fast-tier detection AC 21-22, 53-55) | owner: fast mode stays out; only the row's visibility switch (AC 32) is tested |
 | Model and effort delivery to the server | owner: separate tickets resolved after this round |
 | Pixel measurements: card 130 px, editor 16 px, pill 26 px, 390 px toolbar containment, 16 px marks, panel layout (F1, F4, F7, F8) | jsdom has no layout; the browser gate of the reviewer keeps them; only the theme classes and DOM order (AC 10-12) are tested |
-| Repairing stale existing specs (`root-shell.component.spec.ts`, `chat-composer.component.spec.ts`, `chat-model-selector.component.spec.ts`, the rest of `src/ui/**/*.spec.ts`) | unrelated failures; `TICKET-17-12-2026-11`, `TICKET-20-12-2026-03` |
+| Repairing stale existing specs (`root-shell.component.spec.ts`, `chat-composer.component.spec.ts`, `chat-model-selector.component.spec.ts`, the rest of `src/ui/**/*.spec.ts`) | unrelated failures; `TICKET-17-12-2026-11`, `TICKET-20-12-2026-04` |
 | The four other failures of `tokens-css.test.ts` (C2, C14, C26, C27) | unrelated to this delivery's checks; `BUG-20-12-2026-01` |
 | `npm run lint` | needs a dependency install (forbidden here); `BUG-20-12-2026-02`; the scoped `eslint` run is the gate |
-| `axe-core` and the `genui-node` template errors | `TICKET-20-12-2026-03` |
+| `axe-core` and the `genui-node` template errors | `TICKET-20-12-2026-04` |
 | Any production code change | this round adds tests and test configuration only; a test that finds a defect stops the slice and is reported |
 
 ## Assumptions
