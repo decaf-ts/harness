@@ -10,9 +10,10 @@ import {
   linkedSignal,
   model,
   output,
+  signal,
   untracked,
 } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -20,16 +21,41 @@ import {
   DcfIconComponent,
   Dynamic,
   NgxMediaService,
+  mergeTheme,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
+import { formatTurnDuration } from '@decaf-ts/harness/shared';
+import type { TurnPanelEntry } from '@decaf-ts/harness/shared';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 import type { AgentChatRoundtripTelemetry } from '../../types';
 import { chatTelemetryTheme } from './theme';
+import type { IChatTelemetryTheme } from './theme';
 
 let chatTelemetrySequence = 0;
 
-/** Collapsible telemetry strip: per-roundtrip duration, token counts, function/trace ids, and runtime context for the chat conversation. */
+/**
+ * Turn view rendered by the `turn` variant of the telemetry component.
+ * @interface ChatTelemetryTurn
+ */
+export interface ChatTelemetryTurn {
+  /** Turn lifecycle status. */
+  status: 'live' | 'completed' | 'stopped' | 'failed';
+  /** Turn start timestamp in epoch milliseconds. */
+  startedAt: number;
+  /** Settled duration in milliseconds when the turn ended. */
+  durationMs?: number;
+  /** Folded turn panel entries in log order. */
+  entries: TurnPanelEntry[];
+  /** Provider error message of a failed turn, when recorded. */
+  error?: string;
+}
+
+/**
+ * Collapsible telemetry strip for per-roundtrip duration, token counts, function/trace ids and
+ * runtime context, plus the `turn` variant for the turn timer header, pane divider, injected
+ * context group and expandable producer bodies.
+ */
 @Dynamic()
 @Component({
   selector: 'ngx-decaf-chat-telemetry',
@@ -48,9 +74,19 @@ let chatTelemetrySequence = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfChatTelemetryComponent implements IDecafComponent {
-  readonly theme = chatTelemetryTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
+  private readonly translate = inject(TranslateService, { optional: true });
+  /** Optional theme override merged over {@link chatTelemetryTheme}. */
+  readonly theme = input<Partial<IChatTelemetryTheme>>();
+  /** Effective theme map: component default merged with the `theme` override. */
+  readonly resolvedTheme = computed<IChatTelemetryTheme>(() =>
+    mergeTheme<IChatTelemetryTheme>(chatTelemetryTheme, this.theme())
+  );
+  /** Rendering variant: the default strip or the per-turn timer and panel. */
+  readonly variant = input<'strip' | 'turn'>('strip');
+  /** Turn data for the `turn` variant, or `null` when no turn is projected. */
+  readonly turn = input<ChatTelemetryTurn | null>(null);
   /** Roundtrip telemetry rows. */
   readonly roundtrips = input<AgentChatRoundtripTelemetry[]>([]);
   /** Controlled expanded state. */
@@ -61,6 +97,8 @@ export class DcfChatTelemetryComponent implements IDecafComponent {
   /** Emits every expanded/collapsed transition. */
   // eslint-disable-next-line @angular-eslint/no-output-native -- Public event name is already in use.
   readonly toggle = output<boolean>();
+  /** Emits when the user activates Retry on a failed turn. */
+  readonly retryEvent = output<void>();
   readonly className = input('');
   readonly uid = input('');
   readonly locale = model('');
@@ -73,13 +111,83 @@ export class DcfChatTelemetryComponent implements IDecafComponent {
   readonly expanded = linkedSignal(() => this.open());
   /** Whether any roundtrips are available. */
   readonly hasRows = computed(() => this.roundtrips().length > 0);
-  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() => `${this.resolvedTheme().root} ${this.className()}`.trim());
+  /** Root classes of the `turn` variant. */
+  readonly turnRootClass = computed(() =>
+    `${this.resolvedTheme().turnRoot} ${this.className()}`.trim()
+  );
+
+  /** Whether the turn panel is expanded. */
+  readonly panelOpen = signal(false);
+  /** Whether the injected-context group is expanded. */
+  readonly contextOpen = signal(true);
+  /** Keys of injection rows whose body is expanded. */
+  private readonly expandedRows = signal<ReadonlySet<string>>(new Set<string>());
+  /** Last tick instant used for the live timer label. */
+  private readonly now = signal(Date.now());
+  /** Injected rows of the current turn in log order. */
+  readonly injections = computed<TurnPanelEntry[]>(() =>
+    (this.turn()?.entries ?? []).filter(
+      (entry) =>
+        entry.kind === 'context' || entry.kind === 'skills' || entry.kind === 'system'
+    )
+  );
+  /** Timer header label: live seconds or the settled duration/label. */
+  readonly turnLabel = computed<string>(() => {
+    const turn = this.turn();
+    if (!turn) return '';
+    switch (turn.status) {
+      case 'live': {
+        const seconds = Math.max(1, Math.floor((this.now() - turn.startedAt) / 1000));
+        return this.translateText('component.agent.chat_telemetry.turn.working', { seconds });
+      }
+      case 'completed': {
+        const duration = turn.durationMs ?? Math.max(1000, this.now() - turn.startedAt);
+        return this.translateText('component.agent.chat_telemetry.turn.completed', {
+          duration: formatTurnDuration(duration),
+        });
+      }
+      case 'stopped':
+        return this.translateText('component.agent.chat_telemetry.turn.stopped');
+      case 'failed':
+        return this.translateText('component.agent.chat_telemetry.turn.failed');
+    }
+  });
+  /** Live-region announcement: once at start, once at the settled status. */
+  readonly announcement = computed<string>(() => {
+    const status = this.turn()?.status;
+    if (!status) return '';
+    const key =
+      status === 'live'
+        ? 'announce_working'
+        : status === 'completed'
+          ? 'announce_completed'
+          : status === 'stopped'
+            ? 'announce_stopped'
+            : 'announce_failed';
+    return this.translateText(`component.agent.chat_telemetry.turn.${key}`);
+  });
+  /** Failed-turn error text, falling back to the translated unknown message. */
+  readonly errorText = computed<string>(() => {
+    const error = this.turn()?.error;
+    if (typeof error === 'string' && error.trim().length > 0) {
+      return error.startsWith('harness.') ? this.translateText(error) : error;
+    }
+    return this.translateText('harness.workspace.turn.error_unknown');
+  });
 
   constructor() {
     chatTelemetrySequence++;
     effect(() => {
       const isDark = this.enableDarkMode() && this.mediaService.isDarkModeSignal();
       untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
+    });
+    effect((onCleanup) => {
+      const live = this.variant() === 'turn' && this.turn()?.status === 'live';
+      if (!live) return;
+      this.now.set(Date.now());
+      const handle = setInterval(() => this.now.set(Date.now()), 1000);
+      onCleanup(() => clearInterval(handle));
     });
   }
 
@@ -92,6 +200,61 @@ export class DcfChatTelemetryComponent implements IDecafComponent {
   /** Toggles the expanded state from the header trigger. */
   handleToggle(): void {
     this.setExpanded(!this.expanded());
+  }
+
+  /** Toggles the turn panel; opening it expands the injected-context group with bodies collapsed. */
+  handleTogglePanel(): void {
+    const next = !this.panelOpen();
+    this.panelOpen.set(next);
+    if (next) {
+      this.contextOpen.set(true);
+      this.expandedRows.set(new Set<string>());
+    }
+  }
+
+  /** Toggles the injected-context group. */
+  handleToggleContext(): void {
+    this.contextOpen.update((value) => !value);
+  }
+
+  /** Stable row key for one injection entry. */
+  rowKey(entry: TurnPanelEntry, index: number): string {
+    return `${entry.seq}:${index}:${entry.kind}`;
+  }
+
+  /** Whether an injection row body is expanded. */
+  isRowOpen(key: string): boolean {
+    return this.expandedRows().has(key);
+  }
+
+  /** Toggles one injection row body. */
+  handleToggleRow(key: string): void {
+    this.expandedRows.update((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  /** Per-render id of a turn panel control derived from the component uid. */
+  rowId(index: number, suffix: string): string {
+    return `${this.contentId()}-${suffix}-${index}`;
+  }
+
+  /** Row label: translated injection prefix followed by the producer title. */
+  rowLabel(entry: TurnPanelEntry): string {
+    return `${this.translateText('component.agent.chat_telemetry.turn.injected_context')} · ${entry.title}`;
+  }
+
+  /** Expanded body header: producer title followed by the translated loaded label. */
+  loadedLabel(entry: TurnPanelEntry): string {
+    return `${entry.title} · ${this.translateText('component.agent.chat_telemetry.turn.loaded')}`;
+  }
+
+  /** Emits the retry request for a failed turn. */
+  handleRetry(): void {
+    this.retryEvent.emit();
   }
 
   /** Formatted duration for a roundtrip, or `null` when unknown. */
@@ -134,7 +297,14 @@ export class DcfChatTelemetryComponent implements IDecafComponent {
 
   /** Resolves a telemetry status tone with a neutral fallback for future statuses. */
   handleStatusTone(status: string): string {
-    return this.theme.statusTone[status as keyof typeof this.theme.statusTone] ?? this.theme.statusTone.queued;
+    const tones = this.resolvedTheme().statusTone;
+    return tones[status as keyof typeof chatTelemetryTheme.statusTone] ?? tones.queued;
+  }
+
+  /** Translates a key with optional params, falling back to the key when translations are absent. */
+  private translateText(key: string, params?: Record<string, unknown>): string {
+    const translated = this.translate?.instant(key, params);
+    return typeof translated === 'string' && translated !== key ? translated : key;
   }
 }
 

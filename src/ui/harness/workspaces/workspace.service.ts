@@ -21,13 +21,13 @@ import type {
   AgentChatStagedAttachment,
   DcfAgentChatComponent,
 } from '@harness/agent';
-import { projectSessionEvents } from '@decaf-ts/harness/shared';
-import type { LlmProviderDescriptor } from '@decaf-ts/harness/shared';
+import { projectSessionEvents, projectSessionTurns } from '@decaf-ts/harness/shared';
+import type { LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import { sessionTranscript } from './harness-session-transcript';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
-import type { HarnessSession, WorkspaceSummary } from './workspace-api';
+import type { HarnessSession, HarnessSessionEvent, WorkspaceSummary } from './workspace-api';
 
 export type { WorkspaceSummary };
 
@@ -43,6 +43,28 @@ export interface WorkspaceQueuedMessage {
   text: string;
   attachments: AgentChatStagedAttachment[];
 }
+
+/** Live SSE frame handed to the workspace for turn folding. */
+export interface WorkspaceLiveFrame {
+  kind?: string;
+  channel?: string;
+  sessionId?: string;
+  data?: unknown;
+}
+
+const LIVE_TURN_CHANNELS = new Set([
+  'turn/start',
+  'turn/end',
+  'step/start',
+  'step/end',
+  'user/message',
+  'system/message',
+  'context/latest-reminder',
+  'skills/catalog-update',
+  'assistant/message',
+  'tool/call',
+  'tool/result',
+]);
 
 /** Approval mode choices offered by the composer selector. */
 export type WorkspaceApprovalMode = 'agent' | 'edits' | 'auto' | 'full';
@@ -248,6 +270,14 @@ export class WorkspaceService {
   readonly contextReading = signal<{ used: number; window: number } | null>(null);
   /** Current git branch of the active workspace, or `null` when unavailable. */
   readonly branch = signal<string | null>(null);
+  /** Durable and live events of the active session folded into turns. */
+  private readonly turnEvents = signal<HarnessSessionEvent[]>([]);
+  /** Projected turns of the active session (history plus live frames). */
+  readonly turns = computed<SessionTurnProjection[]>(() =>
+    projectSessionTurns(this.turnEvents() as unknown as SessionEvent[], {
+      sessionId: this.activeSessionId() ?? '',
+    })
+  );
 
   // FUTURE SPLIT -> inspector/right panel selectors: derived active workspace/session rows
   /** Active workspace descriptor, or `null`. */
@@ -410,6 +440,7 @@ export class WorkspaceService {
     this.chat.reset();
     this.queued.set([]);
     this.contextReading.set(null);
+    this.turnEvents.set([]);
     await this.navigateToRoute(workspaceId, null);
   }
 
@@ -423,6 +454,7 @@ export class WorkspaceService {
     this.chat.reset();
     this.queued.set([]);
     this.contextReading.set(null);
+    this.turnEvents.set([]);
     this.chat.configure({ sessionId });
     await this.navigateToRoute(workspaceId, null);
   }
@@ -469,6 +501,7 @@ export class WorkspaceService {
     if (changed) {
       this.chat.reset();
       this.queued.set([]);
+      this.turnEvents.set([]);
       this.chat.configure({ sessionId });
       await this.loadTranscript(sessionId);
     }
@@ -500,6 +533,33 @@ export class WorkspaceService {
     } catch (error) {
       this.loadError.set(errorMessageOf(error));
     }
+  }
+
+  /**
+   * Folds one live SSE frame of the active session into the turn log.
+   * @param {WorkspaceLiveFrame} frame - SSE frame (`kind`, `channel`, `sessionId`, `data`).
+   */
+  recordLiveFrame(frame: WorkspaceLiveFrame): void {
+    if (!frame || frame.kind === 'session' || frame.channel === 'session/event') return;
+    const channel = frame.channel;
+    if (!channel || !LIVE_TURN_CHANNELS.has(channel)) return;
+    const data = frame.data && typeof frame.data === 'object' ? (frame.data as Record<string, any>) : {};
+    const sessionId =
+      typeof frame.sessionId === 'string'
+        ? frame.sessionId
+        : typeof data['sessionId'] === 'string'
+          ? data['sessionId']
+          : undefined;
+    if (!sessionId || sessionId !== this.activeSessionId()) return;
+    const ts =
+      typeof data['ts'] === 'number' && Number.isFinite(data['ts']) ? data['ts'] : Date.now();
+    this.turnEvents.update((events) => {
+      const seq = events.length > 0 ? events[events.length - 1].seq + 1 : 0;
+      return [
+        ...events,
+        { id: `live:${sessionId}:${seq}`, sessionId, seq, type: channel, payload: data, ts },
+      ];
+    });
   }
 
   private async loadBranch(workspaceId: string | null): Promise<void> {
@@ -580,6 +640,7 @@ export class WorkspaceService {
       this.chat.reset();
       this.queued.set([]);
       this.contextReading.set(null);
+      this.turnEvents.set([]);
     }
     if (sessionId) {
       if (sessionId !== this.activeSessionId()) {
@@ -590,6 +651,7 @@ export class WorkspaceService {
       this.chat.reset();
       this.queued.set([]);
       this.contextReading.set(null);
+      this.turnEvents.set([]);
     }
   }
 
@@ -604,6 +666,7 @@ export class WorkspaceService {
       this.activeSessionId.set(null);
       this.chat.reset();
       this.queued.set([]);
+      this.turnEvents.set([]);
       await this.router.navigateByUrl('/home');
     } finally {
       this.redirectingUnknown = false;
@@ -691,8 +754,10 @@ export class WorkspaceService {
     try {
       const events = await this.api.history(sessionId);
       if (seq !== this.transcriptSeq || this.activeSessionId() !== sessionId) return;
-      this.applyContextReading(sessionId, Array.isArray(events) ? events : []);
-      const { messages } = sessionTranscript(Array.isArray(events) ? events : []);
+      const list = Array.isArray(events) ? events : [];
+      this.applyContextReading(sessionId, list);
+      this.turnEvents.set(list);
+      const { messages } = sessionTranscript(list);
       const sdk = this.sdkChat();
       if (sdk && !this.chat.running()) sdk.messages = messages;
     } catch (error) {

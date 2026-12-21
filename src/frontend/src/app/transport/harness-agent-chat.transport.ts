@@ -1,4 +1,4 @@
-import { Injectable, inject } from "@angular/core";
+import { Injectable, Injector, inject } from "@angular/core";
 import { Logging } from "@decaf-ts/logging";
 import { isGraphRunTerminalEventType } from "@decaf-ts/as-graph/shared";
 import type { GraphRunEventEnvelope } from "@decaf-ts/as-graph/shared";
@@ -9,6 +9,7 @@ import type {
   AgentChatTransportHandlers,
 } from "@harness/agent";
 import { HarnessError } from "@decaf-ts/harness/shared";
+import { WorkspaceService } from "@harness/ui";
 import { HarnessApiClient } from "../services/harness-api.client";
 import { HarnessTurnFolder } from "./harness-event-mapping";
 
@@ -31,7 +32,9 @@ interface ActiveHarnessRun {
 @Injectable({ providedIn: "root" })
 export class HarnessAgentChatTransport implements AgentChatTransport {
   private readonly api = inject(HarnessApiClient);
+  private readonly injector = inject(Injector);
   private readonly log = Logging.for("HarnessAgentChatTransport");
+  private workspaceService?: WorkspaceService | null;
   private readonly runs = new Map<string, ActiveHarnessRun>();
   private sequence = 0;
 
@@ -54,7 +57,10 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     await this.api.ensureSession(sessionId, titleOf(request.message));
 
     const stream = this.api.startEventStream(sessionId, {
-      onFrame: (frame) => this.consume(active, folder.foldFrame(frame)),
+      onFrame: (frame) => {
+        this.workspace()?.recordLiveFrame(frame as never);
+        this.consume(active, folder.foldFrame(frame));
+      },
       onError: (error) => handlers.onError(error),
       onClose: () => this.streamClosed(runId, active),
     });
@@ -117,6 +123,13 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     active.controller.abort();
     const envelope = active.folder.cancelEnvelope();
     this.consume(active, { envelopes: [envelope], terminal: envelope });
+  }
+
+  private workspace(): WorkspaceService | null {
+    if (this.workspaceService === undefined) {
+      this.workspaceService = this.injector.get(WorkspaceService, null);
+    }
+    return this.workspaceService;
   }
 
   private consume(

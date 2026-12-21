@@ -1,1 +1,6 @@
 /* Component styling is expressed in theme.ts Tailwind slots. */
+
+/* Injected context bodies are code surfaces; beat the app-wide universal font rule. */
+[data-slot='turn-pre'] {
+  font-family: var(--dcf-harness-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}

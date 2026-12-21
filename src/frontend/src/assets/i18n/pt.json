@@ -2014,6 +2014,8 @@
           "announce_stopped": "Interrompido",
           "announce_failed": "Falhou",
           "panel": "Detalhes do turno",
+          "injected_context": "Contexto injetado",
+          "loaded": "carregado",
           "entry": {
             "input": "Entrada",
             "system": "Prompt do sistema",

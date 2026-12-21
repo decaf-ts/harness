@@ -38,12 +38,13 @@ import {
   DcfChatMessageComponent,
   DcfChatMicButtonComponent,
   DcfChatModelSelectorComponent,
+  DcfChatTelemetryComponent,
   DcfChatThinkingMessageComponent,
   formatMessageTimestamp,
 } from "@harness/agent";
 import { DcfTranslatePipe, NgxTranslateService } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import type { AgentChatMessageView, AgentChatModel, AgentChatStagedAttachment, AgentChatVisibilityMode } from "@harness/agent";
+import type { AgentChatMessageView, AgentChatModel, AgentChatStagedAttachment, AgentChatVisibilityMode, ChatTelemetryTurn } from "@harness/agent";
 import {
   MAX_CANDIDATES,
   activeAtQuery,
@@ -91,6 +92,7 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
     DcfChatContextMeterComponent,
     DcfChatMicButtonComponent,
     DcfChatModelSelectorComponent,
+    DcfChatTelemetryComponent,
     DcfTranslatePipe,
     HarnessAtFilePickerComponent,
     HarnessWorkspaceApprovalSelectorComponent,
@@ -146,6 +148,26 @@ export class HarnessWorkspaceChatComponent implements OnInit {
 
   /** Transcript messages. */
   protected readonly messages = this.chat.messages;
+  /** Turn activity keyed by the user message that opened each turn. */
+  protected readonly turnByMessage = computed(() => {
+    const map = new Map<string, ChatTelemetryTurn>();
+    const turns = this.page.turns();
+    let ordinal = 0;
+    for (const message of this.messages()) {
+      if (message.role !== "user") continue;
+      const turn = turns[ordinal];
+      ordinal += 1;
+      if (!turn) continue;
+      map.set(message.id, {
+        status: turn.status,
+        startedAt: turn.startedAt,
+        ...(turn.durationMs !== undefined ? { durationMs: turn.durationMs } : {}),
+        entries: turn.entries,
+        ...(turn.error?.message ? { error: turn.error.message } : {}),
+      });
+    }
+    return map;
+  });
   /** Whether a response is running. */
   protected readonly running = this.chat.running;
   /** Last surfaced error, or `null`. */

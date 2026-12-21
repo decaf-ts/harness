@@ -103,6 +103,15 @@
             }
           </div>
         </div>
+        @if (message.role === 'user') {
+          @if (turnByMessage().get(message.id); as turn) {
+            <ngx-decaf-chat-telemetry
+              variant="turn"
+              [turn]="turn"
+              (retryEvent)="retryFailedTurn()"
+            />
+          }
+        }
         }
         }
       }

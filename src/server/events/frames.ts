@@ -240,12 +240,16 @@ export function liveFrame(
       data,
     };
   }
+  const frameData =
+    data && typeof data === "object" && typeof data["ts"] !== "number"
+      ? { ...data, ts: Date.now() }
+      : data;
   return {
     kind: "agent",
     channel: channel as HarnessAgentEventChannel,
     sessionId,
     seq,
-    data,
+    data: frameData,
   };
 }
 

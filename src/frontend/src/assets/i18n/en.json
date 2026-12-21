@@ -2109,6 +2109,8 @@
           "announce_stopped": "Stopped",
           "announce_failed": "Failed",
           "panel": "Turn details",
+          "injected_context": "Injected context",
+          "loaded": "loaded",
           "entry": {
             "input": "Input",
             "system": "System prompt",

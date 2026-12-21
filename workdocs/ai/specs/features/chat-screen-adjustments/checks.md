@@ -82,56 +82,73 @@ Proof: walk - read the three sprite symbol ids and sizes from the live DOM and t
 **C14** - A finished turn renders a 28 px header with 14 px muted text turning to foreground on hover in 100 ms, 8 px padding-bottom over a 1 px column-wide divider, a chevron and "Completed in Ns" / "Concluído em Ns"; duration formats 400 ms -> 1s, 3400 ms -> 3s, 65000 ms -> 1m 5s, 3720000 ms -> 1h 2m (AC 14)
 Proof: run unit | ✓ formats turn durations as 1s, 3s, 1m 5s and 1h 2m
 Proof: walk - on a real-model completed turn read the header height, font-size, colour, hover colour/transition, padding-bottom, divider width/height and label; record them
+  **Walked:** real-model turn: inner button 137x28 px over 8 px padding-bottom (header block 36 px); label 14 px oklch(0.48 0 0) muted, hover foreground oklch(0.18 0 0) with transition-duration 0.1 s; divider 708x1 px spanning the message column; labels "Completed in 4s" (seed-old) and "Completed in 2s" (real turn); unit formats 400->1s, 3400->3s, 65000->1m 5s, 3720000->1h 2m
 
 **C15** - While a turn runs the header reads "Working for Ns" updated every 1000 ms; the seconds are not announced; a visually hidden `role="status" aria-live="polite"` announces "Working" once at start and "Completed"/"Stopped"/"Failed" once at the end (AC 15)
 Proof: walk - during a real-model turn sample the header label at 1 s intervals and read the live-region text at start and end; record the labels and live-region updates
+  **Walked:** real-model grep turn: sampled labels "Working for 1s" (t=0.5 s) then "Completed in 2s" (t=2.5 s); live-region sequence ["Working", "Completed"] (seconds never in the region)
 
 **C16** - A cancelled turn reads "Stopped"; a failed turn reads "Failed" with its error message and Retry under the divider; a failed turn without a message reads the translated "The turn ended without a result." (AC 16)
 Proof: walk - open seeded durable logs with cancelled and failed `turn/end` (one with `error.message`, one without): read the header labels, the error block text and the Retry button; record them
+  **Walked:** seed-cancel header "Stopped" (no error block); seed-failed header "Failed", block "The turn failed / Provider unavailable / Retry"; seed-failed-nomsg header "Failed", block "The turn failed / The turn ended without a result. / Retry"
 
 **C17** - A turn without `turn/start` renders no timer and still renders its messages (AC 17)
 Proof: walk - open a seeded log with a user/assistant message pair and no `turn/start`: no timer header renders and both messages render; record the presence checks
+  **Walked:** seed-long (8 user/assistant pairs, no turn/start): 0 `[data-testid="turn-trigger"]`, 16 user/assistant messages rendered
 
 **C18** - Activating the timer header toggles the panel (`aria-expanded`/`aria-controls`); the panel shows a collapsible "Injected context" / "Contexto injetado" group with one row per injection in log order: instruction file display name (AGENTS.md), runtime-context, time-context, latest-reminder and skill-catalog when recorded; rows read "Injected context · <producer>" (pt "Injeção de contexto · <producer>") (AC 18)
 Proof: walk - on a real-model turn click the header, read `aria-expanded` and `aria-controls`, then read the group title and the rows' labels and order; record them
+  **Walked:** real-model turn: aria-expanded false->true, aria-controls "dcf-chat-telemetry-1--details" equals panel id; group "Injected context" (11 rows); rows in order: runtime-context x6, AGENTS.md, runtime-context x2, time-context, latest-reminder; each row reads "Injected context · <producer>"; pt keys "Contexto injetado"/"carregado" present
 
 **C19** - Activating an injection row expands a body card with a header `<producer> · loaded` (pt `carregado`) and a monospace, scrollable, focusable panel (max-height 141 px, `overflow: auto`, `tabindex="0"`) holding the exact injected text; a second activation collapses it (AC 19)
 Proof: walk - click the AGENTS.md row, read the body header, computed font-family, max-height, overflow, tabindex and the text start matching the injected AGENTS.md content; click again and confirm it collapses; record them
+  **Walked:** AGENTS.md row: header "AGENTS.md · loaded"; pre text starts "Instructions from AGENTS.md\n\n# AGENTS.md — `@decaf-ts/harness`..."; font-family monospace stack; max-height 141 px; overflow-y auto; tabindex 0; second activation collapses (0 bodies visible)
 
 **C20** - A turn whose system message has no per-section metadata shows a single "System prompt" row with the recorded system message text (AC 20)
 Proof: walk - open a seeded log with a `system/message` carrying only `message`, expand the panel and confirm one "System prompt" row and its body text; record them
+  **Walked:** seed-old: panel shows one row "Injected context · System prompt"; expanding shows header "System prompt · loaded" and pre "SYSTEM PROMPT BODY FOR OLD LOG: you are a careful assistant."
 
 **C21** - Tool calls render in the same disclosure-row style between the injected context group and the reply with icon, label, target, chevron and expandable arguments/result or diff, and the assistant reply follows them (AC 21)
 Proof: walk - on the real-model turn with the grep tool expand the tool row and read its label, target, expanded arguments/result and the reply text order below the injected context group; record them
+  **Walked:** grep tool row reads "Searched WorkspaceRegistry"; expansion shows arguments {"pattern":"WorkspaceRegistry","path":"src/core/workspace"} and result "Found 38 matches..."; DOM tops panel 239 < tool row 785 < reply 855
 
 **C22** - Reopening the session shows the same turn duration (within 1 s of the live value) and the same injected-context and tool rows (AC 22)
 Proof: walk - record the live header label and rows, reload the session URL, read the same header label, duration and rows; record both and the delta
+  **Walked:** live turn label "Completed in 2s" (turn/start ts 1797830689191 -> turn/end ts 1797830691440); reopened URL label "Completed in 2s" (delta 0); same 11 injected rows and grep tool row present
 
 **C23** - A failed turn appends and emits a `turn/end` with `status: "failed"`, `finishReason: "error"` and `error.message`; a turn followed by a new `turn/start` projects as failed with no error; a healthy turn after a failed one is not marked interrupted (AC 23)
 Proof: run unit | ✓ appends and emits a failed turn/end when the provider throws
 Proof: run unit | ✓ projectSessionTurns marks a replaced unclosed turn failed and keeps the next turn healthy
+  **Walked:** unit green; seed-replaced UI shows turn 1 "Failed" (unknown error) and turn 2 healthy "Completed in 3s"
 
 **C24** - Every live agent SSE frame carries `ts` equal to the appended durable event's `ts` (or `Date.now()` for emit-only frames) (AC 24)
 Proof: run unit | ✓ emits agent frames carrying the appended event timestamp
+  **Walked:** unit green (frame ts equals appended event ts for turn/start, step/start, user/message, system/message, assistant/message, step/end, turn/end; system/message carries rendered sections)
 
 **C25** - `projectSessionTurns` is exported from `@decaf-ts/harness/shared` with the `SessionTurnProjection` and `TurnPanelEntry` fields of door 4 (AC 25)
 Proof: `bash -c 'grep -q -e "projectSessionTurns" src/shared/index.ts && grep -q -e "export function projectSessionTurns" src/shared/session/projections.ts && grep -q -e "interface SessionTurnProjection" src/shared/session/projections.ts && grep -q -e "type TurnPanelEntry" src/shared/session/projections.ts'`
+  **Walked:** command exit 0 (C25 pass)
 
 **C26** - `projectSessionTurns` maps done -> completed, cancelled -> stopped, failed -> failed, an unclosed tail -> live and computes duration `max(1000, endedAt - startedAt)` (AC 26)
 Proof: run unit | ✓ projectSessionTurns maps done, cancelled, failed and unclosed turns to their status and duration
+  **Walked:** unit green
 
 **C27** - `projectSessionTurns` emits entries in log order: input, one context row per `system/message.payload.sections` entry with the AC 18 titles and rendered text, context for latest-reminder, skills for catalog-update, reasoning, tool rows with name/arguments/result or error, and usage with model/provider and token buckets (AC 26)
 Proof: run unit | ✓ projectSessionTurns emits entries in log order with one context row per injected section
 Proof: run unit | ✓ projectSessionTurns falls back to a System prompt row when sections are absent
+  **Walked:** unit green
 
 **C28** - The timer header and every row/body control are keyboard operable with a visible focus ring and respect `prefers-reduced-motion` (AC 27)
 Proof: walk - Tab to the timer header, press Enter, read `aria-expanded`, Tab into the rows and body pre, read computed outline; emulate reduced motion and read the transition/animation durations; record them
+  **Walked:** focus on inner button: outline solid 2 px rgb(18,18,18); Enter aria-expanded true (panel visible), Space aria-expanded false; reduced motion transition-duration 1e-05 s, transition-property none
 
 **C29** - In dark and light palettes the timer, divider, rows and body use `--dcf-harness-*` tokens with text contrast at least 4.5:1; at 390 px labels do not wrap and the page does not scroll horizontally (AC 28)
 Proof: walk - read computed colours/contrast in `.dcf-palette-dark` and light, then at 390x844 read `white-space` of labels and document `scrollWidth`/`innerWidth`; record them
+  **Walked:** light muted label 6.3:1 on page bg, hover foreground 17.93:1; dark muted label 8.16:1, foreground 18.45:1; body header/pre 18.73:1 light, 14.6:1 dark; divider uses --dcf-harness-color-border (oklch(0 0 0 / 0.08) light, oklch(1 0 0 / 0.07) dark); at 390 px label white-space nowrap height 20 px, document scrollWidth 390 <= innerWidth 390
 
 **C30** - `chat-telemetry` keeps its `strip` variant as the default output byte for byte and the `turn` variant for the timer/panel; its `theme` input merges over defaults (AC 29)
 Proof: `bash -c 'grep -Eq -e "variant[[:space:]]*=[[:space:]]*input<[^>]*>\(.strip.\)" src/ui/agent/components/chat-telemetry/chat-telemetry.component.ts && grep -q -e "mergeTheme<IChatTelemetryTheme>" src/ui/agent/components/chat-telemetry/chat-telemetry.component.ts'`
+  **Walked:** command exit 0 (C30 pass)
 
 ### S5 - Chat navigation rail
 

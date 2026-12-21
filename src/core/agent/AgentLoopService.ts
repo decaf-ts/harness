@@ -14,6 +14,7 @@ import { withHarnessContext } from "../context";
 import { LATEST_REMINDER_REQUEST_CHANNEL } from "../context/latest-reminder";
 import {
   SystemPromptService,
+  renderPromptSections,
   type PromptAssembly,
 } from "../prompt/SystemPromptService";
 import { LlmSelector } from "../llm/LlmSelector";
@@ -556,6 +557,8 @@ export class AgentLoopService extends Service {
     let steps = 0;
     let cancelled = false;
     let inputCommitted = false;
+    let turnStarted = false;
+    let turnEnded = false;
 
     const append = async (
       type: string,
@@ -572,13 +575,27 @@ export class AgentLoopService extends Service {
     };
     const emit = async (
       type: string,
-      payload: Record<string, any>
+      payload: Record<string, any>,
+      ts?: number
     ): Promise<void> => {
       const frame =
         payload && typeof payload === "object"
-          ? { sessionId, turnId, ...payload }
+          ? {
+              sessionId,
+              turnId,
+              ts: typeof ts === "number" ? ts : Date.now(),
+              ...payload,
+            }
           : payload;
       await this.bus.dispatch(type, frame, ...args);
+    };
+    const appendAndEmit = async (
+      type: string,
+      payload: Record<string, any>
+    ): Promise<SessionEvent> => {
+      const event = await append(type, payload);
+      await emit(type, payload, event.ts);
+      return event;
     };
 
     try {
@@ -589,8 +606,8 @@ export class AgentLoopService extends Service {
         model,
         inputId: entry.id,
       };
-      await append("turn/start", turnStart);
-      await emit("turn/start", turnStart);
+      await appendAndEmit("turn/start", turnStart);
+      turnStarted = true;
       const firstSeq = events[0]?.seq ?? 0;
 
       while (steps < maxSteps) {
@@ -604,8 +621,7 @@ export class AgentLoopService extends Service {
           sessionId,
           model,
         };
-        await append("step/start", stepStart);
-        await emit("step/start", stepStart);
+        await appendAndEmit("step/start", stepStart);
 
         const assembly = await this.prompts.assemble(
           {
@@ -646,19 +662,17 @@ export class AgentLoopService extends Service {
 
         if (options.signal?.aborted) {
           cancelled = true;
-          await append("step/end", {
+          await appendAndEmit("step/end", {
             turnId,
             step,
             stepId,
             cancelled: true,
           });
-          await emit("step/end", { turnId, step, stepId, cancelled: true });
           break;
         }
 
         if (!inputCommitted) {
-          await append("user/message", entry.message);
-          await emit("user/message", entry.message);
+          await appendAndEmit("user/message", entry.message);
           if (effective.assembly.system) {
             const systemMessage = {
               id: `system-${turnId}`,
@@ -667,8 +681,15 @@ export class AgentLoopService extends Service {
                 ? `${effective.assembly.system}\n\n${options.systemPrompt}`
                 : effective.assembly.system,
             };
-            await append("system/message", { message: systemMessage });
-            await emit("system/message", { message: systemMessage });
+            const sections = renderPromptSections({
+              sections: effective.assembly.sections,
+              variables: effective.assembly.variables,
+            });
+            const systemPayload = {
+              message: systemMessage,
+              ...(sections.length > 0 ? { sections } : {}),
+            };
+            await appendAndEmit("system/message", systemPayload);
           }
           inputCommitted = true;
           effective.request = {
@@ -720,19 +741,13 @@ export class AgentLoopService extends Service {
           if (options.signal?.aborted) {
             cancelled = true;
             finishReason = "aborted";
-            await append("step/end", {
+            await appendAndEmit("step/end", {
               turnId,
               step,
               stepId,
               cancelled: true,
               error:
                 error instanceof Error ? error.message : String(error),
-            });
-            await emit("step/end", {
-              turnId,
-              step,
-              stepId,
-              cancelled: true,
             });
             break;
           }
@@ -761,8 +776,7 @@ export class AgentLoopService extends Service {
           ...(options.projectId ? { projectId: options.projectId } : {}),
           ...(options.taskId ? { taskId: options.taskId } : {}),
         };
-        await append("assistant/message", assistantPayload);
-        await emit("assistant/message", assistantPayload);
+        await appendAndEmit("assistant/message", assistantPayload);
 
         const toolCalls = (response.message.toolCalls ?? []) as LlmToolCall[];
         const toolResults: ToolResult[] = [];
@@ -779,8 +793,7 @@ export class AgentLoopService extends Service {
               stepId,
               sessionId,
             };
-            await append("tool/call", payload);
-            await emit("tool/call", payload);
+            await appendAndEmit("tool/call", payload);
           }
           toolResults.push(
             ...(await this.tools.execute(
@@ -790,8 +803,31 @@ export class AgentLoopService extends Service {
               ...args
             ))
           );
+          const resultTimestamps = new Map<string, number>();
+          try {
+            const persisted = await this.sessions.history(sessionId, ...args);
+            for (let index = persisted.length - 1; index >= 0; index -= 1) {
+              const entry = persisted[index];
+              if (entry.type !== "tool/result") continue;
+              const entryPayload = (entry.payload ?? {}) as Record<string, any>;
+              const callId =
+                entryPayload["call"]?.id ?? entryPayload["result"]?.callId;
+              if (
+                typeof callId === "string" &&
+                !resultTimestamps.has(callId)
+              ) {
+                resultTimestamps.set(callId, entry.ts);
+              }
+            }
+          } catch {
+            // Frames fall back to emit time when the durable timestamp cannot be read.
+          }
           for (const result of toolResults) {
-            await emit("tool/result", { result, turnId, stepId, sessionId });
+            await emit(
+              "tool/result",
+              { result, turnId, stepId, sessionId },
+              resultTimestamps.get(result.callId)
+            );
           }
         }
 
@@ -808,8 +844,7 @@ export class AgentLoopService extends Service {
             isError: result.isError,
           })),
         };
-        await append("step/end", stepEnd);
-        await emit("step/end", stepEnd);
+        await appendAndEmit("step/end", stepEnd);
         steps += 1;
 
         const owesAnotherStep =
@@ -852,8 +887,8 @@ export class AgentLoopService extends Service {
         finishReason,
         usage,
       };
-      await append("turn/end", turnEnd);
-      await emit("turn/end", turnEnd);
+      await appendAndEmit("turn/end", turnEnd);
+      turnEnded = true;
       const persisted = await this.sessions.history(sessionId, ...args);
       events.splice(
         0,
@@ -883,6 +918,30 @@ export class AgentLoopService extends Service {
         error instanceof Error ? error.message : String(error)
       );
       log.error(`Agent turn "${turnId}" failed`, error);
+      if (turnStarted && !turnEnded) {
+        try {
+          const failedTurnEnd = {
+            turnId,
+            agentId: agent.id,
+            sessionId,
+            status: "failed" as const,
+            steps,
+            finishReason: "error" as const,
+            usage,
+            error: {
+              name: error instanceof Error ? error.name : "Error",
+              message: error instanceof Error ? error.message : String(error),
+            },
+          };
+          await appendAndEmit("turn/end", failedTurnEnd);
+          turnEnded = true;
+        } catch (appendError: unknown) {
+          log.error(
+            `Agent turn "${turnId}" failed to record its failed turn/end`,
+            appendError
+          );
+        }
+      }
       throw error;
     }
   }

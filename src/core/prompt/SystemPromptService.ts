@@ -249,6 +249,33 @@ export function interpolatePromptText(
 }
 
 /**
+ * @description Render each assembled prompt section with its name
+ * @summary Interpolates each section unless it sets `interpolate: false`,
+ * discards empty results, and preserves section order. Used for the durable
+ * `system/message.sections` record so the turn panel shows the exact rendered
+ * text the model received.
+ * @param {Object} assembly - object with `sections` and `variables`.
+ * @return {Array<{name: string, text: string}>} rendered sections with their names.
+ * @throws {HarnessError} when a section references an unknown variable.
+ * @function renderPromptSections
+ * @category Prompt
+ */
+export function renderPromptSections(assembly: {
+  sections: AssembledSection[];
+  variables: Record<string, string | undefined>;
+}): Array<{ name: string; text: string }> {
+  return assembly.sections
+    .map((section) => ({
+      name: section.name,
+      text:
+        section.interpolate === false
+          ? section.text
+          : interpolatePromptText(section.text, assembly.variables, "section"),
+    }))
+    .filter((section) => section.text.length > 0);
+}
+
+/**
  * @description Render assembled sections into the system prompt string
  * @summary Interpolates each section unless it sets `interpolate: false`,
  * discards empty results, and joins the remaining text with two newlines. The
@@ -260,13 +287,8 @@ export function interpolatePromptText(
  * @category Prompt
  */
 export function renderPrompt(assembly: PromptPresentation): string {
-  return assembly.sections
-    .map((section) =>
-      section.interpolate === false
-        ? section.text
-        : interpolatePromptText(section.text, assembly.variables, "section")
-    )
-    .filter((text) => text.length > 0)
+  return renderPromptSections(assembly)
+    .map((section) => section.text)
     .join("\n\n");
 }
 
