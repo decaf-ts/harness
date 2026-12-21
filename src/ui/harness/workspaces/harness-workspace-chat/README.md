@@ -24,6 +24,11 @@ middle-truncated keeping the leading segment and the ends of the final segment (
 the full branch stays in `title` and the `Branch: <name>` aria-label. A non-git workspace or an
 unreadable branch omits the branch item without surfacing an error.
 
+The open session adds up to three counters: turns (`ti-brand-speedtest`), input tokens
+(`ti-arrow-up`) and output tokens (`ti-arrow-down`); a zero counter is hidden. When the composer
+is 468 px wide or less each one shows only icon and value. The full label (`Turns: N`) stays for
+screen readers and as the item `title`.
+
 ## Turn activity
 
 `WorkspaceService.turns` folds durable history and live SSE frames through
@@ -44,11 +49,15 @@ The composer passes the attachment-input theme override without a `glyph` slot, 
 unchanged. The `@` file picker, attachment pill, context meter, model selector, approval
 selector, mic button, queueing while running and error block are unchanged.
 
+When the composer is 468 px wide or less the approval selector shows only its icon, with the
+current mode in a tooltip.
+
 ## Chat navigation
 
 The component derives `ChatNavigationItem[]` from `messages()` (one per user message; title is
 the normalized user text, preview is the following assistant reply text), marks each user
-message wrapper with `data-nav-id`, and mounts `ngx-decaf-chat-navigation` with
+message wrapper with `data-nav-id`, and, once the session has more turns than the
+`turnRailThreshold` workspace setting (default 5, 0 always), mounts `ngx-decaf-chat-navigation` with
 `activeId = activeNavigationId()` and `(navigate)="handleNavigateToMessage($event)"`. Navigation
 scrolls `[data-slot="transcript"]` so the target message is at the top (reduced motion aware);
 a scroll listener tracks the user message in the transcript top area as the active mark. Items

@@ -16,7 +16,9 @@ Consumer-side state and components for the Workspace and Branding settings pages
   `uploadBrandingAsset`, `removeBrandingAsset`, `assetUrl`.
   - `saveWorkspace` sends the whole `workspace` group through `PUT /settings`; an invalid
     value rejects from the server so the UI can show the validation message. The stored
-    group is normalised with `normalizeWorkspacePreferences`.
+    group is normalised with `normalizeWorkspacePreferences`. It includes `turnRailThreshold`
+    (**Turn rail after**, default 5): the chat turn marks show once a session has more turns
+    than this; 0 always shows them.
   - `saveBranding` sends the branding text fields; stored asset versions are kept by the
     server and the returned document updates the signals.
   - Angular effects drive `document.title` (`branding.appTitle` or `Decaf Harness`) and the

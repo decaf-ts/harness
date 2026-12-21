@@ -200,6 +200,12 @@ inspector.
   provider/model chips prefilled from the default provider, model selector,
   agent-mode toggle, token/cost estimate, send/stop.
 - **Skills bar:** searchable skills; selecting inserts an invocation.
+- **Workspace page:** the footer under the composer shows the folder, branch, turns and
+  input/output tokens. On a narrow composer the counters and the approval selector show icons
+  and values only. Turn marks appear beside the chat after the number of turns set in
+  **Settings → Workspace → Turn rail after** (default 5; 0 always). The collapsed sidebar rail
+  keeps the logo. A resizable region's border turns primary while you hover, focus or drag its
+  handle. The right panel stays at least 300 px wide, and its top bar is as high as the main one.
 - **Deliverables strip:** files produced in the session.
 - **Inspector tabs:** **Run** (default), **Graph**, Files, Usage and Decisions.
   The **Graph** tab, and the toolbar workflow panel and graph link, appear only

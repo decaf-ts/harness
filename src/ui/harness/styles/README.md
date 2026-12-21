@@ -28,7 +28,8 @@ that name appears); for-angular names with no harness token stay unchanged.
 `--dcf-harness-*` names: the light value on `:root`, the dark value on
 `.dcf-palette-dark` when it differs (dark mode is class-based, never
 `prefers-color-scheme`). It is the single value source; edit the look by
-editing `--dcf-harness-*` values there.
+editing `--dcf-harness-*` values there. The shell, workspace and chat take every colour from
+these tokens, input and card borders included.
 
 The mapping between for-angular variable names and harness tokens (and the
 naming rules N1–N5) lives in `TOKEN-MAP.md` next to this file.

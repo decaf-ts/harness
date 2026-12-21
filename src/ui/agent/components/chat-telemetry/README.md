@@ -30,7 +30,8 @@ optional `error` message.
   replay marker, errors, token metadata, trace data and runtime context when present. Durations
   use milliseconds below one second and one decimal second otherwise; timestamp pairs are used
   when `durationMs` is absent.
-- Turn variant: 28 px header button (8 px padding-bottom, 1 px column divider) with a chevron and
+- Turn variant: 28 px header button (8 px padding-bottom, 1 px column divider, 12 px text like the
+  message actions) with a chevron and
   the label `Working for Ns` while live (1000 ms tick) or `Completed in <duration>`, `Stopped`,
   `Failed` once settled; durations format through `formatTurnDuration` (`1s`, `3s`, `1m 5s`,
   `1h 2m`). When the turn has no panel entries (no injected context and no Input, Thinking, Usage
