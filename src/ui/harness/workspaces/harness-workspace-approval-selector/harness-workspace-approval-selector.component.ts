@@ -22,6 +22,7 @@ import { TranslatePipe } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
   DcfDropdownComponent,
+  DcfIconComponent,
   DcfTooltipDirective,
   Dynamic,
   mergeTheme,
@@ -45,6 +46,7 @@ import {
     TranslatePipe,
     DcfButtonComponent,
     DcfDropdownComponent,
+    DcfIconComponent,
     DcfTooltipDirective,
   ],
   templateUrl: "./harness-workspace-approval-selector.component.html",
@@ -90,14 +92,6 @@ export class HarnessWorkspaceApprovalSelectorComponent {
   /** Whether the mode is the unrestricted Bypass permissions row. */
   protected isDanger(mode: WorkspaceApprovalMode): boolean {
     return mode === "full";
-  }
-
-  /** Trigger glyph class: shield-alert for Bypass, shield-check otherwise. */
-  protected triggerGlyphClass(): string {
-    const theme = this.resolvedTheme();
-    return this.isDanger(this.current())
-      ? theme.triggerGlyphDanger + " [mask-image:url(/assets/harness/icons/shield-alert.svg)]"
-      : theme.triggerGlyph + " [mask-image:url(/assets/harness/icons/shield-check.svg)]";
   }
 
   /** Mask glyph class of a mode row icon. */

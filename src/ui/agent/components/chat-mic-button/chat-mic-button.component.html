@@ -1,15 +1,17 @@
 <span [class]="resolvedTheme().root" [attr.data-uid]="uid()">
-  <button
+  <ngx-decaf-button
     type="button"
-    [class]="buttonClass()"
-    [attr.aria-label]="'harness.workspace.composer.micDisabled' | translate"
-    [attr.aria-disabled]="disabled() ? 'true' : null"
-    [attr.aria-pressed]="recording() ? 'true' : 'false'"
+    fill="clear"
+    color="medium"
+    shape="round"
+    [className]="buttonClass()"
+    [ariaLabel]="'harness.workspace.composer.micDisabled' | translate"
+    [ariaPressed]="recording()"
     data-testid="chat-mic-button"
-    (click)="handleClick($event)"
+    (clickEvent)="handleClick($event)"
   >
-    <span [class]="resolvedTheme().glyph" aria-hidden="true"></span>
-  </button>
+    <ngx-decaf-icon name="microphone" [size]="18" />
+  </ngx-decaf-button>
   <span [class]="resolvedTheme().tooltip" role="tooltip">
     {{ 'harness.workspace.composer.micDisabled' | translate }}
   </span>

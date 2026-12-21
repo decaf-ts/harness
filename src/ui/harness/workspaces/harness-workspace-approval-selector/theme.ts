@@ -6,8 +6,7 @@ export interface IHarnessWorkspaceApprovalSelectorTheme {
   readonly root: string;
   readonly trigger: string;
   readonly triggerTooltip: string;
-  readonly triggerGlyph: string;
-  readonly triggerGlyphDanger: string;
+  readonly triggerIconDanger: string;
   readonly triggerLabel: string;
   readonly triggerChevron: string;
   readonly panel: string;
@@ -36,13 +35,12 @@ export const harnessWorkspaceApprovalSelectorTheme = {
   root: 'relative inline-flex flex-col',
   // Icon-only when the composer is 468px wide or less (`@max-[469px]` is an exclusive bound).
   trigger:
-    'group/approval @max-[469px]:size-7 @max-[469px]:justify-center @max-[469px]:px-0 inline-flex h-7 min-w-0 items-center gap-1.5 rounded-lg bg-transparent px-2.5 text-[13px] leading-none text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-color-brand-logo)]/20 disabled:cursor-not-allowed disabled:opacity-50 forced-colors:forced-color-adjust-auto',
+    'group/approval min-w-0 gap-1.5! px-2.5! text-[13px]! font-normal! leading-none! normal-case! h-7! @max-[469px]:w-7! @max-[469px]:px-0!',
   triggerTooltip:
-    'inline-flex shrink-0 items-center justify-center @max-[469px]:size-7 [&>.dcf-tooltip]:hidden @max-[469px]:[&>.dcf-tooltip]:block @max-[469px]:group-focus-visible/approval:[&>.dcf-tooltip]:opacity-100',
-  triggerGlyph: `size-3.5 text-[var(--dcf-harness-fg-muted)] ${GLYPH_BASE}`,
-  triggerGlyphDanger: `size-3.5 text-[var(--dcf-harness-color-text-danger)] ${GLYPH_BASE}`,
+    'inline-flex shrink-0 items-center justify-center @max-[469px]:size-7 [&>.dcf-tooltip]:hidden @max-[469px]:[&>.dcf-tooltip]:block @max-[469px]:group-focus-visible/approval:[&>.dcf-tooltip]:opacity-100!',
+  triggerIconDanger: 'text-[var(--dcf-harness-color-text-danger)]',
   triggerLabel: '@max-[469px]:hidden min-w-0 max-w-[24ch] truncate whitespace-nowrap',
-  triggerChevron: `@max-[469px]:hidden size-3.5 ${GLYPH_BASE} [mask-image:url(/assets/harness/icons/chevron-down.svg)]`,
+  triggerChevron: '@max-[469px]:hidden! inline-flex',
   panel:
     'absolute bottom-full left-0 z-40 mb-1 flex w-80 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[13px] [box-shadow:var(--dcf-harness-shadow-popover)]',
   item: 'flex w-full cursor-pointer items-start gap-3 rounded-md bg-transparent px-2 py-2 text-left outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]',

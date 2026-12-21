@@ -1,7 +1,9 @@
 <div [class]="resolvedTheme().root">
   <ngx-decaf-button
     type="button"
-    [unstyled]="true"
+    fill="clear"
+    color="medium"
+    size="small"
     [className]="resolvedTheme().trigger"
     [disabled]="disabled()"
     [ariaLabel]="currentKey() | translate"
@@ -14,10 +16,14 @@
       [class]="resolvedTheme().triggerTooltip"
       [ngx-decaf-tooltip]="{ text: open() ? '' : (currentKey() | translate), limit: 0, position: 'top' }"
     >
-      <span [class]="triggerGlyphClass()" aria-hidden="true"></span>
+      <ngx-decaf-icon
+        [name]="isDanger(current()) ? 'shield-exclamation' : 'shield-check'"
+        [class]="isDanger(current()) ? resolvedTheme().triggerIconDanger : ''"
+        [size]="18"
+      />
     </span>
     <span [class]="resolvedTheme().triggerLabel">{{ currentKey() | translate }}</span>
-    <span [class]="resolvedTheme().triggerChevron" aria-hidden="true"></span>
+    <ngx-decaf-icon name="chevron-down" [size]="14" [class]="resolvedTheme().triggerChevron" />
   </ngx-decaf-button>
   <ngx-decaf-dropdown
     [isOpen]="open()"

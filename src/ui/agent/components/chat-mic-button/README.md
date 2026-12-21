@@ -14,7 +14,7 @@ microphone control. It ships disabled until an audio capture API exists.
 
 ## Behaviour
 
-- 28x28 ghost circle with a 14 px microphone glyph; disabled renders at 50%
+- 28x28 ghost circle (library button) with an 18 px microphone icon; disabled renders at 50%
   opacity with `cursor-not-allowed`.
 - The accessible name and tooltip are the translated
   `harness.workspace.composer.micDisabled` string ("Voice input (coming soon)").

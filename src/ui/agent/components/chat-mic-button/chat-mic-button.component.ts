@@ -3,8 +3,18 @@
  * @description Composer microphone button, disabled until an audio capture API exists.
  */
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
-import { DcfTranslatePipe, Dynamic, mergeTheme } from '@decaf-ts/for-angular';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  model,
+  output,
+} from '@angular/core';
+import { DcfButtonComponent, DcfIconComponent, DcfTranslatePipe, Dynamic, mergeTheme } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { chatMicButtonTheme } from './theme';
 import type { IChatMicButtonTheme } from './theme';
@@ -14,7 +24,7 @@ import type { IChatMicButtonTheme } from './theme';
 @Component({
   selector: 'ngx-decaf-chat-mic-button',
   standalone: true,
-  imports: [CommonModule, DcfTranslatePipe],
+  imports: [CommonModule, DcfButtonComponent, DcfIconComponent, DcfTranslatePipe],
   templateUrl: './chat-mic-button.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -38,8 +48,20 @@ export class DcfChatMicButtonComponent implements IDecafComponent {
     `${this.resolvedTheme().button} ${this.disabled() ? this.resolvedTheme().disabled : this.resolvedTheme().enabled}`.trim()
   );
 
+  constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef);
+    // Library gap: ngx-decaf-button has no `ariaDisabled` input, and its `disabled` input would
+    // take the button out of the tab order, hiding the tooltip from keyboard users.
+    afterRenderEffect(() => {
+      const disabled = this.disabled();
+      const button = host.nativeElement.querySelector('button');
+      if (disabled) button?.setAttribute('aria-disabled', 'true');
+      else button?.removeAttribute('aria-disabled');
+    });
+  }
+
   /** Emits `toggleEvent` only while enabled; disabled clicks are swallowed. */
-  handleClick(event: MouseEvent): void {
+  handleClick(event: Event): void {
     if (this.disabled()) {
       event.preventDefault();
       event.stopPropagation();
