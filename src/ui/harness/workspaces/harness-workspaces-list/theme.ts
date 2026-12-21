@@ -7,6 +7,10 @@
  * root keeps the non-BEM `dcf-harness-workspaces-list` hook; the cards grid keeps the
  * non-BEM `dcf-harness-workspaces-grid` hook required by the irreducible scss rule.
  */
+import type { DcfButtonComponent } from "@decaf-ts/for-angular";
+
+/** Theme override accepted by the library button `theme` input. */
+type ButtonThemeInput = NonNullable<ReturnType<DcfButtonComponent["theme"]>>;
 
 /**
  * @description Filter mode of the workspaces list.
@@ -48,6 +52,7 @@ export interface IHarnessWorkspacesListTheme {
   readonly cardDate: string;
   readonly cardPath: string;
   readonly cardFooter: string;
+  readonly startButtonTheme: ButtonThemeInput;
   readonly loading: string;
   readonly state: string;
   readonly stateError: string;
@@ -89,6 +94,16 @@ export const harnessWorkspacesListTheme = {
     'block truncate font-mono text-xs text-gray-500 dark:text-gray-400',
   cardFooter:
     'mt-auto flex items-center justify-end gap-2 border-t border-gray-200 pt-3 dark:border-gray-700',
+  // Harness primary pair: the library `primary-500` resolves light in dark mode, while these
+  // tokens swap fill and contrast with the palette (same pair as the chat send/stop buttons).
+  startButtonTheme: {
+    color: {
+      primary: {
+        solid:
+          'border border-transparent bg-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-color-primary-contrast)] shadow-theme-xs hover:opacity-90',
+      },
+    },
+  } as ButtonThemeInput,
   loading: 'flex items-center justify-center gap-2 py-10 text-sm text-gray-500 dark:text-gray-400',
   state: 'm-0 text-sm text-gray-500 dark:text-gray-400',
   stateError: 'm-0 text-sm text-error-600 dark:text-error-300',

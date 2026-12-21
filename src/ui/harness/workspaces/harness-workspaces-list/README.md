@@ -48,7 +48,10 @@ renderer: it accepts `item`/`model` (`WorkspaceView`), renders an `ngx-decaf-car
 title, pin (bookmark) toggle (persisted in `localStorage` under `dcfh.workspace-favorites`,
 accented when pinned), `Code` badge, formatted updated timestamp, monospace path and
 right-aligned `Excluir` / `Iniciar sessão` buttons, and bubbles `startEvent` / `deleteEvent` /
-`pinEvent` through the list's `listenEvent`.
+`pinEvent` through the list's `listenEvent`. The `Start Session` button overrides the library
+primary solid fill with the harness primary pair
+(`bg-[var(--dcf-harness-color-primary)]` / `text-[var(--dcf-harness-color-primary-contrast)]`,
+`theme.startButtonTheme`) so text contrast stays at least 4.5:1 in both palettes.
 
 ## Delete and state contracts
 

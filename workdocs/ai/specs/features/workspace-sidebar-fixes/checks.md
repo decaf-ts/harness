@@ -13,12 +13,15 @@ Plan: `workdocs/ai/specs/features/workspace-sidebar-fixes/plan.md`
 
 **C1** - In the dark palette the card's "Start Session" text-to-fill contrast is at least 4.5:1 on the running app (AC 1)
 Proof: walk - open `/workspaces` with `.dcf-palette-dark`, read `getComputedStyle` colour and background of `[data-testid^="workspaces-list-start-"]`, confirm the fill and text resolve to `--dcf-harness-color-primary` / `--dcf-harness-color-primary-contrast`, write the ratio in `**Walked:**`
+**Walked:** /home (workspaces list page) with `.dcf-palette-dark` on `documentElement`: inner button of `[data-testid^="workspaces-list-start-"]` computed `background-color: oklch(0.9 0.002 250)` (`--dcf-harness-color-primary`) and `color: oklch(0.21 0.002 250)` (`--dcf-harness-color-primary-contrast`); WCAG contrast 13.15:1 (>= 4.5:1).
 
 **C2** - In the light palette the same button keeps at least 4.5:1 (AC 2)
 Proof: walk - same measurement with the light palette, ratio in `**Walked:**`
+**Walked:** same /home card in light palette: computed `background-color: oklch(0.24 0 0)` and `color: oklch(0.97 0 0)`; WCAG contrast 15.08:1 (>= 4.5:1).
 
 **C3** - Clicking "Start Session" emits `startEvent` with the card's `workspaceId` (AC 3)
 Proof: walk - on `/workspaces` click the "Start Session" button of a card: a session starts in that card's workspace and the app navigates to that workspace as today; record the card workspaceId and the resulting route/session in `**Walked:**`
+**Walked:** clicked `[data-testid="workspaces-list-start-workspace-b729139c-7db5-4f45-a8cd-415be73e56a6"]` on /home; navigated to `/workspace/workspace-b729139c-7db5-4f45-a8cd-415be73e56a6` (the card's workspaceId).
 
 ### S2 - The collapsed rail is aligned
 
