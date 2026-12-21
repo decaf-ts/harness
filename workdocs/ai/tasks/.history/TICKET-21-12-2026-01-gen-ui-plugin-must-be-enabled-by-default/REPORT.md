@@ -130,7 +130,6 @@ Time:        1103.548 s
 - planner: not available
 - implementer: input 297376, output 36749, cache read 10672593, cache write 0, cost_usd ~10.3896 (session-usage.py)
 - reviewer: input 282841, output 42476, cache read 6494801, cache write 0, cost_usd ~6.5476 (session-usage.py)
-- reviewer: not available
 
 STATUS: DONE
 
