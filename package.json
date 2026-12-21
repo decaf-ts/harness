@@ -90,6 +90,7 @@
     "cli": "node ./bin/harness.cjs",
     "test": "npm run test:all",
     "test:unit": "NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=8192\" jest --testPathPatterns=\"(/tests/unit|/src/frontend/src/)\" --passWithNoTests --detectOpenHandles",
+    "pretest:integration": "npm run build:plugins",
     "test:integration": "NODE_OPTIONS=\"--experimental-vm-modules --preserve-symlinks --max-old-space-size=12288\" jest --testPathPatterns=\"/tests/(integration)\" --passWithNoTests --detectOpenHandles",
     "test:cli": "NODE_OPTIONS=--experimental-vm-modules jest --testPathPatterns=\"/tests/(unit|integration)/cli\" --passWithNoTests --detectOpenHandles",
     "test:all": "NODE_OPTIONS=\"--experimental-vm-modules --preserve-symlinks --max-old-space-size=12288\" jest --testPathPatterns=\"(/tests|/src/frontend/src/)\" --passWithNoTests",

@@ -1,0 +1,25 @@
+import { readFileSync } from "node:fs";
+import * as path from "node:path";
+
+const ROOT = path.resolve(__dirname, "../../..");
+
+function read(rel: string): string {
+  return readFileSync(path.join(ROOT, rel), "utf8");
+}
+
+describe("integration test setup", () => {
+  it("C10 npm run test:integration builds plugin workspaces first and README documents it", () => {
+    const pkg = JSON.parse(read("package.json")) as {
+      scripts: Record<string, string>;
+    };
+    expect(pkg.scripts["pretest:integration"]).toBe("npm run build:plugins");
+    expect(pkg.scripts["test:integration"]).toContain("jest");
+    expect(pkg.scripts["test:integration"]).not.toContain("build:plugins");
+
+    const readme = read("README.md");
+    expect(readme).toContain("test:integration");
+    expect(readme).toContain("pretest:integration");
+    expect(readme).toContain("build:plugins");
+    expect(readme).toMatch(/npx jest[^.]*build:plugins/s);
+  });
+});

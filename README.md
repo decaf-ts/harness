@@ -119,7 +119,7 @@ cd src/frontend
 | `build:plugins` | Build every first-party plugin npm-workspace package into its `lib/` build (ESM entry `lib/esm/index.js`): the six parity capability plugins (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`, `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`, `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`), the two Studio surface plugins (`@decaf-ts/harness-studio-agents`, `@decaf-ts/harness-studio-workflows`), `@decaf-ts/harness-creator`, `@decaf-ts/harness-dummy`, the board/projects/workspaces plugins (`@decaf-ts/harness-board`, `@decaf-ts/harness-board-jira`, `@decaf-ts/harness-board-github`, `@decaf-ts/harness-projects`, `@decaf-ts/harness-workspaces`), the AI screens (`@decaf-ts/harness-providers`, `@decaf-ts/harness-runners`, `@decaf-ts/harness-cost`), and the attention/extension plugins (`@decaf-ts/harness-extensions-marketplace`, `@decaf-ts/harness-inbox`, `@decaf-ts/harness-audit`); required before booting with a plugin allowlisted. The standalone `office` plugin is built separately with `npm --prefix plugins/office run build` |
 | `mmpm` | Clean-boot helper (`bin/mmpm.cjs`): enable every built first-party plugin from compiled source, use a dedicated data directory (`<harness>/.harness/mmpm`, wiped each boot unless `MMPM_KEEP_DATA=1`), and default to the mock provider. Requires `npm run build` and `npm run build:plugins`; `MMPM_DATA_DIR`, `MMPM_PLUGIN_MODE=source\|npm`, and `MMPM_PROFILE` override its defaults (see [First run, persistence, and reset](#first-run-persistence-and-reset)) |
 | `test:unit` | Jest over `tests/unit` and the Angular `*.spec.ts` files beside their sources under `src/frontend/src/` |
-| `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
+| `test:integration` | Builds every plugin workspace first through `pretest:integration` (`npm run build:plugins`), then runs Jest over `tests/integration` (real adapters, real HTTP loopback). Direct `npx jest` runs over `tests/integration` skip that hook and still need `npm run build:plugins` first |
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration`) |
 | `test:dist` | Runs the full suite against the `lib` and `dist` build targets |
 | `test:circular` | `dpdm` circular-dependency check over `src/index.ts` |
@@ -134,6 +134,8 @@ cd src/frontend
 | `publish-docs` | Publish `workdocs/confluence` content to Confluence |
 | `docker:build` / `docker:publish` | Build/push the `ghcr.io/decaf-ts/harness` base image |
 | `do-install`, `update-dependencies`, `update-scripts`, `flash-forward`, `reset`, `set-git-auth`, `release` | Scaffold maintenance helpers |
+
+`npm run test:integration` runs `npm run build:plugins` automatically through its `pretest:integration` hook, so every plugin workspace has its `lib/` build before Jest starts. Only that npm script runs the hook: a direct `npx jest` invocation over `tests/integration` still needs `npm run build:plugins` run first.
 
 ## Configuration
 
