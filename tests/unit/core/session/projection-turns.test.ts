@@ -144,6 +144,55 @@ describe("projectSessionTurns", () => {
     });
   });
 
+  it("projectSessionTurns emits a request entry for a request/header event", () => {
+    const header = {
+      provider: "custom",
+      model: "pdm",
+      system: "final system prompt",
+      tools: [
+        {
+          name: "echo",
+          description: "Echo text",
+          parameters: { type: "object" },
+        },
+      ],
+    };
+    const request = {
+      model: "pdm",
+      system: "final system prompt",
+      messages: [{ id: "u-req", role: "user", content: "hello" }],
+      toolNames: ["echo"],
+    };
+    const base = [
+      event(0, "turn/start", { turnId: "turn-req", inputId: "u-req", model: { provider: "custom", model: "pdm" } }, 1000),
+      event(1, "user/message", { id: "u-req", role: "user", content: "hello" }, 1100),
+      event(2, "request/header", { header, request }, 1200),
+      event(3, "assistant/message", {
+        message: { id: "a-req", role: "assistant", content: [{ type: "text", text: "hi" }] },
+        usage: { inputTokens: 1, outputTokens: 1 },
+      }, 1300),
+      event(4, "turn/end", { turnId: "turn-req", status: "done", steps: 1, finishReason: "stop", usage: { inputTokens: 1, outputTokens: 1 } }, 1400),
+    ];
+    const [turn] = projectSessionTurns(base, options());
+    expect(turn.entries.map((entry) => entry.kind)).toEqual([
+      "input",
+      "request",
+      "usage",
+    ]);
+    const requestEntry = turn.entries.find((entry) => entry.kind === "request");
+    expect(requestEntry?.title).toBe("Request");
+    expect(requestEntry?.seq).toBe(2);
+    expect(requestEntry?.data).toEqual({ header, request });
+    expect(requestEntry?.text).toContain("custom");
+    expect(requestEntry?.text).toContain("echo");
+
+    const [withoutHeader] = projectSessionTurns(
+      [base[0], base[1], base[4]],
+      options()
+    );
+    expect(withoutHeader.entries.some((entry) => entry.kind === "request")).toBe(false);
+  });
+
   it("projectSessionTurns falls back to a System prompt row when sections are absent", () => {
     const events = [
       event(0, "turn/start", { turnId: "turn-old", inputId: "u-old", model: { provider: "custom", model: "pdm" } }, 1000),
