@@ -473,3 +473,65 @@ VERDICT: CHANGES REQUESTED
 **Gates rerun after fixes:** `npx tsc -p tsconfig.json --noEmit` exit 0; frontend typecheck 0 non-TS6059; scoped eslint `No issues found`; Run jest 10 suites `Test Suites: 10 passed, 10 total`, `Tests: 90 passed, 90 total` (new guarding tests included in existing suites). Temporary verification servers stopped by PID, symlink and `.env.branding-walk` removed, `environment.ts` restored.
 
 FIX1: DONE
+
+## Re-review round 1
+
+**Scope:** only `git diff cf7d325..HEAD` (commit `bcb69d0`, `DECAF-895 fix(settings): address
+review findings for branding auth, title guard, list rows and field errors`) plus the four
+refusing findings from the first review. Whole incremental diff read: `src/server/bootstrap.ts`,
+`src/shared/settings/{branding,index,validation}.ts`, `src/frontend/src/app/components/main/main.component.ts`,
+`shell-menu-actions.component.html`, `src/ui/harness/settings/harness-branding-asset-row.component.ts`,
+`harness-preferences.service.ts`, `src/ui/harness/styles/menu.css`, new/changed tests and
+`checks.md`/`REPORT.md`. No new refusing findings. Live verification run from the worktree on free
+ports 4389 (API) / 4210 (web) with isolated data and `HARNESS__AUTH__TOKEN=review-token`; processes
+stopped by PID, `.env.review1` and the `src/frontend/node_modules` symlink removed, `environment.ts`
+restored. Evidence: `evidence/review-round1-list-actions-wide-light.png`,
+`evidence/review-round1-work-folder-error-wide-light.png`.
+
+**Gates at fix head:** `npx tsc -p tsconfig.json --noEmit` -> `TypeScript: No errors found`;
+frontend typecheck -> 0 non-TS6059; scoped eslint including `src/ui/harness/settings` ->
+`ESLint: No issues found`; Jest 10 suites -> `Test Suites: 10 passed, 10 total`, `Tests: 90 passed,
+90 total` (new guard tests all ✓: `branding image GET is anonymous while every other REST route
+still requires the bearer token`, `the document title collapses whitespace to a fixed point and
+falls back to Decaf Harness`, `server validation messages map to their settings row field`,
+`list-mode sidebar action rows keep a full-width clickable button`). No forbidden command run.
+
+**Refusing findings re-verified:**
+
+1. **Auth on branding GET fixed** — `isBrandingAssetReadPath` exempts only `GET /branding/logo` and
+   `GET /branding/favicon` (canonical path, treating query/trailing slash/dot segments safely); other
+   REST routes, PUT/DELETE and host guard unchanged. Live probe: `PUT /branding/logo` with bearer ->
+   `200 {"version":1}`; anonymous `GET /branding/logo` -> `200 image/png`; anonymous
+   `GET /branding/favicon?v=1` -> `404 application/json` (controller reached, not 401); anonymous
+   `GET /settings` -> `401`; authenticated `GET /settings` -> `200`; anonymous `PUT /branding/logo` ->
+   `401`. Live UI with the auth token mirrored into the client: branding preview img
+   `/branding/logo?v=1` loaded (`complete: true`, `naturalWidth: 1`). Guard test green.
+2. **Title whitespace loop fixed** — `resolveBrandingDocumentTitle` normalises ASCII whitespace to
+   the browser getter form before assignment. Live probe: saved `appTitle` `"My  App"` ->
+   `document.title` `"My App"`; a head MutationObserver recorded 2 mutations over 800 ms (settled,
+   page responsive, no loop); full reload booted with title `"My App"`; unit guard test green.
+3. **List-mode rows fixed** — `expand="full"` + full-width child utilities + `menu.css` exclusion
+   from the 36 px header-button rule. Live probe at 1440x900: all four host and inner buttons are
+   `211x32`, labels `clientWidth == scrollWidth == 169` (Home, Search sessions, Refresh sessions,
+   New session), overflow 0; clicking the row center focuses the search input (`Search session
+   names`); screenshot `evidence/review-round1-list-actions-wide-light.png`. Guard test green.
+4. **C8 row error fixed** — `formatValidationError`/`validationFieldForMessage` map the server
+   detail to the field; `MainComponent` attaches it to the renderer form control. Live probe:
+   `/etc` -> `PUT /settings` 400; Work folder row shows `* Work folder must be a relative path
+   inside the repository` (`role="alert"`, id `workFolder-...-error`), input
+   `aria-invalid="true"`, `aria-describedby="workFolder-...-error workFolder-...-helper"`, no
+   `[data-testid="main-save-error"]`; corrected value save clears the error (`aria-invalid` null,
+   helper only). Screenshot `evidence/review-round1-work-folder-error-wide-light.png`; unit guard
+   test green.
+
+**Notes:** `MainComponent.fieldControl` reads the renderer's protected `ownedSession.formGroup`
+through a structural cast; works at head and all four findings close, but it is a library-internal
+coupling worth a public error-attachment API later (sound technical drift, note only). `checks.md`
+C8/C15 Walked lines match the measured head values. No new docs needed (`DEFAULT_DOCUMENT_TITLE` and
+new shared helpers carry JSDoc; existing READMEs/DESIGN/PARITY remain accurate); no `DOC FIXED`.
+Commit subject follows `DECAF-895` and has no AI attribution; no screenshots/data/environment.ts
+committed.
+
+**Tokens:** reviewer: not available.
+
+VERDICT1: APPROVED
