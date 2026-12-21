@@ -1,0 +1,589 @@
+{
+  "workspaceExpanded": {
+    "url": "/workspace/workspace-e98da567-a1f6-492f-a7c2-0ac973005c0d",
+    "collapsed": false,
+    "fixed": true,
+    "panelWidth": 240,
+    "header": {
+      "x": 14,
+      "y": 8,
+      "w": 211,
+      "h": 236,
+      "cx": 119.5,
+      "cy": 126
+    },
+    "headerChildren": [
+      {
+        "tag": "DIV",
+        "rect": {
+          "x": 14,
+          "y": 8,
+          "w": 211,
+          "h": 36,
+          "cx": 119.5,
+          "cy": 26
+        }
+      },
+      {
+        "tag": "APP-WORKSPACE-SIDEBAR-HOST",
+        "rect": {
+          "x": 14,
+          "y": 56,
+          "w": 211,
+          "h": 188,
+          "cx": 119.5,
+          "cy": 150
+        }
+      }
+    ],
+    "logo": {
+      "x": 14,
+      "y": 14,
+      "w": 24,
+      "h": 24,
+      "cx": 26,
+      "cy": 26
+    },
+    "pin": {
+      "x": 189,
+      "y": 8,
+      "w": 36,
+      "h": 36,
+      "cx": 207,
+      "cy": 26
+    },
+    "actionsContainer": {
+      "x": 46,
+      "y": 8,
+      "w": 156,
+      "h": 36,
+      "cx": 124,
+      "cy": 26
+    },
+    "actions": [
+      {
+        "id": "shell-menu-action-home",
+        "rect": {
+          "x": 46,
+          "y": 8,
+          "w": 36,
+          "h": 36,
+          "cx": 64,
+          "cy": 26
+        }
+      },
+      {
+        "id": "shell-menu-action-search",
+        "rect": {
+          "x": 86,
+          "y": 8,
+          "w": 36,
+          "h": 36,
+          "cx": 104,
+          "cy": 26
+        }
+      },
+      {
+        "id": "shell-menu-action-refresh",
+        "rect": {
+          "x": 126,
+          "y": 8,
+          "w": 36,
+          "h": 36,
+          "cx": 144,
+          "cy": 26
+        }
+      },
+      {
+        "id": "shell-menu-action-new-session",
+        "rect": {
+          "x": 166,
+          "y": 8,
+          "w": 36,
+          "h": 36,
+          "cx": 184,
+          "cy": 26
+        }
+      }
+    ],
+    "actionsInLogoRow": true,
+    "pinOverlapsLastAction": true,
+    "workspaceHost": {
+      "x": 14,
+      "y": 56,
+      "w": 211,
+      "h": 188,
+      "cx": 119.5,
+      "cy": 150
+    },
+    "workspaceTitle": "harness",
+    "chatFooterText": "harness\nLocal\ntask/f49ca29c",
+    "chatFooterChildren": [
+      "workspace-footer-folder",
+      "workspace-footer-local",
+      "workspace-footer-branch"
+    ]
+  },
+  "workspaceRail": {
+    "url": "/workspace/workspace-e98da567-a1f6-492f-a7c2-0ac973005c0d",
+    "collapsed": true,
+    "fixed": false,
+    "panelWidth": 48,
+    "header": {
+      "x": 5.5,
+      "y": 8,
+      "w": 36,
+      "h": 104,
+      "cx": 23.5,
+      "cy": 60
+    },
+    "logo": {
+      "x": 11.5,
+      "y": 8,
+      "w": 24,
+      "h": 24,
+      "cx": 23.5,
+      "cy": 20
+    },
+    "homeAction": {
+      "x": 5.5,
+      "y": 36,
+      "w": 36,
+      "h": 36,
+      "cx": 23.5,
+      "cy": 54
+    },
+    "homeSvg": {
+      "x": 15.5,
+      "y": 46,
+      "w": 16,
+      "h": 16,
+      "cx": 23.5,
+      "cy": 54
+    },
+    "pin": {
+      "x": 5.5,
+      "y": 76,
+      "w": 36,
+      "h": 36,
+      "cx": 23.5,
+      "cy": 94
+    },
+    "pinSvg": {
+      "x": 15.5,
+      "y": 86,
+      "w": 16,
+      "h": 16,
+      "cx": 23.5,
+      "cy": 94
+    },
+    "footer": {
+      "x": 6,
+      "y": 690,
+      "w": 35,
+      "h": 202,
+      "cx": 23.5,
+      "cy": 791
+    },
+    "footerChildren": [
+      {
+        "testid": "shell-menu-footer-theme",
+        "rect": {
+          "x": 5.5,
+          "y": 696,
+          "w": 36,
+          "h": 116,
+          "cx": 23.5,
+          "cy": 754
+        }
+      },
+      {
+        "testid": "shell-menu-footer-settings",
+        "rect": {
+          "x": 5.5,
+          "y": 816,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 834
+        }
+      },
+      {
+        "testid": "shell-menu-footer-logout",
+        "rect": {
+          "x": 5.5,
+          "y": 856,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 874
+        }
+      }
+    ],
+    "themeButtons": [
+      {
+        "testid": "shell-menu-footer-theme-light",
+        "rect": {
+          "x": 5.5,
+          "y": 696,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 714
+        },
+        "svg": {
+          "x": 15.5,
+          "y": 706,
+          "w": 16,
+          "h": 16,
+          "cx": 23.5,
+          "cy": 714
+        }
+      },
+      {
+        "testid": "shell-menu-footer-theme-dark",
+        "rect": {
+          "x": 5.5,
+          "y": 736,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 754
+        },
+        "svg": {
+          "x": 15.5,
+          "y": 746,
+          "w": 16,
+          "h": 16,
+          "cx": 23.5,
+          "cy": 754
+        }
+      },
+      {
+        "testid": "shell-menu-footer-theme-system",
+        "rect": {
+          "x": 5.5,
+          "y": 776,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 794
+        },
+        "svg": {
+          "x": 15.5,
+          "y": 786,
+          "w": 16,
+          "h": 16,
+          "cx": 23.5,
+          "cy": 794
+        }
+      }
+    ],
+    "settings": {
+      "rect": {
+        "x": 5.5,
+        "y": 816,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 834
+      },
+      "svg": {
+        "x": 15.5,
+        "y": 826,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 834
+      }
+    },
+    "logout": {
+      "rect": {
+        "x": 5.5,
+        "y": 856,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 874
+      },
+      "svg": {
+        "x": 15.5,
+        "y": 866,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 874
+      }
+    },
+    "nav": {
+      "x": 0,
+      "y": 112,
+      "w": 47,
+      "h": 578,
+      "cx": 23.5,
+      "cy": 401
+    }
+  },
+  "homeCollapsed": true,
+  "homeRail": {
+    "url": "/home",
+    "collapsed": true,
+    "fixed": false,
+    "panelWidth": 48,
+    "header": {
+      "x": 0,
+      "y": 0,
+      "w": 47,
+      "h": 76,
+      "cx": 23.5,
+      "cy": 38
+    },
+    "brand": {
+      "x": 6,
+      "y": 8,
+      "w": 35,
+      "h": 32,
+      "cx": 23.5,
+      "cy": 24
+    },
+    "logo": {
+      "x": 7.5,
+      "y": 8,
+      "w": 32,
+      "h": 32,
+      "cx": 23.5,
+      "cy": 24
+    },
+    "collapseButton": {
+      "x": 6,
+      "y": 40,
+      "w": 36,
+      "h": 36,
+      "cx": 24,
+      "cy": 58
+    },
+    "collapseSvg": {
+      "x": 12,
+      "y": 50,
+      "w": 16,
+      "h": 16,
+      "cx": 20,
+      "cy": 58
+    },
+    "leaf": {
+      "x": 6,
+      "y": 84,
+      "w": 36,
+      "h": 36,
+      "cx": 24,
+      "cy": 102
+    },
+    "leafSvg": {
+      "x": 12,
+      "y": 94,
+      "w": 16,
+      "h": 16,
+      "cx": 20,
+      "cy": 102
+    },
+    "nav": {
+      "x": 0,
+      "y": 76,
+      "w": 47,
+      "h": 570,
+      "cx": 23.5,
+      "cy": 361
+    },
+    "footer": {
+      "x": 6,
+      "y": 646,
+      "w": 35,
+      "h": 246,
+      "cx": 23.5,
+      "cy": 769
+    },
+    "themeButtons": [
+      {
+        "testid": "shell-menu-footer-theme-light",
+        "rect": {
+          "x": 5.5,
+          "y": 652,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 670
+        },
+        "svg": {
+          "x": 15.5,
+          "y": 662,
+          "w": 16,
+          "h": 16,
+          "cx": 23.5,
+          "cy": 670
+        }
+      },
+      {
+        "testid": "shell-menu-footer-theme-dark",
+        "rect": {
+          "x": 5.5,
+          "y": 692,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 710
+        },
+        "svg": {
+          "x": 15.5,
+          "y": 702,
+          "w": 16,
+          "h": 16,
+          "cx": 23.5,
+          "cy": 710
+        }
+      },
+      {
+        "testid": "shell-menu-footer-theme-system",
+        "rect": {
+          "x": 5.5,
+          "y": 732,
+          "w": 36,
+          "h": 36,
+          "cx": 23.5,
+          "cy": 750
+        },
+        "svg": {
+          "x": 15.5,
+          "y": 742,
+          "w": 16,
+          "h": 16,
+          "cx": 23.5,
+          "cy": 750
+        }
+      }
+    ],
+    "language": {
+      "host": {
+        "x": 3.5,
+        "y": 772,
+        "w": 40,
+        "h": 40,
+        "cx": 23.5,
+        "cy": 792
+      },
+      "button": {
+        "x": 3.5,
+        "y": 772,
+        "w": 40,
+        "h": 40,
+        "cx": 23.5,
+        "cy": 792
+      },
+      "svg": {
+        "x": 15.5,
+        "y": 784,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 792
+      }
+    },
+    "settings": {
+      "rect": {
+        "x": 5.5,
+        "y": 816,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 834
+      },
+      "svg": {
+        "x": 15.5,
+        "y": 826,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 834
+      }
+    },
+    "logout": {
+      "rect": {
+        "x": 5.5,
+        "y": 856,
+        "w": 36,
+        "h": 36,
+        "cx": 23.5,
+        "cy": 874
+      },
+      "svg": {
+        "x": 15.5,
+        "y": 866,
+        "w": 16,
+        "h": 16,
+        "cx": 23.5,
+        "cy": 874
+      }
+    }
+  },
+  "homeExpanded": {
+    "url": "/home",
+    "collapsed": false,
+    "fixed": false,
+    "header": {
+      "x": 0,
+      "y": 0,
+      "w": 239,
+      "h": 76,
+      "cx": 119.5,
+      "cy": 38
+    },
+    "brand": {
+      "x": 12,
+      "y": 8,
+      "w": 215,
+      "h": 32,
+      "cx": 119.5,
+      "cy": 24
+    },
+    "logo": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0,
+      "cx": 0,
+      "cy": 0
+    },
+    "collapseButton": {
+      "x": 12,
+      "y": 40,
+      "w": 36,
+      "h": 36,
+      "cx": 30,
+      "cy": 58
+    },
+    "collapseSvg": {
+      "x": 18,
+      "y": 50,
+      "w": 16,
+      "h": 16,
+      "cx": 26,
+      "cy": 58
+    },
+    "nav": {
+      "x": 0,
+      "y": 76,
+      "w": 239,
+      "h": 666,
+      "cx": 119.5,
+      "cy": 409
+    },
+    "leaf": {
+      "x": 8,
+      "y": 88,
+      "w": 223,
+      "h": 32,
+      "cx": 119.5,
+      "cy": 104
+    },
+    "toggleOnLogoLine": false
+  }
+}
