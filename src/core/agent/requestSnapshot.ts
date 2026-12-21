@@ -1,16 +1,13 @@
 import { createHash } from "node:crypto";
 import type { LlmRequest, LlmToolDefinition } from "../llm/LlmService";
 import type { TokenMeterRequestHeader } from "../../shared/session/projections";
-import { scrubSensitivePatterns } from "../llm/redaction";
+import { isSecretName, scrubSensitivePatterns } from "../llm/redaction";
 
 /** Maximum characters kept for any string inside the request snapshot. */
 export const REQUEST_SNAPSHOT_MAX_STRING_CHARS = 4096;
 
 /** Maximum UTF-8 bytes for the serialized request snapshot. */
 export const REQUEST_SNAPSHOT_MAX_BYTES = 32768;
-
-const SECRET_FIELD_PATTERN =
-  /\b(api[-_]?key|authorization|cookie|set-cookie|token|secret|password|passwd|credential)\b/i;
 
 const REQUEST_OPTION_FIELDS = [
   "toolChoice",
@@ -151,7 +148,7 @@ function scrubDeep(
     for (const [key, entry] of Object.entries(
       value as Record<string, unknown>
     )) {
-      if (SECRET_FIELD_PATTERN.test(key)) {
+      if (isSecretName(key)) {
         result[key] = "[redacted]";
         continue;
       }
@@ -186,14 +183,17 @@ function omitContent(content: unknown): string {
 /**
  * @description Build the `request/header` event payload for one provider call
  * @summary Pure: never mutates its input. `header` uses the final effective
- * tool schema list (strings and secret-named fields scrubbed, list kept whole),
- * the final system prompt (`request.system ?? committedSystem`, omitted when
- * empty) and `prefix: true` only when the request sets it. `request` is a
- * bounded, redacted snapshot carrying only the whitelisted fields. Strings over
+ * tool schema list (strings and secret-named fields scrubbed via
+ * {@link isSecretName}, list kept whole), the final system prompt
+ * (`request.system ?? committedSystem`, omitted when empty) and
+ * `prefix: true` only when the request sets it. `request` is a bounded,
+ * redacted snapshot carrying only the whitelisted fields. Strings over
  * {@link REQUEST_SNAPSHOT_MAX_STRING_CHARS} are capped with a sha256 marker;
  * when the serialized snapshot exceeds {@link REQUEST_SNAPSHOT_MAX_BYTES}, the
  * oldest message contents are replaced with a sha256 omission marker and then
- * dropped with `omittedMessages`.
+ * dropped with `omittedMessages`, then non-message optional fields are dropped
+ * largest-first (and oversized `toolNames`/`system` trimmed) until the
+ * serialized snapshot fits.
  * @param {RequestHeaderSnapshotInput} input - turn identity, selection, final request and committed system text.
  * @return {RequestHeaderPayload} the durable `request/header` payload.
  * @function buildRequestHeaderPayload
@@ -265,43 +265,65 @@ export function buildRequestHeaderPayload(
 
   const messages = snapshot.messages as Array<Record<string, unknown>>;
   let omittedMessages = 0;
+  const size = (): number =>
+    snapshotBytes(snapshot, requestState.truncated, omittedMessages);
+
   let contentIndex = 0;
-  while (
-    snapshotBytes(snapshot, requestState.truncated, omittedMessages) >
-    REQUEST_SNAPSHOT_MAX_BYTES
-  ) {
-    let omittedContent = false;
-    while (contentIndex < messages.length) {
+  while (size() > REQUEST_SNAPSHOT_MAX_BYTES) {
+    if (contentIndex < messages.length) {
       const message = messages[contentIndex];
       contentIndex += 1;
       if (
-        !message ||
-        typeof message !== "object" ||
-        !Object.prototype.hasOwnProperty.call(message, "content") ||
-        message["content"] === undefined
+        message &&
+        typeof message === "object" &&
+        Object.prototype.hasOwnProperty.call(message, "content") &&
+        message["content"] !== undefined
       ) {
-        continue;
+        message["content"] = omitContent(message["content"]);
+        requestState.truncated = true;
       }
-      message["content"] = omitContent(message["content"]);
-      requestState.truncated = true;
-      omittedContent = true;
-      break;
+      continue;
     }
-    if (
-      omittedContent &&
-      snapshotBytes(snapshot, requestState.truncated, omittedMessages) <=
-        REQUEST_SNAPSHOT_MAX_BYTES
-    ) {
-      break;
-    }
-    if (contentIndex >= messages.length) {
-      if (messages.length === 0) break;
+    if (messages.length > 0) {
       messages.shift();
       omittedMessages += 1;
       requestState.truncated = true;
       contentIndex = Math.max(0, contentIndex - 1);
       continue;
     }
+    break;
+  }
+
+  const optionalFields = REQUEST_OPTION_FIELDS.filter(
+    (field) =>
+      (snapshot as unknown as Record<string, unknown>)[field] !== undefined
+  );
+  while (size() > REQUEST_SNAPSHOT_MAX_BYTES && optionalFields.length > 0) {
+    let largestIndex = 0;
+    let largestBytes = -1;
+    for (let index = 0; index < optionalFields.length; index += 1) {
+      const field = optionalFields[index];
+      const value = (snapshot as unknown as Record<string, unknown>)[field];
+      const bytes = Buffer.byteLength(JSON.stringify(value) ?? "", "utf8");
+      if (bytes > largestBytes) {
+        largestBytes = bytes;
+        largestIndex = index;
+      }
+    }
+    const [field] = optionalFields.splice(largestIndex, 1);
+    delete (snapshot as unknown as Record<string, unknown>)[field];
+    requestState.truncated = true;
+  }
+  while (
+    size() > REQUEST_SNAPSHOT_MAX_BYTES &&
+    snapshot.toolNames.length > 0
+  ) {
+    snapshot.toolNames.pop();
+    requestState.truncated = true;
+  }
+  if (size() > REQUEST_SNAPSHOT_MAX_BYTES && snapshot.system !== undefined) {
+    delete snapshot.system;
+    requestState.truncated = true;
   }
 
   if (requestState.truncated) snapshot.truncated = true;

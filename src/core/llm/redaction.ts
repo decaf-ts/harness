@@ -1,11 +1,75 @@
 const TOKEN_PATTERNS: Array<[RegExp, string]> = [
   [/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [redacted]"],
   [/\bsk-[A-Za-z0-9._-]{6,}\b/g, "[redacted]"],
-  [
-    /\b(api[_-]?key|token|secret|password)(\s*[:=]\s*)([^\s,;"']+)/gi,
-    "$1$2[redacted]",
-  ],
 ];
+
+const SECRET_WORDS = new Set([
+  "authorization",
+  "cookie",
+  "token",
+  "secret",
+  "password",
+  "passwd",
+  "credential",
+  "credentials",
+  "apikey",
+]);
+
+const SECRET_ASSIGNMENT_PATTERN =
+  /(^|[^A-Za-z0-9_])(["']?)([A-Za-z_][A-Za-z0-9_.-]*)\2(\s*[:=]\s*)("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s,;"'}]+)/g;
+
+function identifierTokens(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((token) => token.toLowerCase());
+}
+
+/**
+ * @description Whether an identifier names a secret-bearing field
+ * @summary Splits the identifier on separators and camelCase boundaries and
+ * matches secret words as whole tokens (`token`, `secret`, `password`,
+ * `passwd`, `credential(s)`, `authorization`, `cookie`, `apikey`) or an
+ * adjacent `api` + `key` pair, so prefixed env/camelCase names such as
+ * `HARNESS__LLM__API_KEY`, `client_secret`, `access_token`, `refreshToken`,
+ * `authToken` and `apiKey` are recognized while plurals like `maxTokens` are
+ * not.
+ * @param {string} name - the candidate field or assignment name.
+ * @return {boolean} true when the name carries a secret token.
+ * @function isSecretName
+ * @category Llm
+ */
+export function isSecretName(name: string): boolean {
+  if (typeof name !== "string" || !name.length) return false;
+  const tokens = identifierTokens(name);
+  if (tokens.some((token) => SECRET_WORDS.has(token))) return true;
+  for (let index = 0; index < tokens.length - 1; index += 1) {
+    if (tokens[index] === "api" && tokens[index + 1] === "key") return true;
+  }
+  return false;
+}
+
+function scrubSecretAssignments(value: string): string {
+  return value.replace(
+    SECRET_ASSIGNMENT_PATTERN,
+    (match, lead, quote, key, separator, rawValue) => {
+      if (!isSecretName(key)) return match;
+      if (
+        key.toLowerCase() === "authorization" &&
+        /^Bearer\b/i.test(rawValue)
+      ) {
+        return match;
+      }
+      const quoted =
+        (rawValue.startsWith('"') && rawValue.endsWith('"')) ||
+        (rawValue.startsWith("'") && rawValue.endsWith("'"));
+      const replacement = quoted ? `${rawValue[0]}[redacted]${rawValue[0]}` : "[redacted]";
+      return `${lead}${quote}${key}${quote}${separator}${replacement}`;
+    }
+  );
+}
 
 function scrubUrl(value: string): string {
   return value.replace(/https?:\/\/[^\s<>"']+/gi, (candidate) => {
@@ -48,10 +112,12 @@ export function redactUrl(value: string): string {
 
 /**
  * @description Scrub secret patterns from text without collapsing or clamping
- * @summary Removes URL userinfo/query/fragment data and the token patterns
- * (`Bearer`, `sk-...`, `api_key=...`/`token=...`/`secret=...`/`password=...`
- * assignments) while preserving all other characters, whitespace and length.
- * Callers bound the result themselves when they need a size limit.
+ * @summary Removes URL userinfo/query/fragment data, `Bearer`/`sk-...` tokens,
+ * and assignments whose identifier resolves to a secret name through
+ * {@link isSecretName} (including prefixed env-style and camelCase names such
+ * as `HARNESS__LLM__API_KEY=...`, `client_secret`, `access_token`, `authToken`)
+ * while preserving all other characters, whitespace and length. Callers bound
+ * the result themselves when they need a size limit.
  * @param {string} value - the text to scrub.
  * @return {string} the scrubbed text, unchanged for non-string or empty input.
  * @function scrubSensitivePatterns
@@ -63,7 +129,7 @@ export function scrubSensitivePatterns(value: string): string {
   for (const [pattern, replacement] of TOKEN_PATTERNS) {
     text = text.replace(pattern, replacement);
   }
-  return text;
+  return scrubSecretAssignments(text);
 }
 
 /**
