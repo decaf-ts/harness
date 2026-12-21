@@ -44,6 +44,7 @@ describe("workspace preferences rules", () => {
       sidebarActions: "icons",
       workFolder: "workdocs/ai",
       turnRailThreshold: 5,
+      defaultEditor: null,
     });
   });
 
@@ -105,6 +106,7 @@ describe("workspace preferences rules", () => {
       sidebarActions: "list",
       workFolder: "docs/ai",
       turnRailThreshold: 5,
+      defaultEditor: null,
     });
     expect(() =>
       normalizeWorkspacePreferences({ sidebarCollapse: "floating" })
@@ -112,5 +114,46 @@ describe("workspace preferences rules", () => {
     expect(() =>
       normalizeWorkspacePreferences({ sidebarActions: "grid" })
     ).toThrow("sidebarActions must be one of icons, list");
+  });
+});
+
+describe("workspace defaultEditor rules", () => {
+  function readDefaultEditor(value: unknown): string | null {
+    return normalizeWorkspacePreferences({ defaultEditor: value }).defaultEditor;
+  }
+
+  test("C13 normalizeWorkspacePreferences stores a valid defaultEditor and rejects the rest", () => {
+    expect(normalizeWorkspacePreferences({}).defaultEditor).toBeNull();
+    expect(normalizeWorkspacePreferences({ defaultEditor: null }).defaultEditor).toBeNull();
+    expect(normalizeWorkspacePreferences({ defaultEditor: "" }).defaultEditor).toBeNull();
+    for (const valid of [
+      "code.desktop",
+      "com.microsoft.vscode",
+      "vscode",
+      "open-with-2",
+    ]) {
+      expect(readDefaultEditor(valid)).toBe(valid);
+    }
+    for (const invalid of [
+      42,
+      true,
+      {},
+      "../code",
+      "Visual Studio Code",
+      "-vscode",
+      "a/b",
+      "a".repeat(129),
+    ]) {
+      let caught: unknown;
+      try {
+        readDefaultEditor(invalid);
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(HarnessError);
+      const error = caught as HarnessError;
+      expect(error.code).toBe(400);
+      expect(error.message).toContain("defaultEditor");
+    }
   });
 });

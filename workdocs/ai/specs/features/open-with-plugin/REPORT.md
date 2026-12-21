@@ -233,3 +233,146 @@ round-trip and invalid-value rejection.
 
 - planner: not available
 - planner (refresh): not available
+- implementer: not available
+
+## Implementation report
+
+### What was built
+
+- New plugin package `plugins/open-with` (`@decaf-ts/harness-open-with`, manifest `{ apiVersion: 2, id: "open-with", entry: "./dist/index.js" }`), default-enabled through `DEFAULT_ENABLED_PLUGINS`:
+  - `src/backend/discovery.ts` — `discoverApps` over injectable platform/env/filesystem/executable/App Paths/icns probes, id sanitizer, menu ordering (file manager, terminals, editors; sorted by name), default node probes.
+  - `src/backend/linux.desktop.ts` — desktop-entry parser over `$XDG_DATA_HOME/applications`, `$XDG_DATA_DIRS/applications`, flatpak exports, `/var/lib/snapd/desktop/applications` and JetBrains Toolbox directories; `Hidden`/`NoDisplay`/unresolved `TryExec` skipped; user data dir wins; category classification plus `inode/directory` mimeapps default; icon resolution through icon theme/pixmap paths; Exec tokenizer and field-code expansion.
+  - `src/backend/macos.apps.ts` — `.app` bundle scan (`/Applications`, `/System/Applications`, `~/Applications`) over `Info.plist`; icon `.icns` resolution.
+  - `src/backend/windows.apps.ts` — Start Menu `.lnk` scan plus `App Paths` entries; shortcut target extraction; adjacent `.ico` icon resolution.
+  - `src/backend/icons.ts` — `resolveAppIcon` serving `image/png`, `image/svg+xml`, `image/x-icon` bytes with `.icns` conversion through the injected `sips` seam.
+  - `src/backend/launch-spec.ts`, `launcher.ts`, `loopback.ts` — argv builder (Linux Exec field codes, `Terminal=true` wrapping via discovered terminal emulator, macOS `open -a`, Windows executable), detached spawn wrapper with `{ detached: true, stdio: "ignore", cwd, shell: false }`, and the local-only `decideOpenWithAccess` check.
+  - `src/backend/services/OpenWithService.ts` and `http/OpenWithController.ts` — `GET /open-with/apps`, `GET /open-with/apps/:id/icon`, `POST /open-with/launch`; strict `{ workspaceId, appId }` body validation, loopback-before-lookup refusal, workspace registry lookup, fresh discovery per request, 502 `OpenWithLaunchError` naming app and reason.
+  - `src/ui/open-with-model.ts`, `open-with-button.component.{ts,html,scss}`, `theme.ts` — pure main-target/menu/fallback/error helper and the Workspace topbar split button with own-icon fetch + bearer token, kind fallback icon, Copy path, role=alert failure message, hidden on failed/404 catalog.
+- Shared/workspace settings: `WorkspacePreferences.defaultEditor: string | null` with `/^[a-z0-9][a-z0-9._-]{0,127}$/` validation, `null` default; `HarnessPreferencesService.saveWorkspace` and Settings > Workspace (`WorkspacePreferencesSettings`, `plugin-settings.registry.ts`) read/save it; `HarnessApiClient.openWithApps/openWithLaunch`.
+- Workspace topbar extension: `workspace-topbar.registration.ts` signal registry, `WorkspaceTopbarHostComponent` (`app-workspace-topbar-host`) wrapping `ngx-decaf-harness-workspace-topbar`, projected `<ng-content>` after the new-session button in the generic topbar, `open-with.registration.ts` static registration imported by `WorkspacePageModel`.
+- Locales: new `harness.openWith.*` and `settings.workspace.defaultEditor.*` keys in both `en.json` and `pt.json`.
+- Docs/packaging: root `build:plugins` includes `plugins/open-with`; `.env.template`, `src/core/config.ts`, `plugin-icons.ts`, `PARITY.md` §4, plugin `README.md` and `AGENTS.md`.
+- Tests: new `tests/unit/plugins/open-with/*` (9 suites, helper `support.ts`), `tests/integration/server/open-with-plugin.test.ts`, Angular specs `src/frontend/src/app/plugins/open-with.registration.spec.ts` and `.../workspace-topbar-host.component.spec.ts`, plus updates to `workspace-preferences.test.ts`, `boot-config.test.ts`, `settings-workspace-branding.test.ts`.
+
+### Data shape
+
+- `WorkspacePreferences`: `{ sidebarCollapse, sidebarActions, workFolder, turnRailThreshold, defaultEditor }`; `defaultEditor` is a discovered app id or `null` (empty string normalizes to `null`).
+- Wire: `GET /open-with/apps` -> `{ apps: [{ id, name, kind, icon }] }`; `GET /open-with/apps/:id/icon` -> image bytes (png/svg+xml/x-icon); `POST /open-with/launch` body exactly `{ workspaceId, appId }` -> `201 { opened: true, appId, appName }`.
+- Client model: `OpenWithApp` rows -> `orderMenuApps`, `resolveMainTarget` (default editor if discovered, else first discovered file manager), `kindFallbackIcon`, `formatLaunchFailure`.
+
+### Reference Map (frontend)
+
+- Target: `src/ui/harness/workspaces/harness-workspace-topbar/harness-workspace-topbar.component.html:1-22`, `.../harness-workspace-topbar.component.ts:56-145`; `src/frontend/src/app/pages/workspace/WorkspacePageModel.ts:27-45`; `src/frontend/src/app/models/WorkspacePreferencesSettings.ts:95-171`; `src/frontend/src/app/pages/settings/plugin-settings.registry.ts:83-147`.
+- Analog: `src/ui/harness/workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component.html:1-60` (button + dropdown + menu items, tooltip hiding while open), `src/ui/harness/workspaces/harness-workspace-approval-selector/theme.ts` (harness tokens, item/focus/panel classes), `src/frontend/src/app/components/workspace-sidebar-host/workspace-sidebar-host.component.ts:43-78` (page-slot host wrapper), `src/frontend/src/app/plugins/right-panel.registration.ts:40-60` (signal registry + disposer), `src/frontend/src/app/plugins/browser-panel.registration.ts:9-27` (static plugin UI registration with `hostInputs`), `src/frontend/src/app/components/workspace-right-panel/workspace-right-panel.component.ts:75-104` (`NgComponentOutlet` + `hostInputs` forwarding), `src/frontend/src/app/models/WorkspacePreferencesSettings.ts:24-45,100-171` (module option cache + select fields).
+- Kit primitives used: `ngx-decaf-button`, `ngx-decaf-dropdown`, `ngx-decaf-icon`, `ngx-decaf-tooltip`; Settings field via `ngx-decaf-crud-field` (`type: "select"`).
+- Styles/tokens inherited: `--dcf-harness-*` tokens (`fg`, `fg-muted`, `interactive-hover`, `color-border`, `color-border-overlay`, `color-bg-elevated`, `shadow-popover`, `color-brand-logo`, `color-text-danger`, `alias-border-focus`); Tailwind utility-first classes in component `theme.ts`.
+- Repository rules applied: `harness-plugin`, `decaf-angular-consumer`, `decaf-angular-component` (theme.ts + OnPush + standalone + Signals + `@Dynamic`), `decaf-angular-styling` (tokens only, no hex/BEM), `decaf-angular-pages`, `decaf-angular-testing` (render for real, waitFor), `frontend-design`, `accessibility-audit`, `angular`, `typescript`.
+- Gaps: none in the kit; plugin UI Tailwind classes required `@source "../../../plugins/open-with/src/ui/**/*.{html,ts}"` in `src/frontend/src/tailwind.css`; Angular unit test build required `@decaf-ts/harness-open-with/ui` in `src/frontend/tsconfig.spec.json` paths/include (mirroring the browser plugin wiring).
+
+### Deviations from the plan and flagged decisions
+
+- DECISION FLAGGED FOR REVIEW: amended `checks.md` Build ESLint list from the directory `src/frontend/src/app/components/workspace-topbar-host` to its two `.ts` files (`workspace-topbar-host.component.ts`, `theme.ts`) vs leaving the directory pattern — ESLint 10 exits 2 when a directory pattern under the ignored `src/frontend/src/app` matches only ignored files; the file paths reproduce the baseline warning-only behavior (same class of fix as the planner's refresh amendment for a missing path).
+- DECISION FLAGGED FOR REVIEW: added `src/frontend/tsconfig.spec.json` paths/include, `src/frontend/src/tailwind.css` `@source` for the plugin UI, and `src/shared/settings/validation.ts` `defaultEditor` field mapping (files outside `## Files to change`) — required so the Angular unit runner AOT-compiles the plugin component resources, Tailwind emits the plugin UI utilities, and the settings form maps the server validation message to the field.
+- DECISION FLAGGED FOR REVIEW: added `plugins/open-with/src/ui/index.ts` exports as listed, the host component `README.md`, and `tests/unit/plugins/open-with/support.ts` fixture helper (not individually listed) — standard package/test scaffolding.
+- DECISION FLAGGED FOR REVIEW: Linux `Exec=` with no file/URL field code appends the workspace folder as a trailing argument; `Terminal=true` wraps through the discovered terminal's Exec tokens with `-e <argv>`; `%c` expands to the app name, `%k` to the desktop file path, `%i` and deprecated codes are removed — the desktop spec leaves field-code handling partly open; this keeps the folder always passed and avoids a shell.
+- DECISION FLAGGED FOR REVIEW: Linux `defaultEditor` id comparison with `mimeapps.list` uses the desktop-file basename (or `-<handler>` suffix for subdirectory entries) and lowercase ids; discovered ids are lowercased/sanitized to satisfy the door-1 pattern.
+- DECISION FLAGGED FOR REVIEW: best-effort icons on macOS (`.icns` via `sips`, `null` fallback) and Windows (adjacent `.ico` next to the discovered executable, `null` fallback); default Windows `App Paths` reader queries `reg.exe` best-effort and returns `[]` on failure; unit/integration tests inject fixture probes.
+- DECISION FLAGGED FOR REVIEW: `open-with-button.component.html` sets `[id]`/`[ariaControls]` on the dropdown so the library dropdown recognizes its own trigger and does not close-on-mousedown then reopen on click; verified keyboard walk covers Enter/ArrowDown/End/Escape/Tab and click toggling.
+- DECISION FLAGGED FOR REVIEW: menu panel is scrollable (`max-h-80 overflow-y-auto`) and left-aligned under the trigger so a real machine's large editor list stays usable and the panel does not fall off-screen at 390 px or under the sidebar.
+- DECISION FLAGGED FOR REVIEW: screenshots and the keyboard-walk text were left untracked under `workdocs/ai/specs/features/open-with-plugin/evidence/` per the implementer prompt rule never to commit untracked screenshots/dumps under `workdocs/ai/`; they are present on disk for the orchestrator.
+- No product allowlist was added; discovery is purely machine-driven and verified against real machine entries (which include apps not named in the spec).
+
+### Live scenario (delegate verifies)
+
+- Ran an isolated built API (`HARNESS__PORT=3589`, temp `HARNESS__HOME`/`PERSISTENCE__ROOT`, mock provider) and an isolated Angular dev server (`ng serve --port 4312`, `HARNESS_API_BASE_URL` injected in the browser); stopped only those PIDs afterwards, leaving the pre-existing checkout dev instance untouched.
+- Real machine discovery returned the installed `Files` file manager, `Terminal`, and many editors (including `9Router`, `Agent Orchestrator (dev)`, `Cursor`, `Visual Studio Code`, `PhpStorm 2025.2`, `WebStorm 2025.2`, etc.) in menu order; the menu listed own icons/fallbacks, `Copy path` reached via End, and the settings select listed only discovered editors plus the empty clear choice (captured in `after-wide-light-settings-workspace-default-editor.png`).
+- Keyboard walk (`after-keyboard-walk.txt`): trigger has `aria-haspopup=menu`, `aria-expanded=false/true`, `aria-controls`; Enter opens and focuses the first item (`Files`); ArrowDown -> `Terminal`; End -> `Copy path`; Escape closes and returns focus to the trigger; click toggles open/closed; Tab closes the menu.
+- Visual fixes made during the walk: tooltip is suppressed while the menu is open; menu panel scrolls and stays inside the viewport at 390 px.
+
+### Before / after screenshots (evidence/)
+
+- Pairs (wide 1440x900 and narrow 390x844, light and dark): `before-{wide,narrow390}-{light,dark}-workspace.png` vs `after-{wide,narrow390}-{light,dark}-workspace.png`; `before-{...}-settings-workspace.png` vs `after-{...}-settings-workspace.png`.
+- Extra after: `after-wide-light-workspace-menu.png`, `after-wide-light-settings-workspace-default-editor.png`, `after-keyboard-walk.txt`.
+- Before shots were taken from the base revision (`HEAD` worktree at `/tmp/ow-base-wt`, removed after capture, never discarding tree changes); both localized on isolated ports.
+
+### Quality checklist
+
+- Decoration: `verified` — no eyebrows, gradient wash, or new card treatments; only the split button and menu using existing tokens.
+- States and feedback: `verified` — loading hides until catalog; empty/failed/404 catalog hides the control; launch failure shows `role="alert"` with app name and reason; Copy path confirmation is `role="status"`; copy failure alert; main button disabled when no target/workspace.
+- Accessibility: `verified` — semantic buttons and `role="menu"`/`menuitem`, translated `aria-label` on main and arrow, `aria-haspopup`, `aria-expanded`, `aria-controls`, keyboard walk (Enter/Arrow/Home/End/Escape/Tab) and focus return verified in browser; icon-only arrow has a translated tooltip; own image icons are decorative `alt=""` with adjacent text.
+- Responsive / no wrap: `verified` — labels `whitespace-nowrap`, button stays in the action row at 390 px; menu max-width/height fit the viewport.
+- Dark mode: `verified` — dark screenshots with token-based classes and dark theme confirmed; `dcf-palette-dark` applied.
+- Localization: `verified` — every new string in `en.json` and `pt.json`; `C16` test checks key parity.
+- Reduced motion: not checked — no new animations/transitions added (global guard applies to existing utilities).
+- Visual verification: `verified` with the screenshots listed above; no `not visually verified` remaining.
+
+### Validators / proofs
+
+- Build: `npx tsc -p tsconfig.json --noEmit` exit 0; `npx tsc -p plugins/open-with/tsconfig.json --noEmit` exit 0; `npm --prefix plugins/open-with run build` exit 0; frontend filtered typecheck non-TS6059 count 0; `npx eslint ...` exit 0 with 8 ignored-frontend-file warnings, 0 errors — 8.7 s.
+- Run unit: 12 suites, 45 tests passed — 3.3 s (verbatim tail):
+```
+PASS tests/unit/plugins/open-with/discovery-linux.test.ts
+PASS tests/unit/plugins/open-with/discovery-macos-windows.test.ts
+PASS tests/unit/plugins/open-with/icons.test.ts
+PASS tests/unit/plugins/open-with/launch-spec.test.ts
+PASS tests/unit/plugins/open-with/locales.test.ts
+PASS tests/unit/plugins/open-with/open-with-model.test.ts
+PASS tests/unit/plugins/open-with/open-with-service.test.ts
+PASS tests/unit/plugins/open-with/packaging.test.ts
+PASS tests/unit/plugins/open-with/workspace-default-editor.test.ts
+PASS tests/unit/server/boot-config.test.ts
+PASS tests/unit/server/host/open-in-app.test.ts
+PASS tests/unit/shared/settings/workspace-preferences.test.ts
+Test Suites: 12 passed, 12 total
+Tests:       45 passed, 45 total
+```
+- Run integration: 2 suites, 11 tests passed — 7.1 s (verbatim tail):
+```
+PASS tests/integration/server/open-with-plugin.test.ts
+    ✓ C1 the open-with plugin is enabled by default and disabling it makes the open-with routes answer 404
+    ✓ C7 disabling unmounts the open-with routes and re-enabling restores them
+    ✓ C10 the REST guard requires the bearer token on every open-with route
+    ✓ C8 a loopback launch resolves the workspace and launches the discovered app once
+    ✓ C9 invalid launch bodies and unknown workspaces are rejected without launching
+    ✓ C12 a launcher failure answers 502 naming the discovered app and the reason
+PASS tests/integration/server/settings-workspace-branding.test.ts
+    ✓ C4 a workspace group with sidebarCollapse hidden round-trips through the settings row
+    ✓ C5 a workspace group with sidebarActions list round-trips through the settings row
+    ✓ C7 an invalid work folder is rejected with 400 and nothing is stored
+    ✓ C14 defaultEditor round-trips through settings and invalid values are rejected
+    ✓ C21 a headline of 81 characters is rejected with 400
+Test Suites: 2 passed, 2 total
+Tests:       11 passed, 11 total
+```
+- Run fe: 2 files, 6 tests passed — 14.2 s (verbatim tail):
+```
+✓ open-with topbar registration > registers the open-with split button in the workspace topbar registry
+✓ C18 the split button menu lists discovered file manager, terminals, editors and Copy path
+✓ C19 the main action opens the discovered default editor or falls back to the file manager
+✓ C20 menu apps launch and Copy path copies the workspace path
+✓ C21 a failed launch shows the app name and reason and a missing catalog hides the button
+✓ C17 the topbar renders the open-with action after the new-session button
+Test Files  2 passed (2)
+Tests       6 passed (6)
+```
+- `npm run build` ran once before the integration proofs (22.3 s, exit 0, `lib/` is git-ignored). No `npm ci`/`npm install`, no push, no remote git operations.
+
+### Documented symbols
+
+- Updated docs: `WorkspacePreferences.defaultEditor`, `DEFAULT_WORKSPACE_PREFERENCES`, `normalizeWorkspacePreferences` summary (`src/shared/settings/workspace-preferences.ts`); `DEFAULT_ENABLED_PLUGINS` and environment shape summary (`src/core/config.ts`); `HarnessPreferencesService.saveWorkspace` (`src/ui/harness/settings/harness-preferences.service.ts`); `HarnessWorkspaceTopbarComponent` summary (`src/ui/harness/workspaces/harness-workspace-topbar/harness-workspace-topbar.component.ts`); `WorkspacePageModel` summary (`src/frontend/src/app/pages/workspace/WorkspacePageModel.ts`).
+- New documented public symbols: `OpenWithApp`, `OpenWithAppsResponse`, `OpenWithLaunchRequest`, `OpenWithLaunchResponse`, `OpenWithIcon`, `OpenWithKind`, `OPEN_WITH_KIND_ORDER`, `OPEN_WITH_APP_ID_PATTERN`, `OpenWithError` and subclasses; backend `DiscoveryFileSystem`, `WindowsAppPathEntry`, `DiscoveryProbes`, `ResolvedDiscoveryProbes`, `LaunchEntry`, `DiscoveredApp`, `nodeDiscoveryFileSystem`, `resolveDiscoveryProbes`, `sanitizeOpenWithId`, `orderDiscoveredApps`, `discoverApps`, `parseDesktopEntry`, `linuxApplicationDirs`, `jetbrainsToolboxDirs`, `resolveLinuxIconPath`, `tokenizeDesktopExec`, `expandDesktopExec`, `discoverLinuxApps`, `parseInfoPlist`, `discoverMacApps`, `discoverWindowsApps`, `resolveAppIcon`, `buildLaunchSpec`, `LaunchSpec`, `BuildLaunchSpecOptions`, `launchDetached`, `DetachedChild`/`DetachedSpawn`, `decideOpenWithAccess`, `validateLaunchBody`, `OpenWithService` (configure/reset/apps/icon/launch), `OpenWithController` (apps/icon/launch), `openWithBundle`; UI `OPEN_WITH_KIND_ICONS`, `kindFallbackIcon`, `orderMenuApps`, `resolveMainTarget`, `formatLaunchFailure`, `IOpenWithButtonTheme`, `openWithButtonTheme`, `OpenWithButtonComponent`; frontend app `WorkspaceTopbarEntry`, `workspaceTopbarEntries`, `registerWorkspaceTopbarEntry`, `WorkspaceTopbarHostComponent`, `OPEN_WITH_TOPBAR_ENTRY*`; `HarnessOpenWithApp/Apps/Launch` and `HarnessApiClient.openWithApps/openWithLaunch`; `WorkspacePreferencesSettings` editor option helpers and `workspacePreferencesFromValues`; `OpenWithAppRow`; `OpenWithServiceOptions`, `OpenWithLauncher`, `OpenWithWorkspaceLookup`, `OpenWithIconContentType` (as added).
+
+### Changed files
+
+- Plugin package: `plugins/open-with/{package.json,tsconfig.json,eslint.config.js,jest.config.cjs,AGENTS.md,README.md}`, `plugins/open-with/src/**` (index, shared contracts/errors, backend discovery/linux/macos/windows/icons/launch-spec/launcher/loopback/service/controller/bundle, ui model/theme/component files).
+- Shared/server/config: `src/shared/settings/workspace-preferences.ts`, `src/shared/settings/validation.ts`, `src/core/config.ts`, `src/shared/constants/plugin-icons.ts`, `.env.template`, `package.json`, `PARITY.md`.
+- Frontend app/UI: `src/ui/harness/settings/harness-preferences.service.ts`, `src/ui/harness/workspaces/harness-workspace-topbar/harness-workspace-topbar.component.{html,ts}`, `src/frontend/src/app/models/WorkspacePreferencesSettings.ts`, `src/frontend/src/app/pages/settings/plugin-settings.registry.ts`, `src/frontend/src/app/pages/workspace/WorkspacePageModel.ts`, `src/frontend/src/app/plugins/{workspace-topbar.registration.ts,open-with.registration.ts,open-with-ui.d.ts,tsconfig.browser-app.json}`, `src/frontend/src/app/components/workspace-topbar-host/{workspace-topbar-host.component.{ts,html},theme.ts,README.md}`, `src/frontend/src/app/services/harness-api.client.ts`, `src/frontend/src/assets/i18n/{en,pt}.json`, `src/frontend/tsconfig.json`, `src/frontend/tsconfig.spec.json`, `src/frontend/src/vitest.config.ts`, `src/frontend/src/tailwind.css`.
+- Tests: `tests/unit/plugins/open-with/{support.ts,discovery-linux.test.ts,discovery-macos-windows.test.ts,icons.test.ts,launch-spec.test.ts,open-with-service.test.ts,open-with-model.test.ts,workspace-default-editor.test.ts,locales.test.ts,packaging.test.ts}`, `tests/unit/shared/settings/workspace-preferences.test.ts`, `tests/unit/server/boot-config.test.ts`, `tests/integration/server/open-with-plugin.test.ts`, `tests/integration/server/settings-workspace-branding.test.ts`, `src/frontend/src/app/plugins/open-with.registration.spec.ts`, `src/frontend/src/app/components/workspace-topbar-host/workspace-topbar-host.component.spec.ts`.
+- Flow/spec: `workdocs/ai/specs/features/open-with-plugin/checks.md`, `workdocs/ai/specs/features/open-with-plugin/REPORT.md`, evidence files (untracked screenshots/walk per prompt).
+
+### Difficulties
+
+- ESLint 10 rejects a directory pattern under the ignored `src/frontend/src/app`; fixed by listing the two task `.ts` files in the Build lint list (flagged above).
+- Angular unit-test build needed the plugin UI TS path in `tsconfig.spec.json` (otherwise Vite resolved raw TS without AOT template compilation); fixed (flagged above).
+- Tailwind only scans configured `@source` paths; plugin UI classes were not emitted until `tailwind.css` included `plugins/open-with/src/ui` (flagged above).
+- Live API on the pre-existing checkout port was left untouched; an isolated API/dev pair on separate ports was used for the scenario/screenshots and stopped by PID.

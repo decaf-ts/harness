@@ -34,7 +34,9 @@ import {
   WorkspacePreferencesSettings,
   decodeProviderModel,
   encodeProviderModel,
+  setEditorOptionsFromApps,
   setProviderModelOptions,
+  workspacePreferencesFromValues,
 } from "../../models/WorkspacePreferencesSettings";
 import {
   parseIgnoreRulesText,
@@ -109,10 +111,17 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
         }
       }
       setProviderModelOptions(options);
+      const openWith = await api
+        .openWithApps({ quiet: true })
+        .catch(() => ({ apps: [] as Array<{ id: string; name: string; kind: string; icon: string | null }> }));
+      setEditorOptionsFromApps(
+        Array.isArray(openWith?.apps) ? openWith.apps : []
+      );
       return {
         defaultModel: selected
           ? encodeProviderModel(selected.provider, selected.model)
           : "",
+        defaultEditor: workspace.defaultEditor ?? "",
         sidebarCollapse: workspace.sidebarCollapse,
         sidebarActions: workspace.sidebarActions,
         workFolder: workspace.workFolder,
@@ -120,12 +129,8 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
       };
     },
     save: async (api, values, preferences) => {
-      const workspace: WorkspacePreferences = {
-        sidebarCollapse: values["sidebarCollapse"] as WorkspacePreferences["sidebarCollapse"],
-        sidebarActions: values["sidebarActions"] as WorkspacePreferences["sidebarActions"],
-        workFolder: String(values["workFolder"] ?? ""),
-        turnRailThreshold: values["turnRailThreshold"] as number,
-      };
+      const workspace: WorkspacePreferences =
+        workspacePreferencesFromValues(values);
       if (preferences) {
         await preferences.saveWorkspace(workspace);
       } else {

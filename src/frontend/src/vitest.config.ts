@@ -8,6 +8,7 @@ export default defineConfig({
     preserveSymlinks: true,
     alias: {
       '@harness/ui': new URL('../../ui/harness/public-api.ts', import.meta.url).pathname,
+      '@decaf-ts/harness-open-with/ui': new URL('../../../plugins/open-with/src/ui/index.ts', import.meta.url).pathname,
       echarts: rootModule('echarts'),
       apexcharts: rootModule('apexcharts'),
       '@cortex-js/compute-engine': rootModule('@cortex-js/compute-engine'),

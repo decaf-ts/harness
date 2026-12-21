@@ -2,9 +2,10 @@
  * @module app/models/WorkspacePreferencesSettings
  * @description Form model of the Workspace settings page.
  * @summary Decorated form rendered by the settings page: the default provider
- * and model selector, the collapsed sidebar mode, the sidebar actions display
- * mode and the work folder. The provider/model options come from a module-level
- * catalogue filled by the registry load step before the model is constructed.
+ * and model selector, the default editor select, the collapsed sidebar mode,
+ * the sidebar actions display mode and the work folder. The provider/model and
+ * discovered-editor options come from module-level catalogues filled by the
+ * registry load step before the model is constructed.
  */
 import "reflect-metadata";
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
@@ -13,6 +14,7 @@ import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import type {
   SidebarActionsMode,
   SidebarCollapseMode,
+  WorkspacePreferences,
 } from "@decaf-ts/harness/shared";
 
 /** One provider/model select option. */
@@ -22,6 +24,87 @@ export interface ProviderModelOption {
 }
 
 let providerModelOptions: ProviderModelOption[] = [];
+let editorOptions: ProviderModelOption[] = [];
+
+/** Minimal discovered application row used to build the editor select options. */
+export interface OpenWithAppRow {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: string;
+}
+
+/**
+ * @description Replace the Default editor select options
+ * @param {ProviderModelOption[]} options - options built from discovered editors.
+ * @return {void}
+ * @function setEditorOptions
+ */
+export function setEditorOptions(options: ProviderModelOption[]): void {
+  editorOptions = [...options];
+}
+
+/**
+ * @description Read the Default editor select options
+ * @return {ProviderModelOption[]} the cached options.
+ * @function getEditorOptions
+ */
+export function getEditorOptions(): ProviderModelOption[] {
+  return editorOptions;
+}
+
+/**
+ * @description Build the Default editor options from discovered applications
+ * @summary Keeps only applications of kind `editor` (never the file manager or
+ * terminals), in discovery order, using each app's own name as the option
+ * text and its id as the option value.
+ * @param {readonly OpenWithAppRow[]} apps - discovered application rows.
+ * @return {ProviderModelOption[]} the editor select options.
+ * @function editorOptionsFromApps
+ */
+export function editorOptionsFromApps(
+  apps: readonly OpenWithAppRow[]
+): ProviderModelOption[] {
+  return apps
+    .filter((app) => app.kind === "editor")
+    .map((app) => ({ value: app.id, text: app.name }));
+}
+
+/**
+ * @description Replace the Default editor options from a discovery response
+ * @param {readonly OpenWithAppRow[]} apps - discovered application rows.
+ * @return {void}
+ * @function setEditorOptionsFromApps
+ */
+export function setEditorOptionsFromApps(
+  apps: readonly OpenWithAppRow[]
+): void {
+  setEditorOptions(editorOptionsFromApps(apps));
+}
+
+/**
+ * @description Build the workspace preferences payload from submitted form values
+ * @summary Normalises the empty Default editor selection (`""`, `null` or an
+ * absent value) to `null` and keeps the remaining workspace fields as the
+ * submitted values.
+ * @param {Record<string, unknown>} values - submitted settings form values.
+ * @return {WorkspacePreferences} the `PUT /settings` workspace group.
+ * @function workspacePreferencesFromValues
+ */
+export function workspacePreferencesFromValues(
+  values: Record<string, unknown>
+): WorkspacePreferences {
+  const editor = values["defaultEditor"];
+  return {
+    sidebarCollapse: values["sidebarCollapse"] as WorkspacePreferences["sidebarCollapse"],
+    sidebarActions: values["sidebarActions"] as WorkspacePreferences["sidebarActions"],
+    workFolder: String(values["workFolder"] ?? ""),
+    turnRailThreshold: values["turnRailThreshold"] as number,
+    defaultEditor:
+      typeof editor === "string" && editor.trim().length > 0
+        ? editor
+        : null,
+  };
+}
 
 /**
  * @description Replace the provider/model select options
@@ -107,6 +190,17 @@ export class WorkspacePreferencesSettings extends Model {
     options: () => getProviderModelOptions(),
   })
   defaultModel: string = "";
+
+  /** Server-discovered application id opened by the Workspace "Open with" button. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "settings.workspace.defaultEditor.label",
+    type: "select",
+    helperText: "settings.workspace.defaultEditor.description",
+    translatable: false,
+    options: () => getEditorOptions(),
+  })
+  defaultEditor: string = "";
 
   /** How the sidebar renders while collapsed. */
   @prop()

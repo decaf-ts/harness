@@ -23,6 +23,7 @@ export const PLUGIN_ICONS = {
   memory: "ti-brain",
   modlens: "ti-eye",
   office: "ti-file-spreadsheet",
+  "open-with": "ti-folder-open",
   projects: "ti-folders",
   providers: "ti-plug-connected",
   rewind: "ti-history",

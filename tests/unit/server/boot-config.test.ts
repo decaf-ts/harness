@@ -484,7 +484,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         "explicit persistence root wins"
       );
       report.assertToEqual(
-        ["@decaf-ts/harness-genui", "cli-plugin"],
+        ["@decaf-ts/harness-genui", "@decaf-ts/harness-open-with", "cli-plugin"],
         resolved.enabledPlugins,
         "command-line plugin lists still apply and keep the default plugins"
       );
@@ -533,15 +533,32 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         delete process.env.PLUGINS__ENABLED__0;
         const unset = resolveHarnessBootConfig({ commandLine: [] });
         report.assertToEqual(
-          ["@decaf-ts/harness-genui"],
+          ["@decaf-ts/harness-genui", "@decaf-ts/harness-open-with"],
           unset.enabledPlugins,
-          "default plugin present with no env list"
+          "default plugins present with no env list"
+        );
+        const configModule = await import("../../../src/core/config");
+        report.assertToBe(
+          true,
+          configModule.DEFAULT_ENABLED_PLUGINS.includes(
+            "@decaf-ts/harness-open-with"
+          ),
+          "DEFAULT_ENABLED_PLUGINS contains the open-with plugin"
+        );
+        report.assertToEqual(
+          ["@decaf-ts/harness-genui", "@decaf-ts/harness-open-with"],
+          configModule.resolveEnabledPlugins([], []),
+          "resolveEnabledPlugins returns both defaults"
         );
 
         process.env.PLUGINS__ENABLED__0 = "@decaf-ts/harness-files";
         const withOther = resolveHarnessBootConfig({ commandLine: [] });
         report.assertToEqual(
-          ["@decaf-ts/harness-genui", "@decaf-ts/harness-files"],
+          [
+            "@decaf-ts/harness-genui",
+            "@decaf-ts/harness-open-with",
+            "@decaf-ts/harness-files",
+          ],
           withOther.enabledPlugins,
           "PLUGINS__ENABLED__0 adds to the defaults"
         );
@@ -549,7 +566,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         process.env.PLUGINS__ENABLED__0 = "";
         const emptySlot = resolveHarnessBootConfig({ commandLine: [] });
         report.assertToEqual(
-          ["@decaf-ts/harness-genui"],
+          ["@decaf-ts/harness-genui", "@decaf-ts/harness-open-with"],
           emptySlot.enabledPlugins,
           "empty template slot yields exactly the defaults"
         );

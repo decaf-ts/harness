@@ -1,0 +1,7 @@
+<div [class]="theme.root" data-testid="workspace-topbar-host">
+  <ngx-decaf-harness-workspace-topbar>
+    @for (entry of entries(); track entry.id) {
+      <ng-container [ngComponentOutlet]="entry.component" [ngComponentOutletInputs]="inputsFor(entry)" />
+    }
+  </ngx-decaf-harness-workspace-topbar>
+</div>

@@ -33,8 +33,8 @@ export type HarnessPersistenceAdapter = "fs" | "ram";
  * `PERSISTENCE__ADAPTER=ram`, `PLUGINS__ROOTS__0=./fixtures`,
  * `PLUGINS__ENABLED__0=my-harness-plugin`. `plugins.enabled` is the boot
  * allowlist; `plugins.disabled` is the kill-switch and wins over it.
- * `DEFAULT_ENABLED_PLUGINS` (`@decaf-ts/harness-genui`) are always added on
- * top of `plugins.enabled`, so `PLUGINS__ENABLED__N` entries only add plugins
+ * `DEFAULT_ENABLED_PLUGINS` (`@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`)
+ * are always added on top of `plugins.enabled`, so `PLUGINS__ENABLED__N` entries only add plugins
  * and `PLUGINS__DISABLED__N` is the only way to turn a default off. An explicit
  * `enabledPlugins` boot option replaces defaults and environment alike.
  * `harness.auth.token` (empty by default) is the bearer token required by the
@@ -270,7 +270,8 @@ export function envStringArray(value: unknown): string[] {
 
 /**
  * @description Plugin packages enabled on every boot unless disabled
- * @summary The default plugin layer is applied by `resolveEnabledPlugins`, so
+ * @summary Ships `@decaf-ts/harness-genui` and `@decaf-ts/harness-open-with`.
+ * The default plugin layer is applied by `resolveEnabledPlugins`, so
  * seeded values never live inside the `plugins.enabled` environment array and
  * cannot be erased by an indexed `PLUGINS__ENABLED__0` override. Operators turn
  * a default off with `PLUGINS__DISABLED__N`; embedders and tests pass an
@@ -280,6 +281,7 @@ export function envStringArray(value: unknown): string[] {
  */
 export const DEFAULT_ENABLED_PLUGINS: readonly string[] = [
   "@decaf-ts/harness-genui",
+  "@decaf-ts/harness-open-with",
 ];
 
 /**

@@ -6,20 +6,21 @@
  * into the matching shell region (`top`, `right`) or, for `left`, the shell menu header.
  * The right region is the tabbed panel host (`WorkspaceRightPanelComponent`): importing the panel
  * registration modules exposes the inspector and browser entries it lists as launcher cards and tabs.
- * The parts share state through `WorkspaceService` and the library `AgentChatService`.
+ * The `top` slot mounts `WorkspaceTopbarHostComponent`, which projects the registered topbar
+ * actions (the open-with split button) after the new-session button. The parts share state
+ * through `WorkspaceService` and the library `AgentChatService`.
  */
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
 import { uislot } from "../../slots/slot.decorator";
 import "../../plugins/browser-panel.registration";
+import "../../plugins/open-with.registration";
 import "../../components/workspace-inspector/workspace-inspector.registration";
 import "../../components/workspace-panel-stubs/workspace-panel-stubs.registration";
-import {
-  HarnessWorkspaceChatComponent,
-  HarnessWorkspaceTopbarComponent,
-} from "@harness/ui";
+import { HarnessWorkspaceChatComponent } from "@harness/ui";
 import { WorkspaceRightPanelComponent } from "../../components/workspace-right-panel/workspace-right-panel.component";
 import { WorkspaceSidebarHostComponent } from "../../components/workspace-sidebar-host/workspace-sidebar-host.component";
+import { WorkspaceTopbarHostComponent } from "../../components/workspace-topbar-host/workspace-topbar-host.component";
 import { BasePageModel } from "../../shared/BasePageModel";
 
 @uilayout("ngx-decaf-section", true, 1)
@@ -31,7 +32,7 @@ export class WorkspacePageModel extends BasePageModel {
     super(args);
   }
 
-  @uislot(HarnessWorkspaceTopbarComponent)
+  @uislot(WorkspaceTopbarHostComponent)
   override top!: string;
 
   @uislot(WorkspaceSidebarHostComponent)

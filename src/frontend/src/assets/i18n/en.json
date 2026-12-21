@@ -68,6 +68,19 @@
     }
   },
   "harness": {
+    "openWith": {
+      "open": "Open",
+      "main": {
+        "aria": "Open workspace folder"
+      },
+      "menu": {
+        "aria": "Choose an application to open the workspace folder",
+        "copyPath": "Copy path"
+      },
+      "copied": "Workspace path copied",
+      "copyFailed": "Could not copy the workspace path",
+      "launchFailed": "Failed to launch {app}: {reason}"
+    },
     "workspace": {
       "common": {
         "retry": "Retry"
@@ -1982,6 +1995,10 @@
       "providers": "Providers"
     },
     "workspace": {
+      "defaultEditor": {
+        "label": "Default editor",
+        "description": "Application opened when running the workspace \"Open with\" action."
+      },
       "defaultModel": {
         "label": "Default provider and model",
         "description": "Provider and model used when a new conversation starts."

@@ -68,6 +68,19 @@
     }
   },
   "harness": {
+    "openWith": {
+      "open": "Abrir",
+      "main": {
+        "aria": "Abrir a pasta do workspace"
+      },
+      "menu": {
+        "aria": "Escolher uma aplicação para abrir a pasta do workspace",
+        "copyPath": "Copiar caminho"
+      },
+      "copied": "Caminho do workspace copiado",
+      "copyFailed": "Não foi possível copiar o caminho do workspace",
+      "launchFailed": "Falha ao abrir {app}: {reason}"
+    },
     "workspace": {
       "common": {
         "retry": "Tentar novamente"
@@ -1887,6 +1900,10 @@
       "providers": "Fornecedores"
     },
     "workspace": {
+      "defaultEditor": {
+        "label": "Editor predefinido",
+        "description": "Aplicação aberta pela ação \"Abrir com\" do workspace."
+      },
       "defaultModel": {
         "label": "Fornecedor e modelo predefinidos",
         "description": "Fornecedor e modelo usados ao iniciar uma nova conversa."

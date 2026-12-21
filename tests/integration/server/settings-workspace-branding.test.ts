@@ -112,6 +112,73 @@ describe("settings workspace and branding validation", () => {
     expect(after.body.values?.workspace).toEqual(storedBefore);
   });
 
+
+  test("C14 defaultEditor round-trips through settings and invalid values are rejected", async () => {
+    const accepted = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
+      values: {
+        workspace: {
+          defaultEditor: "code.desktop",
+          sidebarCollapse: "icons",
+          sidebarActions: "icons",
+          workFolder: "workdocs/ai",
+          turnRailThreshold: 5,
+        },
+      },
+    });
+    expect(accepted.status).toBe(200);
+    expect(accepted.body.values?.workspace?.defaultEditor).toBe("code.desktop");
+    const read = await request<Record<string, any>>(`${baseUrl}/settings`);
+    expect(read.body.values?.workspace?.defaultEditor).toBe("code.desktop");
+
+    const storedBefore = read.body.values?.workspace;
+    for (const invalid of ["../code", "Visual Studio Code"]) {
+      const rejected = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
+        values: {
+          workspace: {
+            defaultEditor: invalid,
+            sidebarCollapse: "icons",
+            sidebarActions: "icons",
+            workFolder: "workdocs/ai",
+            turnRailThreshold: 5,
+          },
+        },
+      });
+      expect(rejected.status).toBe(400);
+      expect(JSON.stringify(rejected.body)).toContain("defaultEditor");
+    }
+    const after = await request<Record<string, any>>(`${baseUrl}/settings`);
+    expect(after.body.values?.workspace).toEqual(storedBefore);
+
+    const cleared = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
+      values: {
+        workspace: {
+          defaultEditor: "",
+          sidebarCollapse: "icons",
+          sidebarActions: "icons",
+          workFolder: "workdocs/ai",
+          turnRailThreshold: 5,
+        },
+      },
+    });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.values?.workspace?.defaultEditor).toBeNull();
+
+    const omitted = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
+      values: {
+        workspace: {
+          sidebarCollapse: "icons",
+          sidebarActions: "icons",
+          workFolder: "workdocs/ai",
+          turnRailThreshold: 5,
+        },
+      },
+    });
+    expect(omitted.status).toBe(200);
+    expect(omitted.body.values?.workspace?.defaultEditor).toBeNull();
+    const readOmitted = await request<Record<string, any>>(`${baseUrl}/settings`);
+    expect(readOmitted.body.values?.workspace?.defaultEditor).toBeNull();
+  });
+
   test("C21 a headline of 81 characters is rejected with 400", async () => {
     const accepted = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
       values: { branding: { heroHeadline: "a".repeat(80) } },

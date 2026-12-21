@@ -80,6 +80,26 @@ export interface HarnessGraphSignal {
   teamIds: string[];
 }
 
+/** One application discovered by the open-with plugin. */
+export interface HarnessOpenWithApp {
+  id: string;
+  name: string;
+  kind: "file-manager" | "terminal" | "editor";
+  icon: string | null;
+}
+
+/** Catalog response returned by `GET /open-with/apps`. */
+export interface HarnessOpenWithApps {
+  apps: HarnessOpenWithApp[];
+}
+
+/** Result of a successful `POST /open-with/launch`. */
+export interface HarnessOpenWithLaunch {
+  opened: true;
+  appId: string;
+  appName: string;
+}
+
 /** Request body for `POST /sessions/:id/rewind` (P1-2). */
 export interface HarnessRewindRequest {
   /** Durable id of the `user/message` event to retract. */
@@ -1872,6 +1892,43 @@ export class HarnessApiClient {
     return this.request<HarnessFilesSettings>("PUT", "/files/settings", {
       field,
       value,
+    });
+  }
+
+  /**
+   * @description List the applications discovered on the machine
+   * @summary Calls `GET /open-with/apps`; callers catch a disabled or failed
+   * plugin (`404`) and treat it as an empty catalog. Pass `quiet` to keep an
+   * expected `404` out of the application log (the settings form does).
+   * @param {{ quiet?: boolean }} [options] - request options.
+   * @returns {Promise<HarnessOpenWithApps>} discovered apps in menu order.
+   * @method
+   */
+  async openWithApps(
+    options: { quiet?: boolean } = {},
+  ): Promise<HarnessOpenWithApps> {
+    return this.request<HarnessOpenWithApps>(
+      "GET",
+      "/open-with/apps",
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * @description Launch a discovered application in a registered workspace
+   * @param {string} workspaceId - registered workspace id.
+   * @param {string} appId - discovered application id.
+   * @returns {Promise<HarnessOpenWithLaunch>} the launch receipt.
+   * @method
+   */
+  async openWithLaunch(
+    workspaceId: string,
+    appId: string,
+  ): Promise<HarnessOpenWithLaunch> {
+    return this.request<HarnessOpenWithLaunch>("POST", "/open-with/launch", {
+      workspaceId,
+      appId,
     });
   }
 

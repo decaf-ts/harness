@@ -131,6 +131,8 @@ export class HarnessPreferencesService {
 
   /**
    * @description Normalise and save the workspace preferences group
+   * @summary Sends the whole group including `defaultEditor`; an empty editor
+   * selection is stored as `null`.
    * @param {Partial<WorkspacePreferences>} values - submitted workspace values.
    * @return {Promise<WorkspacePreferences>} the stored group.
    * @method
@@ -144,6 +146,10 @@ export class HarnessPreferencesService {
       sidebarActions: values.sidebarActions ?? current.sidebarActions,
       workFolder: values.workFolder ?? current.workFolder,
       turnRailThreshold: values.turnRailThreshold ?? current.turnRailThreshold,
+      defaultEditor:
+        values.defaultEditor === undefined
+          ? current.defaultEditor
+          : values.defaultEditor || null,
     };
     // The server validates the group; an invalid value rejects with 400 here.
     const document = await this.api.updateSettings({ workspace: payload });

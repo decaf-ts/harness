@@ -2,9 +2,10 @@
  * @module shared/settings/workspace-preferences
  * @description Workspace preference rules shared by the server and the client.
  * @summary Pure validation and normalisation of the `workspace` settings group:
- * the collapsed sidebar mode, the sidebar actions display mode and the work
- * folder. The server validates `PUT /settings` with these functions and the
- * client reads the same defaults, so both sides agree on the stored shape.
+ * the collapsed sidebar mode, the sidebar actions display mode, the work
+ * folder, the chat turn rail threshold and the default editor application id.
+ * The server validates `PUT /settings` with these functions and the client
+ * reads the same defaults, so both sides agree on the stored shape.
  */
 import { HarnessError } from "../errors";
 
@@ -28,6 +29,8 @@ export interface WorkspacePreferences {
   workFolder: string;
   /** The chat turn rail shows once a session has more turns than this; `0` always shows it. */
   turnRailThreshold: number;
+  /** Server-discovered application id opened by the Workspace "Open with" button, or `null`. */
+  defaultEditor: string | null;
 }
 
 /** Default work folder when the setting is absent or empty. */
@@ -36,12 +39,16 @@ export const DEFAULT_WORK_FOLDER = "workdocs/ai";
 /** Default turn count the chat turn rail waits for. */
 export const DEFAULT_TURN_RAIL_THRESHOLD = 5;
 
+/** Pattern a server-discovered application id must match. */
+export const APP_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,127}$/;
+
 /** Default workspace preferences read when the group is absent. */
 export const DEFAULT_WORKSPACE_PREFERENCES: Readonly<WorkspacePreferences> = {
   sidebarCollapse: "icons",
   sidebarActions: "icons",
   workFolder: DEFAULT_WORK_FOLDER,
   turnRailThreshold: DEFAULT_TURN_RAIL_THRESHOLD,
+  defaultEditor: null,
 };
 
 function validationError(message: string): HarnessError {
@@ -94,6 +101,19 @@ function normalizeTurnRailThreshold(value: unknown): number {
   throw validationError("Turn rail threshold must be a whole number, 0 or higher");
 }
 
+function normalizeDefaultEditor(value: unknown): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string") {
+    throw validationError("defaultEditor must be a string or null");
+  }
+  if (!APP_ID_PATTERN.test(value)) {
+    throw validationError(
+      "defaultEditor must be an application id matching /^[a-z0-9][a-z0-9._-]{0,127}$/"
+    );
+  }
+  return value;
+}
+
 function normalizeMode<T extends string>(
   value: unknown,
   allowed: readonly T[],
@@ -112,7 +132,8 @@ function normalizeMode<T extends string>(
 /**
  * @description Normalise and validate a workspace preferences group
  * @summary Absent groups and omitted fields read as their defaults; invalid
- * modes or work folders reject with a `ValidationError` (400).
+ * modes, work folders or default editor ids reject with a `ValidationError`
+ * (400).
  * @param {unknown} input - raw stored or submitted workspace group.
  * @return {WorkspacePreferences} the complete normalised group.
  * @throws {HarnessError} `ValidationError` (400) on an invalid field.
@@ -143,5 +164,6 @@ export function normalizeWorkspacePreferences(
     ),
     workFolder: normalizeWorkFolder(record["workFolder"]),
     turnRailThreshold: normalizeTurnRailThreshold(record["turnRailThreshold"]),
+    defaultEditor: normalizeDefaultEditor(record["defaultEditor"]),
   };
 }

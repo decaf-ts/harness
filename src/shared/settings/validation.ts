@@ -16,6 +16,7 @@ const VALIDATION_FIELD_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ["appTitle", "Application title"],
   ["sidebarCollapse", "sidebarCollapse"],
   ["sidebarActions", "sidebarActions"],
+  ["defaultEditor", "defaultEditor"],
 ];
 
 /**
