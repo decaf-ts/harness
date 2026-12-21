@@ -256,9 +256,9 @@
       },
       "footer": {
         "branch": "Branch",
-        "turns": "Turns: {{count}}",
-        "input": "Input tokens: {{count}}",
-        "output": "Output tokens: {{count}}"
+        "turns": "Turns: {count}",
+        "input": "Input tokens: {count}",
+        "output": "Output tokens: {count}"
       },
       "chat": {
         "error": {

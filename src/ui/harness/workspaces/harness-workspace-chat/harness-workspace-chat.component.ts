@@ -149,7 +149,7 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   protected readonly footerCounters = computed(() => {
     const turns = this.page.turns();
     const counters = [
-      { id: "turns", icon: "messages-square", value: turns.length },
+      { id: "turns", icon: "message", value: turns.length },
       { id: "input", icon: "arrow-up", value: turns.reduce((sum, turn) => sum + turn.usage.inputTokens, 0) },
       { id: "output", icon: "arrow-down", value: turns.reduce((sum, turn) => sum + turn.usage.outputTokens, 0) },
     ];
