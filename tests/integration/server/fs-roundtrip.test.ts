@@ -33,6 +33,7 @@ const bootOptions = {
   profile: "base",
   patchPath: false as const,
   pluginRoots: [],
+  enabledPlugins: [] as string[],
 };
 
 describe("harness server integration: filesystem persistence survives a restart", () => {
