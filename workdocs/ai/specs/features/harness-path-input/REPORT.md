@@ -98,6 +98,7 @@ previous request. Path rules are pure functions in `path-input-path.ts`.
 | `28b3019`, `124b732`, `ed68bb7` | tests of S2, S3 and S4 |
 | `1566c8e` | `PARITY.md` section 12 |
 | `7558bef` | S5: README, theme tests, C45 and its fix, two bug reports |
+| `2bc34ef`, `19de5db` | this report and `proofs.md` |
 
 The `harness.pathInput` keys of `en.json` and `pt.json` entered history in `c357edb`, the commit of the
 browser task: it committed both files while these keys were in the working tree. Their content is right
@@ -123,6 +124,17 @@ browser task: it committed both files while these keys were in the working tree.
 - `DECISION FLAGGED FOR REVIEW: "use this folder" is also disabled while a listing is pending vs only after a failure` - it would write the folder the user has just left.
 - `DECISION FLAGGED FOR REVIEW: the text is read from the kit's `valueChange` vs `inputEvent` as in the analog` - the kit's clear button emits no `inputEvent`, so clearing would leave the old value.
 - `DECISION FLAGGED FOR REVIEW: the breadcrumb landmark uses the existing key `harness.breadcrumb.label` vs a ninth key`.
+
+- `DECISION FLAGGED FOR REVIEW: files outside "Files to change"` - `plan.md` (AC 4 amendment and hop 2), `proofs.md` (written by the proof runner), and `BUG-21-12-2026-27-kit-input-loses-its-value-on-navigation.md` and `BUG-21-12-2026-28-app-stylesheet-hides-the-error-border-of-fields.md` in `workdocs/ai/artifacts/` (findings outside the task must become files).
+
+### Changed files
+
+- Created: the 8 files of `src/ui/harness/path-input/harness-path-input/`; the two bug reports; `proofs.md`, `checks.md` and `REPORT.md` of this folder (the last two written by the planner, then extended).
+- `src/ui/harness/public-api.ts`: the class export and the four public types.
+- `src/ui/harness/README.md`: the component and its 8 keys.
+- `src/frontend/tsconfig.spec.json`, `src/frontend/angular.json`: the spec glob.
+- `src/frontend/src/assets/i18n/en.json`, `pt.json`: the `harness.pathInput` block (in `c357edb`).
+- `PARITY.md`: section 12. `plan.md`: AC 4 and hop 2.
 
 ### Proofs
 
@@ -168,10 +180,14 @@ Escape closes the list and the second the modal, from the list and from the plai
 
 **Reference map**
 
-- Target: `src/ui/harness/path-input/harness-path-input/`. Analog: `harness-new-workspace-dialog.component.html:28` (path row), `:88` (browser), its `theme.ts:69` and `:71`.
-- Kit: `ngx-decaf-input`, `ngx-decaf-button`, `ngx-decaf-label`, `ngx-decaf-icon`.
-- Inherited: harness tokens as in the analog's `theme.ts`; breadcrumb classes from `src/ui/harness/shell/harness-breadcrumb/theme.ts:46`.
-- Rules: `harness-ui-components` (placement, naming), `decaf-angular-component` (theme contract), `decaf-angular-styling`, `decaf-angular-testing`. No matching page in ai-memory `gotchas/` or `_rules/`.
+- Target: `src/ui/harness/path-input/harness-path-input/` (new).
+- Analog: `src/ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.html:28` (path row), `:88` (browser).
+- Kit: `src/ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.html:24` (label), `:30` (input), `:43` (button); `src/ui/harness/modal/harness-modal/harness-modal.component.html:72` and `:83` (icon-only button with tooltip and icon).
+- Tokens and classes: `src/ui/harness/workspaces/harness-new-workspace-dialog/theme.ts:66`, `:67`, `:69`, `:71`, `:74`; breadcrumb `src/ui/harness/shell/harness-breadcrumb/theme.ts:47`, `:48`, `:49`, `:52`.
+- Rules: `workdocs/ai/project/instructions.md:18` (naming); `workdocs/ai/skills/harness-ui-components/SKILL.md:115` (utilities only); `workdocs/ai/skills/decaf-angular-component/SKILL.md:41` (theme); `workdocs/ai/skills/decaf-angular-styling/SKILL.md:65` (dark pairs).
+- Gaps: no kit component browses paths; the breadcrumb component cannot show plain segments (`## Decision`).
+- ai-memory: no project page in `gotchas/` or `_rules/`; the global `_rules/` hits were not opened.
+- Skills: the repository skills were read (`decaf-angular-component` and `decaf-angular-consumer` in part), and the openings of `angular`, `vitest`, `accessibility-audit`, `playwright-cli` and `skt-code-documenter`. `typescript` and `frontend-design` were not read.
 
 **Deviations from the analog:** icons instead of the text glyphs; the up button has its own name and tooltip
 (the analog calls it "Browse folders"); long names are cut with the path in `title` instead of wrapping;
