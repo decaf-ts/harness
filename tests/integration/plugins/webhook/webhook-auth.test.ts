@@ -19,6 +19,22 @@ const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-webhook-auth-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-webhook-auth-home-"));
 const TOKEN = "webhook-auth-token";
 
+async function requestWithDeadline(
+  url: string,
+  init: RequestInit,
+  timeoutMs = 3000
+): Promise<Awaited<ReturnType<typeof request>>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await request(url, { ...init, signal: controller.signal });
+  } catch (error: unknown) {
+    return { status: -1, body: undefined, text: String(error) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const ENV_KEYS = [
   "HARNESS__HOME",
   "HARNESS__LLM__PROVIDER",
@@ -62,6 +78,82 @@ describe("webhook ingress auth integration", () => {
     }
     rmSync(workspaceRoot, { recursive: true, force: true });
     rmSync(harnessHome, { recursive: true, force: true });
+  });
+
+  it("honors the configured path case and answers bearer deliveries promptly", async () => {
+    const body = JSON.stringify({ action: "opened" });
+    await configureWebhook(server, {
+      enabled: true,
+      path: "/webhooks/github/MyHook",
+      maxBodyBytes: 1024,
+    });
+    try {
+      const signedHeaders = {
+        "x-github-delivery": "delivery-upper",
+        "x-hub-signature-256": signBody(WEBHOOK_SECRET, body),
+      };
+
+      const withoutBearer = await postWebhook(baseUrl, {
+        body,
+        path: "/webhooks/github/MyHook",
+        headers: signedHeaders,
+      });
+      expect(withoutBearer.status).toBe(202);
+
+      const withBearer = await requestWithDeadline(
+        `${baseUrl}/webhooks/github/MyHook`,
+        {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${TOKEN}`,
+            "content-type": "application/json",
+            "x-github-delivery": "delivery-upper-bearer",
+            "x-github-event": "pull_request",
+            "x-hub-signature-256": signBody(WEBHOOK_SECRET, body),
+          },
+          body,
+        }
+      );
+      expect(withBearer.status).toBe(202);
+
+      const lowerCase = await postWebhook(baseUrl, {
+        body,
+        path: "/webhooks/github/myhook",
+        headers: signedHeaders,
+      });
+      expect(lowerCase.status).toBe(404);
+
+      const upperPrefixBearer = await requestWithDeadline(
+        `${baseUrl}/WEBHOOKS/github/MyHook`,
+        {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${TOKEN}`,
+            "content-type": "application/json",
+          },
+          body,
+        }
+      );
+      expect(upperPrefixBearer.status).toBe(404);
+
+      for (const path of [
+        "/webhooks/github/MyHook/",
+        "/webhooks/github/MyHook?x=1",
+        "/webhooks/github/My%48ook",
+        "/webhooks/github/.",
+        "/webhooks/github/..",
+        "/WEBHOOKS/github/MyHook",
+      ]) {
+        const refused = await postWebhook(baseUrl, {
+          body,
+          path,
+          headers: signedHeaders,
+        });
+        expect(refused.status).toBe(401);
+      }
+    } finally {
+      await configureWebhook(server, { enabled: true, maxBodyBytes: 1024 });
+    }
   });
 
   it("C39 the webhook ingress is the only public plugin route", async () => {

@@ -8,6 +8,10 @@
  * (400), dispatches the delivery fire-and-forget and answers 202. Only the
  * delivery id and status are logged; the secret, signature and body never are.
  */
+import {
+  isWebhookPath,
+  webhookPathSegment,
+} from "@decaf-ts/harness-plugin-sdk/webhook-path";
 import type {
   VerifiedWebhookDelivery,
   WebhookSettings,
@@ -89,6 +93,22 @@ function readBoundedBody(
       reject(new WebhookHttpError(413, "request body is too large"));
       return;
     }
+    if (request?.aborted === true || request?.destroyed === true) {
+      reject(new WebhookHttpError(400, "request body was aborted"));
+      return;
+    }
+    if (
+      request?.readableEnded === true ||
+      request?.complete === true ||
+      request?.readable === false
+    ) {
+      reject(new WebhookHttpError(400, "request body was already read"));
+      return;
+    }
+    if (typeof request?.on !== "function") {
+      reject(new WebhookHttpError(400, "request body was already read"));
+      return;
+    }
     const chunks: Buffer[] = [];
     let size = 0;
     let settled = false;
@@ -97,9 +117,14 @@ function readBoundedBody(
       request.removeListener?.("end", onEnd);
       request.removeListener?.("error", onError);
       request.removeListener?.("aborted", onError);
+      request.removeListener?.("close", onClose);
     };
     const onData = (raw: Buffer | string): void => {
       if (settled) return;
+      if (request?.aborted === true || request?.destroyed === true) {
+        onError();
+        return;
+      }
       const chunk = Buffer.isBuffer(raw) ? raw : Buffer.from(String(raw));
       size += chunk.byteLength;
       if (size > maxBodyBytes) {
@@ -123,10 +148,19 @@ function readBoundedBody(
       cleanup();
       reject(new WebhookHttpError(400, "request body was aborted"));
     };
-    request.on?.("data", onData);
-    request.on?.("end", onEnd);
-    request.on?.("error", onError);
-    request.on?.("aborted", onError);
+    const onClose = (): void => {
+      if (settled) return;
+      if (request?.complete === true && request?.readableEnded === true) {
+        onEnd();
+        return;
+      }
+      onError();
+    };
+    request.on("data", onData);
+    request.on("end", onEnd);
+    request.on("error", onError);
+    request.on("aborted", onError);
+    request.on("close", onClose);
   });
 }
 
@@ -200,9 +234,19 @@ export class GithubWebhookController {
         typeof request?.params?.segment === "string"
           ? request.params.segment
           : "";
-      const expectedSegment = settings.path.split("/").filter(Boolean).pop() ?? "";
+      const expectedSegment = webhookPathSegment(settings.path) ?? "";
+      const incomingPath =
+        typeof request?.originalUrl === "string"
+          ? request.originalUrl
+          : typeof request?.url === "string"
+            ? request.url
+            : typeof request?.path === "string"
+              ? request.path
+              : undefined;
       if (
         !settings.enabled ||
+        !isWebhookPath(settings.path) ||
+        incomingPath !== settings.path ||
         segment.length === 0 ||
         segment !== expectedSegment
       ) {

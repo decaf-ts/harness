@@ -5,10 +5,13 @@
  * section: the default configuration and the single validator that disables
  * `Save` in the UI and matches the manifest JSON schema on the server.
  */
+import {
+  isWebhookPath,
+  WEBHOOK_PATH_PATTERN,
+} from "@decaf-ts/harness-plugin-sdk/webhook-path";
 import type { WebhookSettings } from "./contracts.js";
 
-/** Path rule for `POST /webhooks/github/<segment>`. */
-export const WEBHOOK_PATH_PATTERN = /^\/webhooks\/github\/[A-Za-z0-9._-]+$/;
+export { WEBHOOK_PATH_PATTERN };
 /** Pattern for the source id. */
 export const WEBHOOK_SOURCE_PATTERN = /^[A-Za-z0-9._-]+$/;
 /** Pattern for the secret environment variable name. */
@@ -96,7 +99,8 @@ export function normalizeWebhookSettings(raw: unknown): WebhookSettings {
  * @summary The single validation table shared by the settings section (which
  * disables `Save`) and the server-side manifest schema:
  * - source: non-empty `[A-Za-z0-9._-]+`
- * - path: `/webhooks/github/` plus one segment of letters, digits, `.`, `_`, `-`
+ * - path: exact `/webhooks/github/` plus one segment of letters, digits, `.`,
+ *   `_`, `-` (excluding `.` and `..`), from the shared plugin SDK rule
  * - secretEnv: `^[A-Z_][A-Z0-9_]*$`
  * - maxBodyBytes: integer 1 024-26 214 400
  * @param {unknown} value - candidate settings document.
@@ -118,7 +122,7 @@ export function validateWebhookSettings(value: unknown): WebhookValidationResult
   ) {
     errors["source"] = "invalid-source";
   }
-  if (typeof value['path'] !== "string" || !WEBHOOK_PATH_PATTERN.test(value['path'])) {
+  if (typeof value['path'] !== "string" || !isWebhookPath(value['path'])) {
     errors["path"] = "invalid-path";
   }
   if (

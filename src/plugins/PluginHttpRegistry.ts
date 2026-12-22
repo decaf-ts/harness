@@ -10,6 +10,7 @@ import {
 } from "@nestjs/common/constants";
 import { RouteParamtypes } from "@nestjs/common/enums/route-paramtypes.enum";
 import { invokeRuntimeController } from "@decaf-ts/for-nest";
+import { parseWebhookIngressPath } from "@decaf-ts/harness-plugin-sdk/webhook-path";
 import { isObservable } from "rxjs";
 import { Logging } from "@decaf-ts/logging";
 import {
@@ -53,20 +54,16 @@ const RESERVED_PREFIXES = ["/host", "/sse", "/events"] as const;
 /** Header a desktop client presents instead of a bearer token. */
 const HOST_DESKTOP_SECRET_HEADER = "x-harness-desktop-secret";
 
-/** One webhook path segment, matching the webhook plugin's path rule. */
-const WEBHOOK_INGRESS_SEGMENT = /^[a-z0-9._-]+$/;
-/** Exact public path prefix of the webhook ingress route. */
-const WEBHOOK_INGRESS_PREFIX = "/webhooks/github/";
-
 /**
  * @description Whether a request targets the one public webhook ingress route
  * @summary The only plugin request path exempt from bearer authentication and
  * the JSON/urlencoded body parsers (door 10): the exact lowercase `POST`
- * `/webhooks/github/<segment>` path with one segment of letters, digits, `.`,
- * `_` or `-`. Upper-case path spellings, trailing slashes, query strings or
- * fragments, encoded escapes and `.`/`..` segments do not match and go through
- * the normal auth/body-parser path. The Host guard still applies, and a
- * disabled webhook plugin leaves no route for the request.
+ * `/webhooks/github/<segment>` path with one segment of letters (upper or
+ * lower case), digits, `.`, `_` or `-`, using the same shared path rule as the
+ * webhook plugin settings. An upper-case prefix, trailing slashes, query
+ * strings or fragments, percent escapes and `.`/`..` segments do not match and
+ * go through the normal auth/body-parser path. The Host guard still applies,
+ * and a disabled webhook plugin leaves no route for the request.
  * @param {string | undefined} method - the request HTTP method.
  * @param {string | undefined} rawUrl - the raw `req.url`.
  * @return {boolean} true only for the exact signed-ingress request path.
@@ -78,23 +75,7 @@ export function isWebhookIngressRequest(
   rawUrl: string | undefined
 ): boolean {
   if ((method ?? "").trim().toUpperCase() !== "POST") return false;
-  if (typeof rawUrl !== "string") return false;
-  if (rawUrl.includes("?") || rawUrl.includes("#") || rawUrl.includes("%")) {
-    return false;
-  }
-  if (!rawUrl.startsWith(WEBHOOK_INGRESS_PREFIX)) return false;
-  const segment = rawUrl.slice(WEBHOOK_INGRESS_PREFIX.length);
-  if (
-    segment.length === 0 ||
-    segment === "." ||
-    segment === ".." ||
-    segment.includes("/") ||
-    segment.includes("\\") ||
-    segment.includes("\0")
-  ) {
-    return false;
-  }
-  return WEBHOOK_INGRESS_SEGMENT.test(segment);
+  return parseWebhookIngressPath(rawUrl) !== undefined;
 }
 
 /**

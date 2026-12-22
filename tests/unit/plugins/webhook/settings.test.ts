@@ -4,6 +4,7 @@ import {
   DEFAULT_WEBHOOK_SETTINGS,
   normalizeWebhookSettings,
   validateWebhookSettings,
+  WEBHOOK_PATH_PATTERN,
 } from "../../../../plugins/webhook/src/shared/settings";
 
 describe("webhook settings validation", () => {
@@ -19,9 +20,9 @@ describe("webhook settings validation", () => {
     expect(plugin.localUserOnly).toBe(true);
     expect(plugin.config.redactExempt).toEqual(["secretEnv"]);
     expect(plugin.config.defaults).toEqual(DEFAULT_WEBHOOK_SETTINGS);
-    expect(plugin.config.schema.properties.path.pattern).toBe(
-      "^/webhooks/github/[A-Za-z0-9._-]+$"
-    );
+    expect(
+      new RegExp(plugin.config.schema.properties.path.pattern).source
+    ).toBe(WEBHOOK_PATH_PATTERN.source);
     expect(plugin.config.schema.properties.secretEnv.pattern).toBe(
       "^[A-Z_][A-Z0-9_]*$"
     );
@@ -45,10 +46,15 @@ describe("webhook settings validation", () => {
     ).toBe("invalid-source");
     for (const path of [
       "",
+      "/webhooks/github/.",
+      "/webhooks/github/..",
       "/webhooks/github/",
       "/webhooks/github/a/b",
       "/webhooks/gitlab/primary",
+      "/WEBHOOKS/github/primary",
       "/webhooks/github/has space",
+      "/webhooks/github/primary?x=1",
+      "/webhooks/github/primary/",
       "webhooks/github/primary",
     ]) {
       expect(
@@ -68,13 +74,18 @@ describe("webhook settings validation", () => {
           .errors.maxBodyBytes
       ).toBe("invalid-max-body");
     }
-    expect(
-      validateWebhookSettings({
-        ...DEFAULT_WEBHOOK_SETTINGS,
-        path: "/webhooks/github/my-hook_1.0",
-        maxBodyBytes: 1024,
-      }).valid
-    ).toBe(true);
+    for (const path of [
+      "/webhooks/github/my-hook_1.0",
+      "/webhooks/github/MyHook",
+    ]) {
+      expect(
+        validateWebhookSettings({
+          ...DEFAULT_WEBHOOK_SETTINGS,
+          path,
+          maxBodyBytes: 1024,
+        }).valid
+      ).toBe(true);
+    }
     const redacted = normalizeWebhookSettings({
       ...DEFAULT_WEBHOOK_SETTINGS,
       secretEnv: "***redacted***",

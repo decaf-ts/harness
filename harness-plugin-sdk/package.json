@@ -30,6 +30,17 @@
       },
       "default": "./lib/esm/shared/index.js"
     },
+    "./webhook-path": {
+      "import": {
+        "types": "./lib/types/shared/webhook-path.d.mts",
+        "default": "./lib/esm/shared/webhook-path.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/webhook-path.d.cts",
+        "default": "./lib/cjs/shared/webhook-path.cjs"
+      },
+      "default": "./lib/esm/shared/webhook-path.js"
+    },
     "./testing": {
       "import": {
         "types": "./lib/types/testing/index.d.mts",
