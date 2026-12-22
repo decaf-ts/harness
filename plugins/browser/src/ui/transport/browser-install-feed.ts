@@ -3,14 +3,15 @@
  * @description Transport of the in-app browser install: injection token and HTTP/SSE client.
  */
 import { InjectionToken } from "@angular/core";
-import { BROWSER_CHROME_INSTALL_PATH } from "../../shared/constants.js";
+import { BROWSER_CHROME_INSTALL_PATH, BROWSER_RECONNECT_DELAYS_MS } from "../../shared/constants.js";
 import type { IBrowserInstallEvent, IBrowserInstallFeed, IBrowserInstallFeedHandlers } from "../../shared/protocol.js";
+import { authorization, readEventStream } from "../helpers/event-stream.js";
 
 /** Options of {@link createHttpBrowserInstallFeed}. */
 export interface IBrowserInstallFeedOptions {
   /** Base URL of the harness server (empty string for the current origin). */
   readonly baseUrl?: string;
-  /** Optional bearer token of the REST requests. */
+  /** Optional bearer token of the requests and of the stream, sent as a header. */
   readonly token?: string;
 }
 
@@ -21,35 +22,46 @@ export type BrowserInstallFeedFactory = (options: IBrowserInstallFeedOptions) =>
  * @description Create the HTTP/SSE feed of the browser install.
  * @summary `start` sends one `POST /browser/chrome/install` and then follows the job through
  * `GET /browser/chrome/install`. The stream sends the current state first, so a connection that
- * drops and comes back misses nothing. It is closed by the caller once the job has ended.
+ * drops and comes back misses nothing. It connects again with the delays of the panel, and reports
+ * an error when the server refuses the stream or does not come back. The caller closes it once the
+ * job has ended.
  * @param {IBrowserInstallFeedOptions} [options] - server address and token.
  * @returns {IBrowserInstallFeed} feed instance.
  * @function createHttpBrowserInstallFeed
  */
 export function createHttpBrowserInstallFeed(options: IBrowserInstallFeedOptions = {}): IBrowserInstallFeed {
   const url = `${(options.baseUrl ?? "").replace(/\/$/u, "")}${BROWSER_CHROME_INSTALL_PATH}`;
-  const headers: Record<string, string> = options.token ? { authorization: `Bearer ${options.token}` } : {};
-  let source: EventSource | undefined;
+  const headers = authorization(options.token);
+  /** Leaves the stream being read. */
+  let reading: AbortController | undefined;
+  let retry: ReturnType<typeof setTimeout> | undefined;
   /** Changes with every start and close: what an older one still receives is ignored. */
   let run = 0;
   let current: IBrowserInstallFeedHandlers | undefined;
 
   const close = (): void => {
     run += 1;
-    source?.close();
-    source = undefined;
+    clearTimeout(retry);
+    reading?.abort();
+    reading = undefined;
   };
 
-  const follow = (handlers: IBrowserInstallFeedHandlers): void => {
-    const stream = new EventSource(url);
-    source = stream;
-    stream.addEventListener("install", (message: MessageEvent) => {
-      if (source === stream) handlers.onEvent(JSON.parse(String(message.data)) as IBrowserInstallEvent);
+  const follow = (handlers: IBrowserInstallFeedHandlers, attempt = 0): void => {
+    const { signal } = (reading = new AbortController());
+    let tries = attempt;
+    void readEventStream(url, {
+      token: options.token,
+      signal,
+      onEvent: (name, data) => {
+        tries = 0;
+        if (name === "install") handlers.onEvent(data as IBrowserInstallEvent);
+      },
+    }).then(({ status }) => {
+      if (signal.aborted) return;
+      const delay = BROWSER_RECONNECT_DELAYS_MS[tries];
+      if (status !== undefined || delay === undefined) handlers.onError?.("The connection was lost");
+      else retry = setTimeout(() => follow(handlers, tries + 1), delay);
     });
-    stream.onerror = (): void => {
-      // While it is not closed the browser is already connecting again.
-      if (source === stream && stream.readyState === EventSource.CLOSED) handlers.onError?.("The connection was lost");
-    };
   };
 
   return {

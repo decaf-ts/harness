@@ -19,7 +19,6 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
-import type { Signal } from "@angular/core";
 import { TranslatePipe } from "@ngx-translate/core";
 import {
   AngularEngineKeys,
@@ -94,6 +93,7 @@ export class DcfHarnessBrowserChromeInstallComponent implements IDecafComponent 
   private readonly flow = signal<IInstallFlow | undefined>(undefined);
   private copiedTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly downloadButton = viewChild("downloadButton", { read: ElementRef });
+  private readonly checkButton = viewChild("checkButton", { read: ElementRef });
   private readonly cancelButton = viewChild("cancelButton", { read: ElementRef });
 
   /** Root class joining the theme root and the caller classes. */
@@ -121,7 +121,8 @@ export class DcfHarnessBrowserChromeInstallComponent implements IDecafComponent 
     afterRenderEffect(() => {
       const running = this.running();
       // The action just used is disabled now: the focus goes to the one that took its place.
-      if (running !== before) this.moveFocus(running ? this.cancelButton : this.downloadButton);
+      if (running !== before)
+        this.moveFocus(running ? this.cancelButton() : (this.checkButton() ?? this.downloadButton()));
       before = running;
     });
     inject(DestroyRef).onDestroy(() => {
@@ -169,9 +170,9 @@ export class DcfHarnessBrowserChromeInstallComponent implements IDecafComponent 
   }
 
   /** Focuses the button inside a library button, unless the user is somewhere else. */
-  private moveFocus(target: Signal<ElementRef<HTMLElement> | undefined>): void {
+  private moveFocus(target: ElementRef<HTMLElement> | undefined): void {
     const active = document.activeElement;
     if (active !== document.body && active !== null && !this.host.nativeElement.contains(active)) return;
-    target()?.nativeElement.querySelector("button")?.focus();
+    target?.nativeElement.querySelector("button")?.focus();
   }
 }

@@ -17,7 +17,8 @@ export type BrowserViewerStatus =
   | "gone"
   | "no-chrome"
   | "launch-failed"
-  | "unavailable";
+  | "unavailable"
+  | "unauthorized";
 
 /** Server state event. */
 export interface IBrowserStateEvent {

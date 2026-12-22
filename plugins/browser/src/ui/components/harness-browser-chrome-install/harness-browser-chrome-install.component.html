@@ -45,6 +45,7 @@
   <div [class]="theme.actions">
     @if (screen.libraries?.manual) {
       <ngx-decaf-button
+        #checkButton
         type="button"
         [unstyled]="true"
         [className]="theme.download"

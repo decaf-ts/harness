@@ -117,7 +117,7 @@ sandbox, viewport, approvals, limits) are one row of `harness_browser_settings`.
 ## Panel contract
 
 - Selector `ngx-decaf-browser-panel`, `@Dynamic()`, OnPush, `IDecafComponent` surface, theme
-  class map in `theme.ts`, styles via `styleUrl`, class prefix `dcfh-`.
+  class map in `theme.ts`, styles via `styleUrl`, class prefix `dcf-`.
 - Inputs: `sessionId` (optional), `viewId`, `initialUrl`, `allowedLoopback`, `devFixture`, `feed`,
   `apiBaseUrl`, `apiToken`, plus the `IDecafComponent` inputs. `sessionId` only associates the view
   with an open session; the panel works without it and never shows a no-session restriction.

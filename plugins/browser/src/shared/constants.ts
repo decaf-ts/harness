@@ -87,6 +87,8 @@ export const BROWSER_VIEW_PATH = "/browser/view";
 export const BROWSER_CHROME_INSTALL_PATH = "/browser/chrome/install";
 /** Close code reported when the backend has no browser route (plugin backend missing). */
 export const BROWSER_BACKEND_UNAVAILABLE_CODE = 4504;
+/** Close code reported when the server refuses the token of the panel. */
+export const BROWSER_UNAUTHORIZED_CODE = 4401;
 /** Reconnect backoff delays after 1012/1006/1001/1005, in ms. */
 export const BROWSER_RECONNECT_DELAYS_MS = [500, 1000, 2000, 4000, 8000, 8000, 8000, 8000] as const;
 /** Retry delay after 1013 (busy), in ms. */

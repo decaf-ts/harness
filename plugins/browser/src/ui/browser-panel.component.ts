@@ -255,6 +255,8 @@ export class BrowserPanelComponent implements IDecafComponent {
     picks: {},
   });
 
+  /** Whether the message says that the server has no room for this view. */
+  private limited = false;
   private activeFeed: IBrowserFeed | undefined;
   private feedGeneration = 0;
   private feedFactory: (() => Promise<IBrowserFeed | undefined>) | undefined;
@@ -353,7 +355,8 @@ export class BrowserPanelComponent implements IDecafComponent {
       current === "launch-failed" ||
       current === "gone" ||
       current === "lost" ||
-      current === "unavailable"
+      current === "unavailable" ||
+      current === "unauthorized"
     );
   });
   /** Translated title of the blocked notice. */
@@ -367,6 +370,8 @@ export class BrowserPanelComponent implements IDecafComponent {
         return this.translate.instant("browser.connectionLost");
       case "unavailable":
         return this.translate.instant("browser.backendUnavailable");
+      case "unauthorized":
+        return this.translate.instant("browser.unauthorized");
       default:
         return this.translate.instant("browser.screencastLaunchFailed");
     }
@@ -659,8 +664,8 @@ export class BrowserPanelComponent implements IDecafComponent {
       this.status.set("no-chrome");
       return;
     }
-    if (plan.notice === "unavailable") {
-      this.status.set("unavailable");
+    if (plan.notice === "unavailable" || plan.notice === "unauthorized") {
+      this.status.set(plan.notice);
       return;
     }
     if (plan.notice === "failed") {
@@ -741,10 +746,10 @@ export class BrowserPanelComponent implements IDecafComponent {
           this.message.set(
             this.translate.instant(this.blockedUrlKey(event.message))
           );
-        } else if (event.code === "too-many")
-          this.message.set(
-            this.translate.instant("browser.screencastLaunchFailed")
-          );
+        } else if (event.code === "too-many") {
+          this.limited = true;
+          this.message.set(this.translate.instant("browser.tooMany"));
+        }
         break;
       default:
         break;
@@ -766,6 +771,10 @@ export class BrowserPanelComponent implements IDecafComponent {
 
   private applyState(state: IBrowserStateEvent): void {
     this.installEvent.set({ t: "install", state: "idle" });
+    if (this.limited) {
+      this.limited = false;
+      this.message.set(null);
+    }
     this.url.set(state.url);
     this.input.set(addressValue(state.url));
     this.nav.set({ canBack: state.canBack, canForward: state.canForward });

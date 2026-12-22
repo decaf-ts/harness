@@ -151,6 +151,8 @@ describe('BrowserPanelComponent', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
     mediaDark?.set(false);
   });
 
@@ -189,6 +191,8 @@ describe('BrowserPanelComponent', () => {
   });
 
   it('does not ship fake data as default behaviour and never shows a no-session restriction', async () => {
+    // A server without the plugin, over the real feed.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
     const fixture = TestBed.createComponent(BrowserPanelComponent);
     fixture.detectChanges();
     await vi.waitFor(() => {
@@ -585,12 +589,16 @@ describe('BrowserPanelComponent', () => {
 
   it('says when the limit of views is reached, and stops saying it once a page shows', async () => {
     const { fixture, feed } = await mount();
+    vi.useFakeTimers();
     feed.emit({ t: 'error', code: 'too-many', message: 'At most 4' });
     feed.emitClose(1013);
     fixture.detectChanges();
     expect(byTestId(fixture, 'browser-message')?.textContent?.trim()).toBe('browser.tooMany');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(feed.openCount).toBe(2);
     feed.emit(stateEvent());
     fixture.detectChanges();
+    vi.useRealTimers();
     expect(byTestId(fixture, 'browser-message')).toBeNull();
     // The refusal of an address is about the page that shows, and stays.
     feed.emit({ t: 'error', code: 'url-blocked', message: 'harness' });

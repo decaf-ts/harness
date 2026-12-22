@@ -94,7 +94,7 @@ const toolButtonBase =
  * @memberOf module:harness-browser/ui/theme
  */
 export const browserPanelTheme = {
-  root: "dcfh-browser flex h-full min-h-0 w-full min-w-0 flex-1 flex-col text-gray-900 dark:text-gray-100",
+  root: "dcf-browser flex h-full min-h-0 w-full min-w-0 flex-1 flex-col text-gray-900 dark:text-gray-100",
   tabs: "flex min-w-0 flex-none items-center gap-1 border-y border-gray-200 px-2 py-[7px] dark:border-gray-700",
   tabsList:
     "flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] hover:[scrollbar-width:thin]",

@@ -17,7 +17,7 @@ import { DEFAULT_BROWSER_SETTINGS } from "../../shared/settings.js";
  * @extends SharedBrowserSettings
  * @category Plugins
  */
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-browser-settings-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-browser-settings-model" })
 @model()
 export class BrowserSettings extends SharedBrowserSettings {
   constructor(data?: ModelArg<BrowserSettings>) {

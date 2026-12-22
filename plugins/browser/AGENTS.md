@@ -70,7 +70,7 @@ The tree and the imports of each folder are checked by
 - Failures are `BaseError` subclasses from `src/shared/errors.ts`; never raw
   `Error`, never `console.*`.
 - Styling follows the harness frontend rules: Tailwind utilities in `theme.ts`,
-  class prefix `dcfh-`, no `dsw-`, no BEM hooks, `dark:` pairs on every colour,
+  class prefix `dcf-`, no `dsw-`, no BEM hooks, `dark:` pairs on every colour,
   `styleUrl` only, library components first.
 
 ## Tests

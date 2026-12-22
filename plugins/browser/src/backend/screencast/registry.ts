@@ -65,6 +65,8 @@ interface IEntry {
   /** Listeners on the agent's browser. */
   readonly offs: (() => void)[];
   grace?: ReturnType<typeof setTimeout>;
+  /** Order in which the views lost their viewer; the smallest one waits longest. */
+  detached: number;
   /** The open being applied. */
   opening?: Promise<void>;
   /** Tab changes are followed one at a time. */
@@ -88,6 +90,7 @@ export class ScreencastRegistry implements IBrowserViewSource {
   private readonly sessionPermissions = new Map<string, PermissionStore>();
   private ownedPermissions = new PermissionStore();
   private manager: BrowserManager | undefined;
+  private detaches = 0;
   private readonly unsubscribe: () => void;
 
   constructor(private readonly options: IScreencastRegistryOptions) {
@@ -116,6 +119,8 @@ export class ScreencastRegistry implements IBrowserViewSource {
       return;
     }
     clearTimeout(entry.grace);
+    this.detaches += 1;
+    entry.detached = this.detaches;
     entry.grace = setTimeout(() => void this.end(entry), this.options.graceMs);
   }
 
@@ -179,6 +184,7 @@ export class ScreencastRegistry implements IBrowserViewSource {
       offs: [],
       following: Promise.resolve(),
       lastTabs: "",
+      detached: 0,
       ended: false,
     };
     const view = new ScreencastView(viewId, {
@@ -360,8 +366,12 @@ export class ScreencastRegistry implements IBrowserViewSource {
     }
     await this.leavePage(entry);
     if (entry.ended) return;
-    const owned = [...this.entries.values()].filter((other) => other.mode === "owned").length;
-    if (owned >= this.options.maxViews) {
+    const owned = [...this.entries.values()].filter((other) => other.mode === "owned");
+    // A page that waits for its viewer gives its place to one that has a viewer.
+    const waiting = owned
+      .filter((other) => other.view.sink === undefined)
+      .sort((left, right) => left.detached - right.detached)[0];
+    if (owned.length >= this.options.maxViews && waiting === undefined) {
       const message = `At most ${this.options.maxViews} browser views can be open at the same time`;
       view.send({ t: "error", code: "too-many", message });
       await this.end(entry, { code: CLOSE_BUSY, reason: "too-many" });
@@ -369,6 +379,7 @@ export class ScreencastRegistry implements IBrowserViewSource {
     }
     // Counted from here on, so that views opened at the same time respect the limit.
     entry.mode = "owned";
+    if (owned.length >= this.options.maxViews && waiting !== undefined) void this.end(waiting).catch(quiet);
     await this.options.requireChrome();
     // The end of the view already released the browser; another one would have no owner.
     if (entry.ended) return;
