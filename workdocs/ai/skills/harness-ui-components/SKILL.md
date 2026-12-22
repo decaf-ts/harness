@@ -138,7 +138,7 @@ included (Naming below).
 | `plugins/providers/src/ui/components/manager/manager.component.ts` | `DcfHarnessProviderManagerComponent` |
 | `plugins/workspaces/src/ui/components/card/card.component.ts` | `DcfHarnessWorkspaceCardComponent` |
 
-- Applies to everything created from now on. Existing code is renamed gradually, not as a task of its
+- Applies to everything created from now on. Existing folders and files are renamed gradually, not as a task of its
   own. Existing paths cited in the harness skills predate the rule: read them, do not copy their names.
 - This rule wins over the `decaf-*` skills for folder and file names.
 
@@ -153,8 +153,8 @@ Owner rule, 2026-12-21. Applies to every class created from now on under
 - Suffix by Angular type: `Component`, `Directive`, `Service`, `Pipe`, `Guard`.
   A screen built as a component in `src/ui` is still a `Component`
   (`DcfHarnessBoardPageComponent`, not `HarnessBoardPage`); the `Page` suffix
-  belongs to routed pages in `src/frontend` (`decaf-angular-pages`). An existing `...Page` class
-  keeps its name (`DcfHarnessProvidersPage`).
+  belongs to routed pages in `src/frontend` (`decaf-angular-pages`). Exception named by the owner:
+  `DcfHarnessProvidersPage`.
 - The selector is the kebab name without `Dcf` (`ngx-decaf-harness-board-page`). File names follow
   File and folder names above.
 - Interfaces, types and theme constants take no `Dcf`: `I<Name>Theme`,
