@@ -5,6 +5,7 @@ import {
   type FSWatcher,
 } from "node:fs";
 import {
+  lstat,
   mkdir,
   readFile,
   readdir,
@@ -29,6 +30,7 @@ import {
   type SkillInvocationPolicy,
 } from "../../shared/skills";
 import type { SkillPreferences } from "../../shared/settings";
+import type { SkillImportHarness } from "../../shared/skills/library";
 import {
   SKILL_LAYERS,
   SkillError,
@@ -174,7 +176,58 @@ interface ParsedSkill {
   invocation: SkillInvocationPolicy;
 }
 
-function parseFrontmatter(raw: string): {
+/**
+ * @description Read the top-level fields of a front matter block
+ * @summary Only unindented `key: value` lines are keys, so nested ones never
+ * override them. A block scalar (`|`, `>`, with an optional chomping mark)
+ * takes the indented and blank lines that follow it, joined by line breaks or
+ * by spaces. A value wrapped in a matching pair of quotes loses the pair. Any
+ * other value takes the indented lines that follow it, joined by spaces.
+ */
+function frontmatterFields(header: string): Record<string, string> {
+  const data: Record<string, string> = {};
+  const lines = header.split("\n");
+  let index = 0;
+  while (index < lines.length) {
+    const match = /^([A-Za-z0-9_-]+):(?:\s*(.*))?$/.exec(lines[index++]);
+    if (!match) continue;
+    const key = match[1];
+    const rest = (match[2] ?? "").trim();
+    if (/^[|>][+-]?$/.test(rest)) {
+      const block: string[] = [];
+      while (index < lines.length && /^([ \t]|\s*$)/.test(lines[index])) {
+        block.push(lines[index++].replace(/^[ \t]+/, ""));
+      }
+      data[key] = rest.startsWith("|")
+        ? block.join("\n").trim()
+        : block.join(" ").replace(/[ \t]+/g, " ").trim();
+      continue;
+    }
+    if (/^(".*"|'.*')$/.test(rest)) {
+      data[key] = rest.slice(1, -1);
+      continue;
+    }
+    const parts = [rest];
+    while (index < lines.length && /^([ \t]|\s*$)/.test(lines[index])) {
+      const next = lines[index++].trim();
+      if (next) parts.push(next);
+    }
+    data[key] = parts.join(" ").trim();
+  }
+  return data;
+}
+
+/**
+ * @description Split a skill file into its front matter fields and body
+ * @summary Reads the top-level fields between the leading and closing `---`
+ * lines; plain and block values may span several lines, and nested keys are
+ * ignored. A file without front matter is all body.
+ * @param {string} raw - the whole skill file.
+ * @return {Object} the `data` fields and the `body` after the front matter.
+ * @function parseFrontmatter
+ * @category Skills
+ */
+export function parseFrontmatter(raw: string): {
   data: Record<string, string>;
   body: string;
 } {
@@ -184,19 +237,10 @@ function parseFrontmatter(raw: string): {
   }
   const end = normalized.indexOf("\n---", 3);
   if (end < 0) return { data: {}, body: normalized };
-  const header = normalized.slice(3, end).split("\n");
-  const data: Record<string, string> = {};
-  for (const line of header) {
-    const separator = line.indexOf(":");
-    if (separator <= 0) continue;
-    const key = line.slice(0, separator).trim();
-    const value = line
-      .slice(separator + 1)
-      .trim()
-      .replace(/^["']|["']$/g, "");
-    if (key) data[key] = value;
-  }
-  return { data, body: normalized.slice(end + 4).replace(/^\n+/, "") };
+  return {
+    data: frontmatterFields(normalized.slice(3, end)),
+    body: normalized.slice(end + 4).replace(/^\n+/, ""),
+  };
 }
 
 function parseInvocation(
@@ -225,6 +269,37 @@ function firstParagraph(body: string): string {
   return "";
 }
 
+/**
+ * @description Skill directories of the other agents that can be imported
+ * @summary Also the only places a link inside the user root may point to.
+ * @return {Array<Object>} `id` and absolute `dir` per agent, in scan order.
+ * @function skillImportSources
+ * @category Skills
+ */
+export function skillImportSources(): Array<{
+  id: SkillImportHarness;
+  dir: string;
+}> {
+  const home = process.env.HOME?.trim() || homedir();
+  return [
+    { id: "claude-code", dir: join(home, ".claude", "skills") },
+    { id: "codex", dir: join(home, ".codex", "skills") },
+    { id: "opencode", dir: join(home, ".config", "opencode", "skills") },
+  ];
+}
+
+/** Real paths a skill of one root may live in: the root, plus the import sources for user roots. */
+async function trustedRoots(
+  layer: SkillLayer,
+  realRoot: string
+): Promise<string[]> {
+  if (layer !== "user") return [realRoot];
+  const sources = await Promise.all(
+    skillImportSources().map(({ dir }) => realpath(dir).catch(() => undefined))
+  );
+  return [realRoot, ...sources.filter((dir): dir is string => !!dir)];
+}
+
 function parseSkillFile(raw: string, fallbackName: string): ParsedSkill {
   const { data, body } = parseFrontmatter(raw);
   return {
@@ -247,8 +322,9 @@ function parseSkillFile(raw: string, fallbackName: string): ParsedSkill {
  * description fallback.
  *
  * Files larger than 256 KiB, names that are not kebab-case, and symlinks whose
- * real path leaves their root are skipped with one warning each. A root that
- * cannot be read sets `complete: false` while the other roots still load.
+ * real path leaves their root are skipped with one warning each; a link in a
+ * `user` root may also lead into the {@link skillImportSources} folders. A root
+ * that cannot be read sets `complete: false` while the other roots still load.
  *
  * `save` writes `<root>/<name>/SKILL.md` under the first configured root of the
  * requested writable layer and schedules a change notification. When watching
@@ -323,8 +399,9 @@ export class SkillFsProvider implements SkillProvider {
    * @summary Scans roots in layer order, reading `SKILL.md` from skill
    * directories and standalone `*.md` files. Missing roots are skipped; a root
    * that exists but cannot be read marks the result incomplete while the other
-   * roots still load. Files over 256 KiB, symlinks leaving their root, and
-   * non-kebab-case names are skipped with one warning each.
+   * roots still load. Files over 256 KiB, symlinks leaving their root (in a
+   * `user` root, also leaving the import sources), and non-kebab-case names are
+   * skipped with one warning each.
    * @return {Promise<SkillDiscoveryResult>} candidates and whether every root could be read.
    * @category Skills
    */
@@ -359,6 +436,7 @@ export class SkillFsProvider implements SkillProvider {
           );
           continue;
         }
+        const trusted = await trustedRoots(layer, realRoot);
         for (const entry of entries) {
           const entryPath = join(root, entry.name);
           let isDirectory = entry.isDirectory();
@@ -371,7 +449,7 @@ export class SkillFsProvider implements SkillProvider {
               log.warn(`Skipping skill entry "${entryPath}": broken symlink`);
               continue;
             }
-            if (!isInside(realRoot, realEntry)) {
+            if (!trusted.some((base) => isInside(base, realEntry))) {
               log.warn(
                 `Skipping skill entry "${entryPath}": symlink leaves its root`
               );
@@ -392,7 +470,8 @@ export class SkillFsProvider implements SkillProvider {
             ? entryPath
             : undefined;
           if (!path) continue;
-          const raw = await this.readSkillFile(realRoot, path, true);
+          const raw = await this.readSkillFile(
+            trusted, path, true);
           if (raw === undefined) continue;
           const fallbackName = isDirectory
             ? entry.name
@@ -438,23 +517,26 @@ export class SkillFsProvider implements SkillProvider {
     } catch {
       return undefined;
     }
-    let rootReal: string | undefined;
+    let trusted: string[] | undefined;
     for (const layer of SKILL_LAYERS) {
       for (const root of this.roots[layer]) {
         try {
-          const resolvedRoot = await realpath(root);
-          if (isInside(resolvedRoot, candidateReal)) {
-            rootReal = resolvedRoot;
+          const bases = await trustedRoots(layer, await realpath(root));
+          if (
+            isInside(root, candidate.path) &&
+            bases.some((base) => isInside(base, candidateReal))
+          ) {
+            trusted = bases;
             break;
           }
         } catch {
           // Root missing or unreadable; try the next root.
         }
       }
-      if (rootReal) break;
+      if (trusted) break;
     }
-    if (!rootReal) return undefined;
-    const raw = await this.readSkillFile(rootReal, candidate.path, true);
+    if (!trusted) return undefined;
+    const raw = await this.readSkillFile(trusted, candidate.path, true);
     if (raw === undefined) return undefined;
     const fallbackName =
       basename(candidate.path) === "SKILL.md"
@@ -510,13 +592,15 @@ export class SkillFsProvider implements SkillProvider {
    * @summary Creates `<root>/<name>` if needed, writes the raw content to
    * `SKILL.md`, starts watching that root when watching is enabled, and
    * schedules a debounced change notification. Other roots of the same layer are
-   * not written. Only the writable layers (`project`, `custom`, `user`) accept
+   * not written. A skill whose folder or `SKILL.md` is a link is refused, so the
+   * original is never written; a root that is itself a link is followed. Only the writable layers (`project`, `custom`, `user`) accept
    * writes.
    * @param {string} name - the skill name; used as the directory name.
    * @param {string} content - the skill file content, including optional frontmatter.
    * @param {SkillLayer} layer - the layer whose first root receives the file.
    * @return {Promise<void>} resolves after the file and directory are written.
-   * @throws {SkillError} with `SKILL_SAVE_UNAVAILABLE` (501) when the layer is not writable or has no configured root.
+   * @throws {SkillError} with `SKILL_SAVE_UNAVAILABLE` (501) when the layer is not writable or has no configured root, or (409) when the skill is
+   * a link.
    * @category Skills
    */
   async save(
@@ -540,6 +624,17 @@ export class SkillFsProvider implements SkillProvider {
       );
     }
     const directory = join(root, name);
+    // A linked entry is a file of somewhere else: it is never written.
+    if (
+      (await isLink(directory)) ||
+      (await isLink(join(directory, "SKILL.md")))
+    ) {
+      throw new SkillError(
+        `Skill "${name}" is a link to another folder and cannot be saved here`,
+        "SKILL_SAVE_UNAVAILABLE",
+        409
+      );
+    }
     await mkdir(directory, { recursive: true });
     await writeFile(join(directory, "SKILL.md"), content, "utf8");
     if (this.watchEnabled) void this.ensureWatched(root);
@@ -608,11 +703,11 @@ export class SkillFsProvider implements SkillProvider {
 
   /**
    * Read one skill file after checking its size and that its real path stays
-   * inside `realRoot`. Returns `undefined` (and logs one warning when the
+   * inside one of the `trusted` directories. Returns `undefined` (and logs one warning when the
    * problem is not a missing file) when the file is skipped.
    */
   private async readSkillFile(
-    realRoot: string,
+    trusted: string[],
     path: string,
     warn: boolean
   ): Promise<string | undefined> {
@@ -639,7 +734,7 @@ export class SkillFsProvider implements SkillProvider {
       if (warn) log.warn(`Skipping skill "${path}": unreadable symlink`);
       return undefined;
     }
-    if (!isInside(realRoot, realPath)) {
+    if (!trusted.some((base) => isInside(base, realPath))) {
       if (warn) {
         log.warn(`Skipping skill "${path}": symlink leaves its root`);
       }
@@ -819,6 +914,13 @@ export class SkillFsProvider implements SkillProvider {
     this.ancestorWatchers.clear();
     this.onChange = undefined;
   }
+}
+
+async function isLink(path: string): Promise<boolean> {
+  return lstat(path).then(
+    (info) => info.isSymbolicLink(),
+    () => false
+  );
 }
 
 async function nearestExistingDirectory(start: string): Promise<string | undefined> {

@@ -103,3 +103,5 @@ export interface SkillTransport {
   /** Read one listed skill's bounded raw source. */
   source(name: string): Promise<SkillSourceView>;
 }
+
+export * from "./library";

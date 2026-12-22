@@ -2,8 +2,17 @@ import "reflect-metadata";
 import { Body, Controller, Get, Param, Post } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { HarnessError } from "../../shared/errors";
-import type { SkillSourceView } from "../../shared/skills";
-import { SKILL_FILE_MAX_BYTES } from "../../core/skills/SkillFsProvider";
+import type {
+  SkillImportResult,
+  SkillImportScan,
+  SkillImportSelection,
+  SkillLibraryRow,
+  SkillSourceView,
+} from "../../shared/skills";
+import {
+  SKILL_FILE_MAX_BYTES,
+  skillImportSources,
+} from "../../core/skills/SkillFsProvider";
 import {
   isWritableSkillLayer,
   type SkillContent,
@@ -32,6 +41,82 @@ export class SkillsController {
   @Get()
   list(): Promise<SkillSummary[]> {
     return this.skills.catalog(this.context);
+  }
+
+  /**
+   * @description List the global skills folder for Settings
+   * @return {Promise<SkillLibraryRow[]>} the rows.
+   * @method
+   * @memberOf SkillsController
+   */
+  @Get("library")
+  library(): Promise<SkillLibraryRow[]> {
+    return this.skills.library(this.context);
+  }
+
+  /**
+   * @description Find the importable skills of the other agents
+   * @return {Promise<SkillImportScan[]>} one group per agent.
+   * @method
+   * @memberOf SkillsController
+   */
+  @Get("library/candidates")
+  candidates(): Promise<SkillImportScan[]> {
+    return this.skills.candidates(this.context);
+  }
+
+  /**
+   * @description Copy the imported skills from their sources again
+   * @return {Promise<SkillLibraryRow[]>} the fresh rows.
+   * @method
+   * @memberOf SkillsController
+   */
+  @Post("library/refresh")
+  refresh(): Promise<SkillLibraryRow[]> {
+    return this.skills.refreshLibrary(this.context);
+  }
+
+  /**
+   * @description Remove the broken skill links
+   * @return {Promise<SkillLibraryRow[]>} the fresh rows.
+   * @method
+   * @memberOf SkillsController
+   */
+  @Post("library/consolidate")
+  consolidate(): Promise<SkillLibraryRow[]> {
+    return this.skills.consolidateLibrary(this.context);
+  }
+
+  /**
+   * @description Import skill folders into the global folder
+   * @param {Object} body - `mode` (`copy` by default) and `selections`.
+   * @return {Promise<Object>} the `results` and the fresh `rows`.
+   * @method
+   * @memberOf SkillsController
+   */
+  @Post("library/import")
+  import(
+    @Body() body: { mode?: string; selections?: SkillImportSelection[] } = {}
+  ): Promise<{ results: SkillImportResult[]; rows: SkillLibraryRow[] }> {
+    const { mode = "copy", selections } = body;
+    const harnesses = skillImportSources().map((source) => source.id);
+    if (
+      (mode !== "copy" && mode !== "symlink") ||
+      !Array.isArray(selections) ||
+      !selections.every(
+        (selection) =>
+          typeof selection?.path === "string" &&
+          (selection.harnessId === undefined ||
+            harnesses.includes(selection.harnessId))
+      )
+    ) {
+      throw new HarnessError(
+        "Import needs a mode (copy or symlink) and a list of skill folders",
+        "ValidationError",
+        400
+      );
+    }
+    return this.skills.importLibrary(mode, selections, this.context);
   }
 
   /**

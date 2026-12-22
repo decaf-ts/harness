@@ -5,6 +5,7 @@ export * from "./patch";
 export * from "./events/sse";
 export * from "./models/Settings";
 export * from "./models/SkillRecord";
+export * from "./models/SkillImport";
 export * from "./models/BrandingAsset";
 export * from "./models/budget.model";
 export * from "./services/SessionsApiService";

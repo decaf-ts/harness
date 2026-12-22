@@ -760,6 +760,19 @@ export class SkillRegistryService extends Service {
     };
   }
 
+  /**
+   * @description Drop the cached catalog after the skill folders changed
+   * @summary Used when the harness itself wrote a root, without waiting for the watcher.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {void}
+   */
+  rescan(...args: MaybeContextualArg<any>): void {
+    this.logCtx(withHarnessContext(args), this.rescan).log.debug(
+      "Rescanning skill roots"
+    );
+    this.invalidate();
+  }
+
   private invalidate(): void {
     this.cached = undefined;
     this.revision += 1;

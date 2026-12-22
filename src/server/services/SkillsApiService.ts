@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { open, readFile, stat } from "node:fs/promises";
+import { resolve } from "node:path";
 import {
   ModelService,
   Service,
@@ -8,7 +9,22 @@ import {
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { asHarnessError, HarnessError } from "../../shared/errors";
-import { isSkillName, type SkillSourceView } from "../../shared/skills";
+import {
+  isSkillName,
+  type SkillImportMode,
+  type SkillImportScan,
+  type SkillImportResult,
+  type SkillImportSelection,
+  type SkillLibraryRow,
+  type SkillSourceView,
+} from "../../shared/skills";
+import {
+  consolidateSkillLibrary,
+  importSkills,
+  listSkillLibrary,
+  refreshSkillLibrary,
+  scanSkillImports,
+} from "../../core/skills/SkillLibrary";
 import { SKILL_FILE_MAX_BYTES } from "../../core/skills/SkillFsProvider";
 import {
   SkillError,
@@ -19,7 +35,9 @@ import type {
   SkillLayer,
   SkillSummary,
 } from "../../core/skills/SkillRegistryService";
+import { SkillImport } from "../models/SkillImport";
 import { SkillRecord } from "../models/SkillRecord";
+import type { SettingsService } from "./SettingsService";
 
 function decodeBounded(buffer: Buffer, truncated: boolean): string {
   return new TextDecoder("utf-8").decode(buffer, { stream: truncated });
@@ -49,7 +67,11 @@ export class SkillsApiService extends Service {
   @service("harness-skills")
   protected skills!: SkillRegistryService;
 
+  @service("harness-settings")
+  protected settings!: SettingsService;
+
   private persistence?: ModelService<SkillRecord>;
+  private importPersistence?: ModelService<SkillImport>;
 
   constructor() {
     super();
@@ -72,6 +94,190 @@ export class SkillsApiService extends Service {
     await this.sync(catalog, log, ...args);
     log.debug(`Listed ${catalog.length} harness skill(s)`);
     return catalog;
+  }
+
+  /**
+   * @description List the global skills folder for Settings
+   * @summary Each row says whether the skill is switched on. An excluded name that
+   * is not in the folder is listed too, switched off, so it can be switched on again.
+   * @param {...MaybeContextualArg<any>} args - optional context and tracing arguments.
+   * @return {Promise<SkillLibraryRow[]>} the rows, sorted by name.
+   * @method
+   * @memberOf SkillsApiService
+   */
+  async library(
+    ...args: MaybeContextualArg<any>
+  ): Promise<SkillLibraryRow[]> {
+    const { log } = (await this.logCtx(args, "library", true)).for(
+      this.library
+    );
+    const rows: SkillLibraryRow[] = (await listSkillLibrary()).map((row) => ({
+      ...row,
+      enabled: !this.skills.isExcluded(row.name),
+    }));
+    const listed = new Set(rows.map((row) => row.name));
+    for (const name of this.skills.preferences().excludedSkills) {
+      if (listed.has(name)) continue;
+      rows.push({
+        name,
+        dir: "",
+        description: "",
+        path: "",
+        content: "",
+        enabled: false,
+      });
+    }
+    log.debug(`Skill library holds ${rows.length} skill(s)`);
+    return rows.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /**
+   * @description Find the importable skills of the other agents
+   * @param {...MaybeContextualArg<any>} args - optional context and tracing arguments.
+   * @return {Promise<SkillImportScan[]>} one group per agent.
+   * @method
+   * @memberOf SkillsApiService
+   */
+  async candidates(
+    ...args: MaybeContextualArg<any>
+  ): Promise<SkillImportScan[]> {
+    await this.logCtx(args, "candidates", true);
+    return scanSkillImports();
+  }
+
+  /**
+   * @description Copy the imported skills from their sources again and list the folder
+   * @summary The record of a folder that is gone or is no longer an import is
+   * dropped; the folder stays.
+   * @param {...MaybeContextualArg<any>} args - optional context and tracing arguments.
+   * @return {Promise<SkillLibraryRow[]>} the fresh rows.
+   * @method
+   * @memberOf SkillsApiService
+   */
+  async refreshLibrary(
+    ...args: MaybeContextualArg<any>
+  ): Promise<SkillLibraryRow[]> {
+    await this.logCtx(args, "refreshLibrary", true);
+    const records = (await this.imports()
+      .select()
+      .execute(...args)) as SkillImport[];
+    const forgotten = await refreshSkillLibrary(
+      Object.fromEntries(records.map(({ name, source }) => [name, source]))
+    );
+    for (const name of forgotten) {
+      await this.imports().delete(name, ...(args as []));
+    }
+    this.skills.rescan(...args);
+    return this.library(...args);
+  }
+
+  /**
+   * @description Remove the broken skill links and list the folder
+   * @param {...MaybeContextualArg<any>} args - optional context and tracing arguments.
+   * @return {Promise<SkillLibraryRow[]>} the fresh rows.
+   * @method
+   * @memberOf SkillsApiService
+   */
+  async consolidateLibrary(
+    ...args: MaybeContextualArg<any>
+  ): Promise<SkillLibraryRow[]> {
+    await this.logCtx(args, "consolidateLibrary", true);
+    await consolidateSkillLibrary();
+    this.skills.rescan(...args);
+    return this.library(...args);
+  }
+
+  /**
+   * @description Import skill folders of other agents into the global folder
+   * @summary The source of each copy is recorded. An imported skill that was
+   * switched off is switched on.
+   * @param {SkillImportMode} mode - copy or link.
+   * @param {SkillImportSelection[]} selections - source folders.
+   * @param {...MaybeContextualArg<any>} args - optional context and tracing arguments.
+   * @return {Promise<Object>} one `results` entry per selection and the fresh `rows`.
+   * @method
+   * @memberOf SkillsApiService
+   */
+  async importLibrary(
+    mode: SkillImportMode,
+    selections: SkillImportSelection[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ results: SkillImportResult[]; rows: SkillLibraryRow[] }> {
+    const { log } = (await this.logCtx(args, "importLibrary", true)).for(
+      this.importLibrary
+    );
+    const results = await importSkills(mode, selections);
+    const imported = results.filter((result) => result.status === "imported");
+    for (const { name, path } of imported) {
+      await this.record(
+        name,
+        mode === "copy" ? resolve(path) : undefined,
+        ...args
+      );
+    }
+    this.skills.rescan(...args);
+    await this.switchOn(
+      imported.map((result) => result.name),
+      ...args
+    );
+    log.info("Imported skills", {
+      mode,
+      imported: imported.length,
+      selected: selections.length,
+    });
+    return { results, rows: await this.library(...args) };
+  }
+
+  private imports(): ModelService<SkillImport> {
+    this.importPersistence ??= ModelService.forModel<
+      SkillImport,
+      ModelService<SkillImport>
+    >(SkillImport);
+    return this.importPersistence;
+  }
+
+  /** Keep the source of a copied folder; a linked one (no source) keeps none. */
+  private async record(
+    name: string,
+    source: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    let exists = true;
+    try {
+      await this.imports().read(name, ...args);
+    } catch (error: unknown) {
+      if (!(error instanceof NotFoundError)) throw error;
+      exists = false;
+    }
+    if (!source) {
+      if (exists) await this.imports().delete(name, ...(args as []));
+      return;
+    }
+    const record = new SkillImport({ name, source, updatedAt: Date.now() });
+    if (exists) await this.imports().update(record, ...args);
+    else await this.imports().create(record, ...args);
+  }
+
+  /** Take the skills of these library folders out of `excludedSkills`. */
+  private async switchOn(
+    folders: string[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    // The preference holds skill names, which may differ from the folder name.
+    const names = new Set(
+      (await listSkillLibrary())
+        .filter((row) => folders.includes(row.dir))
+        .map((row) => row.name)
+    );
+    const preferences = this.skills.preferences();
+    const excludedSkills = preferences.excludedSkills.filter(
+      (name) => !names.has(name)
+    );
+    if (excludedSkills.length === preferences.excludedSkills.length) return;
+    await this.settings.update(
+      { skills: { ...preferences, excludedSkills } },
+      ...args
+    );
   }
 
   /**
