@@ -239,6 +239,8 @@ Light values live on `:root`; dark values live on `.dcf-palette-dark` and overri
 | `focus` | `oklch(0.64 0 0)` | `oklch(0.62 0.002 250)` | Focus outline (`--dcf-harness-alias-border-focus`). |
 | `link` | `#2f6da4` | `#66a4de` | Markdown links and inline code text (`--dcf-harness-color-text-markdown-link`). |
 | `success` | `#16a34a` | `#4ade80` | Ready/completed states (`--dcf-harness-color-success`). |
+| `success-text` | `#166534` | `#4ade80` | Success-coloured text and glyphs, the success counterpart of `danger-text` (`--dcf-harness-color-text-success`); contrast >= 4.5:1 on the harness text surfaces in both palettes. |
+| `on-success` | `#041a0c` | `#041a0c` | Ink on the success fill, such as the composer success background (`--dcf-harness-color-text-on-success`); contrast >= 4.5:1 against the success colour in both palettes. |
 | `warning` | `#c2412d` | `#f06445` | Attention/needs-you states (`--dcf-harness-color-warning`). |
 | `danger` | `#9d0006` | `#fb4934` | Errors, destructive actions (`--dcf-harness-color-danger`). |
 | `danger-text` | `#9d0006` | `#ff8a80` | Text and glyphs of a dangerous action, such as the Bypass permissions mode (`--dcf-harness-color-text-danger`); contrast >= 4.5:1 on the elevated panel, its hover and active rows and the composer in both palettes. |
