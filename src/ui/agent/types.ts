@@ -226,6 +226,11 @@ export interface AgentChatKnowledgeSource {
 export interface AgentChatMessageView {
   /** Unique message id (`user:<n>` / `error:<n>` for local entries, `<runId>:<sequence>` for folded envelopes). */
   id: string;
+  /**
+   * Id the backend stores the message under, when it differs from {@link id}. A message received live
+   * keeps its client {@link id}; requests about the message must send `durableId ?? id`.
+   */
+  durableId?: string;
   /** Which transcript column the message renders in. */
   role: AgentChatRole;
   /** Displayed text content. */
@@ -449,6 +454,8 @@ export interface AgentChatRunDescriptor {
 export interface AgentChatUIMessageMetadata {
   /** Run the message belongs to (assistant messages). */
   runId?: string;
+  /** Id the backend stores the message under, once it is known. */
+  durableId?: string;
   /** Conversation session id. */
   sessionId?: string;
   /** Knowledge-base ids the user selected for the message. */
@@ -503,6 +510,8 @@ export interface AgentChatSideChannelHandlers {
   onStructuredObject?(view: AgentChatStructuredObjectView): void;
   /** Stream/transport error surfaced to the chat. */
   onError?(error: unknown): void;
+  /** The backend stored the sent user message `messageId` under `durableId`. */
+  onUserMessageStored?(messageId: string, durableId: string): void;
   /** Tri-state backend availability update. */
   onBackendAvailable?(available: boolean | null): void;
   /** Demo-only side-channel event (workflow steps, approvals, tool cards, …). */
@@ -531,6 +540,8 @@ export interface AgentChatTransportHandlers {
   onTerminal(envelope: GraphRunEventEnvelope): void;
   /** Called on SSE/connectivity errors; the transport may keep retrying afterwards. */
   onError(error: unknown): void;
+  /** Called when the transport learns the id the backend stored the sent user message under. */
+  onUserMessageStored?(durableId: string): void;
 }
 
 /**

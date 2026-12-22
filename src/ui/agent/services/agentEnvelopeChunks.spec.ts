@@ -509,6 +509,14 @@ describe('AgentChatEnvelopeChunkProducer', () => {
       expect(onTelemetry).toHaveBeenCalledWith(expect.objectContaining({ runId: RUN_ID, replayed: true }));
     });
 
+    it('emits the durable message id as message metadata and keeps the message id', () => {
+      const subject = producer();
+      const chunks = subject.push(output(1, { response: 'answer', durableMessageId: 'session-1:7' }));
+
+      expect(chunks).toContainEqual({ type: 'message-metadata', messageMetadata: { durableId: 'session-1:7' } });
+      expect(subject.messageId).toBe(`${RUN_ID}:assistant`);
+    });
+
     it('emits action names as message metadata', () => {
       const subject = producer();
       const chunks = subject.push(

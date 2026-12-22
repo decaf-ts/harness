@@ -800,6 +800,41 @@ describe('AgentChatService', () => {
     });
   });
 
+  describe('durable ids', () => {
+    it('exposes the durable ids of two live turns in a row without changing the message ids', async () => {
+      const stub = sdkTransportStub();
+      const service = mount(stub);
+      for (const [index, text] of ['one', 'two'].entries()) {
+        await service.send(text);
+        await flush();
+        const run = stub.runs[index];
+        const users = run.options.messages.filter((message) => message.role === 'user');
+        run.push(
+          { type: 'start', messageId: `run-${index}:assistant` },
+          { type: 'text-start', id: 't' },
+          { type: 'text-delta', id: 't', delta: `answer ${text}` }
+        );
+        await flush();
+        run.options.metadata!.sideChannel!.onUserMessageStored!(users[users.length - 1].id, `user-${text}`);
+        run.push(
+          { type: 'message-metadata', messageMetadata: { durableId: `event-${text}` } },
+          { type: 'text-end', id: 't' },
+          { type: 'finish', finishReason: 'stop' }
+        );
+        run.close();
+        await flush();
+      }
+
+      const sent = stub.runs[1].options.messages.filter((message) => message.role === 'user').map(({ id }) => id);
+      expect(service.messages().map(({ id, content, durableId }) => [id, content, durableId])).toEqual([
+        [sent[0], 'one', 'user-one'],
+        ['run-0:assistant', 'answer one', 'event-one'],
+        [sent[1], 'two', 'user-two'],
+        ['run-1:assistant', 'answer two', 'event-two'],
+      ]);
+    });
+  });
+
   describe('error clearing', () => {
     it('clears the previous error when a new send starts', async () => {
       const stub = sdkTransportStub();

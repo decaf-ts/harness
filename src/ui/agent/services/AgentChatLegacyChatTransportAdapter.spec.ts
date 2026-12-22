@@ -301,4 +301,28 @@ describe('AgentChatLegacyChatTransportAdapter', () => {
     expect(legacy.cancel).toHaveBeenCalledWith(RUN_ID);
     expect(legacy.close).toHaveBeenCalledTimes(1);
   });
+
+  it('reports the durable id of the sent user message, also when the run is stopped or fails', async () => {
+    for (const terminal of [
+      GraphExecutionEventType.WORKFLOW_COMPLETED,
+      GraphExecutionEventType.WORKFLOW_CANCELLED,
+      GraphExecutionEventType.WORKFLOW_FAILED,
+    ]) {
+      const legacy = legacyStub();
+      const onUserMessageStored = vi.fn();
+      const stream = await new AgentChatLegacyChatTransportAdapter(legacy.transport).sendMessages({
+        chatId: 'chat-1',
+        messages: [{ ...userMessage(), id: 'user-0' }, userMessage()],
+        body: { sessionId: 'session-1' },
+        metadata: { sideChannel: { onUserMessageStored } },
+      } as never);
+      const reading = readAll(stream);
+      await flushMicrotasks();
+      legacy.handlers!.onUserMessageStored!('user-durable');
+      legacy.handlers!.onTerminal(envelope(1, terminal));
+      await reading;
+
+      expect(onUserMessageStored.mock.calls).toEqual([['user-1', 'user-durable']]);
+    }
+  });
 });

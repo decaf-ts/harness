@@ -177,6 +177,10 @@
               "../../../plugins/terminal/src/ui/**/*.spec.ts",
               "../../ui/harness/workspaces/harness-workspace-sessions-list/**/*.spec.ts",
               "../../ui/harness/workspaces/workspace.service.spec.ts",
+              "../../ui/harness/workspaces/harness-workspace-chat/**/*.spec.ts",
+              "../../ui/agent/services/AgentChatService.spec.ts",
+              "../../ui/agent/services/AgentChatLegacyChatTransportAdapter.spec.ts",
+              "../../ui/agent/services/agentEnvelopeChunks.spec.ts",
               "../../ui/harness/modal/**/*.spec.ts",
               "../../ui/harness/path-input/**/*.spec.ts"
             ],

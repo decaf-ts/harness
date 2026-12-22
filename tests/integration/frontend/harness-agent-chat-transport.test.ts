@@ -556,4 +556,60 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
       }
     }
   );
+
+  void itReportsOnFailure(
+    "STEP 7 - a live turn carries the durable ids of its user message and of its last assistant message",
+    async () => {
+      const report = new ReportExpect();
+      const assistant = (seq: number, text: string): SseFrameSpec[] => {
+        const payload = { message: { content: [{ type: "text", text }] } };
+        return [
+          {
+            channel: "session/event",
+            data: { id: `${SESSION_ID}:${seq}`, seq, type: "assistant/message", payload, sessionId: SESSION_ID },
+          },
+          { channel: "assistant/message", data: { ...payload, sessionId: SESSION_ID } },
+        ];
+      };
+      const user = (seq: number, id: string, content: string): SseFrameSpec => ({
+        channel: "session/event",
+        data: {
+          id: `${SESSION_ID}:${seq}`,
+          seq,
+          type: "user/message",
+          payload: { id, role: "user", content },
+          sessionId: SESSION_ID,
+        },
+      });
+      server.behavior = {
+        frames: [
+          user(1, "user-of-another-client", "Something else"),
+          { channel: "turn/start", data: { turnId: "turn-1", sessionId: SESSION_ID } },
+          user(3, "user-durable", "Hello harness"),
+          ...assistant(5, "step one"),
+          ...assistant(9, "step two"),
+          { channel: "turn/end", data: { status: "done", sessionId: SESSION_ID } },
+        ],
+        closeStreamAfterFrames: true,
+      };
+      const { injector, transport } = createInjector(server.baseUrl);
+      const seen = collector();
+      const stored: string[] = [];
+      try {
+        await transport.send(request(), {
+          ...seen.handlers,
+          onUserMessageStored: (durableId) => stored.push(durableId),
+        });
+        await seen.terminal;
+        const ids = seen.events
+          .filter((envelope) => envelope.type === GraphExecutionEventType.NODE_OUTPUT)
+          .map((envelope) => (envelope.payload as Record<string, unknown>)["durableMessageId"]);
+        report.assertToEqual(["user-durable"], stored, "durable id of the sent user message only");
+        report.assertToEqual([`${SESSION_ID}:5`, `${SESSION_ID}:9`], ids, "durable assistant event ids");
+        await submit(report, { stored, ids });
+      } finally {
+        injector.destroy();
+      }
+    }
+  );
 });
