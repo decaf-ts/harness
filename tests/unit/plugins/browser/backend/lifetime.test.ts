@@ -143,6 +143,31 @@ describe("a view that ends while it is opening", () => {
     await runtime.dispose();
   });
 
+  it("[C44] opens no protocol session on the next page when the view ended while leaving its tab", async () => {
+    const stopping = gate();
+    let slow = false;
+    const { registry, runtime, agent, attach } = world({
+      answer: (method) => (method === "Page.stopScreencast" && slow ? stopping.wait().then(() => ({})) : undefined),
+    });
+    const manager = runtime.getManager("s1");
+    await manager.newTab("http://agent.test/");
+    attach("s1");
+    await registry.open("v1", OPEN);
+    const first = agent.browsers[0]!.pages[0]!;
+    const cdp = first.sessions[1]!;
+    expect(cdp.of("Page.stopScreencast")).toHaveLength(1);
+    slow = true;
+    const opening = manager.newTab("http://next.test/");
+    await eventually(() => expect(cdp.of("Page.stopScreencast")).toHaveLength(2));
+    await registry.close("v1");
+    stopping.open();
+    await opening;
+    await settle();
+    const next = agent.browsers[0]!.pages[1]!;
+    expect(next.sessions).toHaveLength(1);
+    expect(next.sessions[0]!.of("Fetch.enable")).toEqual([]);
+  });
+
   it("[C44] closes its own page, and not the first page of the browser that came after", async () => {
     const stopping = gate();
     let slow = true;
