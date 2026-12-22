@@ -557,9 +557,34 @@ export class SkillRegistryService extends Service {
     name: string,
     ...args: MaybeContextualArg<any>
   ): Promise<SkillContent> {
+    return this.loadInternal(name, true, ...args);
+  }
+
+  /**
+   * @description Load one skill ignoring the excluded-skills preference
+   * @summary Used to answer a save for a name that is excluded from the
+   * catalog; otherwise identical to {@link load}.
+   * @param {string} name - the kebab-case skill name.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<SkillContent>} the loaded skill and its content.
+   * @throws {SkillError} when the name is not kebab-case or the skill is unknown (`SKILL_NOT_FOUND`, 404).
+   * @category Skills
+   */
+  async loadUnexcluded(
+    name: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SkillContent> {
+    return this.loadInternal(name, false, ...args);
+  }
+
+  private async loadInternal(
+    name: string,
+    applyExclusion: boolean,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<SkillContent> {
     const { log } = (await this.logCtx(args, "load", true)).for(this.load);
     this.assertName(name);
-    if (this.isExcluded(name)) {
+    if (applyExclusion && this.isExcluded(name)) {
       throw new SkillError(
         `Skill "${name}" is unknown or no longer available`,
         "SKILL_NOT_FOUND",

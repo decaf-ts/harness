@@ -79,6 +79,10 @@ import {
   asHarnessError,
   describeError,
 } from "../shared/errors";
+import {
+  normalizeSkillPreferences,
+  type SkillPreferences,
+} from "../shared/settings";
 import { LlmSelector } from "../core/llm/LlmSelector";
 import { setDefaultLlmCredentialResolver } from "../core/credentials";
 import {
@@ -1734,6 +1738,21 @@ export async function bootstrapHarnessServer(
   const llmBase = Service.get<LlmSelector>("harness-llm");
   const sse = Service.get<SseBridgeService>("harness-sse");
   const settings = Service.get<SettingsService>("harness-settings");
+  const storedSettings = await settings.get(context);
+  let skillPreferences: SkillPreferences;
+  try {
+    skillPreferences = normalizeSkillPreferences(
+      storedSettings.values?.skills
+    );
+  } catch (error: unknown) {
+    log.warn(
+      `Stored skills settings are invalid; using defaults: ${
+        error instanceof Error ? error.message : String(error)
+      }`
+    );
+    skillPreferences = normalizeSkillPreferences(undefined);
+  }
+  skills.configure(skillPreferences, context);
   const loader = Service.get<PluginLoaderService>("harness-plugins");
   const pluginWatcher = new PluginWatcherService();
 

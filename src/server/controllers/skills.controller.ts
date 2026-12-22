@@ -2,8 +2,9 @@ import "reflect-metadata";
 import { Body, Controller, Get, Param, Post } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { HarnessError } from "../../shared/errors";
+import { SKILL_FILE_MAX_BYTES } from "../../core/skills/SkillFsProvider";
 import {
-  isSkillLayer,
+  isWritableSkillLayer,
   type SkillContent,
   type SkillSummary,
 } from "../../core/skills/SkillRegistryService";
@@ -47,9 +48,16 @@ export class SkillsController {
   ): Promise<SkillContent> {
     if (typeof body?.content === "string") {
       const layer = body.layer ?? "project";
-      if (!isSkillLayer(layer)) {
+      if (!isWritableSkillLayer(layer)) {
         throw new HarnessError(
           `Unknown skill layer "${layer}"; expected project, custom, or user`,
+          "ValidationError",
+          400
+        );
+      }
+      if (Buffer.byteLength(body.content, "utf8") > SKILL_FILE_MAX_BYTES) {
+        throw new HarnessError(
+          `Skill content exceeds ${SKILL_FILE_MAX_BYTES} bytes`,
           "ValidationError",
           400
         );

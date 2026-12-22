@@ -73,6 +73,8 @@ export class SkillsApiService extends Service {
 
   /**
    * @description Persist a self-update write to the requested skill layer
+   * @summary Answers with the reloaded skill content even when the name is
+   * excluded from the catalog.
    * @param {string} name - the skill name.
    * @param {string} content - the `SKILL.md` content.
    * @param {SkillLayer} layer - the target layer.
@@ -89,7 +91,7 @@ export class SkillsApiService extends Service {
   ): Promise<SkillContent> {
     const { log } = (await this.logCtx(args, "save", true)).for(this.save);
     await this.skills.save(name, content, layer, ...args);
-    const reloaded = await this.skills.load(name, ...args);
+    const reloaded = await this.skills.loadUnexcluded(name, ...args);
     await this.sync(await this.skills.catalog(...args), log, ...args);
     log.info(`Saved harness skill "${name}" to the ${layer} layer`);
     return reloaded;

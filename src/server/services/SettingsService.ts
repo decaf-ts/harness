@@ -4,11 +4,15 @@ import { NotFoundError } from "@decaf-ts/db-decorators";
 import { asHarnessError } from "../../shared/errors";
 import { env, resolveToolGuardMode } from "../../core/config";
 import {
+  DEFAULT_SKILL_PREFERENCES,
   normalizeBrandingSettings,
+  normalizeSkillPreferences,
   normalizeWorkspacePreferences,
   validateBrandingPatch,
   type BrandingTarget,
+  type SkillPreferences,
 } from "../../shared/settings";
+import type { SkillRegistryService } from "../../core/skills/SkillRegistryService";
 import {
   HARNESS_SETTINGS_ID,
   Settings,
@@ -32,6 +36,14 @@ import {
  */
 @service("harness-settings")
 export class SettingsService extends Service {
+  /**
+   * @description Skill registry receiving the validated `skills` group
+   * @type {SkillRegistryService}
+   * @category Server
+   */
+  @service("harness-skills")
+  protected skills!: SkillRegistryService;
+
   private persistence?: ModelService<Settings>;
 
   constructor() {
@@ -40,6 +52,8 @@ export class SettingsService extends Service {
 
   /**
    * @description Read the current settings document
+   * @summary A stored document without a `skills` group reads with the
+   * default skills preferences filled in.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<HarnessSettingsDocument>} the persisted settings.
    * @method
@@ -51,15 +65,20 @@ export class SettingsService extends Service {
     const { log } = (await this.logCtx(args, "get", true)).for(this.get);
     const row = await this.ensure(...args);
     log.debug("Read harness settings", { id: row.id });
-    return { id: row.id, values: row.values, updatedAt: row.updatedAt };
+    return {
+      id: row.id,
+      values: this.withSkillDefaults(row.values),
+      updatedAt: row.updatedAt,
+    };
   }
 
   /**
    * @description Merge a partial settings document into the stored values
    * @summary Shallow-merges the top-level keys of the patch into the stored
-   * values. When the patch carries the `workspace` or `branding` group, the
-   * group is validated with the shared settings rules; the stored asset
-   * versions in `branding` always win over client-supplied values.
+   * values. When the patch carries the `workspace`, `branding` or `skills`
+   * group, the group is validated with the shared settings rules; the stored
+   * asset versions in `branding` always win over client-supplied values. A
+   * valid `skills` group is pushed into the skill registry after it persists.
    * @param {Record<string, any>} patch - the values to merge.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<HarnessSettingsDocument>} the updated settings.
@@ -87,6 +106,11 @@ export class SettingsService extends Service {
         faviconVersion: stored.faviconVersion,
       };
     }
+    let skillPreferences: SkillPreferences | undefined;
+    if (Object.prototype.hasOwnProperty.call(incoming, "skills")) {
+      skillPreferences = normalizeSkillPreferences(incoming.skills);
+      incoming.skills = skillPreferences;
+    }
     const values = { ...(current.values ?? {}), ...incoming };
     const updated = await this.repo().update(
       new Settings({
@@ -96,12 +120,15 @@ export class SettingsService extends Service {
       }),
       ...args
     );
+    if (skillPreferences) {
+      this.skills?.configure(skillPreferences, ...args);
+    }
     log.info("Updated harness settings", {
       keys: Object.keys(patch ?? {}),
     });
     return {
       id: updated.id,
-      values: updated.values,
+      values: this.withSkillDefaults(updated.values),
       updatedAt: updated.updatedAt,
     };
   }
@@ -146,7 +173,7 @@ export class SettingsService extends Service {
     log.info("Updated branding asset version", { target, version });
     return {
       id: updated.id,
-      values: updated.values,
+      values: this.withSkillDefaults(updated.values),
       updatedAt: updated.updatedAt,
     };
   }
@@ -158,6 +185,26 @@ export class SettingsService extends Service {
       logging: { level: env.logging.level, style: env.logging.style },
       persistence: { adapter: env.persistence.adapter },
       profile: env.harness.profile,
+      skills: {
+        ...DEFAULT_SKILL_PREFERENCES,
+        excludedSkills: [],
+        customRoots: [],
+      },
+    };
+  }
+
+  private withSkillDefaults(
+    values: Record<string, any> | undefined
+  ): Record<string, any> {
+    const stored = values ?? {};
+    if (stored["skills"] !== undefined) return stored;
+    return {
+      ...stored,
+      skills: {
+        ...DEFAULT_SKILL_PREFERENCES,
+        excludedSkills: [],
+        customRoots: [],
+      },
     };
   }
 

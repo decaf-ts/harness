@@ -281,6 +281,7 @@ export class SkillFsProvider implements SkillProvider {
     string,
     { watcher: FSWatcher; path: string }
   >();
+  private readonly pendingWatches = new Set<string>();
   private onChange?: () => void;
   private timer?: ReturnType<typeof setTimeout>;
   private disposed = false;
@@ -641,45 +642,84 @@ export class SkillFsProvider implements SkillProvider {
   }
 
   private async ensureWatched(root: string): Promise<void> {
-    if (!this.watchEnabled || this.disposed || this.watchers.has(root)) return;
-    let isDirectory: boolean;
-    try {
-      isDirectory = (await stat(root)).isDirectory();
-    } catch {
-      isDirectory = false;
-    }
-    if (!isDirectory) {
-      await this.watchAncestor(root);
+    if (
+      !this.watchEnabled ||
+      this.disposed ||
+      this.watchers.has(root) ||
+      this.pendingWatches.has(root)
+    ) {
       return;
     }
-    this.closeAncestor(root);
-    const notify = (): void => this.schedule();
+    this.pendingWatches.add(root);
     try {
-      const watcher = watchFs(root, { recursive: true }, notify);
-      watcher.on("error", () => {
-        this.closeWatcher(root, watcher);
-        void this.ensureWatched(root);
-      });
-      this.watchers.set(root, watcher);
-    } catch {
+      let isDirectory: boolean;
       try {
-        const watcher = watchFs(root, notify);
+        isDirectory = (await stat(root)).isDirectory();
+      } catch {
+        isDirectory = false;
+      }
+      if (
+        !this.watchEnabled ||
+        this.disposed ||
+        !this.isWatchedRoot(root) ||
+        this.watchers.has(root)
+      ) {
+        return;
+      }
+      if (!isDirectory) {
+        await this.watchAncestor(root);
+        return;
+      }
+      this.closeAncestor(root);
+      const notify = (): void => this.schedule();
+      try {
+        const watcher = watchFs(root, { recursive: true }, notify);
         watcher.on("error", () => {
           this.closeWatcher(root, watcher);
           void this.ensureWatched(root);
         });
+        if (!this.watchEnabled || this.disposed) {
+          watcher.close();
+          return;
+        }
         this.watchers.set(root, watcher);
       } catch {
-        await this.watchAncestor(root);
+        try {
+          const watcher = watchFs(root, notify);
+          watcher.on("error", () => {
+            this.closeWatcher(root, watcher);
+            void this.ensureWatched(root);
+          });
+          if (!this.watchEnabled || this.disposed) {
+            watcher.close();
+            return;
+          }
+          this.watchers.set(root, watcher);
+        } catch {
+          await this.watchAncestor(root);
+        }
       }
+    } finally {
+      this.pendingWatches.delete(root);
     }
+  }
+
+  private isWatchedRoot(root: string): boolean {
+    return SKILL_LAYERS.some((layer) => this.roots[layer].includes(root));
   }
 
   private async watchAncestor(root: string): Promise<void> {
     if (!this.watchEnabled || this.disposed) return;
     if (this.ancestorWatchers.has(root)) return;
     const ancestor = await nearestExistingDirectory(dirname(root));
-    if (!ancestor) return;
+    if (
+      !ancestor ||
+      !this.watchEnabled ||
+      this.disposed ||
+      !this.isWatchedRoot(root)
+    ) {
+      return;
+    }
     const notify = (): void => {
       this.schedule();
       this.closeAncestor(root);
@@ -691,6 +731,10 @@ export class SkillFsProvider implements SkillProvider {
         this.closeAncestor(root, watcher);
         void this.watchAncestor(root);
       });
+      if (!this.watchEnabled || this.disposed) {
+        watcher.close();
+        return;
+      }
       this.ancestorWatchers.set(root, { watcher, path: ancestor });
     } catch {
       return;
