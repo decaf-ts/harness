@@ -376,4 +376,150 @@ describe('settings form save', () => {
     await until(() => expect(pasted().checked).toBe(false));
     await until(() => expect(pasted().nextElementSibling!.className).toBe(off));
   });
+
+  describe('one save at a time', () => {
+    const button = (): HTMLButtonElement => root().querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const pressEnter = (): void => {
+      root().querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+    const go = async (section: string, name: string, value: string): Promise<void> => {
+      await TestBed.inject(Router).navigateByUrl(`/settings/${section}`);
+      await until(() => expect(field(name)?.value).toBe(value));
+    };
+
+    afterEach(() => vi.useRealTimers());
+
+    it('never puts an older value back when the refresh of a first save arrives late', async () => {
+      const input = await open('branding', 'heroHeadline', 'Hello');
+      const late = deferred<unknown>();
+      api['settings'].mockReturnValueOnce(late.promise).mockResolvedValue(branding('Second'));
+      type(input, 'First');
+      submit();
+      await until(() => expect(api['settings']).toHaveBeenCalledTimes(2));
+      type(input, 'Second');
+      submit();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      late.resolve(branding('First'));
+      await until(() => expect(success).toHaveBeenCalled());
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(input.value).toBe('Second');
+    });
+
+    it('ignores a second submit until the save and its refresh end, then sends what was typed', async () => {
+      const input = await open('branding', 'heroHeadline', 'Hello');
+      const save = deferred<void>();
+      const refresh = deferred<unknown>();
+      preferences['saveBranding'].mockReturnValueOnce(save.promise);
+      api['settings'].mockReturnValueOnce(refresh.promise);
+
+      type(input, 'First');
+      submit();
+      await until(() => expect(button().disabled).toBe(true));
+      expect(root().querySelector('app-main')?.getAttribute('aria-busy')).toBe('true');
+      type(input, 'Second');
+      submit();
+      pressEnter();
+      save.resolve();
+      await until(() => expect(api['settings']).toHaveBeenCalledTimes(2));
+      expect(button().disabled).toBe(true);
+      pressEnter();
+      expect(preferences['saveBranding']).toHaveBeenCalledTimes(1);
+
+      refresh.resolve(branding('First'));
+      await until(() => expect(button().disabled).toBe(false));
+      expect(root().querySelector('app-main')?.hasAttribute('aria-busy')).toBe(false);
+      expect(input.value).toBe('Second');
+      expect(field('heroHeadline')).toBe(input);
+      api['settings'].mockResolvedValue(branding('Second'));
+      submit();
+      await until(() => expect(success).toHaveBeenCalledTimes(2));
+      await until(() => expect(button().disabled).toBe(false));
+      type(field('appTitle')!, 'Other');
+      submit();
+      await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(3));
+      expect(preferences['saveBranding']).toHaveBeenLastCalledWith(
+        expect.objectContaining({ heroHeadline: 'Second', appTitle: 'Other' })
+      );
+    });
+
+    it('holds across leaving and returning, while another section saves', async () => {
+      const input = await open('branding', 'heroHeadline', 'Hello');
+      const save = deferred<void>();
+      preferences['saveBranding'].mockReturnValueOnce(save.promise);
+      api['updateWorkflowPreferences'] = vi.fn().mockResolvedValue(undefined);
+
+      type(input, 'Typed');
+      submit();
+      await go('workflow', 'budget', '100');
+      await until(() => expect(button().disabled).toBe(false));
+      submit();
+      await until(() => expect(api['updateWorkflowPreferences']).toHaveBeenCalledTimes(1));
+
+      await go('branding', 'heroHeadline', 'Hello');
+      await until(() => expect(button().disabled).toBe(true));
+      type(field('appTitle')!, 'Typed on return');
+      pressEnter();
+      expect(preferences['saveBranding']).toHaveBeenCalledTimes(1);
+
+      api['settings'].mockResolvedValue(branding('Typed'));
+      save.resolve();
+      await until(() => expect(button().disabled).toBe(false));
+      submit();
+      await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(2));
+      expect(preferences['saveBranding']).toHaveBeenLastCalledWith(
+        expect.objectContaining({ heroHeadline: 'Typed', appTitle: 'Typed on return' })
+      );
+    });
+
+    it.each(['save', 'refresh'])('releases when the %s fails', async (step) => {
+      const input = await open('branding', 'heroHeadline', 'Hello');
+      const pending = deferred<never>();
+      (step === 'save' ? preferences['saveBranding'] : api['settings']).mockReturnValueOnce(pending.promise);
+      type(input, 'Typed');
+      submit();
+      await until(() => expect(button().disabled).toBe(true));
+      pending.reject(new Error('refused'));
+      await until(() => expect(button().disabled).toBe(false));
+      expect(input.value).toBe('Typed');
+    });
+
+    it('releases a save that never answers and keeps what was typed', async () => {
+      const input = await open('branding', 'heroHeadline', 'Hello');
+      preferences['saveBranding'].mockReturnValueOnce(deferred<void>().promise);
+      vi.useFakeTimers();
+      type(input, 'Typed');
+      submit();
+      await until(() => expect(button().disabled).toBe(true));
+      await vi.advanceTimersByTimeAsync(30_000);
+      await until(() => expect(button().disabled).toBe(false));
+      expect(failure).toHaveBeenCalledTimes(1);
+      expect(root().querySelector('[data-testid="main-save-error"]')?.textContent).toContain('30');
+      expect(input.value).toBe('Typed');
+    });
+
+    it('drops the answer of a refresh that arrives after the limit and after a second save', async () => {
+      const input = await open('branding', 'heroHeadline', 'Hello');
+      const late = deferred<unknown>();
+      api['settings'].mockReturnValueOnce(late.promise);
+      vi.useFakeTimers();
+      type(input, 'First');
+      submit();
+      await until(() => expect(button().disabled).toBe(true));
+      await vi.advanceTimersByTimeAsync(30_000);
+      await until(() => expect(button().disabled).toBe(false));
+      expect(success).toHaveBeenCalledTimes(1);
+
+      api['settings'].mockResolvedValue(branding('Second'));
+      type(input, 'Second');
+      submit();
+      await until(() => expect(success).toHaveBeenCalledTimes(2));
+      late.resolve(branding('First'));
+      await vi.advanceTimersByTimeAsync(100);
+      fixture.detectChanges();
+      expect(input.value).toBe('Second');
+    });
+  });
 });

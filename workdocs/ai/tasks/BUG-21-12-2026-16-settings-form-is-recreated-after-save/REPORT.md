@@ -121,6 +121,55 @@ keep the same element.
 Documented symbols: `SettingsRefresh`, `refreshModel`, `resolvedReload`, `resolvedRefresh`, `handleSubmit`,
 `fieldValues`, `refreshFields`, `setFieldValue`.
 
+## Fix round 2
+
+Finding (MAJOR, confirmed): with two saves in a row, the refresh of the first could arrive after the second and
+put the older value back in the form; the next save then sent it to the server.
+
+### Rule
+
+Owner's direction: "throttle", applied by state. **A section accepts one save at a time.** From the submit until
+the save and its refresh have settled, the section is `saving`: Update is disabled and shows a loader, and Enter
+does nothing. The state lives in `PageService` under the section key, so it survives the form being recreated by
+leaving and returning, and another section saves normally. Fields stay editable.
+
+### Orderings
+
+S = save, R = the refresh after it, L = load of a section, T = plugin toggle. "Spec" is the case in
+`main.component.spec.ts`; "rule" means the ordering can no longer happen.
+
+| # | Ordering | Expected | Covered by |
+|:--|:--|:--|:--|
+| 1 | S, R | server values shown, same form | spec |
+| 2 | S fails | form and typed text kept, error shown, save released | spec |
+| 3 | S, R fails | saved values kept, save released | spec |
+| 4 | typing during S or R | typed text kept | spec |
+| 5 | S1, second submit before S1 ends | second submit ignored, typed text kept, sent by the next save | rule, spec |
+| 6 | S1, R1 late, second submit | as 5: R1 can never meet a second save | rule, spec |
+| 7 | S1 and S2 reach the server in the other order | impossible, S2 starts after S1 ended | rule |
+| 8 | S pending, leave, return, submit | the returned form cannot save before S ends, so it cannot send back the old value it shows | rule, spec |
+| 9 | S pending, leave, return, S ends | the returned form gets the saved value, typed text kept | spec |
+| 10 | S pending, leave, return, S fails | the returned form keeps the server value, save released, error toast | same path as 2 |
+| 11 | S pending, leave, return, S ends while L is reading | L starts again: it may have read before the save | spec, `mainSeq` |
+| 12 | S pending, leave, return, S ends, R fails | the returned form gets the submitted values | spec |
+| 13 | S or R pending, another section open | that section is untouched and can save | spec |
+| 14 | R pending, leave, return | L reads after S; the late R names the old model and is ignored | model check in `refreshFields` |
+| 15 | L pending, another section opened | the late L is ignored | spec, `mainSeq` |
+| 16 | L fails | error state with Retry | existing |
+| 17 | S never answers | released after the limit, error shown, typed text kept | spec |
+| 18 | R never answers, then answers after the limit and a second save | released after the limit as 3; the late answer is dropped with the timed out read | spec |
+| 19 | T during S or R, S during T | independent: S and R never write `enabled`, T writes only `enabled` | separate fields |
+| 20 | T succeeds or fails | only the switch moves, typed text kept | spec |
+| 21 | second T before T ends | ignored; the switch ends on the resulting status | rule, BUG-22-12-2026-12 |
+| 22 | T pending, leave, return, T ends | the returned switch shows the result | BUG-22-12-2026-12 |
+| 23 | T pending, another section open | that section is untouched | BUG-22-12-2026-12 |
+
+`mainSeq` is the only counter left. It existed before this task and orders loads (11 and 15), which navigation
+starts and a save lock does not cover. The check of it in `refreshModel` is removed as useless.
+
+Residual: a save that passes the limit (17) may still reach the server later. The client cannot know; the user is
+told it failed and the form keeps the text.
+
 ## Tokens
 
 - planner: not available
