@@ -9,6 +9,8 @@ import {
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { CUSTOM_PROVIDER_TABLE } from "../constants/tables";
+import type { ProviderProtocol } from "../protocols";
+import { CustomProviderModel } from "./CustomProviderModel";
 
 /**
  * @description Persisted user-managed provider configuration
@@ -42,12 +44,19 @@ export class CustomProvider extends Model {
   @required()
   baseUrl!: string;
 
-  /** Models offered by the provider. */
+  /**
+   * API protocol the provider speaks. A row saved before the field existed has
+   * none; the service reads it as the default one.
+   */
   @required()
-  @list(() => String)
-  models!: string[];
+  protocol!: ProviderProtocol;
 
-  /** Default model id; always one of {@link models}. */
+  /** Models offered by the provider. An older row holds plain ids here. */
+  @required()
+  @list(() => CustomProviderModel)
+  models!: CustomProviderModel[];
+
+  /** Default model id; always the id of one of {@link models}. */
   @required()
   defaultModel!: string;
 

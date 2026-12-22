@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { RequestMethod } from "@nestjs/common";
 import {
+  HTTP_CODE_METADATA,
   METHOD_METADATA,
   PATH_METADATA,
   RESPONSE_PASSTHROUGH_METADATA,
@@ -209,6 +210,8 @@ interface CompiledControllerRoute {
   hasResponseParam: boolean;
   passthrough: boolean;
   sse: boolean;
+  /** Status of a successful answer: the one of `@HttpCode`, or the default of the method. */
+  status: number;
 }
 
 interface MountedController {
@@ -337,6 +340,9 @@ function buildControllerRoutes(controller: any): CompiledControllerRoute[] {
     );
     const sse = Boolean(Reflect.getMetadata(SSE_METADATA, handler));
     const method = requestMethodName(methodMetadata);
+    const status: number =
+      Reflect.getMetadata(HTTP_CODE_METADATA, handler) ??
+      (method === "post" ? 201 : 200);
     for (const prefix of prefixes) {
       for (const subPath of subPaths.length ? subPaths : [""]) {
         const path = joinRoutePath(prefix, subPath);
@@ -350,6 +356,7 @@ function buildControllerRoutes(controller: any): CompiledControllerRoute[] {
           hasResponseParam,
           passthrough,
           sse,
+          status,
         });
       }
     }
@@ -1064,8 +1071,7 @@ export class PluginHttpRegistry {
       if (response.headersSent) return;
       if (route.hasResponseParam && !route.passthrough) return;
       const method = String(request?.method ?? route.method).toLowerCase();
-      const status = route.method === "post" ? 201 : 200;
-      response.status(status);
+      response.status(route.status);
       if (method === "head" || value === undefined) {
         response.end();
         return;

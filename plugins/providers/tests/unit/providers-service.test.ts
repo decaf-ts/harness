@@ -94,7 +94,7 @@ describe("ProvidersService descriptor validation and CRUD", () => {
       id: "custom-openai",
       label: "Custom OpenAI",
       baseUrl: BASE_URL,
-      models: ["model-a", "model-b"],
+      models: [{ id: "model-a" }, { id: "model-b" }],
       defaultModel: "model-a",
       enabled: true,
       hasCredential: false,
@@ -110,7 +110,7 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     const updated = await service.update("custom-openai", { label: "Renamed" });
     expect(updated.label).toBe("Renamed");
     expect(updated.baseUrl).toBe(BASE_URL);
-    expect(updated.models).toEqual(["model-a", "model-b"]);
+    expect(updated.models).toEqual([{ id: "model-a" }, { id: "model-b" }]);
     expect(updated.defaultModel).toBe("model-a");
 
     const removed = await service.remove("custom-openai");
@@ -215,14 +215,14 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     const created = await service.create(
       request({ models: ["model-a", "model-a", " model-b "] })
     );
-    expect(created.models).toEqual(["model-a", "model-b"]);
+    expect(created.models).toEqual([{ id: "model-a" }, { id: "model-b" }]);
   });
 
   it("accepts a comma/newline separated model string and rejects non-string entries", async () => {
     const created = await service.create(
       request({ models: "model-a,model-b\nmodel-c" as unknown as string[] })
     );
-    expect(created.models).toEqual(["model-a", "model-b", "model-c"]);
+    expect(created.models).toEqual([{ id: "model-a" }, { id: "model-b" }, { id: "model-c" }]);
 
     await expect(
       service.create(
@@ -277,7 +277,7 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     expect(updated).toMatchObject({
       label: "Custom OpenAI",
       baseUrl: BASE_URL,
-      models: ["model-a", "model-b"],
+      models: [{ id: "model-a" }, { id: "model-b" }],
       defaultModel: "model-a",
       order: 9,
       credentialRef: "${credential:OPENAI_KEY}",
@@ -564,7 +564,7 @@ describe("ProvidersService default selection", () => {
     await service.setDefault("custom-openai", "model-a");
 
     await service.update("custom-openai", {
-      models: ["model-b", "model-c"],
+      models: [{ id: "model-b" }, { id: "model-c" }],
       defaultModel: "model-b",
     });
 
@@ -706,7 +706,7 @@ describe("ProvidersService default persistence survives a restart (fs)", () => {
       id: "custom-openai",
       credentialRef: "${credential:OPENAI_KEY}",
       hasCredential: true,
-      models: ["model-a", "model-b"],
+      models: [{ id: "model-a" }, { id: "model-b" }],
     });
     expect(llm2.hasProvider("custom-openai")).toBe(true);
     expect(llm2.defaultSelectionSnapshot).toEqual({

@@ -7,6 +7,7 @@ import { ProvidersService } from "../../src/backend/services/ProvidersService";
 import { testProviderConnection } from "../../src/backend/services/connection-test";
 import { ProviderValidationError } from "../../src/shared/errors";
 import { CustomProvider } from "../../src/shared/models/CustomProvider";
+import { CustomProviderModel } from "../../src/shared/models/CustomProviderModel";
 import type { ProviderWriteRequest } from "../../src/shared/contracts";
 import {
   FakeBus,
@@ -291,7 +292,8 @@ describe("ProvidersService credential binding security", () => {
       id: "provider-b2",
       label: "Provider B2",
       baseUrl: BASE_URL,
-      models: ["model-a"],
+      protocol: "openai-completions",
+      models: [new CustomProviderModel({ id: "model-a" })],
       defaultModel: "model-a",
       enabled: false,
       credentialRef: "${credential:PROVIDERS_CROSS_SECRET}",

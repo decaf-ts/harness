@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { postJson, request } from "./server-support";
+import { postJson, putJson, request } from "./server-support";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
 import {
   cleanEnvironment,
@@ -125,6 +125,101 @@ describe("the built server runs only the providers the user registered", () => {
       ]);
     });
 
+    const list = (body: Record<string, unknown>) =>
+      postJson<Record<string, any>>(`${server!.url}/providers/models`, {
+        baseUrl: fake.url,
+        ...body,
+      });
+
+    it("[C13-200] lists the models of an address that is not saved", async () => {
+      fake.models = [{ id: "gamma", context_length: 32000 }, { id: "delta" }];
+      const answer = await list({ apiKey: "typed-key" });
+      expect([answer.status, answer.body]).toEqual([
+        200,
+        { supported: true, models: [{ id: "gamma", contextWindow: 32000 }, { id: "delta" }] },
+      ]);
+      expect(fake.seen.at(-1)).toMatchObject({ url: "/v1/models", auth: "Bearer typed-key" });
+    });
+
+    it("[C13-403] refuses a private address the operator did not allow", async () => {
+      expect((await list({ baseUrl: "https://10.0.0.8/v1" })).status).toBe(403);
+    });
+
+    it("[C15] sends the stored key only to the address the row was saved with", async () => {
+      fake.seen.length = 0;
+      await list({ id: "openai" });
+      await list({ id: "openai", baseUrl: `${fake.url}/other` });
+      await list({ id: "unknown" });
+      expect(fake.seen.map((entry) => entry.auth)).toEqual(["Bearer key-of-openai", "", ""]);
+      const { credentialRef } = (await request<any>(`${server!.url}/providers/openai`)).body;
+      for (const field of ["credentialRef", "apiKey"]) {
+        const answer = await list({
+          id: "openai",
+          baseUrl: `${fake.url}/other`,
+          [field]: credentialRef,
+        });
+        expect(answer.status).toBe(400);
+      }
+      expect(fake.seen).toHaveLength(3);
+    });
+
+    const REFUSED = [
+      "openai-responses",
+      "anthropic-messages",
+      "google-generative-ai",
+      "smoke-signals",
+    ];
+    it("[C27-create] refuses a protocol without a client", async () => {
+      for (const protocol of REFUSED) {
+        const answer = await postJson(`${server!.url}/providers`, row("other", { protocol }));
+        expect([protocol, answer.status]).toEqual([protocol, 400]);
+      }
+      expect((await request(`${server!.url}/providers/other`)).status).toBe(404);
+    });
+
+    it("[C27-update] refuses to change a row to one", async () => {
+      for (const protocol of REFUSED) {
+        const answer = await putJson(`${server!.url}/providers/openai`, { protocol });
+        expect([protocol, answer.status]).toEqual([protocol, 400]);
+      }
+      expect((await request<any>(`${server!.url}/providers/openai`)).body.protocol).toBe(
+        "openai-completions"
+      );
+    });
+
+    it("[C27-listing] refuses to list with one", async () => {
+      for (const protocol of REFUSED) {
+        expect([protocol, (await list({ protocol })).status]).toEqual([protocol, 400]);
+      }
+    });
+
+    it("[C27-generated-route] has no generated route around the service", async () => {
+      for (const path of [
+        "harness-provider-settings",
+        "harness-provider-settings/openai",
+        "custom-provider/openai",
+        "harness-provider-defaults/default",
+      ]) {
+        expect([path, (await request(`${server!.url}/${path}`)).status]).toEqual([path, 404]);
+      }
+    });
+
+    it("[C28] stores only the reference of a typed key, and shows it in no view", async () => {
+      const views = await Promise.all(
+        ["providers", "providers/openai", "ai/providers", "plugins/ui-contributions"].map(
+          async (path) => (await request(`${server!.url}/${path}`)).text
+        )
+      );
+      expect(views.join()).not.toContain("key-of-");
+      const stored = contents(join(root, "data"));
+      expect(Object.values(stored).join()).not.toContain("key-of-");
+      const saved = Object.entries(stored).find(([path]) =>
+        path.endsWith("harness_provider_settings/openai.json")
+      );
+      expect(saved?.[1]).toContain('"credentialRef":"${credential:');
+      expect(saved?.[1]).not.toContain("apiKey");
+    });
+
     it("[C10] runs a turn on a saved row with its key, after a restart", async () => {
       await restart();
       expect(await turn({ provider: "openai", model: "beta" })).toMatchObject({
@@ -139,6 +234,10 @@ describe("the built server runs only the providers the user registered", () => {
       expect((await toggle("disable")).status).toBeLessThan(300);
       expect((await request(`${server!.url}/providers`)).status).toBe(404);
       expect(await listed()).toEqual([]);
+    });
+
+    it("[C13-404] lists no models while the plugin is off", async () => {
+      expect((await list({})).status).toBe(404);
       await toggle("enable");
       expect((await listed()).map((provider) => provider.id)).toEqual(["openai"]);
     });

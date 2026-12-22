@@ -11,6 +11,7 @@ import { ScopedCredentialResolver } from "../../../../src/core/scoping/ScopedCre
 import { ProvidersService } from "../../../../plugins/providers/src/backend/services/ProvidersService";
 import { testProviderConnection } from "../../../../plugins/providers/src/backend/services/connection-test";
 import { CustomProvider } from "../../../../plugins/providers/src/shared/models/CustomProvider";
+import { CustomProviderModel } from "../../../../plugins/providers/src/shared/models/CustomProviderModel";
 import {
   ProviderValidationError,
   ProvidersError,
@@ -102,7 +103,8 @@ function oldRow(id: string, credentialRef: string): CustomProvider {
     id,
     label: id,
     baseUrl: BASE_URL,
-    models: ["model-a"],
+    protocol: "openai-completions",
+    models: [new CustomProviderModel({ id: "model-a" })],
     defaultModel: "model-a",
     enabled: true,
     credentialRef,

@@ -82,7 +82,7 @@ describe("integration: pdm.ai provider credential onboarding", () => {
     expect(created).toMatchObject({
       id: "pdm.ai",
       baseUrl: BASE_URL,
-      models: ["pdm-flash"],
+      models: [{ id: "pdm-flash" }],
       defaultModel: "pdm-flash",
       credentialRef: CREDENTIAL_REF,
       hasCredential: true,

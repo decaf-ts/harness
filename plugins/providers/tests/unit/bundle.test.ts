@@ -8,6 +8,7 @@ jest.mock("@nestjs/common", () => {
     Controller: () => (target: unknown) => target,
     Get: () => methodDecorator(),
     Post: () => methodDecorator(),
+    HttpCode: () => methodDecorator(),
     Put: () => methodDecorator(),
     Delete: () => methodDecorator(),
     Param: () => () => undefined,

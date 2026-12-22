@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   Post,
   Put,
@@ -13,6 +14,8 @@ import { Service } from "@decaf-ts/core";
 import type {
   ProviderConnectionTestResult,
   ProviderDefaultView,
+  ProviderModelsRequest,
+  ProviderModelsResult,
   ProviderRemovalResult,
   ProviderSettingsSave,
   ProviderSettingsView,
@@ -87,6 +90,17 @@ export class ProvidersController {
   @Post()
   create(@Body() body: ProviderWriteRequest): Promise<ProviderSettingsView> {
     return providers().create(body, this.context);
+  }
+
+  /**
+   * @description List the models of a provider, saved or still in the form
+   * @param {ProviderModelsRequest} body - the address, protocol and key to use.
+   * @return {Promise<ProviderModelsResult>} the model records of the provider.
+   */
+  @Post("models")
+  @HttpCode(200)
+  models(@Body() body: ProviderModelsRequest): Promise<ProviderModelsResult> {
+    return providers().listModels(body, this.context);
   }
 
   /**

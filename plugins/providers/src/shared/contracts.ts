@@ -1,3 +1,6 @@
+import type { CustomProvider } from "./models/CustomProvider";
+import type { ProviderModelRecord } from "./models/CustomProviderModel";
+
 /**
  * @description Minimal shape of a plugin contribution consumed by a bundle
  * @summary A contribution carries its `kind` (for example `page`) and a unique
@@ -61,20 +64,23 @@ export interface HarnessBundle {
  * @interface ProviderSettingsView
  * @category Providers
  */
-export interface ProviderSettingsView {
-  id: string;
-  label: string;
-  baseUrl: string;
-  models: string[];
-  /** Model ids whose catalogue entry advertises a fast service tier. */
-  fastModels?: string[];
-  defaultModel: string;
-  enabled: boolean;
-  order?: number;
-  credentialRef?: string;
+export interface ProviderSettingsView
+  extends Pick<
+    CustomProvider,
+    | "id"
+    | "label"
+    | "baseUrl"
+    | "protocol"
+    | "fastModels"
+    | "defaultModel"
+    | "enabled"
+    | "order"
+    | "credentialRef"
+    | "createdAt"
+    | "updatedAt"
+  > {
+  models: ProviderModelRecord[];
   hasCredential: boolean;
-  createdAt: number;
-  updatedAt: number;
 }
 
 /**
@@ -100,7 +106,10 @@ export interface ProviderWriteRequest {
   id: string;
   label?: string;
   baseUrl: string;
-  models: string[];
+  /** Protocol id; the default one when omitted. Only a protocol with a client is accepted. */
+  protocol?: string;
+  /** Model records; a plain id reads as `{ id }`. */
+  models: ReadonlyArray<string | ProviderModelRecord>;
   defaultModel?: string;
   enabled?: boolean;
   order?: number;
@@ -178,7 +187,8 @@ export interface ProviderSecretStoreLike {
 export interface ProviderUpdateRequest {
   label?: string;
   baseUrl?: string;
-  models?: string[];
+  protocol?: string;
+  models?: ReadonlyArray<string | ProviderModelRecord>;
   defaultModel?: string;
   enabled?: boolean;
   order?: number;
@@ -274,6 +284,36 @@ export interface ProviderConnectionTestResult {
 }
 
 /**
+ * @description Request to list the models of a provider, saved or not
+ * @summary The address, protocol and key are the ones of the form. `id` names a
+ * saved provider, whose stored credential is used only while `baseUrl` is the
+ * address it was saved with.
+ * @interface ProviderModelsRequest
+ * @category Providers
+ */
+export interface ProviderModelsRequest {
+  baseUrl: string;
+  protocol?: string;
+  id?: string;
+  /** Key typed in the form; used for this one request and never kept. */
+  apiKey?: string;
+  credentialRef?: string;
+}
+
+/**
+ * @description The models a provider lists
+ * @summary `supported` is false when the provider has no listing. A refused key
+ * or a provider that does not answer gives no models and the `reason`.
+ * @interface ProviderModelsResult
+ * @category Providers
+ */
+export interface ProviderModelsResult {
+  supported: boolean;
+  models: ProviderModelRecord[];
+  reason?: string;
+}
+
+/**
  * @description Structural provider descriptor understood by the selector
  * @interface ProviderDescriptorLike
  * @category Providers
@@ -298,6 +338,8 @@ export interface ProviderDescriptorLike {
  */
 export interface ProviderContributionLike extends ProviderDescriptorLike {
   kind: "llm-provider";
+  /** Context window of the models that declare one, by model id. */
+  contextWindows?: Record<string, number>;
   service?: new (...args: any[]) => unknown;
 }
 
@@ -366,6 +408,7 @@ export interface LlmSelectorLike {
 export interface SessionLike {
   sessionId: string;
   title?: string;
+  provider?: string;
   model?: string;
 }
 

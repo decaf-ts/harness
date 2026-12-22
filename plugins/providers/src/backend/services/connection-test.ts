@@ -5,7 +5,11 @@ import {
   type EgressPolicy,
 } from "@decaf-ts/integrations/web";
 import { extractCredentialReferences } from "@decaf-ts/integrations/secrets";
-import type { ProviderConnectionTestResult } from "../../shared/contracts";
+import type {
+  ProviderConnectionTestResult,
+  ProviderModelsResult,
+} from "../../shared/contracts";
+import type { ProviderModelRecord } from "../../shared/models/CustomProviderModel";
 import {
   ProviderEgressError,
   ProviderValidationError,
@@ -29,9 +33,13 @@ export interface TestProviderConnectionOptions {
   providerId: string;
   baseUrl: string;
   credentialRef?: string;
+  /** Key typed by the user, used for this request instead of a reference. */
+  apiKey?: string;
   resolveCredential?: (reference: string) => Promise<string>;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
+  /** Name resolution of the egress policy; replaced only by tests. */
+  resolveHost?: EgressPolicy["resolveHost"];
   env?: NodeJS.ProcessEnv;
 }
 
@@ -179,29 +187,89 @@ export function detectFastModels(payload: unknown): string[] {
   return found;
 }
 
+/** First positive whole number among the fields of a listing entry. */
+function tokens(
+  entry: Record<string, unknown>,
+  ...fields: string[]
+): number | undefined {
+  return fields
+    .map((field) => entry[field])
+    .find(
+      (value): value is number => Number.isInteger(value) && Number(value) > 0
+    );
+}
+
 /**
- * @description Test a configured provider through the central egress policy
- * @summary Calls only the stored provider base URL (plus the derived `/models`
- * path), requires https, applies a bounded timeout, blocks private, loopback,
- * link-local, and metadata targets unless the operator allowlists the host, and
- * refuses redirects so no other host is ever reached. The result names status,
- * latency, and cause but never the credential value or the provider body.
- * @param {TestProviderConnectionOptions} options - the provider and resolver.
- * @return {Promise<ProviderConnectionTestResult>} the secret-safe result.
- * @throws {ProviderValidationError} when the base URL is invalid.
- * @throws {ProviderEgressError} when the egress policy refuses the target.
- * @function testProviderConnection
- * @category Providers
+ * @description Read the model records of a `/models` listing
+ * @summary There is no standard for the names of the optional fields: the common
+ * ones are read, and any other is left empty.
+ * @param {unknown} payload - the parsed response body.
+ * @return {ProviderModelRecord[]} one record for each usable model id, in order.
+ * @function modelsOfListing
  */
-export async function testProviderConnection(
+export function modelsOfListing(payload: unknown): ProviderModelRecord[] {
+  const list = Array.isArray(payload)
+    ? payload
+    : (payload as { data?: unknown } | null | undefined)?.data;
+  const records = new Map<string, ProviderModelRecord>();
+  for (const entry of Array.isArray(list) ? list : []) {
+    if (!entry || typeof entry !== "object") continue;
+    const { id, name = entry.display_name } = entry;
+    if (typeof id !== "string" || !isModelId(id) || records.has(id)) continue;
+    const contextWindow = tokens(
+      entry,
+      "context_window",
+      "context_length",
+      "contextWindow"
+    );
+    const maxTokens = tokens(
+      entry,
+      "max_output_tokens",
+      "max_completion_tokens",
+      "max_tokens"
+    );
+    records.set(id, {
+      id,
+      ...(typeof name === "string" && name.trim() ? { name: name.trim() } : {}),
+      ...(contextWindow ? { contextWindow } : {}),
+      ...(maxTokens ? { maxTokens } : {}),
+    });
+  }
+  return [...records.values()];
+}
+
+/** Whether a text can be a model id: one word of at most 200 characters. */
+export function isModelId(value: string): boolean {
+  return value.length > 0 && value.length <= 200 && !/\s/.test(value);
+}
+
+/** What came back from the `/models` request; no `status` when nothing did. */
+interface ListingAnswer {
+  url: string;
+  latencyMs: number;
+  status?: number;
+  payload?: unknown;
+  timedOut?: boolean;
+  reason?: string;
+}
+
+/**
+ * Requests `/models` under the provider's address through the central egress
+ * policy: https only, bounded, no redirect, and no private, loopback, link-local
+ * or metadata target unless the operator allowlisted the host. The key goes only
+ * in the header of this request.
+ */
+async function requestListing(
   options: TestProviderConnectionOptions
-): Promise<ProviderConnectionTestResult> {
+): Promise<ListingAnswer> {
   const base = validateProviderBaseUrl(options.baseUrl);
-  const allowlist = providerTestAllowlist(options.env);
-  const policy: EgressPolicy = { allowlist };
-  const target = providerModelsEndpoint(base).toString();
+  const policy: EgressPolicy = {
+    allowlist: providerTestAllowlist(options.env),
+    ...(options.resolveHost ? { resolveHost: options.resolveHost } : {}),
+  };
+  const url = providerModelsEndpoint(base).toString();
   try {
-    await resolveEgressTarget(target, policy);
+    await resolveEgressTarget(url, policy);
   } catch (error: unknown) {
     if (isWebError(error)) {
       if (error.webCode === "WEB_INVALID_URL") {
@@ -223,7 +291,9 @@ export async function testProviderConnection(
       : PROVIDER_TEST_TIMEOUT_MS
   );
   const headers: Record<string, string> = { accept: "application/json" };
-  if (options.credentialRef && options.resolveCredential) {
+  if (options.apiKey) {
+    headers.authorization = `Bearer ${options.apiKey}`;
+  } else if (options.credentialRef && options.resolveCredential) {
     if (extractCredentialReferences(options.credentialRef).length === 0) {
       throw new ProviderValidationError(
         "Provider credentials must be stored as a ${credential:...} reference"
@@ -243,12 +313,8 @@ export async function testProviderConnection(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const { response } = await egressFetch(
-      target,
-      {
-        method: "GET",
-        headers,
-        signal: controller.signal,
-      },
+      url,
+      { method: "GET", headers, signal: controller.signal },
       {
         ...policy,
         maxRedirects: 0,
@@ -256,41 +322,21 @@ export async function testProviderConnection(
       }
     );
     const latencyMs = Date.now() - started;
-    const status = response.status;
-    let models: number | undefined;
-    let fastModels: string[] | undefined;
-    if (status >= 200 && status < 300) {
-      try {
-        const payload = await response.json();
-        models = countModels(payload);
-        fastModels = detectFastModels(payload);
-      } catch {
-        models = undefined;
-      }
-    } else {
-      try {
-        await response.body?.cancel();
-      } catch {
-        // a body that cannot be cancelled does not change the result
-      }
-    }
-    if (status >= 200 && status < 300) {
+    const { status } = response;
+    if (response.ok) {
       return {
-        ok: true,
-        providerId: options.providerId,
-        url: target,
-        status,
+        url,
         latencyMs,
-        ...(models !== undefined ? { models } : {}),
-        ...(fastModels !== undefined ? { fastModels } : {}),
+        status,
+        payload: await response.json().catch(() => undefined),
       };
     }
+    // a body that cannot be cancelled does not change the result
+    await response.body?.cancel().catch(() => undefined);
     return {
-      ok: false,
-      providerId: options.providerId,
-      url: target,
-      status,
+      url,
       latencyMs,
+      status,
       reason:
         status === 401 || status === 403
           ? "The provider rejected the configured credential"
@@ -299,31 +345,16 @@ export async function testProviderConnection(
   } catch (error: unknown) {
     const latencyMs = Date.now() - started;
     if (isAbort(error) || controller.signal.aborted) {
-      return {
-        ok: false,
-        providerId: options.providerId,
-        url: target,
-        latencyMs,
-        timedOut: true,
-        reason: timeoutReason(timeoutMs),
-      };
+      return { url, latencyMs, timedOut: true, reason: timeoutReason(timeoutMs) };
     }
     if (isWebError(error)) {
       if (error.webCode === "WEB_BLOCKED_URL") {
         throw new ProviderEgressError(error.message);
       }
-      return {
-        ok: false,
-        providerId: options.providerId,
-        url: target,
-        latencyMs,
-        reason: error.message,
-      };
+      return { url, latencyMs, reason: error.message };
     }
     return {
-      ok: false,
-      providerId: options.providerId,
-      url: target,
+      url,
       latencyMs,
       reason: `The provider could not be reached: ${
         error instanceof Error ? error.message : String(error)
@@ -332,4 +363,58 @@ export async function testProviderConnection(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * @description Test a configured provider through the central egress policy
+ * @summary Calls only the `/models` path under the stored address. The result
+ * names status, latency, and cause but never the credential value or the
+ * provider body.
+ * @param {TestProviderConnectionOptions} options - the provider and resolver.
+ * @return {Promise<ProviderConnectionTestResult>} the secret-safe result.
+ * @throws {ProviderValidationError} when the base URL is invalid.
+ * @throws {ProviderEgressError} when the egress policy refuses the target.
+ * @function testProviderConnection
+ * @category Providers
+ */
+export async function testProviderConnection(
+  options: TestProviderConnectionOptions
+): Promise<ProviderConnectionTestResult> {
+  const { payload, reason, timedOut, status, ...answer } =
+    await requestListing(options);
+  const models = countModels(payload);
+  return {
+    ok: !reason,
+    providerId: options.providerId,
+    ...answer,
+    ...(status !== undefined ? { status } : {}),
+    ...(models !== undefined ? { models } : {}),
+    ...(payload !== undefined ? { fastModels: detectFastModels(payload) } : {}),
+    ...(timedOut ? { timedOut } : {}),
+    ...(reason ? { reason } : {}),
+  };
+}
+
+/**
+ * @description List the models of a provider through the central egress policy
+ * @param {TestProviderConnectionOptions} options - the address and the key to use.
+ * @return {Promise<ProviderModelsResult>} the records; `supported: false` when the
+ * provider answers 404 or 405, and a `reason` with no models for any other failure.
+ * @throws {ProviderValidationError} when the address is invalid.
+ * @throws {ProviderEgressError} when the egress policy refuses the address.
+ * @function listProviderModels
+ * @category Providers
+ */
+export async function listProviderModels(
+  options: TestProviderConnectionOptions
+): Promise<ProviderModelsResult> {
+  const { status, payload, reason } = await requestListing(options);
+  if (status === 404 || status === 405) return { supported: false, models: [] };
+  if (reason) return { supported: true, models: [], reason };
+  const models = modelsOfListing(payload);
+  return {
+    supported: true,
+    models,
+    ...(models.length ? {} : { reason: "The provider listed no models" }),
+  };
 }

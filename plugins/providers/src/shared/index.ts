@@ -9,4 +9,6 @@ export * from "./contracts";
 export * from "./errors";
 export * from "./events";
 export * from "./models/CustomProvider";
+export * from "./models/CustomProviderModel";
 export * from "./models/ProviderDefault";
+export * from "./protocols";

@@ -17,6 +17,8 @@ import type {
   ProviderConnectionTestResult,
   ProviderContributionLike,
   ProviderDefaultView,
+  ProviderModelsRequest,
+  ProviderModelsResult,
   ProviderPinnedSession,
   ProviderRemovalResult,
   ProviderSettingsSave,
@@ -47,7 +49,21 @@ import {
   ProviderDefault,
   PROVIDER_DEFAULT_ID,
 } from "../../shared/models/ProviderDefault";
-import { testProviderConnection } from "./connection-test";
+import {
+  CustomProviderModel,
+  providerModelRecords,
+} from "../../shared/models/CustomProviderModel";
+import {
+  DEFAULT_PROVIDER_PROTOCOL,
+  PROVIDER_PROTOCOLS,
+  type ProviderProtocol,
+} from "../../shared/protocols";
+import {
+  isModelId,
+  listProviderModels,
+  testProviderConnection,
+  type TestProviderConnectionOptions,
+} from "./connection-test";
 
 /** Organization id used by the single-organization scoped credential store. */
 const DEFAULT_ORGANIZATION_ID = "organization";
@@ -138,6 +154,8 @@ export interface ProvidersAttachOptions {
   registerLlmProvider?: (
     contribution: ProviderContributionLike
   ) => () => void;
+  /** Name resolution and transport of the calls to `/models`; replaced only by tests. */
+  egress?: Pick<TestProviderConnectionOptions, "resolveHost" | "fetchImpl">;
 }
 
 function isNotFound(error: unknown): boolean {
@@ -175,35 +193,83 @@ function normalizeCredentialReference(
   );
 }
 
-function coerceModels(value: unknown): string[] {
+/** Largest token count accepted for a model, far above any real one. */
+const MAX_TOKENS = 1_000_000_000;
+
+function coerceTokens(value: unknown, field: string): number | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const tokens = Number(value);
+  if (!Number.isInteger(tokens) || tokens < 1 || tokens > MAX_TOKENS) {
+    throw new ProviderValidationError(
+      `${field} of a provider model must be a positive whole number`
+    );
+  }
+  return tokens;
+}
+
+function coerceModel(entry: unknown): CustomProviderModel | undefined {
+  const source =
+    typeof entry === "string" ? { id: entry } : (entry as Record<string, unknown>);
+  if (!source || typeof source !== "object" || typeof source.id !== "string") {
+    throw new ProviderValidationError("A provider model requires an id");
+  }
+  const id = source.id.trim();
+  if (!id) return undefined;
+  if (!isModelId(id)) {
+    throw new ProviderValidationError(
+      `Provider model "${id.slice(0, 200)}" is not a valid model id`
+    );
+  }
+  const name = typeof source.name === "string" ? source.name.trim() : "";
+  const contextWindow = coerceTokens(source.contextWindow, "contextWindow");
+  const maxTokens = coerceTokens(source.maxTokens, "maxTokens");
+  return new CustomProviderModel({
+    id,
+    ...(name ? { name: name.slice(0, 200) } : {}),
+    ...(contextWindow ? { contextWindow } : {}),
+    ...(maxTokens ? { maxTokens } : {}),
+  });
+}
+
+function coerceModels(value: unknown): CustomProviderModel[] {
   const entries = Array.isArray(value)
     ? value
     : typeof value === "string"
       ? value.split(/[\n,]/)
       : [];
-  const seen = new Set<string>();
-  const models: string[] = [];
+  const models = new Map<string, CustomProviderModel>();
   for (const entry of entries) {
-    if (typeof entry !== "string") {
-      throw new ProviderValidationError("Provider models must be strings");
-    }
-    const model = entry.trim();
-    if (!model) continue;
-    if (/\s/.test(model) || model.length > 200) {
-      throw new ProviderValidationError(
-        `Provider model "${model}" is not a valid model id`
-      );
-    }
-    if (seen.has(model)) continue;
-    seen.add(model);
-    models.push(model);
+    const model = coerceModel(entry);
+    if (model && !models.has(model.id)) models.set(model.id, model);
   }
-  if (!models.length) {
+  if (!models.size) {
     throw new ProviderValidationError(
       "A provider requires at least one model"
     );
   }
-  return models;
+  return [...models.values()];
+}
+
+function coerceProtocol(value: unknown): ProviderProtocol {
+  if (value === undefined) return DEFAULT_PROVIDER_PROTOCOL;
+  const known = PROVIDER_PROTOCOLS.find((option) => option.value === value);
+  if (!known || known.disabled) {
+    throw new ProviderValidationError(
+      known
+        ? `The protocol "${known.text}" is not available yet`
+        : "The provider protocol is unknown"
+    );
+  }
+  return known.value;
+}
+
+/** The address without the differences that do not change where a request goes. */
+function plainAddress(value: string): string {
+  return value.trim().replace(/\/+$/, "");
+}
+
+function modelIds(provider: CustomProvider): string[] {
+  return provider.models.map((model) => model.id);
 }
 
 function coerceBoolean(value: unknown, field: string): boolean {
@@ -434,11 +500,7 @@ export class ProvidersService extends Service {
         `"${id}" is a built-in provider and cannot be user-managed`
       );
     }
-    // A user may add DeepSeek with their own key: it replaces the built-in entry.
-    if (
-      id !== "deepseek" &&
-      this.deps.llm?.providers?.().some((entry) => entry.id === id)
-    ) {
+    if (this.deps.llm?.providers?.().some((entry) => entry.id === id)) {
       throw new ProviderConflictError(`LLM provider "${id}" already exists`);
     }
     const now = Date.now();
@@ -457,6 +519,7 @@ export class ProvidersService extends Service {
         ? request.label.trim()
         : id;
     const baseUrl = this.normalizeBaseUrl(request.baseUrl);
+    const protocol = coerceProtocol(request.protocol);
     const enabled =
       request.enabled === undefined
         ? true
@@ -483,6 +546,7 @@ export class ProvidersService extends Service {
       id,
       label,
       baseUrl,
+      protocol,
       models,
       fastModels: fastModels ?? [],
       defaultModel,
@@ -493,7 +557,7 @@ export class ProvidersService extends Service {
       createdAt: now,
       updatedAt: now,
     });
-    const created = await this.repo().create(row, ...args);
+    const created = this.current(await this.repo().create(row, ...args));
     if (created.enabled) this.register(created);
     log.info(`Added custom LLM provider "${created.id}"`, {
       models: created.models.length,
@@ -577,6 +641,10 @@ export class ProvidersService extends Service {
       "baseUrl" in patch && patch.baseUrl !== undefined
         ? this.normalizeBaseUrl(patch.baseUrl)
         : current.baseUrl;
+    const protocol =
+      "protocol" in patch && patch.protocol !== undefined
+        ? coerceProtocol(patch.protocol)
+        : current.protocol;
     const enabled =
       "enabled" in patch && patch.enabled !== undefined
         ? coerceBoolean(patch.enabled, "enabled")
@@ -618,6 +686,7 @@ export class ProvidersService extends Service {
       id: current.id,
       label,
       baseUrl,
+      protocol,
       models,
       fastModels:
         fastModels ??
@@ -630,7 +699,7 @@ export class ProvidersService extends Service {
       createdAt: current.createdAt,
       updatedAt: Date.now(),
     });
-    const updated = await this.repo().update(next, ...args);
+    const updated = this.current(await this.repo().update(next, ...args));
     if (current.credentialRef && credentialRef !== current.credentialRef) {
       await this.deleteProviderCredential(current, updated);
     }
@@ -724,6 +793,7 @@ export class ProvidersService extends Service {
     const patch: ProviderUpdateRequest = {};
     if ("label" in values) patch.label = String(values.label ?? "");
     if ("baseUrl" in values) patch.baseUrl = String(values.baseUrl ?? "");
+    if ("protocol" in values) patch.protocol = values.protocol as string;
     if ("models" in values) patch.models = coerceModels(values.models);
     if ("model" in values) patch.defaultModel = String(values.model ?? "");
     if ("defaultModel" in values) {
@@ -854,6 +924,7 @@ export class ProvidersService extends Service {
     const { log } = (await this.logCtx(args, "test", true)).for(this.test);
     const row = await this.requireRow(providerId, ...args);
     const result = await testProviderConnection({
+      ...this.deps.egress,
       providerId: row.id,
       baseUrl: row.baseUrl,
       credentialRef: row.credentialRef,
@@ -868,20 +939,11 @@ export class ProvidersService extends Service {
         detected.some((model, index) => model !== current[index])
       ) {
         const next = new CustomProvider({
-          id: row.id,
-          label: row.label,
-          baseUrl: row.baseUrl,
-          models: [...row.models],
+          ...row,
           fastModels: detected,
-          defaultModel: row.defaultModel,
-          enabled: row.enabled,
-          order: row.order,
-          credentialRef: row.credentialRef,
-          credentialBindingId: row.credentialBindingId,
-          createdAt: row.createdAt,
           updatedAt: Date.now(),
         });
-        const updated = await this.repo().update(next, ...args);
+        const updated = this.current(await this.repo().update(next, ...args));
         this.unregister(updated.id);
         if (updated.enabled) this.register(updated);
         await this.emit(PROVIDER_UPDATED_EVENT, {
@@ -909,6 +971,76 @@ export class ProvidersService extends Service {
   }
 
   /**
+   * @description List the models of a provider, saved or still in the form
+   * @summary Uses the key typed in the form, or the credential of the saved row
+   * named by `id`. That credential, and any reference in the request, goes only to
+   * the address the row was saved with: with another address the listing is
+   * requested without a key. Nothing is stored.
+   * @param {ProviderModelsRequest} request - the address, protocol and key to use.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<ProviderModelsResult>} the model records of the provider.
+   * @throws {ProviderValidationError} when the request is invalid.
+   * @throws {ProviderEgressError} when the egress policy refuses the address.
+   * @method
+   */
+  async listModels(
+    request: ProviderModelsRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProviderModelsResult> {
+    const { log } = (await this.logCtx(args, "listModels", true)).for(
+      this.listModels
+    );
+    if (!request || typeof request !== "object") {
+      throw new ProviderValidationError("A provider models request is required");
+    }
+    const baseUrl = this.normalizeBaseUrl(request.baseUrl);
+    coerceProtocol(request.protocol);
+    const typed = typeof request.apiKey === "string" ? request.apiKey.trim() : "";
+    const token = /^(\$\{credential:|secretRef:)/i.test(typed);
+    if (typed && request.credentialRef) {
+      throw new ProviderValidationError(
+        "Supply either credentialRef or apiKey, not both"
+      );
+    }
+    if (!token && /[^\x21-\x7e]/.test(typed)) {
+      throw new ProviderValidationError("The provider API key is not valid");
+    }
+    const reference = normalizeCredentialReference(
+      token ? typed : request.credentialRef
+    );
+    const id = typeof request.id === "string" ? request.id.trim() : "";
+    const rows = id ? await this.listRows(...args) : [];
+    const saved = rows.find(
+      (row) =>
+        row.id === id && plainAddress(row.baseUrl) === plainAddress(baseUrl)
+    );
+    if (reference && !saved) {
+      throw new ProviderValidationError(
+        "A credential reference is sent only to the address its provider was saved with; save the provider first"
+      );
+    }
+    const credentialRef = reference ?? (typed ? undefined : saved?.credentialRef);
+    const result = await listProviderModels({
+      ...this.deps.egress,
+      providerId: id,
+      baseUrl,
+      ...(typed && !token ? { apiKey: typed } : {}),
+      ...(credentialRef ? { credentialRef } : {}),
+      resolveCredential: (value) =>
+        this.resolveCredential(
+          value,
+          id,
+          reference ? undefined : saved?.credentialBindingId
+        ),
+    });
+    log.info("Listed the models of an LLM provider", {
+      supported: result.supported,
+      models: result.models.length,
+    });
+    return result;
+  }
+
+  /**
    * Lists the provider's `/models` catalogue through the egress-checked connection-test path
    * and returns the ids that advertise a fast tier; a tierless listing yields `[]` and any failure
    * yields `undefined`. A save waits for this, so the listing has a short limit;
@@ -922,6 +1054,7 @@ export class ProvidersService extends Service {
   ): Promise<string[] | undefined> {
     try {
       const result = await testProviderConnection({
+        ...this.deps.egress,
         providerId,
         baseUrl,
         credentialRef,
@@ -940,11 +1073,17 @@ export class ProvidersService extends Service {
     const llm = this.deps.llm;
     if (!llm) return;
     this.unregister(row.id);
+    const contextWindows = Object.fromEntries(
+      row.models.flatMap(({ id, contextWindow }) =>
+        contextWindow ? [[id, contextWindow]] : []
+      )
+    );
     const contribution: ProviderContributionLike = {
       kind: "llm-provider",
       id: row.id,
       label: row.label,
-      models: [...row.models],
+      models: modelIds(row),
+      contextWindows,
       ...(Array.isArray(row.fastModels) ? { fastModels: [...row.fastModels] } : {}),
       defaultModel: row.defaultModel,
       baseUrl: row.baseUrl,
@@ -1008,7 +1147,7 @@ export class ProvidersService extends Service {
   ): Promise<void> {
     const snapshot = this.deps.llm?.defaultSelectionSnapshot;
     if (!snapshot || snapshot.provider !== provider.id) return;
-    if (!provider.enabled || !provider.models.includes(snapshot.model)) {
+    if (!provider.enabled || !modelIds(provider).includes(snapshot.model)) {
       await this.deps.llm?.applyDefaultSelection?.(undefined);
     }
   }
@@ -1020,11 +1159,13 @@ export class ProvidersService extends Service {
     const sessions = this.deps.sessions;
     if (!sessions) return [];
     const rows = await sessions.listSessions(...args);
-    const models = new Set(provider.models);
+    const models = new Set(modelIds(provider));
     return rows
       .filter(
         (session) =>
-          typeof session.model === "string" && models.has(session.model)
+          typeof session.model === "string" &&
+          models.has(session.model) &&
+          (!session.provider || session.provider === provider.id)
       )
       .map((session) => ({
         sessionId: session.sessionId,
@@ -1085,11 +1226,11 @@ export class ProvidersService extends Service {
 
   private normalizeDefaultModel(
     value: unknown,
-    models: string[]
+    models: CustomProviderModel[]
   ): string {
     const model = typeof value === "string" ? value.trim() : "";
-    if (!model) return models[0];
-    if (!models.includes(model)) {
+    if (!model) return models[0].id;
+    if (!models.some((entry) => entry.id === model)) {
       throw new ProviderValidationError(
         `Default model "${model}" must be one of the provider models`
       );
@@ -1102,7 +1243,8 @@ export class ProvidersService extends Service {
       id: row.id,
       label: row.label,
       baseUrl: row.baseUrl,
-      models: [...row.models],
+      protocol: row.protocol,
+      models: providerModelRecords(row.models),
       fastModels: [...(row.fastModels ?? [])],
       defaultModel: row.defaultModel,
       enabled: row.enabled === true,
@@ -1125,7 +1267,23 @@ export class ProvidersService extends Service {
   private async listRows(
     ...args: MaybeContextualArg<any>
   ): Promise<CustomProvider[]> {
-    return (await this.repo().select().execute(...args)) as CustomProvider[];
+    const rows = (await this.repo()
+      .select()
+      .execute(...args)) as CustomProvider[];
+    return rows.map((row) => this.current(row));
+  }
+
+  /**
+   * The row in its current shape. One saved before the model records and the
+   * protocol existed holds plain ids and no protocol; it changes on disk only when
+   * it is saved again.
+   */
+  private current(row: CustomProvider): CustomProvider {
+    row.models = providerModelRecords(row.models).map(
+      (record) => new CustomProviderModel(record)
+    );
+    row.protocol ??= DEFAULT_PROVIDER_PROTOCOL;
+    return row;
   }
 
   private async requireRow(
@@ -1137,7 +1295,7 @@ export class ProvidersService extends Service {
       throw new ProviderValidationError("A provider id is required");
     }
     try {
-      return await this.repo().read(id, ...args);
+      return this.current(await this.repo().read(id, ...args));
     } catch (error: unknown) {
       if (isNotFound(error)) {
         throw new ProviderNotFoundError(

@@ -120,7 +120,7 @@ describe("integration: pdm.ai connection test success with stored encrypted secr
     expect(created).toMatchObject({
       id: "pdm.ai",
       baseUrl: BASE_URL,
-      models: ["pdm-flash", "pdm-pro"],
+      models: [{ id: "pdm-flash" }, { id: "pdm-pro" }],
       defaultModel: "pdm-flash",
       credentialRef: CREDENTIAL_REF,
       hasCredential: true,

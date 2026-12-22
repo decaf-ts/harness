@@ -8,6 +8,7 @@ jest.mock("@nestjs/common", () => {
     Controller: () => (target: unknown) => target,
     Get: () => methodDecorator(),
     Post: () => methodDecorator(),
+    HttpCode: () => methodDecorator(),
     Put: () => methodDecorator(),
     Delete: () => methodDecorator(),
     Param: () => () => undefined,
@@ -26,6 +27,7 @@ import { ProvidersController } from "../../src/backend/http/ProvidersController"
 import "../../src/backend/services/ProvidersService";
 import { ProvidersService } from "../../src/backend/services/ProvidersService";
 import { CustomProvider } from "../../src/shared/models/CustomProvider";
+import { CustomProviderModel } from "../../src/shared/models/CustomProviderModel";
 import {
   ProviderEgressError,
   ProviderNotFoundError,
@@ -60,7 +62,8 @@ async function seedRow(
     new CustomProvider({
       label: "Seeded",
       baseUrl: BASE_URL,
-      models: ["model-a"],
+      protocol: "openai-completions",
+      models: [new CustomProviderModel({ id: "model-a" })],
       defaultModel: "model-a",
       enabled: true,
       createdAt: Date.now(),
