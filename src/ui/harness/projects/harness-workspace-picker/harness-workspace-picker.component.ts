@@ -166,7 +166,9 @@ export class HarnessWorkspacePickerComponent
     { value: "", text: "harness.projects.workspace.none" },
     ...this.options().map((workspace) => ({
       value: workspace.workspaceId,
-      text: `${workspace.title} — ${workspace.path}`,
+      text: workspace.path
+        ? `${workspace.title} — ${workspace.path}`
+        : workspace.title,
     })),
   ]);
 
