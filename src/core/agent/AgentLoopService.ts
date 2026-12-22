@@ -24,6 +24,7 @@ import type { LlmSelection } from "../ai/models";
 import type {
   LlmChunkHandler,
   LlmFinishReason,
+  LlmReasoningRequest,
   LlmRequest,
   LlmResponse,
   LlmServiceConfig,
@@ -117,6 +118,12 @@ export interface AgentTurnOptions {
    * @type {string | AgentModelSelection}
    */
   model?: string | AgentModelSelection;
+  /**
+   * @description Reasoning effort of every request of the turn; absent keeps the
+   * provider's default
+   * @type {string}
+   */
+  reasoningEffort?: LlmReasoningRequest["effort"];
   /**
    * @description Maximum number of LLM steps for this turn
    * @type {number}
@@ -701,6 +708,9 @@ export class AgentLoopService extends Service {
           tools: assembly.tools,
           sessionId,
           signal: options.signal,
+          ...(options.reasoningEffort
+            ? { reasoning: { effort: options.reasoningEffort } }
+            : {}),
           ...(credentialScope ? { credentialScope } : {}),
         };
         const preStep = await this.bus.dispatch<StepPrePayload>(

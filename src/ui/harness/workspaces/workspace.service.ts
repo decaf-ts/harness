@@ -133,19 +133,11 @@ function errorMessageOf(error: unknown): string {
   return String(error);
 }
 
-/**
- * Reasoning efforts per provider id. The catalogue (`/ai/providers`) does not advertise reasoning metadata
- * yet, so the selector would hide its reasoning row; DeepSeek models take `high` and `max` (the dsh harness
- * sends both as `reasoningEffort`). No default effort: the selector offers "provider default" first.
- */
-const REASONING_BY_PROVIDER: Readonly<Record<string, AgentChatModelReasoning>> = {
-  deepseek: {
-    efforts: [
-      { id: 'high', name: 'High' },
-      { id: 'max', name: 'Max' },
-    ],
-  },
-};
+/** The reasoning row of the selector for the efforts a provider offers; "provider default" comes first. */
+function reasoningOf(efforts: readonly string[] | undefined): AgentChatModelReasoning | undefined {
+  if (!efforts?.length) return undefined;
+  return { efforts: efforts.map((id) => ({ id, name: id.charAt(0).toUpperCase() + id.slice(1) })) };
+}
 
 /**
  * Flattens the provider catalogue into the selector model list.
@@ -166,7 +158,7 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
       const key = `${group}:${model}`;
       if (!model || seen.has(key)) continue;
       seen.add(key);
-      const reasoning = REASONING_BY_PROVIDER[provider.id];
+      const reasoning = reasoningOf(provider.efforts);
       models.push({
         id: model,
         name: model,
@@ -208,7 +200,7 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
  *   `addTab`, `syncTabTitles`.
  * - `WorkspaceChatSettingsService` (d): composer model/effort/approval selection. Members:
  *   `models`, `selectedModel`, `selectedEffort`, `approvalMode`, `modelSelection`, `selectModel`,
- *   `selectEffort`, `selectApprovalMode`, `loadModels`, `modelsOf`, `REASONING_BY_PROVIDER`.
+ *   `selectEffort`, `selectApprovalMode`, `loadModels`, `modelsOf`, `reasoningOf`.
  *   `sendMessage` is the chat command bridge and can move with this group or stay on the page
  *   facade.
  * - Inspector/right panel selectors (e): `activeWorkspace` and `activeSession` are derived
@@ -388,7 +380,9 @@ export class WorkspaceService {
         const model = models.find(
           (entry) => entry.providerId === session.provider && entry.id === session.model
         );
-        if (model) this.selectModel(model);
+        if (!model) return;
+        this.selectModel(model);
+        if (session.reasoningEffort) this.selectEffort(session.reasoningEffort);
       });
     });
     effect(() => {

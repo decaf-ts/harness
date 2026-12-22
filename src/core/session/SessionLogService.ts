@@ -140,6 +140,8 @@ export interface UpdateSessionInput {
   model?: string;
   /** Replacement provider id backing {@link model}. */
   provider?: string;
+  /** Replacement reasoning effort; pass an empty string to clear it. */
+  reasoningEffort?: string;
   /** Replacement context project id; pass an empty string to clear it. */
   projectId?: string;
   /** Replacement context workspace id; pass an empty string to clear it. */
@@ -372,6 +374,10 @@ export class SessionLogService extends Service {
       model: patch.model === undefined ? current.model : patch.model,
       provider:
         patch.provider === undefined ? current.provider : patch.provider,
+      reasoningEffort:
+        patch.reasoningEffort === undefined
+          ? current.reasoningEffort
+          : patch.reasoningEffort || undefined,
       projectId:
         patch.projectId === undefined ? current.projectId : patch.projectId,
       workspaceId:

@@ -690,6 +690,7 @@ export class SessionsApiService extends Service {
           attachments?: readonly unknown[];
           provider?: string;
           model?: string;
+          reasoningEffort?: string;
         },
     ...args: MaybeContextualArg<any>
   ): Promise<EnqueuedMessage> {
@@ -729,14 +730,20 @@ export class SessionsApiService extends Service {
         : { provider: resolved.provider, model },
       !!picked?.provider
     );
+    const reasoningEffort = this.effortOf(picked, session, selection.provider);
     if (
       selection.provider !== session.provider ||
-      selection.model !== session.model
+      selection.model !== session.model ||
+      reasoningEffort !== session.reasoningEffort
     ) {
       try {
         await this.sessions.updateSession(
           sessionId,
-          { provider: selection.provider, model: selection.model },
+          {
+            provider: selection.provider,
+            model: selection.model,
+            reasoningEffort: reasoningEffort ?? "",
+          },
           ...args
         );
       } catch {
@@ -750,7 +757,14 @@ export class SessionsApiService extends Service {
     const controller = new AbortController();
     this.turns.set(messageId, { sessionId, controller });
     const run = () =>
-      this.runTurn(sessionId, message, selection, controller, log, ctx);
+      this.runTurn(
+        sessionId,
+        message,
+        { ...selection, ...(reasoningEffort ? { reasoningEffort } : {}) },
+        controller,
+        log,
+        ctx
+      );
     const turn = previous.then(run, run);
     const tail = turn.then(
       () => undefined,
@@ -762,6 +776,39 @@ export class SessionsApiService extends Service {
     });
     log.info(`Enqueued user message for session "${sessionId}"`);
     return { sessionId, accepted: true, queuedAt: Date.now(), messageId };
+  }
+
+  /**
+   * @description The reasoning effort of a message
+   * @summary A message that picks a provider, model or effort states the effort
+   * of the turn (none is the provider's default). One that picks nothing keeps
+   * the session's, while its provider still offers it.
+   * @param {Object | undefined} picked - the choices of the message.
+   * @param {Session} session - the session the message goes to.
+   * @param {string} provider - the provider of the turn.
+   * @return {string | undefined} the effort, or undefined for the default.
+   * @throws {HarnessError} `400` for an effort the provider does not offer.
+   * @private
+   */
+  private effortOf(
+    picked:
+      | { provider?: string; model?: string; reasoningEffort?: string }
+      | undefined,
+    session: Session,
+    provider: string
+  ): string | undefined {
+    const offered = this.llm.providerDescriptor(provider)?.efforts ?? [];
+    const named = picked?.reasoningEffort;
+    if (named && !offered.includes(named)) {
+      throw new HarnessError(
+        `The provider "${provider}" has no reasoning effort "${named}"`,
+        "ValidationError",
+        400
+      );
+    }
+    if (picked?.provider || picked?.model || named) return named;
+    const stored = session.reasoningEffort;
+    return stored && offered.includes(stored) ? stored : undefined;
   }
 
   /**
@@ -934,7 +981,7 @@ export class SessionsApiService extends Service {
    * is recorded on the session and logged instead of escaping the queue.
    * @param {string} sessionId - the session running the turn.
    * @param {string} content - the user input.
-   * @param {Object} selection - the resolved `{provider, model}` selection.
+   * @param {Object} selection - the resolved `{provider, model, reasoningEffort?}` selection.
    * @param {AbortController} controller - the turn's controller.
    * @param {object} log - the scoped logger.
    * @param {unknown} ctx - the request context, when present.
@@ -945,7 +992,7 @@ export class SessionsApiService extends Service {
   private async runTurn(
     sessionId: string,
     message: { id: string; content: string },
-    selection: { provider: string; model: string },
+    selection: { provider: string; model: string; reasoningEffort?: string },
     controller: AbortController,
     log: { error: (message: string, error: unknown) => void },
     ctx: unknown
@@ -963,6 +1010,9 @@ export class SessionsApiService extends Service {
         message,
         {
           model: { provider: selection.provider, model: selection.model },
+          ...(selection.reasoningEffort
+            ? { reasoningEffort: selection.reasoningEffort as never }
+            : {}),
           signal: controller.signal,
         },
         ...(ctx ? [ctx as any] : [])

@@ -448,6 +448,7 @@ export class SessionsController {
       attachments?: unknown[];
       provider?: string;
       model?: string;
+      reasoningEffort?: string;
     } = {}
   ): Promise<EnqueuedMessage> {
     const content = body?.content ?? body?.message ?? body?.input;
@@ -458,7 +459,7 @@ export class SessionsController {
         400
       );
     }
-    for (const key of ["provider", "model"] as const) {
+    for (const key of ["provider", "model", "reasoningEffort"] as const) {
       if (body[key] !== undefined && typeof body[key] !== "string") {
         throw new HarnessError(
           `A message "${key}" must be a string`,
@@ -474,6 +475,9 @@ export class SessionsController {
         attachments: body?.attachments,
         ...(body.provider ? { provider: body.provider } : {}),
         ...(body.model ? { model: body.model } : {}),
+        ...(body.reasoningEffort
+          ? { reasoningEffort: body.reasoningEffort }
+          : {}),
       },
       this.context
     );

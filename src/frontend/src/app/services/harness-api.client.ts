@@ -55,6 +55,8 @@ export interface HarnessSession {
   model: string;
   /** Provider id associated with the session when known. */
   provider?: string;
+  /** Reasoning effort of the last message, when one was chosen. */
+  reasoningEffort?: string;
   status: string;
   /** Project scope when the session belongs to a project. */
   projectId?: string;

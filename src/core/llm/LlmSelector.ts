@@ -23,7 +23,8 @@ import { DeepSeekLlmService } from "./DeepSeekLlmService";
 import { MockLlmService } from "./MockLlmService";
 import { OpenAiCompatibleLlmService } from "./OpenAiCompatibleLlmService";
 import { HarnessError, LlmServiceError } from "../../shared/errors";
-import { DEFAULT_MODEL_FOR, LLM_MODEL_CATALOG } from "../../shared/llm/models";
+import {
+  REASONING_EFFORTS, DEFAULT_MODEL_FOR, LLM_MODEL_CATALOG } from "../../shared/llm/models";
 import { containsCredentialReference } from "../credentials";
 import { withHarnessContext } from "../context";
 import { envCredentialNames } from "../credentials/secretStore";
@@ -106,9 +107,11 @@ function publicDescriptor(
 ): LlmProviderDescriptor {
   const baseUrl = override?.baseUrl ?? entry.baseUrl;
   const defaultModel = override?.defaultModel ?? entry.defaultModel;
+  const efforts = REASONING_EFFORTS[entry.id];
   return {
     id: entry.id,
     models: [...entry.models],
+    ...(efforts ? { efforts: [...efforts] } : {}),
     ...(entry.fastModels ? { fastModels: [...entry.fastModels] } : {}),
     ...(entry.label ? { label: entry.label } : {}),
     ...(defaultModel ? { defaultModel } : {}),

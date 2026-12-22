@@ -149,4 +149,48 @@ describe("the composer's model reaches the turn", () => {
     }
     expect(seen).toHaveLength(0);
   });
+
+  it("sends the chosen effort to the provider and keeps it with the session", async () => {
+    const id = await newSession();
+    const deepseek = { provider: "deepseek", model: "deepseek-flash" };
+    await send(id, { ...deepseek, reasoningEffort: "max" });
+    expect((await turnRequests(1))[0].body.reasoning_effort).toBe("max");
+    expect(await session(id)).toMatchObject({ reasoningEffort: "max" });
+
+    // a message that names nothing keeps what the session has
+    await send(id, {});
+    expect((await turnRequests(2))[1].body.reasoning_effort).toBe("max");
+
+    // a pick without an effort goes back to the provider's default
+    await send(id, deepseek);
+    expect((await turnRequests(3))[2].body).not.toHaveProperty("reasoning_effort");
+    expect((await session(id)).reasoningEffort).toBeFalsy();
+  });
+
+  it("refuses an effort the provider does not offer", async () => {
+    const id = await newSession();
+    for (const body of [
+      { provider: "deepseek", model: "deepseek-flash", reasoningEffort: "medium" },
+      { provider: "custom", model: "alpha", reasoningEffort: "high" },
+      { reasoningEffort: 3 },
+    ]) {
+      expect((await send(id, body)).status).toBe(400);
+    }
+    expect(seen).toHaveLength(0);
+  });
+
+  it("lists the efforts of each provider and sends them to OpenAI too", async () => {
+    const listed = (
+      await request<Array<{ id: string; efforts?: string[] }>>(`${baseUrl}/ai/providers`)
+    ).body;
+    expect(listed.find((entry) => entry.id === "deepseek")?.efforts).toEqual(["high", "max"]);
+    expect(listed.find((entry) => entry.id === "custom")?.efforts).toBeUndefined();
+    const { buildOpenAiRequestBody } = await import("../../../src/core/llm/LlmService");
+    expect(
+      buildOpenAiRequestBody(
+        { provider: "openai", model: "gpt-5" } as never,
+        { messages: [], reasoning: { effort: "medium" } }
+      )
+    ).toMatchObject({ reasoning_effort: "medium" });
+  });
 });

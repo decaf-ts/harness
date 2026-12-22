@@ -123,14 +123,14 @@ export interface LlmFimRequest {
 
 /**
  * @description Reasoning-effort hint for providers that support it
- * @summary Only DeepSeek requests forward `effort` (and only when it is not
- * `off`) as `reasoning_effort`; `enabled` is accepted in the vocabulary but is
+ * @summary Only DeepSeek and OpenAI requests forward `effort` (and only when it
+ * is not `off`) as `reasoning_effort`; `enabled` is accepted in the vocabulary but is
  * not translated by the request builder in this module.
  * @interface LlmReasoningRequest
  * @category Llm
  */
 export interface LlmReasoningRequest {
-  effort?: "off" | "low" | "high" | "max";
+  effort?: "off" | "minimal" | "low" | "medium" | "high" | "max";
   enabled?: boolean;
 }
 
@@ -715,8 +715,8 @@ function serializeMessage(
  * `tool_call_id`; assistant messages keep tool calls and, when requested,
  * `reasoning_content`; `prefix` is forwarded for every non-tool role),
  * maps `tools`/`toolChoice`, and forwards sampling, stop, and logprob options.
- * `reasoning_effort` is emitted only for the DeepSeek provider and only when
- * `effort` is set and not `"off"`. `extra` is spread last and can override any
+ * `reasoning_effort` is emitted only for the DeepSeek and OpenAI providers and
+ * only when `effort` is set and not `"off"`. `extra` is spread last and can override any
  * generated field. Undefined fields are dropped from the returned object.
  * @param {LlmServiceConfig} config - the resolved provider configuration.
  * @param {LlmRequest} request - the caller request.
@@ -777,7 +777,9 @@ export function buildOpenAiRequestBody(
     top_logprobs: request.logprobs ? request.topLogprobs : undefined,
     prefix: request.prefix === true ? true : undefined,
     reasoning_effort:
-      config.provider === "deepseek" && effort && effort !== "off"
+      (config.provider === "deepseek" || config.provider === "openai") &&
+      effort &&
+      effort !== "off"
         ? effort
         : undefined,
     ...(request.extra ?? {}),

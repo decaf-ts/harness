@@ -127,6 +127,10 @@ export class Session extends Model {
   @prop()
   provider?: string;
 
+  /** Reasoning effort of the last message; unset keeps the provider's default. */
+  @prop()
+  reasoningEffort?: string;
+
   /**
    * Context project for the session, when the session belongs to one.
    * A session is scoped to a project, a workspace, or nothing.

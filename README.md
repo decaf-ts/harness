@@ -371,7 +371,7 @@ With the default `web` profile the server exposes:
 | `/sessions/:id/settings` | `POST` | Replace or clear the session's own settings (`{ settings }` or `{ settings: null }`; an empty body clears) |
 | `/sessions/:id/graph` | `GET` | Server-computed graph-involvement signal for the session |
 | `/sessions/:id/events` | `GET` | Durable event history (used by client replay) |
-| `/sessions/:id/messages` | `POST` | Enqueue a user message (`content`, `message`, or `input` in the body, plus optional `provider` and `model`, stored on the session; `400` for an unknown or unconfigured one); returns immediately while the turn runs in the background |
+| `/sessions/:id/messages` | `POST` | Enqueue a user message (`content`, `message`, or `input` in the body, plus optional `provider`, `model` and `reasoningEffort`, stored on the session; `400` for an unknown or unconfigured one); returns immediately while the turn runs in the background |
 | `/sessions/:id/fork` | `POST` | Fork the session at a durable message (`{ messageId, title? }`) into a child session at the closing `turn/end` of the message's turn (or the event seq when none), with `origin: "fork"`; returns `{ sessionId, sourceSessionId, boundarySeq }` and leaves the source active and listed (`400` unknown message, `404` unknown session) |
 | `/sessions/:id/turns/current/cancel` | `POST` | Abort the currently running turn (`{ reason?: string }`); returns `{ sessionId, cancelled }` (`cancelled: false` when idle, `404` for an unknown session); the agent loop records the cancelled `step/end` and `turn/end` |
 | `/settings` | `GET` / `PUT` | Read / partially update the settings singleton |
