@@ -1,5 +1,7 @@
 # Skills parity with dsh
 
+**Approved**: 2026-12-21 - user: "commands-parity, hooks-parity, skills-parity e workspace-files-tab-parity pode aprovar" (team mode: plan review waived; verification is the team reviewer's)
+
 ## Problem
 
 The harness already discovers `SKILL.md` skills (`SkillFsProvider`), merges them by rank
@@ -21,6 +23,9 @@ The harness already discovers `SKILL.md` skills (`SkillFsProvider`), merges them
   watching cannot be configured, persisted or validated.
 - The skill row does not match dsh: title `Skill`, an `Instructions` card, first error line on
   failure, running highlight; a sent `/name` token cannot open its `SKILL.md` preview.
+- The live workspace chat never shows the skill row or a `/name` chip: it passes `[groupTools]="true"`
+  (`harness-workspace-chat.component.html:66`), which folds `skill` calls into the generic tool group,
+  and user messages arrive without `parts`, so `chat-message` prints them as a plain paragraph.
 - No size limit, symlink confinement or frontmatter validation on skill files.
 
 When this ships, a user can author a skill in any of the dsh roots, control who may invoke it,
@@ -34,19 +39,26 @@ Reuses `SkillRegistryService`, `SkillFsProvider`, `SkillCatalogPublisher`, `Skil
 and the commands-parity `DcfHarnessCommandDirectoryService` for the `/` menu.
 
 1. `SkillFsProvider` (exists) - scans six ranked roots, parses frontmatter including invocation
-   keys, rejects oversized files and symlinks escaping their root, reports `complete`
+   keys, skips oversized files and symlinks escaping their root, reports `complete`
 2. `SkillRegistryService` (exists) - merges by rank, carries `invocation` and `complete`, applies
    `excludedSkills`, returns `SkillCatalogSnapshot`
 3. `SkillCatalogPublisher` (exists) - appends the initial `skills/catalog-update` before the first
    request of each agent session, then replacements; descriptions capped by
    `catalogDescriptionMaxLength`; an incomplete snapshot adds a warning line
-4. `SkillInvocationService` (new, core) - on `user/message`, resolves a leading `/name` that names a
-   user-invocable skill and no host command, and injects its `<skill_content>` into the step
+4. `SkillInvocationService` (new, core) - a bus handler on `user/message`, which the loop awaits before
+   it derives the request (`AgentLoopService.ts:680-705`); resolves a leading `/name` that names a
+   user-invocable skill and no host command, and appends its `<skill_content>` as a durable
+   `developer/message` event (existing type, `messageField: "message"`) whose message has role `user`
 5. `GET /skills` (exists, extended) - summaries with `invocation`; `GET /skills/:name/source` (new) -
    bounded raw `SKILL.md` text for the preview
-6. `skills` settings group (new) - shared validator, decorated settings model, Settings section
-7. UI - `chat-skill-row` (exists) restyled to dsh; `chat-reference-text` (exists) `/name` click opens the source
-   preview in the right sidebar; skill rows feed the commands-parity `/` menu
+6. `skills` settings group (new) - shared validator, decorated settings model, Settings section;
+   the server pushes the group into `SkillRegistryService.configure(...)` at boot and after each
+   `SettingsService.update`, and the registry forwards it to providers that implement `configure`
+7. UI - `chat-skill-row` (exists) restyled to dsh and `chat-message` (exists) keeps it out of the tool
+   group; `chat-reference-text` (exists) `/name` click calls `DcfHarnessSkillPreviewService` (new,
+   `src/ui/agent/services`), which reads through the `AGENT_SKILL_TRANSPORT` token and asks the app
+   shell, through `AGENT_SKILL_PREVIEW_OPENER`, to open the `skill.source` right-panel entry
+   (`right-panel.registry.ts` gains `requestRightPanelEntry`); skill rows feed the commands-parity `/` menu
 
 ```mermaid
 sequenceDiagram
@@ -57,16 +69,21 @@ sequenceDiagram
     participant G as GET /skills/:name/source
     participant T as skills settings group
     participant U as chat-reference-text
+    participant M as chat-message
     participant W as chat-skill-row
+    participant N as DcfHarnessSkillPreviewService
     T->>F: 1. customRoots, watch
     F->>R: 2. candidates with invocation, complete
     R->>P: 3. snapshot, excludedSkills applied
     U->>I: 4. user/message "/review-pr now"
     I->>R: 4. get("review-pr") if user-invocable
-    U->>G: 5. click /name token
+    M->>U: 7. user text
+    U->>N: 5. click /name token
+    N->>G: 5. through AGENT_SKILL_TRANSPORT
     G->>R: 5. load listed skill
     U->>T: 6. PUT /settings skills
-    P-->>W: 7. skill tool row and catalog rendered
+    P-->>M: 7. skill tool part
+    M->>W: 7. rendered outside the tool group
 ```
 
 **Changes underneath**
@@ -75,7 +92,9 @@ sequenceDiagram
 | --- | --- |
 | domain | new term: `SkillInvocationPolicy` `{ modelInvocable, userInvocable }` - every summary carries it, defaults `true`/`true` |
 | domain | new term: `SkillCatalogSnapshot` `{ skills, complete }` - `complete` false when any provider or root failed |
-| domain | existing term: `SkillLayer` gains `project-agents` and `user-agents` sources; the registry still ranks by number |
+| domain | existing term: `SkillLayer` keeps `project`, `custom` and `user` and gains `project-agents` and `user-agents`; the registry still ranks by number. `POST /skills/:name` still writes only to `project`, `custom` and `user` |
+| domain | `SkillProvider.discover()` may answer `{ skills, complete }` as well as the plain array plugins return today (read as complete) |
+| session log | a user-invoked skill is a `developer/message` event with `{ message: { id, role: "user", content }, source: { kind: "skill", name } }`; the chat does not render it as a bubble |
 | stored data | settings document gains a `skills` group; absent group reads as defaults, so no migration |
 | session log | `skills/catalog-update` payload gains `complete` and `initial`; older events without them replay as `complete: true`, `initial: false` |
 
@@ -93,18 +112,18 @@ New: `SkillPreferences`, `SkillInvocationPolicy`, `SkillCatalogSnapshot`. One-wa
 
 | Route | In | Out | Status | Who |
 | --- | --- | --- | --- | --- |
-| `GET /skills` | - | `SkillSummary[]` with `invocation` | `200`, `403` | the local client passing the server Origin/Host mediation; any other origin gets `403` |
-| `GET /skills/:name/source` | kebab-case `name` | `{ name, path, content, truncated }` | `200`, `400` invalid name, `404` unknown or excluded, `403` | same mediation; read-only |
-| `GET /settings` / `PUT /settings` | `{ skills: SkillPreferences }` | settings document | `200`, `400` `ValidationError`, `403` | same mediation; a foreign origin gets `403` |
+| `GET /skills` | - | `SkillSummary[]` with `invocation` | `200`, `403` | the local client passing the server Host mediation; a foreign Host gets `403`. The mediation checks Origin on writes only; a foreign-origin page cannot read the answer because no CORS header is sent |
+| `GET /skills/:name/source` | kebab-case `name` | `{ name, path?, content, truncated }` | `200`, `400` invalid name, `404` unknown or excluded, `403` | same mediation; read-only |
+| `GET /settings` / `PUT /settings` | `{ skills: SkillPreferences }` | settings document | `200`, `400` `ValidationError`, `403` | same mediation; a foreign Host or, on `PUT`, a foreign Origin gets `403` |
 
-`POST /skills/:name` (save) is unchanged; it gains the same size limit as discovery.
+`POST /skills/:name` (save) is unchanged; it gains the same size limit as discovery (`400` `ValidationError` over 256 KiB).
 
 ## Landing
 
 | One-way door | Literal shape | Alternative rejected |
 | --- | --- | --- |
 | frontmatter keys | `disable-model-invocation: true` and `user-invocable: false`, exact kebab-case, omitted means invocable | camelCase keys - breaks skills shared with dsh and Claude Code |
-| root ranks | `project-harness` 100 `<projectRoot>/.harness/skills`, `project-agents` 200 `<projectRoot>/.agents/skills`, `custom` 300 `skills.customRoots`, `user-harness` 400 `~/.decaf-harness/skills`, `user-agents` 500 `~/.agents/skills`; bundled providers keep their own rank (creator 50) | a separate `.dsh` root - this is not dsh |
+| root ranks | `project-harness` 100 `<projectRoot>/.harness/skills`, `project-agents` 200 `<projectRoot>/.agents/skills`, `custom` 300 `skills.customRoots`, `user-harness` 400 `~/.decaf-harness/skills`, `user-agents` 500 `~/.agents/skills`; bundled providers keep their own rank (creator, gen-ui and modlens 50, creator decaf 60, workflow 150/200/250, memory 100/300) | a separate `.dsh` root - this is not dsh |
 | settings group | `skills: { catalogDescriptionMaxLength: number (default 500, min 3, max 2000), excludedSkills: string[] (kebab-case, max 200), customRoots: string[] (absolute, max 20), watch: boolean (default true) }` | per-plugin settings - skills are core |
 | `skills/catalog-update` payload | adds `complete: boolean`, `initial: boolean`; existing fields unchanged | a new event type - the client mapping and replay already read this one |
 | `GET /skills/:name/source` | returns at most 256 KiB, `truncated: true` past it | returning the absolute path to the client for a generic file read - opens a path read outside the workspace |
@@ -120,6 +139,8 @@ Skills come from the dsh-equivalent roots with their invocation policy, inside s
 **Acceptance Criteria**
 
 1. The system SHALL scan the five filesystem roots of the Landing table in rank order, and a name in a lower-rank root SHALL win over the same name in a higher-rank root
+   - `project-harness` is the nearest `.git` ancestor of the workspace, else the workspace; when they
+     differ, `<workspace>/.harness/skills` is scanned first at the same rank and stays the write target
    - `review` in `.harness/skills` and in `~/.agents/skills` -> the `.harness` one wins
 2. WHEN a skill's frontmatter has `disable-model-invocation: true` THEN its summary SHALL carry `modelInvocable: false`; WHEN it has `user-invocable: false` THEN `userInvocable: false`; omitted keys SHALL default to `true`
 3. IF a skill file is larger than 256 KiB, or is a symlink whose real path leaves its root, or its name is not kebab-case THEN the provider SHALL skip it and log one warning, and other skills SHALL still load
@@ -146,8 +167,11 @@ A user can invoke a skill directly.
 
 11. WHEN a user message starts with `/name` that names a user-invocable skill and no host command THEN the step input SHALL carry that skill's `<skill_content>` block and the literal user text
 12. IF `/name` names a host command THEN the command SHALL run and no skill SHALL be injected
+    - waits for commands-parity: no command has a slash name before it
 13. IF `/name` names an unknown, excluded or non-user-invocable skill THEN the message SHALL be sent as plain text with no injection
+    - server behaviour; once commands-parity ships, its composer refuses an unknown `/name` before it is sent (its AC 24)
 14. The `/` menu SHALL list user-invocable skills as a skills group, and a skill with `modelInvocable: false` SHALL carry the localized user-only prefix in its description
+    - waits for commands-parity, which owns the menu
 
 ### S4: Skill UI (P2)
 
@@ -156,9 +180,10 @@ The skill row and the `/name` preview match dsh.
 **Acceptance Criteria**
 
 15. The collapsed skill row SHALL show the skill icon, the title `Skill` and the requested name; while running it SHALL carry the highlight; on failure it SHALL show the first error line instead of the name
+    - it shows in the workspace chat too, outside the folded tool group
 16. WHEN a settled skill row is expanded THEN it SHALL show a card titled `Instructions` with the exact durable tool output, bounded in height with scroll
 17. WHEN the user clicks a `/name` token of a known skill in a sent message THEN the right sidebar SHALL show that skill's source text from `GET /skills/:name/source`; a skill without a path SHALL render the token as a plain label
-18. The row and the card SHALL be keyboard operable (Enter and Space toggle, `aria-expanded`), use only Tailwind tokens with `dark:` pairs, and keep `dcf-` hooks
+18. The row and the card SHALL be keyboard operable (Enter and Space toggle, `aria-expanded`), take colours only from `var(--dcf-harness-*)` tokens or Tailwind tokens with their `dark:` pair, and keep `dcf-` hooks
 
 ### S5: Skill settings (P1)
 
@@ -176,6 +201,7 @@ The skill catalog is configurable and persisted.
 **Acceptance Criteria**
 
 23. WHEN `GET /skills/:name/source` names a known, non-excluded skill THEN it SHALL return its raw text, at most 256 KiB, with `truncated` set when cut
+    - a filesystem skill over the limit is skipped by AC 3; the cut applies to a file another provider lists
 24. IF the name is not kebab-case THEN it SHALL return `400`; IF unknown or excluded THEN `404`; the response SHALL never read a path the provider did not list
 
 ## Out of scope
@@ -200,13 +226,17 @@ The skill catalog is configurable and persisted.
 | file size limit | 256 KiB per skill file | dsh sets none; prevents a giant file filling the prompt | n |
 | user-only prefix text | `[user only]` localized via i18n | dsh shows a localized marker | n |
 
-**Open questions:**
+**Open questions:** none open. The owner approved the plan without answering these one by one, so the
+recommended option of each is applied:
 
-- OD-1: frontmatter parsing stays the current line parser extended for booleans (recommended) vs. adding a YAML dependency - chose the line parser; nested YAML values are not supported.
-- OD-2: skill-badge provider - recommended out of scope (dsh branding); owner may want a decaf badge equivalent later.
-- OD-3: `GET /skills/:name/source` vs. reusing the workspace file preview - chose the new bounded endpoint because user-root skills sit outside the workspace.
-- OD-4: settings take effect live for cap and exclusions; `customRoots` and `watch` re-register the provider live (recommended) vs. on restart.
-- OD-5: the component that renders the skill source in the right sidebar (AC 17) is not named. Recommended: new core UI `DcfHarnessSkillSourcePreviewComponent` in `src/ui/agent/components/harness-skill-source-preview/` (no plugin owns skills), fetching through the `src/ui/agent/tokens/` injection token and registered by `src/frontend` through `right-panel.registration.ts`. Also: `src/frontend/tsconfig.spec.json` does not include `../ui/agent/**/*.spec.ts`, so the `Run fe` agent specs need that glob (shared with commands-parity; whichever lands first adds it).
+- OD-1: frontmatter keeps the current line parser, extended for booleans; no YAML dependency, no nested values.
+- OD-2: the skill badge stays out of scope.
+- OD-3: `GET /skills/:name/source`, a new bounded endpoint, instead of the workspace file preview.
+- OD-4: every `skills` setting takes effect live, `customRoots` and `watch` included.
+- OD-5: `DcfHarnessSkillSourcePreviewComponent` in
+  `src/ui/agent/components/harness-skill-source-preview/`, registered by
+  `src/frontend/src/app/plugins/skill-source-panel.registration.ts` in the registry
+  `src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`.
 
 ## Sources
 
@@ -221,7 +251,7 @@ The skill catalog is configurable and persisted.
 ## Skills
 
 - `harness-plugin` (repo) - skill providers and base bundle registration.
-- `harness-ui-components` (repo) - placement and naming: the skill UI is product core and no plugin owns it, so `chat-skill-row` and `chat-reference-text` are edited where they are, in `src/ui/agent` (existing classes `DcfChatSkillRowComponent` and `DcfChatReferenceTextComponent` keep their names); the `GET /skills/:name/source` preview fetch goes through an injection token in `src/ui/agent/tokens/` (interface in `src/shared`), never through `src/frontend`; any new class is `DcfHarness<Name><Type>`.
+- `harness-ui-components` (repo) - placement and naming: the skill UI is product core and no plugin owns it, so `chat-skill-row` and `chat-reference-text` are edited where they are, in `src/ui/agent` (existing classes `DcfChatSkillRowComponent` and `DcfChatReferenceTextComponent` keep their names); the skill list and the `GET /skills/:name/source` fetch go through the injection token `AGENT_SKILL_TRANSPORT` in `src/ui/agent/tokens/` (interface `SkillTransport` in `src/shared/skills`), bound by `src/frontend`; `src/ui` never imports `src/frontend`; any new class is `DcfHarness<Name><Type>`.
 - `decaf-angular-consumer` (repo) - Settings section and chat screen, library-first.
 - `decaf-angular-component` (repo) - `chat-skill-row` and `chat-reference-text` with `theme.ts`.
 - `decaf-angular-styling` (repo) - Tailwind tokens, `dark:` pairs, `dcf-` prefix.

@@ -17,6 +17,10 @@ const VALIDATION_FIELD_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ["sidebarCollapse", "sidebarCollapse"],
   ["sidebarActions", "sidebarActions"],
   ["defaultEditor", "defaultEditor"],
+  ["catalogDescriptionMaxLength", "catalogDescriptionMaxLength"],
+  ["excludedSkills", "excludedSkills"],
+  ["customRoots", "customRoots"],
+  ["watch", "watch"],
 ];
 
 /**
