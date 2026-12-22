@@ -1,0 +1,590 @@
+{
+  "screenshots": [
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-defaults-1280-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-untrusted-1280-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-loaded-1280-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-invalid-1280-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-empty-1280-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-loading-1280-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-failed-1280-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-defaults-1280-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-loaded-1280-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-invalid-1280-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-empty-1280-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-loading-1280-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-failed-1280-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-analog-providers-1280-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-defaults-1280-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-untrusted-1280-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-loaded-1280-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-invalid-1280-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-empty-1280-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-loading-1280-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-failed-1280-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-defaults-1280-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-loaded-1280-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-invalid-1280-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-empty-1280-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-loading-1280-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-failed-1280-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-analog-providers-1280-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-defaults-390-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-untrusted-390-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-loaded-390-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-invalid-390-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-empty-390-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-loading-390-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-failed-390-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-defaults-390-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-loaded-390-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-invalid-390-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-empty-390-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-loading-390-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-failed-390-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-analog-providers-390-light.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-defaults-390-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-untrusted-390-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-loaded-390-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-invalid-390-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-empty-390-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-loading-390-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-hooks-failed-390-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-defaults-390-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-loaded-390-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-invalid-390-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-empty-390-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-loading-390-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-webhooks-failed-390-dark.png",
+    "/home/demerson/development/pdm/harness/workdocs/ai/specs/features/hooks-parity/evidence/after-analog-providers-390-dark.png"
+  ],
+  "checks": [
+    {
+      "name": "light class at http://127.0.0.1:4895/settings/hooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-tablet plt-desktop md"
+    },
+    {
+      "name": "scenario1 untrusted row with commands and Trust",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard focus after trust 1280-light",
+      "ok": true,
+      "detail": "hooks-remove-project-claude-code"
+    },
+    {
+      "name": "invalid timeout disables Save 1280-light",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "remove question 1280-light",
+      "ok": true,
+      "detail": "Remove this hook source?\nRemove\nCancel"
+    },
+    {
+      "name": "empty text 1280-light",
+      "ok": true,
+      "detail": "No hook sources. Add a Claude Code or Codex hooks file."
+    },
+    {
+      "name": "keyboard focus after removal 1280-light",
+      "ok": false,
+      "detail": "hooks-save"
+    },
+    {
+      "name": "keyboard focus after add 1280-light",
+      "ok": true,
+      "detail": "{\"testid\":\"hooks-add-path\",\"tag\":\"INPUT\",\"inPath\":true}"
+    },
+    {
+      "name": "keyboard focusables present 1280-light",
+      "ok": true,
+      "detail": "16"
+    },
+    {
+      "name": "light class at http://127.0.0.1:4895/settings/hooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-tablet plt-desktop md"
+    },
+    {
+      "name": "hooks failed banner 1280-light",
+      "ok": true,
+      "detail": "Could not load hooks settings: [HarnessHooksHttpError][500] Hooks request GET /plugins failed with HTTP 500: Simulated failure\nRetry"
+    },
+    {
+      "name": "light class at http://127.0.0.1:4895/settings/hooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-tablet plt-desktop md"
+    },
+    {
+      "name": "light class at http://127.0.0.1:4895/settings/webhooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-tablet plt-desktop md"
+    },
+    {
+      "name": "webhook defaults 1280-light",
+      "ok": true,
+      "detail": "Webhooks\n\nConfigure the signed GitHub webhook ingress and inspect the registered rule ids.\n\nEnable GitHub webhook\nSource"
+    },
+    {
+      "name": "webhook invalid path disables Save 1280-light",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "webhook invalid max body disables Save 1280-light",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light class at http://127.0.0.1:4895/settings/webhooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-tablet plt-desktop md"
+    },
+    {
+      "name": "webhooks failed banner 1280-light",
+      "ok": true,
+      "detail": "Could not load webhooks settings: [HarnessWebhookHttpError][500] Webhook request GET /plugins failed with HTTP 500: Simulated failure\nRetry"
+    },
+    {
+      "name": "light class at http://127.0.0.1:4895/settings/webhooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-tablet plt-desktop md"
+    },
+    {
+      "name": "light class at http://127.0.0.1:4895/settings/providers",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-tablet plt-desktop md"
+    },
+    {
+      "name": "dark class at http://127.0.0.1:4895/settings/hooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-tablet plt-desktop md dcf-palette-dark"
+    },
+    {
+      "name": "scenario1 untrusted row with commands and Trust",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard focus after trust 1280-dark",
+      "ok": true,
+      "detail": "hooks-remove-project-claude-code"
+    },
+    {
+      "name": "invalid timeout disables Save 1280-dark",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "remove question 1280-dark",
+      "ok": true,
+      "detail": "Remove this hook source?\nRemove\nCancel"
+    },
+    {
+      "name": "empty text 1280-dark",
+      "ok": true,
+      "detail": "No hook sources. Add a Claude Code or Codex hooks file."
+    },
+    {
+      "name": "keyboard focus after removal 1280-dark",
+      "ok": false,
+      "detail": "hooks-save"
+    },
+    {
+      "name": "keyboard focus after add 1280-dark",
+      "ok": true,
+      "detail": "{\"testid\":\"hooks-add-path\",\"tag\":\"INPUT\",\"inPath\":true}"
+    },
+    {
+      "name": "keyboard focusables present 1280-dark",
+      "ok": true,
+      "detail": "16"
+    },
+    {
+      "name": "dark class at http://127.0.0.1:4895/settings/hooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-tablet plt-desktop md dcf-palette-dark"
+    },
+    {
+      "name": "hooks failed banner 1280-dark",
+      "ok": true,
+      "detail": "Could not load hooks settings: [HarnessHooksHttpError][500] Hooks request GET /plugins failed with HTTP 500: Simulated failure\nRetry"
+    },
+    {
+      "name": "dark class at http://127.0.0.1:4895/settings/hooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-tablet plt-desktop md dcf-palette-dark"
+    },
+    {
+      "name": "dark class at http://127.0.0.1:4895/settings/webhooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-tablet plt-desktop md dcf-palette-dark"
+    },
+    {
+      "name": "webhook defaults 1280-dark",
+      "ok": true,
+      "detail": "Webhooks\n\nConfigure the signed GitHub webhook ingress and inspect the registered rule ids.\n\nEnable GitHub webhook\nSource"
+    },
+    {
+      "name": "webhook invalid path disables Save 1280-dark",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "webhook invalid max body disables Save 1280-dark",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark class at http://127.0.0.1:4895/settings/webhooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-tablet plt-desktop md dcf-palette-dark"
+    },
+    {
+      "name": "webhooks failed banner 1280-dark",
+      "ok": true,
+      "detail": "Could not load webhooks settings: [HarnessWebhookHttpError][500] Webhook request GET /plugins failed with HTTP 500: Simulated failure\nRetry"
+    },
+    {
+      "name": "dark class at http://127.0.0.1:4895/settings/webhooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-tablet plt-desktop md dcf-palette-dark"
+    },
+    {
+      "name": "dark class at http://127.0.0.1:4895/settings/providers",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-tablet plt-desktop md dcf-palette-dark"
+    },
+    {
+      "name": "light class at http://127.0.0.1:4895/settings/hooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-desktop md"
+    },
+    {
+      "name": "scenario1 untrusted row with commands and Trust",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard focus after trust 390-light",
+      "ok": true,
+      "detail": "hooks-remove-project-claude-code"
+    },
+    {
+      "name": "invalid timeout disables Save 390-light",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "remove question 390-light",
+      "ok": true,
+      "detail": "Remove this hook source?\nRemove\nCancel"
+    },
+    {
+      "name": "empty text 390-light",
+      "ok": true,
+      "detail": "No hook sources. Add a Claude Code or Codex hooks file."
+    },
+    {
+      "name": "keyboard focus after removal 390-light",
+      "ok": false,
+      "detail": "hooks-save"
+    },
+    {
+      "name": "keyboard focus after add 390-light",
+      "ok": true,
+      "detail": "{\"testid\":\"hooks-add-path\",\"tag\":\"INPUT\",\"inPath\":true}"
+    },
+    {
+      "name": "keyboard focusables present 390-light",
+      "ok": true,
+      "detail": "16"
+    },
+    {
+      "name": "light class at http://127.0.0.1:4895/settings/hooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-desktop md"
+    },
+    {
+      "name": "hooks failed banner 390-light",
+      "ok": true,
+      "detail": "Could not load hooks settings: [HarnessHooksHttpError][500] Hooks request GET /plugins failed with HTTP 500: Simulated failure\nRetry"
+    },
+    {
+      "name": "light class at http://127.0.0.1:4895/settings/hooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-desktop md"
+    },
+    {
+      "name": "light class at http://127.0.0.1:4895/settings/webhooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-desktop md"
+    },
+    {
+      "name": "webhook defaults 390-light",
+      "ok": true,
+      "detail": "Webhooks\n\nConfigure the signed GitHub webhook ingress and inspect the registered rule ids.\n\nEnable GitHub webhook\nSource"
+    },
+    {
+      "name": "webhook invalid path disables Save 390-light",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "webhook invalid max body disables Save 390-light",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light class at http://127.0.0.1:4895/settings/webhooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-desktop md"
+    },
+    {
+      "name": "webhooks failed banner 390-light",
+      "ok": true,
+      "detail": "Could not load webhooks settings: [HarnessWebhookHttpError][500] Webhook request GET /plugins failed with HTTP 500: Simulated failure\nRetry"
+    },
+    {
+      "name": "light class at http://127.0.0.1:4895/settings/webhooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-desktop md"
+    },
+    {
+      "name": "light class at http://127.0.0.1:4895/settings/providers",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-desktop md"
+    },
+    {
+      "name": "dark class at http://127.0.0.1:4895/settings/hooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-desktop md dcf-palette-dark"
+    },
+    {
+      "name": "scenario1 untrusted row with commands and Trust",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard focus after trust 390-dark",
+      "ok": true,
+      "detail": "hooks-remove-project-claude-code"
+    },
+    {
+      "name": "invalid timeout disables Save 390-dark",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "remove question 390-dark",
+      "ok": true,
+      "detail": "Remove this hook source?\nRemove\nCancel"
+    },
+    {
+      "name": "empty text 390-dark",
+      "ok": true,
+      "detail": "No hook sources. Add a Claude Code or Codex hooks file."
+    },
+    {
+      "name": "keyboard focus after removal 390-dark",
+      "ok": false,
+      "detail": "hooks-save"
+    },
+    {
+      "name": "keyboard focus after add 390-dark",
+      "ok": true,
+      "detail": "{\"testid\":\"hooks-add-path\",\"tag\":\"INPUT\",\"inPath\":true}"
+    },
+    {
+      "name": "keyboard focusables present 390-dark",
+      "ok": true,
+      "detail": "16"
+    },
+    {
+      "name": "dark class at http://127.0.0.1:4895/settings/hooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-desktop md dcf-palette-dark"
+    },
+    {
+      "name": "hooks failed banner 390-dark",
+      "ok": true,
+      "detail": "Could not load hooks settings: [HarnessHooksHttpError][500] Hooks request GET /plugins failed with HTTP 500: Simulated failure\nRetry"
+    },
+    {
+      "name": "dark class at http://127.0.0.1:4895/settings/hooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-desktop md dcf-palette-dark"
+    },
+    {
+      "name": "dark class at http://127.0.0.1:4895/settings/webhooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-desktop md dcf-palette-dark"
+    },
+    {
+      "name": "webhook defaults 390-dark",
+      "ok": true,
+      "detail": "Webhooks\n\nConfigure the signed GitHub webhook ingress and inspect the registered rule ids.\n\nEnable GitHub webhook\nSource"
+    },
+    {
+      "name": "webhook invalid path disables Save 390-dark",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "webhook invalid max body disables Save 390-dark",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark class at http://127.0.0.1:4895/settings/webhooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-desktop md dcf-palette-dark"
+    },
+    {
+      "name": "webhooks failed banner 390-dark",
+      "ok": true,
+      "detail": "Could not load webhooks settings: [HarnessWebhookHttpError][500] Webhook request GET /plugins failed with HTTP 500: Simulated failure\nRetry"
+    },
+    {
+      "name": "dark class at http://127.0.0.1:4895/settings/webhooks",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-desktop md dcf-palette-dark"
+    },
+    {
+      "name": "dark class at http://127.0.0.1:4895/settings/providers",
+      "ok": true,
+      "detail": "has-dark-mode ion-ce plt-desktop md dcf-palette-dark"
+    },
+    {
+      "name": "scenario6 enable webhook config",
+      "ok": true,
+      "detail": "201"
+    },
+    {
+      "name": "scenario6 signed delivery 202",
+      "ok": true,
+      "detail": "202"
+    },
+    {
+      "name": "scenario6 wrong signature 401",
+      "ok": true,
+      "detail": "401"
+    },
+    {
+      "name": "scenario4 trust project hook",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "scenario4 blocked message accepted",
+      "ok": true,
+      "detail": "201"
+    },
+    {
+      "name": "scenario4 UserPromptSubmit block ends turn with reason",
+      "ok": true,
+      "detail": "{\"id\":\"58db6e2c-9512-4755-b3a8-bc5344d1bc08:6\",\"sessionId\":\"58db6e2c-9512-4755-b3a8-bc5344d1bc08\",\"seq\":6,\"type\":\"turn/end\",\"payload\":{\"turnId\":\"3e3b10fc-5e5e-4008-8650-58715a766312\",\"agentId\":\"agent-58db6e2c-9512-4755-b3a8-bc5344d1bc08\",\"sessionId\":\"58db6e2c-9512-4755-b3a8-bc5344d1bc08\",\"status\":\"f"
+    }
+  ],
+  "keyboard": [
+    {
+      "step": "after trust",
+      "width": 1280,
+      "scheme": "light",
+      "focused": "hooks-remove-project-claude-code"
+    },
+    {
+      "step": "after removal",
+      "width": 1280,
+      "scheme": "light",
+      "focused": "hooks-save"
+    },
+    {
+      "step": "after add",
+      "width": 1280,
+      "scheme": "light",
+      "focused": "{\"testid\":\"hooks-add-path\",\"tag\":\"INPUT\",\"inPath\":true}"
+    },
+    {
+      "step": "focusable count",
+      "width": 1280,
+      "scheme": "light",
+      "count": 16
+    },
+    {
+      "step": "after trust",
+      "width": 1280,
+      "scheme": "dark",
+      "focused": "hooks-remove-project-claude-code"
+    },
+    {
+      "step": "after removal",
+      "width": 1280,
+      "scheme": "dark",
+      "focused": "hooks-save"
+    },
+    {
+      "step": "after add",
+      "width": 1280,
+      "scheme": "dark",
+      "focused": "{\"testid\":\"hooks-add-path\",\"tag\":\"INPUT\",\"inPath\":true}"
+    },
+    {
+      "step": "focusable count",
+      "width": 1280,
+      "scheme": "dark",
+      "count": 16
+    },
+    {
+      "step": "after trust",
+      "width": 390,
+      "scheme": "light",
+      "focused": "hooks-remove-project-claude-code"
+    },
+    {
+      "step": "after removal",
+      "width": 390,
+      "scheme": "light",
+      "focused": "hooks-save"
+    },
+    {
+      "step": "after add",
+      "width": 390,
+      "scheme": "light",
+      "focused": "{\"testid\":\"hooks-add-path\",\"tag\":\"INPUT\",\"inPath\":true}"
+    },
+    {
+      "step": "focusable count",
+      "width": 390,
+      "scheme": "light",
+      "count": 16
+    },
+    {
+      "step": "after trust",
+      "width": 390,
+      "scheme": "dark",
+      "focused": "hooks-remove-project-claude-code"
+    },
+    {
+      "step": "after removal",
+      "width": 390,
+      "scheme": "dark",
+      "focused": "hooks-save"
+    },
+    {
+      "step": "after add",
+      "width": 390,
+      "scheme": "dark",
+      "focused": "{\"testid\":\"hooks-add-path\",\"tag\":\"INPUT\",\"inPath\":true}"
+    },
+    {
+      "step": "focusable count",
+      "width": 390,
+      "scheme": "dark",
+      "count": 16
+    }
+  ]
+}
