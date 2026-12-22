@@ -2,7 +2,8 @@
  * @module harness-terminal/ui/components/terminal/terminal.component
  * @description terminal panel panel.
  * @summary Mounts the for-angular `TerminalEmulatorComponent` and drives one persistent PTY
- * session through {@link TerminalPtyClient}: opens a session on mount with the owner resolved from
+ * session through its transport (the `transport` input, then {@link TERMINAL_PTY_TRANSPORT}, then
+ * {@link TerminalPtyClient}): opens a session on mount with the owner resolved from
  * the `sessionId` input, applies reconnect snapshots through `reset` with CRLF lines, forwards
  * emulator input and resize events, polls the session every 700 ms sequentially, surfaces failures
  * in a notice with a `role="alert"` and Reconnect or New terminal (the status line is screen-reader
@@ -35,6 +36,7 @@ import type {
   TerminalEmulatorSnapshot,
 } from "@decaf-ts/for-angular/terminal";
 import { TerminalPtyClient } from "../../transport/terminal-pty.client";
+import { TERMINAL_PTY_TRANSPORT } from "../../transport/terminal-pty.transport";
 import {
   DEFAULT_PTY_OWNER,
   TERMINAL_POLL_INTERVAL_MS,
@@ -80,10 +82,17 @@ export class TerminalComponent implements OnInit, OnDestroy {
   readonly apiBaseUrl = input<string>("");
   /** Bearer token passed by the host; no `Authorization` header when absent. */
   readonly apiToken = input<string | undefined>(undefined);
-  /** Optional transport override for specs; omitted in production to use the fetch client. */
+  /**
+   * PTY transport of this terminal. It wins over the app-wide `TERMINAL_PTY_TRANSPORT`; without
+   * either, the terminal uses {@link TerminalPtyClient} with `apiBaseUrl` and `apiToken`. It is read
+   * once, when the terminal opens: a later change has no effect.
+   */
   readonly transport = input<TerminalPtyTransport | undefined>(undefined);
 
   private readonly translate = inject(TranslateService);
+  private readonly appTransport = inject(TERMINAL_PTY_TRANSPORT, {
+    optional: true,
+  });
   private readonly emulator = viewChild(TerminalEmulatorComponent);
 
   /** Current PTY session state rendered by the toolbar and alert. */
@@ -257,6 +266,7 @@ export class TerminalComponent implements OnInit, OnDestroy {
       const base = (this.apiBaseUrl() ?? "").trim();
       this.client =
         this.transport() ??
+        this.appTransport ??
         new TerminalPtyClient(base, { token: this.apiToken() });
     }
     return this.client as TerminalPtyTransport;

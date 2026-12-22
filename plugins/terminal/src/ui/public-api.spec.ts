@@ -32,6 +32,7 @@ describe("@decaf-ts/harness-terminal/ui", () => {
       "HarnessTerminalHttpError",
       "TERMINAL_INTERACTION_KINDS",
       "TERMINAL_INTERACTION_STATUSES",
+      "TERMINAL_PTY_TRANSPORT",
       "TERMINAL_SETTINGS_PANEL_ID",
       "TerminalComponent",
       "TerminalInteraction",
@@ -39,6 +40,7 @@ describe("@decaf-ts/harness-terminal/ui", () => {
       "TerminalSettings",
       "isTerminalInteractionKind",
       "isTerminalInteractionStatus",
+      "provideTerminalPtyTransport",
     ]);
   });
 });

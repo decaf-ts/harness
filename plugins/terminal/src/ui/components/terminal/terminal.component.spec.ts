@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Terminal as StubTerminal } from "../../testing/xterm.stub";
-import type { Provider } from "@angular/core";
+import type { EnvironmentProviders, Provider } from "@angular/core";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
@@ -9,6 +9,7 @@ import { provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { TerminalEmulatorComponent } from "@decaf-ts/for-angular/terminal";
 import { TerminalComponent } from "./terminal.component";
 import { HarnessTerminalClientError } from "../../transport/terminal-pty.client";
+import { provideTerminalPtyTransport } from "../../transport/terminal-pty.transport";
 import type {
   TerminalPtySnapshotFrame,
   TerminalPtyStateFrame,
@@ -199,7 +200,9 @@ function installFetch(
 
 const activeFixtures: ComponentFixture<TerminalComponent>[] = [];
 
-function configureTestBed(extraProviders: Provider[] = []): void {
+function configureTestBed(
+  extraProviders: (Provider | EnvironmentProviders)[] = []
+): void {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -213,16 +216,32 @@ function configureTestBed(extraProviders: Provider[] = []): void {
   translate.use("en");
 }
 
-function mount(inputs: {
-  sessionId?: string;
-  apiBaseUrl?: string;
-  apiToken?: string;
-  transport?: FakeTransport;
-}): {
+/** Provide an app-wide transport class that forwards every call to the fake. */
+function provideFakeTransport(fake: FakeTransport): EnvironmentProviders {
+  const target = asTransport(fake);
+  class AppWideTransport implements TerminalPtyTransport {
+    readonly open = target.open;
+    readonly reconnect = target.reconnect;
+    readonly input = target.input;
+    readonly resize = target.resize;
+    readonly close = target.close;
+  }
+  return provideTerminalPtyTransport(AppWideTransport);
+}
+
+function mount(
+  inputs: {
+    sessionId?: string;
+    apiBaseUrl?: string;
+    apiToken?: string;
+    transport?: FakeTransport;
+  },
+  extraProviders: (Provider | EnvironmentProviders)[] = []
+): {
   fixture: ComponentFixture<TerminalComponent>;
   el: HTMLElement;
 } {
-  configureTestBed();
+  configureTestBed(extraProviders);
   const fixture = TestBed.createComponent(TerminalComponent);
   if (inputs.transport) {
     fixture.componentRef.setInput("transport", asTransport(inputs.transport));
@@ -825,5 +844,57 @@ describe("TerminalComponent", () => {
     expect(
       buttonByTestId(el, "terminal-new").getAttribute("aria-label")
     ).toBe("New terminal");
+  });
+
+  it("uses the app-wide transport when no input is given", async () => {
+    const calls = installFetch(() => fakeResponse(snapshot()));
+    const appWide = makeTransport();
+    const { fixture } = mount(
+      { sessionId: "session-1", apiBaseUrl: "http://127.0.0.1:3999" },
+      [provideFakeTransport(appWide)]
+    );
+    await settle(fixture);
+    expect(appWide.open).toHaveBeenCalledTimes(1);
+    expect(appWide.open).toHaveBeenCalledWith("session-1", {});
+    destroyFixture(fixture);
+    expect(appWide.close).toHaveBeenCalledWith("session-1", "pty-1");
+    expect(calls).toEqual([]);
+  });
+
+  it("prefers the transport input over the app-wide transport", async () => {
+    const calls = installFetch(() => fakeResponse(snapshot()));
+    const appWide = makeTransport();
+    const transport = makeTransport();
+    const { fixture } = mount({ sessionId: "session-1", transport }, [
+      provideFakeTransport(appWide),
+    ]);
+    await settle(fixture);
+    expect(transport.open).toHaveBeenCalledTimes(1);
+    destroyFixture(fixture);
+    expect(transport.close).toHaveBeenCalledTimes(1);
+    for (const method of Object.values(appWide)) {
+      expect(method).not.toHaveBeenCalled();
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it("keeps the transport resolved at open when the input changes", async () => {
+    const appWide = makeTransport();
+    const late = makeTransport();
+    const { fixture, el } = mount({ sessionId: "session-1" }, [
+      provideFakeTransport(appWide),
+    ]);
+    await settle(fixture);
+    fixture.componentRef.setInput("transport", asTransport(late));
+    fixture.detectChanges();
+    emulatorOf(fixture).dataEvent.emit({ data: "l", typed: true });
+    await settle(fixture);
+    expect(statusText(el)).toBe("Connected");
+    expect(appWide.input).toHaveBeenCalledWith("session-1", "pty-1", "l", false);
+    destroyFixture(fixture);
+    expect(appWide.close).toHaveBeenCalledTimes(1);
+    for (const method of Object.values(late)) {
+      expect(method).not.toHaveBeenCalled();
+    }
   });
 });

@@ -57,6 +57,7 @@ const TREE = [
   "ui/testing/xterm.stub.ts",
   "ui/transport/terminal-pty.client.spec.ts",
   "ui/transport/terminal-pty.client.ts",
+  "ui/transport/terminal-pty.transport.ts",
 ];
 
 const UI_ALLOWED =
