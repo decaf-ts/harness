@@ -152,20 +152,53 @@ describe('settings form save', () => {
     await until(() => expect(field('ignoreFiles')?.value).toBe('saved'));
   });
 
-  it('keeps the submitted values in the form a toggle rebuilds when the refresh failed', async () => {
-    api['pluginStatuses'].mockResolvedValue([{ name: '@decaf-ts/harness-files', id: 'files', enabled: true }]);
-    const input = await open('files', 'ignoreFiles', 'dist');
-    api['filesSettings'].mockResolvedValueOnce(files(['dist'])).mockRejectedValue(new Error('refresh refused'));
+  describe('plugin toggle', () => {
+    const status = (enabled: boolean) => ({ name: '@decaf-ts/harness-files', id: 'files', enabled });
+    const toggle = (): HTMLInputElement => root().querySelector<HTMLInputElement>('input[name="enabled"]')!;
+    const track = (): string => toggle().nextElementSibling!.className;
 
-    type(input, 'build');
-    submit();
-    await until(() => expect(success).toHaveBeenCalledTimes(1));
-    expect(field('ignoreFiles')).toBe(input);
+    beforeEach(() => api['pluginStatuses'].mockResolvedValue([status(true)]));
 
-    api['setPluginEnabled'].mockRejectedValue(new Error('toggle refused'));
-    root().querySelector<HTMLElement>('input[name="enabled"]')!.click();
-    await until(() => expect(field('ignoreFiles')).not.toBe(input));
-    await until(() => expect(field('ignoreFiles')?.value).toBe('build'));
+    it('keeps the form and the unsaved text when the plugin is switched off and on', async () => {
+      const input = await open('files', 'ignoreFiles', 'dist');
+      const on = track();
+      type(input, 'unsaved');
+      for (const enabled of [false, true]) {
+        success.mockClear();
+        api['setPluginEnabled'].mockResolvedValue(status(enabled));
+        api['pluginStatuses'].mockResolvedValue([status(enabled)]);
+        toggle().click();
+        await until(() => expect(success).toHaveBeenCalledTimes(1));
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(api['setPluginEnabled']).toHaveBeenLastCalledWith('@decaf-ts/harness-files', enabled);
+        expect(field('ignoreFiles')).toBe(input);
+        expect(input.value).toBe('unsaved');
+        expect(toggle().checked).toBe(enabled);
+        expect(track() === on).toBe(enabled);
+      }
+      expect(api['setPluginEnabled']).toHaveBeenCalledTimes(2);
+    });
+
+    it('moves only the switch back when the toggle fails', async () => {
+      const input = await open('files', 'ignoreFiles', 'dist');
+      const on = track();
+      type(input, 'unsaved');
+      api['setPluginEnabled'].mockRejectedValue(new Error('toggle refused'));
+      toggle().click();
+      await until(() => expect(failure).toHaveBeenCalledTimes(1));
+      await until(() => expect(toggle().checked).toBe(true));
+      expect(track()).toBe(on);
+      expect(field('ignoreFiles')).toBe(input);
+      expect(input.value).toBe('unsaved');
+      expect(api['setPluginEnabled']).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the plugin status, not the settings document, when the section opens', async () => {
+      api['pluginStatuses'].mockResolvedValue([status(false)]);
+      await open('files', 'ignoreFiles', 'dist');
+      expect(toggle().checked).toBe(false);
+    });
   });
 
   it('keeps the form and what the user typed when the save fails', async () => {
