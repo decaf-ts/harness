@@ -187,6 +187,11 @@ export class BrowserManager {
       }
       const id = `tab${this.tabCounter++}`;
       const cdpSession = await page.createCDPSession();
+      if (this.cleanupPromise) {
+        await cdpSession.detach().catch(() => undefined);
+        await page.close().catch(() => undefined);
+        throw new Error("Browser is closing");
+      }
       const cdpClient = new CDPClient(cdpSession);
       const domService = new DomService(page, cdpClient);
       const tab: TabState = { id, page, cdpSession, cdpClient, domService, visitId: randomUUID() };
@@ -208,7 +213,12 @@ export class BrowserManager {
    */
   async newTab(url?: string): Promise<TabState> {
     const browser = await this.ensureBrowser();
+    if (this.cleanupPromise) throw new Error("Browser is closing");
     const page = await browser.newPage();
+    if (this.cleanupPromise) {
+      await page.close().catch(() => undefined);
+      throw new Error("Browser is closing");
+    }
     const tab = await this.registerPage(page);
     this.activeTabId = tab.id;
     if (this.launchConfig.headless) {
@@ -218,11 +228,13 @@ export class BrowserManager {
         { w: width, h: height },
         cdpWindowIo((method, params) => tab.cdpSession.send(method, params))
       ).catch(() => undefined);
+      if (this.cleanupPromise) throw new Error("Browser is closing");
     }
     this.emitChange();
 
     if (url) {
       await page.goto(url, { waitUntil: "domcontentloaded" });
+      if (this.cleanupPromise) throw new Error("Browser is closing");
     }
 
     return tab;
