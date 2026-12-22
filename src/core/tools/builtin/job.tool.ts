@@ -5,6 +5,12 @@ import { HarnessError } from "../../../shared/errors";
 import { normalizeStringArray } from "../string-array";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 import { isPathInside } from "./fs.tool";
+import {
+  assertSandboxEnforced,
+  resolveConfiguredSandbox,
+  type SandboxPolicyResolver,
+} from "../SandboxPolicy";
+import { assertSandboxMkdir } from "../sandboxWrite";
 import { DEFAULT_SHELL_ENV_ALLOWLIST } from "./shell.tool";
 import {
   HarnessJobService,
@@ -47,6 +53,11 @@ export interface JobToolsConfig {
   allowedCommands?: string[];
   waitTimeoutMs?: number;
   maxWaitTimeoutMs?: number;
+  /**
+   * @description Optional sandbox resolver; when omitted the tool uses the
+   * configured `harness-sandbox-policy` singleton from a booted bundle.
+   */
+  sandbox?: SandboxPolicyResolver;
 }
 
 function assertArgv(argv: unknown, allowed: ReadonlySet<string>): string[] {
@@ -82,7 +93,8 @@ function scrubbedEnvironment(allowlist: readonly string[]): NodeJS.ProcessEnv {
 async function resolveCwd(
   workspaceRoot: string,
   workingDirectory: string,
-  requested: unknown
+  requested: unknown,
+  beforeCreate: (target: string) => Promise<void>
 ): Promise<string> {
   const root = resolve(workspaceRoot);
   const base = workingDirectory;
@@ -95,6 +107,7 @@ async function resolveCwd(
       `job_create cwd "${String(requested)}" escapes the workspace root`
     );
   }
+  if (requested) await beforeCreate(target);
   await mkdir(target, { recursive: true });
   const real = await realpath(target);
   if (!isPathInside(root, real)) {
@@ -215,6 +228,7 @@ export class JobCreateTool extends Tool {
 
   private readonly workspaceRoot: string;
   private readonly allowedCommands: string[];
+  private readonly sandbox: SandboxPolicyResolver | undefined;
 
   /**
    * @description Create a background job tool bound to a workspace
@@ -230,6 +244,7 @@ export class JobCreateTool extends Tool {
     this.allowedCommands = normalizeStringArray(
       config.allowedCommands ?? DEFAULT_ALLOWED_COMMANDS
     );
+    this.sandbox = config.sandbox;
   }
 
   /**
@@ -241,8 +256,10 @@ export class JobCreateTool extends Tool {
    * @param {ToolExecutionContext} context - session id, working directory, and
    * workspace root.
    * @returns {Promise<ToolOutput>} the new job id, status, and label.
-   * @throws {HarnessError} when argv is invalid or not allowlisted, or the
-   * working directory escapes the workspace.
+   * @throws {HarnessError} when argv is invalid or not allowlisted, the working
+   * directory escapes the workspace, the sandbox cannot confine the command
+   * (`SANDBOX_UNAVAILABLE`), or a missing `cwd` may not be created
+   * (`SANDBOX_DENIED`).
    */
   async execute(
     args: Record<string, any>,
@@ -253,11 +270,37 @@ export class JobCreateTool extends Tool {
     const cwd = await resolveCwd(
       workspaceRoot,
       context.workingDirectory,
-      args.cwd
+      args.cwd,
+      (target) =>
+        assertSandboxMkdir(
+          this.sandbox,
+          { sessionId: context.sessionId, workspaceRoot },
+          target
+        )
     );
+    const sandbox = resolveConfiguredSandbox(this.sandbox);
+    let spawnArgv = argv;
+    if (sandbox) {
+      const request = { sessionId: context.sessionId, workspaceRoot };
+      const policy = sandbox.resolve(request);
+      if (!sandbox.confine) {
+        throw new HarnessError(
+          "sandbox confinement is not wired for job_create; refusing to run unconfined",
+          "SANDBOX_UNAVAILABLE",
+          503
+        );
+      }
+      const confined = await sandbox.confine(argv, request, {
+        toolName: this.name,
+        signal: context.signal,
+        record: false,
+      });
+      assertSandboxEnforced(policy, confined);
+      spawnArgv = [...confined.argv];
+    }
     const job = await this.jobs.createCommandJob(
       {
-        argv,
+        argv: spawnArgv,
         cwd,
         env: scrubbedEnvironment(DEFAULT_SHELL_ENV_ALLOWLIST),
         label:

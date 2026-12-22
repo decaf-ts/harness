@@ -34,6 +34,7 @@
       "localUserOnly": true,
       "capabilities": [
         "controllers",
+        "models",
         "services",
         "events",
         "tools"
@@ -114,7 +115,7 @@
           }
         },
         "defaults": {
-          "enabled": false,
+          "enabled": true,
           "defaultTimeoutSec": 600,
           "stderrSummaryMaxChars": 500,
           "maxStopContinuations": 3,
@@ -122,12 +123,6 @@
           "projectDir": "",
           "pluginRoot": "",
           "sources": [
-            {
-              "id": "user-claude-code",
-              "scope": "user",
-              "dialect": "claude-code",
-              "path": "~/.claude/settings.json"
-            },
             {
               "id": "project-claude-code",
               "scope": "project",

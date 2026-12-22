@@ -5,6 +5,7 @@
  * injection token and helper that replace it, and the shared contracts.
  */
 export { DcfHarnessHooksSettingsComponent } from "./components/harness-hooks-settings/harness-hooks-settings.component";
+export { DcfHarnessHooksAdvancedComponent } from "./components/harness-hooks-advanced/harness-hooks-advanced.component";
 export {
   HarnessHooksClientError,
   HarnessHooksHttpError,
@@ -33,3 +34,12 @@ export type {
   HooksSettings,
   HooksSettingsTransport,
 } from "../shared/contracts";
+export type {
+  HookEntriesResponse,
+  HookEntry,
+  HookInput,
+  HookPatch,
+  HookProject,
+  HookScopeRef,
+  LegacyHookCandidate,
+} from "../shared/store";

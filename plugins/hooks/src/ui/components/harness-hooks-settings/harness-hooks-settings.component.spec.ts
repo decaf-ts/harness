@@ -2,83 +2,53 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
-import {
-  provideTranslateParser,
-  provideTranslateService,
-  TranslateService,
-} from "@ngx-translate/core";
+import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { I18nParser } from "@decaf-ts/for-angular";
 import EN from "../../../../../../src/frontend/src/assets/i18n/en.json";
-import type {
-  HookSourcesResponse,
-  HooksSettings,
-} from "../../../shared/contracts";
-import {
-  DEFAULT_HOOKS_SETTINGS,
-  normalizeHooksSettings,
-} from "../../../shared/settings";
+import PT from "../../../../../../src/frontend/src/assets/i18n/pt.json";
+import type { HookEntriesResponse, HookEntry } from "../../../shared/store";
 import { HOOKS_SETTINGS_TRANSPORT } from "../../transport/hooks-settings.transport";
 import { DcfHarnessHooksSettingsComponent } from "./harness-hooks-settings.component";
 
-interface FakeTransport {
-  sources: ReturnType<typeof vi.fn>;
-  trust: ReturnType<typeof vi.fn>;
-  untrust: ReturnType<typeof vi.fn>;
-  saveConfig: ReturnType<typeof vi.fn>;
-  enablePlugin: ReturnType<typeof vi.fn>;
-  pluginStatus: ReturnType<typeof vi.fn>;
-}
+const row: HookEntry = {
+  id: "h1",
+  event: "PreToolUse",
+  matcher: "Bash",
+  command: "echo guard",
+  timeoutSec: 5,
+  dialect: "claude-code",
+  enabled: false,
+  origin: "imported",
+};
 
-function deferred<T>(): {
-  promise: Promise<T>;
-  resolve(value: T): void;
-  reject(error: unknown): void;
-} {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((onResolve, onReject) => {
-    resolve = onResolve;
-    reject = onReject;
-  });
-  return { promise, resolve, reject };
-}
+const listing = (patch: Partial<HookEntriesResponse> = {}): HookEntriesResponse => ({
+  projects: [{ id: "p1", name: "Demo", root: "/tmp/demo" }],
+  entries: [row, { ...row, id: "h2", command: "echo on", event: "Stop", enabled: true, origin: "created" }],
+  legacy: [
+    { candidateId: "c1", harness: "codex", event: "Stop", command: "<b>echo legacy</b>", sourceFile: "/h/.codex/hooks.json" },
+  ],
+  ...patch,
+});
 
-const activeFixtures: ComponentFixture<DcfHarnessHooksSettingsComponent>[] = [];
-
-function sourcesResponse(
-  settings: HooksSettings = DEFAULT_HOOKS_SETTINGS,
-  sources: HookSourcesResponse["sources"] = []
-): HookSourcesResponse {
+function makeTransport(response: HookEntriesResponse = listing()) {
   return {
-    sources,
-    settings,
-    workspace: "/tmp/ws",
-    commands: sources.flatMap((source) => source.commands ?? []),
-  };
-}
-
-function makeTransport(): FakeTransport {
-  return {
-    sources: vi.fn().mockResolvedValue(sourcesResponse()),
+    pluginStatus: vi.fn().mockResolvedValue({ enabled: true, config: { enabled: true } }),
+    entries: vi.fn().mockResolvedValue(response),
+    createHook: vi.fn().mockResolvedValue(row),
+    updateHook: vi.fn().mockResolvedValue(row),
+    deleteHook: vi.fn().mockResolvedValue({ id: "h1" }),
+    importHook: vi.fn().mockResolvedValue(row),
     trust: vi.fn().mockResolvedValue({ trusted: true }),
-    untrust: vi.fn().mockResolvedValue({ trusted: false }),
-    saveConfig: vi
-      .fn()
-      .mockResolvedValue({ enabled: true, config: DEFAULT_HOOKS_SETTINGS }),
+    saveConfig: vi.fn().mockResolvedValue({ enabled: true }),
     enablePlugin: vi.fn().mockResolvedValue({ enabled: true }),
-    pluginStatus: vi.fn().mockResolvedValue({
-      name: "@decaf-ts/harness-hooks",
-      id: "hooks",
-      enabled: true,
-      config: DEFAULT_HOOKS_SETTINGS,
-    }),
+    sources: vi.fn().mockResolvedValue({ sources: [], commands: [], workspace: "", settings: undefined }),
+    untrust: vi.fn(),
   };
 }
 
-function mount(transport: FakeTransport): {
-  fixture: ComponentFixture<DcfHarnessHooksSettingsComponent>;
-  el: HTMLElement;
-} {
+const fixtures: ComponentFixture<unknown>[] = [];
+
+async function mount(transport = makeTransport()) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -91,346 +61,178 @@ function mount(transport: FakeTransport): {
   translate.setTranslation("en", EN);
   translate.use("en");
   const fixture = TestBed.createComponent(DcfHarnessHooksSettingsComponent);
-  activeFixtures.push(fixture);
+  fixtures.push(fixture);
+  const el = fixture.nativeElement as HTMLElement;
+  const settle = async () => {
+    for (let i = 0; i < 8; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      fixture.detectChanges();
+    }
+  };
+  const q = (id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+  const all = (id: string) => [...el.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
+  const click = async (target: HTMLElement | null) => {
+    if (!target) throw new Error("missing target");
+    (target.querySelector<HTMLElement>("button, input") ?? target).click();
+    await settle();
+  };
+  const type = async (id: string, value: string) => {
+    const field = q(id)?.querySelector<HTMLInputElement>("input, textarea");
+    if (!field) throw new Error(`missing field ${id}`);
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+  };
   fixture.detectChanges();
-  return { fixture, el: fixture.nativeElement as HTMLElement };
-}
-
-async function settle(
-  fixture: ComponentFixture<unknown>,
-  rounds = 6
-): Promise<void> {
-  for (let i = 0; i < rounds; i += 1) {
-    await Promise.resolve();
-    fixture.detectChanges();
-  }
-}
-
-function button(el: HTMLElement, testId: string): HTMLButtonElement {
-  const host = el.querySelector(`[data-testid="${testId}"]`);
-  const target = host?.querySelector("button") ?? host;
-  if (!target) throw new Error(`missing button ${testId}`);
-  return target as HTMLButtonElement;
-}
-
-function input(el: HTMLElement, testId: string): HTMLInputElement {
-  const host = el.querySelector(`[data-testid="${testId}"]`);
-  const target = host?.querySelector("input, textarea") ?? host;
-  if (!target) throw new Error(`missing input ${testId}`);
-  return target as HTMLInputElement;
-}
-
-function setInputValue(
-  fixture: ComponentFixture<unknown>,
-  el: HTMLElement,
-  testId: string,
-  value: string
-): void {
-  const target = input(el, testId);
-  target.value = value;
-  target.dispatchEvent(new Event("input", { bubbles: true }));
-  fixture.detectChanges();
+  await settle();
+  return { fixture, el, transport, q, all, click, type, settle };
 }
 
 describe("DcfHarnessHooksSettingsComponent", () => {
   afterEach(() => {
-    for (const fixture of activeFixtures.splice(0)) {
-      try {
-        fixture.destroy();
-      } catch {
-        // already destroyed by the test
-      }
-    }
-    TestBed.resetTestingModule();
-    vi.restoreAllMocks();
+    for (const fixture of fixtures.splice(0)) fixture.destroy();
   });
 
-  it("C16 hooks settings render fields with defaults", async () => {
+  it("lists the user hooks with their facts and the hooks found in other tools", async () => {
+    const view = await mount();
+    expect(view.q("hooks-heading")?.textContent?.replace(/\s+/g, " ").trim()).toBe("Your hooks 2");
+    expect(view.q("hooks-count")?.textContent).toBe("2");
+    const [first] = view.all("hooks-row");
+    expect(first.textContent).toContain("Event: PreToolUse");
+    expect(first.textContent).toContain("Matcher: Bash");
+    expect(first.textContent).toContain("Imported");
+    expect(first.textContent).toContain("5s");
+    expect(first.textContent).toContain("Claude Code");
+    // Third-party command strings stay plain text.
+    expect(view.q("hooks-legacy-row")?.textContent).toContain("<b>echo legacy</b>");
+    expect(view.q("hooks-legacy-row")?.querySelector("b")).toBeNull();
+    expect(view.q("hooks-legacy-row")?.textContent).toContain("/h/.codex/hooks.json");
+  });
+
+  it("filters by event or command", async () => {
+    const view = await mount();
+    await view.type("hooks-filter", "guard");
+    expect(view.all("hooks-row")).toHaveLength(1);
+    expect(view.all("hooks-legacy-row")).toHaveLength(0);
+  });
+
+  it("asks before switching on and sends the confirmation", async () => {
+    const view = await mount();
+    const [off, on] = view.all("hooks-switch");
+    await view.click(off);
+    expect(view.transport.updateHook).not.toHaveBeenCalled();
+    expect(view.q("hooks-confirm")?.textContent).toContain("echo guard");
+    expect(view.q("hooks-confirm")?.textContent).toContain("User (global)");
+    expect(view.q("hooks-confirm-run")?.querySelector("button")?.disabled).toBe(true);
+    expect(off.getAttribute("aria-checked")).toBe("false");
+    await view.click(view.q("hooks-acknowledge"));
+    await view.click(view.q("hooks-confirm-run"));
+    expect(view.transport.updateHook).toHaveBeenCalledWith("h1", { enabled: true, confirmed: true });
+    await view.click(on);
+    expect(view.transport.updateHook).toHaveBeenLastCalledWith("h2", { enabled: false });
+    expect(view.q("hooks-success")?.textContent).toContain("Hook updated.");
+  });
+
+  it("shows the error with its code and keeps the switch when the server refuses", async () => {
     const transport = makeTransport();
-    const { fixture, el } = mount(transport);
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(el.querySelector('[data-testid="hooks-form"]')).not.toBeNull();
-    });
-    expect(el.textContent).toContain("Hooks");
-    expect(el.textContent).toContain("Enable hooks");
-    expect(el.textContent).toContain("Default timeout (seconds)");
-    expect(el.textContent).toContain("Stderr summary (characters)");
-    expect(el.textContent).toContain("Max stop continuations");
-    expect(el.textContent).toContain("Environment passthrough");
-    expect(el.textContent).toContain("Project directory");
-    expect(el.textContent).toContain("Plugin root");
-    expect(
-      el.querySelector<HTMLInputElement>('[data-testid="hooks-enabled"] input')
-        ?.checked
-    ).toBe(false);
-    expect(input(el, "hooks-timeout").value).toBe("600");
-    expect(input(el, "hooks-stderr").value).toBe("500");
-    expect(input(el, "hooks-continuations").value).toBe("3");
-    expect(input(el, "hooks-passthrough").value).toBe("");
-    expect(input(el, "hooks-project-dir").value).toBe("");
-    expect(input(el, "hooks-plugin-root").value).toBe("");
-    expect(button(el, "hooks-save").disabled).toBe(false);
+    transport.updateHook.mockRejectedValue(Object.assign(new Error("boom"), { detail: "notFound" }));
+    const view = await mount(transport);
+    const on = view.all("hooks-switch")[1];
+    await view.click(on);
+    expect(view.q("hooks-failure")?.textContent).toContain("The hook could not be found.");
+    expect(view.q("hooks-failure")?.textContent).toContain("notFound");
+    expect(on.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("C18 add save and remove a hook source", async () => {
-    const transport = makeTransport();
-    let saved: HooksSettings = normalizeHooksSettings(DEFAULT_HOOKS_SETTINGS);
-    transport.saveConfig.mockImplementation(async (config: HooksSettings) => {
-      saved = normalizeHooksSettings(config);
-      return { enabled: true, config: saved };
-    });
-    transport.sources.mockImplementation(async () =>
-      sourcesResponse(saved)
-    );
-    const { fixture, el } = mount(transport);
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(el.querySelector('[data-testid="hooks-add-source"]')).not.toBeNull();
-    });
-
-    button(el, "hooks-add-source").click();
-    fixture.detectChanges();
-    await settle(fixture);
-    expect(el.querySelector('[data-testid="hooks-add-form"]')).not.toBeNull();
-    setInputValue(fixture, el, "hooks-add-path", "/tmp/project-hooks.json");
-    button(el, "hooks-add-confirm").click();
-    fixture.detectChanges();
-    await settle(fixture);
-    const initialRows = [
-      ...el.querySelectorAll<HTMLElement>('li[data-testid^="hooks-source-"]'),
-    ];
-    expect(initialRows).toHaveLength(3);
-    expect(el.textContent).toContain("/tmp/project-hooks.json");
-
-    const sourcesBefore = transport.sources.mock.calls.length;
-    button(el, "hooks-save").click();
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(transport.saveConfig).toHaveBeenCalledTimes(1);
-    });
-    const posted = transport.saveConfig.mock.calls[0][0] as HooksSettings;
-    expect(posted.sources).toHaveLength(3);
-    expect(
-      posted.sources.some((source) => source.path === "/tmp/project-hooks.json")
-    ).toBe(true);
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(transport.sources.mock.calls.length).toBeGreaterThan(sourcesBefore);
-      expect(el.querySelector('[data-testid="hooks-save-success"]')).not.toBeNull();
-    });
-
-    const row = [
-      ...el.querySelectorAll<HTMLElement>('li[data-testid^="hooks-source-"]'),
-    ].find((entry) => entry.textContent?.includes("/tmp/project-hooks.json"));
-    expect(row).toBeDefined();
-    const id = (row?.getAttribute("data-testid") ?? "").replace("hooks-source-", "");
-    button(el, `hooks-remove-${id}`).click();
-    fixture.detectChanges();
-    expect(el.textContent).toContain("Remove this hook source?");
-    button(el, `hooks-remove-confirm-button-${id}`).click();
-    fixture.detectChanges();
-    await settle(fixture);
-    expect(el.textContent).not.toContain("/tmp/project-hooks.json");
-    expect(el.querySelectorAll('li[data-testid^="hooks-source-"]')).toHaveLength(2);
-    expect(el.querySelector('[data-testid="hooks-add-source"]')).not.toBeNull();
+  it("imports after the confirmation", async () => {
+    const view = await mount();
+    await view.click(view.q("hooks-import"));
+    expect(view.q("hooks-confirm")?.textContent).toContain("always imported switched off");
+    await view.click(view.q("hooks-acknowledge"));
+    await view.click(view.q("hooks-confirm-run"));
+    expect(view.transport.importHook).toHaveBeenCalledWith({ candidateId: "c1" });
   });
 
-  it("C19 invalid hooks settings disable save", async () => {
-    const transport = makeTransport();
-    const { fixture, el } = mount(transport);
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(el.querySelector('[data-testid="hooks-form"]')).not.toBeNull();
-    });
-    const component = fixture.componentInstance;
-    const cases: Array<{
-      setup(): void;
-      errorTestId: string;
-    }> = [
-      {
-        setup: () => component.formTimeout.set("0"),
-        errorTestId: "hooks-timeout-error",
-      },
-      {
-        setup: () => component.formTimeout.set("601"),
-        errorTestId: "hooks-timeout-error",
-      },
-      {
-        setup: () => component.formTimeout.set("1.5"),
-        errorTestId: "hooks-timeout-error",
-      },
-      {
-        setup: () => component.formStderrCap.set("99"),
-        errorTestId: "hooks-stderr-error",
-      },
-      {
-        setup: () => component.formStderrCap.set("10001"),
-        errorTestId: "hooks-stderr-error",
-      },
-      {
-        setup: () => component.formContinuations.set("11"),
-        errorTestId: "hooks-continuations-error",
-      },
-      {
-        setup: () => component.formPassthrough.set("lower"),
-        errorTestId: "hooks-passthrough-error",
-      },
-      {
-        setup: () => component.formPassthrough.set("OPENAI_API_KEY"),
-        errorTestId: "hooks-passthrough-error",
-      },
-      {
-        setup: () =>
-          component.draftSources.set([
-            {
-              id: "relative-source",
-              scope: "project",
-              dialect: "claude-code",
-              path: "relative/hooks.json",
-            },
-          ]),
-        errorTestId: "hooks-source-path-error",
-      },
-    ];
-    for (const invalid of cases) {
-      component.formTimeout.set("600");
-      component.formStderrCap.set("500");
-      component.formContinuations.set("3");
-      component.formPassthrough.set("");
-      component.draftSources.set([]);
-      fixture.detectChanges();
-      expect(component.saveDisabled()).toBe(false);
-
-      invalid.setup();
-      fixture.detectChanges();
-      expect(component.saveDisabled()).toBe(true);
-      expect(button(el, "hooks-save").disabled).toBe(true);
-      const error = el.querySelector(`[data-testid="${invalid.errorTestId}"]`);
-      expect(error, invalid.errorTestId).not.toBeNull();
-      expect((error?.textContent ?? "").trim().length).toBeGreaterThan(0);
-    }
+  it("validates the form before saving or confirming", async () => {
+    const view = await mount();
+    await view.click(view.q("hooks-new"));
+    await view.click(view.q("hooks-save"));
+    expect(view.q("hooks-form")?.textContent).toContain("The command must not be empty.");
+    await view.type("hooks-command", "echo new");
+    await view.type("hooks-matcher", "(");
+    await view.click(view.q("hooks-save"));
+    expect(view.q("hooks-form")?.textContent).toContain("not a valid regular expression");
+    await view.type("hooks-matcher", "Bash");
+    await view.type("hooks-timeout-field", "9x9x9");
+    await view.click(view.q("hooks-save"));
+    expect(view.q("hooks-form")?.textContent).toContain("between 1 and 600");
+    await view.type("hooks-timeout-field", "30");
+    await view.click(view.q("hooks-save"));
+    expect(view.transport.createHook).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "PreToolUse", command: "echo new", matcher: "Bash", timeoutSec: 30, confirmed: false })
+    );
   });
 
-  it("C20 untrusted source shows commands and trust button", async () => {
-    const transport = makeTransport();
-    const untrusted = {
-      id: "project-hooks",
-      scope: "project" as const,
-      dialect: "claude-code" as const,
-      path: "/tmp/ws/.claude/settings.json",
-      status: "untrusted" as const,
-      events: ["PreToolUse"],
-      skipped: 0,
-      sha256: "b".repeat(64),
-      workspace: "/tmp/ws",
-      commands: ["node /tmp/hook.js"],
-    };
-    const projectSettings: HooksSettings = {
-      ...DEFAULT_HOOKS_SETTINGS,
-      sources: [
-        {
-          id: "project-hooks",
-          scope: "project",
-          dialect: "claude-code",
-          path: "/tmp/ws/.claude/settings.json",
-        },
-      ],
-    };
-    transport.sources.mockResolvedValueOnce(
-      sourcesResponse(projectSettings, [untrusted])
+  it("confirms before saving an enabled hook", async () => {
+    const view = await mount();
+    await view.click(view.all("hooks-edit")[1]);
+    expect(view.q("hooks-form")?.textContent).toContain("User (global)");
+    await view.click(view.q("hooks-save"));
+    expect(view.transport.updateHook).not.toHaveBeenCalled();
+    await view.click(view.q("hooks-acknowledge"));
+    await view.click(view.q("hooks-confirm-run"));
+    expect(view.transport.updateHook).toHaveBeenCalledWith(
+      "h2",
+      expect.objectContaining({ enabled: true, confirmed: true, command: "echo on" })
     );
-    transport.sources.mockResolvedValue(
-      sourcesResponse(projectSettings, [
-        { ...untrusted, status: "loaded" as const },
-      ])
-    );
-    const { fixture, el } = mount(transport);
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(el.querySelector('[data-testid="hooks-source-commands"]')).not.toBeNull();
-    });
-    expect(el.textContent).toContain("node /tmp/hook.js");
-    const trustButton = button(el, "hooks-trust-project-hooks");
-    expect(trustButton.textContent).toContain("Trust this file");
-
-    trustButton.click();
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(transport.trust).toHaveBeenCalledWith({
-        workspace: "/tmp/ws",
-        sourceId: "project-hooks",
-        sha256: "b".repeat(64),
-      });
-    });
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      const status = el.querySelector('[data-testid="hooks-source-status"]');
-      expect(status?.getAttribute("data-state")).toBe("loaded");
-    });
   });
 
-  it("C23 hooks settings empty loading and error states", async () => {
-    const empty = makeTransport();
-    const emptySettings: HooksSettings = { ...DEFAULT_HOOKS_SETTINGS, sources: [] };
-    empty.sources.mockResolvedValue(sourcesResponse(emptySettings, []));
-    const emptyMounted = mount(empty);
-    await vi.waitFor(() => {
-      emptyMounted.fixture.detectChanges();
-      expect(emptyMounted.el.querySelector('[data-testid="hooks-empty"]')).not.toBeNull();
-    });
-    expect(
-      emptyMounted.el.querySelector('[data-testid="hooks-empty"]')?.textContent?.trim()
-    ).toContain("No hook sources. Add a Claude Code or Codex hooks file.");
-    emptyMounted.fixture.destroy();
+  it("asks in a dialog showing the command before deleting", async () => {
+    const view = await mount();
+    await view.click(view.all("hooks-delete")[0]);
+    expect(view.q("hooks-delete-command")?.textContent).toBe("echo guard");
+    expect(view.transport.deleteHook).not.toHaveBeenCalled();
+    await view.click(view.q("hooks-delete-run"));
+    expect(view.transport.deleteHook).toHaveBeenCalledWith("h1", {});
+  });
 
-    const pendingStatus = deferred<any>();
-    const loading = makeTransport();
-    loading.pluginStatus.mockReturnValue(pendingStatus.promise);
-    const loadingMounted = mount(loading);
-    expect(
-      loadingMounted.el.querySelector('[data-testid="hooks-loading"]')?.textContent?.trim()
-    ).toContain("Loading hooks settings...");
-    pendingStatus.resolve({
-      name: "@decaf-ts/harness-hooks",
-      id: "hooks",
-      enabled: true,
-      config: DEFAULT_HOOKS_SETTINGS,
-    });
-    await vi.waitFor(() => {
-      loadingMounted.fixture.detectChanges();
-      expect(loadingMounted.el.querySelector('[data-testid="hooks-loading"]')).toBeNull();
-    });
-    loadingMounted.fixture.destroy();
-
-    const failing = makeTransport();
-    failing.pluginStatus
-      .mockRejectedValueOnce(new Error("network down"))
-      .mockResolvedValue({
-        name: "@decaf-ts/harness-hooks",
-        id: "hooks",
-        enabled: true,
-        config: DEFAULT_HOOKS_SETTINGS,
-      });
-    const errorMounted = mount(failing);
-    await vi.waitFor(() => {
-      errorMounted.fixture.detectChanges();
-      expect(
-        errorMounted.el.querySelector('[data-testid="hooks-load-error"]')
-      ).not.toBeNull();
-    });
-    const banner = errorMounted.el.querySelector(
-      '[data-testid="hooks-load-error"]'
+  it("shows the trust card of an untrusted project file", async () => {
+    const view = await mount(
+      makeTransport(
+        listing({ projectFile: { sourceId: "harness-project", workspace: "/tmp/demo", sha256: "abc", trusted: false, commands: ["echo repo"] } })
+      )
     );
-    expect(banner?.getAttribute("role")).toBe("alert");
-    expect(banner?.textContent).toContain("network down");
-    button(errorMounted.el, "hooks-retry").click();
-    await vi.waitFor(() => {
-      errorMounted.fixture.detectChanges();
-      expect(
-        errorMounted.el.querySelector('[data-testid="hooks-load-error"]')
-      ).toBeNull();
-      expect(errorMounted.el.querySelector('[data-testid="hooks-form"]')).not.toBeNull();
-    });
+    expect(view.q("hooks-untrusted")?.textContent).toContain("echo repo");
+    await view.click(view.q("hooks-trust-project"));
+    expect(view.transport.trust).toHaveBeenCalledWith({ workspace: "/tmp/demo", sourceId: "harness-project", sha256: "abc" });
+  });
+
+  it("covers the empty, error and switched-off states", async () => {
+    const empty = await mount(makeTransport(listing({ entries: [], legacy: [] })));
+    expect(empty.q("hooks-empty")?.textContent).toContain("No hooks yet.");
+    expect(empty.q("hooks-legacy-empty")).not.toBeNull();
+
+    const broken = makeTransport();
+    broken.entries.mockRejectedValueOnce(new Error("down"));
+    const failed = await mount(broken);
+    expect(failed.q("hooks-load-error")?.textContent).toContain("Hooks could not be loaded.");
+    await failed.click(failed.q("hooks-retry"));
+    expect(failed.all("hooks-row")).toHaveLength(2);
+
+    const off = makeTransport();
+    off.pluginStatus.mockResolvedValue({ enabled: false });
+    const view = await mount(off);
+    expect(view.transport.entries).not.toHaveBeenCalled();
+    await view.click(view.q("hooks-turn-on"));
+    expect(view.transport.saveConfig).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }));
+    expect(view.transport.enablePlugin).toHaveBeenCalled();
+  });
+
+  it("keeps the en and pt texts in step", () => {
+    const keys = (value: object, prefix = ""): string[] =>
+      Object.entries(value).flatMap(([key, child]) =>
+        typeof child === "object" ? keys(child, `${prefix}${key}.`) : [`${prefix}${key}`]
+      );
+    expect(keys((PT as any).settings.hooks).sort()).toEqual(keys((EN as any).settings.hooks).sort());
   });
 });

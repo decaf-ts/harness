@@ -35,14 +35,11 @@ export const HOOK_ENV_PROVIDED: readonly string[] = [
 /** Pattern every passthrough variable name must match. */
 export const ENV_PASSTHROUGH_PATTERN = /^[A-Z_][A-Z0-9_]*$/;
 
-/** Default hook sources: user and project Claude Code settings files. */
+/**
+ * Default hook sources: the project Claude Code settings file (runs only once
+ * trusted). The user files of other tools are import candidates, not sources.
+ */
 export const DEFAULT_HOOK_SOURCES: readonly HookSourceConfig[] = [
-  {
-    id: "user-claude-code",
-    scope: "user",
-    dialect: "claude-code",
-    path: "~/.claude/settings.json",
-  },
   {
     id: "project-claude-code",
     scope: "project",
@@ -53,7 +50,7 @@ export const DEFAULT_HOOK_SOURCES: readonly HookSourceConfig[] = [
 
 /** Default hooks plugin configuration (matches the manifest defaults). */
 export const DEFAULT_HOOKS_SETTINGS: HooksSettings = {
-  enabled: false,
+  enabled: true,
   defaultTimeoutSec: 600,
   stderrSummaryMaxChars: 500,
   maxStopContinuations: 3,

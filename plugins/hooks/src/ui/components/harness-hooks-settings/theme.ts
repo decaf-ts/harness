@@ -1,167 +1,118 @@
 /**
  * @module harness-hooks/ui/components/harness-hooks-settings/theme
  * @description Tailwind class map of the Hooks settings section.
- * @summary Utility-first class slots of the Hooks settings section. Every
- * colour utility uses the library palette with its `dark:` pair; status badges
- * carry a translated label, never colour alone.
+ * @summary Utility classes only, each colour paired with its `dark:` variant;
+ * the same surfaces as the Skills settings section.
  */
-
-/** Status keys of a hook source row. */
-export type HookSourceBadgeState =
-  | "loaded"
-  | "untrusted"
-  | "missing"
-  | "invalid";
 
 /**
- * @description Tailwind class slots rendered by the Hooks settings section
- * @interface IHooksSettingsTheme
+ * @description Class slots of the Hooks settings section
+ * @interface IHarnessHooksSettingsTheme
  * @category Harness UI
  */
-export interface IHooksSettingsTheme {
-  /** Root column flow of the whole section. */
+export interface IHarnessHooksSettingsTheme {
   readonly root: string;
-  /** Header row holding title and hint. */
-  readonly header: string;
-  /** Heading column. */
+  readonly toolbar: string;
+  readonly scope: string;
+  readonly count: string;
+  readonly search: string;
+  readonly headingRow: string;
   readonly heading: string;
-  /** Section title typography. */
-  readonly title: string;
-  /** Section hint typography. */
-  readonly hint: string;
-  /** Sub-section title typography. */
-  readonly sectionTitle: string;
-  /** Form column rhythm. */
-  readonly form: string;
-  /** One label/control/hint column. */
-  readonly field: string;
-  /** Field label typography. */
-  readonly label: string;
-  /** Text-like control surface, size and focus ring. */
-  readonly input: string;
-  /** Control classes while the field carries a shown validation error. */
-  readonly inputInvalid: string;
-  /** Extra textarea classes. */
-  readonly textarea: string;
-  /** Field hint typography. */
-  readonly fieldHint: string;
-  /** Inline field error typography. */
-  readonly fieldError: string;
-  /** Error banner surface and text. */
-  readonly error: string;
-  /** Success banner surface and text. */
-  readonly success: string;
-  /** Inline notice surface and text. */
-  readonly notice: string;
-  /** Action row. */
   readonly actions: string;
-  /** Neutral action button. */
   readonly button: string;
-  /** Primary action button. */
   readonly buttonPrimary: string;
-  /** Destructive action button. */
   readonly buttonDanger: string;
-  /** Extra classes of a disabled in-flight action. */
-  readonly buttonDisabled: string;
-  /** Enabled switch label row. */
-  readonly toggle: string;
-  /** Empty-records notice surface. */
-  readonly empty: string;
-  /** Source row list reset. */
+  readonly iconButton: string;
   readonly list: string;
-  /** One source row card. */
   readonly row: string;
-  /** Row title, path and badges line. */
-  readonly rowHeader: string;
-  /** Row title typography. */
+  readonly rowMain: string;
   readonly rowTitle: string;
-  /** Badge group row. */
-  readonly badges: string;
-  /** Complete badge classes per status. */
-  readonly statusBadge: Readonly<Record<HookSourceBadgeState, string>>;
-  /** Neutral scope/dialect badge classes. */
-  readonly badge: string;
-  /** Row metadata typography. */
-  readonly rowMeta: string;
-  /** Monospace path/command token. */
-  readonly code: string;
-  /** Row action group. */
-  readonly rowActions: string;
-  /** Read-only command list surface. */
-  readonly commands: string;
-  /** One command line typography. */
+  readonly rowControls: string;
+  readonly dimmed: string;
   readonly command: string;
-  /** Inline removal confirmation panel surface and border. */
-  readonly confirm: string;
-  /** Add-source inline form surface. */
-  readonly addForm: string;
+  readonly code: string;
+  readonly commands: string;
+  readonly badge: string;
+  readonly switch: string;
+  readonly knob: string;
+  readonly toggle: string;
+  readonly muted: string;
+  readonly value: string;
+  readonly success: string;
+  readonly warning: string;
+  readonly warningBlock: string;
+  readonly notice: string;
+  readonly error: string;
+  readonly dialog: string;
+  readonly preview: string;
+  readonly field: string;
+  readonly label: string;
+  readonly input: string;
+  readonly textarea: string;
+  readonly fieldError: string;
+  readonly advanced: string;
+  readonly disclosure: string;
 }
+
+const focus =
+  "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400";
+const button = `min-h-8 cursor-pointer rounded-lg border px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
+const neutral =
+  "border-gray-200 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06]";
+const muted = "m-0 text-xs break-words text-gray-500 dark:text-gray-400";
+const warning =
+  "rounded-lg bg-warning-50 px-3 py-2 text-xs text-warning-700 dark:bg-warning-500/10 dark:text-warning-400";
 
 /**
  * @description Theme of the Hooks settings section
- * @const hooksSettingsTheme
- * @type {IHooksSettingsTheme}
+ * @const harnessHooksSettingsTheme
+ * @type {IHarnessHooksSettingsTheme}
  */
-export const hooksSettingsTheme = {
-  root: "dcf-harness-hooks-settings flex flex-col gap-3",
-  header: "flex flex-wrap items-start justify-between gap-2",
-  heading: "flex flex-col gap-1",
-  title: "m-0 text-[0.95rem] font-semibold text-gray-900 dark:text-white",
-  hint: "m-0 text-xs text-gray-500 dark:text-gray-400",
-  sectionTitle:
-    "m-0 text-[0.9rem] font-semibold text-gray-900 dark:text-white",
-  form: "flex flex-col gap-3",
-  field: "flex flex-col gap-1",
-  label: "text-xs font-semibold text-gray-900 dark:text-white",
-  input:
-    "min-h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300",
-  inputInvalid:
-    "min-h-9 w-full rounded-md border border-error-500 bg-white px-2 text-sm text-gray-900 focus:border-error-500 focus:ring-3 focus:ring-error-500/20 focus:outline-hidden dark:border-error-400 dark:bg-gray-900 dark:text-white dark:focus:border-error-300",
-  textarea: "resize-y py-1",
-  fieldHint: "m-0 text-xs text-gray-500 dark:text-gray-400",
-  fieldError: "m-0 text-xs text-error-600 dark:text-error-400",
+export const harnessHooksSettingsTheme = {
+  root: "dcf-harness-hooks-settings flex min-w-0 flex-col gap-3 text-gray-900 dark:text-white",
+  toolbar: "flex flex-wrap items-center gap-3",
+  scope: "w-full sm:w-52",
+  count: "text-sm font-medium whitespace-nowrap",
+  search: "w-full sm:ml-auto sm:w-72",
+  headingRow:
+    "flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3 dark:border-gray-700",
+  heading: "m-0 text-base font-semibold",
+  actions: "flex flex-wrap items-center gap-2",
+  button: `${button} ${neutral}`,
+  buttonPrimary: `${button} border-primary-500 bg-primary-500 text-white hover:bg-primary-600 dark:border-primary-400`,
+  buttonDanger: `${button} border-error-600 bg-error-600 text-white hover:bg-error-700 dark:border-error-500`,
+  iconButton: `${button} ${neutral} inline-flex size-8 items-center justify-center px-0`,
+  list: "m-0 flex list-none flex-col divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white p-0 dark:divide-gray-700 dark:border-gray-700 dark:bg-white/[0.03]",
+  row: "flex flex-wrap items-center gap-3 px-4 py-3",
+  rowMain: "flex min-w-0 flex-1 basis-48 flex-col gap-0.5",
+  rowTitle: "m-0 text-sm font-medium break-words",
+  rowControls: "ml-auto flex shrink-0 items-center gap-2",
+  dimmed: "opacity-55",
+  command: "font-mono text-sm break-words [overflow-wrap:anywhere]",
+  code: "whitespace-pre-wrap font-mono text-xs [overflow-wrap:anywhere]",
+  commands: "m-0 flex list-none flex-col gap-1 p-0",
+  badge:
+    "rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[0.6875rem] font-semibold whitespace-nowrap text-gray-700 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-300",
+  switch: `group inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-gray-400 bg-gray-300 p-0.5 aria-checked:border-primary-500 aria-checked:bg-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-500 dark:bg-gray-600 dark:aria-checked:border-primary-400 dark:aria-checked:bg-primary-500 ${focus}`,
+  knob: "size-4.5 rounded-full bg-white transition-transform group-aria-checked:translate-x-5 motion-reduce:transition-none dark:group-aria-checked:bg-gray-900",
+  toggle: "inline-flex items-center gap-2 text-sm",
+  muted,
+  value: "m-0 text-sm break-words",
+  success:
+    "m-0 rounded-md bg-success-50 px-3 py-2 text-xs text-success-700 dark:bg-success-500/10 dark:text-success-400",
+  warning: `flex flex-wrap items-center justify-between gap-2 ${warning}`,
+  warningBlock: `flex flex-col gap-2 ${warning}`,
+  notice: "m-0 py-2 text-xs text-gray-600 dark:text-gray-300",
   error:
     "m-0 flex flex-wrap items-center justify-between gap-2 rounded-md bg-error-50 px-3 py-2 text-xs text-error-600 dark:bg-error-500/10 dark:text-error-400",
-  success:
-    "m-0 rounded-md bg-success-50 px-3 py-2 text-[0.78rem] text-success-700 dark:bg-success-500/10 dark:text-success-400",
-  notice:
-    "m-0 rounded-md bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-white/[0.04] dark:text-gray-300",
-  actions: "inline-flex flex-wrap items-center gap-2",
-  button:
-    "min-h-8 cursor-pointer rounded-lg border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400",
-  buttonPrimary:
-    "min-h-8 cursor-pointer rounded-lg border border-primary-500 bg-primary-500 px-3 text-sm font-semibold text-white hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-primary-400 dark:bg-primary-500 dark:hover:bg-primary-400 dark:focus-visible:outline-primary-400",
-  buttonDanger:
-    "min-h-8 cursor-pointer rounded-lg border border-gray-200 bg-white px-3 text-sm font-semibold text-error-600 hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-error-400 dark:hover:bg-error-500/10 dark:focus-visible:outline-primary-400",
-  buttonDisabled: "cursor-progress opacity-70",
-  toggle: "inline-flex items-center gap-2 text-[0.8125rem] text-gray-900 dark:text-white",
-  empty:
-    "m-0 rounded-lg border border-dashed border-gray-300 p-3 text-[0.8125rem] text-gray-600 dark:border-gray-600 dark:text-gray-300",
-  list: "m-0 flex list-none flex-col gap-2 p-0",
-  row: "flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]",
-  rowHeader: "flex flex-wrap items-center gap-2",
-  rowTitle: "m-0 text-sm font-semibold text-gray-900 dark:text-white",
-  badges: "inline-flex flex-wrap gap-1",
-  statusBadge: {
-    loaded:
-      "rounded-full border border-success-300 bg-success-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-success-700 dark:border-success-500/40 dark:bg-success-500/10 dark:text-success-400",
-    untrusted:
-      "rounded-full border border-warning-300 bg-warning-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-warning-700 dark:border-warning-500/40 dark:bg-warning-500/10 dark:text-warning-400",
-    missing:
-      "rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-gray-600 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-300",
-    invalid:
-      "rounded-full border border-error-300 bg-error-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-error-700 dark:border-error-500/40 dark:bg-error-500/10 dark:text-error-400",
-  },
-  badge:
-    "rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-gray-700 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-300",
-  rowMeta: "m-0 text-xs text-gray-500 dark:text-gray-400",
-  code: "font-mono text-xs break-words",
-  rowActions: "flex flex-wrap items-center gap-2",
-  commands:
-    "m-0 flex list-none flex-col gap-1 rounded-md border border-gray-200 bg-gray-50 p-2 dark:border-gray-700 dark:bg-white/[0.04]",
-  command: "font-mono text-xs break-words text-gray-800 dark:text-gray-200",
-  confirm:
-    "flex flex-col gap-2 rounded-lg border border-error-500 bg-error-50 p-3 dark:border-error-500 dark:bg-error-500/10",
-  addForm:
-    "flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]",
-} as const satisfies IHooksSettingsTheme;
+  dialog: "flex flex-col gap-3 text-gray-900 dark:text-white",
+  preview:
+    "m-0 rounded-lg bg-gray-100 p-3 font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere] text-gray-800 dark:bg-gray-900 dark:text-gray-200",
+  field: "flex flex-col gap-1",
+  label: "m-0 text-[0.8125rem] font-medium text-gray-900 dark:text-white",
+  input: `min-h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 ${focus}`,
+  textarea: "resize-y py-1 font-mono",
+  fieldError: "m-0 text-xs text-error-600 dark:text-error-400",
+  advanced: "flex flex-col gap-3 border-t border-gray-200 pt-3 dark:border-gray-700",
+  disclosure: `inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-sm font-semibold text-gray-900 dark:text-white ${focus}`,
+} as const satisfies IHarnessHooksSettingsTheme;

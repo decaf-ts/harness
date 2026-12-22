@@ -1,4 +1,10 @@
 import { HarnessError } from "../../../shared/errors";
+import { resolve } from "node:path";
+import type { SandboxPolicyResolver } from "../SandboxPolicy";
+import {
+  assertSandboxWrite,
+  type SandboxWriteTarget,
+} from "../sandboxWrite";
 import {
   Tool,
   type JsonSchema,
@@ -87,6 +93,11 @@ export interface PatchToolConfig {
   maxBytes?: number;
   engine?: PatchEngine;
   observationPolicy?: ObservationPolicy;
+  /**
+   * @description Optional sandbox resolver; when omitted the tool uses the
+   * configured `harness-sandbox-policy` singleton from a booted bundle.
+   */
+  sandbox?: SandboxPolicyResolver;
 }
 
 function normalizePatchPath(raw: string): string {
@@ -218,6 +229,33 @@ const PATCH_PARAMETERS: JsonSchema = {
   },
 };
 
+/**
+ * @description Every path the parsed patch writes, moves or deletes
+ * @summary Read from the operations the engine itself parsed, never from a
+ * second scan of the text. Returns `undefined` for an unknown shape.
+ */
+function patchWriteTargets(
+  parsed: unknown,
+  workspaceRoot: string
+): SandboxWriteTarget[] | undefined {
+  if (!Array.isArray(parsed)) return undefined;
+  const targets: SandboxWriteTarget[] = [];
+  for (const operation of parsed as Array<{
+    path?: unknown;
+    moveTo?: unknown;
+  }>) {
+    if (typeof operation?.path !== "string") return undefined;
+    for (const path of [operation.path, operation.moveTo]) {
+      if (typeof path !== "string") continue;
+      targets.push({
+        path: resolve(workspaceRoot, path),
+        subject: `"${path}"`,
+      });
+    }
+  }
+  return targets;
+}
+
 function failureOutput(result: PatchEngineFailure): ToolOutput {
   return {
     content: result.message,
@@ -304,6 +342,7 @@ export class PatchTool extends Tool {
   private readonly injectedEngine: PatchEngine | undefined;
   private readonly observationPolicy: ObservationPolicy | undefined;
   private engine: PatchEngine | undefined;
+  private readonly sandbox: SandboxPolicyResolver | undefined;
 
   /**
    * @description Create a patch tool bound to a workspace
@@ -316,6 +355,7 @@ export class PatchTool extends Tool {
     this.maxBytes = config.maxBytes;
     this.injectedEngine = config.engine;
     this.observationPolicy = config.observationPolicy;
+    this.sandbox = config.sandbox;
   }
 
   private async resolveEngine(): Promise<PatchEngine> {
@@ -329,6 +369,8 @@ export class PatchTool extends Tool {
    * @param {Record<string, any>} args - `input` (required) patch text.
    * @param {ToolExecutionContext} context - the execution context.
    * @returns {Promise<ToolOutput>} a per-file summary or a structured failure.
+   * @throws {HarnessError} with `SANDBOX_DENIED` when the sandbox refuses any
+   * target; no file is changed.
    */
   async execute(
     args: Record<string, any>,
@@ -359,13 +401,21 @@ export class PatchTool extends Tool {
       };
     }
 
+    let parsed: unknown;
     try {
-      engine.parse(input);
+      parsed = engine.parse(input);
     } catch (error: unknown) {
       const failure = syntaxFailure(error);
       if (failure) return failureOutput(failure);
       throw error;
     }
+
+    const workspaceRoot = context.workspaceRoot || this.workspaceRoot;
+    await assertSandboxWrite(
+      this.sandbox,
+      { sessionId: context.sessionId, workspaceRoot },
+      patchWriteTargets(parsed, workspaceRoot)
+    );
 
     if (this.observationPolicy) {
       const verdict = await this.observationPolicy.check(
@@ -386,7 +436,6 @@ export class PatchTool extends Tool {
       }
     }
 
-    const workspaceRoot = context.workspaceRoot || this.workspaceRoot;
     const result = await engine.apply(workspaceRoot, input, {
       maxBytes: this.maxBytes,
       signal: context.signal,

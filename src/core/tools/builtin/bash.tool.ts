@@ -13,6 +13,7 @@ import {
   resolveConfiguredSandbox,
   type SandboxPolicyResolver,
 } from "../SandboxPolicy";
+import { assertSandboxMkdir } from "../sandboxWrite";
 import { HarnessPtyService, type PtySessionViewLike } from "./pty.service";
 import {
   ShellService,
@@ -601,6 +602,13 @@ export class PersistentBashTool extends Tool {
     if (!isPathInside(root, target)) {
       throw new HarnessError(
         `bash_persistent cwd "${String(requested)}" escapes the workspace root`
+      );
+    }
+    if (requested) {
+      await assertSandboxMkdir(
+        this.sandbox,
+        { sessionId: context.sessionId, workspaceRoot },
+        target
       );
     }
     await mkdir(target, { recursive: true });

@@ -9,17 +9,33 @@
 import { createHash } from "node:crypto";
 import { readFile as readFileBytes, realpath as resolveRealpath } from "node:fs/promises";
 import { homedir } from "node:os";
-import { sep } from "node:path";
+import { join, sep } from "node:path";
 import type {
   HookSourceView,
   HooksSettings,
 } from "../../shared/contracts.js";
 import { expandHookPath, isValidHookPath } from "../../shared/settings.js";
-import { parseHookConfig, type ParsedHookConfig } from "../../shared/protocol/parse.js";
+import { hookCommandsOf, parseHookConfig, type ParsedHookConfig } from "../../shared/protocol/parse.js";
+import type { MaybeContextualArg } from "@decaf-ts/core";
+import { PROJECT_HOOK_FILES, PROJECT_HOOK_SOURCE_IDS } from "../../shared/store.js";
+import { userLegacyFiles } from "./legacy-hooks.js";
+
+/** The managed project files, loaded (and trust-checked) when they exist. */
+const PROJECT_STORE_SOURCES = PROJECT_HOOK_FILES.map((file) => ({
+  id: PROJECT_HOOK_SOURCE_IDS[file],
+  scope: "project" as const,
+  dialect: "claude-code" as const,
+  path: join("<workspace>", ".harness", file),
+}));
 
 /** Trust lookup used while loading project sources. */
 export interface HookTrustLookup {
-  isTrusted(workspace: string, sourceId: string, sha256: string): Promise<boolean>;
+  isTrusted(
+    workspace: string,
+    sourceId: string,
+    sha256: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean>;
 }
 
 /** Inputs for {@link loadHookSources}. */
@@ -30,6 +46,8 @@ export interface LoadHookSourcesOptions {
   /** Home directory for `~` expansion; defaults to `os.homedir()`. */
   home?: string;
   trustStore?: HookTrustLookup;
+  /** Decaf context arguments forwarded to the trust lookup. */
+  contextArgs?: MaybeContextualArg<any>;
   /** Injectable file reader (tests). */
   readFile?: (path: string) => Promise<Buffer>;
   /** Injectable realpath resolver (tests). */
@@ -52,16 +70,6 @@ function formatError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function commandList(parsed: ParsedHookConfig): string[] {
-  const commands: string[] = [];
-  for (const groups of Object.values(parsed.events)) {
-    for (const group of groups) {
-      for (const hook of group.hooks) commands.push(hook.command);
-    }
-  }
-  return commands;
-}
-
 function isInside(root: string, target: string): boolean {
   return target === root || target.startsWith(`${root}${sep}`);
 }
@@ -72,7 +80,10 @@ function isInside(root: string, target: string): boolean {
  * `realpath`, read the bytes once, compute their sha256, parse the same bytes
  * with the source dialect, and keep the source runnable only when a user source
  * loaded or a project source's sha256 matches its trust record. Project paths
- * that resolve outside the workspace are refused as invalid.
+ * that resolve outside the workspace are refused as invalid. The managed
+ * project files are added when present; the user files of other tools are
+ * import candidates and are never loaded, even when a saved configuration
+ * names them.
  * @param {LoadHookSourcesOptions} options - settings, workspace and trust lookup.
  * @return {Promise<LoadHookSourcesResult>} every row plus the runnable sources.
  * @function loadHookSources
@@ -93,8 +104,21 @@ export async function loadHookSources(
   }
   const sources: HookSourceView[] = [];
   const loaded: LoadedHookSource[] = [];
+  const importOnly = new Set<string>();
+  for (const { path } of userLegacyFiles(home)) {
+    importOnly.add(path);
+    try {
+      importOnly.add(await realpath(path));
+    } catch {
+      // Missing file: its plain path still matches.
+    }
+  }
+  const configuredSources = options.settings.sources ?? [];
+  const storeSources = PROJECT_STORE_SOURCES.filter(
+    (store) => !configuredSources.some((source) => source.id === store.id)
+  );
 
-  for (const configured of options.settings.sources ?? []) {
+  for (const configured of [...configuredSources, ...storeSources]) {
     const base = {
       id: configured.id,
       scope: configured.scope,
@@ -118,6 +142,7 @@ export async function loadHookSources(
       resolved = await realpath(expanded);
     } catch (error: unknown) {
       const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (code === "ENOENT" && storeSources.includes(configured as never)) continue;
       sources.push({
         ...base,
         status: code === "ENOENT" ? "missing" : "invalid",
@@ -128,6 +153,7 @@ export async function loadHookSources(
       });
       continue;
     }
+    if (importOnly.has(resolved) || importOnly.has(expanded)) continue;
     if (
       configured.scope === "project" &&
       !isInside(realWorkspace, resolved)
@@ -186,12 +212,17 @@ export async function loadHookSources(
       continue;
     }
     const parsed = parseHookConfig(raw, configured.dialect);
-    const commands = commandList(parsed);
+    const commands = hookCommandsOf(parsed);
     const events = Object.keys(parsed.events);
     let trusted = configured.scope !== "project";
     if (configured.scope === "project") {
       trusted = options.trustStore
-        ? await options.trustStore.isTrusted(workspace, configured.id, sha256)
+        ? await options.trustStore.isTrusted(
+            workspace,
+            configured.id,
+            sha256,
+            ...(options.contextArgs ?? [])
+          )
         : false;
     }
     const view: HookSourceView = {

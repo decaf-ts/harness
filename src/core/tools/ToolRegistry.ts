@@ -8,6 +8,7 @@ import { SessionLogService } from "../session/SessionLogService";
 import {
   deniedToolResult,
   createGuardListener,
+  resolvePendingAsk,
   isToolGuardMode,
   TOOL_POST_EXECUTE_EVENT,
   TOOL_PRE_EXECUTE_EVENT,
@@ -510,7 +511,10 @@ export class ToolRegistry extends Service {
           { call, tool: definition, sessionId },
           ...args
         );
-        const decision = pre?.decision;
+        let decision = pre?.decision;
+        if (pre?.ask && decision?.kind !== "deny") {
+          decision = await resolvePendingAsk(pre, this.config.approvalHandler);
+        }
         result =
           decision && decision.kind === "deny"
             ? deniedToolResult(call, decision)

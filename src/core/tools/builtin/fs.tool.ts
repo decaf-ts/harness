@@ -1,16 +1,10 @@
 import {
   DEFAULT_FILE_SYSTEM_LIMITS,
   FileSystemService,
-  isPathInside,
   type FsEditResult,
 } from "../FileSystemService";
-import {
-  resolveConfiguredSandbox,
-  sandboxDenialMarker,
-  type SandboxExecutionPolicy,
-  type SandboxPolicyResolver,
-} from "../SandboxPolicy";
-import { HarnessError } from "../../../shared/errors";
+import type { SandboxPolicyResolver } from "../SandboxPolicy";
+import { assertSandboxWrite } from "../sandboxWrite";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 
 export {
@@ -71,45 +65,6 @@ function serviceFor(config: FsToolConfig): FileSystemService {
     maxWriteBytes:
       config.maxWriteBytes ?? DEFAULT_FS_TOOL_CONFIG.maxWriteBytes,
   });
-}
-
-function policyFor(
-  sandbox: SandboxPolicyResolver | undefined,
-  workspaceRoot: string,
-  context: ToolExecutionContext
-): SandboxExecutionPolicy | undefined {
-  const resolver = resolveConfiguredSandbox(sandbox);
-  if (!resolver) return undefined;
-  return resolver.resolve({
-    sessionId: context.sessionId,
-    workspaceRoot,
-  });
-}
-
-function assertWriteAllowed(
-  policy: SandboxExecutionPolicy | undefined,
-  target: string,
-  subject: string
-): void {
-  if (!policy || policy.mode === "danger-full-access") return;
-  if (policy.mode === "read-only") {
-    throw new HarnessError(
-      `${sandboxDenialMarker("read-only")} ${subject} is not writable in read-only mode`,
-      "SANDBOX_DENIED",
-      403
-    );
-  }
-  const roots = [
-    policy.workspaceRoot,
-    ...(policy.additionalWritableRoots ?? []),
-  ];
-  if (!roots.some((root) => isPathInside(root, target))) {
-    throw new HarnessError(
-      `${sandboxDenialMarker("workspace-write")} ${subject} resolves outside the writable workspace`,
-      "SANDBOX_DENIED",
-      403
-    );
-  }
 }
 
 const FS_READ_PARAMETERS: JsonSchema = {
@@ -396,10 +351,13 @@ export class FsWriteTool extends Tool {
       workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
     });
     const target = service.resolve(requested);
-    assertWriteAllowed(
-      policyFor(this.sandbox, service.workspaceRoot, context),
-      target,
-      `"${requested}"`
+    await assertSandboxWrite(
+      this.sandbox,
+      {
+        sessionId: context.sessionId,
+        workspaceRoot: service.workspaceRoot,
+      },
+      [{ path: target, subject: `"${requested}"` }]
     );
     const content = typeof args.content === "string" ? args.content : "";
     const result = await service.write(requested, content);
@@ -608,10 +566,13 @@ export class FsEditTool extends Tool {
       workspaceRoot: context.workspaceRoot || this.config.workspaceRoot,
     });
     const target = service.resolve(requested);
-    assertWriteAllowed(
-      policyFor(this.sandbox, service.workspaceRoot, context),
-      target,
-      `"${requested}"`
+    await assertSandboxWrite(
+      this.sandbox,
+      {
+        sessionId: context.sessionId,
+        workspaceRoot: service.workspaceRoot,
+      },
+      [{ path: target, subject: `"${requested}"` }]
     );
     const result = await service.edit(requested, {
       oldText:

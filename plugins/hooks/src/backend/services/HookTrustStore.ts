@@ -1,50 +1,19 @@
 /**
  * @module harness-hooks/backend/services/HookTrustStore
  * @description Project-scope hook file trust records (door 3).
- * @summary Stores `HookTrust { workspace, sourceId, sha256, trustedAt }` in a
- * JSON file under the harness home. A project file runs only while its current
- * sha256 equals the trusted one; a changed or unreadable file fails closed.
+ * @summary Keeps one {@link HookTrustRecord} per workspace and source through
+ * the decaf persistence. A project file runs only while its current sha256
+ * equals the trusted one; a changed file fails closed.
  */
 import "reflect-metadata";
-import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { homedir } from "node:os";
-import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
+import { ModelService, Service, service, type MaybeContextualArg } from "@decaf-ts/core";
+import { NotFoundError } from "@decaf-ts/db-decorators";
 import { HooksError } from "../../shared/errors.js";
+import { HookTrustRecord } from "../models/HookTrustRecord.js";
 
-/** One durable trust record. */
-export interface HookTrustRecord {
-  readonly workspace: string;
-  readonly sourceId: string;
-  readonly sha256: string;
-  readonly trustedAt: number;
-}
-
-/** Options for {@link HookTrustStore}. */
-export interface HookTrustStoreOptions {
-  /** Trust JSON file path; defaults under the harness home. */
-  file?: string;
-  /** Clock used for `trustedAt`. */
-  now?: () => number;
-}
-
-/**
- * @description Default trust store file under the harness home
- * @param {NodeJS.ProcessEnv} [env] - environment to inspect.
- * @return {string} the absolute trust file path.
- * @function defaultHookTrustFile
- * @category Hooks
- */
-export function defaultHookTrustFile(
-  env: NodeJS.ProcessEnv = process.env
-): string {
-  const home = env["HARNESS__HOME"]?.trim() || join(homedir(), ".decaf-harness");
-  return join(home, "hooks-trust.json");
-}
-
-function recordKey(workspace: string, sourceId: string): string {
-  return `${workspace}\u0000${sourceId}`;
+function recordId(workspace: string, sourceId: string): string {
+  return createHash("sha256").update(`${workspace}\u0000${sourceId}`).digest("hex");
 }
 
 /**
@@ -55,33 +24,8 @@ function recordKey(workspace: string, sourceId: string): string {
  */
 @service("harness-hooks-trust")
 export class HookTrustStore extends Service {
-  private file: string;
-  private now: () => number;
-  private records = new Map<string, HookTrustRecord>();
-  private loaded = false;
-  private loading?: Promise<void>;
-  private queue: Promise<void> = Promise.resolve();
-
-  constructor(options: HookTrustStoreOptions = {}) {
-    super();
-    this.file = options.file ?? defaultHookTrustFile();
-    this.now = options.now ?? Date.now;
-  }
-
-  /**
-   * @description Replace the store file and reset cached records
-   * @param {HookTrustStoreOptions} options - file and clock overrides.
-   * @return {HookTrustStore} this store for chaining.
-   * @method configure
-   */
-  configure(options: HookTrustStoreOptions = {}): HookTrustStore {
-    if (options.file !== undefined) this.file = options.file;
-    if (options.now !== undefined) this.now = options.now;
-    this.records.clear();
-    this.loaded = false;
-    this.loading = undefined;
-    return this;
-  }
+  private persistence?: ModelService<HookTrustRecord>;
+  private queue: Promise<unknown> = Promise.resolve();
 
   /**
    * @description Whether a project source sha256 is trusted for a workspace
@@ -98,10 +42,9 @@ export class HookTrustStore extends Service {
     sha256: string,
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
-    void args;
-    await this.ensureLoaded();
+    await this.logCtx(args, "isTrusted", true);
     if (!workspace || !sourceId || !sha256) return false;
-    const record = this.records.get(recordKey(workspace, sourceId));
+    const record = await this.row(workspace, sourceId, ...args);
     return record?.sha256 === sha256;
   }
 
@@ -120,8 +63,7 @@ export class HookTrustStore extends Service {
     sha256: string,
     ...args: MaybeContextualArg<any>
   ): Promise<HookTrustRecord> {
-    void args;
-    await this.ensureLoaded();
+    await this.logCtx(args, "trust", true);
     if (!workspace || !sourceId || !sha256) {
       throw new HooksError(
         "A trust record requires a workspace, source id and sha256",
@@ -129,14 +71,17 @@ export class HookTrustStore extends Service {
         400
       );
     }
-    const record: HookTrustRecord = {
+    const record = new HookTrustRecord({
+      id: recordId(workspace, sourceId),
       workspace,
       sourceId,
       sha256,
-      trustedAt: this.now(),
-    };
-    this.records.set(recordKey(workspace, sourceId), record);
-    await this.persist();
+      trustedAt: Date.now(),
+    });
+    await this.enqueue(async () => {
+      if (await this.row(workspace, sourceId, ...args)) await this.repo().update(record, ...args);
+      else await this.repo().create(record, ...args);
+    });
     return record;
   }
 
@@ -153,69 +98,50 @@ export class HookTrustStore extends Service {
     sourceId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
-    void args;
-    await this.ensureLoaded();
-    const key = recordKey(workspace, sourceId);
-    const existed = this.records.delete(key);
-    if (existed) await this.persist();
-    return existed;
+    await this.logCtx(args, "untrust", true);
+    return this.enqueue(async () => {
+      if (!(await this.row(workspace, sourceId, ...args))) return false;
+      await this.repo().delete(recordId(workspace, sourceId), ...(args as []));
+      return true;
+    });
   }
 
   /**
    * @description List trust records, optionally filtered by workspace
    * @param {string} [workspace] - workspace filter.
-   * @return {Promise<HookTrustRecord[]>} records in insertion order.
+   * @param {...MaybeContextualArg<any>} args - optional decaf context arguments.
+   * @return {Promise<HookTrustRecord[]>} the records.
    * @method list
    */
-  async list(workspace?: string): Promise<HookTrustRecord[]> {
-    await this.ensureLoaded();
-    const all = [...this.records.values()];
+  async list(workspace?: string, ...args: MaybeContextualArg<any>): Promise<HookTrustRecord[]> {
+    await this.logCtx(args, "list", true);
+    const all = (await this.repo().select().execute(...args)) as HookTrustRecord[];
     return workspace ? all.filter((record) => record.workspace === workspace) : all;
   }
 
-  private async ensureLoaded(): Promise<void> {
-    if (this.loaded) return;
-    if (!this.loading) {
-      this.loading = (async () => {
-        try {
-          const raw = await readFile(this.file, "utf8");
-          const parsed = JSON.parse(raw) as unknown;
-          if (Array.isArray(parsed)) {
-            for (const entry of parsed) {
-              const candidate = entry as Partial<HookTrustRecord>;
-              if (
-                typeof candidate?.workspace === "string" &&
-                typeof candidate?.sourceId === "string" &&
-                typeof candidate?.sha256 === "string" &&
-                typeof candidate?.trustedAt === "number"
-              ) {
-                this.records.set(
-                  recordKey(candidate.workspace, candidate.sourceId),
-                  candidate as HookTrustRecord
-                );
-              }
-            }
-          }
-        } catch {
-          // A missing or unreadable trust file starts empty (fail closed).
-        } finally {
-          this.loaded = true;
-          this.loading = undefined;
-        }
-      })();
-    }
-    await this.loading;
+  private repo(): ModelService<HookTrustRecord> {
+    this.persistence ??= ModelService.forModel<HookTrustRecord, ModelService<HookTrustRecord>>(
+      HookTrustRecord
+    );
+    return this.persistence;
   }
 
-  private persist(): Promise<void> {
-    const snapshot = [...this.records.values()];
-    const run = async (): Promise<void> => {
-      await mkdir(dirname(this.file), { recursive: true });
-      const temp = `${this.file}.${randomUUID()}.tmp`;
-      await writeFile(temp, JSON.stringify(snapshot, null, 2), "utf8");
-      await rename(temp, this.file);
-    };
-    this.queue = this.queue.then(run, run);
-    return this.queue;
+  private async row(
+    workspace: string,
+    sourceId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<HookTrustRecord | undefined> {
+    try {
+      return await this.repo().read(recordId(workspace, sourceId), ...args);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) return undefined;
+      throw error;
+    }
+  }
+
+  private enqueue<T>(change: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(change, change);
+    this.queue = run.catch(() => undefined);
+    return run;
   }
 }

@@ -1,8 +1,11 @@
 # @decaf-ts/harness-hooks
 
 Claude Code and Codex command hooks for the decaf harness. Enable the plugin and
-configure hook files in **Settings > Hooks**; the files stay the source of truth
-and the plugin runs their `type: "command"` hooks at the session start,
+manage hooks in **Settings > Hooks**: create, edit, switch per hook, and import
+(switched off) what Claude Code and Codex keep. User hooks and project trust
+are records in the harness persistence, project hooks stay in
+`<workspace>/.harness/settings[.local].json`, and configured hook files stay
+supported. The plugin runs `type: "command"` hooks at the session start,
 prompt-submit, pre/post-tool, stop and subagent points.
 
 ## Events
@@ -35,7 +38,10 @@ recorded only.
 
 ## Security
 
-- Hooks are off by default and spawn no process while off.
+- The plugin is off by default; while it, or its master switch, is off no hook
+  process is spawned.
+- A managed hook runs only after a confirmed switch-on. `~/.claude/settings.json`
+  and `~/.codex/hooks.json` are never run as sources, only imported.
 - Project files must be trusted explicitly; trust is bound to the file sha256.
 - A hook process gets a fixed environment allowlist: `PATH`, `HOME`, `USER`,
   `LANG`, `LC_ALL`, `TERM`, `TMPDIR`, `SHELL`, `CLAUDE_PROJECT_DIR`,
@@ -54,9 +60,10 @@ non-local peers get 403 from its settings/config routes.
 Because the model may still have an unsandboxed shell as the same OS user, the
 following stay open and are not closable by this plugin:
 
-- direct file writes by that shell to the harness plugin config store, the hook
-  trust store and user hook source files under `HARNESS__HOME` (including
-  `~/.claude/...`); `fs_write` is workspace-confined, an unsandboxed shell is not;
+- direct file writes to the harness plugin config store, to the hook and trust
+  records under the persistence root (file adapter) and to user hook source
+  files (including
+  `~/.claude/...`);
 - loopback HTTP calls from that shell to the plugin config, enable/disable and
   settings routes when the server has no `HARNESS__AUTH__TOKEN` configured,
   because the peer-address check cannot distinguish the model's shell from the

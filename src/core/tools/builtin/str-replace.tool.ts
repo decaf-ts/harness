@@ -9,6 +9,8 @@ import {
   type ToolExecutionContext,
   type ToolOutput,
 } from "../Tool";
+import type { SandboxPolicyResolver } from "../SandboxPolicy";
+import { assertSandboxWrite } from "../sandboxWrite";
 
 /**
  * @description Configuration for {@link StrReplaceTool}
@@ -22,6 +24,11 @@ export interface StrReplaceToolConfig {
   workspaceRoot: string;
   maxReadBytes?: number;
   maxWriteBytes?: number;
+  /**
+   * @description Optional sandbox resolver; when omitted the tool uses the
+   * configured `harness-sandbox-policy` singleton from a booted bundle.
+   */
+  sandbox?: SandboxPolicyResolver;
 }
 
 const STR_REPLACE_PARAMETERS: JsonSchema = {
@@ -138,7 +145,16 @@ export class StrReplaceTool extends Tool {
       maxWriteBytes:
         this.config.maxWriteBytes ?? DEFAULT_FILE_SYSTEM_LIMITS.maxWriteBytes,
     });
-    const result = await service.edit(String(args.path ?? ""), {
+    const requested = String(args.path ?? "");
+    await assertSandboxWrite(
+      this.config.sandbox,
+      {
+        sessionId: context.sessionId,
+        workspaceRoot: service.workspaceRoot,
+      },
+      [{ path: service.resolve(requested), subject: `"${requested}"` }]
+    );
+    const result = await service.edit(requested, {
       oldText: typeof args.old_str === "string" ? args.old_str : "",
       newText: typeof args.new_str === "string" ? args.new_str : "",
       replaceAll: args.replace_all === true,

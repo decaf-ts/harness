@@ -14,6 +14,7 @@ import {
   type SandboxExecutionPolicy,
   type SandboxPolicyResolver,
 } from "../SandboxPolicy";
+import { assertSandboxMkdir } from "../sandboxWrite";
 import {
   HarnessPtyService,
   type PtySessionViewLike,
@@ -125,7 +126,8 @@ function requireSessionId(args: Record<string, any>): string {
 async function resolveCwd(
   workspaceRoot: string,
   workingDirectory: string,
-  requested: unknown
+  requested: unknown,
+  beforeCreate: (target: string) => Promise<void>
 ): Promise<string> {
   const root = resolve(workspaceRoot);
   const target =
@@ -137,6 +139,7 @@ async function resolveCwd(
       `pty cwd "${String(requested)}" escapes the workspace root`
     );
   }
+  if (requested) await beforeCreate(target);
   await mkdir(target, { recursive: true });
   const real = await realpath(target);
   if (!isPathInside(root, real)) {
@@ -293,7 +296,13 @@ export class PtyTool extends Tool {
     const cwd = await resolveCwd(
       workspaceRoot,
       context.workingDirectory,
-      args.cwd
+      args.cwd,
+      (target) =>
+        assertSandboxMkdir(
+          this.sandbox,
+          { sessionId: context.sessionId, workspaceRoot },
+          target
+        )
     );
     const sandbox = resolveConfiguredSandbox(this.sandbox);
     let policy: SandboxExecutionPolicy | undefined;

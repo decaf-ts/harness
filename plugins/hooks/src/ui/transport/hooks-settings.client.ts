@@ -16,6 +16,13 @@ import type {
   HooksSettings,
   HooksSettingsTransport,
 } from "../../shared/contracts";
+import type {
+  HookEntriesResponse,
+  HookEntry,
+  HookInput,
+  HookPatch,
+  HookScopeRef,
+} from "../../shared/store";
 
 /** Package name of the hooks plugin. */
 export const HOOKS_PLUGIN_PACKAGE = "@decaf-ts/harness-hooks";
@@ -36,8 +43,12 @@ export interface HooksSettingsClientOptions {
  * @extends HarnessError
  */
 export class HarnessHooksHttpError extends HarnessError {
-  constructor(message: string, status: number) {
+  /** The server's `error` text; a stable code on the managed hook routes. */
+  readonly detail: string;
+
+  constructor(message: string, status: number, detail = "") {
     super(message, "HarnessHooksHttpError", status);
+    this.detail = detail;
   }
 }
 
@@ -186,6 +197,56 @@ export class HooksSettingsClient implements HooksSettingsTransport {
     return mapPluginStatus(match);
   }
 
+  /**
+   * @description Read the managed hooks of one scope
+   * @param {HookScopeRef} scope - user scope, or a project file.
+   * @return {Promise<HookEntriesResponse>} rows, projects and import candidates.
+   */
+  async entries(scope: HookScopeRef): Promise<HookEntriesResponse> {
+    const query = scope.workspaceId
+      ? `?workspaceId=${encodeURIComponent(scope.workspaceId)}&file=${scope.file ?? "settings.json"}`
+      : "";
+    return (await this.request("GET", `/hooks/entries${query}`)) as HookEntriesResponse;
+  }
+
+  /**
+   * @description Create a hook
+   * @param {object} body - scope, hook fields and `confirmed`.
+   * @return {Promise<HookEntry>} the stored row.
+   */
+  async createHook(body: HookScopeRef & HookInput & { confirmed?: boolean }): Promise<HookEntry> {
+    return (await this.request("POST", "/hooks/entries", body)) as HookEntry;
+  }
+
+  /**
+   * @description Edit or switch a hook
+   * @param {string} id - row id.
+   * @param {object} body - scope, patch and `confirmed`.
+   * @return {Promise<HookEntry>} the stored row.
+   */
+  async updateHook(id: string, body: HookScopeRef & HookPatch & { confirmed?: boolean }): Promise<HookEntry> {
+    return (await this.request("POST", `/hooks/entries/${encodeURIComponent(id)}`, body)) as HookEntry;
+  }
+
+  /**
+   * @description Delete a hook
+   * @param {string} id - row id.
+   * @param {HookScopeRef} scope - scope of the row.
+   * @return {Promise<{ id: string }>} the removed id.
+   */
+  async deleteHook(id: string, scope: HookScopeRef): Promise<{ id: string }> {
+    return (await this.request("DELETE", `/hooks/entries/${encodeURIComponent(id)}`, scope)) as { id: string };
+  }
+
+  /**
+   * @description Import one candidate, switched off
+   * @param {object} body - target scope and candidate id.
+   * @return {Promise<HookEntry>} the stored row.
+   */
+  async importHook(body: HookScopeRef & { candidateId: string }): Promise<HookEntry> {
+    return (await this.request("POST", "/hooks/import", body)) as HookEntry;
+  }
+
   private async request(
     method: "GET" | "POST" | "DELETE",
     path: string,
@@ -210,7 +271,8 @@ export class HooksSettingsClient implements HooksSettingsTransport {
       const detail = await this.responseErrorDetail(response);
       throw new HarnessHooksHttpError(
         `Hooks request ${method} ${path} failed with HTTP ${response.status}${detail ? `: ${detail}` : ""}`,
-        response.status
+        response.status,
+        detail
       );
     }
     try {

@@ -77,6 +77,12 @@ export interface ToolPipelineContext {
   context?: ToolExecutionContext;
   decision?: ToolGuardDecision;
   deadline?: ToolDeadline;
+  /**
+   * Approval a listener wants before the call runs. The listener sets it on the
+   * payload and returns nothing, so a later listener can still deny; the
+   * registry asks once the channel settled, see {@link resolvePendingAsk}.
+   */
+  ask?: { reason?: string };
 }
 
 /**
@@ -185,7 +191,9 @@ export function isToolGuardMode(value: unknown): value is ToolGuardMode {
  * untouched. Otherwise `auto` allows, `never` denies with
  * `APPROVAL_REJECTED`, and `ask` calls the handler. In `ask` mode a missing
  * handler denies with `APPROVAL_UNAVAILABLE`; a throwing handler is converted to
- * the same fail-closed denial instead of propagating.
+ * the same fail-closed denial instead of propagating. In `ask` mode a call that
+ * already carries a pending {@link ToolPipelineContext.ask} is left to the
+ * registry, so the user is prompted once.
  * @param {ToolGuardMode} mode - the approval policy to enforce.
  * @param {ToolApprovalHandler} [approvalHandler] - required for `ask` mode.
  * @returns {EventHandler<ToolPipelineContext>} an async bail handler.
@@ -223,6 +231,8 @@ export function createGuardListener(
         },
       };
     }
+
+    if (payload.ask) return;
 
     if (!approvalHandler) {
       return {
@@ -273,6 +283,58 @@ export function createGuardListener(
       };
     }
   };
+}
+
+/**
+ * @description Ask the approval a pre-execute listener left pending
+ * @summary Runs after the channel settled without a denial, so `deny` beats
+ * `ask`. Fails closed: a missing or throwing handler denies.
+ * @param {ToolPipelineContext} payload - the settled payload carrying `ask`.
+ * @param {ToolApprovalHandler} [approvalHandler] - the configured handler.
+ * @returns {Promise<ToolGuardDecision | undefined>} a denial, or undefined when
+ * the call was approved.
+ * @function resolvePendingAsk
+ * @category Tools
+ */
+export async function resolvePendingAsk(
+  payload: ToolPipelineContext,
+  approvalHandler?: ToolApprovalHandler
+): Promise<ToolGuardDecision | undefined> {
+  const reason = payload.ask?.reason;
+  if (!approvalHandler) {
+    return {
+      kind: "deny",
+      reason:
+        reason ?? "no approval handler is configured for this ask decision",
+      code: "APPROVAL_UNAVAILABLE",
+    };
+  }
+  try {
+    const answer = await approvalHandler({
+      call: payload.call,
+      tool: payload.tool,
+      sessionId: payload.sessionId,
+      ...(reason !== undefined ? { reason } : {}),
+    });
+    if (typeof answer === "boolean" ? answer : answer?.approved === true) {
+      return undefined;
+    }
+    return {
+      kind: "deny",
+      reason:
+        typeof answer === "boolean"
+          ? "approval rejected"
+          : answer?.reason ?? reason ?? "approval rejected",
+      code: "APPROVAL_REJECTED",
+    };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      kind: "deny",
+      reason: `approval unavailable: ${message}`,
+      code: "APPROVAL_UNAVAILABLE",
+    };
+  }
 }
 
 /**

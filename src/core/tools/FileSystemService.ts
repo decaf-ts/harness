@@ -1,16 +1,27 @@
 import { randomBytes } from "node:crypto";
+import { constants as fsConstants } from "node:fs";
 import {
+  chmod,
   mkdir,
   open,
   readdir,
-  readFile,
+  readlink,
   realpath,
   rename,
   rm,
   stat,
   writeFile,
+  type FileHandle,
 } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import { HarnessError } from "../../shared/errors";
 
 export interface FileSystemServiceOptions {
@@ -253,27 +264,51 @@ function positiveInteger(value: unknown, fallback: number): number {
     : fallback;
 }
 
-async function readHead(target: string, maxBytes: number): Promise<Buffer> {
-  if (maxBytes <= 0) return Buffer.alloc(0);
-  const handle = await open(target, "r");
-  try {
-    const buffer = Buffer.allocUnsafe(maxBytes);
-    const { bytesRead } = await handle.read(buffer, 0, maxBytes, 0);
-    return buffer.subarray(0, bytesRead);
-  } finally {
-    await handle.close();
-  }
+const READ_FLAGS =
+  fsConstants.O_RDONLY |
+  (fsConstants.O_NOFOLLOW ?? 0) |
+  (fsConstants.O_NONBLOCK ?? 0);
+
+/** Kernel path of an open descriptor, or `null` where `/proc` is unavailable. */
+async function openedPath(fd: number): Promise<string | null> {
+  if (process.platform !== "linux") return null;
+  return readlink(`/proc/self/fd/${fd}`).catch(() => null);
 }
 
-async function atomicWrite(target: string, content: string): Promise<void> {
-  const directory = dirname(target);
+async function readHead(
+  handle: FileHandle,
+  maxBytes: number
+): Promise<Buffer> {
+  if (maxBytes <= 0) return Buffer.alloc(0);
+  const buffer = Buffer.allocUnsafe(maxBytes);
+  const { bytesRead } = await handle.read(buffer, 0, maxBytes, 0);
+  return buffer.subarray(0, bytesRead);
+}
+
+/**
+ * Writes a temporary file beside `name` and renames it over it, so a reader
+ * sees the old content or the new one. `directory` is the path of a proven
+ * folder; `mode` is the mode of the file being replaced, kept on the new one.
+ */
+async function atomicWrite(
+  directory: string,
+  name: string,
+  content: string,
+  mode?: number
+): Promise<void> {
   const temporary = join(
     directory,
     `.${randomBytes(8).toString("hex")}.harness-tmp`
   );
   try {
-    await writeFile(temporary, content, "utf8");
-    await rename(temporary, target);
+    // born no more open than the final mode; chmod restores what umask removed
+    await writeFile(temporary, content, {
+      encoding: "utf8",
+      flag: "wx",
+      mode: mode === undefined ? undefined : mode & 0o777,
+    });
+    if (mode !== undefined) await chmod(temporary, mode & 0o7777);
+    await rename(temporary, join(directory, name));
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => undefined);
     throw error;
@@ -332,27 +367,116 @@ export class FileSystemService {
     return real;
   }
 
-  private async assertParentInside(target: string): Promise<void> {
-    const root = this.root;
-    const parent = dirname(target);
-    await mkdir(parent, { recursive: true });
-    const realParent = await realpath(parent).catch(() => undefined);
-    if (realParent && !isPathInside(root, realParent)) {
-      throw new FileSystemError(
+  /**
+   * @description Open a checked path once and prove where the handle really is
+   * @summary A path that was checked by name can be swapped for a link before
+   * it is opened again. This opens it without following a final link and checks
+   * the opened handle: through `/proc/self/fd` it must be inside the root;
+   * without `/proc` the path must resolve to itself and to the handle's file
+   * twice. Readers use only the returned handle.
+   * @param {string} canonical - resolved path inside the root.
+   * @param {string} requested - path as asked, for error messages.
+   * @return {Promise<Object>} the handle (the caller closes it), its stats and
+   * whether `/proc` proved it.
+   * @throws {FileSystemError} `FS_PATH_ESCAPE` when the handle is outside the
+   * root or the path changed, or the mapped open error.
+   */
+  private async openInside(canonical: string, requested: string) {
+    const escape = () =>
+      new FileSystemError(
         "FS_PATH_ESCAPE",
-        `Path "${target}" resolves outside the workspace root "${root}"`,
-        { path: target, root },
+        `Path "${requested}" resolves outside the workspace root "${this.root}"`,
+        { path: canonical, root: this.root },
         403
       );
+    let handle: FileHandle;
+    try {
+      handle = await open(canonical, READ_FLAGS);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === "ELOOP") throw escape();
+      throw asFileSystemError(error, requested);
     }
-    const realExisting = await realpath(target).catch(() => undefined);
-    if (realExisting && !isPathInside(root, realExisting)) {
-      throw new FileSystemError(
-        "FS_PATH_ESCAPE",
-        `Path "${target}" resolves outside the workspace root "${root}"`,
-        { path: target, root },
-        403
-      );
+    try {
+      const info = await handle.stat();
+      const opened = await openedPath(handle.fd);
+      if (opened !== null) {
+        if (!isPathInside(this.root, opened)) throw escape();
+      } else {
+        for (let pass = 0; pass < 2; pass++) {
+          const real = await realpath(canonical);
+          const fresh = await stat(real);
+          if (
+            real !== canonical ||
+            fresh.dev !== info.dev ||
+            fresh.ino !== info.ino
+          ) {
+            throw escape();
+          }
+        }
+      }
+      return { handle, info, proc: opened !== null };
+    } catch (error) {
+      await handle.close().catch(() => undefined);
+      throw asFileSystemError(error, requested);
+    }
+  }
+
+  /**
+   * @description Open the parent folder of a write target and prove it
+   * @summary Walks from the root one folder at a time, creating the missing
+   * ones inside the folder already proven, and proves each with
+   * {@link openInside}. On Linux the returned `path` is the `/proc/self/fd`
+   * name of the proven folder, so files created and renamed through it stay
+   * there even if a parent is swapped for a link. Without `/proc` it is the
+   * canonical path, and a swap between this proof and the write is followed.
+   * @param {string} parent - lexical parent folder of the target, inside the root.
+   * @param {string} requested - path as asked, for error messages.
+   * @return {Promise<Object>} the folder handle (the caller closes it) and the
+   * path to write through.
+   * @throws {FileSystemError} `FS_PATH_ESCAPE` when a folder leaves the root,
+   * `FS_NOT_DIRECTORY` when a segment is a file, or the mapped I/O error.
+   */
+  private async openFolder(parent: string, requested: string) {
+    const open = async (folder: string) => {
+      const canonical = await realpath(folder);
+      if (!isPathInside(this.root, canonical)) {
+        throw new FileSystemError(
+          "FS_PATH_ESCAPE",
+          `Path "${requested}" resolves outside the workspace root "${this.root}"`,
+          { path: canonical, root: this.root },
+          403
+        );
+      }
+      const { handle, info, proc } = await this.openInside(canonical, requested);
+      if (!info.isDirectory()) {
+        await handle.close();
+        throw new FileSystemError(
+          "FS_NOT_DIRECTORY",
+          `"${requested}" has a parent that is not a directory`,
+          { path: canonical },
+          400
+        );
+      }
+      return { handle, path: proc ? `/proc/self/fd/${handle.fd}` : canonical };
+    };
+    let folder: Awaited<ReturnType<typeof open>> | undefined;
+    try {
+      await mkdir(this.root, { recursive: true });
+      folder = await open(this.root);
+      for (const segment of relative(this.root, parent).split(sep)) {
+        if (!segment) continue;
+        const child = join(folder.path, segment);
+        await mkdir(child).catch((error: NodeJS.ErrnoException) => {
+          if (error.code !== "EEXIST") throw error;
+        });
+        const next = await open(child);
+        await folder.handle.close();
+        folder = next;
+      }
+      return folder;
+    } catch (error) {
+      await folder?.handle.close().catch(() => undefined);
+      throw asFileSystemError(error, requested, "FS_WRITE_ERROR");
     }
   }
 
@@ -379,14 +503,8 @@ export class FileSystemService {
   ): Promise<{ path: string; relativePath: string; bytes: Buffer; size: number; workspace: string }> {
     const target = await this.resolveExisting(requested);
     const limit = options.maxBytes ?? this.maxReadBytes;
-    let handle;
+    const { handle, info } = await this.openInside(target, requested);
     try {
-      handle = await open(target, "r");
-    } catch (error) {
-      throw asFileSystemError(error, requested);
-    }
-    try {
-      const info = await handle.stat();
       if (!info.isFile()) {
         throw new FileSystemError(
           "FS_NOT_FILE",
@@ -442,34 +560,34 @@ export class FileSystemService {
     options: { offset?: number; limit?: number } = {}
   ): Promise<FsReadResult> {
     const target = await this.resolveExisting(requested);
-    let info;
+    const { handle, info } = await this.openInside(target, requested);
+    let buffer: Buffer;
     try {
-      info = await stat(target);
-    } catch (error) {
-      throw asFileSystemError(error, requested);
-    }
-    if (!info.isFile()) {
-      throw new FileSystemError(
-        "FS_NOT_FILE",
-        `"${requested}" is not a file`,
-        { path: target },
-        400
+      if (!info.isFile()) {
+        throw new FileSystemError(
+          "FS_NOT_FILE",
+          `"${requested}" is not a file`,
+          { path: target },
+          400
+        );
+      }
+      const probe = await readHead(
+        handle,
+        Math.min(this.binaryProbeBytes, Math.max(info.size, 0))
       );
-    }
-    const probe = await readHead(
-      target,
-      Math.min(this.binaryProbeBytes, Math.max(info.size, 0))
-    );
-    if (isBinaryBuffer(probe)) {
-      throw new FileSystemError(
-        "FS_BINARY_FILE",
-        `File "${requested}" is binary and cannot be read as text`,
-        { path: target, binary: true },
-        415
-      );
+      if (isBinaryBuffer(probe)) {
+        throw new FileSystemError(
+          "FS_BINARY_FILE",
+          `File "${requested}" is binary and cannot be read as text`,
+          { path: target, binary: true },
+          415
+        );
+      }
+      buffer = await readHead(handle, this.maxReadBytes);
+    } finally {
+      await handle.close().catch(() => undefined);
     }
     const truncatedByBytes = info.size > this.maxReadBytes;
-    const buffer = await readHead(target, this.maxReadBytes);
     const text = buffer.toString("utf8");
     const allLines = text.split("\n");
     const totalLines = allLines.length;
@@ -521,20 +639,6 @@ export class FileSystemService {
     options: { depth?: number; maxEntries?: number } = {}
   ): Promise<FsListResult> {
     const target = await this.resolveExisting(requested);
-    let info;
-    try {
-      info = await stat(target);
-    } catch (error) {
-      throw asFileSystemError(error, requested);
-    }
-    if (!info.isDirectory()) {
-      throw new FileSystemError(
-        "FS_NOT_DIRECTORY",
-        `"${requested}" is not a directory`,
-        { path: target },
-        400
-      );
-    }
     const depth = Math.max(
       1,
       Math.min(
@@ -550,11 +654,25 @@ export class FileSystemService {
     let truncated = false;
     const visit = async (dir: string, level: number): Promise<void> => {
       if (level > depth) return;
+      const { handle, info, proc } = await this.openInside(dir, requested);
       let dirents;
       try {
-        dirents = await readdir(dir, { withFileTypes: true });
+        if (!info.isDirectory()) {
+          throw new FileSystemError(
+            "FS_NOT_DIRECTORY",
+            `"${requested}" is not a directory`,
+            { path: target },
+            400
+          );
+        }
+        // read the verified handle itself, never the name again
+        dirents = await readdir(proc ? `/proc/self/fd/${handle.fd}` : dir, {
+          withFileTypes: true,
+        });
       } catch (error) {
         throw asFileSystemError(error, requested);
+      } finally {
+        await handle.close().catch(() => undefined);
       }
       dirents.sort((left, right) =>
         left.name < right.name ? -1 : left.name > right.name ? 1 : 0
@@ -591,26 +709,23 @@ export class FileSystemService {
 
   async meta(requested: string): Promise<FsMeta> {
     const target = await this.resolveExisting(requested);
-    let info;
-    try {
-      info = await stat(target);
-    } catch (error) {
-      throw asFileSystemError(error, requested);
-    }
+    const { handle, info } = await this.openInside(target, requested);
     const type: FsEntryType = info.isDirectory()
       ? "directory"
       : info.isFile()
         ? "file"
         : "other";
     let binary: boolean | null = null;
-    if (info.isFile() && info.size > 0) {
-      const probe = await readHead(
-        target,
-        Math.min(this.binaryProbeBytes, info.size)
-      );
-      binary = isBinaryBuffer(probe);
-    } else if (info.isFile()) {
-      binary = false;
+    try {
+      if (info.isFile()) {
+        binary =
+          info.size > 0 &&
+          isBinaryBuffer(
+            await readHead(handle, Math.min(this.binaryProbeBytes, info.size))
+          );
+      }
+    } finally {
+      await handle.close().catch(() => undefined);
     }
     return {
       path: target,
@@ -635,20 +750,33 @@ export class FileSystemService {
       );
     }
     const target = this.resolve(requested);
-    await this.assertParentInside(target);
-    const existing = await stat(target).catch(() => undefined);
-    if (existing && existing.isDirectory()) {
-      throw new FileSystemError(
+    const isDirectory = () =>
+      new FileSystemError(
         "FS_NOT_FILE",
         `"${requested}" is a directory`,
         { path: target },
         400
       );
-    }
+    if (target === this.root) throw isDirectory();
+    const folder = await this.openFolder(dirname(target), requested);
     try {
-      await atomicWrite(target, value);
+      const file = join(folder.path, basename(target));
+      const linked = await realpath(file).catch(() => undefined);
+      if (linked && !isPathInside(this.root, linked)) {
+        throw new FileSystemError(
+          "FS_PATH_ESCAPE",
+          `Path "${target}" resolves outside the workspace root "${this.root}"`,
+          { path: target, root: this.root },
+          403
+        );
+      }
+      const existing = await stat(file).catch(() => undefined);
+      if (existing?.isDirectory()) throw isDirectory();
+      await atomicWrite(folder.path, basename(target), value, existing?.mode);
     } catch (error) {
       throw asFileSystemError(error, requested, "FS_WRITE_ERROR");
+    } finally {
+      await folder.handle.close().catch(() => undefined);
     }
     return {
       path: target,
@@ -667,24 +795,56 @@ export class FileSystemService {
     }
   ): Promise<FsEditResult> {
     const target = await this.resolveExisting(requested);
-    let info;
-    try {
-      info = await stat(target);
-    } catch (error) {
-      throw asFileSystemError(error, requested);
-    }
-    if (!info.isFile()) {
-      throw new FileSystemError(
+    const notFile = () =>
+      new FileSystemError(
         "FS_NOT_FILE",
         `"${requested}" is not a file`,
         { path: target },
         400
       );
+    if (target === this.root) throw notFile();
+    // one proven folder for the read, the temporary file and the rename
+    const folder = await this.openInside(dirname(target), requested);
+    try {
+      const directory = folder.proc
+        ? `/proc/self/fd/${folder.handle.fd}`
+        : dirname(target);
+      const { handle, info } = await this.openInside(
+        join(directory, basename(target)),
+        requested
+      );
+      try {
+        if (!info.isFile()) throw notFile();
+        return await this.replaceText(
+          { target, directory, handle, size: info.size, mode: info.mode },
+          requested,
+          options
+        );
+      } finally {
+        await handle.close().catch(() => undefined);
+      }
+    } finally {
+      await folder.handle.close().catch(() => undefined);
     }
+  }
+
+  /** The replacement of {@link edit}, over the proven file and folder. */
+  private async replaceText(
+    file: {
+      target: string;
+      directory: string;
+      handle: FileHandle;
+      size: number;
+      mode: number;
+    },
+    requested: string,
+    options: { oldText: string; newText?: string; replaceAll?: boolean }
+  ): Promise<FsEditResult> {
+    const { target, directory, handle } = file;
     const relativePath = relative(this.root, target);
     const probe = await readHead(
-      target,
-      Math.min(this.binaryProbeBytes, info.size)
+      handle,
+      Math.min(this.binaryProbeBytes, file.size)
     );
     if (isBinaryBuffer(probe)) {
       throw new FileSystemError(
@@ -694,11 +854,11 @@ export class FileSystemService {
         415
       );
     }
-    if (info.size > this.maxReadBytes) {
+    if (file.size > this.maxReadBytes) {
       throw new FileSystemError(
         "FS_READ_TOO_LARGE",
         `File "${requested}" exceeds the ${this.maxReadBytes} byte edit limit`,
-        { path: target, size: info.size, limit: this.maxReadBytes },
+        { path: target, size: file.size, limit: this.maxReadBytes },
         413
       );
     }
@@ -717,7 +877,7 @@ export class FileSystemService {
     }
     let before: string;
     try {
-      before = await readFile(target, "utf8");
+      before = await handle.readFile("utf8");
     } catch (error) {
       throw asFileSystemError(error, requested);
     }
@@ -764,7 +924,7 @@ export class FileSystemService {
       );
     }
     try {
-      await atomicWrite(target, newContent);
+      await atomicWrite(directory, basename(target), newContent, file.mode);
     } catch (error) {
       throw asFileSystemError(error, requested, "FS_WRITE_ERROR");
     }

@@ -8,8 +8,10 @@ harness (v2 plugin, id `hooks`, off by default).
 - `src/shared/` holds pure, isomorphic contracts, settings validation, and the
   hook protocol (parse, matcher, codec, merge, substitution, tool names). It
   never imports `node:*` or Nest.
-- `src/backend/` holds the sandboxed runner, the trust store, the source
-  loader, `HookBridgeService`, and the `HooksController` REST surface.
+- `src/backend/` holds the two persisted models (`UserHookRecord`,
+  `HookTrustRecord`, both `@expose("never")`), the sandboxed runner, the trust
+  store, the source loader, `HookBridgeService`, `HookStore` (user and project managed hooks),
+  the read-only import scan, and the `HooksController` REST surface.
 - `src/ui/` holds the Angular Hooks settings section and its transport. It
   imports only `../shared` and never `../backend`.
 - Do not import host internals. Use `@decaf-ts/integrations/plugins/sdk`,
@@ -24,7 +26,11 @@ harness (v2 plugin, id `hooks`, off by default).
   passthrough names; `HARNESS__*`, `*_KEY`, `*_TOKEN`, `*_SECRET` and
   `*PASSWORD*` are refused even when listed.
 - Event data reaches a hook only as stdin JSON, never in the command string.
+- One parser (`shared/protocol/parse.ts`) decides what a file runs and what the
+  trust card lists.
 - Project files run only while their sha256 equals the trusted one.
+- The user files of Claude Code and Codex are import candidates, never sources.
+- A managed hook is switched on only by a confirmed request.
 - `/hooks/*` routes and the plugin config route answer 403 to non-local peers.
 
 ## Tests

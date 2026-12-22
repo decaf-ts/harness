@@ -22,6 +22,9 @@ import {
   type HookToolsLike,
 } from "./services/HookBridgeService.js";
 import { HookTrustStore } from "./services/HookTrustStore.js";
+import { HookStore } from "./services/HookStore.js";
+import { HookTrustRecord } from "./models/HookTrustRecord.js";
+import { UserHookRecord } from "./models/UserHookRecord.js";
 import { HooksController } from "./http/HooksController.js";
 import type { HookSubprocessLike } from "./runner/run-hook.js";
 
@@ -38,6 +41,7 @@ interface HooksBundleContext {
   tools: HookToolsLike & {
     configure(config: Record<string, unknown>, ...args: any[]): void;
   };
+  registerModel(model: unknown): () => void;
   registerController?(controller: unknown, options?: { always?: boolean }): () => void;
   resolve?<T>(key: string): T;
   require?<T>(key: string): T;
@@ -80,8 +84,12 @@ export const hooksBundle = defineBundle({
         })
       );
     }
+    // Binds the models to the adapter; their `@expose` keeps them off REST.
+    ctx.effect(ctx.registerModel(UserHookRecord));
+    ctx.effect(ctx.registerModel(HookTrustRecord));
     const trustStore = Service.get<HookTrustStore>("harness-hooks-trust");
     const bridge = Service.get<HookBridgeService>("harness-hooks-bridge");
+    const store = Service.get<HookStore>("harness-hooks-store");
     const subprocess = resolveService<HookSubprocessLike>(
       ctx,
       "harness-subprocess"
@@ -99,6 +107,7 @@ export const hooksBundle = defineBundle({
         subprocess,
         redaction,
         trustStore,
+        userSources: (...args) => store.userSources(...args),
         getSettings,
         workspaceRoot: () => {
           const configured = ctx.tools.settings(...contextArgs)?.workspaceRoot;

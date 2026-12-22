@@ -1,5 +1,15 @@
 import "reflect-metadata";
-import { mkdir, symlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import {
@@ -470,4 +480,141 @@ describe("FileSystemService over a real fixture workspace", () => {
       });
     }
   );
+
+  it.each(["read", "readBytes", "meta", "list"] as const)(
+    "%s refuses a parent folder swapped for a link just after resolving",
+    async (reader) => {
+      const outside = await tempDir("harness-fs-outside-");
+      extraDirs.push(outside);
+      const parent = join(workspaceRoot, "pdir");
+      for (const base of [parent, outside]) {
+        await mkdir(join(base, "sub"), { recursive: true });
+        await writeFile(join(base, "target.txt"), "content", "utf8");
+      }
+      const service = new FileSystemService({
+        workspaceRoot: await realpath(workspaceRoot),
+      });
+      const seam = service as unknown as {
+        resolveExisting(requested: string): Promise<string>;
+      };
+      const resolveExisting = seam.resolveExisting.bind(service);
+      seam.resolveExisting = async (requested) => {
+        const resolved = await resolveExisting(requested);
+        await rename(parent, `${parent}-moved`);
+        await symlink(outside, parent);
+        return resolved;
+      };
+
+      const failure = await captureRejection(
+        service[reader](reader === "list" ? "pdir/sub" : "pdir/target.txt")
+      );
+      expect((failure as FileSystemError).fsCode).toBe("FS_PATH_ESCAPE");
+    }
+  );
+
+  /** A workspace and an outside folder that hold the same tree. */
+  async function swappable() {
+    const outside = await tempDir("harness-fs-outside-");
+    extraDirs.push(outside);
+    const root = await realpath(workspaceRoot);
+    const parent = join(root, "pdir");
+    for (const base of [parent, outside]) {
+      await mkdir(base, { recursive: true });
+      await writeFile(join(base, "target.txt"), "before", "utf8");
+    }
+    const swap = async () => {
+      await rename(parent, `${parent}-moved`);
+      await symlink(outside, parent);
+    };
+    const service = new FileSystemService({ workspaceRoot: root });
+    return { outside, parent, swap, service };
+  }
+
+  const writers = {
+    write: (service: FileSystemService) =>
+      service.write("pdir/target.txt", "after"),
+    newFolder: (service: FileSystemService) =>
+      service.write("pdir/fresh/new.txt", "after"),
+    edit: (service: FileSystemService) =>
+      service.edit("pdir/target.txt", { oldText: "before", newText: "after" }),
+  };
+
+  async function expectUntouched(outside: string) {
+    expect(await readdir(outside)).toEqual(["target.txt"]);
+    expect(await readFile(join(outside, "target.txt"), "utf8")).toBe("before");
+  }
+
+  it.each(["write", "newFolder", "edit"] as const)(
+    "%s refuses a parent folder swapped for a link before it is opened",
+    async (writer) => {
+      const { outside, swap, service } = await swappable();
+      const seam = service as unknown as {
+        openInside(canonical: string, requested: string): Promise<unknown>;
+      };
+      const openInside = seam.openInside.bind(service);
+      let swapped = false;
+      seam.openInside = async (canonical, requested) => {
+        if (!swapped) {
+          swapped = true;
+          await swap();
+        }
+        return openInside(canonical, requested);
+      };
+
+      const failure = await captureRejection(writers[writer](service));
+      expect((failure as FileSystemError).fsCode).toBe("FS_PATH_ESCAPE");
+      await expectUntouched(outside);
+    }
+  );
+
+  // needs /proc: the handle of the proven folder is what is written through
+  (process.platform === "linux" ? it.each : it.skip.each)([
+    "write",
+    "newFolder",
+    "edit",
+  ] as const)(
+    "%s stays in the proven parent folder when it is swapped afterwards",
+    async (writer) => {
+      const { outside, parent, swap, service } = await swappable();
+      const seam = service as unknown as {
+        openInside(
+          canonical: string,
+          requested: string
+        ): Promise<{ handle: unknown }>;
+      };
+      const openInside = seam.openInside.bind(service);
+      let swapped = false;
+      seam.openInside = async (canonical, requested) => {
+        const opened = await openInside(canonical, requested);
+        if (!swapped && canonical === parent) {
+          swapped = true;
+          await swap();
+        }
+        return opened;
+      };
+
+      await writers[writer](service);
+      expect(swapped).toBe(true);
+      await expectUntouched(outside);
+      const written = writer === "newFolder" ? "fresh/new.txt" : "target.txt";
+      expect(await readFile(join(`${parent}-moved`, written), "utf8")).toBe(
+        "after"
+      );
+    }
+  );
+
+  it("write and edit keep the file mode, CRLF and no temporary file", async () => {
+    const service = new FileSystemService({ workspaceRoot });
+    const file = join(workspaceRoot, "run.sh");
+    await writeFile(file, "one\r\ntwo\r\n", "utf8");
+    await chmod(file, 0o750);
+
+    await service.edit("run.sh", { oldText: "two", newText: "three" });
+    expect(await readFile(file, "utf8")).toBe("one\r\nthree\r\n");
+    expect((await stat(file)).mode & 0o777).toBe(0o750);
+
+    await service.write("run.sh", "four\r\n");
+    expect((await stat(file)).mode & 0o777).toBe(0o750);
+    expect(await readdir(workspaceRoot)).toEqual(["run.sh"]);
+  });
 });
