@@ -17,11 +17,15 @@ import type {
 const CONTEXT_COMMANDS = new Set(["Browser.setPermission", "Browser.setDownloadBehavior"]);
 
 /**
- * Protocol session of a page. Playwright keeps pages in a context of its own and does not expose
- * child sessions, so this wrapper adds the context id to context commands and serves
- * `Target.attachToTarget` with the session Playwright opens on the matching frame.
+ * @description Protocol session of a page.
+ * @summary Playwright keeps pages in a context of its own and does not expose child sessions, so
+ * this wrapper adds the context id to context commands and serves `Target.attachToTarget` with the
+ * session Playwright opens on the matching frame.
+ * @param {CDPSession} session - Playwright protocol session of the page.
+ * @param {Page} page - Playwright page the session belongs to.
+ * @class PlaywrightSession
  */
-class PlaywrightSession implements ICdpSession {
+export class PlaywrightSession implements ICdpSession {
   private readonly children = new Map<string, CDPSession>();
   private readonly unclaimed = new Map<string, CDPSession>();
   private contextId: Promise<string | undefined> | undefined;
