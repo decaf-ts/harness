@@ -136,6 +136,64 @@ describe("agent browser runtime", () => {
     expect(events.at(-1)).toEqual({ type: "restarted", sessionId: "s1" });
   });
 
+  it("[C11] stops waiting for an idle session when the session ends", async () => {
+    const { service, settings, events } = runtime({}, 300);
+    await service.getManager("s1").newTab("http://one.test/");
+    service.setBusy("s1", true);
+    settings.headless = false;
+    const restarting = service.restartAll();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const ended = service.cleanupSession("s1");
+    await Promise.race([
+      restarting,
+      new Promise((_, reject) => setTimeout(() => reject(new Error("restart still waiting")), 150)),
+    ]);
+    await ended;
+    expect(events.filter((event) => event.type === "restarted")).toEqual([]);
+  });
+
+  it("[C11] opens no tab after the session ended while the tabs reopened", async () => {
+    const release = (() => {
+      let open: () => void = () => undefined;
+      const wait = new Promise<void>((resolve) => (open = resolve));
+      return { open, wait };
+    })();
+    class SlowDriver extends FakeDriver {
+      reached!: () => void;
+      readonly waiting = new Promise<void>((resolve) => (this.reached = resolve));
+
+      override async launch(options: Parameters<FakeDriver["launch"]>[0]) {
+        const browser = await super.launch(options);
+        if (this.browsers.length === 2) {
+          const create = browser.newPage.bind(browser);
+          browser.newPage = async () => {
+            this.reached();
+            await release.wait();
+            return create();
+          };
+        }
+        return browser;
+      }
+    }
+    const driver = new SlowDriver();
+    const settings = { ...launchConfig };
+    const service = new BrowserRuntimeService();
+    service.configure({ driver, launchConfig: () => settings, restartWaitMs: 50 });
+    const events: BrowserRuntimeEvent[] = [];
+    service.subscribe((event) => events.push(event));
+    const manager = service.getManager("s1");
+    await manager.newTab("http://one.test/");
+    await manager.newTab("http://two.test/");
+    settings.headless = false;
+    const restarting = service.restartAll();
+    await driver.waiting;
+    await service.cleanupSession("s1");
+    release.open();
+    await restarting;
+    expect(driver.browsers).toHaveLength(2);
+    expect(events.map((event) => event.type)).toEqual(["closed"]);
+  });
+
   it("starts one browser for concurrent tabs, and follows the page a page opens", async () => {
     const { service, driver } = runtime();
     const manager = service.getManager("s1");
