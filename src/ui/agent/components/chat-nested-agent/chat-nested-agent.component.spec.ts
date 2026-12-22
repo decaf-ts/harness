@@ -8,6 +8,7 @@ import { AngularEngineKeys, DcfIconComponent, DcfSpinnerComponent, NgxMediaServi
 import type { AgentChatNestedAgentToolError, AgentChatWorkflowStepStatus } from '../../types';
 import { DcfChatNestedAgentComponent } from './chat-nested-agent.component';
 import { chatNestedAgentTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const ERRORS: AgentChatNestedAgentToolError[] = [
   { id: 'error-1', toolName: 'refundOrders', message: 'The payments service rejected the refund request.' },
@@ -194,16 +195,13 @@ describe('DcfChatNestedAgentComponent', () => {
       );
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const css = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     for (const status of Object.keys(chatNestedAgentTheme.status) as AgentChatWorkflowStepStatus[]) {
       const colors = chatNestedAgentTheme.status[status]
         .split(' ')
         .filter((token) => token.startsWith('bg-') || token.startsWith('border-'));
       expect(colors.filter((token) => token.startsWith('bg-'))).toHaveLength(1);
       expect(colors.filter((token) => token.startsWith('border-'))).toHaveLength(1);
-      expect(colors.every((token) => css.includes(`.${token.replaceAll(':', '\\:').replaceAll('/', '\\/')}`))).toBe(
-        true
-      );
+      expect(colors.every(hasUtility)).toBe(true);
     }
   });
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {

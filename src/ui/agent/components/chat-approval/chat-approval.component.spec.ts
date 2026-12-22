@@ -15,6 +15,7 @@ import {
 import type { AgentChatApprovalDenial, AgentChatApprovalResume, AgentChatApprovalStatus } from '../../types';
 import { DcfChatApprovalComponent } from './chat-approval.component';
 import { chatApprovalTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const PAYLOAD = { tool: 'refundOrder', orderId: 'ORD-2026-0114', amount: '€149.00' };
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatApprovalComponent> {
@@ -243,13 +244,12 @@ describe('DcfChatApprovalComponent', () => {
       expect(emptyNode?.classList.contains(token), `emptyPayload: ${token}`).toBe(true);
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const css = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     for (const status of ['pending', 'approved', 'rejected'] as const) {
       const classes = chatApprovalTheme.status[status].split(' ');
       expect(classes.filter((item) => item.startsWith('border-') && item !== 'border')).toHaveLength(1);
       expect(classes.filter((item) => item.startsWith('bg-')).length).toBeGreaterThan(0);
       for (const utility of classes.filter((item) => item.startsWith('border-') || item.startsWith('bg-'))) {
-        expect(css).toContain(`.${utility.replaceAll(':', '\\:').replaceAll('/', '\\/')}`);
+        expect(hasUtility(utility)).toBe(true);
       }
     }
   });

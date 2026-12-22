@@ -127,9 +127,13 @@ function recordingHandlers(): AgentChatTransportHandlers & {
   };
 }
 
-async function flushMicrotasks(ticks = 40): Promise<void> {
-  for (let index = 0; index < ticks; index += 1) {
-    await Promise.resolve();
+// Zone runs a whole chain of its promises inside one native microtask, so counting ticks does not
+// wait for the native promises of the run client and the stream. A few macrotasks do.
+const nativeSetTimeout = globalThis.setTimeout;
+
+async function flushMicrotasks(turns = 3): Promise<void> {
+  for (let index = 0; index < turns; index += 1) {
+    await new Promise<void>((resolve) => nativeSetTimeout(resolve));
   }
 }
 

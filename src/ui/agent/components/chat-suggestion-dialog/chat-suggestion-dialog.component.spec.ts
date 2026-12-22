@@ -7,6 +7,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfChatSuggestionDialogComponent } from './chat-suggestion-dialog.component';
 import { chatSuggestionDialogTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 let darkMode: ReturnType<typeof signal<boolean>>;
@@ -296,19 +297,18 @@ describe('DcfChatSuggestionDialogComponent', () => {
     document.head.append(style);
     const fixture = mount({ open: true, suggestion: 'A suggestion' });
     const enabled = buttonOf(fixture, 'apply');
-    const hasEnabledClass = enabled.classList.contains('bg-cyan-700');
-    const enabledBackground = compiledRule('bg-cyan-700');
+    const hasEnabledClass = enabled.classList.contains('bg-[var(--dcf-harness-color-primary)]');
     fixture.componentRef.setInput('suggestion', ' ');
     fixture.detectChanges();
     const disabled = buttonOf(fixture, 'apply');
     expect(hasEnabledClass).toBe(true);
-    expect(disabled.classList.contains('bg-cyan-700')).toBe(false);
-    expect(disabled.classList.contains('bg-gray-200')).toBe(true);
-    expect(enabledBackground).toContain('background-color:var(--color-cyan-700)');
-    expect(compiledRule('bg-gray-200')).toContain('background-color:var(--color-gray-200)');
-    expect(chatSuggestionDialogTheme.primaryAction).toContain('dark:bg-cyan-400 dark:text-gray-950');
-    expect(chatSuggestionDialogTheme.closeButton).toContain('text-gray-600');
-    expect(chatSuggestionDialogTheme.primaryActionDisabled).toContain('dark:bg-gray-700 dark:text-gray-300');
+    expect(disabled.classList.contains('bg-[var(--dcf-harness-color-primary)]')).toBe(false);
+    expect(disabled.classList.contains('bg-[var(--dcf-harness-bg-2)]')).toBe(true);
+    expect(hasUtility('bg-[var(--dcf-harness-color-primary)]')).toBe(true);
+    expect(hasUtility('bg-[var(--dcf-harness-bg-2)]')).toBe(true);
+    expect(chatSuggestionDialogTheme.primaryAction).toContain('text-[var(--dcf-harness-color-primary-contrast)]');
+    expect(chatSuggestionDialogTheme.closeButton).toContain('text-[var(--dcf-harness-fg-muted)]');
+    expect(chatSuggestionDialogTheme.primaryActionDisabled).toContain('text-[var(--dcf-harness-fg-muted)]');
   });
 
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {

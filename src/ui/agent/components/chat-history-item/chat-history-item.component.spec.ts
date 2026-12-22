@@ -1,6 +1,4 @@
 import { ElementRef, isSignal, signal } from '@angular/core';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
@@ -16,6 +14,7 @@ import {
 import type { AgentChatHistoryEntry } from '../../types';
 import { DcfChatHistoryItemComponent } from './chat-history-item.component';
 import { chatHistoryItemTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const ENTRY: AgentChatHistoryEntry = {
   id: 'c1',
@@ -405,7 +404,6 @@ describe('DcfChatHistoryItemComponent', () => {
   });
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const core = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     const fixture = mount();
     const article = element(fixture).querySelector('article') as HTMLElement;
     const base = article.className;
@@ -418,10 +416,10 @@ describe('DcfChatHistoryItemComponent', () => {
     const confirming = article.className;
     const borders = (classes: string) => classes.split(/\s+/).filter((token: string) => token.startsWith('border-'));
     expect(borders(base)).toEqual(['border-transparent']);
-    expect(borders(active)).toEqual(['border-primary-500']);
-    expect(borders(confirming)).toEqual(['border-gray-400']);
-    for (const token of ['border-transparent', 'border-primary-500', 'border-gray-400'])
-      expect(core).toContain(`.${token}`);
+    expect(borders(active)).toEqual(['border-[var(--dcf-harness-color-primary)]']);
+    expect(borders(confirming)).toEqual(['border-[var(--dcf-harness-color-border)]']);
+    for (const token of ['border-transparent', 'border-[var(--dcf-harness-color-primary)]', 'border-[var(--dcf-harness-color-border)]'])
+      expect(hasUtility(token)).toBe(true);
   });
 
   it('receives the dark palette class and ignores it when enableDarkMode is false', async () => {

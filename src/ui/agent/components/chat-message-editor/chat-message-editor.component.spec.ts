@@ -411,7 +411,7 @@ describe('DcfChatMessageEditorComponent', () => {
     document.head.append(style);
     const button = saveButtonOf(mount({ message: MESSAGE }));
     expect(getComputedStyle(button).backgroundColor).not.toBe('');
-    expect(button.className).toContain('bg-primary-600');
+    expect(button.className).toContain('bg-[var(--dcf-harness-color-primary)]');
     style.remove();
   });
 

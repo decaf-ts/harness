@@ -11,6 +11,7 @@ import { vi } from 'vitest';
 import type { AgentChatAttachmentRejection } from '../../types';
 import { DcfChatAttachmentInputComponent } from './chat-attachment-input.component';
 import { chatAttachmentInputTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 let darkMode: ReturnType<typeof signal<boolean>>;
@@ -420,9 +421,9 @@ describe('DcfChatAttachmentInputComponent', () => {
     const disabled = mount({ disabled: true });
     const enabledButton = triggerOf(enabled);
     const disabledButton = triggerOf(disabled);
-    expect(enabledButton.classList.contains('bg-white')).toBe(true);
+    expect(enabledButton.classList.contains('bg-[var(--dcf-harness-bg)]')).toBe(true);
     expect(disabledButton.classList.contains('disabled:opacity-40')).toBe(true);
-    expect(compiledRule('bg-white')).toContain('background-color:var(--color-white)');
+    expect(hasUtility('bg-[var(--dcf-harness-bg)]')).toBe(true);
     expect(compiledRule('disabled:opacity-40')).toContain('opacity:.4');
     expect(compiledRule('focus-visible:outline-2')).toContain('outline-width:2px');
     expect(compiledRule('min-h-6')).toContain('min-height:calc(var(--spacing) * 6)');
@@ -464,7 +465,7 @@ describe('DcfChatAttachmentInputComponent', () => {
     expect(trigger.className).toContain('w-10');
     expect(trigger.querySelector('.sr-only')?.textContent).toContain('Attach');
     expect(trigger.querySelector('ngx-decaf-chat-icon[name=plus]')).not.toBeNull();
-    expect(chatAttachmentInputTheme.trigger).toContain('focus-visible:ring-primary-500/20');
+    expect(chatAttachmentInputTheme.trigger).toContain('focus-visible:ring-[var(--dcf-harness-alias-border-focus)]');
     expect(compiledRule('h-10')).toContain('height:calc(var(--spacing) * 10)');
   });
 });

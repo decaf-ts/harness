@@ -150,8 +150,11 @@ describe('DcfChatThinkingMessageComponent', () => {
 
   it('renders every theme slot and every union key with its fallback', () => {
     const host = mount().nativeElement as HTMLElement;
+    const inlineHost = mount({ variant: 'inline' }).nativeElement as HTMLElement;
+    const inlineSlots: Record<string, string> = { inline: 'root', inlineIcon: 'icon', inlineLabel: 'label' };
     for (const [slot, classes] of Object.entries(chatThinkingMessageTheme)) {
-      expect(host.querySelector(`[data-slot="${slot}"]`)?.className).toContain(classes.split(' ')[0]);
+      const [owner, name] = slot in inlineSlots ? [inlineHost, inlineSlots[slot]] : [host, slot];
+      expect(owner.querySelector(`[data-slot="${name}"]`)?.className).toContain(classes.split(' ')[0]);
     }
     expect(mount({ animated: false }).componentInstance.elementClass()).not.toContain('--animated');
   });

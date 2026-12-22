@@ -357,7 +357,7 @@ describe('GenuiBlockComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const provenance = TestBed.inject(GenuiActionService).provenance();
+    const provenance = fixture.debugElement.injector.get(GenuiActionService).provenance();
     expect(provenance?.status).toBe('sent');
     expect(provenance?.name).toBe('approve');
     expect(text(fixture, 'ngx-decaf-genui-action-provenance [data-slot="name"]')).toBe('approve');
@@ -404,7 +404,7 @@ describe('GenuiBlockComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(JSON.stringify(TestBed.inject(GenuiActionService).provenance()?.payload)).not.toContain(secret);
+    expect(JSON.stringify(fixture.debugElement.injector.get(GenuiActionService).provenance()?.payload)).not.toContain(secret);
 
     const storage = localStorage;
     for (let index = 0; index < storage.length; index += 1) {

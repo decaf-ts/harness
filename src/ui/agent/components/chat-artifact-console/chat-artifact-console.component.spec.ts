@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { AgentChatConsoleRow } from '../../types';
 import { DcfChatArtifactConsoleComponent } from './chat-artifact-console.component';
 import { chatArtifactConsoleTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const labels: Record<string, string> = {
   'component.agent.artifact_console.title': 'Output',
@@ -138,8 +139,11 @@ describe('DcfChatArtifactConsoleComponent', () => {
   it('keeps one state class over its base slot in computed style with core.css loaded', async () => {
     const fixture = await mount({ rows: [{ level: 'error', text: 'failure' }] });
     const row = element(fixture).querySelector('[data-level="error"]') as HTMLElement;
-    expect(row.classList.contains('bg-red-950')).toBe(true);
-    expect(chatArtifactConsoleTheme.row).not.toMatch(/\bbg-red-950\b/);
+    const background = chatArtifactConsoleTheme.levelState.error.split(' ').filter((token) => token.startsWith('bg-'));
+    expect(background).toHaveLength(1);
+    expect(row.classList.contains(background[0])).toBe(true);
+    expect(hasUtility(background[0])).toBe(true);
+    expect(chatArtifactConsoleTheme.row).not.toMatch(/\bbg-/);
     expect(coreCss.match(/\.flex\{([^}]+)\}/)?.[1]).toContain('display:flex');
     expect(chatArtifactConsoleTheme.clear).toContain('focus-visible:outline-2');
   });

@@ -260,9 +260,10 @@ describe('HarnessScopedCredentialsComponent', () => {
     clickButton(fixture, 'credential-override-JIRA_TOKEN');
     fixture.detectChanges();
 
-    const keyInput = inputByTestId(fixture, 'credential-key-input');
-    expect(keyInput.value).toBe('JIRA_TOKEN');
-    expect(keyInput.readOnly).toBe(true);
+    // A read-only library input renders its value as text, with no control to edit.
+    const keyField = byTestId(fixture, 'credential-key-input');
+    expect(normalizeText(keyField?.textContent)).toBe('JIRA_TOKEN');
+    expect(keyField?.querySelector('input')).toBeNull();
     expect(inputByTestId(fixture, 'credential-secretref-input').value).toBe('secretRef:WS_JIRA');
 
     setInput(fixture, 'credential-secretref-input', 'secretRef:PROJ_JIRA');

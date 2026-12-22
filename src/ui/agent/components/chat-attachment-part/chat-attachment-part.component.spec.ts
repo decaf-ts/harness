@@ -9,6 +9,7 @@ import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import type { AgentChatAttachment } from '../../types';
 import { DcfChatAttachmentPartComponent } from './chat-attachment-part.component';
 import { chatAttachmentPartTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const IMAGE: AgentChatAttachment = {
   id: 'att-image',
@@ -35,13 +36,6 @@ const FILE: AgentChatAttachment = {
 
 let darkMode: ReturnType<typeof signal<boolean>>;
 const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
-
-function compiledRule(className: string): string {
-  const selector = `.${className.replaceAll(':', '\\:')}`;
-  const start = coreCss.indexOf(selector);
-  if (start < 0) throw new Error(`Missing compiled utility ${className}`);
-  return coreCss.slice(start, coreCss.indexOf('}', start) + 1);
-}
 
 function render(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatAttachmentPartComponent> {
   const fixture = TestBed.createComponent(DcfChatAttachmentPartComponent);
@@ -256,15 +250,15 @@ describe('DcfChatAttachmentPartComponent', () => {
     document.head.append(style);
 
     const states = [
-      { attachment: IMAGE, utility: 'bg-gray-100', expected: 'var(--color-gray-100)' },
-      { attachment: TEXT, utility: 'bg-gray-50', expected: 'var(--color-gray-50)' },
-      { attachment: FILE, utility: 'bg-white', expected: 'var(--color-white)' },
+      { attachment: IMAGE, utility: 'bg-[var(--dcf-harness-bg-2)]' },
+      { attachment: TEXT, utility: 'bg-[var(--dcf-harness-bg)]' },
+      { attachment: FILE, utility: 'bg-[var(--dcf-harness-bg)]' },
     ];
     for (const state of states) {
       const root = render({ attachment: state.attachment }).nativeElement as HTMLElement;
       const figure = root.querySelector('figure') as HTMLElement;
       expect(figure.classList.contains(state.utility)).toBe(true);
-      expect(compiledRule(state.utility)).toContain(`background-color:${state.expected}`);
+      expect(hasUtility(state.utility)).toBe(true);
       expect(figure.classList.contains('bg-transparent')).toBe(false);
     }
   });

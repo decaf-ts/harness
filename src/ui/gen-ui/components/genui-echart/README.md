@@ -76,12 +76,12 @@ through token chains that end in the `--dcf-color-*` vocabulary:
 
 | Channel | Chain |
 | --- | --- |
-| primary | `--dcf-g-font` → `--dcf-alias-label-primary` → `--decaf-text-color` → `--dcf-color-gray-9` |
-| secondary | `--dcf-g-font-meta` → `--dcf-g-font-data` → `--dcf-alias-label-secondary` → `--decaf-muted-color` → `--dcf-color-gray-6` |
-| border | `--dcf-g-border-strong` → `--dcf-g-border` → `--decaf-border-color` → `--dcf-color-gray-3` |
+| primary | library host tokens → `--decaf-text-color` → `--dcf-color-gray-9` |
+| secondary | library host tokens → `--decaf-muted-color` → `--dcf-color-gray-6` |
+| border | library host tokens → `--decaf-border-color` → `--dcf-color-gray-3` |
 
-Host tokens come first, so a consumer's `--dcf-g-*` / `--dcf-alias-*` overrides still
-win. When no chain member resolves (or there is no view), the palette token expression
+The library host tokens (`ECHART_COLOR_CHAINS` in `@decaf-ts/for-angular/charts`) come first. The
+harness does not set them, so the `--decaf-*` values apply. When no chain member resolves (or there is no view), the palette token expression
 is returned; no literal hex exists in the component.
 
 ## i18n
@@ -105,7 +105,7 @@ selected through a stable `data-slot` attribute (no BEM/state class hooks).
 - **Keep the root hook and the `data-slot` attributes stable.** Consumers, the wiring spec and
   the palette spec select on `dcf-genui-echart` and the `data-slot` values.
 - **Chart colours live in the token chains; component colours are palette utilities.** The chart
-  reads series colours at runtime from the `--dcf-g-*`/`--dcf-alias-*` chains; `theme.ts` carries only
+  reads series colours at runtime from the library token chains; `theme.ts` carries only
   palette utilities with `dark:` pairs; the stylesheet keeps only host geometry and compiles
   `_genui-palette.scss`.
 - **The dark palette comes from the media service.** The `IDecafComponent` effect

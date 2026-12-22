@@ -4,7 +4,7 @@
  * @summary Holds the class strings rendered by {@link GenuiEchartComponent}. Every slot is a plain
  * Tailwind class string; a class that changes between palettes carries its `dark:` counterpart in
  * the same string. Colours come only from the library palette (`gray-*`, `white`): the chart reads
- * its series colours at runtime through the `--dcf-g-*` → `--dcf-alias-*` → `--decaf-*` →
+ * its series colours at runtime through the library host tokens → `--decaf-*` →
  * `--dcf-color-*` token chain. Only the root keeps the non-BEM `dcf-genui-echart` hook; structure
  * is exposed through `data-slot` attributes.
  */

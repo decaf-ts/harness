@@ -196,8 +196,8 @@ describe('DcfChatToolOrdersComponent', () => {
     const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     const row = rows(mount({ orders: ORDERS }))[0];
     expect(coreCss).toContain('.focus-visible\\:outline-2');
-    expect(row.classList.contains('bg-gray-50')).toBe(false);
-    expect(row.classList.contains('hover:bg-gray-50')).toBe(true);
+    expect(row.classList.contains('bg-[var(--dcf-harness-interactive-hover)]')).toBe(false);
+    expect(row.classList.contains('hover:bg-[var(--dcf-harness-interactive-hover)]')).toBe(true);
   });
 
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {

@@ -141,7 +141,7 @@ describe('HarnessRewindConfirmComponent', () => {
 
   it('renders both actions through ngx-decaf-button with the danger confirm and busy binding', () => {
     const fixture = mount({ open: true });
-    const actions = root(fixture).querySelectorAll('ngx-decaf-button');
+    const actions = byTestId(fixture, 'rewind-confirm')!.querySelectorAll('ngx-decaf-button');
 
     expect(actions).toHaveLength(2);
     expect(byTestId(fixture, 'rewind-confirm-accept')!.getAttribute('color')).toBe('danger');

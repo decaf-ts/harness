@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 import type { AgentChatStagedAttachment } from '../../types';
 import { DcfChatAttachmentPreviewComponent } from './chat-attachment-preview.component';
 import { chatAttachmentPreviewTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 const IMAGE: AgentChatStagedAttachment = {
@@ -401,10 +402,10 @@ describe('DcfChatAttachmentPreviewComponent', () => {
     style.textContent = coreCss;
     document.head.append(style);
     const fixture = mount({ attachments: [IMAGE, FILE] });
-    expect(items(fixture)[0].classList.contains('bg-gray-100')).toBe(true);
-    expect(items(fixture)[1].classList.contains('bg-white')).toBe(true);
-    expect(compiledRule('bg-gray-100')).toContain('background-color:var(--color-gray-100)');
-    expect(compiledRule('bg-white')).toContain('background-color:var(--color-white)');
+    expect(items(fixture)[0].classList.contains('bg-[var(--dcf-harness-bg-2)]')).toBe(true);
+    expect(items(fixture)[1].classList.contains('bg-[var(--dcf-harness-bg)]')).toBe(true);
+    expect(hasUtility('bg-[var(--dcf-harness-bg-2)]')).toBe(true);
+    expect(hasUtility('bg-[var(--dcf-harness-bg)]')).toBe(true);
   });
 
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {

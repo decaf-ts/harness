@@ -3,11 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { of, Subject } from 'rxjs';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { AgentChatArtifactKind, AgentChatArtifactTool } from '../../types';
 import { DcfChatArtifactToolbarComponent } from './chat-artifact-toolbar.component';
 import { DEFAULT_AGENT_CHAT_ARTIFACT_TOOLS, chatArtifactToolbarTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const labels: Record<string, string> = {
   'component.agent.artifact_toolbar.label': 'Artifact tools',
@@ -17,7 +16,6 @@ const labels: Record<string, string> = {
   'component.agent.artifact_toolbar.sheet': 'sheet',
   'custom.text': 'Custom text',
 };
-const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatArtifactToolbarComponent> {
   TestBed.resetTestingModule();
   const changes = new Subject<unknown>();
@@ -107,10 +105,10 @@ describe('DcfChatArtifactToolbarComponent', () => {
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     const fixture = mount({ selected: 'image' });
     const active = nativeButtons(fixture)[2];
-    expect(active.classList.contains('bg-primary-50')).toBe(true);
+    expect(active.classList.contains('bg-[var(--dcf-harness-interactive-active)]')).toBe(true);
     expect(active.classList.contains('bg-transparent')).toBe(false);
     expect(chatArtifactToolbarTheme.tool).not.toMatch(/\bbg-/);
-    expect(coreCss.match(/\.bg-primary-50\{([^}]+)\}/)?.[1]).toContain('background-color:');
+    expect(hasUtility('bg-[var(--dcf-harness-interactive-active)]')).toBe(true);
   });
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {
     const fixture = mount();

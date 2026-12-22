@@ -2,8 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ElementRef, isSignal, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { TranslateService } from '@ngx-translate/core';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { of } from 'rxjs';
 import { provideRouter } from '@angular/router';
 import type { Observable } from 'rxjs';
@@ -14,6 +12,7 @@ import type { AgentChatProgressEvent } from '../../types';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { DcfChatProgressComponent } from './chat-progress.component';
 import { chatProgressTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 class FakeTranslateService {
   readonly dictionary: Record<string, string> = {
@@ -44,7 +43,6 @@ class FakeTranslateService {
 
 let translate: FakeTranslateService;
 let mediaDark: WritableSignal<boolean>;
-const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 
 function expectSlotRendered(classes: string, host: HTMLElement): void {
   const tokens = classes.split(/\s+/).filter(Boolean);
@@ -52,15 +50,6 @@ function expectSlotRendered(classes: string, host: HTMLElement): void {
     tokens.every((token) => candidate.classList.contains(token))
   );
   expect(match, `theme slot classes: ${classes}`).toBeTruthy();
-}
-
-function compiledUtilityValue(className: string, property: string): string {
-  const selector = `.${className.replaceAll(':', '\\:')}`;
-  const start = coreCss.indexOf(selector);
-  if (start < 0) throw new Error(`Missing compiled utility ${className} in src/assets/core.css`);
-  const end = coreCss.indexOf('}', start);
-  const rule = coreCss.slice(start, end + 1);
-  return rule.match(new RegExp(`${property}:([^;}]+)`))?.[1] ?? '';
 }
 
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatProgressComponent> {
@@ -317,22 +306,22 @@ describe('DcfChatProgressComponent', () => {
     const finished = mount({ events: [{ id: 'd', label: 'Done', value: 10, total: 10, done: true }] });
     const activeIcon = running.nativeElement.querySelector('[data-slot="icon"]') as HTMLElement;
     const doneIcon = finished.nativeElement.querySelector('[data-slot="icon"]') as HTMLElement;
-    expect(activeIcon.classList.contains('border-warning-500')).toBe(true);
-    expect(activeIcon.classList.contains('border-success-600')).toBe(false);
-    expect(doneIcon.classList.contains('border-success-600')).toBe(true);
-    expect(doneIcon.classList.contains('border-warning-500')).toBe(false);
+    expect(activeIcon.classList.contains('border-[var(--dcf-harness-color-warning)]')).toBe(true);
+    expect(activeIcon.classList.contains('border-[var(--dcf-harness-color-success)]')).toBe(false);
+    expect(doneIcon.classList.contains('border-[var(--dcf-harness-color-success)]')).toBe(true);
+    expect(doneIcon.classList.contains('border-[var(--dcf-harness-color-warning)]')).toBe(false);
     expect(activeIcon.getAttribute('data-slot')).toBe('icon');
     expect(doneIcon.getAttribute('data-slot')).toBe('icon');
-    expect(compiledUtilityValue('border-warning-500', 'border-color')).toContain('warning');
-    expect(compiledUtilityValue('border-success-600', 'border-color')).toContain('success');
+    expect(hasUtility('border-[var(--dcf-harness-color-warning)]')).toBe(true);
+    expect(hasUtility('border-[var(--dcf-harness-color-success)]')).toBe(true);
     const activeFill = running.nativeElement.querySelector('[data-slot="fill"]') as HTMLElement;
     const doneFill = finished.nativeElement.querySelector('[data-slot="fill"]') as HTMLElement;
-    expect(activeFill.classList.contains('bg-primary-600')).toBe(true);
-    expect(activeFill.classList.contains('dark:bg-gray-200')).toBe(true);
-    expect(doneFill.classList.contains('bg-success-600')).toBe(true);
-    expect(doneFill.classList.contains('dark:bg-success-400')).toBe(true);
-    expect(compiledUtilityValue('bg-primary-600', 'background-color')).toContain('primary');
-    expect(compiledUtilityValue('bg-success-600', 'background-color')).toContain('success');
+    expect(activeFill.classList.contains('bg-[var(--dcf-harness-color-primary)]')).toBe(true);
+    expect(activeFill.classList.contains('bg-[var(--dcf-harness-color-success)]')).toBe(false);
+    expect(doneFill.classList.contains('bg-[var(--dcf-harness-color-success)]')).toBe(true);
+    expect(doneFill.classList.contains('bg-[var(--dcf-harness-color-primary)]')).toBe(false);
+    expect(hasUtility('bg-[var(--dcf-harness-color-primary)]')).toBe(true);
+    expect(hasUtility('bg-[var(--dcf-harness-color-success)]')).toBe(true);
   });
 
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {

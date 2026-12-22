@@ -117,8 +117,11 @@ describe('HarnessWorkspacePickerComponent', () => {
     fixture.detectChanges();
   }
 
-  function searchInput(fixture: ComponentFixture<HarnessWorkspacePickerComponent>): HTMLInputElement {
-    const host = byTestId(fixture, 'workspace-picker-search');
+  function searchInput(
+    fixture: ComponentFixture<HarnessWorkspacePickerComponent>,
+    testId = 'workspace-picker-search'
+  ): HTMLInputElement {
+    const host = byTestId(fixture, testId);
     const input = host?.querySelector<HTMLInputElement>('input') ?? null;
     expect(input, 'inner search input').not.toBeNull();
     return input as HTMLInputElement;
@@ -224,7 +227,7 @@ describe('HarnessWorkspacePickerComponent', () => {
     });
 
     expect(combobox(fixture, 'settings-workspace-picker-select').id).toBe('settings-workspace');
-    expect(searchInput(fixture).id).toBe('settings-workspace-search');
+    expect(searchInput(fixture, 'settings-workspace-picker-search').id).toBe('settings-workspace-search');
   });
 
   it('disables the search and select controls when the form control is disabled', () => {

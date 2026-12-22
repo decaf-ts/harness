@@ -8,6 +8,7 @@ import { AngularEngineKeys, DcfIconComponent, DcfSpinnerComponent, NgxMediaServi
 import type { AgentChatAgentStepStatus } from '../../types';
 import { DcfChatAgentStepComponent } from './chat-agent-step.component';
 import { chatAgentStepTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatAgentStepComponent> {
   const fixture = TestBed.createComponent(DcfChatAgentStepComponent);
@@ -195,15 +196,14 @@ describe('DcfChatAgentStepComponent', () => {
     }
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const css = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     for (const status of Object.keys(chatAgentStepTheme.status) as AgentChatAgentStepStatus[]) {
       const classes = chatAgentStepTheme.status[status].split(' ');
       const border = classes.filter((token) => token.startsWith('border-') && token !== 'border');
       const background = classes.filter((token) => token.startsWith('bg-'));
       expect(border).toHaveLength(1);
       expect(background).toHaveLength(1);
-      expect(css).toContain(`.${border[0].replaceAll('/', '\\/')}`);
-      expect(css).toContain(`.${background[0].replaceAll('/', '\\/')}`);
+      expect(hasUtility(border[0])).toBe(true);
+      expect(hasUtility(background[0])).toBe(true);
     }
   });
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {

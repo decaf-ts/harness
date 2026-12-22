@@ -8,6 +8,7 @@ import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import type { AgentChatVisibility } from '../../types';
 import { DcfChatVisibilitySelectorComponent } from './chat-visibility-selector.component';
 import { chatVisibilitySelectorTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 let darkMode: ReturnType<typeof signal<boolean>>;
 const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
@@ -282,9 +283,9 @@ describe('DcfChatVisibilitySelectorComponent', () => {
     fixture.detectChanges();
     const selected = optionOf(fixture, 'private');
     const unselected = optionOf(fixture, 'shared');
-    expect(selected.classList.contains('bg-gray-100')).toBe(true);
-    expect(unselected.classList.contains('bg-gray-100')).toBe(false);
-    expect(compiledRule('bg-gray-100')).toContain('background-color:var(--color-gray-100)');
+    expect(selected.classList.contains('bg-[var(--dcf-harness-interactive-active)]')).toBe(true);
+    expect(unselected.classList.contains('bg-[var(--dcf-harness-interactive-active)]')).toBe(false);
+    expect(hasUtility('bg-[var(--dcf-harness-interactive-active)]')).toBe(true);
     expect(compiledRule('bg-transparent')).toContain('background-color:#0000');
   });
 
@@ -358,7 +359,7 @@ describe('DcfChatVisibilitySelectorComponent', () => {
     expect(option.getAttribute('aria-selected')).toBe('true');
     compiledOutline(option);
     expect(trigger.className).toContain('focus-visible:ring-3');
-    expect(chatVisibilitySelectorTheme.trigger).toContain('focus-visible:ring-primary-500/20');
+    expect(chatVisibilitySelectorTheme.trigger).toContain('focus-visible:ring-[var(--dcf-harness-alias-border-focus)]');
     expect(compiledRule('focus-visible:outline-2')).toContain('outline-width:2px');
   });
 });

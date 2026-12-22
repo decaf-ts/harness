@@ -223,7 +223,7 @@ describe('DcfChatMessageActionsComponent', () => {
     expect(clipboardWrite).toHaveBeenCalledWith('the answer');
     expect(copied).toEqual(['the answer']);
     expect(fixture.componentInstance.copied()).toBe(true);
-    expect(actionButton(fixture, 'copy')!.classList.contains('text-primary-700')).toBe(true);
+    expect(actionButton(fixture, 'copy')!.classList.contains('text-[var(--dcf-harness-fg)]')).toBe(true);
   });
 
   it('still emits the copy event when the clipboard is unavailable', async () => {

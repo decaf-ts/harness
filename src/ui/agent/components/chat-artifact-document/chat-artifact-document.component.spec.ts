@@ -113,7 +113,7 @@ describe('DcfChatArtifactDocumentComponent', () => {
     expectSlot(element(pending), chatArtifactDocumentTheme.toolName, 'toolName');
     expectSlot(element(pending), chatArtifactDocumentTheme.header, 'header');
     expectSlot(element(pending), chatArtifactDocumentTheme.status, 'status');
-    expect(chatArtifactDocumentTheme.statusState.pending).toContain('text-gray-600');
+    expect(chatArtifactDocumentTheme.statusState.pending).toContain('text-[var(--dcf-harness-fg-muted)]');
     const loading = await mount({ status: 'loading' });
     expect(element(loading).querySelector('ngx-decaf-chat-artifact-skeleton')).toBeTruthy();
     const failed = await mount({ status: 'failed', error: 'Broken', documentId: 'id', loader: vi.fn() });
@@ -141,8 +141,8 @@ describe('DcfChatArtifactDocumentComponent', () => {
     expect(
       chatArtifactDocumentTheme.statusState.failed.split(/\s+/).every((token) => badge.classList.contains(token))
     ).toBe(true);
-    expect(chatArtifactDocumentTheme.status).not.toMatch(/\btext-(?:gray-|primary-|green-|red-)/);
-    expect(chatArtifactDocumentTheme.statusState.failed).toContain('text-red-700');
+    expect(chatArtifactDocumentTheme.status).not.toMatch(/\btext-(?:gray-|primary-|green-|red-|\[var\()/);
+    expect(chatArtifactDocumentTheme.statusState.failed).toContain('text-[var(--dcf-harness-color-text-danger)]');
     expect(coreCss.match(/\.flex\{([^}]+)\}/)?.[1]).toContain('display:flex');
     expect(chatArtifactDocumentTheme.retry).toContain('focus-visible:outline-2');
   });

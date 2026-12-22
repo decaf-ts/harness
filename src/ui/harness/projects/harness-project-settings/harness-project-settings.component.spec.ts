@@ -522,7 +522,8 @@ describe('HarnessProjectSettings', () => {
     // Cancel restores the stored workspace (ws-1) and unlocks the picker.
     expect(fixture.componentInstance.pendingWorkspaceChange()).toBeNull();
     expect(normalizeText(workspaceSelect(fixture).textContent)).toBe('Main workspace — /main');
-    expect(workspaceSelect(fixture).getAttribute('aria-disabled')).toBe('false');
+    expect(workspaceSelect(fixture).getAttribute('aria-disabled')).toBeNull();
+    expect(workspaceSelect(fixture).getAttribute('tabindex')).toBe('0');
     expect(workspaceSearch(fixture).disabled).toBe(false);
     expect(api.updateProject).not.toHaveBeenCalled();
     expect(api.assignProjectWorkspace).not.toHaveBeenCalled();
@@ -567,7 +568,8 @@ describe('HarnessProjectSettings', () => {
     expect(api.assignProjectWorkspace).toHaveBeenCalledWith('p1', 'ws-2', true);
     expect(api.assignProjectWorkspace).not.toHaveBeenCalledWith('p1', 'ws-3', expect.anything());
     expect(fixture.componentInstance.pendingWorkspaceChange()).toBeNull();
-    expect(workspaceSelect(fixture).getAttribute('aria-disabled')).toBe('false');
+    expect(workspaceSelect(fixture).getAttribute('aria-disabled')).toBeNull();
+    expect(workspaceSelect(fixture).getAttribute('tabindex')).toBe('0');
     expect(workspaceSearch(fixture).disabled).toBe(false);
     expect(facts(fixture).get('harness.projects.field.workspace')).toBe('ws-2');
   });

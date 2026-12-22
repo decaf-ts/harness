@@ -171,8 +171,8 @@ describe('DcfChatArtifactComponent', () => {
     expect(chatArtifactTheme.root).not.toMatch(/\bopacity-/);
     expect(chatArtifactTheme.content).toContain('focus-visible:outline-2');
     expect(coreCss.match(/\.opacity-60\{([^}]+)\}/)?.[1]).toContain('opacity:.6');
-    expect(chatArtifactTheme.kindState.code).toContain('text-teal-700');
-    expect(chatArtifactTheme.kind).not.toMatch(/\btext-(?:gray-|primary-|teal-|success-)/);
+    expect(chatArtifactTheme.kindState.code).toContain('text-[var(--dcf-harness-fg)]');
+    expect(chatArtifactTheme.kind).not.toMatch(/\btext-(?:gray-|primary-|teal-|success-|\[var\()/);
   });
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {
     const fixture = mount();

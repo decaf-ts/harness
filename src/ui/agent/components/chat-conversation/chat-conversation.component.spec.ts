@@ -11,6 +11,7 @@ import { AngularEngineKeys, DcfButtonComponent, DcfIconComponent, NgxMediaServic
 import type { AgentChatMessageView, AgentChatTranscriptDownload } from '../../types';
 import { DcfChatConversationComponent } from './chat-conversation.component';
 import { chatConversationTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const urlApi = URL as unknown as {
   createObjectURL?: (blob: Blob) => string;
@@ -351,8 +352,8 @@ describe('DcfChatConversationComponent', () => {
     const transcript = transcriptOf(fixture);
     expect(transcript.className).toContain('focus-visible:outline-2');
     expect(core).toContain('.focus-visible\\:outline-2');
-    expect(chatConversationTheme.root).toContain('bg-white');
-    expect(core).toContain('.bg-white');
+    expect(chatConversationTheme.root).toContain('bg-[var(--dcf-harness-bg)]');
+    expect(hasUtility('bg-[var(--dcf-harness-bg)]')).toBe(true);
     expect(chatConversationTheme.transcript).toContain('motion-reduce:scroll-auto');
   });
 

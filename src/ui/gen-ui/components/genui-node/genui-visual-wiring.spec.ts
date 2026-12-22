@@ -106,7 +106,7 @@ describe('visual node wiring', () => {
     const fixture = mountPanel();
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('ngx-decaf-genui-panel-dock [data-slot="title"]')?.textContent?.trim()).toBe('Visual panel');
+    expect(host.querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Visual panel');
     expect(host.querySelector('ngx-decaf-genui-block')).not.toBeNull();
     const frame = host.querySelector('ngx-decaf-genui-visual [data-slot="frame"]') as HTMLIFrameElement | null;
     expect(frame).not.toBeNull();

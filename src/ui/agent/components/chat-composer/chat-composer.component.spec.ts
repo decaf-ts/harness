@@ -9,16 +9,10 @@ import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 
 import { DcfChatComposerComponent } from './chat-composer.component';
 import { chatComposerTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 let darkMode: ReturnType<typeof signal<boolean>>;
-
-function compiledRule(className: string): string {
-  const selector = `.${className.replaceAll(':', '\\:')}`;
-  const start = coreCss.indexOf(selector);
-  if (start < 0) throw new Error(`Missing compiled utility ${className}`);
-  return coreCss.slice(start, coreCss.indexOf('}', start) + 1);
-}
 
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatComposerComponent> {
   const fixture = TestBed.createComponent(DcfChatComposerComponent);
@@ -427,15 +421,22 @@ describe('DcfChatComposerComponent', () => {
 
   it('renders every theme slot and every union key with its fallback', () => {
     const fixture = mount();
-    for (const slot of Object.keys(chatComposerTheme) as (keyof typeof chatComposerTheme)[]) {
+    const renders = (value: string) => {
+      const classes = value.split(/\s+/).filter(Boolean);
+      return Array.from(element(fixture).querySelectorAll<HTMLElement>('*')).some((node) =>
+        classes.every((name) => node.classList.contains(name))
+      );
+    };
+    const { background, ...slots } = chatComposerTheme;
+    for (const [slot, classes] of Object.entries(slots)) {
       fixture.componentRef.setInput('running', slot === 'stop');
       fixture.detectChanges();
-      const classes = (chatComposerTheme[slot] as string).split(/\s+/).filter(Boolean);
-      expect(
-        Array.from(element(fixture).querySelectorAll<HTMLElement>('*')).some((node) =>
-          classes.every((name) => node.classList.contains(name))
-        )
-      ).toBe(true);
+      expect(renders(classes), slot).toBe(true);
+    }
+    for (const [name, classes] of Object.entries(background)) {
+      fixture.componentRef.setInput('background', name);
+      fixture.detectChanges();
+      expect(renders(classes), `background ${name}`).toBe(true);
     }
   });
 
@@ -446,10 +447,10 @@ describe('DcfChatComposerComponent', () => {
     document.head.append(style);
     const enabled = mount({ value: 'send' });
     const disabled = mount({ value: 'send', disabled: true });
-    expect(actionButton(enabled, 'send')?.classList.contains('bg-gray-900')).toBe(true);
+    expect(actionButton(enabled, 'send')?.classList.contains('bg-[var(--dcf-harness-fg)]')).toBe(true);
     expect(actionButton(disabled, 'send')?.disabled).toBe(true);
-    expect(actionButton(disabled, 'send')?.classList.contains('bg-gray-900')).toBe(true);
-    expect(compiledRule('bg-gray-900')).toContain('background-color:');
+    expect(actionButton(disabled, 'send')?.classList.contains('bg-[var(--dcf-harness-fg)]')).toBe(true);
+    expect(hasUtility('bg-[var(--dcf-harness-fg)]')).toBe(true);
     expect(coreCss).toContain('--spacing:.25rem');
   });
 
@@ -502,12 +503,12 @@ describe('DcfChatComposerComponent', () => {
     textareaOf(fixture).focus();
     const form = element(fixture).querySelector('form')!;
     expect(form.className).toContain('focus-within:ring-3');
-    expect(form.className).toContain('focus-within:border-primary-300');
+    expect(form.className).toContain('focus-within:border-[var(--dcf-harness-alias-border-focus)]');
     expect(actionButton(fixture, 'send')?.className).toContain('h-10');
     expect(actionButton(fixture, 'send')?.className).toContain('w-10');
     expect(actionButton(fixture, 'send')?.className).toContain('focus-visible:ring-3');
-    expect(chatComposerTheme.root).toContain('focus-within:ring-primary-500/10');
-    expect(chatComposerTheme.send).toContain('focus-visible:ring-primary-500/20');
+    expect(chatComposerTheme.root).toContain('focus-within:ring-[var(--dcf-harness-alias-border-focus)]');
+    expect(chatComposerTheme.send).toContain('focus-visible:ring-[var(--dcf-harness-alias-border-focus)]');
   });
 
   describe('@path integration', () => {

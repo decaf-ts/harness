@@ -316,12 +316,12 @@ describe('DcfChatToolComponent', () => {
     const root = element(mount({ state: 'output-error' })).querySelector('section')!;
     expect(getComputedStyle(root).borderTopColor).not.toBe('');
     const borderColors = [
-      ...chatToolTheme.state['output-error'].matchAll(/(?:^|\s)(border-(?:gray|primary|success|error|warning)-\d+)/g),
+      ...chatToolTheme.state['output-error'].matchAll(/(?:^|\s)(border-\[var\(--dcf-harness-color-[a-z-]+\)\])/g),
     ].map(([item]) => item.trim());
     expect(borderColors).toHaveLength(1);
-    expect(chatToolTheme.tone['output-available']).toContain('text-success-700');
-    expect(chatToolTheme.tone['output-denied']).toContain('text-warning-800');
-    expect(chatToolTheme.trigger).toContain('dark:focus-visible:outline-primary-300');
+    expect(chatToolTheme.tone['output-available']).toContain('text-[var(--dcf-harness-color-success)]');
+    expect(chatToolTheme.tone['output-denied']).toContain('text-[var(--dcf-harness-color-warning)]');
+    expect(chatToolTheme.trigger).toContain('focus-visible:outline-[var(--dcf-harness-alias-border-focus)]');
     style.remove();
   });
 

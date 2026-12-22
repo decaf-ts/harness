@@ -306,7 +306,10 @@ describe("GenuiPlotComponent", () => {
     });
 
     it("ships the --genui-plot-chart-4 dark override between the palette mixin and the svg rule", () => {
-      const scss = stylesheetText();
+      const scss = stylesheetText()
+        .replace(/\s+/g, " ")
+        .replace(/\( /g, "(")
+        .replace(/ \)/g, ")");
 
       expect(scss).toContain(":host-context(.dcf-palette-dark)");
       expect(scss).toContain(DARK_OVERRIDE);

@@ -10,6 +10,7 @@ import { vi } from 'vitest';
 import type { AgentChatSlashCommand } from '../../types';
 import { DcfChatSlashCommandsComponent } from './chat-slash-commands.component';
 import { chatSlashCommandsTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const COMMANDS: AgentChatSlashCommand[] = [
   { name: 'summarise', description: 'Summarise the conversation' },
@@ -256,7 +257,7 @@ describe('DcfChatSlashCommandsComponent', () => {
 
   it('highlights an option on mouse move', () => {
     const fixture = mount({ commands: COMMANDS });
-    optionsOf(fixture)[2].dispatchEvent(new MouseEvent('mousemove'));
+    optionsOf(fixture)[2].dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
     fixture.detectChanges();
     expect(fixture.componentInstance.activeIndex()).toBe(2);
   });
@@ -329,9 +330,9 @@ describe('DcfChatSlashCommandsComponent', () => {
     fixture.detectChanges();
     const active = optionButton(optionsOf(fixture)[1]);
     const inactive = optionButton(optionsOf(fixture)[0]);
-    expect(active.classList.contains('bg-gray-100')).toBe(true);
+    expect(active.classList.contains('bg-[var(--dcf-harness-interactive-active)]')).toBe(true);
     expect(inactive.classList.contains('bg-transparent')).toBe(true);
-    expect(compiledRule('bg-gray-100')).toContain('background-color:var(--color-gray-100)');
+    expect(hasUtility('bg-[var(--dcf-harness-interactive-active)]')).toBe(true);
     expect(compiledRule('bg-transparent')).toContain('background-color:#0000');
   });
 

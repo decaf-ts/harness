@@ -341,7 +341,7 @@ describe('DcfChatHeaderComponent', () => {
       expect(button.className).toContain('focus-visible:outline-2');
       expect(core).toContain('.focus-visible\\:outline-2');
       expect(
-        button.className.split(/\s+/).filter((token) => /^text-(?:gray-|white$|primary-)/.test(token))
+        button.className.split(/\s+/).filter((token) => /^text-(?:gray-|white$|primary-|\[var\()/.test(token))
       ).toHaveLength(1);
     }
   });

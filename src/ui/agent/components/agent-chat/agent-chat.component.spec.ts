@@ -51,6 +51,7 @@ import { DcfChatHistoryComponent } from '../chat-history/chat-history.component'
 import { DcfChatMessageEditorComponent } from '../chat-message-editor/chat-message-editor.component';
 import { DcfAgentChatComponent } from './agent-chat.component';
 import { agentChatTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const RUN_ID = 'run-1';
 const _EVENTS_URL = '/graph/runs/run-1/events';
@@ -342,7 +343,8 @@ describe('DcfAgentChatComponent', () => {
     fixture = mount(transport);
 
     expect(element().querySelector('ngx-decaf-chat-conversation [data-slot="empty"]')).not.toBeNull();
-    expect(element().querySelectorAll('[data-slot="message"]')).toHaveLength(0);
+    // The greeting has its own `message` slot; chat messages carry a role.
+    expect(element().querySelectorAll('[data-slot="message"][data-role]')).toHaveLength(0);
     expect(element().querySelector('[data-slot="typing"]')).toBeNull();
   });
 
@@ -1139,8 +1141,9 @@ describe('DcfAgentChatComponent', () => {
     fixture = mount(transport);
     const core = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     expect(core).toContain('.focus-visible\\:ring-2');
-    expect(agentChatTheme.root).toContain('bg-white');
-    expect(agentChatTheme.root).toContain('dark:bg-gray-900');
+    // One token serves both palettes, so no `dark:` pair is needed.
+    expect(agentChatTheme.root).toContain('bg-[var(--dcf-harness-bg)]');
+    expect(hasUtility('bg-[var(--dcf-harness-bg)]')).toBe(true);
   });
 
   it('receives the dark palette class and ignores it when enableDarkMode is false', async () => {
@@ -1194,7 +1197,9 @@ describe('DcfAgentChatComponent', () => {
       } else {
         expect(control.className).toMatch(/focus-visible:(?:outline-2|ring-2|ring-3)/);
       }
-      expect(control.className).toMatch(/(?:min-h-(?:6|8|10|11|12|16|20|24)|h-(?:6|8|10|11|12))/);
+      expect(control.className).toMatch(
+        /(?:min-h-(?:6|8|10|11|12|16|20|24|\(--dcf-control-height\))|h-(?:6|8|10|11|12))/
+      );
       expect(control.className).toMatch(/(?:min-w-(?:6|8|10|11|12|16)|w-(?:6|8|10|11|12)|px-\d+)/);
     }
   });

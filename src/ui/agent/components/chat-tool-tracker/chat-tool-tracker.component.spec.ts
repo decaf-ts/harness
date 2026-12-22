@@ -329,10 +329,10 @@ describe('DcfChatToolTrackerComponent', () => {
       expectSlot(element(f), slot, chatToolTrackerTheme[key]);
     }
     const stateMarkers: Record<string, string> = {
-      complete: 'border-success-500',
-      active: 'border-primary-500',
-      pending: 'border-gray-300',
-      cancelled: 'border-error-500',
+      complete: 'border-[var(--dcf-harness-color-success)]',
+      active: 'border-[var(--dcf-harness-color-primary)]',
+      pending: 'border-[var(--dcf-harness-color-border)]',
+      cancelled: 'border-[var(--dcf-harness-color-danger)]',
     };
     const renderedStates = new Set<string>();
     for (const status of ['ordered', 'shipped', 'delivered', 'cancelled'] as const) {
@@ -344,8 +344,8 @@ describe('DcfChatToolTrackerComponent', () => {
       }
     }
     expect([...renderedStates].sort()).toEqual(['active', 'cancelled', 'complete', 'pending']);
-    expect(chatToolTrackerTheme.stepState.complete).toContain('text-success-700');
-    expect(chatToolTrackerTheme.progress).toContain('dark:focus-visible:outline-primary-300');
+    expect(chatToolTrackerTheme.stepState.complete).toContain('text-[var(--dcf-harness-color-success)]');
+    expect(chatToolTrackerTheme.progress).toContain('focus-visible:outline-[var(--dcf-harness-alias-border-focus)]');
   });
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
@@ -356,7 +356,7 @@ describe('DcfChatToolTrackerComponent', () => {
     for (const node of Array.from(element(f).querySelectorAll('[data-slot="node"]'))) {
       expect(getComputedStyle(node).borderTopColor).not.toBe('');
       expect(
-        node.className.split(' ').filter((token) => /^border-(?:success|primary|gray|error)-[0-9]+$/.test(token))
+        node.className.split(' ').filter((token) => /^border-\[var\(--dcf-harness-color-(?:success|primary|border|danger)\)\]$/.test(token))
       ).toHaveLength(1);
     }
     style.remove();

@@ -15,6 +15,7 @@ import {
 import type { AgentChatWorkflowStep, AgentChatWorkflowStepStatus } from '../../types';
 import { DcfChatWorkflowStatusComponent } from './chat-workflow-status.component';
 import { chatWorkflowStatusTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const STEPS: AgentChatWorkflowStep[] = [
   { id: 'step-fetch', name: 'Fetch open orders', status: 'success', output: { count: 12 } },
@@ -118,7 +119,7 @@ describe('DcfChatWorkflowStatusComponent', () => {
       const row = rows(f)[0];
       expect(row.getAttribute('data-status')).toBe(status);
       expect(row.querySelector('[data-slot="chip"]')?.textContent?.trim()).toBe(label);
-      expect(row.className).toContain(chatWorkflowStatusTheme.status[status]);
+      for (const token of chatWorkflowStatusTheme.status[status].split(' ')) expect(row.classList).toContain(token);
       if (icon === 'spinner') expect(row.querySelector('ngx-decaf-spinner')).not.toBeNull();
       else
         expect(
@@ -226,20 +227,19 @@ describe('DcfChatWorkflowStatusComponent', () => {
         '[data-workflow-step]'
       ) as HTMLElement;
       expect(item.getAttribute('data-status')).toBe(status);
-      expect(item.className).toContain(chatWorkflowStatusTheme.status[status]);
+      for (const token of chatWorkflowStatusTheme.status[status].split(' ')) expect(item.classList).toContain(token);
     }
     expectSlot(mount({ steps: [] }).nativeElement as HTMLElement, 'empty', chatWorkflowStatusTheme.empty);
-    expect(chatWorkflowStatusTheme.status.success).toContain('bg-success-50 dark:bg-success-500/10');
-    expect(chatWorkflowStatusTheme.status.failed).toContain('dark:bg-danger/10');
-    expect(chatWorkflowStatusTheme.summary).toContain('dark:focus-visible:outline-primary-300');
+    expect(chatWorkflowStatusTheme.status.success).toContain('bg-[var(--dcf-harness-bg-2)]');
+    expect(chatWorkflowStatusTheme.status.failed).toContain('border-[var(--dcf-harness-color-danger)]');
+    expect(chatWorkflowStatusTheme.summary).toContain('focus-visible:outline-[var(--dcf-harness-alias-border-focus)]');
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const css = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     for (const status of Object.keys(chatWorkflowStatusTheme.status) as AgentChatWorkflowStepStatus[]) {
       const classes = chatWorkflowStatusTheme.status[status].split(' ');
       expect(classes.filter((item) => item.startsWith('border-') && !item.startsWith('border-l-'))).toHaveLength(1);
       expect(classes.filter((item) => item.startsWith('bg-'))).toHaveLength(1);
-      expect(css).toContain(classes.find((item) => item.startsWith('bg-'))?.split('/')[0]);
+      expect(hasUtility(classes.find((item) => item.startsWith('bg-'))!)).toBe(true);
     }
   });
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {

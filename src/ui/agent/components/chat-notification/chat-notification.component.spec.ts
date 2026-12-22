@@ -1,6 +1,4 @@
 import { ElementRef, isSignal, signal } from '@angular/core';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TranslateService } from '@ngx-translate/core';
@@ -10,6 +8,7 @@ import { AngularEngineKeys, DcfButtonComponent, DcfIconComponent, NgxMediaServic
 import type { AgentChatNotification } from '../../types';
 import { DcfChatNotificationComponent } from './chat-notification.component';
 import { chatNotificationTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatNotificationComponent> {
   const fixture = TestBed.createComponent(DcfChatNotificationComponent);
@@ -263,7 +262,6 @@ describe('DcfChatNotificationComponent', () => {
   });
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const core = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     const fixture = mount({ notifications: NOTIFICATIONS });
     const items = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[data-severity]'));
     for (const item of items) {
@@ -271,9 +269,9 @@ describe('DcfChatNotificationComponent', () => {
         .split(/\s+/)
         .filter((token: string) => token.startsWith('border-') && !['border', 'border-l-4'].includes(token));
       expect(colors).toHaveLength(1);
-      expect(core).toContain(`.${colors[0]}`);
+      expect(hasUtility(colors[0])).toBe(true);
     }
-    expect(chatNotificationTheme.notification).not.toMatch(/(?:^|\s)text-(?:gray|white)/);
+    expect(chatNotificationTheme.notification).not.toMatch(/(?:^|\s)text-(?:gray|white|\[var\()/);
   });
 
   it('receives the dark palette class and ignores it when enableDarkMode is false', async () => {

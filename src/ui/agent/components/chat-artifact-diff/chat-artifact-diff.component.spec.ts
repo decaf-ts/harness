@@ -13,6 +13,7 @@ import {
   hasAgentChatArtifactChanges,
 } from './chat-artifact-diff.component';
 import { chatArtifactDiffTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 const labels: Record<string, string> = {
   'component.agent.artifact_diff.label': 'Artifact changes',
@@ -151,10 +152,11 @@ describe('DcfChatArtifactDiffComponent', () => {
     const fixture = await mount({ previous: 'before', current: 'after' });
     const active = element(fixture).querySelector('[data-slot="mode-side"]') as HTMLElement;
     const inactive = element(fixture).querySelector('[data-slot="mode-inline"]') as HTMLElement;
-    expect(active.classList.contains('bg-primary-600')).toBe(true);
+    expect(active.classList.contains('bg-[var(--dcf-harness-color-primary)]')).toBe(true);
+    expect(hasUtility('bg-[var(--dcf-harness-color-primary)]')).toBe(true);
     expect(active.classList.contains('bg-transparent')).toBe(false);
     expect(inactive.classList.contains('bg-transparent')).toBe(true);
-    expect(chatArtifactDiffTheme.mode).not.toMatch(/\bbg-(?:primary-600|transparent)\b/);
+    expect(chatArtifactDiffTheme.mode).not.toMatch(/\bbg-/);
     expect(coreCss.match(/\.flex\{([^}]+)\}/)?.[1]).toContain('display:flex');
     expect(chatArtifactDiffTheme.mode).toContain('focus-visible:outline-2');
   });

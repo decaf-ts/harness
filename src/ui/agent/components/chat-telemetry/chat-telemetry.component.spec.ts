@@ -342,9 +342,9 @@ describe('DcfChatTelemetryComponent', () => {
       );
     }
     expectSlot(element(mount({ roundtrips: [], open: true })), 'empty', chatTelemetryTheme.empty);
-    expect(chatTelemetryTheme.statusTone.succeeded).toBe('text-success-700 dark:text-success-tint');
-    expect(chatTelemetryTheme.trigger).toContain('dark:focus-visible:outline-primary-300');
-    expect(chatTelemetryTheme.json).toContain('dark:focus-visible:outline-primary-300');
+    expect(chatTelemetryTheme.statusTone.succeeded).toBe('text-[var(--dcf-harness-color-success)]');
+    expect(chatTelemetryTheme.trigger).toContain('focus-visible:outline-[var(--dcf-harness-alias-border-focus)]');
+    expect(chatTelemetryTheme.json).toContain('focus-visible:outline-[var(--dcf-harness-alias-border-focus)]');
   });
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {

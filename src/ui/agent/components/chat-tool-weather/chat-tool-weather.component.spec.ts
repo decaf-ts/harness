@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { AngularEngineKeys, DcfIconComponent, DcfSpinnerComponent, NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfChatToolWeatherComponent } from './chat-tool-weather.component';
 import { chatToolWeatherTheme } from './theme';
+import { hasUtility } from '../../../harness/testing/app-css';
 
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatToolWeatherComponent> {
   const fixture = TestBed.createComponent(DcfChatToolWeatherComponent);
@@ -228,12 +229,11 @@ describe('DcfChatToolWeatherComponent', () => {
     expect(mount({ night: false }).nativeElement.firstElementChild?.getAttribute('data-variant')).toBe('day');
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const css = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     const html = mount({ state: 'error' }).nativeElement as HTMLElement;
-    expect(css).toContain('.border-danger');
-    expect(html.querySelector('[role="alert"]')?.className).toContain('border-danger');
+    expect(hasUtility('border-[var(--dcf-harness-color-danger)]')).toBe(true);
+    expect(html.querySelector('[role="alert"]')?.className).toContain('border-[var(--dcf-harness-color-danger)]');
     expect(html.querySelector('[data-slot="root"]')?.getAttribute('data-state')).toBe('error');
-    expect(chatToolWeatherTheme.root).toContain('border-gray-200');
+    expect(chatToolWeatherTheme.root).toContain('border-[var(--dcf-harness-color-border)]');
   });
   it('receives the dark palette class and ignores it when enableDarkMode is false', () => {
     const fixture = mount();

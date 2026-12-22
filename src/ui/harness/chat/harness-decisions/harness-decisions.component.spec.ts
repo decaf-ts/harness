@@ -6,8 +6,6 @@
  * badge read from the compiled `src/assets/core.css`), the `IDecafComponent` surface and the
  * dark palette reaction.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
@@ -17,14 +15,13 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 
 import { en } from '../../testing/catalogs';
+import { hasUtility } from '../../testing/app-css';
 import { decision } from '../../evals/eval-fixtures';
 import { HarnessDecisionsComponent } from './harness-decisions.component';
 import type { HarnessDecision } from './harness-decisions.component';
 import { harnessDecisionsTheme } from './theme';
 
 /** Compiled library utilities the cascade proof reads (`npm run build:lib-css` output). */
-const CORE_CSS = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
-
 /**
  * @description Compiled declaration of one Tailwind utility.
  * @summary Mirrors the repository cascade-proof pattern: find the utility selector in the
@@ -33,14 +30,6 @@ const CORE_CSS = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/
  * @param {string} property - CSS property to read (`background-color`).
  * @return {string} The compiled value, or an empty string when absent.
  */
-function compiledUtilityValue(className: string, property: string): string {
-  const selector = `.${className.replaceAll(':', '\\:')}`;
-  const start = CORE_CSS.indexOf(selector);
-  if (start < 0) throw new Error(`Missing compiled utility ${className} in src/assets/core.css`);
-  const end = CORE_CSS.indexOf('}', start);
-  return CORE_CSS.slice(start, end + 1).match(new RegExp(`${property}:([^;}]+)`))?.[1] ?? '';
-}
-
 function setupTranslations(): void {
   const translate = TestBed.inject(TranslateService);
   translate.setDefaultLang('en');
@@ -385,26 +374,24 @@ describe('HarnessDecisionsComponent', () => {
 
     const chosen = innerButton(fixture, 'chat-decision-option-decision-answered-0');
     const plain = innerButton(fixture, 'chat-decision-option-decision-1-1');
-    expect(chosen?.classList.contains('bg-success-50')).toBe(true);
+    const chosenBackground = 'bg-[var(--dcf-harness-bg-2)]';
+    expect(chosen?.classList.contains(chosenBackground)).toBe(true);
     expect(chosen?.classList.contains('bg-transparent')).toBe(false);
     expect(plain?.classList.contains('bg-transparent')).toBe(true);
-    expect(plain?.classList.contains('bg-success-50')).toBe(false);
-    expect(compiledUtilityValue('bg-success-50', 'background-color')).not.toBe('');
-    expect(compiledUtilityValue('bg-transparent', 'background-color')).not.toBe('');
+    expect(plain?.classList.contains(chosenBackground)).toBe(false);
+    expect(hasUtility(chosenBackground)).toBe(true);
+    expect(hasUtility('bg-transparent')).toBe(true);
 
     const activeBadge = byTestId(fixture, 'chat-decision-option-index-decision-answered-0');
     const baseBadge = byTestId(fixture, 'chat-decision-option-index-decision-1-1');
-    for (const active of ['bg-primary-500', 'text-white', 'dark:bg-primary-400', 'dark:text-gray-900']) {
+    for (const active of ['bg-[var(--dcf-harness-color-primary)]', 'text-[var(--dcf-harness-color-primary-contrast)]']) {
       expect(activeBadge?.classList.contains(active), `active badge class ${active}`).toBe(true);
+      expect(hasUtility(active), `compiled ${active}`).toBe(true);
     }
-    for (const base of ['bg-gray-100', 'dark:bg-white/10', 'text-gray-500', 'dark:text-gray-400']) {
+    for (const base of ['bg-[var(--dcf-harness-bg-2)]', 'text-[var(--dcf-harness-fg-muted)]']) {
       expect(activeBadge?.classList.contains(base), `active badge must not stack ${base}`).toBe(false);
       expect(baseBadge?.classList.contains(base), `base badge class ${base}`).toBe(true);
     }
-    expect(compiledUtilityValue('bg-primary-500', 'background-color')).not.toBe('');
-    expect(compiledUtilityValue('dark:bg-primary-400', 'background-color')).not.toBe('');
-    expect(compiledUtilityValue('text-white', 'color')).not.toBe('');
-    expect(compiledUtilityValue('dark:text-gray-900', 'color')).not.toBe('');
   });
 
   it('implements IDecafComponent, keeps the selector and exposes both outputs', () => {
