@@ -386,4 +386,206 @@ describe('DcfHarnessPathInputComponent', () => {
       expect(disabled()).toEqual([false, false]);
     });
   });
+
+  describe('S2 navigating folders', () => {
+    it.each([
+      ['/srv/', 'a', '/srv/a'],
+      ['/', 'a', '/a'],
+      ['/srv', 'a b', '/srv/a b'],
+    ])('[C10] enters a folder: %s + %s lists %s and keeps the value', (path, name, joined) => {
+      listEntries.mockReturnValue(of({ path, entries: [directory(name)] }));
+      const { fixture, component, emitted } = mount({ value: '/typed' });
+      browse(fixture);
+      enter(fixture, name);
+      expect(listEntries).toHaveBeenLastCalledWith(joined);
+      expect(component.value()).toBe('/typed');
+      expect(emitted).toEqual([]);
+    });
+
+    it('[C11] renders names as given, with no case change', () => {
+      listEntries.mockReturnValue(of({ path: '/srv/myDir', entries: [directory('lower Case')] }));
+      const { fixture } = mount();
+      browse(fixture);
+      const row = rowsOf(fixture)[0].querySelector('button')!;
+      const segment = segmentsOf(fixture)[2].querySelector('button')!;
+      expect(textOf(row)).toBe('lower Case');
+      expect(textOf(segment)).toBe('myDir');
+      expect(row.classList.contains('normal-case!')).toBe(true);
+      expect(segment.classList.contains('normal-case')).toBe(true);
+      // jsdom has no compiled utilities, so the computed `none` is read in the browser.
+      expect(getComputedStyle(segment).textTransform).not.toBe('capitalize');
+    });
+
+    it('[C12] lists the parent with the up button', () => {
+      const { fixture } = mount({ value: '/srv/a/b' });
+      browse(fixture);
+      const up = buttonOf(fixture, 'path-input-up')!;
+      expect(up.getAttribute('aria-label')).toBe('harness.pathInput.up');
+      expect(byId(fixture, 'path-input-up')!.parentElement!.title).toBe('harness.pathInput.up');
+      for (const parent of ['/srv/a', '/srv', '/']) {
+        click(fixture, 'path-input-up');
+        expect(listEntries).toHaveBeenLastCalledWith(parent);
+      }
+    });
+
+    it.each([
+      ['/', undefined],
+      ['', undefined],
+      ['/w/', '/w'],
+      ['/w', '/w/'],
+    ])('[C13] disables up when the listed path is "%s" and startDir is %s', (path, startDir) => {
+      listEntries.mockReturnValue(of({ path, entries: [] }));
+      const { fixture, component } = mount({ startDir });
+      browse(fixture);
+      expect(buttonOf(fixture, 'path-input-up')!.disabled).toBe(true);
+      component.handleUp();
+      expect(listEntries).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['/etc', '/work', '/w/../etc'])('[C14] never leaves startDir: a typed %s lists it', (value) => {
+      const { fixture } = mount({ value, startDir: '/w' });
+      browse(fixture);
+      expect(listEntries.mock.calls).toEqual([['/w']]);
+      expect(buttonOf(fixture, 'path-input-up')!.disabled).toBe(true);
+      expect(segmentsOf(fixture)[0].querySelector('button')).toBeNull();
+    });
+
+    it('[C14] keeps the requested path when the source answers one outside startDir', () => {
+      listEntries.mockImplementation((path) => of({ path: `/real${path}`, entries: [directory('a'), directory('..')] }));
+      const { fixture, component } = mount({ startDir: '/w' });
+      browse(fixture);
+      expect(component.currentPath()).toBe('/w');
+      enter(fixture, '..');
+      expect(listEntries).toHaveBeenLastCalledWith('/w');
+      enter(fixture, 'a');
+      expect(listEntries).toHaveBeenLastCalledWith('/w/a');
+    });
+
+    it('[C15] lists a breadcrumb level, and renders the ones above startDir as text', () => {
+      const { fixture } = mount({ value: '/srv/a/b' });
+      browse(fixture);
+      expect(segmentsOf(fixture).map((segment) => textOf(segment.firstElementChild))).toEqual(['/', 'srv', 'a', 'b']);
+      expect(segmentsOf(fixture).map((segment) => segment.getAttribute('aria-current'))).toEqual([
+        null,
+        null,
+        null,
+        'location',
+      ]);
+      click(fixture, segmentsOf(fixture)[2]);
+      expect(listEntries).toHaveBeenLastCalledWith('/srv/a');
+      expect(segmentsOf(fixture)).toHaveLength(3);
+
+      fixture.componentRef.setInput('startDir', '/srv/a');
+      fixture.detectChanges();
+      expect(segmentsOf(fixture).map((segment) => !!segment.querySelector('button'))).toEqual([false, false, true]);
+    });
+
+    it('[C16] closes the list on Escape and leaves the key alone when closed', () => {
+      const { fixture, component } = mount({ value: '/srv' });
+      browse(fixture);
+      expect(press(fixture, 'a').defaultPrevented).toBe(false);
+      expect(press(fixture, 'Escape').defaultPrevented).toBe(true);
+      expect(byId(fixture, 'path-input-list')).toBeNull();
+      expect(component.value()).toBe('/srv');
+      expect(press(fixture, 'Escape').defaultPrevented).toBe(false);
+    });
+
+    it('[C16] closes the list the key was pressed in when two are open', () => {
+      const first = mount().fixture;
+      const second = mount().fixture;
+      browse(first);
+      browse(second);
+      press(second, 'Escape', rowsOf(second)[0].querySelector('button')!);
+      first.detectChanges();
+      expect(byId(second, 'path-input-list')).toBeNull();
+      expect(byId(first, 'path-input-list')).toBeTruthy();
+    });
+
+    it('[C39] keeps the focus in the list when a listing replaces or disables the focused control', () => {
+      const answer = new Subject<IPathInputListing>();
+      const { fixture } = mount({ value: '/srv' });
+      browse(fixture);
+      listEntries.mockReturnValueOnce(answer);
+      enter(fixture, 'a');
+      expectFocusInList(fixture);
+      answer.next({ path: '/srv/a', entries: [] });
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(byId(fixture, 'path-input-list'));
+
+      click(fixture, 'path-input-up');
+      expect(document.activeElement).toBe(buttonOf(fixture, 'path-input-up'));
+      click(fixture, 'path-input-up');
+      expect(buttonOf(fixture, 'path-input-up')!.disabled).toBe(true);
+      expectFocusInList(fixture);
+    });
+
+    it('[C39] does not take back a focus the user moved to the input', () => {
+      const answer = new Subject<IPathInputListing>();
+      const { fixture } = mount();
+      browse(fixture);
+      listEntries.mockReturnValueOnce(answer);
+      enter(fixture, 'a');
+      inputOf(fixture).focus();
+      answer.next({ path: '/srv/a', entries: [] });
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(inputOf(fixture));
+    });
+
+    it('[C39] returns the focus to the browse button after a choice and after Escape', () => {
+      const { fixture } = mount({ target: 'file' });
+      const button = buttonOf(fixture, 'path-input-browse');
+      browse(fixture);
+      enter(fixture, 'z.md');
+      expect(document.activeElement).toBe(button);
+
+      fixture.componentRef.setInput('target', 'folder');
+      browse(fixture);
+      click(fixture, 'path-input-use');
+      expect(document.activeElement).toBe(button);
+
+      browse(fixture);
+      inputOf(fixture).focus();
+      press(fixture, 'Escape');
+      expect(document.activeElement).toBe(button);
+    });
+
+    it.each(['list', 'other'])('[C40] closes the list before the modal, with the focus in the %s', async (place) => {
+      const fixture = TestBed.createComponent(ModalHostComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      browse(fixture);
+      const focused =
+        place === 'list' ? rowsOf(fixture)[0].querySelector('button')! : byId(fixture, 'other')!;
+      focused.focus();
+      press(fixture, 'Escape');
+      expect(byId(fixture, 'path-input-list')).toBeNull();
+      expect(fixture.componentInstance.open()).toBe(true);
+      expect(document.activeElement).toBe(
+        place === 'list' ? buttonOf(fixture, 'path-input-browse') : byId(fixture, 'other')
+      );
+      press(fixture, 'Escape');
+      expect(fixture.componentInstance.open()).toBe(false);
+    });
+
+    it('[C40] leaves an Escape pressed in a dialog that does not hold the field', () => {
+      const { fixture } = mount();
+      browse(fixture);
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      document.body.append(dialog);
+      expect(press(fixture, 'Escape', dialog).defaultPrevented).toBe(false);
+      dialog.remove();
+      expect(byId(fixture, 'path-input-list')).toBeTruthy();
+    });
+
+    it('[C40] leaves Escape alone while the modal that holds the open list is closed', async () => {
+      const fixture = TestBed.createComponent(ModalHostComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      browse(fixture);
+      fixture.componentInstance.open.set(false);
+      fixture.detectChanges();
+      expect(press(fixture, 'Escape', byId(fixture, 'outside')!).defaultPrevented).toBe(false);
+    });
+  });
 });
