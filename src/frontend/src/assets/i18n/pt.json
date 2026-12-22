@@ -195,6 +195,10 @@
         "open": "Abrir",
         "searchLabel": "Pesquisar painéis",
         "noEntries": "Nenhum painel corresponde à pesquisa.",
+        "skillSource": {
+          "label": "Código da skill",
+          "description": "Leia o código SKILL.md de uma skill."
+        },
         "noTabs": "Nenhuma aba aberta.",
         "noTabsHint": "Abra uma aba pelo iniciador.",
         "inspector": {
@@ -1881,6 +1885,11 @@
           "ok": "Concluído",
           "error": "Falhou",
           "stopped": "Interrompido"
+        },
+        "source": {
+          "loading": "Carregando o código da skill…",
+          "failed": "Não foi possível carregar o código da skill.",
+          "truncated": "O código da skill foi truncado no limite de tamanho."
         }
       }
     }
@@ -2054,6 +2063,9 @@
     "screencastLaunchFailed": "O navegador do servidor falhou ao iniciar.",
     "screencastClosed": "O navegador foi fechado.",
     "connectionLost": "A conexão com o navegador do servidor foi perdida.",
+    "tooMany": "Este servidor já mostra o máximo de visualizações do navegador. Feche uma delas e esta abre sozinha.",
+    "unauthorized": "O servidor recusou o acesso ao navegador",
+    "unauthorizedHint": "Verifique o token de acesso deste cliente e abra o painel de novo.",
     "reconnecting": "Reconectando ao navegador do servidor…",
     "retry": "Tentar novamente",
     "install": {

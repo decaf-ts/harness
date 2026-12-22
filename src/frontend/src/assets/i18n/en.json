@@ -195,6 +195,10 @@
         "open": "Open",
         "searchLabel": "Search panel plugins",
         "noEntries": "No panels match the search.",
+        "skillSource": {
+          "label": "Skill source",
+          "description": "Read the SKILL.md source of a skill."
+        },
         "noTabs": "No open tabs.",
         "noTabsHint": "Open a tab from the launcher.",
         "inspector": {
@@ -1976,6 +1980,11 @@
           "ok": "Completed",
           "error": "Failed",
           "stopped": "Stopped"
+        },
+        "source": {
+          "loading": "Loading skill source…",
+          "failed": "Could not load the skill source.",
+          "truncated": "The skill source was truncated at the size limit."
         }
       }
     }
@@ -2149,6 +2158,9 @@
     "screencastLaunchFailed": "The server browser failed to start.",
     "screencastClosed": "The browser was closed.",
     "connectionLost": "The connection to the server browser was lost.",
+    "tooMany": "This server already shows as many browser views as it allows. Close one of them and this one opens by itself.",
+    "unauthorized": "The server refused access to the browser",
+    "unauthorizedHint": "Check the access token of this client, then open the panel again.",
     "reconnecting": "Reconnecting to the server browser…",
     "retry": "Retry",
     "install": {
