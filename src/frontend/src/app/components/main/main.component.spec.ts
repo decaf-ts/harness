@@ -61,6 +61,8 @@ describe('settings form save', () => {
       saveFilesSetting: vi.fn().mockResolvedValue(undefined),
       pluginStatuses: vi.fn().mockResolvedValue([]),
       setPluginEnabled: vi.fn(),
+      aiProviders: vi.fn().mockResolvedValue([]),
+      saveProviderSettings: vi.fn().mockResolvedValue({}),
     };
     preferences = { branding: vi.fn().mockReturnValue({}), saveBranding: vi.fn().mockResolvedValue(undefined) };
     success = vi.spyOn(getNgxToast(), 'success').mockResolvedValue(undefined as never) as unknown as Mock;
@@ -656,6 +658,44 @@ describe('settings form save', () => {
       expect(menuUrls() ?? []).toContain('/settings/workflow');
       await TestBed.inject(Router).navigateByUrl('/home');
       expect(menuUrls()).toBeUndefined();
+    });
+  });
+
+  describe('providers settings', () => {
+    const provider = {
+      id: 'openai',
+      label: 'OpenAI',
+      models: ['gpt-5-mini'],
+      defaultModel: 'gpt-5-mini',
+      baseUrl: 'https://api.openai.com/v1',
+      settings: {
+        fields: [
+          {
+            key: 'baseUrl',
+            label: 'Base URL',
+            type: 'string' as const,
+            default: 'https://api.openai.com/v1',
+          },
+        ],
+      },
+    };
+
+    it('sends the entered settings to the providers endpoint when the form is saved', async () => {
+      api['aiProviders'].mockResolvedValue([provider]);
+      await TestBed.inject(Router).navigateByUrl('/settings/providers');
+      fixture = TestBed.createComponent(SettingsHostComponent);
+      await until(() => expect(root().querySelector('[data-slot="settings-form"]')).not.toBeNull());
+      const form = root().querySelector<HTMLFormElement>('[data-slot="settings-form"]')!;
+      const input = form.querySelector<HTMLInputElement>('[name="baseUrl"]')!;
+      expect(input).toBeTruthy();
+      input.value = 'https://example.test/v1';
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      await until(() =>
+        expect(api['saveProviderSettings']).toHaveBeenCalledWith('openai', {
+          baseUrl: 'https://example.test/v1',
+        })
+      );
     });
   });
 
