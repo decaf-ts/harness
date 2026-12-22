@@ -1,0 +1,86 @@
+{
+  "palette-wide-light": {
+    "afterEsc": {
+      "activeIsOpener": true,
+      "activeTag": "BUTTON",
+      "open": false
+    },
+    "afterSelect": {
+      "activeIsOpener": true,
+      "activeTag": "BUTTON",
+      "open": false
+    },
+    "errors": []
+  },
+  "messages-wide-light": {
+    "afterEsc": {
+      "menuOpen": false,
+      "menuRendered": false,
+      "activeIsTrigger": true
+    },
+    "errors": []
+  },
+  "palette-wide-dark": {
+    "afterEsc": {
+      "activeIsOpener": true,
+      "activeTag": "BUTTON",
+      "open": false
+    },
+    "afterSelect": {
+      "activeIsOpener": true,
+      "activeTag": "BUTTON",
+      "open": false
+    },
+    "errors": []
+  },
+  "messages-wide-dark": {
+    "afterEsc": {
+      "menuOpen": false,
+      "menuRendered": false,
+      "activeIsTrigger": true
+    },
+    "errors": []
+  },
+  "palette-narrow390-light": {
+    "afterEsc": {
+      "activeIsOpener": true,
+      "activeTag": "BUTTON",
+      "open": false
+    },
+    "afterSelect": {
+      "activeIsOpener": true,
+      "activeTag": "BUTTON",
+      "open": false
+    },
+    "errors": []
+  },
+  "messages-narrow390-light": {
+    "afterEsc": {
+      "menuOpen": false,
+      "menuRendered": false,
+      "activeIsTrigger": true
+    },
+    "errors": []
+  },
+  "palette-narrow390-dark": {
+    "afterEsc": {
+      "activeIsOpener": true,
+      "activeTag": "BUTTON",
+      "open": false
+    },
+    "afterSelect": {
+      "activeIsOpener": true,
+      "activeTag": "BUTTON",
+      "open": false
+    },
+    "errors": []
+  },
+  "messages-narrow390-dark": {
+    "afterEsc": {
+      "menuOpen": false,
+      "menuRendered": false,
+      "activeIsTrigger": true
+    },
+    "errors": []
+  }
+}
