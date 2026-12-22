@@ -49,6 +49,15 @@ export interface FileDownload {
   readonly stream: Readable;
 }
 
+/**
+ * @description Injectable seams around the handle proof of {@link FileOpenService.download}
+ * @summary Hooks called after the file descriptor opens and after the first
+ * canonical path resolution, plus an override for reading the canonical path
+ * of the open descriptor (`null` selects the no-`/proc` fallback). Production
+ * leaves them unset; tests and embedders use them to swap paths without timing.
+ * @interface FileDownloadSeams
+ * @memberOf module:harness-files
+ */
 export interface FileDownloadSeams {
   /** Invoked after the file descriptor opens, before its proof (test seam). */
   readonly afterOpen?: (handle: FileHandle) => void | Promise<void>;
