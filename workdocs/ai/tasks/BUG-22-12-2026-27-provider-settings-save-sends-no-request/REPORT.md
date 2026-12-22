@@ -243,6 +243,24 @@ DECISION FLAGGED FOR REVIEW: hide Import config and Add provider whenever
 `providerManagement=false` vs wiring them — there is no host flow and the management surface is
 hidden in that mode; hiding the dead controls is the small reversible change requested.
 
+### Round 2 — accepted state and missing API ticket
+
+The review `workdocs/ai/tasks/REVIEW-14-27-R1.md` shows that `GET /ai/providers` sends no
+`settings.fields` for a user-managed provider, so no provider on the page can be edited today;
+the read-only page is accepted as the honest state and no code changed in round 2. Filed
+`workdocs/ai/artifacts/TICKET-22-12-2026-07-settings-fields-and-built-in-provider-save-api.md`
+for the API work: `settings.fields` for user-managed providers in `GET /ai/providers` and a
+route to persist built-in provider settings; it names the ready/unreachable client code
+(`HarnessApiClient.saveProviderSettings`, `ProvidersSettingsComponent`,
+`HarnessProvidersPage.settingsEditableIds`/`settingsSaving`/`saveSettings`, registry
+`editableProviderIds`) and the tests that fabricate the user-managed-with-fields case.
+
+Plainly: **the page has no saveable provider today.** `openai` renders read-only with the
+`harness.ai.providers.settingsReadOnly` note and no Save action, and user-managed providers
+render no settings form until the API sends their `settings.fields`; the save/pending path and
+its tests stay ready for that API.
+
+
 ## Tokens
 
 - planner and implementer: not available

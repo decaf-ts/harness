@@ -57,6 +57,11 @@ it exists, the settings page renders non-custom provider settings read-only with
 by `GET /providers` remain editable and save through `PUT /providers/:id/settings` with the
 one-save-at-a-time pending state.
 
+Plainly: **the page has no saveable provider today.** `GET /ai/providers` sends no
+`settings.fields` for user-managed providers and built-in provider settings have no persistence
+API, so the read-only page is the honest current state. The required API is tracked in
+`workdocs/ai/artifacts/TICKET-22-12-2026-07-settings-fields-and-built-in-provider-save-api.md`.
+
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same
 change that completes it; in a team-mode session the orchestrator's closing commit does it, after
 the reviewer approves.
