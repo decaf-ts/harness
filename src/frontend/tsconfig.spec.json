@@ -27,6 +27,7 @@
     "../ui/harness/open-with/**/*.spec.ts",
     "../ui/harness/modal/**/*.spec.ts",
     "../ui/harness/path-input/**/*.spec.ts",
+    "../../plugins/browser/src/ui/**/*.spec.ts",
     "../../plugins/terminal/src/ui/**/*.spec.ts",
     "../ui/harness/workspaces/harness-workspace-topbar-host/**/*.spec.ts",
     "../ui/harness/workspaces/harness-new-workspace-dialog/**/*.spec.ts",
