@@ -462,6 +462,7 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
       "llm-provider",
       "ai",
       "web-app",
+      "commands",
       "host-app",
     ]);
     expect(resolveProfile("web").bundles).toContain("host-app");
@@ -470,6 +471,7 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
       "llm-provider",
       "ai",
       "web-app",
+      "commands",
       "host-app",
     ]);
     expect(resolveProfile("sdk").bundles).toEqual([

@@ -467,11 +467,30 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
   );
 
   void itReportsOnFailure(
-    "STEP 3 - the catalog is back to its empty backend-only baseline after every toggle",
+    "STEP 3 - the catalog is back to its built-in backend-only baseline after every toggle",
     async () => {
       const report = newReport();
       const catalog = await readCatalog(baseUrl);
-      report.assertToEqual({}, catalog.byKind, "no pluggable byKind buckets remain");
+      report.assertToEqual(
+        ["command"],
+        Object.keys(catalog.byKind).sort(),
+        "only the built-in commands remain in byKind"
+      );
+      report.assertToEqual(
+        [
+          "harness.command.compact",
+          "harness.command.export",
+          "harness.command.feedback",
+          "harness.command.goal",
+          "harness.command.model",
+          "harness.command.permission",
+          "harness.command.plan",
+        ],
+        (catalog.byKind.command ?? [])
+          .map((entry) => entry.id)
+          .sort(),
+        "built-in command contributions remain"
+      );
       report.assertToEqual([], catalog.panels, "no panels remain");
       report.assertToEqual([], catalog.pages, "no pages remain");
       report.assertToEqual([], catalog.theme, "no themes remain");
