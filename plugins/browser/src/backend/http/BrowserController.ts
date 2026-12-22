@@ -36,10 +36,15 @@ const runtimeService = (): BrowserRuntimeService => Service.get<BrowserRuntimeSe
 const installService = (): BrowserInstallService => Service.get<BrowserInstallService>("harness-browser-install");
 const chromeService = (): ChromeResolverService => Service.get<ChromeResolverService>("harness-browser-chrome");
 
-/** Writes a failure as JSON with its status and the detail the client can act on. */
-function writeError(response: IBrowserHttpResponse, error: unknown): void {
+/**
+ * Writes a failure as JSON with its status and the detail the client can act on.
+ * @param {IBrowserHttpResponse} response - response to write to.
+ * @param {unknown} error - failure to report.
+ * @param {number} [code] - status to use instead of the code of the error.
+ */
+function writeError(response: IBrowserHttpResponse, error: unknown, code?: number): void {
   const failure = error as { code?: unknown; message?: string; field?: string; reason?: string };
-  const status = typeof failure.code === "number" && failure.code >= 400 && failure.code <= 599 ? failure.code : 500;
+  const status = code ?? (typeof failure.code === "number" && failure.code >= 400 && failure.code <= 599 ? failure.code : 500);
   response.status(status).json({
     statusCode: status,
     error: error instanceof Error ? error.constructor.name : "BrowserError",
@@ -156,6 +161,8 @@ export class BrowserController {
 
   /**
    * @description Stream the events of a view.
+   * @summary A view id longer than the limit answers `410`, which the panel reports as a view that
+   * is gone instead of a missing backend.
    * @param {string} viewId - view id chosen by the panel.
    * @param {string | undefined} sessionId - session whose agent browser the view may show.
    * @param {IBrowserHttpRequest} request - its local port is the harness one, closed to the view.
@@ -169,7 +176,7 @@ export class BrowserController {
     @Res() response: IBrowserHttpResponse
   ): void {
     if (viewId.length > MAX_VIEW_ID) {
-      writeError(response, new BrowserNotFoundError("The browser view does not exist"));
+      writeError(response, new BrowserNotFoundError("The browser view does not exist"), 410);
       return;
     }
     if (request.method === "HEAD") {
