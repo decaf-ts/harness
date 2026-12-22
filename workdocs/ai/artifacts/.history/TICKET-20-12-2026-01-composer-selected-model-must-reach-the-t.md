@@ -121,3 +121,6 @@ session model was unchanged, and the send returned 201 with no error.
   SDK and ACP.
 
 The agent that resolves this MUST move this file to `<bugs-history-dir>` in the same change that completes it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.
+
+
+Resolved 22-12-2026: the message route takes `provider`/`model`, runs the turn on them and stores them in the session (commit 154ba8f8..HEAD, DECAF-895).

@@ -90,3 +90,6 @@ The message route must first accept the per-message selection.
   declares efforts, or should it stay DeepSeek only?
 
 The agent that resolves this MUST move this file to `<bugs-history-dir>` in the same change that completes it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.
+
+
+Resolved 22-12-2026: `reasoningEffort` is validated against `REASONING_EFFORTS`, stored in the session and sent as `reasoning_effort` to DeepSeek and OpenAI (DECAF-895).
