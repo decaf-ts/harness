@@ -1,0 +1,75 @@
+<ngx-decaf-harness-modal
+  [(open)]="open"
+  [title]="'harness.ai.providers.pickTitle' | translate"
+  [description]="'harness.ai.providers.pickHint' | translate"
+>
+  @if (open()) {
+    <div [class]="theme.root" data-testid="provider-picker">
+      <ngx-decaf-input
+        data-modal-autofocus
+        type="search"
+        autocomplete="off"
+        [for]="uid() + '-search'"
+        name="provider-picker-search"
+        [className]="theme.input"
+        data-testid="provider-picker-search"
+        [ariaLabel]="'harness.ai.providers.pickSearch' | translate"
+        [placeholder]="'harness.ai.providers.pickSearch' | translate"
+        [value]="search()"
+        (inputEvent)="find($event)"
+      />
+      @if (shown().length) {
+        <ngx-decaf-checkbox
+          [for]="uid() + '-all'"
+          name="provider-picker-all"
+          label="harness.ai.providers.pickAll"
+          [className]="theme.checkbox"
+          [checked]="allChecked()"
+          data-testid="provider-picker-all"
+          (changeEvent)="toggle(shown(), $event)"
+        />
+        <ul [class]="theme.list" role="list">
+          @for (entry of shown(); track entry.id) {
+            <li [class]="theme.row" data-testid="provider-picker-model">
+              <ngx-decaf-checkbox
+                [for]="uid() + '-' + entry.id"
+                [name]="entry.id"
+                [label]="entry.id"
+                [className]="theme.checkbox"
+                [checked]="checked().has(entry.id)"
+                (changeEvent)="toggle([entry], $event)"
+              />
+              @if (entry.name && entry.name !== entry.id) {
+                <span [class]="theme.muted">{{ entry.name }}</span>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p [class]="theme.muted" role="status" data-testid="provider-picker-empty">
+          {{ "harness.ai.providers.pickEmpty" | translate }}
+        </p>
+      }
+    </div>
+  }
+  <div dcfModalFooter [class]="theme.footer">
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.button"
+      data-testid="provider-picker-cancel"
+      (clickEvent)="open.set(false)"
+    >
+      {{ "harness.ai.providers.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.buttonPrimary"
+      data-testid="provider-picker-confirm"
+      (clickEvent)="confirm()"
+    >
+      {{ "harness.ai.providers.pickConfirm" | translate: { count: checked().size } }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

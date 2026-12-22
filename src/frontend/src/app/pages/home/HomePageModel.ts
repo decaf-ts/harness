@@ -6,13 +6,12 @@
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
 import { HarnessWorkspacesList } from "@harness/ui";
-import { BasePageModel } from "../../shared/BasePageModel";
-import { uislot } from "../../slots/slot.decorator";
+import { HarnessLayoutModel, uislot } from "@harness/slots";
 import { DcfSectionComponent } from "@decaf-ts/for-angular";
 
 @uilayout("ngx-decaf-section", true, 1, {body: 'blank'})
 @model()
-export class HomePageModel extends BasePageModel {
+export class HomePageModel extends HarnessLayoutModel {
   static ngxProviders = [HarnessWorkspacesList];
 
   constructor(args: ModelArg<HomePageModel> = {}) {

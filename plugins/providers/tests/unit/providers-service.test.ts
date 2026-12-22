@@ -21,7 +21,7 @@ import {
   PROVIDER_DEFAULT_CHANGED_EVENT,
   PROVIDER_REMOVED_EVENT,
   PROVIDER_UPDATED_EVENT,
-} from "../../src/shared/events";
+} from "../../src/shared/contracts";
 import { CustomProvider } from "../../src/shared/models/CustomProvider";
 import {
   ProviderDefault,

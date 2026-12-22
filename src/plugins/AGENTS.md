@@ -281,7 +281,7 @@ short contract.
   `decaf-slot`/`decaf-page-outlet`/`decaf-desktop-overlay` outlets are not
   ported. The host shell slots (`shell.top|main|bottom|footer|right|absolute`
   in `src/ui/slots`) are filled through `@uislot` page models and
-  `PageSlotsService` (`src/frontend/src/app/slots/slot.decorator.ts`,
+  `PageSlotsService` (`src/ui/slots/layout-model.ts`,
   `src/frontend/src/app/services/page-slots.service.ts`), and the workspace
   right panel is the separate `registerRightPanelEntry` registry
   (`src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`).

@@ -13,11 +13,10 @@ import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import type { ActivatedRouteSnapshot } from '@angular/router';
 import { Model } from '@decaf-ts/decorator-validation';
 import { NgxMenuService } from '@decaf-ts/for-angular';
-import { SLOT_REGISTRY } from '@harness/slots';
+import { SLOT_REGISTRY, getModelUiSlots } from '@harness/slots';
 import type { SlotRegistration } from '@harness/slots';
 import { filter } from 'rxjs';
 import { loadSidebarState } from '../components/shell/store/sidebar-state';
-import { getModelUiSlots } from '../slots/slot.decorator';
 import { MenuService } from './menu.service';
 
 /** Shell region slot key for a page model slot property, or `null` when the page owns it. */

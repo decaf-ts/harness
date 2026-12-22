@@ -5,7 +5,7 @@ import {
   providerModelsEndpoint,
   providerTestAllowlist,
   testProviderConnection,
-  validateProviderBaseUrl,
+  requireProviderAddress,
 } from "../../src/backend/services/connection-test";
 import {
   ProviderEgressError,
@@ -48,27 +48,27 @@ describe("connection-test base URL and endpoint derivation", () => {
     ["embedded credentials", "https://user:pass@93.184.216.34/v1"],
     ["query string", "https://93.184.216.34/v1?key=1"],
     ["fragment", "https://93.184.216.34/v1#frag"],
-    ["invalid", "not-a-url"],
+    ["invalid", "https://"],
     ["empty", ""],
   ])("rejects an invalid provider base URL (%s)", (_label, value) => {
-    expect(() => validateProviderBaseUrl(value)).toThrow(
+    expect(() => requireProviderAddress(value)).toThrow(
       ProviderValidationError
     );
   });
 
   it("accepts a clean https base URL", () => {
-    expect(validateProviderBaseUrl(PUBLIC_BASE).toString()).toBe(
+    expect(requireProviderAddress(PUBLIC_BASE)).toBe(
       `${PUBLIC_BASE}`
     );
   });
 
   it("derives only the /models path from the stored base", () => {
-    expect(providerModelsEndpoint(validateProviderBaseUrl(PUBLIC_BASE)).toString()).toBe(
+    expect(providerModelsEndpoint(new URL(PUBLIC_BASE)).toString()).toBe(
       `${PUBLIC_BASE}/models`
     );
     expect(
       providerModelsEndpoint(
-        validateProviderBaseUrl("https://93.184.216.34/api/openai/v1/")
+        new URL("https://93.184.216.34/api/openai/v1/")
       ).toString()
     ).toBe("https://93.184.216.34/api/openai/v1/models");
   });

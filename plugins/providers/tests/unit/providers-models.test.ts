@@ -218,7 +218,7 @@ describe("model records, protocol and listing of a provider", () => {
     for (const body of [
       {},
       { baseUrl: "http://api.example.com" },
-      { baseUrl: "nothing" },
+      { baseUrl: "two words" },
       { baseUrl: BASE_URL, apiKey: "a", credentialRef: "${credential:B}" },
       { baseUrl: BASE_URL, apiKey: "a\r\nx: y" },
     ]) {

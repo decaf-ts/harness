@@ -11,22 +11,28 @@ import {
   extractCredentialReferences,
   type CredentialReferenceStore,
 } from "@decaf-ts/integrations/secrets";
-import type {
-  EventBusLike,
-  LlmSelectorLike,
-  ProviderConnectionTestResult,
-  ProviderContributionLike,
-  ProviderDefaultView,
-  ProviderModelsRequest,
-  ProviderModelsResult,
-  ProviderPinnedSession,
-  ProviderRemovalResult,
-  ProviderSettingsSave,
-  ProviderSecretStoreLike,
-  ProviderSettingsView,
-  ProviderUpdateRequest,
-  ProviderWriteRequest,
-  SessionLogLike,
+import {
+  PROVIDER_ADDED_EVENT,
+  PROVIDER_CATALOG_CHANGED_EVENT,
+  PROVIDER_DEFAULT_CHANGED_EVENT,
+  PROVIDER_REMOVED_EVENT,
+  PROVIDER_TESTED_EVENT,
+  PROVIDER_UPDATED_EVENT,
+  type EventBusLike,
+  type LlmSelectorLike,
+  type ProviderConnectionTestResult,
+  type ProviderContributionLike,
+  type ProviderDefaultView,
+  type ProviderModelsRequest,
+  type ProviderModelsResult,
+  type ProviderPinnedSession,
+  type ProviderRemovalResult,
+  type ProviderSettingsSave,
+  type ProviderSecretStoreLike,
+  type ProviderSettingsView,
+  type ProviderUpdateRequest,
+  type ProviderWriteRequest,
+  type SessionLogLike,
 } from "../../shared/contracts";
 import {
   ProviderConflictError,
@@ -35,33 +41,24 @@ import {
   ProvidersError,
 } from "../../shared/errors";
 import {
-  PROVIDER_ADDED_EVENT,
-  PROVIDER_CATALOG_CHANGED_EVENT,
-  PROVIDER_DEFAULT_CHANGED_EVENT,
-  PROVIDER_REMOVED_EVENT,
-  PROVIDER_TESTED_EVENT,
-  PROVIDER_UPDATED_EVENT,
-} from "../../shared/events";
-import {
   CustomProvider,
+  DEFAULT_PROVIDER_PROTOCOL,
   PROVIDER_ID_PATTERN,
+  PROVIDER_PROTOCOLS,
+  type ProviderProtocol,
 } from "../../shared/models/CustomProvider";
-import {
-  ProviderDefault,
-  PROVIDER_DEFAULT_ID,
-} from "../../shared/models/ProviderDefault";
 import {
   CustomProviderModel,
   providerModelRecords,
 } from "../../shared/models/CustomProviderModel";
 import {
-  DEFAULT_PROVIDER_PROTOCOL,
-  PROVIDER_PROTOCOLS,
-  type ProviderProtocol,
-} from "../../shared/protocols";
+  ProviderDefault,
+  PROVIDER_DEFAULT_ID,
+} from "../../shared/models/ProviderDefault";
 import {
   isModelId,
   listProviderModels,
+  requireProviderAddress,
   testProviderConnection,
   type TestProviderConnectionOptions,
 } from "./connection-test";
@@ -518,7 +515,7 @@ export class ProvidersService extends Service {
       typeof request.label === "string" && request.label.trim()
         ? request.label.trim()
         : id;
-    const baseUrl = this.normalizeBaseUrl(request.baseUrl);
+    const baseUrl = requireProviderAddress(request.baseUrl);
     const protocol = coerceProtocol(request.protocol);
     const enabled =
       request.enabled === undefined
@@ -624,8 +621,11 @@ export class ProvidersService extends Service {
       "models" in patch && patch.models !== undefined
         ? coerceModels(patch.models)
         : [...current.models];
+    // A default that left the list with this change gives its place to the first model.
     const defaultModel = this.normalizeDefaultModel(
-      "defaultModel" in patch ? patch.defaultModel : current.defaultModel,
+      "defaultModel" in patch
+        ? patch.defaultModel
+        : models.find((model) => model.id === current.defaultModel)?.id,
       models
     );
     if (patch.apiKey && patch.credentialRef) {
@@ -639,7 +639,7 @@ export class ProvidersService extends Service {
         : current.label;
     const baseUrl =
       "baseUrl" in patch && patch.baseUrl !== undefined
-        ? this.normalizeBaseUrl(patch.baseUrl)
+        ? requireProviderAddress(patch.baseUrl)
         : current.baseUrl;
     const protocol =
       "protocol" in patch && patch.protocol !== undefined
@@ -993,7 +993,7 @@ export class ProvidersService extends Service {
     if (!request || typeof request !== "object") {
       throw new ProviderValidationError("A provider models request is required");
     }
-    const baseUrl = this.normalizeBaseUrl(request.baseUrl);
+    const baseUrl = requireProviderAddress(request.baseUrl);
     coerceProtocol(request.protocol);
     const typed = typeof request.apiKey === "string" ? request.apiKey.trim() : "";
     const token = /^(\$\{credential:|secretRef:)/i.test(typed);
@@ -1193,35 +1193,6 @@ export class ProvidersService extends Service {
       throw new ProviderValidationError("A provider label is required");
     }
     return label.length > 120 ? label.slice(0, 120) : label;
-  }
-
-  private normalizeBaseUrl(value: unknown): string {
-    const baseUrl = typeof value === "string" ? value.trim() : "";
-    if (!baseUrl) {
-      throw new ProviderValidationError("A provider base URL is required");
-    }
-    let url: URL;
-    try {
-      url = new URL(baseUrl);
-    } catch {
-      throw new ProviderValidationError(
-        `Provider base URL "${baseUrl}" is not a valid URL`
-      );
-    }
-    if (url.protocol !== "https:") {
-      throw new ProviderValidationError("Provider base URLs must use https");
-    }
-    if (url.username || url.password) {
-      throw new ProviderValidationError(
-        "Provider base URLs must not embed credentials"
-      );
-    }
-    if (url.search || url.hash) {
-      throw new ProviderValidationError(
-        "Provider base URLs must not include a query string or fragment"
-      );
-    }
-    return baseUrl;
   }
 
   private normalizeDefaultModel(

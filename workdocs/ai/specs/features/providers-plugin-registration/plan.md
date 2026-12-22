@@ -65,7 +65,7 @@ New: the `protocol` field and the `CustomProviderModel` records, stored inside t
 | 1. Core contract reaches the plugin | export `@decaf-ts/harness/llm` -> `src/core/llm/public.ts` (`BaseLlmService`, `ChatCompletionsClient`, `resolveLlmConfig`, credential-reference helpers, errors). The plugin imports it with `import type` only; at runtime the host passes that same module as `BundleContext.llmCore` (capability `llm`), and the plugin builds its one class with `createChatCompletionsAdapter(llmCore)` | the specifier maps in the plugin tsconfig to the built declaration `lib/types/core/llm/public.d.mts` (a source mapping fails with TS6059), so `build:prod` builds the root before the plugins. Rejected: static value import from the plugin: `@decaf-ts/harness/*` does not resolve from a built plugin (`ERR_MODULE_NOT_FOUND`), and a second copy of core would split the credential resolver and environment state |
 | 2. Adapter without listing | `LlmSelector.registerAdapter(id \| "*", ctor): () => void`; the plugin registers one adapter, `ChatCompletionsLlmService` (protocol `openai-completions`), as `"*"`, and none under a vendor id (owner, 2026-12-22); order: contribution `service`, `mock`, adapter for the id, adapter `"*"` (registered row or a configured base URL), unbound service; `LlmSelector.rebind()` | registering built-in contributions from the plugin: a contribution is listed, which is what this removes |
 | 3. Draft model listing | `POST /providers/models` as in Surface; a stored credential goes only to the stored base URL of that row | listing by row id only: the user cannot pick models before saving |
-| 4. Screen ownership | `@decaf-ts/harness-providers/ui` exports `DcfHarnessProvidersListComponent` (`plugins/providers/src/ui/components/list/list.component.ts`: add, edit, test, remove, set default), `DcfHarnessProvidersFormComponent` (`components/form/form.component.ts`) and the moved cards; transport token `PROVIDERS_TRANSPORT`; `DcfHarnessProvidersPage` in `src/frontend/src/app/pages/settings/` is a thin page assembling them; section `providers` has `plugin: "providers"` | one plugin component that is the whole page: the app cannot assemble it differently |
+| 4. Screen ownership | `@decaf-ts/harness-providers/ui` exports `ProvidersLayoutModel` (`plugins/providers/src/ui/layout/ProvidersLayoutModel.ts`), a layout model with two parts, both `@uislot(..., "main")`: `main` is the form, the model `CustomProvider` drawn by the library renderer with `ProvidersFormHandler`; `bottom` is `DcfHarnessProvidersListComponent` (`components/list/list.component.ts`: test, edit, remove, set default). They share `services/providers.service.ts`; transport token `PROVIDERS_TRANSPORT`. The app keeps only the settings entry `providers` (`plugin: "providers"`). The contract (`HarnessLayoutModel`, `@uislot`) lives in `@harness/slots` | a page or layout component, and a form component of ours: the repository already has a layout contract (owner, 2026-12-22) |
 | 5. Stored provider row | `shared/models/CustomProvider` (`@table("harness_provider_settings")`) with `protocol: 'openai-completions' \| 'openai-responses' \| 'anthropic-messages' \| 'google-generative-ai'` (required, default the first) and `models: CustomProviderModel[]` `{ id (required), name?, contextWindow?, maxTokens? }`; `apiKey` is a `@transient()` form property, the row keeps `credentialRef`; no generated CRUD route (`expose("never")` from the bundle) | a second table or a second model for models or form: the owner asked for one row per provider |
 | 6. Context window by route | `LlmProviderContribution.contextWindows?: Record<modelId, number>`; `LlmSelector.contextWindow(provider, model)`; the agent loop appends the existing `request/context` `{ contextWindow }` after `request/header`, falling back to `resolveContextWindow(model)`; compaction uses the session pressure projection's window | `configureContextWindow(model, window)`: global and keyed by model id, so two providers with one id collide |
 
@@ -124,18 +124,19 @@ Owner, 2026-12-22: the vendor adapters are removed instead of moved. One adapter
 
 **Acceptance Criteria**
 
-17. WHEN the user opens Settings, Providers with no rows THEN the list SHALL show an empty state with an add button
+17. WHEN the user opens Settings, Providers with no rows THEN the list SHALL show an empty state whose button goes to the empty form above it
 18. WHEN the user adds or edits THEN the form SHALL be drawn from `CustomProvider`'s `@uimodel`/`@uielement` metadata: row 1 provider ID (placeholder `acme-gateway`, hint "lowercase identifier starting with a letter") and display name; row 2 API protocol and base URL; row 3 API key, full width; then a "Models" section with "Fetch available models" right of its title and "+ Add model" below the list
 19. WHEN the user opens the protocol select THEN it SHALL show "OpenAI Chat Completions", "OpenAI Responses", "Anthropic Messages", "Gemini API" with only the first selectable, and SHALL never set it from the address
-20. WHEN the user saves THEN the list SHALL show the new values, and an untouched key field SHALL keep the stored key; the base URL accepts https only
+20. WHEN the user saves THEN the list SHALL show the new values, and an untouched key field SHALL keep the stored key; edit in the list SHALL fill the form
 21. WHEN the user removes a row THEN the screen SHALL ask for confirmation naming the pinned sessions, and remove it only on confirm; test and set default SHALL work from the list as before
 22. WHILE the plugin is disabled the settings section SHALL open and offer to enable it without calling `/providers`
 30. WHILE the base URL is empty "Fetch available models" SHALL be disabled; WHEN pressed otherwise THEN it SHALL send the form's unsaved address, protocol and key and open a dialog with search, checkboxes and select all
 31. WHEN the dialog opens THEN every listed model SHALL be checked if the current list is empty, else only those already in it
 32. WHEN the user confirms THEN checked models SHALL be in the list, unchecked listed ones SHALL leave, rows the listing does not name SHALL stay, and a row already in the list SHALL keep the user's values
 33. WHEN the user presses "+ Add model" THEN an empty row SHALL be added to type by hand; IF the listing is unsupported THEN typed rows SHALL still save
-34. WHEN the screen is moved THEN the routing, budget, model-catalog and settings-form cards SHALL still render with the same controls and outputs as before
-35. The plugin's `ui/` folders and files SHALL be short (`list/list.component.ts`, `form/form.component.ts`, no `harness` or `providers` in the name) and classes SHALL be `DcfHarness<Name><Type>`; the page `DcfHarnessProvidersPage` SHALL live in the app, not in the plugin
+34. Withdrawn (owner, 2026-12-22: only the registration of custom providers for now). The routing, budget, catalog and settings-form cards stay in `src/ui/harness/providers/`, not shown in Settings
+37. WHEN an address is saved or used to fetch models THEN one shared rule (`plugins/providers/src/shared/address.ts`) SHALL run in the handler and in the server: no scheme gets `https://`, `http://` is refused with a message on the field, a pasted full endpoint is cut to its base, a trailing slash goes, and the chosen protocol does not change
+35. The plugin's `ui/` folders and files SHALL be short (no `harness` or `providers` in a component folder or file) and component classes SHALL be `DcfHarness<Name><Type>`; there SHALL be no providers page and no form component, and nothing of the providers screen in the app besides its settings entry
 
 ### S6: Saved data survives (P1)
 
@@ -160,7 +161,7 @@ Owner, 2026-12-22: the vendor adapters are removed instead of moved. One adapter
 | Clients for `openai-responses`, `anthropic-messages`, `google-generative-ai` | listed in the select, not selectable yet |
 | Editing the repository skills | owner's order |
 | modlens' own OpenAI settings | its own capability, not a provider registration |
-| New wiring for the routing and budget cards | they move as they are; the page does not call those APIs today |
+| The routing, budget, catalog and settings-form cards | not shown in Settings; their files stay in `src/ui/harness/providers/` (owner, 2026-12-22) |
 
 ## Assumptions
 
@@ -169,18 +170,15 @@ Owner, 2026-12-22: the vendor adapters are removed instead of moved. One adapter
 | Headless configuration | `HARNESS__LLM__*` keeps working, but now needs `HARNESS__LLM__BASE_URL` and `HARNESS__LLM__MODEL` | an environment key must never go to a vendor default, and no vendor default is left anywhere | n |
 | User with only `DEEPSEEK_API_KEY` | the provider disappears; no automatic migration; `PARITY.md` and the empty state say to add it in Settings | a migration would send that key to the vendor. Alternative: seed a disabled DeepSeek row | n |
 | Saved `openai` default or session | nothing rewritten; a turn with no named provider still follows the existing fallback (first configured, or the booted one) | no data loss; adding a row with id `openai` restores it. Alternative: refuse the turn | n |
-| Old page's routing, budget, catalog and settings-form cards | moved into the plugin's `ui/`, nothing removed, behaviour unchanged (their static metadata table stays display-only) | owner: move the screen, remove nothing | y |
-| Names of the moved cards | `components/routing/`, `budget/`, `catalog/`, `settings/` with `DcfHarnessProviders{Routing,Budget,Catalog,Settings}Component`; a card that does not split cleanly stays one component named by the same rule | the owner's naming rule; the split itself was not dictated | n |
-| File of the app page | `src/frontend/src/app/pages/settings/providers.page.ts`, replacing `providers-settings.component.*` | the class name was given, the file name was not | n |
 | `REASONING_EFFORTS`, pricing, context-window tables keyed by id | stay: metadata, not registration | they never list a provider | n |
 | Third-party `@llmProvider` plugins and `mock` | listing rule unchanged | installing the plugin is the registration | n |
 | `maxTokens` and `name` of a model record | stored and shown in the form; not sent on requests nor used as selector labels | only `contextWindow` was asked to reach a calculation | n |
 | Listing field names | `name`/`display_name`; `context_window`/`context_length`/`contextWindow`; `max_output_tokens`/`max_completion_tokens`/`max_tokens`; anything else is left empty | `/models` has no standard for them | n |
 | Operator sets `HARNESS__LLM__BASE_URL` to a vendor address | the env key is sent there | the operator's explicit address, not a default | n |
 
-**Open questions:** none - all resolved or logged above. `src/ui/harness/providers/` ends empty and goes away, because everything in it moves to the plugin; nothing is dropped.
+**Open questions:** none - all resolved or logged above.
 
-Settled 2026-12-22 by the owner: the list and form pieces are `list/list.component.ts` = `DcfHarnessProvidersListComponent` and `form/form.component.ts` = `DcfHarnessProvidersFormComponent`; the page `DcfHarnessProvidersPage` is thin and lives in `src/frontend/src/app/pages/settings/`; other pieces follow the same naming rule.
+Settled 2026-12-22 by the owner: only the registration of custom providers is shown; `src/ui/harness/providers/` stays as it is until his word; the screen is a layout model with two parts, and the layout contract lives in `src/ui/slots`; the owner validates in the browser, not the implementer.
 
 ## Skills
 

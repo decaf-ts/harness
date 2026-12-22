@@ -13,7 +13,6 @@
  */
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
-import { uislot } from "../../slots/slot.decorator";
 import "../../plugins/browser-panel.registration";
 import "../../plugins/files-panel.registration";
 import "../../plugins/open-with.registration";
@@ -27,11 +26,11 @@ import {
   HarnessWorkspaceTopbarHostComponent,
 } from "@harness/ui";
 import { WorkspaceSidebarHostComponent } from "../../components/workspace-sidebar-host/workspace-sidebar-host.component";
-import { BasePageModel } from "../../shared/BasePageModel";
+import { HarnessLayoutModel, uislot } from "@harness/slots";
 
 @uilayout("ngx-decaf-section", true, 1)
 @model()
-export class WorkspacePageModel extends BasePageModel {
+export class WorkspacePageModel extends HarnessLayoutModel {
   static ngxProviders = [HarnessWorkspaceChatComponent];
 
   constructor(args: ModelArg<WorkspacePageModel> = {}) {

@@ -1,6 +1,6 @@
 /**
- * @module app/slots/slot.decorator
- * @description `@uislot` property decorator of page models.
+ * @module for-angular/slots/layout-model
+ * @description The layout contract: the positions of a layout and the decorator that fills them.
  * @summary One decorator binds a page model property to the component that a shell region mounts while
  * the page is active: `@uislot(Component, slot?, props?, options?)`. The slot defaults to the property name
  * (`top`, `left`, `right`, `bottom`, `footer`); `props` are forwarded to the component as inputs; `options`
@@ -12,6 +12,7 @@
  * of a page model is declared the same way.
  */
 import { reflectComponentType, type Type } from '@angular/core';
+import { Model } from '@decaf-ts/decorator-validation';
 import { uielement, uilayoutprop } from '@decaf-ts/ui-decorators';
 
 /** Registry entry fields that a list slot may need. */
@@ -102,4 +103,20 @@ export function getModelUiSlots(model: object): readonly UiSlotEntry[] {
     chain.unshift(current);
   }
   return chain.reduce<UiSlotEntry[]>((all, ctor) => [...all, ...(MODEL_UI_SLOTS.get(ctor) ?? [])], []);
+}
+
+/**
+ * @description Base of every layout: a page of the application or a section a plugin gives.
+ * @summary Declares the shell positions once. A layout extends this class and overrides only the positions
+ * it fills, with `@uislot(Component)`; the others stay empty.
+ * @class HarnessLayoutModel
+ * @extends Model
+ */
+export class HarnessLayoutModel extends Model {
+  top!: string;
+  left!: string;
+  main!: string;
+  right!: string;
+  bottom!: string;
+  footer!: string;
 }

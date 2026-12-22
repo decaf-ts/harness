@@ -5,7 +5,7 @@ import { HarnessSecretStore } from "../../../../src/core/credentials/secretStore
 import type { CredentialBindingService } from "../../../../src/core/scoping/CredentialBindingService";
 import { providerSecretName } from "../../../../src/core/scoping/providerSecretNamespace";
 import { ProvidersService } from "../../../../plugins/providers/src/backend/services/ProvidersService";
-import { PROVIDER_TESTED_EVENT } from "../../../../plugins/providers/src/shared/events";
+import { PROVIDER_TESTED_EVENT } from "../../../../plugins/providers/src/shared/contracts";
 import { CustomProvider } from "../../../../plugins/providers/src/shared/models/CustomProvider";
 import {
   FakeBus,

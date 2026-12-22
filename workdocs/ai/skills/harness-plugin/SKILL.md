@@ -232,7 +232,7 @@ The merged host shell has its own framework-neutral slot registry in
 `hoc`) with shell regions `shell.top`, `shell.main`, `shell.bottom`,
 `shell.footer`, `shell.right`, and `shell.absolute`. Page models fill them with
 `@uislot(Component, slot?, props?, options?)`
-(`src/frontend/src/app/slots/slot.decorator.ts`) through `PageSlotsService`
+(`src/ui/slots/layout-model.ts`) through `PageSlotsService`
 (`src/frontend/src/app/services/page-slots.service.ts`), rendered by
 `SlotOutletComponent`. This is not a plugin slot API.
 

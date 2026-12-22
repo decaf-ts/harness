@@ -35,4 +35,30 @@ describe("no vendor code is left", () => {
         .filter((path) => REMOVED.test(readFileSync(path, "utf8")))
     ).toEqual([]);
   });
+
+  it("[C35] the settings layout is a model with two parts, and the plugin has no page of its own", () => {
+    const ui = join(ROOT, "plugins/providers/src/ui");
+    const app = join(ROOT, "src/frontend/src/app/pages/settings");
+    const text = (path: string): string => readFileSync(path, "utf8");
+    expect(text(join(ui, "components/list/list.component.ts"))).toContain(
+      "class DcfHarnessProvidersListComponent"
+    );
+    expect(text(join(ui, "handlers/form.handler.ts"))).toContain(
+      "class ProvidersFormHandler extends NgxEventHandler"
+    );
+    const layout = text(join(ui, "layout/ProvidersLayoutModel.ts"));
+    expect(layout).toContain("class ProvidersLayoutModel extends HarnessLayoutModel");
+    expect(layout.match(/@uislot\([^)]*\)/g)).toEqual([
+      '@uislot(DcfRendererComponent, "main", PROVIDER_FORM)',
+      '@uislot(DcfHarnessProvidersListComponent, "main")',
+    ]);
+    const files = sources(ui).map((path) => path.slice(ui.length + 1));
+    expect(files.filter((path) => /harness|(^|\/)page|\.page\.|form\.component/.test(path))).toEqual([]);
+    for (const path of sources(ui)) {
+      for (const [, name] of text(path).matchAll(/export class (\w+Component)\b/g)) {
+        expect(name).toMatch(/^DcfHarnessProviders\w+Component$/);
+      }
+    }
+    expect(sources(app).filter((path) => /provider/i.test(path))).toEqual([]);
+  });
 });

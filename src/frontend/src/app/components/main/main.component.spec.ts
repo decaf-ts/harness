@@ -19,6 +19,7 @@ import { HarnessApiClient } from '../../services/harness-api.client';
 import { WORKSPACE_FILES_EXTRAS } from '@decaf-ts/harness-files/ui';
 import { MenuService } from '../../services/menu.service';
 import { SettingsMenuComponent } from '../settings-menu/settings-menu.component';
+import { PROVIDERS_TRANSPORT } from '@decaf-ts/harness-providers/ui';
 import { MainComponent } from './main.component';
 import { FILES_SETTINGS, PLUGIN_SETTINGS, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
@@ -75,8 +76,6 @@ describe('settings form save', () => {
       pluginStatuses: vi.fn().mockResolvedValue([]),
       setPluginEnabled: vi.fn(),
       aiProviders: vi.fn().mockResolvedValue([]),
-      listCustomProviders: vi.fn().mockResolvedValue([]),
-      saveProviderSettings: vi.fn().mockResolvedValue({}),
     };
     preferences = {
       branding: vi.fn().mockReturnValue({}),
@@ -969,77 +968,31 @@ describe('settings form save', () => {
   });
 
   describe('providers settings', () => {
-    const provider = (id = 'openai') => ({
-      id,
-      label: id === 'openai' ? 'OpenAI' : id,
-      models: ['gpt-5-mini'],
-      defaultModel: 'gpt-5-mini',
-      baseUrl: 'https://api.openai.com/v1',
-      settings: {
-        fields: [
-          {
-            key: 'baseUrl',
-            label: 'Base URL',
-            type: 'string' as const,
-            default: 'https://api.openai.com/v1',
-          },
-        ],
-      },
-    });
-
-    async function openProviders(): Promise<void> {
+    it('[C22] offers to enable the plugin while it is off, and reads nothing from it', async () => {
+      const list = vi.fn().mockResolvedValue([]);
+      TestBed.overrideProvider(PROVIDERS_TRANSPORT, { useValue: { list, getDefault: list } });
+      api['pluginStatuses'].mockResolvedValue([
+        { id: 'providers', name: '@decaf-ts/harness-providers', enabled: false },
+      ]);
       await TestBed.inject(Router).navigateByUrl('/settings/providers');
       fixture = TestBed.createComponent(SettingsHostComponent);
-      await until(() => expect(root().querySelector('[data-slot="settings-form"]')).not.toBeNull());
-    }
-
-    const providerForm = (): HTMLFormElement => root().querySelector<HTMLFormElement>('[data-slot="settings-form"]')!;
-    const providerSave = (): HTMLButtonElement | null =>
-      root().querySelector<HTMLButtonElement>('[data-testid="provider-settings-save"] button');
-
-    function submitProviderForm(value: string): void {
-      const input = providerForm().querySelector<HTMLInputElement>('[name="baseUrl"]')!;
-      input.value = value;
-      providerForm().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-      fixture.detectChanges();
-    }
-
-    it('renders a built-in provider settings form read-only and hides the dead management buttons', async () => {
-      api['aiProviders'].mockResolvedValue([provider()]);
-      await openProviders();
-
-      expect(root().querySelector('[data-slot="settings-readonly"]')).not.toBeNull();
-      expect(providerForm().querySelector<HTMLInputElement>('[name="baseUrl"]')?.disabled).toBe(true);
-      expect(providerSave()).toBeNull();
-      expect(root().querySelector('[data-testid="providers-import"]')).toBeNull();
-      expect(root().querySelector('[data-testid="providers-add"]')).toBeNull();
-
-      submitProviderForm('https://example.test/v1');
-      await new Promise((resolve) => setTimeout(resolve));
-      expect(api['saveProviderSettings']).not.toHaveBeenCalled();
+      await until(() => expect(root().querySelector('[data-testid="settings-off"]')).not.toBeNull());
+      expect(root().querySelector('[data-testid="settings-off"] [role="switch"], [data-testid="settings-off"] input')).not.toBeNull();
+      expect(root().querySelector('[data-testid="provider-list"]')).toBeNull();
+      expect(list).not.toHaveBeenCalled();
     });
 
-    it('saves a user-managed provider once at a time and releases the pending state', async () => {
-      api['listCustomProviders'].mockResolvedValue([{ id: 'custom-openai', models: ['gpt-5-mini'] }]);
-      api['aiProviders'].mockResolvedValue([provider('custom-openai')]);
-      const pending = deferred<unknown>();
-      api['saveProviderSettings'].mockReturnValue(pending.promise);
-      await openProviders();
-      await until(() => expect(providerSave()).not.toBeNull());
-
-      submitProviderForm('https://example.test/v1');
-      await until(() =>
-        expect(api['saveProviderSettings']).toHaveBeenCalledWith('custom-openai', {
-          baseUrl: 'https://example.test/v1',
-        })
-      );
-      expect(providerSave()?.disabled).toBe(true);
-      submitProviderForm('https://second.test/v1');
-      expect(api['saveProviderSettings']).toHaveBeenCalledTimes(1);
-
-      pending.resolve({ id: 'custom-openai' });
-      await until(() => expect(success).toHaveBeenCalled());
-      await until(() => expect(providerSave()?.disabled).toBe(false));
+    it('draws the layout with one form, outside the form of the settings models', async () => {
+      const list = vi.fn().mockResolvedValue([]);
+      TestBed.overrideProvider(PROVIDERS_TRANSPORT, { useValue: { list, getDefault: async () => undefined } });
+      api['pluginStatuses'].mockResolvedValue([
+        { id: 'providers', name: '@decaf-ts/harness-providers', enabled: true },
+      ]);
+      await TestBed.inject(Router).navigateByUrl('/settings/providers');
+      fixture = TestBed.createComponent(SettingsHostComponent);
+      await until(() => expect(root().querySelector('[data-testid="provider-empty"]')).not.toBeNull());
+      expect(root().querySelectorAll('form')).toHaveLength(1);
+      expect(root().querySelector('form input[name="baseUrl"]')).not.toBeNull();
     });
   });
 

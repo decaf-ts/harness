@@ -26,6 +26,7 @@
       "@decaf-ts/harness-git/ui/shell": ["../../plugins/git/src/ui/shell.ts"],
       "@decaf-ts/harness-git/shared": ["../../plugins/git/src/shared/index.ts"],
       "@decaf-ts/harness-settings/ui": ["../../plugins/settings/src/ui/public-api.ts"],
+      "@decaf-ts/harness-providers/ui": ["../../plugins/providers/src/ui/public-api.ts"],
       "@decaf-ts/harness/shared": ["../shared/index.ts"],
       "@decaf-ts/harness-plugin-sdk": ["../../harness-plugin-sdk/lib/types/index.d.mts"],
       "@decaf-ts/harness-plugin-sdk/shared": ["../../harness-plugin-sdk/lib/types/shared/index.d.mts"]
@@ -48,6 +49,8 @@
     "../../../../../plugins/terminal/src/shared/**/*.ts",
     "../../../../../plugins/git/src/ui/**/*.ts",
     "../../../../../plugins/git/src/shared/**/*.ts",
+    "../../../../../plugins/providers/src/ui/**/*.ts",
+    "../../../../../plugins/providers/src/shared/**/*.ts",
     "../../../../../plugins/settings/src/ui/**/*.ts",
     "../../../../../plugins/settings/src/shared/**/*.ts"
   ],
@@ -58,6 +61,7 @@
     "../../../../../plugins/hooks/src/ui/**/*.spec.ts",
     "../../../../../plugins/webhook/src/ui/**/*.spec.ts",
     "../../../../../plugins/git/src/ui/**/*.spec.ts",
+    "../../../../../plugins/providers/src/ui/**/*.spec.ts",
     "../../../../../plugins/settings/src/ui/**/*.spec.ts"
   ]
 }

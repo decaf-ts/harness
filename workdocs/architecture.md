@@ -438,7 +438,7 @@ composes these libraries and owns routing, shell layout, and transport.
   interceptor.
 - **`@uislot` page models and shell regions.** A page model declares its page
   parts with `@uislot(Component, slot?, props?, options?)`
-  (`app/slots/slot.decorator.ts`). Five region names map onto the root shell:
+  (`src/ui/slots/layout-model.ts`). Five region names map onto the root shell:
   `top`, `left`, `main`, `right`, `bottom` (plus `footer`/`absolute` on the
   shell itself). For `main`, the decorator adds the model metadata (`@uielement`
   + `@uilayoutprop` with the slot as layout) so the decaf rendering engine draws
@@ -623,7 +623,7 @@ dotted targets resolve to the root outlet) and the framework-neutral
 `shell.bottom`, `shell.footer`, `shell.right` (a `list` slot), and
 `shell.absolute`. Page models bind components into those shell regions with
 the `@uislot(Component, slot?, props?, options?)` decorator
-(`src/frontend/src/app/slots/slot.decorator.ts`), rendered through
+(`src/ui/slots/layout-model.ts`), rendered through
 `SlotOutletComponent`. The workspace right panel is a separate ordered,
 signal-reactive registry (`registerRightPanelEntry`).
 

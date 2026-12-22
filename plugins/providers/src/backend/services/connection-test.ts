@@ -9,6 +9,10 @@ import type {
   ProviderConnectionTestResult,
   ProviderModelsResult,
 } from "../../shared/contracts";
+import {
+  providerAddress,
+  type ProviderAddressProblem,
+} from "../../shared/address";
 import type { ProviderModelRecord } from "../../shared/models/CustomProviderModel";
 import {
   ProviderEgressError,
@@ -69,42 +73,24 @@ export function providerTestAllowlist(
   ];
 }
 
+const ADDRESS_PROBLEMS: Readonly<Record<ProviderAddressProblem, string>> = {
+  required: "A provider base URL is required",
+  insecure: "Provider base URLs must use https",
+  invalid:
+    "The provider base URL is not a valid https address; it must not have a user, a query or a fragment",
+};
+
 /**
- * @description Validate the persisted provider base URL
- * @summary Only https origins are accepted, embedded credentials are refused,
- * and query/fragment components are rejected so the connection test always
- * targets a plain provider base.
- * @param {string} value - the stored base URL.
- * @return {URL} the parsed URL.
- * @throws {ProviderValidationError} when the URL is not an https provider base.
+ * @description Read the address of a provider, or refuse it
+ * @summary Applies {@link providerAddress}, the rule the form uses too.
+ * @param {unknown} value - the address as typed or stored.
+ * @return {string} the https base address.
+ * @throws {ProviderValidationError} when the address cannot be used.
  */
-export function validateProviderBaseUrl(value: string): URL {
-  const trimmed = typeof value === "string" ? value.trim() : "";
-  if (!trimmed) {
-    throw new ProviderValidationError("A provider base URL is required");
-  }
-  let url: URL;
-  try {
-    url = new URL(trimmed);
-  } catch {
-    throw new ProviderValidationError(
-      `Provider base URL "${trimmed}" is not a valid URL`
-    );
-  }
-  if (url.protocol !== "https:") {
-    throw new ProviderValidationError("Provider base URLs must use https");
-  }
-  if (url.username || url.password) {
-    throw new ProviderValidationError(
-      "Provider base URLs must not embed credentials"
-    );
-  }
-  if (url.search || url.hash) {
-    throw new ProviderValidationError(
-      "Provider base URLs must not include a query string or fragment"
-    );
-  }
-  return url;
+export function requireProviderAddress(value: unknown): string {
+  const { address, problem } = providerAddress(value);
+  if (problem) throw new ProviderValidationError(ADDRESS_PROBLEMS[problem]);
+  return address;
 }
 
 /**
@@ -262,7 +248,7 @@ interface ListingAnswer {
 async function requestListing(
   options: TestProviderConnectionOptions
 ): Promise<ListingAnswer> {
-  const base = validateProviderBaseUrl(options.baseUrl);
+  const base = new URL(requireProviderAddress(options.baseUrl));
   const policy: EgressPolicy = {
     allowlist: providerTestAllowlist(options.env),
     ...(options.resolveHost ? { resolveHost: options.resolveHost } : {}),

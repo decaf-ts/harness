@@ -5,7 +5,7 @@ Run unit: `npm run build && npm run build:plugins && env -u DEEPSEEK_API_KEY -u 
 Run front: `env -u DEEPSEEK_API_KEY -u OPENAI_API_KEY -u ANTHROPIC_API_KEY npm run test:frontend`
 Plan: `workdocs/ai/specs/features/providers-plugin-registration/plan.md`
 
-36 checks in 7 slices · 6 one-way doors · 1 open, of which 1 blocks (last step of S5)
+36 checks in 7 slices · 6 one-way doors · 0 open
 
 Test names carry the check tag (`[C1]`), so each proof selects its own line. No test reaches a real
 endpoint: LLM calls use a local `http://127.0.0.1` server through `HARNESS__LLM__BASE_URL`, row and
@@ -110,7 +110,7 @@ Proof: run unit | ✓ [C29-fallback]
 
 ### S5 - Screen
 
-**C17** - No rows shows the empty state with an add button (AC 17, door 4)
+**C17** - No rows shows the empty state, whose button goes to the form (AC 17, door 4)
 Proof: run front | ✓ [C17]
 
 **C18** - The form is drawn from the model in the three rows, with placeholder, hint and the Models section buttons (AC 18, door 4)
@@ -119,7 +119,7 @@ Proof: run front | ✓ [C18]
 **C19** - The protocol select shows four labels, only the first selectable, and typing an address does not change it (AC 19)
 Proof: run front | ✓ [C19]
 
-**C20** - Save shows the new values, omits an untouched key and refuses a non-https address (AC 20)
+**C20** - Edit fills the form; save shows the new values and omits an untouched key (AC 20)
 Proof: run front | ✓ [C20]
 
 **C21** - Remove confirms naming pinned sessions; test and set default work from the list (AC 21)
@@ -146,10 +146,13 @@ Proof: run front | ✓ [C32-edits]
 **C33** - "+ Add model" adds an empty row; typed rows save when the listing is unsupported (AC 33)
 Proof: run front | ✓ [C33]
 
-**C34** - The moved routing, budget, catalog and settings-form cards render with the same controls and outputs (AC 34)
-Proof: run front | ✓ [C34]
+**C37** - One address rule for the handler and the server: the table of accepted, corrected and refused addresses, the field message, and the saved row (AC 37)
+Proof: run unit | ✓ [C37-address]
+Proof: run unit | ✓ [C37-refused]
+Proof: run unit | ✓ [C37-server]
+Proof: run front | ✓ [C37-form]
 
-**C35** - A structure test finds `list/list.component.ts` with `DcfHarnessProvidersListComponent`, `form/form.component.ts` with `DcfHarnessProvidersFormComponent`, `DcfHarnessProvidersPage` in the app settings pages and none of it in the plugin (AC 35, door 4)
+**C35** - A structure test finds the layout model with its two parts, the list and the handler, no page nor form component, and nothing of the screen left in the app (AC 35, door 4)
 Proof: run unit | ✓ [C35]
 
 ### S6 - Data
@@ -173,12 +176,12 @@ Proof: run unit | ✓ [C24]
 | listing outcomes (6) | ok C13 · 404 C14 · 405 C14 · 401 C14 · 403 C14 · timeout C14 | - |
 | screen gestures (10) | add C18 · edit C20 · remove C21 · test C21 · set default C21 · enable C22 · fetch C30 · pick C32 · type C33 · protocol C19 | - |
 | protocols (4) | openai-completions C16 · openai-responses C27 · anthropic-messages C27 · google-generative-ai C27 | - |
-| moved cards (4) | routing C34 · budget C34 · catalog C34 · settings form C34 | - |
+| addresses (3) | accepted or corrected C37 · http C37 · invalid C37 | - |
 | startup assemblies (3) | server C10 · CLI/SDK C8 · plugin disabled C9 | - |
 
 ## Swept
 
-- validation: C14, C20, C27
+- validation: C14, C27, C36, C37
 - failure modes: C9, C14
 - idempotency: existing - `ProvidersService.create` refuses a duplicate id (409)
 - authorization: C6, C15, C27, C28
@@ -190,8 +193,8 @@ Proof: run unit | ✓ [C24]
 
 ## Handoff
 
-- **Settled mid-build:** none
+- **Settled mid-build:** no vendor adapter (door 2); only the registration of custom providers on the screen (C34 withdrawn); layout model instead of page and form component (door 4); one address rule (C37); the owner validates in the browser
 - **Dispatched:** implementer - team delegate (orchestrator dispatches)
-- **Boundary:** none yet
+- **Boundary:** S1 to S6 committed; S7 (records) and the final gates follow
 - **Abandoned:** static value import of core from the plugin (does not resolve from the built file)
-- **Walked:** none yet
+- **Walked:** none: the click list for the owner is in `REPORT.md`

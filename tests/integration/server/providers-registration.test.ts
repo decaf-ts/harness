@@ -128,6 +128,17 @@ describe("the built server runs only the providers the user registered", () => {
       expect(answers.map((answer) => answer.status)).toEqual([400, 400]);
     });
 
+    it("[C37-server] cuts a pasted endpoint to its base, and refuses http", async () => {
+      const pasted = row("pasted", {
+        baseUrl: `${fake.url}/chat/completions/`,
+        enabled: false,
+      });
+      const saved = await postJson<{ baseUrl: string }>(`${server!.url}/providers`, pasted);
+      expect([saved.status, saved.body.baseUrl]).toEqual([201, fake.url]);
+      const plainText = row("plain", { baseUrl: plain.url });
+      expect((await postJson(`${server!.url}/providers`, plainText)).status).toBe(400);
+    });
+
     it("[C3] lists an enabled row with exactly its models, and no disabled one", async () => {
       expect((await listed()).map(({ id, models }) => [id, models])).toEqual([
         ["openai", ["alpha", "beta"]],

@@ -79,7 +79,7 @@ export const providersBundle: HarnessBundle = {
       path: "/providers",
       title: "Providers",
       description: "Configure LLM providers, models, and credentials.",
-      component: "DcfHarnessProvidersPage",
+      component: "HarnessProvidersPage",
       order: 20,
     });
 

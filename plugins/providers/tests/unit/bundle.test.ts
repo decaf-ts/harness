@@ -189,7 +189,7 @@ describe("providers plugin bundle", () => {
       id: PROVIDERS_PAGE_ID,
       path: "/providers",
       title: "Providers",
-      component: "DcfHarnessProvidersPage",
+      component: "HarnessProvidersPage",
       order: 20,
     });
 

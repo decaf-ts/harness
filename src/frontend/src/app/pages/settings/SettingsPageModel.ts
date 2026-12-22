@@ -8,15 +8,14 @@
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
 import { MainComponent } from "../../components/main/main.component";
-import { uislot } from "../../slots/slot.decorator";
 import { SettingsMenuComponent } from "../../components/settings-menu/settings-menu.component";
-import { BasePageModel } from "../../shared/BasePageModel";
+import { HarnessLayoutModel, uislot } from "@harness/slots";
 import { DcfCheckboxComponent } from "@decaf-ts/for-angular";
 import { HarnessBrandingAssetRowComponent } from "@decaf-ts/harness-settings/ui";
 
 @uilayout("ngx-decaf-section", true, 1)
 @model()
-export class SettingsPageModel extends BasePageModel {
+export class SettingsPageModel extends HarnessLayoutModel {
   static ngxProviders = [
     SettingsMenuComponent,
     DcfCheckboxComponent,

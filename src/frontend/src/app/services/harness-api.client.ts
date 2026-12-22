@@ -44,6 +44,7 @@ import type {
   SkillCatalogEntry,
   SkillSourceView,
 } from "@decaf-ts/harness/shared";
+import type { AtFileSettings, AtFileSettingsUpdate } from "@decaf-ts/harness-files/ui";
 import type { GeneralSettingsValues } from "@decaf-ts/harness-settings/ui";
 import { asError } from "../utils/errors";
 import { chatMessageBody } from "../transport/chat-message-body";
@@ -431,21 +432,6 @@ export interface HarnessSettingsDocument {
   id: string;
   values: Record<string, any>;
   updatedAt: string | Date;
-}
-
-/** Files plugin settings as returned by `GET /files/settings`. */
-export interface HarnessFilesSettings {
-  enabled: boolean;
-  ignoreFiles: Array<any>;
-  ignoreFilesConfigured?: boolean;
-  workspaceIgnoreFiles: Array<any>;
-  ignorePastedMentions?: boolean;
-  excludedPatterns?: string[];
-  compactFolders?: boolean;
-  gitGutter?: boolean;
-  pinnedApps?: string[];
-  openInPlace?: boolean;
-  askUnsaved?: boolean;
 }
 
 /** One indexed workspace entry returned by `GET /files/search`. */
@@ -1268,26 +1254,6 @@ export class HarnessApiClient {
   }
 
   /**
-   * @description Persist provider-specific settings values
-   * @summary Calls `PUT /providers/:id/settings` with the provider id and the values keyed by
-   * field; the providers plugin validates and merges them into the stored provider.
-   * @param {string} providerId - provider id, URL-encoded in the path.
-   * @param {Record<string, unknown>} values - setting values keyed by field.
-   * @returns {Promise<unknown>} the updated provider returned by the server.
-   * @method
-   */
-  async saveProviderSettings(
-    providerId: string,
-    values: Record<string, unknown>,
-  ): Promise<unknown> {
-    return this.request<unknown>(
-      "PUT",
-      `/providers/${encodeURIComponent(providerId)}/settings`,
-      { providerId, values },
-    );
-  }
-
-  /**
    * @description Upload one branding asset as JSON base64
    * @param {BrandingTarget} target - `logo` or `favicon`.
    * @param {{ contentType: string; data: string }} upload - media type and base64 payload.
@@ -1328,31 +1294,6 @@ export class HarnessApiClient {
   brandingAssetUrl(target: BrandingTarget, version: number): string {
     const path = `/branding/${encodeURIComponent(target)}?v=${encodeURIComponent(String(version))}`;
     return this.baseUrl ? `${this.baseUrl}${path}` : path;
-  }
-
-  /**
-   * @description List user-configured custom providers.
-   * @summary Calls `GET /providers` quietly and returns an empty array when the
-   * response is not an array.
-   * @returns {Promise<Array<Object>>} persisted provider records.
-   * @method
-   */
-  async listCustomProviders(): Promise<
-    Array<{
-      id: string;
-      label?: string;
-      models: string[];
-      defaultModel?: string;
-      enabled?: boolean;
-    }>
-  > {
-    const value = await this.request<unknown>(
-      "GET",
-      "/providers",
-      undefined,
-      { quiet: true },
-    );
-    return Array.isArray(value) ? (value as any[]) : [];
   }
 
   /**
@@ -2142,8 +2083,8 @@ export class HarnessApiClient {
    */
   async filesSettings(
     options: { quiet?: boolean } = {},
-  ): Promise<HarnessFilesSettings> {
-    return this.request<HarnessFilesSettings>(
+  ): Promise<AtFileSettings> {
+    return this.request<AtFileSettings>(
       "GET",
       "/files/settings",
       undefined,
@@ -2153,22 +2094,11 @@ export class HarnessApiClient {
 
   /** Update one files settings field through `PUT /files/settings`. */
   async saveFilesSetting(
-    field:
-      | "enabled"
-      | "ignoreFiles"
-      | "ignorePastedMentions"
-      | "workspaceIgnoreFiles"
-      | "excludedPatterns"
-      | "compactFolders"
-      | "gitGutter"
-      | "pinnedApps"
-      | "openInPlace"
-      | "askUnsaved",
-    value: unknown,
-  ): Promise<HarnessFilesSettings> {
-    return this.request<HarnessFilesSettings>("PUT", "/files/settings", {
-      field,
-      value,
+    update: AtFileSettingsUpdate,
+  ): Promise<AtFileSettings> {
+    return this.request<AtFileSettings>("PUT", "/files/settings", {
+      field: update.field,
+      value: update.value,
     });
   }
 
