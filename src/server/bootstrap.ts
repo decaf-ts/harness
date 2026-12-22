@@ -123,6 +123,7 @@ import {
 import { PluginWatcherService } from "../plugins/PluginWatcherService";
 import {
   PluginHttpRegistry,
+  isWebhookIngressRequest,
   type PluginHttpAuth,
 } from "../plugins/PluginHttpRegistry";
 import { ContributionRegistry } from "../plugins/contributions/ContributionRegistry";
@@ -1050,7 +1051,8 @@ export function createRestAuthGuard(
     if (
       isStreamPath(req.url) ||
       isHostSurfacePath(req.url) ||
-      isBrandingAssetReadPath(req.method, req.url)
+      isBrandingAssetReadPath(req.method, req.url) ||
+      isWebhookIngressRequest(req.method, req.url)
     ) {
       next();
       return;
@@ -2269,8 +2271,23 @@ export async function bootstrapHarnessServer(
   // Branding uploads travel as JSON base64 (a 512 KB logo is about 700 KB of
   // base64); raise the body parser limit for the app while keeping the default
   // JSON and urlencoded parsers.
-  app.useBodyParser("json", { limit: "2mb" });
-  app.useBodyParser("urlencoded", { extended: true, limit: "2mb" });
+  // The public webhook ingress keeps its raw body so the plugin can bound it
+  // and verify the signature over the exact bytes.
+  app.useBodyParser("json", {
+    limit: "2mb",
+    type: (req: any) =>
+      !isWebhookIngressRequest(req?.method, req?.url) &&
+      isJsonContentType(String(req?.headers?.["content-type"] ?? "")),
+  });
+  app.useBodyParser("urlencoded", {
+    extended: true,
+    limit: "2mb",
+    type: (req: any) =>
+      !isWebhookIngressRequest(req?.method, req?.url) &&
+      /^application\/x-www-form-urlencoded\b/i.test(
+        String(req?.headers?.["content-type"] ?? "")
+      ),
+  });
   const moduleRef = app.get(ModuleRef, { strict: false });
   app.useGlobalFilters(new HarnessExceptionFilter(moduleRef));
   pluginHttp.setResolver((token) => {

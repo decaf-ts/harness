@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { Body, Controller, Get, Param, Post, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query, Req, Res } from "@nestjs/common";
 import { readFile, realpath } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
@@ -8,7 +8,13 @@ import { HarnessError } from "../../shared/errors";
 import { PluginLoaderService } from "../../plugins/PluginLoaderService";
 import { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry";
 import type { PluginStatus } from "../../plugins/types";
+import { isLoopbackAddress } from "../auth/remote-method.guard";
 import { buildPluginDetail, type PluginDetailView } from "./plugin-detail";
+
+/** Package name of the hooks plugin whose settings route is local-only. */
+const HOOKS_PLUGIN_NAME = "@decaf-ts/harness-hooks";
+/** Manifest id of the hooks plugin whose settings route is local-only. */
+const HOOKS_PLUGIN_ID = "hooks";
 
 /**
  * @description HTTP surface for installed harness plugins
@@ -217,9 +223,10 @@ export class PluginsController {
    * @memberOf PluginsController
    */
   @Post(":id/config")
-  updateConfig(
+  async updateConfig(
     @Param("id") id: string,
-    @Body() body: Record<string, unknown> = {}
+    @Body() body: Record<string, unknown> = {},
+    @Req() request?: { socket?: { remoteAddress?: string } }
   ): Promise<PluginStatus> {
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       throw new HarnessError(
@@ -253,12 +260,45 @@ export class PluginsController {
       const { merge: _merge, ...rest } = body;
       config = rest;
     }
+    if (await this.isHooksPluginTarget(id)) {
+      if (!isLoopbackAddress(request?.socket?.remoteAddress)) {
+        throw new HarnessError(
+          "Hooks settings can only be changed from the local machine",
+          "HookSettingsForbiddenError",
+          403
+        );
+      }
+    }
     return this.loader.updateConfig(
       id,
       config,
       { merge: body.merge === undefined ? true : body.merge === true },
       this.context
     );
+  }
+
+  /**
+   * @description Whether a config route target resolves to the hooks plugin
+   * @summary Compares the trimmed target (and the loader's canonical plugin
+   * name/id when installed) against the hooks package name and manifest id, so
+   * whitespace variants such as `/plugins/%20hooks/config` are recognized too.
+   * @param {string} id - the raw route parameter.
+   * @return {Promise<boolean>} true when the target is the hooks plugin.
+   */
+  private async isHooksPluginTarget(id: string): Promise<boolean> {
+    const key = typeof id === "string" ? id.trim() : "";
+    if (!key) return false;
+    if (key === HOOKS_PLUGIN_ID || key === HOOKS_PLUGIN_NAME) return true;
+    try {
+      const statuses = await this.loader.status(this.context);
+      return statuses.some(
+        (entry) =>
+          (entry.name === key || entry.id === key) &&
+          (entry.name === HOOKS_PLUGIN_NAME || entry.id === HOOKS_PLUGIN_ID)
+      );
+    } catch {
+      return false;
+    }
   }
 }
 

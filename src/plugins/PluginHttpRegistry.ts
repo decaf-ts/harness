@@ -53,6 +53,74 @@ const RESERVED_PREFIXES = ["/host", "/sse", "/events"] as const;
 /** Header a desktop client presents instead of a bearer token. */
 const HOST_DESKTOP_SECRET_HEADER = "x-harness-desktop-secret";
 
+/** One webhook path segment, matching the webhook plugin's path rule. */
+const WEBHOOK_INGRESS_SEGMENT = /^[a-z0-9._-]+$/;
+
+/**
+ * @description Canonicalize a request URL for ingress matching
+ * @summary Decodes percent escapes once, drops the query and fragment, and
+ * resolves `.`/`..` segments so encoded slashes and parent segments cannot widen
+ * the matched path. Returns `undefined` when the URL cannot be decoded or
+ * contains a NUL or backslash.
+ * @param {string} [rawUrl] - the raw request URL.
+ * @return {string | undefined} the canonical lowercase path, or undefined.
+ * @function canonicalIngressPath
+ * @category Plugins
+ */
+function canonicalIngressPath(rawUrl: string | undefined): string | undefined {
+  const raw = (rawUrl ?? "").split("?", 1)[0].split("#", 1)[0];
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    return undefined;
+  }
+  if (decoded.includes("\0") || decoded.includes("\\")) return undefined;
+  const segments: string[] = [];
+  for (const segment of decoded.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      segments.pop();
+      continue;
+    }
+    segments.push(segment.toLowerCase());
+  }
+  return `/${segments.join("/")}`;
+}
+
+/**
+ * @description Whether a request targets the one public webhook ingress route
+ * @summary The only plugin request path exempt from bearer authentication and
+ * the JSON/urlencoded body parsers (door 10): `POST /webhooks/github/<segment>`
+ * with exactly one non-empty segment of letters, digits, `.`, `_` or `-`. The
+ * comparison runs on the canonical path, so case, trailing slashes, encoded
+ * slashes and `..` segments never widen it. The Host guard still applies, and a
+ * disabled webhook plugin leaves no route for the request.
+ * @param {string | undefined} method - the request HTTP method.
+ * @param {string | undefined} rawUrl - the raw `req.url`.
+ * @return {boolean} true only for the canonical signed-ingress request.
+ * @function isWebhookIngressRequest
+ * @category Plugins
+ */
+export function isWebhookIngressRequest(
+  method: string | undefined,
+  rawUrl: string | undefined
+): boolean {
+  if ((method ?? "").trim().toUpperCase() !== "POST") return false;
+  const path = canonicalIngressPath(rawUrl);
+  if (path === undefined) return false;
+  const segments = path.split("/").filter(Boolean);
+  if (
+    segments.length !== 3 ||
+    segments[0] !== "webhooks" ||
+    segments[1] !== "github"
+  ) {
+    return false;
+  }
+  const segment = segments[2];
+  return segment.length > 0 && WEBHOOK_INGRESS_SEGMENT.test(segment);
+}
+
 /**
  * @description A plain HTTP route a plugin registers at runtime.
  * @summary Unlike a Nest controller, this descriptor does not need the Nest
@@ -1073,8 +1141,13 @@ export class PluginHttpRegistry {
     const reserved = isReservedPath(path);
 
     const preflight = method === "options" && !handled;
+    const webhookIngress = isWebhookIngressRequest(
+      request?.method,
+      request?.url ?? request?.path
+    );
     if (
       !preflight &&
+      !webhookIngress &&
       this.authRequired(reserved) &&
       (handled || reserved) &&
       !this.authorized(request, reserved)
