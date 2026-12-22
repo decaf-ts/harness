@@ -83,4 +83,114 @@ required: the existing `harness-new-workspace-dialog.component.spec.ts` (18 test
 ## Tokens
 
 - planner: not available
-- implementer: not available
+- implementer: not available (the harness exposes no count for this run)
+
+## Implementation
+
+`DcfHarnessPathInputComponent` as decided: one good listing (`listed`), the requested path, a loading
+flag and one message each for listing and create. Rows, breadcrumb and disabled states are computed. All
+listing requests pass through the private `list()`, which applies the `startDir` limit and drops the
+previous request. Path rules are pure functions in `path-input-path.ts`.
+
+| Commit | Content |
+| --- | --- |
+| `7434242` | S1: the component, path rules, exports, spec wiring, README index, S1 tests, plan amendment |
+| `28b3019`, `124b732`, `ed68bb7` | tests of S2, S3 and S4 |
+| `1566c8e` | `PARITY.md` section 12 |
+| `7558bef` | S5: README, theme tests, C45 and its fix, two bug reports |
+
+The `harness.pathInput` keys of `en.json` and `pt.json` entered history in `c357edb`, the commit of the
+browser task: it committed both files while these keys were in the working tree. Their content is right
+(C30 passes).
+
+### Deviations
+
+- The whole component landed in S1; S2 to S4 are test commits. The template is one piece, and splitting
+  it would have committed states that do not work. S2 to S4 tests were therefore written after the code.
+- AC 4 and C4 amended for file mode, on the owner's answer relayed by the orchestrator. Hop 2 of the plan
+  follows.
+- C45 added: the live walk showed a prefilled field going blank in the browser, while the unit tests
+  passed. The kit input drops its value when any navigation starts, and through `valueChange` that would
+  also have erased the caller's value. A test reproduced it before the fix.
+
+### Decisions flagged by the implementer
+
+- `DECISION FLAGGED FOR REVIEW: in file mode a value ending in `/` is a folder and is listed as it is vs listing its parent` - asked for by the orchestrator; not the owner's words.
+- `DECISION FLAGGED FOR REVIEW: in file mode a lone relative name without `startDir` lets the source choose its root vs listing `/`` - its folder is unknown.
+- `DECISION FLAGGED FOR REVIEW: a host-chosen path closes an open list vs leaving it open` - the plan's shape says choosing closes the list, its state diagram has no such edge.
+- `DECISION FLAGGED FOR REVIEW: a created path outside `startDir` lists the listed path joined with the name vs listing `startDir`` - a source that resolves symlinks answers the real path (AC 14 with AC 27).
+- `DECISION FLAGGED FOR REVIEW: after Escape the focus goes to the browse button unless it is outside the component vs always` - in a modal the user may be typing in another field.
+- `DECISION FLAGGED FOR REVIEW: "use this folder" is also disabled while a listing is pending vs only after a failure` - it would write the folder the user has just left.
+- `DECISION FLAGGED FOR REVIEW: the text is read from the kit's `valueChange` vs `inputEvent` as in the analog` - the kit's clear button emits no `inputEvent`, so clearing would leave the old value.
+- `DECISION FLAGGED FOR REVIEW: the breadcrumb landmark uses the existing key `harness.breadcrumb.label` vs a ninth key`.
+
+### Proofs
+
+`check_proofs.py harness-path-input`: 54 pass, 0 fail (tree dirty with neighbours' files only).
+
+| Gate | Result | Time |
+| --- | --- | --- |
+| `tsc` app / spec | exit 0 / exit 0 | 4 s / 5 s |
+| `eslint` on the component and the barrel | exit 0 | 1 s |
+| unit | 2 files, 121 tests passed | 22 s |
+| regression (`harness-new-workspace-dialog`) | 1 file, 18 tests passed | 18 s |
+| probe build | complete, no error | 17 s |
+
+C34, the unfiltered `--list-tests`:
+
+```
+../ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts
+../ui/harness/path-input/harness-path-input/path-input-path.spec.ts
+```
+
+C45 before and after the fix:
+
+```
+× [C45] (then titled [C1]) keeps the value when a navigation makes the kit input drop its own
+   → expected '' to be '/srv' // Object.is equality
+Tests  1 failed | 72 passed (73)
+---
+Tests  73 passed (73)
+```
+
+`validate_plan.py`: 0 errors, 0 warnings. `validate_checks.py`: 0 errors, 3 warnings (C32, C34 and C43 name
+no test selector; they are scripts by design).
+
+### Live scenario
+
+Every step holds, with no console error: loading then root; enter, up, breadcrumb and create; "use this
+folder" writes `/projeto/new one` and focuses browse; failed and empty folders; file mode writes
+`wiki/index.md` and reopens in `wiki`; keyboard only, the focus is never on `body`; in the modal the first
+Escape closes the list and the second the modal, from the list and from the plain input. Computed
+`text-transform` is `none` on a row and on a segment.
+
+### Frontend report
+
+**Reference map**
+
+- Target: `src/ui/harness/path-input/harness-path-input/`. Analog: `harness-new-workspace-dialog.component.html:28` (path row), `:88` (browser), its `theme.ts:69` and `:71`.
+- Kit: `ngx-decaf-input`, `ngx-decaf-button`, `ngx-decaf-label`, `ngx-decaf-icon`.
+- Inherited: harness tokens as in the analog's `theme.ts`; breadcrumb classes from `src/ui/harness/shell/harness-breadcrumb/theme.ts:46`.
+- Rules: `harness-ui-components` (placement, naming), `decaf-angular-component` (theme contract), `decaf-angular-styling`, `decaf-angular-testing`. No matching page in ai-memory `gotchas/` or `_rules/`.
+
+**Deviations from the analog:** icons instead of the text glyphs; the up button has its own name and tooltip
+(the analog calls it "Browse folders"); long names are cut with the path in `title` instead of wrapping;
+the folder-name input lines up with the list (the analog's hidden label pushes it 8 px).
+
+**Checklist:** loading, empty, error and disabled states verified; accessible names, focus and keyboard
+verified; targets at least 24 px verified (smallest: breadcrumb, 24 x 24); no overflow at 390 px verified;
+light and dark verified; screen reader not checked; contrast ratios not measured (tokens and pairs of the
+analog and breadcrumb).
+
+**Screenshots:** `evidence/after-{closed-error-disabled,folder,file,loading,failed,empty,modal,analog}-{wide,390}-{light,dark}.png`.
+New component, so there is no BEFORE.
+
+**Kit findings:** BUG-21-12-2026-27 (kit input loses its value on navigation), BUG-21-12-2026-28 (the app
+stylesheet hides the error border, so an invalid path input shows only the caller's message).
+
+### Documented symbols
+
+`DcfHarnessPathInputComponent` and its members; `IHarnessPathInputTheme`, `harnessPathInputTheme`,
+`IPathInputListing`, `IPathInputEntry`, `PathInputTarget`, `PathInputPickMode`; `IPathInputSegment`,
+`normalizePath`, `joinPath`, `parentPath`, `isInsidePath`, `fencePath`, `openingPath`, `writtenPath`,
+`pathSegments`.
