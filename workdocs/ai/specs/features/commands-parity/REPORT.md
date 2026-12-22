@@ -180,6 +180,7 @@ required: the existing `task-routing-commands.test.ts` and `command-dispatcher-s
 
 - planner: not available
 - implementer (API lane): not available
+- implementer (client lane): not available
 
 ## Implementation — API lane
 
@@ -197,3 +198,16 @@ The full lane report with proof output, deviations, flagged decisions and docume
   and `evidence/structure.py` were updated to match.
 - Remaining: S4–S6 (client lane). The full Build line currently fails only in the client lane's
   uncommitted files (see `evidence/API-REPORT.md`).
+
+## Implementation — client lane
+
+S4 (`45430a5`) and S5 (`39bddf1`) are committed on `spec/terminal-plugin-owned-ui`. The full lane
+report with reference map, proof output, deviations, flagged decisions and documented symbols is in
+`evidence/CLIENT-REPORT.md`.
+
+- S4: command menu model and component, composer slash-menu combobox contract, directory service and
+  `AgentCommandTransport` (HTTP transport, session catalogue with `GET /commands` fallback, export
+  download with bearer token, catalog stream), i18n keys.
+- S5: popup select, feedback dialog, claim chip, workspace-chat dispatch kinds and Send routing,
+  command transcript rows with linked-event presentations, `/model` mirroring and `/export` download.
+- Remaining: S6 (live scenario, dsh comparison, docs, `Walked:` line).
