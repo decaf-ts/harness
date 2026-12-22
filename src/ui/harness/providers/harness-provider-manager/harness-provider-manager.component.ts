@@ -748,18 +748,20 @@ export class HarnessProviderManagerComponent
   }
 
   /**
-   * @description Compose the ids describing a field: its hint and, while invalid, its error.
+   * @description Compose the ids describing a field: its hint, when it has one, and, while invalid, its error.
    * @param {keyof HarnessProviderValidationErrors} key - the field key.
-   * @returns {string} the space-separated `aria-describedby` value.
+   * @returns {string | undefined} the space-separated `aria-describedby` value, or undefined when nothing describes it.
    * @method
    * @memberOf HarnessProviderManagerComponent
    */
-  describedBy(key: string): string {
-    const hint = this.fieldHintId(key);
+  describedBy(key: string): string | undefined {
     const errors = this.errors() as Record<string, string | undefined>;
-    return this.showErrors() && errors[key]
-      ? `${hint} ${this.fieldErrorId(key)}`
-      : hint;
+    const ids = [
+      // The label field is the only one without a hint.
+      ...(key === "label" ? [] : [this.fieldHintId(key)]),
+      ...(this.showErrors() && errors[key] ? [this.fieldErrorId(key)] : []),
+    ];
+    return ids.join(" ") || undefined;
   }
 
   /**
