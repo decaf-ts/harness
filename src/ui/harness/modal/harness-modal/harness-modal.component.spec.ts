@@ -12,6 +12,8 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfHarnessModalComponent } from '@harness/ui';
 import { modalLayerCount, resetModalLayers } from './modal-layer-stack';
+import { harnessModalSectionTheme } from '../harness-modal-section/theme';
+import type { HarnessModalSize } from './theme';
 import { harnessModalTheme as theme } from './theme';
 
 type PopoverElement = { showPopover?: () => void };
@@ -55,6 +57,8 @@ class StackHostComponent {
       contentClassName="caller-body"
       titleClassName="caller-title"
       [headless]="headless()"
+      [fullscreenToggle]="true"
+      [resizable]="true"
       (closeEvent)="closed.push(1)"
     >
       <i dcfModalTitleIcon data-testid="icon"></i>
@@ -382,10 +386,14 @@ describe('DcfHarnessModalComponent', () => {
       expect(isBefore(byTestId(fixture, 'icon'), heading)).toBe(true);
     });
 
-    it('[C13] renders the projected actions before the built-in buttons', () => {
+    it('[C13] renders the projected actions before the fullscreen and close buttons', () => {
       const fixture = render(SlotsHostComponent);
       const buttons = Array.from(byTestId(fixture, 'modal-controls')!.querySelectorAll('button'));
-      expect(buttons).toEqual([byTestId(fixture, 'action'), innerButton(fixture, 'modal-close')]);
+      expect(buttons).toEqual([
+        byTestId(fixture, 'action'),
+        innerButton(fixture, 'modal-fullscreen'),
+        innerButton(fixture, 'modal-close'),
+      ]);
     });
 
     it('[C14] renders the description only when it has text', () => {
@@ -505,6 +513,215 @@ describe('DcfHarnessModalComponent', () => {
       const { fixture } = mount({ headless: true });
       expect(press('Tab').defaultPrevented).toBe(true);
       expect(document.activeElement).toBe(dialogOf(fixture));
+    });
+  });
+
+  describe('size, fullscreen and resize', () => {
+    const presets = Object.keys(theme.size) as HarnessModalSize[];
+
+    function rect(width: number, height: number): DOMRect {
+      return { width, height } as DOMRect;
+    }
+
+    /** Give the dialog and the overlay the layout jsdom does not compute. */
+    function layout(
+      fixture: ComponentFixture<unknown>,
+      { dialog = rect(500, 400), overlay = rect(1032, 732) }: { dialog?: DOMRect; overlay?: DOMRect } = {}
+    ): void {
+      const mask = overlayOf(fixture);
+      vi.spyOn(dialogOf(fixture)!, 'getBoundingClientRect').mockReturnValue(dialog);
+      Object.defineProperty(mask, 'clientWidth', { configurable: true, value: overlay.width });
+      Object.defineProperty(mask, 'clientHeight', { configurable: true, value: overlay.height });
+      mask.style.padding = '16px';
+    }
+
+    function pointer(fixture: ComponentFixture<unknown>, type: string, x = 0, y = 0, init: PointerEventInit = {}): void {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, ...init });
+      Object.defineProperty(event, 'pointerId', { value: init.pointerId ?? 1 });
+      byTestId(fixture, 'modal-resize-handle')!.dispatchEvent(event);
+      fixture.detectChanges();
+    }
+
+    function drag(fixture: ComponentFixture<unknown>, dx: number, dy: number): void {
+      pointer(fixture, 'pointerdown', 10, 10);
+      pointer(fixture, 'pointermove', 10 + dx, 10 + dy);
+      pointer(fixture, 'pointerup', 10 + dx, 10 + dy);
+    }
+
+    function inlineSize(fixture: ComponentFixture<unknown>): [string, string] {
+      const { width, height } = dialogOf(fixture)!.style;
+      return [width, height];
+    }
+
+    it('[C21] applies the theme class of each preset, and the default one when unset', () => {
+      const { fixture } = mount();
+      expectClasses(dialogOf(fixture), theme.size.default);
+      expect(presets).toEqual(['small', 'default', 'large', 'xlarge', 'expand', 'full']);
+      expect(new Set(Object.values(theme.size)).size).toBe(6);
+      for (const preset of presets) {
+        fixture.componentRef.setInput('size', preset);
+        fixture.detectChanges();
+        expectClasses(dialogOf(fixture), theme.size[preset]);
+      }
+    });
+
+    it('[C22] renders the fullscreen toggle on demand with its state and labels', () => {
+      const { fixture } = mount();
+      expect(byTestId(fixture, 'modal-fullscreen')).toBeNull();
+      fixture.componentRef.setInput('fullscreenToggle', true);
+      fixture.detectChanges();
+      const toggle = innerButton(fixture, 'modal-fullscreen');
+      expect([toggle.getAttribute('aria-pressed'), toggle.getAttribute('aria-label')]).toEqual(['false', 'Expand it']);
+      toggle.click();
+      fixture.detectChanges();
+      expect([toggle.getAttribute('aria-pressed'), toggle.getAttribute('aria-label')]).toEqual(['true', 'Collapse it']);
+
+      fixture.componentRef.setInput('expandLabel', 'Grow');
+      fixture.componentRef.setInput('collapseLabel', 'Shrink');
+      fixture.detectChanges();
+      expect(toggle.getAttribute('aria-label')).toBe('Shrink');
+      toggle.click();
+      fixture.detectChanges();
+      expect(toggle.getAttribute('aria-label')).toBe('Grow');
+    });
+
+    it('[C23] swaps the preset class for the fullscreen class and back', () => {
+      const { fixture } = mount({ fullscreenToggle: true, size: 'large' });
+      const toggle = innerButton(fixture, 'modal-fullscreen');
+      for (const fullscreen of [true, false]) {
+        toggle.click();
+        fixture.detectChanges();
+        expect(toggle.getAttribute('aria-pressed')).toBe(String(fullscreen));
+        expectClasses(dialogOf(fixture), theme.fullscreen, fullscreen);
+        expectClasses(dialogOf(fixture), theme.size.large, !fullscreen);
+        expectClasses(dialogOf(fixture), 'rounded-xl', !fullscreen);
+        expectClasses(overlayOf(fixture), theme.overlayInset, !fullscreen);
+      }
+    });
+
+    it('[C24] ignores the preset and the dragged size while fullscreen', () => {
+      const { fixture } = mount({ fullscreenToggle: true, resizable: true });
+      layout(fixture);
+      drag(fixture, 100, 50);
+      expect(inlineSize(fixture)).toEqual(['600px', '450px']);
+      innerButton(fixture, 'modal-fullscreen').click();
+      fixture.detectChanges();
+      expect(inlineSize(fixture)).toEqual(['', '']);
+      expectClasses(dialogOf(fixture), theme.size.default, false);
+      expectClasses(dialogOf(fixture), theme.fullscreen);
+    });
+
+    it('[C25] renders the resize handle only where a resize makes sense', () => {
+      const { fixture } = mount({ fullscreenToggle: true });
+      const hasHandle = (): boolean => byTestId(fixture, 'modal-resize-handle') !== null;
+      expect(hasHandle()).toBe(false);
+      fixture.componentRef.setInput('resizable', true);
+      fixture.detectChanges();
+      expect(hasHandle()).toBe(true);
+      expectClasses(byTestId(fixture, 'modal-resize-handle'), theme.resizeHandle);
+      innerButton(fixture, 'modal-fullscreen').click();
+      fixture.detectChanges();
+      expect(hasHandle()).toBe(false);
+      innerButton(fixture, 'modal-fullscreen').click();
+      fixture.componentRef.setInput('size', 'full');
+      fixture.detectChanges();
+      expect(hasHandle()).toBe(false);
+      fixture.componentRef.setInput('size', 'default');
+      fixture.componentRef.setInput('headless', true);
+      fixture.detectChanges();
+      expect(hasHandle()).toBe(false);
+    });
+
+    it.each([
+      ['adds the distance', 100, 50, rect(1032, 732), ['600px', '450px']],
+      ['stops at the minimum', -1000, -1000, rect(1032, 732), [`${theme.minSize.width}px`, `${theme.minSize.height}px`]],
+      ['stops at the overlay inner box', 5000, 5000, rect(1032, 732), ['1000px', '700px']],
+      ['lets a smaller inner box win over the minimum', -1000, -1000, rect(232, 132), ['200px', '100px']],
+    ])('[C26] %s on a drag', (_name, dx, dy, overlay, expected) => {
+      const { fixture } = mount({ resizable: true });
+      layout(fixture, { overlay });
+      drag(fixture, dx, dy);
+      expect(inlineSize(fixture)).toEqual(expected);
+      expectClasses(dialogOf(fixture), theme.resized);
+      expectClasses(dialogOf(fixture), theme.size.default, false);
+    });
+
+    it('[C26] ignores other pointers and secondary buttons', () => {
+      const { fixture } = mount({ resizable: true });
+      layout(fixture);
+      pointer(fixture, 'pointerdown', 0, 0, { button: 2 });
+      pointer(fixture, 'pointermove', 100, 50);
+      expect(inlineSize(fixture)).toEqual(['', '']);
+      pointer(fixture, 'pointerdown');
+      pointer(fixture, 'pointermove', 100, 50, { pointerId: 2 });
+      expect(inlineSize(fixture)).toEqual(['', '']);
+    });
+
+    it.each(['pointerup', 'pointercancel'])('[C27] marks the drag until %s', (end) => {
+      const { fixture } = mount({ resizable: true });
+      layout(fixture);
+      const dialog = dialogOf(fixture)!;
+      expect(dialog.hasAttribute('data-resizing')).toBe(false);
+      pointer(fixture, 'pointerdown');
+      expect(dialog.hasAttribute('data-resizing')).toBe(true);
+      pointer(fixture, 'pointermove', 10, 10);
+      expect(dialog.hasAttribute('data-resizing')).toBe(true);
+      pointer(fixture, end, 10, 10);
+      expect(dialog.hasAttribute('data-resizing')).toBe(false);
+      pointer(fixture, 'pointermove', 90, 90);
+      expect(inlineSize(fixture)).toEqual(['510px', '410px']);
+    });
+
+    it('[C30] stays open when a drag is released over the mask', () => {
+      const { fixture, closed } = mount({ resizable: true });
+      layout(fixture);
+      drag(fixture, 100, 50);
+      // The browser dispatches the click on the common ancestor of press and release: the mask.
+      overlayOf(fixture).click();
+      expect(fixture.componentInstance.open()).toBe(true);
+      expect(closed()).toBe(0);
+
+      overlayOf(fixture).dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      overlayOf(fixture).click();
+      expect(closed()).toBe(1);
+    });
+
+    it('[C11] reopens windowed and at the preset size', () => {
+      const { fixture } = mount({ fullscreenToggle: true, resizable: true });
+      layout(fixture);
+      drag(fixture, 100, 50);
+      innerButton(fixture, 'modal-fullscreen').click();
+      fixture.detectChanges();
+      press('Escape');
+      fixture.detectChanges();
+      fixture.componentRef.setInput('open', false);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('open', true);
+      fixture.detectChanges();
+      expect(innerButton(fixture, 'modal-fullscreen').getAttribute('aria-pressed')).toBe('false');
+      expectClasses(dialogOf(fixture), theme.size.default);
+      expect(inlineSize(fixture)).toEqual(['', '']);
+      expect(dialogOf(fixture)!.hasAttribute('data-resizing')).toBe(false);
+    });
+
+    it('[C28] uses only harness tokens or light and dark pairs for colours', () => {
+      const slots = [theme, harnessModalSectionTheme].flatMap((map) =>
+        Object.values(map).flatMap((slot) => (typeof slot === 'string' ? [slot] : Object.values(slot)))
+      );
+      const colour =
+        /^(bg|text|border|ring|outline|shadow|fill|stroke|from|via|to|divide|decoration|caret|accent|placeholder)-(\[.+\]|\(.+\)|white|black|(?:[a-z]+-)*[a-z]+-\d{2,3})(?:\/.+)?$/;
+      let checked = 0;
+      for (const slot of slots.filter((value): value is string => typeof value === 'string')) {
+        const tokens = slot.split(' ');
+        for (const token of tokens.filter((value) => !value.includes('dark:'))) {
+          const [, utility, value] = colour.exec(token.replace(/^(?:[a-z-]+:)+/, '')) ?? [];
+          if (!utility) continue;
+          checked++;
+          const paired = tokens.some((other) => other.startsWith('dark:') && other.includes(`${utility}-`));
+          expect(value.includes('var(--dcf-harness-') || paired, token).toBe(true);
+        }
+      }
+      expect(checked).toBeGreaterThan(3);
     });
   });
 });

@@ -1,11 +1,84 @@
 # DcfHarnessModalComponent (`ngx-decaf-harness-modal`)
 
-Shared frame of the harness dialogs. The caller binds `[(open)]` and projects content.
+Guide for LLM agents using this component. Read this before writing consumer code or touching the
+component internals.
+
+## What it is
+
+The shared frame of the harness dialogs: top-layer overlay, focus handling, Escape and Tab order
+between stacked modals, header, body and footer regions, width presets, fullscreen and resize. The
+caller owns the content and the `open` state. Exported from `@harness/ui`. Its companion
+`ngx-decaf-harness-modal-section` (`../harness-modal-section/README.md`) is a wrapping content block.
+
+## Consumer API
+
+```html
+<ngx-decaf-harness-modal
+  [(open)]="open"
+  [title]="'my.title' | translate"
+  size="large"
+  [fullscreenToggle]="true"
+  (closeEvent)="onDismissed()"
+>
+  <ngx-decaf-icon dcfModalTitleIcon name="folder" />
+  <ngx-decaf-button dcfModalActions>...</ngx-decaf-button>
+  <ngx-decaf-harness-modal-section>...</ngx-decaf-harness-modal-section>
+  <div dcfModalFooter>...</div>
+</ngx-decaf-harness-modal>
+```
+
+| Member | Kind | Contract |
+| --- | --- | --- |
+| `open` | model, `false` | `true` renders the dialog; the modal writes `false` when the user closes it. |
+| `title`, `description` | input | Text already translated. `title` is also the accessible name. An empty `description` renders nothing. |
+| `titleClassName`, `contentClassName`, `className` | input | Extra classes for the `h2`, the body region and the dialog. |
+| `size` | input, `"default"` | `small`, `default`, `large`, `xlarge`, `expand` or `full`. |
+| `headless` | input, `false` | Default content alone in the dialog: no header, close button, body region, footer or handle. |
+| `fullscreenToggle`, `resizable` | input, `false` | Header toggle and corner resize handle. No handle when headless, fullscreen or `size="full"`. |
+| `backdropBlur` | input, `true` | Blur of the page behind the mask. |
+| `shortcutModal` | input | Shortcut scope, written to `data-shortcut-modal`. |
+| `closeLabel`, `expandLabel`, `collapseLabel` | input | Replace the translated button labels, as given. |
+| `closeEvent` | output | Once per user exit (close button, Escape, mask click). Not emitted when the caller sets `open` to `false` or destroys the modal. |
+| `[dcfModalTitleIcon]`, `[dcfModalActions]`, `[dcfModalFooter]` | slot | Plain attributes, nothing to import. |
+| `[data-modal-autofocus]` | attribute | Marks the element focused on open; on a kit host its inner control is focused. |
+| `uid`, `locale`, `refreshing`, `enableDarkMode` | `IDecafComponent` | Standard surface; the host toggles the dark palette class from `NgxMediaService`. |
 
 ## Behaviour contracts (do not regress)
 
-- `role="dialog"`, `aria-modal="true"`, `aria-label` = `title`.
-- The overlay is a `popover="manual"` element shown with `showPopover()` (top layer).
-- Close button, Escape and a mask click close it and emit `closeEvent` once.
-- `modal-layer-stack.ts` holds the open modals: only the last one opened reacts to Escape and Tab.
-- Focus moves to `[data-modal-autofocus]` or the dialog, and returns to the opener on close.
+- `role="dialog"`, `aria-modal="true"`, `aria-label` = `title`, `aria-describedby` = the description.
+- The overlay is a `popover="manual"` element shown with `showPopover()` after render, so it sits in
+  the top layer. Without the Popover API (jsdom) it stays a fixed overlay.
+- `modal-layer-stack.ts` holds the open modals. Only the last one opened reacts to Escape and Tab.
+  Destroying an open modal takes it off the stack.
+- Escape is heard on the document, ignored when `defaultPrevented`, and default-prevented when used.
+- Focus returns to the opener. When a lower modal closes first, the one above inherits its opener.
+- A press that starts in the dialog and ends on the mask (text selection, resize drag) does not close.
+- The body region and the footer row are absent from the DOM when nothing is projected in them. The
+  component reads the projected nodes, so a caller `@if` around the footer works.
+- Fullscreen and the dragged size reset on close. Fullscreen ignores both the preset and the drag.
+- `modal-resize.ts` clamps a drag between `theme.minSize` and the overlay without its padding; the
+  available space wins when it is smaller than the minimum.
+
+## Gotchas
+
+- `ngx-decaf-select` closes its list on Escape without `preventDefault`, so a modal with an open
+  select also closes unless the caller handles the key (see `harness-new-workspace-dialog`).
+- Projected content is created with the caller's view, even while the modal is closed, and keeps its
+  state across a close and reopen. Wrap it in `@if (open)` to start fresh each time.
+- Declare stacked modals as siblings. One nested in another's body loses its overlay when the outer
+  one closes, but stays open on the stack.
+- The dialog is centred, so while resizing the handle moves half the pointer distance.
+- Resize works with a pointer only.
+
+## Testids and translation keys
+
+`modal-dialog`, `modal-header`, `modal-description`, `modal-controls`, `modal-fullscreen`,
+`modal-close`, `modal-body`, `modal-footer`, `modal-resize-handle`.
+Keys, owned by the app catalogue: `harness.modal.close`, `harness.modal.expand`,
+`harness.modal.collapse`.
+
+## Spec
+
+```bash
+npm run test:frontend -- '../ui/harness/modal/**/*.spec.ts'
+```

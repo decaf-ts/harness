@@ -6,12 +6,33 @@
  * surface colours come from the harness tokens (`var(--dcf-harness-*)`), which flip under
  * `.dcf-palette-dark`, exactly as in `harnessNewWorkspaceDialogTheme`.
  */
+import type { IModalSize } from "./modal-resize";
+
+/**
+ * @description Width presets of the modal, named after the decaf `ElementSizes` vocabulary.
+ * @typedef {string} HarnessModalSize
+ * @memberOf module:harness-ui/modal/harness-modal/theme
+ */
+export type HarnessModalSize =
+  | "small"
+  | "default"
+  | "large"
+  | "xlarge"
+  | "expand"
+  | "full";
 
 /**
  * @description Tailwind class slots rendered by the modal.
  * @property {string} overlay - Full-viewport scrim in the top layer that centres the dialog.
+ * @property {string} overlayInset - Space kept around the dialog, dropped in fullscreen.
  * @property {string} overlayBlur - Blur of the page behind the scrim, on unless `backdropBlur` is `false`.
  * @property {string} dialog - Dialog surface: column layout and elevated colours.
+ * @property {string} windowed - Corners, border and shadow, dropped in fullscreen.
+ * @property {Readonly<Record<HarnessModalSize, string>>} size - Width cap of each `size` preset.
+ * @property {string} fullscreen - Dialog size in fullscreen; replaces the preset.
+ * @property {string} resized - Dialog limits after a resize drag; replaces the preset, whose width
+ * cap would hold the dragged width back.
+ * @property {IModalSize} minSize - Smallest dialog size a resize drag can reach, in CSS pixels.
  * @property {string} framed - Dialog padding and rhythm when it renders header, body and footer.
  * @property {string} headless - Dialog scrolling when the caller's content is alone in it.
  * @property {string} header - Header row: heading on the start side, controls on the end side.
@@ -23,13 +44,20 @@
  * @property {string} iconButton - Square box of the built-in icon-only buttons.
  * @property {string} body - Scrolling body region; the negative margins leave room for focus rings.
  * @property {string} footer - Footer row, aligned to the start.
+ * @property {string} resizeHandle - Pointer target of the resize drag in the bottom end corner.
  * @interface IHarnessModalTheme
  * @memberOf module:harness-ui/modal/harness-modal/theme
  */
 export interface IHarnessModalTheme {
   readonly overlay: string;
+  readonly overlayInset: string;
   readonly overlayBlur: string;
   readonly dialog: string;
+  readonly windowed: string;
+  readonly size: Readonly<Record<HarnessModalSize, string>>;
+  readonly fullscreen: string;
+  readonly resized: string;
+  readonly minSize: IModalSize;
   readonly framed: string;
   readonly headless: string;
   readonly header: string;
@@ -41,6 +69,7 @@ export interface IHarnessModalTheme {
   readonly iconButton: string;
   readonly body: string;
   readonly footer: string;
+  readonly resizeHandle: string;
 }
 
 /**
@@ -53,10 +82,23 @@ export interface IHarnessModalTheme {
  */
 export const harnessModalTheme = {
   overlay:
-    'fixed inset-0 z-[1000] m-0 flex size-full max-h-none max-w-none items-center justify-center border-0 bg-[var(--dcf-harness-alias-surface-scrim)] p-4',
+    'fixed inset-0 z-[1000] m-0 flex size-full max-h-none max-w-none items-center justify-center border-0 bg-[var(--dcf-harness-alias-surface-scrim)]',
+  overlayInset: 'p-4',
   overlayBlur: 'backdrop-blur-sm',
   dialog:
-    'relative flex max-h-full w-full max-w-lg flex-col rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg)] shadow-2xl outline-none',
+    'relative flex max-h-full w-full flex-col bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg)] outline-none',
+  windowed: 'rounded-xl border border-[var(--dcf-harness-color-border)] shadow-2xl',
+  size: {
+    small: 'max-w-sm',
+    default: 'max-w-lg',
+    large: 'max-w-2xl',
+    xlarge: 'max-w-4xl',
+    expand: 'max-w-6xl',
+    full: 'h-full max-w-full',
+  },
+  fullscreen: 'h-dvh max-w-none',
+  resized: 'max-w-full shrink-0',
+  minSize: { width: 320, height: 200 },
   framed: 'gap-4 overflow-hidden p-5',
   headless: 'overflow-auto',
   header: 'flex shrink-0 items-start justify-between gap-3',
@@ -68,4 +110,6 @@ export const harnessModalTheme = {
   iconButton: 'aspect-square px-0!',
   body: '-mx-5 -my-1 min-h-0 flex-1 overflow-auto px-5 py-1',
   footer: 'flex shrink-0 flex-wrap items-center justify-start gap-2',
+  resizeHandle:
+    'absolute right-0 bottom-0 flex size-6 cursor-nwse-resize touch-none items-center justify-center text-[var(--dcf-harness-fg-muted)] select-none [&>*]:rotate-90',
 } as const satisfies IHarnessModalTheme;

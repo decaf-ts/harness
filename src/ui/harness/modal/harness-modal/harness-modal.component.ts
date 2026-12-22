@@ -45,8 +45,19 @@ import {
   pushModalLayer,
   removeModalLayer,
 } from "./modal-layer-stack";
-import type { IHarnessModalTheme } from "./theme";
+import type { IModalSize } from "./modal-resize";
+import { resizeModal } from "./modal-resize";
+import type { HarnessModalSize, IHarnessModalTheme } from "./theme";
 import { harnessModalTheme } from "./theme";
+
+/** A resize drag in progress: its pointer, where it started and the sizes measured then. */
+interface IResizeDrag {
+  readonly pointerId: number;
+  readonly x: number;
+  readonly y: number;
+  readonly start: IModalSize;
+  readonly max: IModalSize;
+}
 
 /** Region that becomes a Tab stop of its own when it scrolls and holds no control. */
 const SCROLL_REGION = "[data-modal-scroll]";
@@ -62,7 +73,9 @@ const FOCUSABLE =
  * The overlay is a `popover="manual"` element in the top layer, so no ancestor clips it. Opening
  * moves focus to `[data-modal-autofocus]` or to the dialog; closing returns it. The close button,
  * Escape and a mask click close the modal and emit {@link closeEvent}. With several modals open only
- * the one opened last reacts to Escape and keeps Tab inside. Every visual class comes from
+ * the one opened last reacts to Escape and keeps Tab inside. The width follows the {@link size}
+ * preset; the user can maximise the dialog ({@link fullscreenToggle}) and drag it to another size
+ * ({@link resizable}), and both reset when it closes. Every visual class comes from
  * {@link harnessModalTheme}; the host palette follows {@link NgxMediaService}.
  * @class DcfHarnessModalComponent
  * @category Harness UI
@@ -110,6 +123,8 @@ export class DcfHarnessModalComponent
   private readonly layer: IModalLayer = { returnFocus: null };
   /** Whether the current press started inside the dialog; its click must not close the modal. */
   private pressedInside = false;
+  /** The resize drag in progress, or `null`. */
+  private drag: IResizeDrag | null = null;
 
   /** Extra classes for the dialog element. */
   readonly className = input("");
@@ -134,12 +149,23 @@ export class DcfHarnessModalComponent
   readonly contentClassName = input("");
   /** Whether the default content is rendered alone in the dialog, with no chrome around it. */
   readonly headless = input(false);
+  /** Width preset of the dialog. */
+  readonly size = input<HarnessModalSize>("default");
+  /** Whether the header offers the fullscreen toggle. */
+  readonly fullscreenToggle = input(false);
+  /** Whether the user can drag the dialog to another size. */
+  readonly resizable = input(false);
   /** Whether the page behind the mask is blurred. */
   readonly backdropBlur = input(true);
   /** Shortcut scope written to `data-shortcut-modal`; unset leaves the attribute out. */
   readonly shortcutModal = input<string | undefined>(undefined);
   /** Label of the close button, used as given instead of `harness.modal.close`. */
   readonly closeLabel = input<string | undefined>(undefined);
+
+  /** Label of the fullscreen toggle while windowed, used as given instead of `harness.modal.expand`. */
+  readonly expandLabel = input<string | undefined>(undefined);
+  /** Label of the toggle while fullscreen, used as given instead of `harness.modal.collapse`. */
+  readonly collapseLabel = input<string | undefined>(undefined);
 
   /**
    * Emitted once when the user closes the modal (close button, Escape, mask click). Not emitted when
@@ -148,6 +174,37 @@ export class DcfHarnessModalComponent
    */
   readonly closeEvent = output<void>();
 
+  /** Whether the dialog fills the viewport. */
+  readonly fullscreen = signal(false);
+  /** Size the user dragged the dialog to, or `null` for the preset. */
+  readonly draggedSize = signal<IModalSize | null>(null);
+  /** Whether a resize drag is in progress. */
+  readonly resizing = signal(false);
+  /** Whether the resize handle is rendered. */
+  readonly canResize = computed(
+    () =>
+      this.resizable() &&
+      !this.headless() &&
+      !this.fullscreen() &&
+      this.size() !== "full"
+  );
+  /** Dragged size in effect; `null` wherever the dialog cannot be resized. */
+  readonly activeSize = computed(() =>
+    this.canResize() ? this.draggedSize() : null
+  );
+  /** The one theme class string that sizes the dialog now. */
+  readonly sizeClass = computed(() => {
+    if (this.fullscreen()) return this.theme.fullscreen;
+    return this.activeSize() ? this.theme.resized : this.theme.size[this.size()];
+  });
+  /** Caller label of the fullscreen toggle in its current state. */
+  readonly fullscreenLabel = computed(() =>
+    this.fullscreen() ? this.collapseLabel() : this.expandLabel()
+  );
+  /** Translation key of the fullscreen toggle in its current state. */
+  readonly fullscreenKey = computed(() =>
+    this.fullscreen() ? "harness.modal.collapse" : "harness.modal.expand"
+  );
   /** Uid-derived id of the description line. */
   readonly descriptionId = computed(() => `${this.uid()}-description`);
   /** Whether the caller projects default content. */
@@ -259,13 +316,17 @@ export class DcfHarnessModalComponent
   }
 
   /**
-   * @description Unstack the modal and return focus to the element that had it before opening.
-   * @summary Also runs when an open modal is destroyed. Safe to call when already closed.
+   * @description Unstack the modal, reset its size and return focus to the element that had it.
+   * @summary The next opening starts windowed and at the preset size. Also runs when an open modal is destroyed. Safe to call when already closed.
    * @returns {void}
    * @method
    */
   private handleClosed(): void {
     this.document.removeEventListener("keydown", this.handleKeydown);
+    this.drag = null;
+    this.resizing.set(false);
+    this.fullscreen.set(false);
+    this.draggedSize.set(null);
     const target = removeModalLayer(this.layer);
     this.layer.returnFocus = null;
     if (target?.isConnected) target.focus();
@@ -326,6 +387,85 @@ export class DcfHarnessModalComponent
     this.pressedInside = false;
     if (!pressedInside && event.target === event.currentTarget)
       this.handleClose();
+  }
+
+  /**
+   * @description Switch between fullscreen and the windowed dialog.
+   * @returns {void}
+   * @method
+   */
+  handleToggleFullscreen(): void {
+    this.fullscreen.update((fullscreen) => !fullscreen);
+  }
+
+  /**
+   * @description Start a resize drag.
+   * @summary Measures the dialog and the space available for it, and captures the pointer so the
+   * drag goes on outside the handle. Only the primary button starts a drag.
+   * @param {PointerEvent} event - the pointerdown on the handle.
+   * @returns {void}
+   * @method
+   */
+  handleResizeStart(event: PointerEvent): void {
+    const dialog = this.dialogRef()?.nativeElement;
+    const overlay = this.overlayRef()?.nativeElement;
+    if (!dialog || !overlay || this.drag || event.button !== 0) return;
+    event.preventDefault();
+    const { width, height } = dialog.getBoundingClientRect();
+    const style = getComputedStyle(overlay);
+    const space = (outer: number, ...paddings: string[]): number =>
+      paddings.reduce((left, value) => left - (parseFloat(value) || 0), outer);
+    this.drag = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      start: { width, height },
+      max: {
+        width: space(
+          overlay.clientWidth,
+          style.paddingLeft,
+          style.paddingRight
+        ),
+        height: space(
+          overlay.clientHeight,
+          style.paddingTop,
+          style.paddingBottom
+        ),
+      },
+    };
+    this.resizing.set(true);
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+  }
+
+  /**
+   * @description Resize the dialog while its handle is dragged.
+   * @param {PointerEvent} event - the pointermove on the handle.
+   * @returns {void}
+   * @method
+   */
+  handleResizeMove(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    this.draggedSize.set(
+      resizeModal(
+        drag.start,
+        { width: event.clientX - drag.x, height: event.clientY - drag.y },
+        this.theme.minSize,
+        drag.max
+      )
+    );
+  }
+
+  /**
+   * @description End the resize drag and keep the size it reached.
+   * @param {PointerEvent} event - the pointerup or pointercancel on the handle.
+   * @returns {void}
+   * @method
+   */
+  handleResizeEnd(event: PointerEvent): void {
+    if (event.pointerId !== this.drag?.pointerId) return;
+    this.drag = null;
+    this.resizing.set(false);
   }
 
   /**

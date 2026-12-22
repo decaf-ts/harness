@@ -7,13 +7,21 @@
     #overlay
     popover="manual"
     role="presentation"
-    [ngClass]="[theme.overlay, backdropBlur() ? theme.overlayBlur : '']"
+    [ngClass]="[theme.overlay, fullscreen() ? '' : theme.overlayInset, backdropBlur() ? theme.overlayBlur : '']"
     (pointerdown)="handleOverlayPointerdown($event)"
     (click)="handleOverlayClick($event)"
   >
     <section
       #dialog
-      [ngClass]="[theme.dialog, headless() ? theme.headless : theme.framed, className()]"
+      [ngClass]="[
+        theme.dialog,
+        sizeClass(),
+        fullscreen() ? '' : theme.windowed,
+        headless() ? theme.headless : theme.framed,
+        className(),
+      ]"
+      [style.width.px]="activeSize()?.width"
+      [style.height.px]="activeSize()?.height"
       role="dialog"
       aria-modal="true"
       tabindex="-1"
@@ -21,6 +29,7 @@
       [attr.aria-label]="title()"
       [attr.aria-describedby]="description() && !headless() ? descriptionId() : null"
       [attr.data-shortcut-modal]="shortcutModal() || null"
+      [attr.data-resizing]="resizing() ? '' : null"
     >
       @if (headless()) {
         <ng-container [ngTemplateOutlet]="bodySlot" />
@@ -39,6 +48,27 @@
           </div>
           <div [ngClass]="theme.controls" data-testid="modal-controls">
             <ng-content select="[dcfModalActions]" />
+            @if (fullscreenToggle()) {
+              <span [title]="fullscreenLabel() || (fullscreenKey() | translate)">
+                <ngx-decaf-button
+                  type="button"
+                  color="default"
+                  fill="clear"
+                  size="small"
+                  [className]="theme.iconButton"
+                  [ariaLabel]="fullscreenLabel() || (fullscreenKey() | translate)"
+                  [ariaPressed]="fullscreen()"
+                  data-testid="modal-fullscreen"
+                  (clickEvent)="handleToggleFullscreen()"
+                >
+                  <ngx-decaf-icon
+                    [name]="fullscreen() ? 'arrows-minimize' : 'arrows-maximize'"
+                    size="small"
+                    aria-hidden="true"
+                  />
+                </ngx-decaf-button>
+              </span>
+            }
             <span [title]="closeLabel() || ('harness.modal.close' | translate)">
               <ngx-decaf-button
                 type="button"
@@ -64,6 +94,19 @@
           <footer [ngClass]="theme.footer" data-testid="modal-footer">
             <ng-container [ngTemplateOutlet]="footerSlot" />
           </footer>
+        }
+        @if (canResize()) {
+          <div
+            [ngClass]="theme.resizeHandle"
+            aria-hidden="true"
+            data-testid="modal-resize-handle"
+            (pointerdown)="handleResizeStart($event)"
+            (pointermove)="handleResizeMove($event)"
+            (pointerup)="handleResizeEnd($event)"
+            (pointercancel)="handleResizeEnd($event)"
+          >
+            <ngx-decaf-icon name="arrows-diagonal" size="small" />
+          </div>
         }
       }
     </section>
