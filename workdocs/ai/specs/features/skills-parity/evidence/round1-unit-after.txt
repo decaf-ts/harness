@@ -1,0 +1,94 @@
+  console.log
+    INFO [2026-12-22T04:03:56.322Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.336Z] SkillRegistryService.configure - Configured skill preferences {"customRoots":1,"excludedSkills":0,"watch":false}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.346Z] SkillRegistryService.load - Loaded skill "review" {"source":"project","provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.348Z] SkillRegistryService.save - Saved skill "written-skill" to the project layer {"provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.351Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.352Z] SkillRegistryService.registerProvider - Registered skill provider "plain" {"layers":["project","project-agents","custom","user","user-agents"],"watch":false}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.359Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.360Z] SkillRegistryService.configure - Configured skill preferences {"customRoots":1,"excludedSkills":0,"watch":false}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.362Z] SkillRegistryService.load - Loaded skill "project-linked" {"source":"project","provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.364Z] SkillRegistryService.load - Loaded skill "user-linked" {"source":"user","provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.366Z] SkillRegistryService.load - Loaded skill "user-agents-linked" {"source":"user-agents","provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.368Z] SkillRegistryService.load - Loaded skill "custom-linked" {"source":"custom","provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.369Z] SkillRegistryService.save - Saved skill "saved-through-link" to the custom layer {"provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.372Z] SkillRegistryService.load - Loaded skill "saved-through-link" {"source":"custom","provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.402Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:56.404Z] SkillRegistryService.registerProvider - Registered skill provider "throwing" {"layers":["project","project-agents","custom","user","user-agents"],"watch":false}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+PASS tests/unit/core/skills/skill-fs-provider-parity.test.ts
+  SkillFsProvider discovery parity
+    ✓ [C1] scans the five filesystem roots by rank and keeps the workspace .harness root the write target (32 ms)
+    ✓ [C2] parses invocation keys into all four combinations and defaults omitted policies (4 ms)
+    ✓ [C3] skips an oversized file, an escaping symlink and a bad name with one warning each while a sibling loads (3 ms)
+    ✓ loads and saves skills through symlinked project, user and custom roots while refusing an escaping symlink inside a symlinked root (16 ms)
+    ✓ watches a symlinked root and notifies on a change inside the linked target (28 ms)
+    ✓ [C4] reports an unreadable root as incomplete, lists other roots, retries the next read and marks a throwing provider incomplete (5 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       6 passed, 6 total
+Snapshots:   0 total
+Time:        0.612 s
+Ran all test suites matching tests/unit/core/skills/skill-fs-provider-parity.test.ts.

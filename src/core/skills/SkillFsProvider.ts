@@ -1,4 +1,9 @@
-import { existsSync, watch as watchFs, type FSWatcher } from "node:fs";
+import {
+  existsSync,
+  realpathSync,
+  watch as watchFs,
+  type FSWatcher,
+} from "node:fs";
 import {
   mkdir,
   readFile,
@@ -427,12 +432,18 @@ export class SkillFsProvider implements SkillProvider {
     const { skills: candidates } = await this.discover();
     const candidate = candidates.find((entry) => entry.name === name);
     if (!candidate?.path) return undefined;
+    let candidateReal: string;
+    try {
+      candidateReal = await realpath(candidate.path);
+    } catch {
+      return undefined;
+    }
     let rootReal: string | undefined;
     for (const layer of SKILL_LAYERS) {
       for (const root of this.roots[layer]) {
         try {
           const resolvedRoot = await realpath(root);
-          if (isInside(resolvedRoot, candidate.path)) {
+          if (isInside(resolvedRoot, candidateReal)) {
             rootReal = resolvedRoot;
             break;
           }
@@ -548,8 +559,22 @@ export class SkillFsProvider implements SkillProvider {
   observeMutation(path: string): boolean {
     if (this.disposed) return false;
     const target = resolve(path);
+    let targetReal: string | undefined;
+    try {
+      targetReal = realpathSync(target);
+    } catch {
+      // Target does not exist yet; fall back to the syntactic check.
+    }
     const inside = SKILL_LAYERS.some((layer) =>
-      this.roots[layer].some((root) => isInside(root, target))
+      this.roots[layer].some((root) => {
+        if (isInside(root, target)) return true;
+        if (targetReal === undefined) return false;
+        try {
+          return isInside(realpathSync(root), targetReal);
+        } catch {
+          return false;
+        }
+      })
     );
     if (!inside) return false;
     this.schedule();
