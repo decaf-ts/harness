@@ -814,6 +814,47 @@ describe("a page of its own", () => {
     expect(own.browsers[0]!.connected).toBe(false);
   });
 
+  it("[C42] gives the place of the oldest page without a viewer to a new one", async () => {
+    const { registry, attach, own } = start();
+    const viewers = new Map<string, Viewer>();
+    for (const id of ["a", "b", "c", "d"]) {
+      viewers.set(id, attach(id));
+      await registry.open(id, OPEN);
+    }
+    // "c" lost its viewer before "b"; "a" and "d" are being looked at.
+    registry.detach("c", viewers.get("c"));
+    registry.detach("b", viewers.get("b"));
+    const views = () => registry.snapshot().map(({ viewId }) => viewId);
+    attach("e");
+    await registry.open("e", OPEN);
+    expect(views()).toEqual(["a", "b", "d", "e"]);
+    attach("f");
+    await registry.open("f", OPEN);
+    expect(views()).toEqual(["a", "d", "e", "f"]);
+    await eventually(() =>
+      expect(own.browsers[0]!.pages.map((page) => page.isClosed())).toEqual([false, true, true, false, false, false])
+    );
+    // Everyone is looked at now: the next one is refused, and nobody loses a page.
+    const late = attach("g");
+    await expect(registry.open("g", OPEN)).rejects.toMatchObject({ code: 409 });
+    expect(late.of("close")).toEqual([{ t: "close", code: 1013, reason: "too-many" }]);
+    expect(views()).toEqual(["a", "d", "e", "f"]);
+    expect(own.browsers).toHaveLength(1);
+  });
+
+  it("[C42] opens again every time a panel is closed and opened quickly", async () => {
+    const { registry, attach, own } = start();
+    for (let index = 0; index < 8; index += 1) {
+      const viewer = attach(`panel-${index}`);
+      await registry.open(`panel-${index}`, OPEN);
+      expect(viewer.of("error")).toEqual([]);
+      expect(viewer.of("state").length).toBeGreaterThan(0);
+      registry.detach(`panel-${index}`, viewer);
+    }
+    expect(registry.snapshot()).toHaveLength(4);
+    expect(own.browsers).toHaveLength(1);
+  });
+
   it("[C43] denies downloads and file choosers and keeps links in the page", async () => {
     const { openOwned } = start();
     const { cdp } = await openOwned();

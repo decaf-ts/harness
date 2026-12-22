@@ -583,6 +583,31 @@ describe('BrowserPanelComponent', () => {
     expect(start).toHaveBeenCalledTimes(1);
   });
 
+  it('says when the limit of views is reached, and stops saying it once a page shows', async () => {
+    const { fixture, feed } = await mount();
+    feed.emit({ t: 'error', code: 'too-many', message: 'At most 4' });
+    feed.emitClose(1013);
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-message')?.textContent?.trim()).toBe('browser.tooMany');
+    feed.emit(stateEvent());
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-message')).toBeNull();
+    // The refusal of an address is about the page that shows, and stays.
+    feed.emit({ t: 'error', code: 'url-blocked', message: 'harness' });
+    feed.emit(stateEvent({ title: 'Again' }));
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-message')?.textContent?.trim()).toBe('browser.blockedHarness');
+  });
+
+  it('stops with its own notice when the server refuses the token', async () => {
+    const { fixture, feed } = await mount();
+    feed.emitClose(4401);
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'browser-blocked')?.textContent).toContain('browser.unauthorized');
+    expect(byTestId(fixture, 'browser-reconnecting')).toBeNull();
+    expect(feed.openCount).toBe(1);
+  });
+
   it('gives each panel a view of its own', () => {
     const ids = [0, 1].map(() => TestBed.createComponent(BrowserPanelComponent).componentInstance.viewId());
     expect(ids[0]).not.toBe(ids[1]);

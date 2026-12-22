@@ -4,38 +4,41 @@ import {
   closeCodeForServerCode,
   createHttpBrowserFeed,
   type IBrowserFeedHandlers,
+  type IHttpBrowserFeedOptions,
 } from '../browser-feed';
 
-class FakeEventSource {
-  static instances: FakeEventSource[] = [];
-  url: string;
-  onopen: ((event: Event) => void) | null = null;
-  onerror: ((event: Event) => void) | null = null;
-  closed = false;
-  listeners = new Map<string, Array<(message: MessageEvent) => void>>();
+const STARTED = { ok: true };
 
-  constructor(url: string) {
-    this.url = url;
-    FakeEventSource.instances.push(this);
+/** A pretended server: streams stay open until the test ends them, commands are recorded. */
+class FakeServer {
+  readonly streams: FakeStream[] = [];
+  readonly calls: { method: string; url: string; authorization: string | null }[] = [];
+  /** Answers the next requests of a method with this instead of a stream or `202`. */
+  readonly answers = new Map<string, () => Response | Promise<Response>>();
+  readonly fetch = vi.fn(async (url: string, init: RequestInit = {}): Promise<Response> => {
+    const method = init.method ?? 'GET';
+    this.calls.push({ method, url, authorization: new Headers(init.headers).get('authorization') });
+    const answer = this.answers.get(method);
+    if (answer) return answer();
+    if (method !== 'GET') return new Response(JSON.stringify(STARTED), { status: 202 });
+    const stream = new FakeStream(init.signal!);
+    this.streams.push(stream);
+    return stream.response;
+  });
+}
+
+class FakeStream {
+  private controller!: ReadableStreamDefaultController<Uint8Array>;
+  readonly response = new Response(
+    new ReadableStream<Uint8Array>({ start: (controller) => void (this.controller = controller) }),
+    { headers: { 'content-type': 'text/event-stream' } }
+  );
+  constructor(readonly signal: AbortSignal) {}
+  emit(event: string, data: unknown): void {
+    this.controller.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
   }
-
-  addEventListener(type: string, listener: (event: MessageEvent) => void): void {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-  }
-
-  close(): void {
-    this.closed = true;
-  }
-
-  emit(type: string, data: unknown): void {
-    const message = { data: JSON.stringify(data) } as MessageEvent;
-    // A browser gives a server event named "error" to `onerror` as well.
-    if (type === 'error') this.onerror?.(message);
-    for (const listener of this.listeners.get(type) ?? []) listener(message);
-  }
-
-  fail(status?: number): void {
-    this.onerror?.({ status } as unknown as Event);
+  end(): void {
+    this.controller.close();
   }
 }
 
@@ -54,17 +57,38 @@ function handlers(): IBrowserFeedHandlers & { closed: Array<{ code: number; reas
 }
 
 describe('http browser feed', () => {
+  let server: FakeServer;
   beforeEach(() => {
-    FakeEventSource.instances = [];
-    vi.stubGlobal('EventSource', FakeEventSource);
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
+    server = new FakeServer();
+    vi.stubGlobal('fetch', server.fetch);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
+  /** A feed whose stream is open. */
+  async function connect(options: Partial<IHttpBrowserFeedOptions> = {}) {
+    const feed = createHttpBrowserFeed({ viewId: 'v', ...options });
+    const h = handlers();
+    feed.open(h);
+    await vi.waitFor(() => expect(h.onOpen).toHaveBeenCalledTimes(1));
+    return { feed, h, stream: server.streams.at(-1)! };
+  }
+
+  /** What a feed reports when the stream request gets this answer. */
+  async function refusedWith(answer: () => Response | Promise<Response>) {
+    server.answers.set('GET', answer);
+    const h = handlers();
+    createHttpBrowserFeed({ viewId: 'v' }).open(h);
+    await vi.waitFor(() => expect(h.closed).toHaveLength(1));
+    expect(h.onOpen).not.toHaveBeenCalled();
+    return h.closed[0];
+  }
+
   it('maps HTTP statuses and server close reasons to close codes', () => {
-    expect(closeCodeForHttpStatus(404)).toBe(4404);
+    expect(closeCodeForHttpStatus(401)).toBe(4401);
+    expect(closeCodeForHttpStatus(403)).toBe(4401);
+    expect(closeCodeForHttpStatus(404)).toBe(4504);
     expect(closeCodeForHttpStatus(410)).toBe(4404);
     expect(closeCodeForHttpStatus(4503)).toBe(4503);
     expect(closeCodeForHttpStatus(503)).toBe(1013);
@@ -78,110 +102,71 @@ describe('http browser feed', () => {
     expect(closeCodeForServerCode('url-blocked')).toBeUndefined();
   });
 
-  it('closes the EventSource and reports 1006 on a transport error', async () => {
-    const feed = createHttpBrowserFeed({ sessionId: 's', viewId: 'v' });
-    const h = handlers();
-    feed.open(h);
-    const source = FakeEventSource.instances[0]!;
-    source.fail();
-    await vi.waitFor(() => expect(h.closed).toEqual([{ code: 1006, reason: undefined }]));
-    expect(source.closed).toBe(true);
+  it('sends the token in the header of the stream and of the commands, never in the address', async () => {
+    const { feed } = await connect({ baseUrl: 'http://h/', sessionId: 's/1', token: 't0ken' });
+    feed.send({ t: 'reload' });
+    expect(server.calls).toEqual([
+      { method: 'GET', url: 'http://h/browser/view/v/stream?sessionId=s%2F1', authorization: 'Bearer t0ken' },
+      { method: 'POST', url: 'http://h/browser/view/v/reload?sessionId=s%2F1', authorization: 'Bearer t0ken' },
+    ]);
   });
 
-  it('hands a server error event over instead of taking it for a lost connection', () => {
-    const feed = createHttpBrowserFeed({ viewId: 'v' });
-    const h = handlers();
-    feed.open(h);
-    const source = FakeEventSource.instances[0]!;
-    source.onopen?.({} as Event);
-    const error = { t: 'error', code: 'no-chrome', message: 'none', noChrome: { state: 'no-chrome' } };
-    source.emit('error', error);
-    expect(h.events).toEqual([error]);
-    expect(h.closed).toEqual([{ code: 4503, reason: 'none' }]);
+  it('addresses a view without a session by its id, and sends no empty token', async () => {
+    const { feed } = await connect({ token: '' });
+    feed.send({ t: 'reload' });
+    expect(server.calls).toEqual([
+      { method: 'GET', url: '/browser/view/v/stream', authorization: null },
+      { method: 'POST', url: '/browser/view/v/reload', authorization: null },
+    ]);
   });
 
-  it('addresses the stream and command routes by view id with an optional sessionId query', () => {
-    const fetchMock = vi.fn().mockRejectedValue(new Error('network down'));
-    vi.stubGlobal('fetch', fetchMock);
-    const withSession = createHttpBrowserFeed({ baseUrl: 'http://h', sessionId: 's/1', viewId: 'v' });
-    withSession.open(handlers());
-    expect(FakeEventSource.instances[0]!.url).toBe('http://h/browser/view/v/stream?sessionId=s%2F1');
-    withSession.send({ t: 'reload' });
-    expect(fetchMock).toHaveBeenLastCalledWith(
-      'http://h/browser/view/v/reload?sessionId=s%2F1',
-      expect.objectContaining({ method: 'POST' }),
-    );
-    withSession.close();
-    const noSession = createHttpBrowserFeed({ baseUrl: 'http://h', viewId: 'v' });
-    noSession.open(handlers());
-    expect(FakeEventSource.instances[1]!.url).toBe('http://h/browser/view/v/stream');
-    noSession.send({ t: 'reload' });
-    expect(fetchMock).toHaveBeenLastCalledWith(
-      'http://h/browser/view/v/reload',
-      expect.objectContaining({ method: 'POST' }),
-    );
-    noSession.close();
-  });
-
-  it('reports backend unavailable when the stream route is missing', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ status: 404, error: 'Cannot GET /browser/view/v/stream?sessionId=s' }), {
-          status: 404,
-          headers: { 'content-type': 'application/json; charset=utf-8' },
-        }),
-      ),
-    );
-    const feed = createHttpBrowserFeed({ sessionId: 's', viewId: 'v' });
-    const h = handlers();
-    feed.open(h);
-    const source = FakeEventSource.instances[0]!;
-    source.fail();
+  it('delivers the events of the stream', async () => {
+    const { h, stream } = await connect();
+    stream.emit('agent', { t: 'agent', busy: true });
+    stream.emit('error', { t: 'error', code: 'url-blocked', message: 'harness' });
     await vi.waitFor(() =>
-      expect(h.closed).toEqual([{ code: 4504, reason: 'backend-unavailable' }]),
+      expect(h.events).toEqual([
+        { t: 'agent', busy: true },
+        { t: 'error', code: 'url-blocked', message: 'harness' },
+      ])
     );
-    expect(source.closed).toBe(true);
+    expect(h.closed).toEqual([]);
   });
 
-  it('maps an HTTP status carried by the error event', () => {
-    const feed = createHttpBrowserFeed({ sessionId: 's', viewId: 'v' });
-    const h = handlers();
-    feed.open(h);
-    FakeEventSource.instances[0]!.fail(404);
-    expect(h.closed).toEqual([{ code: 4404, reason: undefined }]);
+  it('reports 1006 when the server does not answer or the stream ends', async () => {
+    expect(await refusedWith(() => Promise.reject(new TypeError('network down')))).toEqual({ code: 1006 });
+    server.answers.clear();
+    const { h, stream } = await connect();
+    stream.end();
+    await vi.waitFor(() => expect(h.closed).toEqual([{ code: 1006, reason: undefined }]));
   });
 
-  it('honours server close events and closes the source', () => {
-    const feed = createHttpBrowserFeed({ sessionId: 's', viewId: 'v' });
-    const h = handlers();
-    feed.open(h);
-    const source = FakeEventSource.instances[0]!;
-    source.emit('close', { code: 4503, reason: 'missing chrome' });
-    expect(source.closed).toBe(true);
-    expect(h.closed).toEqual([{ code: 4503, reason: 'missing chrome' }]);
+  it('tells a refused token and a missing backend from a lost connection', async () => {
+    expect(await refusedWith(() => new Response('{}', { status: 401 }))).toMatchObject({ code: 4401 });
+    // A disabled plugin answers 404 with or without a body.
+    expect(await refusedWith(() => new Response(null, { status: 404 }))).toMatchObject({ code: 4504 });
+    expect(await refusedWith(() => new Response(null, { status: 418 }))).toMatchObject({ code: 1011 });
   });
 
-  it('maps server error close semantics and closes the stream', () => {
-    const feed = createHttpBrowserFeed({ sessionId: 's', viewId: 'v' });
-    const h = handlers();
-    feed.open(h);
-    const source = FakeEventSource.instances[0]!;
-    source.emit('error', { t: 'error', code: 'restarted', message: 'browser restarted' });
-    expect(source.closed).toBe(true);
-    expect(h.closed).toEqual([{ code: 1012, reason: 'browser restarted' }]);
-    expect(h.events).toHaveLength(1);
+  it.each([
+    ['close', { code: 4503, reason: 'missing chrome' }, 4503, 'missing chrome', 0],
+    ['error', { t: 'error', code: 'restarted', message: 'browser restarted' }, 1012, 'browser restarted', 1],
+    ['error', { t: 'error', code: 'no-chrome', message: 'none', noChrome: {} }, 4503, 'none', 1],
+  ])('honours the server %s event %o and leaves the stream', async (name, data, code, reason, events) => {
+    const { h, stream } = await connect();
+    stream.emit(name, data);
+    await vi.waitFor(() => expect(h.closed).toEqual([{ code, reason }]));
+    expect(h.events).toHaveLength(events);
+    expect(stream.signal.aborted).toBe(true);
   });
 
-  it('closes the previous source on reopen and on close', () => {
-    const feed = createHttpBrowserFeed({ sessionId: 's', viewId: 'v' });
-    const h = handlers();
+  it('leaves the previous stream on reopen and on close, without reporting it', async () => {
+    const { feed, h, stream } = await connect();
     feed.open(h);
-    const first = FakeEventSource.instances[0]!;
-    feed.open(h);
-    expect(first.closed).toBe(true);
-    const second = FakeEventSource.instances[1]!;
+    expect(stream.signal.aborted).toBe(true);
+    await vi.waitFor(() => expect(h.onOpen).toHaveBeenCalledTimes(2));
     feed.close();
-    expect(second.closed).toBe(true);
+    expect(server.streams[1]!.signal.aborted).toBe(true);
+    expect(h.closed).toEqual([]);
   });
 });

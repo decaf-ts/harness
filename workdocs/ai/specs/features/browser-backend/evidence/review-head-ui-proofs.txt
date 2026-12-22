@@ -1,0 +1,39 @@
+Reviewer part B, 2026-12-21. Head of the task: 78eb9bd (scratch copy from `git archive 78eb9bd`).
+Real server from lib/esm + ng serve, isolated HARNESS__HOME. Host, download, privilege runner and
+version check pretended (no download, no pkexec, no install). Live view used the system Chrome.
+
+1) VIEW LIMIT (refusing). Browser tab of the right panel closed and opened 4 times, no reload:
+   reopen 1: views=2 banner=[]
+   reopen 2: views=3 banner=[]
+   reopen 3: views=4 banner=[]
+   reopen 4: views=4 banner=["The server browser failed to start."]
+   +3s..+21s: banner unchanged, views owned:false x4 (all detached, inside the 30 s grace)
+   POST /browser/view/view-pkaevHLJ/open -> 409 five times, then 200; banner still shown at +36s
+   Same with 4 page reloads within 30 s: "The server browser failed to start. | Reconnecting..."
+   Control, scratch only, viewId default put back to "view": 5 reopens, one view, banner [].
+   Required: reopening the panel or reloading shows the browser.
+
+2) AUTH TOKEN (server with HARNESS__AUTH__TOKEN=<dummy>):
+   GET /browser/view/v1/stream  no header 401, bearer 200
+   GET /browser/chrome/install  no header 401, bearer 200
+   GET /browser/chrome/status   no header 401, bearer 200
+   POST /browser/chrome/install no header 401
+   Panel with the client token configured: GET .../stream 401 repeated, "Reconnecting to the server
+   browser...", the install screen never shows.
+   97e8125 and 78eb9bd: browser-panel.registration.ts hostInputs ['sessionId','apiBaseUrl'];
+   browser-feed.ts:190 `new EventSource(...)`.
+
+3) Removed spec assertion put back: "expected null to be 'https://example.test/a'"
+   (1 failed | 20 passed). It could never pass.
+
+4) Frontend runner unfiltered: 39 of 40 files pass, 481/482. Browser specs listed by name. The one
+   failure is harness-workspace-chat fork (7d21241, another task).
+   jest structure|texts|docs 12/12; vitest ui helpers 37/37; plugin tsc 0; eslint plugins/browser 0.
+
+5) Other live results: offer, progress, cancel, failure + retry, libraries running/declined, check
+   again (still missing, then ok), live view; two panels on one install (one POST job, cancel seen by
+   both, both reach ready with their own view); reload during a download joins the running job.
+   Keyboard: Enter on Download moves focus to Cancel and back; after the libraries step ends the focus
+   falls to <body>. 390 px pt light/dark: no overflow (scrollWidth 319 = clientWidth). Primary button
+   contrast: light 15.12, dark 13.17.
+   Structure greps (rtk proxy) on shared, backend, ui: no match.

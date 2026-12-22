@@ -183,6 +183,7 @@ describe("DcfHarnessBrowserChromeInstallComponent", () => {
   });
 
   it("leaves the libraries command to the user and waits for a new check", () => {
+    button("browser-download-chrome").focus();
     click("browser-download-chrome");
     receive({
       state: "installing-deps",
@@ -199,6 +200,7 @@ describe("DcfHarnessBrowserChromeInstallComponent", () => {
     expect(find("browser-download-confirmation")).toBeNull();
     expect(root().querySelector("input")).toBeNull();
     expect(ready).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button("browser-check-again"));
     click("browser-check-again");
     expect(ready).toHaveBeenCalledTimes(1);
   });
