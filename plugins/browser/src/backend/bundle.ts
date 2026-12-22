@@ -8,12 +8,15 @@ import { Logging } from "@decaf-ts/logging";
 import { BROWSER_PLUGIN_ID } from "../shared/constants.js";
 import { BrowserSettings } from "../shared/models/BrowserSettings.js";
 import type { IBrowserSettings } from "../shared/settings.js";
-import type { IChromeProbe } from "./browser/chrome-probe.js";
+import { ChromeProbe, type IChromeProbe } from "./browser/chrome-probe.js";
 import type { IBrowserDriver } from "./browser/driver.js";
 import { BrowserManager, type IBrowserLaunchConfig } from "./browser/manager.js";
 import { PlaywrightDriver } from "./browser/playwright-driver.js";
 import { type IBrowserConfig, resolveBrowserConfig } from "./config.js";
 import { BrowserController } from "./http/BrowserController.js";
+import { PlaywrightInstaller, resolvePlaywrightCli } from "./install/playwright-installer.js";
+import { PkexecRunner } from "./install/privilege-runner.js";
+import { BrowserInstallService } from "./services/BrowserInstallService.js";
 import { BrowserRecallService, type IBrowserSessionHistory } from "./services/BrowserRecallService.js";
 import { BrowserRuntimeService } from "./services/BrowserRuntimeService.js";
 import { BrowserSettingsService, type IBrowserSettingsStore } from "./services/BrowserSettingsService.js";
@@ -29,6 +32,8 @@ export const SESSION_ARCHIVED_CHANNEL = "workspace/session-archived";
 export interface IBrowserBundleContext extends Omit<IBrowserToolRegistries, "bus"> {
   readonly bus: { register(event: string, mode: any, handler: any, ...args: any[]): () => void };
   readonly sessions: IBrowserSessionHistory;
+  /** The installed plugin package. */
+  readonly plugin: { readonly directory: string };
   registerModel(model: unknown, options?: { always?: boolean }): () => void;
   registerController?(controller: unknown): () => void;
   effect(disposer: () => void | Promise<void>, options?: { label?: string; group?: string }): void;
@@ -87,6 +92,7 @@ async function sessionExists(sessions: IBrowserSessionHistory, sessionId: string
 void [
   BrowserSettingsService,
   ChromeResolverService,
+  BrowserInstallService,
   BrowserRuntimeService,
   BrowserRecallService,
   BrowserViewRegistryService,
@@ -110,10 +116,22 @@ export async function activateBrowser(
   const runtime = Service.get<BrowserRuntimeService>("harness-browser-runtime");
   const recall = Service.get<BrowserRecallService>("harness-browser-recall");
   const views = Service.get<BrowserViewRegistryService>("harness-browser-views");
+  const install = Service.get<BrowserInstallService>("harness-browser-install");
   const driver = options.driver ?? new PlaywrightDriver();
+  const probe = options.probe ?? new ChromeProbe(driver);
 
   settings.configure({ dataDir: config.dataDir, ...(options.settingsStore ? { store: options.settingsStore } : {}) });
-  chrome.configure({ config, settings: () => settings.get(), ...(options.probe ? { probe: options.probe } : {}) });
+  chrome.configure({ config, settings: () => settings.get(), probe });
+  const cli = resolvePlaywrightCli(ctx.plugin.directory);
+  install.configure({
+    config,
+    chrome,
+    probe,
+    cli,
+    installer: new PlaywrightInstaller(cli),
+    privilege: new PkexecRunner(),
+  });
+  ctx.effect(() => install.dispose(), { label: "browser install" });
   runtime.configure({
     launchConfig: () => agentLaunchConfig(settings.snapshot(), chrome),
     driver,

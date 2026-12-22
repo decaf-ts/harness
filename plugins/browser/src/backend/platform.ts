@@ -461,6 +461,11 @@ export function hostHasDisplay(platform: string, env: Readonly<Record<string, st
   return platform !== "linux" || Boolean(env["DISPLAY"]) || Boolean(env["WAYLAND_DISPLAY"]);
 }
 
+/** Whether the browser prints its version with `--version`; on Windows that opens a window instead. */
+export function answersVersionFlag(platform: string): boolean {
+  return platform !== "win32";
+}
+
 /** Whether the process output says a shared library is missing (Linux loader message). */
 export function missesSharedLibrary(output: string): boolean {
   return /error while loading shared libraries/i.test(output);

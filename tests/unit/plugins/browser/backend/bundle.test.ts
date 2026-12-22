@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { join } from "node:path";
 import { activateBrowser } from "../../../../../plugins/browser/src/backend/bundle";
 import { resolveBrowserConfig } from "../../../../../plugins/browser/src/backend/config";
 import { BrowserRuntimeService } from "../../../../../plugins/browser/src/backend/services/BrowserRuntimeService";
@@ -22,6 +23,7 @@ async function activate(stored: Partial<IBrowserSettings> = {}) {
   await activateBrowser(
     {
       context: undefined as never,
+      plugin: { directory: join(__dirname, "../../../../../plugins/browser") },
       sessions: { history: async () => [], getSession: async () => ({}) },
       tools: { register: (tool) => added(tools, tool.name) },
       prompts: { section: (section) => added(sections, section.name) },

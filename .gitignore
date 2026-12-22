@@ -40,6 +40,8 @@
 # built plugin artifacts are produced by `npm run build:plugins`
 /plugins/*/lib
 /plugins/*/dist
+# browser builds downloaded by the in-app installer
+externals/
 .apiKey
 .provider
 /workdocs/screenshots

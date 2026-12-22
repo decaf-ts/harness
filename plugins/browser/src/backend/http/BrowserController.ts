@@ -3,14 +3,15 @@
  * @description HTTP surface of the browser plugin.
  */
 import "reflect-metadata";
-import { Body, Controller, Get, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
-import { BrowserNotFoundError } from "../../shared/errors.js";
+import { BrowserInstallError, BrowserNotFoundError } from "../../shared/errors.js";
 import { DEFAULT_BROWSER_SETTINGS } from "../../shared/settings.js";
 import type { IBrowserViewSource } from "../../shared/view-source.js";
 import { parseBrowserCommand } from "../screencast/core.js";
 import { type ISseResponse, SseStream, SseViewSink } from "../screencast/sse-sink.js";
+import type { BrowserInstallService } from "../services/BrowserInstallService.js";
 import type { BrowserRuntimeService } from "../services/BrowserRuntimeService.js";
 import type { BrowserSettingsService } from "../services/BrowserSettingsService.js";
 import type { ChromeResolverService } from "../services/ChromeResolverService.js";
@@ -32,6 +33,7 @@ const MAX_VIEW_ID = 128;
 
 const settingsService = (): BrowserSettingsService => Service.get<BrowserSettingsService>("harness-browser-settings");
 const runtimeService = (): BrowserRuntimeService => Service.get<BrowserRuntimeService>("harness-browser-runtime");
+const installService = (): BrowserInstallService => Service.get<BrowserInstallService>("harness-browser-install");
 const chromeService = (): ChromeResolverService => Service.get<ChromeResolverService>("harness-browser-chrome");
 
 /** Writes a failure as JSON with its status and the detail the client can act on. */
@@ -58,7 +60,8 @@ function writeError(response: IBrowserHttpResponse, error: unknown): void {
  */
 @Controller("browser")
 export class BrowserController {
-  static readonly description = "Serves the live browser views, the browser settings and the Chrome discovery status.";
+  static readonly description =
+    "Serves the live browser views, the browser settings, the Chrome discovery status and the browser install.";
 
   constructor(private readonly context: DecafRequestContext) {}
 
@@ -104,6 +107,41 @@ export class BrowserController {
         ? { ...chromeService().noChrome(searched), chrome: { source: "none" }, activeSessions }
         : { state: "ready", chrome, activeSessions };
     });
+  }
+
+  /**
+   * @description Download a browser to the server.
+   * @param {IBrowserHttpResponse} response - `202` with the state when the install started, `200`
+   * when one runs or a browser is already there, `422` when no build exists for the machine.
+   */
+  @Post("chrome/install")
+  async startInstall(@Res() response: IBrowserHttpResponse): Promise<void> {
+    try {
+      const { started, event } = await installService().start(this.context);
+      response.status(started ? 202 : 200).json(event);
+    } catch (error) {
+      if (!(error instanceof BrowserInstallError)) return writeError(response, error);
+      response.status(422).json({ ...installService().current, code: error.failure, error: error.detail });
+    }
+  }
+
+  /**
+   * @description Stream the state of the install, starting with the current one.
+   * @param {IBrowserHttpResponse} response - `200` event stream.
+   */
+  @Get("chrome/install")
+  installEvents(@Res() response: IBrowserHttpResponse): void {
+    const stream = new SseStream(response);
+    stream.onClose(installService().subscribe((event) => stream.event(event.t, event)));
+  }
+
+  /**
+   * @description Cancel the install; during the system-libraries step only that step.
+   * @param {IBrowserHttpResponse} response - `200` with the resulting state.
+   */
+  @Delete("chrome/install")
+  async cancelInstall(@Res() response: IBrowserHttpResponse): Promise<void> {
+    await this.answer(response, () => installService().cancel());
   }
 
   /**

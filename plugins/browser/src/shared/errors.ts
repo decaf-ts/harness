@@ -3,7 +3,7 @@
  * @description Error hierarchy of the browser plugin.
  */
 import { BaseError, InternalError, NotFoundError } from "@decaf-ts/db-decorators";
-import type { IBrowserNoChromeInfo } from "./protocol.js";
+import type { BrowserInstallFailureCode, IBrowserNoChromeInfo } from "./protocol.js";
 
 /**
  * @description Base error for browser plugin failures.
@@ -90,6 +90,25 @@ export class BrowserDisabledError extends BrowserError {
 export class BrowserBusyError extends BrowserError {
   constructor(msg: string | Error | unknown) {
     super(msg, "BrowserBusyError", 409);
+  }
+}
+
+/**
+ * @description Raised when the in-app browser install fails.
+ * @param {BrowserInstallFailureCode} failure - code the panel translates.
+ * @param {string} detail - what failed, without any secret.
+ * @class BrowserInstallError
+ * @extends BrowserError
+ * @category Plugins
+ */
+export class BrowserInstallError extends BrowserError {
+  readonly failure: BrowserInstallFailureCode;
+  readonly detail: string;
+
+  constructor(failure: BrowserInstallFailureCode, detail: string) {
+    super(detail, "BrowserInstallError", 422);
+    this.failure = failure;
+    this.detail = detail;
   }
 }
 
