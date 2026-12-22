@@ -96,7 +96,8 @@ Test Files  2 passed (2)
 ```
 
 Frontend typecheck (`tsconfig.app.json`, `tsconfig.spec.json`) in scratch: exit 0 both. ESLint on
-the changed files: `No issues found`.
+the changed files: `No issues found` (the harness API client is matched by the ESLint ignore
+pattern and reports only the ignored-file warning).
 
 ## Documented symbols
 
