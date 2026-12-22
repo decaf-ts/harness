@@ -1,0 +1,15 @@
+{
+  "command": "node round2-race.cjs <apiBase> <workspaceId> <mode> <workspaceDir> <outsideDir> <token> <outJson>",
+  "mode": "file",
+  "endpoint": "/workspaces/<id>/files/download?path=race.txt",
+  "durationMs": 8000,
+  "concurrency": 12,
+  "attempts": 22664,
+  "escaped": 0,
+  "safe": 0,
+  "denied": 2609,
+  "missing": 20055,
+  "other": 0,
+  "leakedOnError": 0,
+  "sample": null
+}

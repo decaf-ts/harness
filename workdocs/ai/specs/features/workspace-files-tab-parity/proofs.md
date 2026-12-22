@@ -1,7 +1,7 @@
 # workspace-files-tab-parity proofs
 
-**HEAD**: db5896c6
-**Tree**: dirty - workdocs/ai/specs/features/workspace-files-tab-parity/proofs.md, api.pid, harness/, workdocs/ai/specs/features/hooks-parity/evidence/REVIEW.md, workdocs/ai/specs/features/hooks-parity/evidence/after-analog-providers-1280-dark.png
+**HEAD**: f33b8839
+**Tree**: dirty - plugins/hooks/README.md, plugins/hooks/package.json, plugins/hooks/src/backend/services/HookBridgeService.ts, plugins/hooks/src/backend/services/HookTrustStore.ts, plugins/hooks/src/shared/protocol/merge.ts
 **Shell**: /bin/sh
 **Result**: 51 pass, 0 fail
 
@@ -77,7 +77,7 @@ PASS tests/unit/plugins/open-with/workspace-default-editor.test.ts
 Test Suites: 18 passed, 18 total
 Tests:       82 passed, 82 total
 Snapshots:   0 total
-Time:        5.164 s
+Time:        5.204 s
 Ran all test suites matching tests/unit/plugins/files|tests/unit/plugins/open-with.
 ```
 
@@ -89,33 +89,33 @@ Ran all test suites matching tests/unit/plugins/files|tests/unit/plugins/open-wi
 
 PASS tests/integration/server/workspace-files-raw.test.ts
   workspace raw file endpoint hardening (B4)
-    ✓ serves a raster PNG with hardened headers and sanitized disposition (4 ms)
-    ✓ sanitizes Content-Disposition filenames and accepts uppercase raster extensions (5 ms)
-    ✓ serves an image at the byte limit and rejects an over-limit image with 413 (7 ms)
+    ✓ serves a raster PNG with hardened headers and sanitized disposition (3 ms)
+    ✓ sanitizes Content-Disposition filenames and accepts uppercase raster extensions (6 ms)
+    ✓ serves an image at the byte limit and rejects an over-limit image with 413 (8 ms)
     ✓ rejects non-raster extensions including svg and .env with 415 (10 ms)
 
 Test Suites: 9 passed, 9 total
-Tests:       21 passed, 21 total
+Tests:       24 passed, 24 total
 Snapshots:   0 total
-Time:        27.509 s
+Time:        28.447 s
 Ran all test suites matching tests/integration/server/files-workspace-search.test.ts|tests/integration/server/files-workspace-changes.test.ts|tests/integration/server/files-workspace-download.test.ts|tests/integration/server/files-workspace-open.test.ts|tests/integration/server/files-open.test.ts|tests/integration/server/files-plugin-v2.test.ts|tests/integration/server/files-plugin-inactive.test.ts|tests/integration/server/open-with-plugin.test.ts|tests/integration/server/workspace-files-raw.test.ts.
 ```
 
 `Run fe` - exit 0
 
 ```
- ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab file view, layout and keyboard > C29 the current file is marked and revealed 76ms
- ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab launch fallback and malformed preferences > C22 launch-path falls back to the discovered file manager 14ms
- ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab launch fallback and malformed preferences > C14 malformed stored preferences read as defaults 9ms
- ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled plugin > C37 a hidden tab keeps its state and holds no stream 72ms
- ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled plugin > C38 a workspace switch restarts the tree and destroy releases everything 78ms
- ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled plugin > C38 null workspace shows the pick-a-workspace line and sends no request 10ms
- ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled plugin > C40 without the files plugin routes the tree and the view keep working 27ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab file view, layout and keyboard > C29 the current file is marked and revealed 78ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab launch fallback and malformed preferences > C22 launch-path falls back to the discovered file manager 15ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab launch fallback and malformed preferences > C14 malformed stored preferences read as defaults 10ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled plugin > C37 a hidden tab keeps its state and holds no stream 75ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled plugin > C38 a workspace switch restarts the tree and destroy releases everything 81ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled plugin > C38 null workspace shows the pick-a-workspace line and sends no request 11ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled plugin > C40 without the files plugin routes the tree and the view keep working 34ms
 
  Test Files  5 passed (5)
       Tests  43 passed (43)
-   Start at  01:48:51
-   Duration  4.24s (transform 2.45s, setup 966ms, import 3.67s, tests 1.99s, environment 1.50s)
+   Start at  02:11:29
+   Duration  4.38s (transform 2.52s, setup 1.02s, import 3.80s, tests 2.05s, environment 1.50s)
 
 
 vite-runner memory (8 workers): min: 0.7 GB, avg: 2.3 GB, max: 3.7 GB
@@ -130,10 +130,10 @@ STRUCTURE OK
 `Run standards` - exit 0
 
 ```
-    ✓ every package export maps to a source file the plugin compiles (7 ms)
+    ✓ every package export maps to a source file the plugin compiles (8 ms)
     ✓ the settings model and the environment share the same defaults (2 ms)
     ✓ the frontend configs and Tailwind point at the plugin ui entry (2 ms)
-    ✓ the documents describe the plugin-owned terminal ui (1 ms)
+    ✓ the documents describe the plugin-owned terminal ui
 
 PASS tests/unit/structure/ui-specs-run.test.ts
   the default frontend run holds every UI spec
@@ -143,7 +143,7 @@ PASS tests/unit/structure/ui-specs-run.test.ts
 Test Suites: 8 passed, 8 total
 Tests:       47 passed, 47 total
 Snapshots:   0 total
-Time:        2.52 s
+Time:        2.548 s
 Ran all test suites matching tests/unit/frontend/harness-ui/b1-standards.test.ts|tests/unit/structure.
 ```
 
@@ -151,18 +151,18 @@ Ran all test suites matching tests/unit/frontend/harness-ui/b1-standards.test.ts
 
 ```
  ✓ |harness-client| ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > F1 Enter submits a full non-user-invocable skill name with an empty menu 31ms
- ✓ |harness-client| ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C15 the Skills section lists user-invocable skills and a skill row sends a message 54ms
- ✓ |harness-client| ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C29 bare feedback opens the dialog and submits 158ms
- ✓ |harness-client| ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C41 a new conversation lists commands and creates the session on dispatch 45ms
+ ✓ |harness-client| ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C15 the Skills section lists user-invocable skills and a skill row sends a message 55ms
+ ✓ |harness-client| ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C29 bare feedback opens the dialog and submits 159ms
+ ✓ |harness-client| ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C41 a new conversation lists commands and creates the session on dispatch 44ms
  ✓ |harness-client| ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C42 a command sent during a turn is dispatched not queued 34ms
- ✓ |harness-client| ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C43 a finished command shows one transcript row 32ms
- ✓ |harness-client| ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C43 a linked compaction event shows its counts and a linked feedback shows its description 33ms
+ ✓ |harness-client| ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C43 a finished command shows one transcript row 33ms
+ ✓ |harness-client| ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C43 a linked compaction event shows its counts and a linked feedback shows its description 36ms
 
  Test Files  6 passed (6)
       Tests  63 passed (63)
-   Start at  01:49:13
-   Duration  5.31s (transform 11.65s, setup 1.28s, import 18.76s, tests 2.46s, environment 1.77s)
+   Start at  02:11:51
+   Duration  5.27s (transform 10.55s, setup 1.28s, import 18.25s, tests 2.45s, environment 1.89s)
 
 
-vite-runner memory (8 workers): min: 0.7 GB, avg: 2.7 GB, max: 5.5 GB
+vite-runner memory (8 workers): min: 0.8 GB, avg: 2.7 GB, max: 5.5 GB
 ```

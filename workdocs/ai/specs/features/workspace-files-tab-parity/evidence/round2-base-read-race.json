@@ -1,0 +1,19 @@
+{
+  "command": "node round2-race.cjs <apiBase> <workspaceId> <mode> <workspaceDir> <outsideDir> <token> <outJson>",
+  "mode": "base-read",
+  "endpoint": "/workspaces/<id>/files/read?path=pdir/target.txt",
+  "durationMs": 8000,
+  "concurrency": 12,
+  "attempts": 21388,
+  "escaped": 50,
+  "safe": 72,
+  "denied": 3364,
+  "missing": 16848,
+  "other": 1054,
+  "leakedOnError": 0,
+  "sample": {
+    "status": 200,
+    "bytes": 148,
+    "leaked": true
+  }
+}
