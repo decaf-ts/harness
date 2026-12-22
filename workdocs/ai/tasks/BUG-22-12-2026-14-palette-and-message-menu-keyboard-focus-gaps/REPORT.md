@@ -144,6 +144,43 @@ open — the wrapper keeps the current trigger-focus contract, is a one-attribut
 out of the way of the incoming commands-parity menu work; focusing the first item would change
 the menu focus model and also require restoring focus on open-click flows.
 
+## Fix round 1 (review `REVIEW-UI-QUEUE.md`)
+
+- `9c76dfd1` tests: palette keeps focus moved by a chosen command; message menu Escape is
+  consumed and keeps an enclosing modal open.
+- `00053629` fix: palette restores `lastTrigger` only when nothing external took focus
+  (`active === trigger || active === BODY || host contains active`); `handleMenuEscape(Event)`
+  calls `preventDefault`/`stopPropagation` and `closeMenu`. Proofs: 3 failed at `9c76dfd1`, 54
+  passed at `00053629`; live palette select kept `#panel-field`, Escape restored `#opener`, modal
+  stayed open with no document event.
+
+## Fix round 2 (review `REVIEW-14-27-R1.md`)
+
+Finding: `handleMenuEscape` consumed Escape unconditionally, so after the menu closed a second
+Escape on the trigger never reached the enclosing `DcfHarnessModalComponent` (same when the
+menu was never opened).
+
+- `143197df` failing specs, refined in `5c19e31e`: `lets a second Escape close the enclosing
+  modal after the menu closes` and `lets Escape close the enclosing modal when the menu was
+  never opened`, both mounting the real `DcfHarnessModalComponent`. With the pre-fix component
+  they fail with `expected +0 to be 1` (`closeEvent` count stays 0).
+- `0e8a9417` fix: `handleMenuEscape` returns immediately when `!this.menuOpen()`, consuming
+  Escape only while the menu is open; `handleMenuEscape` JSDoc and message-actions README
+  updated.
+- Proofs: `Tests 2 failed | 36 passed (38)` on the pre-fix component (scratch copy);
+  `Test Files 1 passed (1) / Tests 38 passed (38)` at the fix (scratch copy). Live on a scratch
+  copy under `/tmp/claude-1000/s/495706334736/scratchpad` (ports 4661/4662, own
+  `HARNESS__HOME`, mock LLM, `node_modules` symlinked; stopped and deleted with rimraf):
+
+```
+neverOpened: {"modalClosed":1,"dialogPresent":false,"docSaw":[{"key":"Escape","defaultPrevented":true}]}
+firstEscape: {"menuOpen":false,"menuRendered":false,"modalClosed":0,"dialogPresent":true,"docSaw":[]}
+secondEscape: {"modalClosed":1,"dialogPresent":false,"docSaw":[{"key":"Escape","defaultPrevented":false}]}
+```
+
+  The test assertions check `closed()` and the rendered dialog rather than `event.defaultPrevented`,
+  because the modal itself calls `preventDefault()` when it handles the Escape that closes it.
+
 ## Tokens
 
 - planner: not available
