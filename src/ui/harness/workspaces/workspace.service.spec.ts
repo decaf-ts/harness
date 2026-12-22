@@ -132,4 +132,19 @@ describe('WorkspaceService fork and rewind', () => {
       dispose();
     }
   });
+
+  it('shows the model a session last ran on, and a queued message keeps its own', async () => {
+    const alpha = { id: 'alpha', name: 'alpha', provider: 'P', providerId: 'p' };
+    const beta = { id: 'beta', name: 'beta', provider: 'P', providerId: 'p' };
+    service.models.set([alpha, beta]);
+    service.sessions.set([{ ...row('source', 'Conversation'), provider: 'p', model: 'beta' } as never]);
+    TestBed.tick();
+    expect(service.selectedModel()).toEqual(beta);
+
+    const chat = TestBed.inject(AgentChatService);
+    (chat.running as ReturnType<typeof signal<boolean>>).set(true);
+    await service.sendMessage('later');
+    service.selectModel(alpha);
+    expect(service.queued()[0].modelSelection).toEqual({ provider: 'p', model: 'beta' });
+  });
 });

@@ -326,6 +326,9 @@ export class WorkspaceService {
     };
   });
 
+  /** Session whose stored model the composer already shows. */
+  private restoredModelOf: string | null = null;
+
   // FUTURE SPLIT -> WorkspaceSessionsService: init/transcript bookkeeping fields
   private initPromise: Promise<void> | null = null;
   private transcriptSeq = 0;
@@ -370,6 +373,21 @@ export class WorkspaceService {
     effect(() => {
       const settings = this.activeSession()?.settings;
       untracked(() => this.autoCompact.set(normalizeAutoCompact(settings?.['autoCompact'])));
+    });
+    // Opening a session shows the model it last ran on; a later pick of the user stands.
+    effect(() => {
+      const sessionId = this.activeSessionId();
+      const session = this.activeSession();
+      const models = this.models();
+      untracked(() => {
+        if (this.restoredModelOf !== sessionId) this.restoredModelOf = null;
+        if (!session || !models.length || this.restoredModelOf === session.sessionId) return;
+        this.restoredModelOf = session.sessionId;
+        const model = models.find(
+          (entry) => entry.providerId === session.provider && entry.id === session.model
+        );
+        if (model) this.selectModel(model);
+      });
     });
     effect(() => {
       const workspaceId = this.activeWorkspaceId();
@@ -751,6 +769,7 @@ export class WorkspaceService {
           id: `queued:${++this.queuedSequence}`,
           text: message,
           attachments,
+          ...(this.modelSelection() ? { modelSelection: this.modelSelection() } : {}),
         },
       ];
       const sessionId = this.activeSessionId() ?? this.chat.sessionId ?? null;
@@ -890,7 +909,7 @@ export class WorkspaceService {
     if (!next) return;
     this.queued.set(rest);
     this.persistQueue(this.queuedSessionId ?? this.activeSessionId(), rest);
-    void this.chat.send(next.text, next.attachments, [], this.modelSelection());
+    void this.chat.send(next.text, next.attachments, [], next.modelSelection ?? this.modelSelection());
   }
 
   private async openSessionInternal(

@@ -1,0 +1,152 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Service } from "@decaf-ts/core";
+import type { LlmSelector } from "../../../src/core/llm/LlmSelector";
+import type { HarnessServer } from "../../../src/server/bootstrap";
+import { bootHarness, postJson, request, serverUrl } from "./server-support";
+import { removeDir, waitFor } from "../../unit/core/tools/support";
+
+const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-composer-ws-"));
+const harnessHome = mkdtempSync(join(tmpdir(), "harness-composer-home-"));
+
+/** One request the fixture provider received. */
+interface Seen {
+  host: "first" | "second";
+  auth: string;
+  body: Record<string, any>;
+}
+
+const seen: Seen[] = [];
+
+/** OpenAI-compatible endpoint that records every chat request and answers "ok". */
+function fixture(host: Seen["host"]): Server {
+  return createServer((req, res) => {
+    let raw = "";
+    req.on("data", (chunk) => (raw += chunk));
+    req.on("end", () => {
+      seen.push({
+        host,
+        auth: String(req.headers.authorization ?? ""),
+        body: JSON.parse(raw || "{}"),
+      });
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(
+        `data: ${JSON.stringify({
+          choices: [{ delta: { content: "ok" }, finish_reason: "stop" }],
+        })}\n\ndata: [DONE]\n\n`
+      );
+    });
+  });
+}
+
+const first = fixture("first");
+const second = fixture("second");
+
+async function listen(server: Server): Promise<string> {
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+}
+
+jest.setTimeout(90000);
+
+describe("the composer's model reaches the turn", () => {
+  let server: HarnessServer;
+  let baseUrl = "";
+
+  beforeAll(async () => {
+    process.env.HARNESS__LLM__PROVIDER = "custom";
+    process.env.HARNESS__LLM__BASE_URL = await listen(first);
+    process.env.HARNESS__LLM__API_KEY = "first-key";
+    process.env.HARNESS__LLM__MODEL = "alpha";
+    process.env.HARNESS__GUARD = "auto";
+    process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
+    process.env.HARNESS__HOME = harnessHome;
+    const secondUrl = await listen(second);
+    server = await bootHarness({
+      persistence: { adapter: "ram", alias: `composer-${randomUUID()}` },
+      port: 0,
+      host: "127.0.0.1",
+      profile: "base",
+      patchPath: false,
+      pluginRoots: [],
+      enabledPlugins: [],
+    });
+    baseUrl = serverUrl(server);
+    process.env.DEEPSEEK_API_KEY = "second-key";
+    // An override only takes https, so the entry itself points at the fixture.
+    Service.get<LlmSelector>("harness-llm").registerProvider({
+      kind: "llm-provider",
+      id: "deepseek",
+      models: ["deepseek-flash", "deepseek-v4-pro"],
+      defaultModel: "deepseek-flash",
+      baseUrl: secondUrl,
+    });
+  });
+
+  afterAll(async () => {
+    await server?.close();
+    first.close();
+    second.close();
+    await removeDir(workspaceRoot);
+    await removeDir(harnessHome);
+  });
+
+  const newSession = async (): Promise<string> =>
+    (await postJson<{ sessionId: string }>(`${baseUrl}/sessions`, {})).body
+      .sessionId;
+
+  const send = (id: string, body: Record<string, unknown>) =>
+    postJson<{ message?: string }>(`${baseUrl}/sessions/${id}/messages`, {
+      content: `hello ${randomUUID()}`,
+      ...body,
+    });
+
+  const turnRequests = async (count: number): Promise<Seen[]> => {
+    const turns = () => seen.filter((entry) => entry.body.tools);
+    return waitFor(async () => turns(), (list) => list.length >= count, 20000);
+  };
+
+  const session = async (id: string) =>
+    (await request<Record<string, any>>(`${baseUrl}/sessions/${id}`)).body;
+
+  beforeEach(() => (seen.length = 0));
+
+  it("runs each message on the model it names and stores it in the session", async () => {
+    const id = await newSession();
+    expect((await send(id, { provider: "deepseek", model: "deepseek-v4-pro" })).status).toBe(201);
+    let [turn] = await turnRequests(1);
+    expect([turn.host, turn.body.model]).toEqual(["second", "deepseek-v4-pro"]);
+    // the generic key belongs to the configured provider only
+    expect(turn.auth).not.toContain("first-key");
+    expect(await session(id)).toMatchObject({ provider: "deepseek", model: "deepseek-v4-pro" });
+
+    expect((await send(id, { provider: "custom", model: "alpha" })).status).toBe(201);
+    turn = (await turnRequests(2))[1];
+    expect([turn.host, turn.body.model]).toEqual(["first", "alpha"]);
+  });
+
+  it("keeps the model of each queued message", async () => {
+    const id = await newSession();
+    await send(id, { provider: "deepseek", model: "deepseek-flash" });
+    await send(id, { provider: "deepseek", model: "deepseek-v4-pro" });
+    const turns = await turnRequests(2);
+    expect(turns.map((turn) => turn.body.model)).toEqual(["deepseek-flash", "deepseek-v4-pro"]);
+  });
+
+  it("refuses an unknown provider or model with 400", async () => {
+    const id = await newSession();
+    for (const body of [
+      { provider: "nope", model: "alpha" },
+      { provider: "deepseek", model: "nope" },
+      { model: 7 },
+    ]) {
+      const answer = await send(id, body);
+      expect(answer.status).toBe(400);
+    }
+    expect(seen).toHaveLength(0);
+  });
+});

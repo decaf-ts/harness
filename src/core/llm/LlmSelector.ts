@@ -809,6 +809,54 @@ export class LlmSelector extends ClientBasedService<
   }
 
   /**
+   * @description The client that serves one turn on a given provider
+   * @summary Returns the active client for the active provider. For any other
+   * registered provider a separate service is booted with that provider's own
+   * address and key, so one session choosing it never switches the others.
+   * @param {string} providerId - the provider of the turn.
+   * @param {string} model - the model of the turn.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<BaseLlmService>} the booted provider service.
+   * @throws {LlmServiceError} when the provider is unknown.
+   * @method
+   */
+  async clientFor(
+    providerId: string,
+    model: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<BaseLlmService> {
+    if (providerId === this.config.provider) return this.client;
+    const { log } = (await this.logCtx(args, "clientFor", true)).for(
+      this.clientFor
+    );
+    this.refreshCustomProvider();
+    const registered = this.providersById.get(providerId);
+    if (!registered) {
+      throw new LlmServiceError(`Unknown LLM provider "${providerId}"`);
+    }
+    const explicit = { provider: providerId, model } as LlmServiceConfig;
+    const config = this.applyProviderOverride(
+      providerId,
+      registered,
+      { ...resolveLlmConfig(providerId, explicit), provider: providerId },
+      explicit
+    );
+    // The provider's own address wins over the built-in default for its id.
+    config.baseUrl =
+      this.providerOverrides.get(providerId)?.baseUrl ??
+      registered.baseUrl ??
+      config.baseUrl;
+    const service = this.createProviderService(
+      providerId,
+      registered,
+      log,
+      config.baseUrl
+    );
+    await service.boot(config);
+    return service;
+  }
+
+  /**
    * @description Switch the active provider and model at runtime
    * @summary Shuts the current provider down, boots the requested provider with
    * the optional model/configuration override, and returns its public

@@ -717,28 +717,16 @@ export class SessionsApiService extends Service {
       );
     }
     const session = await this.sessions.getSession(sessionId, ...args);
-    let resolved = this.llm.resolveSelection({
+    const resolved = this.llm.resolveSelection({
       ...(session.provider ? { provider: session.provider } : {}),
       ...(session.model ? { model: session.model } : {}),
     });
-    let model = session.model || resolved.model;
+    const model = session.model || resolved.model;
     const picked = typeof input === "string" ? undefined : input;
-    // Only a pick into or out of mock is honoured here; a pick between real
-    // providers is TICKET-20-12-2026-01.
-    if (
-      picked?.provider &&
-      (picked.provider === "mock" || resolved.provider === "mock")
-    ) {
-      resolved = this.llm.resolveSelection({
-        provider: picked.provider,
-        // no model for mock: an unknown one would resolve to the default provider
-        ...(picked.provider !== "mock" && picked.model
-          ? { model: picked.model }
-          : {}),
-      });
-      model = resolved.model;
-    }
-    const selection = { provider: resolved.provider, model };
+    const selection =
+      picked?.provider || picked?.model
+        ? this.pickedSelection(picked, session, { provider: resolved.provider, model })
+        : { provider: resolved.provider, model };
     if (
       selection.provider !== session.provider ||
       selection.model !== session.model
@@ -772,6 +760,55 @@ export class SessionsApiService extends Service {
     });
     log.info(`Enqueued user message for session "${sessionId}"`);
     return { sessionId, accepted: true, queuedAt: Date.now(), messageId };
+  }
+
+  /**
+   * @description The provider and model a message names, validated
+   * @summary A missing half is taken from the current selection (or the named
+   * provider's default model). `mock` ignores the model: it has only its own.
+   * The pair the session or the server already runs on is accepted even when
+   * the catalogue does not list it (a model set by the environment).
+   * @param {Object} picked - the `provider` and/or `model` of the message.
+   * @param {Session} session - the session the message goes to.
+   * @param {Object} current - the selection a message without a pick would run on.
+   * @return {Object} the `{ provider, model }` of the turn.
+   * @throws {HarnessError} `400` for an unknown provider or model.
+   * @private
+   */
+  private pickedSelection(
+    picked: { provider?: string; model?: string },
+    session: Session,
+    current: { provider: string; model: string }
+  ): { provider: string; model: string } {
+    const provider = picked.provider || current.provider;
+    const descriptor = this.llm.providerDescriptor(provider);
+    if (!descriptor) {
+      throw new HarnessError(
+        `Unknown AI provider "${provider}"`,
+        "ValidationError",
+        400
+      );
+    }
+    const fallback =
+      provider === current.provider
+        ? current.model
+        : descriptor.defaultModel ?? descriptor.models[0] ?? "";
+    if (provider === "mock") return { provider, model: fallback };
+    const model = picked.model || fallback;
+    const running = [current, session].some(
+      (entry) => entry.provider === provider && entry.model === model
+    );
+    const problem = running
+      ? undefined
+      : this.llm.defaultSelectionProblem(provider, model);
+    if (problem) {
+      throw new HarnessError(
+        `The model cannot be used: ${problem}`,
+        "ValidationError",
+        400
+      );
+    }
+    return { provider, model };
   }
 
   /**

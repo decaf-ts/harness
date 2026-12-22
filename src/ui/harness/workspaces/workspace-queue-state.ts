@@ -5,7 +5,10 @@
  * `dcf-harness-workspace-queue:<sessionId>`. Every helper tolerates missing storage,
  * malformed JSON and storage failures without throwing.
  */
-import type { AgentChatStagedAttachment } from "@harness/agent";
+import type {
+  AgentChatModelSelection,
+  AgentChatStagedAttachment,
+} from "@harness/agent";
 
 /** Minimal storage surface needed by the queue helpers. */
 export interface WorkspaceQueueStorage {
@@ -22,6 +25,8 @@ export interface WorkspaceQueuedMessage {
   id: string;
   text: string;
   attachments: AgentChatStagedAttachment[];
+  /** Model choice made when the message was queued. */
+  modelSelection?: AgentChatModelSelection;
 }
 
 /**
@@ -53,7 +58,14 @@ export function loadQueue(
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter(
-        (entry): entry is { id: string; text: string; attachments?: unknown } =>
+        (
+          entry
+        ): entry is {
+          id: string;
+          text: string;
+          attachments?: unknown;
+          modelSelection?: unknown;
+        } =>
           !!entry &&
           typeof entry === "object" &&
           typeof (entry as { id?: unknown }).id === "string" &&
@@ -65,6 +77,9 @@ export function loadQueue(
         attachments: Array.isArray(entry.attachments)
           ? (entry.attachments as AgentChatStagedAttachment[])
           : [],
+        ...(entry.modelSelection && typeof entry.modelSelection === "object"
+          ? { modelSelection: entry.modelSelection as AgentChatModelSelection }
+          : {}),
       }));
   } catch {
     return [];
@@ -100,6 +115,9 @@ export function saveQueue(
           attachments: Array.isArray(entry.attachments)
             ? entry.attachments
             : [],
+          ...(entry.modelSelection
+            ? { modelSelection: entry.modelSelection }
+            : {}),
         }))
       )
     );

@@ -458,15 +458,22 @@ export class SessionsController {
         400
       );
     }
+    for (const key of ["provider", "model"] as const) {
+      if (body[key] !== undefined && typeof body[key] !== "string") {
+        throw new HarnessError(
+          `A message "${key}" must be a string`,
+          "ValidationError",
+          400
+        );
+      }
+    }
     return this.sessions.sendMessage(
       id,
       {
         content,
         attachments: body?.attachments,
-        ...(typeof body?.provider === "string"
-          ? { provider: body.provider }
-          : {}),
-        ...(typeof body?.model === "string" ? { model: body.model } : {}),
+        ...(body.provider ? { provider: body.provider } : {}),
+        ...(body.model ? { model: body.model } : {}),
       },
       this.context
     );

@@ -554,18 +554,20 @@ export function resolveLlmConfig(
   const harness = env.harness?.llm;
   const legacy = env.llm;
   const envProviderValue = envProvider(harness?.provider);
+  // The generic key and address belong to the configured provider (and to the
+  // env-only `custom` one): another provider must never be sent that key.
+  const generic =
+    !envProviderValue || envProviderValue === provider || provider === "custom";
   return {
     provider,
     baseUrl:
       envString(explicit?.baseUrl) ??
-      envString(harness?.baseUrl) ??
-      envString(legacy?.baseUrl) ??
+      (generic ? envString(harness?.baseUrl) ?? envString(legacy?.baseUrl) : undefined) ??
       DEFAULT_LLM_BASE_URLS[provider] ??
       "",
     apiKey:
       envString(explicit?.apiKey) ??
-      envString(harness?.apiKey) ??
-      envString(legacy?.apiKey) ??
+      (generic ? envString(harness?.apiKey) ?? envString(legacy?.apiKey) : undefined) ??
       envString(process.env[DEFAULT_LLM_API_KEY_ENV[provider] ?? ""]),
     model:
       envString(explicit?.model) ??

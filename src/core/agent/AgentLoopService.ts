@@ -1165,6 +1165,15 @@ export class AgentLoopService extends Service {
         selection: primary,
       };
     }
+    // A turn that names another provider than the booted one is sent to it.
+    if (
+      llm instanceof LlmSelector &&
+      llm.ready &&
+      primary.provider !== llm.provider &&
+      llm.hasProvider(primary.provider)
+    ) {
+      llm = await llm.clientFor(primary.provider, primary.model, ...args);
+    }
     const routing = this.routing;
     if (!routing) {
       await recordHeader(primary, request);
