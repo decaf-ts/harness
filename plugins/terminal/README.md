@@ -156,7 +156,8 @@ on the pipes.
   `terminal_wait_for`, `terminal_resize`, `terminal_signal`, `terminal_close` exist only while
   `agentTools` is on; turning it off closes agent terminals. `terminal_create` and
   `terminal_send` require approval and `terminal_create` is confined by the sandbox policy or
-  refuses with `SANDBOX_UNAVAILABLE`. Terminals of the agent and ended terminals do not count
+  refuses with `SANDBOX_UNAVAILABLE`. A terminal keeps the confinement it was opened with: once
+  the sandbox mode of the session changes, `terminal_send` closes it and refuses. Terminals of the agent and ended terminals do not count
   against the per-session limit; archived sessions and plugin disposal close their terminals.
 
 ### What a shell does not receive
