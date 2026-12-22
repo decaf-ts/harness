@@ -4,9 +4,10 @@ Build: npx tsc -p tsconfig.json --noEmit; npx tsc -p plugins/browser/tsconfig.js
 Run unit: NODE_OPTIONS="--experimental-vm-modules" npx jest --testPathPatterns="tests/unit/plugins/browser" --runInBand --verbose
 Run integration: NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks" npx jest --testPathPatterns="tests/integration/server/browser-plugin" --runInBand --verbose
 Run ui: npx vitest run plugins/browser/src/ui/helpers --cache=false --reporter=verbose
+Run panel: NO_COLOR=1 npm run test:frontend -- ../../plugins/browser/src/ui/browser-panel.component.spec.ts ../../plugins/browser/src/ui/components/harness-browser-chrome-install/harness-browser-chrome-install.component.spec.ts
 Plan: workdocs/ai/specs/features/browser-backend/plan.md
 
-66 checks in 12 slices · 9 one-way doors · 0 open, of which 0 block
+69 checks in 13 slices · 9 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -27,7 +28,7 @@ Proof: run integration | ✓ [C4]
 **C5** - `PUT /browser/settings` rejects `chromePath`, `outputDir`, `approvalMode` and `viewportWidth` bad values with 422 naming the field and persists nothing (AC 5)
 Proof: run integration | ✓ [C5]
 
-**C6** - Chrome resolution returns the first existing source in order `BROWSER__EXECUTABLE_PATH`, `externals` (newest installed version under `<externals>/chromium/<platform>-<arch>/<version>/` with marker and executable), settings `chromePath`, `CHROME_PATH`, per-OS system paths, Playwright cache, none; an installed system Chrome is `system` with no download (AC 6)
+**C6** - Chrome resolution returns the first candidate of plan `## Chrome discovery` that passes the probe: each source wins when every earlier one is absent, Google Chrome beats Chromium beats Edge, a missing, non-executable or launch-failing candidate falls through and is recorded with its outcome, two `externals` versions and two cache revisions resolve newest first, a second call launches no probe and concurrent calls share one (AC 6)
 Proof: run unit | ✓ [C6]
 
 **C7** - `GET /browser/chrome/status` answers 200 `{state, chrome, activeSessions}` with the resolved source or `state:"disabled"` (AC 6)
@@ -170,10 +171,10 @@ Proof: run unit | ✓ [C47]
 
 ### S9 - Extended Chrome discovery, platform module and no-chrome guidance
 
-**C48** - `GET /browser/chrome/status` with no Chrome answers 200 with `state:"no-chrome"`, `chrome.source:"none"`, `platform`, `arch`, `searched`, `install.{commands,note,download}` and no secret in any field (AC 46)
+**C48** - `GET /browser/chrome/status` with no Chrome answers 200 with `state:"no-chrome"`, `chrome.source:"none"`, `platform`, `arch`, `searched` entries `{source, candidate, outcome}` in discovery order, `install.{commands,note,download}` and no secret in any field (AC 46)
 Proof: run integration | ✓ [C48]
 
-**C49** - `platform` helpers cover win32, darwin and linux: system paths with `node:path`, normalized arch, `externals` layout for platform/arch/version, supported build table (win32 arm64 unsupported), Linux deps command from `os-release` (apt/dnf/pacman/unknown) and manual commands; no shell spawn, no hard-coded `localhost` (AC 47)
+**C49** - `platform` helpers cover win32, darwin and linux from fixtures: the exact candidate list of plan `## Chrome discovery` per OS with that OS's separator, `PATH` and `XDG_CACHE_HOME`/`PLAYWRIGHT_BROWSERS_PATH` handling, no family outside the table, normalized arch, `externals` layout for platform/arch/version, supported build table (win32 arm64 unsupported), Linux deps command from `os-release` (apt/dnf/pacman/unknown) and manual commands; no shell spawn, no hard-coded `localhost` (AC 47)
 Proof: run unit | ✓ [C49]
 
 ### S10 - In-app Chromium download and install
@@ -197,7 +198,7 @@ Proof: run unit | ✓ [C54]
 **C55** - `POST /browser/chrome/install` after failure or cancel starts a fresh install with no stale state or partial dir (AC 53)
 Proof: run unit | ✓ [C55]
 
-**C56** - After `ready`, `GET /browser/chrome/status` reports `state:"ready"` and `chrome.source:"externals"` with no restart, and view `open` launches that executable (AC 54)
+**C56** - After `ready`, `GET /browser/chrome/status` reports `state:"ready"` and `chrome.source:"externals"` with no restart, and view `open` launches that executable; a build that does not launch is not reported and is probed again on the next call (AC 54)
 Proof: run integration | ✓ [C56]
 
 **C57** - Unsupported platform/arch answers 422 `unsupported-platform`, spawns no child and leaves no running job (AC 55)
@@ -234,6 +235,18 @@ Proof: run unit | ✓ [C64]
 **C66** - `.gitignore` ignores `externals/`, the installer writes only the portable archive under `<externals>/chromium/<platform>-<arch>/<version>/` and never runs `.exe`/`.msi`/`.pkg`/`.dmg` installers, and the ticket mentions the official installer as an optional alternative (AC 64)(door 8)
 Proof: run unit | ✓ [C66]
 
+### S13 - Plugin structure
+
+**C67** - `plugins/browser/src` matches the tree of plan `## Plugin structure`: root, first-level entries, component folders with their six files, class names and `ui/index.ts` exports; the checker reports a synthetic extra file, a misplaced `shared/platform.ts` and a component folder without `README.md` (AC 65)
+Proof: run unit | ✓ [C67]
+
+**C68** - No file under `plugins/browser/src` crosses the import table of plan `## Plugin structure`; the checker reports synthetic `shared` -> `node:path`, `ui` -> `../backend`, `backend` -> `@angular/core` and `ui` -> `playwright-core` imports (AC 66)
+Proof: run unit | ✓ [C68]
+
+**C69** - In `no-chrome` the panel renders `DcfHarnessBrowserChromeInstallComponent` with the payload, and its `ready` output retries the view stream once (AC 67)
+Proof: run panel | ✓ browser-panel.component.spec.ts [C69]
+Proof: run panel | ✓ harness-browser-chrome-install.component.spec.ts [C69]
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |
@@ -249,6 +262,9 @@ Proof: run unit | ✓ [C66]
 | BrowserClientCommand types (23) | C32 table-driven over all 23 | - |
 | Server event types (15) | state C30 · tabs C30 · agent C15 · frame C29 · dialog C36 · auth C36 · auth-end C36 · select C36 · cursor C37 · inspect C37 · inspect-pick C37 · perm-state C39 · perm-ask C39 · perm-ask-end C39 · error C8 | - |
 | Chrome resolution sources (7) | exec-path C6 · externals C6 · configured C6 · env C6 · system C6 · playwright-cache C6 · none C6 | - |
+| System families per OS (9) | linux Google Chrome C49 · linux Chromium C49 · linux Edge C49 · darwin Google Chrome C49 · darwin Chromium C49 · darwin Edge C49 · win32 Google Chrome C49 · win32 Chromium C49 · win32 Edge C49 | - |
+| Candidate outcomes (5) | unset C48 · missing C6 · not-executable C6 · launch-failed C6 · ok C6 | - |
+| Structure layers (3) | shared C67 C68 · backend C67 C68 · ui C67 C68 | - |
 | No-chrome payload fields (8) | state C48 · platform C48 · arch C48 · searched C48 · install.commands C48 · install.note C48 · install.download C48 · error+close parity C8 | - |
 | Install states (7) | idle C53 · downloading C52 · extracting C52 · verifying C52 · installing-deps C52 · ready C56 · failed C54 | - |
 | Install failure codes (5) | install-failed C54 · install-verify-failed C54 · install-timeout C54 · install-too-large C54 · unsupported-platform C57 | - |
@@ -266,10 +282,10 @@ Proof: run unit | ✓ [C66]
 ## Swept
 
 - validation: C5, C23, C26, C33, C39, C49, C54, C57, C58, C66
-- failure modes: C8, C13, C44, C53, C54, C57, C58
+- failure modes: C6, C8, C13, C44, C53, C54, C57, C58
 - idempotency: C42, C51, C53, C55
 - authorization: C21, C33, C36, C48, C58 - install routes use the same loopback/bearer guard; pkexec shows the polkit dialog and the harness never sees the password
-- concurrency: C12, C31, C38, C51, C53
+- concurrency: C6, C12, C31, C38, C51, C53
 - data lifecycle: C4, C19, C42, C44, C55, C56, C66
 - dependency failure: C8, C13, C44, C54, C58
 - state transitions: C42, C44, C52, C53, C54, C56, C58
@@ -277,7 +293,8 @@ Proof: run unit | ✓ [C66]
 
 ## Handoff
 
-- **Settled mid-build:** owner override 2026-12-18: the in-app Chrome installer is in scope (Download button downloads and installs per OS/arch); owner corrections 2026-12-18: install under harness-home `externals` (platform/version subfolders, git-ignored, discovery right after `BROWSER__EXECUTABLE_PATH`), Linux deps tried through `pkexec` with command shown and manual fallback, macOS/Windows use the portable archive (no official installer; ticket optional alternative); Tauri native webview carrier deferred to `TICKET-18-12-2026-02-browser-tauri-native-webview-carrier-def.md`
+- **Settled mid-build:** owner override 2026-12-18: the in-app Chrome installer is in scope (Download button downloads and installs per OS/arch); owner corrections 2026-12-18: install under harness-home `externals` (platform/version subfolders, git-ignored), Linux deps tried through `pkexec` with command shown and manual fallback, macOS/Windows use the portable archive (no official installer; ticket optional alternative); Tauri native webview carrier deferred to `TICKET-18-12-2026-02-browser-tauri-native-webview-carrier-def.md`
+- **Amend 3 (2026-12-21, base `97e8125`):** C6, C48, C49, C56 amended and C67-C69 appended; discovery order decided by the owner, the rest pending owner review; no source file edited
 - **Dispatched:** fix-proposal subagent (one) wrote `evidence/PROPOSALS.md` in the first planner run; the 2026-12-18 amendment runs dispatched no subagent
 - **Boundary:** plan and checks frozen at base `c8730ab`; amended 2026-12-18 at base `4204e5e`; no source file edited
 - **Abandoned:** none

@@ -20,3 +20,18 @@ Environment observed: Node `v24.18.1`, TypeScript `5.8.3` (repo `typescript` 6.0
 `puppeteer-core` not installed.
 
 Raw commands and output: `evidence/baseline-raw.log`.
+
+## Rerun - 2026-12-21, base commit 97e8125
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Plugin typecheck | `npx tsc -p plugins/browser/tsconfig.json --noEmit` | exit 0 |
+| Root typecheck | `npx tsc -p tsconfig.json --noEmit` | exit 0 |
+| Plugin lint | `npx eslint plugins/browser` | exit 0 |
+| Shared browser tests | same command as above | exit 0; 3 suites / 17 tests |
+| UI helper specs | same command as above | exit 0; 6 files / 32 tests |
+| Plugin compile | `npx tsc -p plugins/browser/tsconfig.json --outDir <temporary folder>` | exit 0 |
+| Frontend runner, `src/ui` spec | `npm run test:frontend -- ../ui/terminal/terminal-session.spec.ts` | 1 file / 8 tests passed |
+| Frontend runner, plugin spec | `npm run test:frontend -- ../../plugins/browser/src/ui/browser-panel.component.spec.ts` | `No tests found`: plugin paths are not in `src/frontend/tsconfig.spec.json` |
+
+Not rerun: root build, repo-wide lint, full suite.

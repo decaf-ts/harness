@@ -6,6 +6,12 @@
 
 **Approved** (amend 2 - owner override, verbatim): 2026-12-18 - user: "Aí você está esperando demais do usuário, velho. O certo era você mesmo ter o botão baixar e fazer a alteração de acordo com o sistema operacional." (team mode: plan review waived; verification is the team reviewer's) - the in-app installer is in scope; the user clicks a Download button and the server downloads and installs the right build for the user's OS and architecture.
 
+**Owner decision** (amend 3 - discovery order only, relayed by the orchestrator): 2026-12-21 - user: "Se o Chrome está instalado, Chrome. Se não tiver, o Chrome. Se não tiver, o Edge. Se não tiver, o Playwright. Por mim, só ficava com esses."
+
+**Approved** (amend 3, verbatim): 2026-12-21 - user: "Aprovo a emenda" (after the four flagged decisions, the omission of the Windows App Paths lookup and the Chromium reading were available to the owner)
+
+**Amendment 3 (2026-12-21, base `97e8125`).** Beyond the discovery order above, the amendment covers the per-OS paths and launch check (`## Chrome discovery`, AC 6, 46, 47), AC 54 restricted to a build that launches, the plugin tree and import boundaries (`## Plugin structure`, AC 65-67), and `config.ts`/`platform.ts` moving to `backend/`.
+
 ## Problem
 
 The harness server has no browser backend. `@decaf-ts/harness-browser` ships a finished panel,
@@ -24,8 +30,8 @@ backend implements the capability in `src/tools/browser/**` and
 `src/web-sidebar/extended/services/screencast*.ts`.
 
 Today a user with no Chrome installed is stuck: the panel's no-Chrome notice
-(`plugins/browser/src/ui/browser-panel.component.ts:317`) points to "Settings > Browser > Install
-Chrome" (`src/frontend/src/assets/i18n/en.json:1932`), a screen and action that do not exist.
+(`plugins/browser/src/ui/browser-panel.component.ts:347`) points to "Settings > Browser > Install
+Chrome" (`src/frontend/src/assets/i18n/en.json:2121`), a screen and action that do not exist.
 Without a browser the panel cannot stream or drive a page, and the user is expected to know
 which package or path to install for their OS.
 
@@ -81,12 +87,11 @@ change an outcome run in pure/backend modules under `plugins/browser/src/backend
 7. out: SSE events and `{"ok":true}` command replies, settings/status JSON, the persisted
    `BrowserSettings` singleton row through `ModelService` (exists), and tool output text plus
    `browserContext` metadata read on the next request or turn.
-8. `ChromeResolverService` (new) resolves the executable in order `BROWSER__EXECUTABLE_PATH`
-   (`exec-path`), the `externals` download (door 8: `<externals>/chromium/<platform>-<arch>/<version>`,
-   newest installed version with marker and executable), settings `chromePath` (`configured`),
-   `CHROME_PATH` (`env`), per-OS system paths from `platform` (new) (`system`), the Playwright
-   browser cache (`playwright-cache`), none; on none it returns the structured no-chrome payload
-   (`state`, `platform`, `arch`, `searched`, `install`) whose paths and command table come from
+8. `ChromeResolverService` (new) walks the candidates of `## Chrome discovery` in order, built by
+   `platform` (new), and returns the first one that `IChromeProbe` (new) verifies: it exists, is
+   executable and launches for CDP through `BrowserDriver`. A failing candidate is recorded in
+   `searched` and the next one is tried. When none passes it returns the structured no-chrome
+   payload (`state`, `platform`, `arch`, `searched`, `install`) whose command table comes from
    `platform` (new).
 9. `BrowserInstallService` (new) owns the single install job
    (`idle|downloading|extracting|verifying|installing-deps|ready|failed`), its SSE progress,
@@ -102,9 +107,10 @@ change an outcome run in pure/backend modules under `plugins/browser/src/backend
 10. out: `GET /browser/chrome/status` (ready or no-chrome payload), `POST`/`DELETE
     /browser/chrome/install`, and `GET /browser/chrome/install` SSE `install` events (including
     the `deps` command/status); when the job reaches `ready`, `ChromeResolverService` (new)
-    reports `chrome.source:"externals"` on the next call with no restart.
-11. out: the panel (`plugins/browser/src/ui/**`, door 7) renders the no-chrome Download flow,
-    install progress, the exact `deps` command being run and the manual fallback command, and
+    probes again and reports `chrome.source:"externals"` on the next call with no restart, when
+    that build launches.
+11. out: the panel hosts `DcfHarnessBrowserChromeInstallComponent` (new, door 7), which renders the
+    no-chrome Download flow, install progress, the exact `deps` command being run and the manual fallback command, and
     retries the view stream once on `ready`; view `open` launches the browser found in
     `externals` and the 4503 `error`/`close` events carry the same payload.
 
@@ -189,7 +195,7 @@ sequenceDiagram
 | --- | --- |
 | domain | `browser` has no server runtime today; `BrowserSettings` is a shared model with no persisted row, and `BrowserObservation`/`browserContext` become a versioned tool-result metadata contract; no-Chrome becomes a structured, OS-aware state with an in-app installer instead of a bare 4503 close |
 | stored data | the first settings read/write creates the singleton `BrowserSettings` row (`id: "browser"`); no existing data migrates; the installer extracts the portable Chrome for Testing archive under `<externals>/chromium/<platform>-<arch>/<version>/` (`externals` defaults to `<HARNESS__HOME or ~/.decaf-harness>/externals`, git-ignored, `INSTALLATION_COMPLETE` marker); session logs stay append-only |
-| readers | the browser panel consumes SSE/REST (`plugins/browser/src/ui/browser-feed.ts`) plus the install stream (`plugins/browser/src/ui/browser-install-feed.ts`) and the new translated keys in `src/frontend/src/assets/i18n/{en,pt}.json`; `browser_recall` and the access-failure pre-step read `tool/result` metadata; the settings screen (`src/frontend/src/app/pages/settings/plugin-settings.registry.ts`) can later load/save via `/browser/settings`; `PARITY.md` §4.1 gains the backend and installer rows |
+| readers | the browser panel consumes SSE/REST (`plugins/browser/src/ui/browser-feed.ts`) plus the install stream (`plugins/browser/src/ui/transport/browser-install-feed.ts`) and the new translated keys in `src/frontend/src/assets/i18n/{en,pt}.json`; `browser_recall` and the access-failure pre-step read `tool/result` metadata; the settings screen (`src/frontend/src/app/pages/settings/plugin-settings.registry.ts`) can later load/save via `/browser/settings`; `PARITY.md` §4.1 gains the backend and installer rows |
 
 ```mermaid
 erDiagram
@@ -243,9 +249,11 @@ stateDiagram-v2
 
 **Config keys**
 
-Backend loop limits live in `plugins/browser/src/shared/config.ts` (`BrowserEnvironment`, via
+Backend loop limits live in `plugins/browser/src/backend/config.ts` (`BrowserEnvironment`, via
 `Environment.accumulate` under the `browser` group); user-facing browser settings live in the
-persisted `BrowserSettings` row and are read per call.
+persisted `BrowserSettings` row and are read per call. The plugin never imports `src/core`: it
+resolves the harness home from `HARNESS__HOME` itself, as
+`plugins/creator/src/backend/console/config.ts:120-134` does.
 
 | Config key | Env override | Default | Meaning |
 | --- | --- | --- | --- |
@@ -254,7 +262,7 @@ persisted `BrowserSettings` row and are read per call.
 | `browser.allowedLoopback` | `BROWSER__ALLOWED_LOOPBACK` | empty string | Server-side comma-separated loopback allowlist; combined with `open.allowedLoopback` and the always-allowed set folded by `urlPolicy`. |
 | `browser.maxViews` | `BROWSER__MAX_VIEWS` | `4` | Maximum concurrent owned views (`SCREENCAST_MAX_PAGES`). |
 | `browser.graceMs` | `BROWSER__GRACE_MS` | `30000` | Owned view/page detach grace before close (`SCREENCAST_GRACE_MS`). |
-| `browser.executablePath` | `BROWSER__EXECUTABLE_PATH` | empty string | Explicit Chrome/Chromium executable path; first in the discovery order. |
+| `browser.executablePath` | `BROWSER__EXECUTABLE_PATH` | empty string | Explicit Chrome/Chromium executable path (`exec-path` in `## Chrome discovery`). |
 | `browser.installTimeoutMs` | `BROWSER__INSTALL_TIMEOUT_MS` | `600000` | Wall-clock bound of one install job before it fails with `install-timeout`. |
 | `browser.installMaxBytes` | `BROWSER__INSTALL_MAX_BYTES` | `268435456` | Size bound (archive or unpacked build) before the install fails with `install-too-large`; also shown in the panel's download confirmation. |
 
@@ -271,9 +279,111 @@ persisted `BrowserSettings` row and are read per call.
 | `DELETE /browser/chrome/install` | none | `{state}` | `200`, `404` plugin disabled | harness client (loopback or bearer-auth); others `401`/`403` |
 | `GET /browser/chrome/install` | none | SSE `event: install` with `{t:"install", state, progress?, error?, code?, deps?}` | `200` stream, `404` plugin disabled | harness client (loopback or bearer-auth); others `401`/`403` |
 
-Owner decision needed: this work edits the browser panel in `plugins/browser/src/ui/`, which predates the
-rule that UI components live in `src/ui/harness`. Move the panel to `src/ui/harness/browser/` first, or edit
-it in place (same decision as `specs/browser-plugin/plan.md`).
+## Chrome discovery
+
+This section is the only home of the order and of the candidate list. Every other place points
+here, so changing the order is one edit in this table and one in `CHROME_DISCOVERY_ORDER`
+(`plugins/browser/src/backend/platform.ts`).
+
+| # | Family | `chrome.source` | Candidates |
+| --- | --- | --- | --- |
+| 1 | explicit path | `exec-path` | `BROWSER__EXECUTABLE_PATH` |
+| 2 | downloaded build | `externals` | `<externals>/chromium/<platform>-<arch>/<version>/`, newest version first, marker required |
+| 3 | settings | `configured` | settings `chromePath` |
+| 4 | environment | `env` | `CHROME_PATH` |
+| 5 | Google Chrome | `system` | per-OS list below |
+| 6 | Chromium | `system` | per-OS list below |
+| 7 | Microsoft Edge | `system` | per-OS list below |
+| 8 | Playwright cache | `playwright-cache` | installed `chromium-<rev>` with `INSTALLATION_COMPLETE`, highest revision first (numeric) |
+| 9 | none | `none` | no candidate passed |
+
+Assumption (one reading of a dictated sentence): the owner's second "Chrome" means Chromium. The
+orchestrator told the owner so. No other family is searched and there is no preferred-browser
+setting; this list overrides the longer one in the handoff.
+
+| Family | linux | darwin | win32 |
+| --- | --- | --- | --- |
+| Google Chrome | names `google-chrome`, `google-chrome-stable`, `google-chrome-beta`; `/opt/google/chrome/chrome`; flatpak `com.google.Chrome` | `Google Chrome.app`, then `Google Chrome Canary.app` | `Google\Chrome\Application\chrome.exe` |
+| Chromium | names `chromium`, `chromium-browser`; `/snap/bin/chromium`; flatpak `org.chromium.Chromium` | `Chromium.app` | `Chromium\Application\chrome.exe` |
+| Microsoft Edge | names `microsoft-edge`, `microsoft-edge-stable`; `/opt/microsoft/msedge/msedge`; flatpak `com.microsoft.Edge` | `Microsoft Edge.app` | `Microsoft\Edge\Application\msedge.exe` |
+
+- **linux:** each name is looked up in every `PATH` directory (in code, no shell), then in
+  `/usr/bin` and `/usr/local/bin`; then the fixed paths; then the flatpak export wrappers in
+  `/var/lib/flatpak/exports/bin/` and `~/.local/share/flatpak/exports/bin/`.
+- **darwin:** each bundle in `/Applications`, then `~/Applications`, at
+  `Contents/MacOS/<bundle name without .app>`.
+- **win32:** each path under `%ProgramFiles%`, `%ProgramFiles(x86)%`, then `%LOCALAPPDATA%`; an
+  unset variable is skipped.
+- **Playwright cache root:** `PLAYWRIGHT_BROWSERS_PATH` when set (the value `0` counts as unset),
+  else linux `${XDG_CACHE_HOME:-~/.cache}/ms-playwright`, darwin
+  `~/Library/Caches/ms-playwright`, win32 `%LOCALAPPDATA%\ms-playwright`. The executable inside a
+  revision follows the `playwright-core` registry table for the platform and architecture.
+- A path produced twice is tried once, at its first position.
+
+**Verification.** `IChromeProbe` (`plugins/browser/src/backend/browser/chrome-probe.ts`) checks, in
+order, that the file exists, that it is executable (`X_OK`; on win32, that it is a file), and that
+it launches headless through `BrowserDriver` with the same pipe transport the plugin uses, answers
+CDP `Browser.getVersion`, and closes within 10 000 ms. The probe uses a temporary profile and
+removes it. `<exe> --version` is not enough: a confined snap or a flatpak wrapper can answer it and
+still fail under CDP.
+
+**`searched`.** One entry `{source, candidate, outcome}` per candidate, in order, with `outcome`
+`unset | missing | not-executable | launch-failed | ok`. An env or settings key that is empty is
+recorded by its key name as `unset`.
+
+**Cost.** A passing result is cached until the settings change, an install reaches `ready`, or a
+launch of that executable fails; a run where nothing passes is never cached. Concurrent callers
+share one running probe.
+
+## Plugin structure
+
+Mandatory. A mismatch with this tree or with the import table is a refusing review finding. Sources:
+`workdocs/ai/skills/harness-plugin/SKILL.md` section 2, `workdocs/ai/skills/harness-ui-components/SKILL.md`,
+`plugins/browser/AGENTS.md`.
+
+```
+plugins/browser/src/
+  index.ts                         shared + backend (loader entry)
+  shared/                          isomorphic: contracts, models, pure rules
+    index.ts  constants.ts  errors.ts  permissions.ts  protocol.ts  settings.ts
+    url-policy.ts  view-source.ts (new)
+    models/BrowserSettings.ts
+  backend/                         Node/Nest only
+    index.ts  bundle.ts  config.ts  platform.ts
+    http/        BrowserController.ts
+    services/    BrowserSettingsService.ts  ChromeResolverService.ts  BrowserInstallService.ts
+                 BrowserRuntimeService.ts  BrowserViewRegistryService.ts  BrowserRecallService.ts
+    install/     installer.ts  playwright-installer.ts  privilege-runner.ts
+    browser/     driver.ts  playwright-driver.ts  chrome-probe.ts  manager.ts  ...  operations/
+    cdp/  dom/  screencast/  tools/  memory/
+  ui/                              Angular only
+    index.ts                       the ./ui entry
+    components/harness-browser-chrome-install/        (new)
+      harness-browser-chrome-install.component.ts / .html / .scss / .spec.ts
+      theme.ts  README.md
+    transport/browser-install-feed.ts                 (new)
+    helpers/                       existing helpers + install-flow.ts (new)
+    models/BrowserSettings.ts      existing
+    browser-panel.component.ts / .html / .scss / .spec.ts   existing, stays here
+    browser-feed.ts  dev-fake-feed.ts  theme.ts             existing, stay here
+```
+
+- The plugin owns its UI. `BrowserPanelComponent` keeps its place and name; no other file is added
+  to the root of `ui/`. A new component goes to `ui/components/<name>/` with the six files above
+  and is named `DcfHarnessBrowser<Name>Component`, selector `ngx-decaf-harness-browser-<name>`,
+  exported from `ui/index.ts`.
+- `DcfHarnessBrowserChromeInstallComponent` holds the whole no-chrome flow of S11; the panel only
+  renders it in the `no-chrome` state and retries its stream when it reports `ready`.
+- `IBrowserInstallFeed` is declared in `shared/protocol.ts`; its injection token
+  `BROWSER_INSTALL_FEED` and the default HTTP client live in `ui/transport/`.
+- `config.ts` and `platform.ts` are backend files: both need Node, and `shared/` is compiled into
+  the Angular build.
+
+| Folder | May import | Never |
+| --- | --- | --- |
+| `shared/` | `shared/`, external isomorphic packages | `node:*` and Node built-ins, `@nestjs/*`, `@angular/*`, `playwright-core`, `../backend`, `../ui` |
+| `backend/` | `backend/`, `shared/`, Node, Nest, `@decaf-ts/*`, `playwright-core` (door 1) | `../ui`, `@angular/*`, `@harness/*`, any repository `src/` path |
+| `ui/` | `ui/`, `shared/`, `@angular/*`, `@ngx-translate/core`, `rxjs`, `@decaf-ts/*` client packages, `@decaf-ts/harness/shared`, `@harness/*` | `../backend`, `node:*`, `@nestjs/*`, `playwright-core`, another plugin, `src/frontend` |
 
 ## Landing
 
@@ -286,7 +396,7 @@ it in place (same decision as `specs/browser-plugin/plan.md`).
 | Model-facing browser tool contract | 16 tool names `browser_start`, `browser_goto`, `browser_refresh`, `browser_restore_state`, `browser_new_tab`, `browser_switch_tab`, `browser_close_tab`, `browser_click`, `browser_input`, `browser_reveal_offscreen`, `browser_scroll_next_screen`, `browser_scroll_to_page`, `browser_execute_script`, `browser_observe`, `browser_view_elements`, `browser_wait`, plus `browser_recall`, with `PARAMETER_SCHEMAS` from dsh `tool-schemas.ts` (recall without legacy `facts`) | a narrower renamed tool set (breaks the dsh prompt/skill guidance and the documented parity map) |
 | View source seam (carrier boundary) | `plugins/browser/src/shared/view-source.ts` exports `IBrowserViewSource` (`attach(viewId, sink)`, `detach(viewId)`, `open(viewId, command)`, `command(viewId, command)`, `close(viewId)`, `snapshot()`) consumed by `BrowserController` and the view transport, implemented by `BrowserViewRegistryService`; a future Tauri carrier implements the same contract | controller and transport talk to the Chromium registry directly (couples the wire contract to Chromium and blocks the Tauri carrier without rewriting controllers) |
 | No-chrome payload and install wire contract | `IBrowserNoChromeInfo = {state:"no-chrome", platform, arch, searched, install:{commands, note, download?}}` carried by `GET /browser/chrome/status` and the 4503 `error`/`close` events; `GET /browser/chrome/install` SSE `event: install` `{t:"install", state, progress?, error?, code?, deps?: {status, command?, manualCommand?}}`; `POST`/`DELETE /browser/chrome/install`; all `protocol.ts` additions are optional fields or new event/command types so the finished panel keeps compiling unchanged | free-form error text only (panel cannot localize OS-specific guidance or drive the Download button); reusing the view SSE channel (the no-chrome state precedes any view stream and the install job is global, not view-scoped) |
-| Externals install layout | Downloaded browsers live under `<externals>/chromium/<platform>-<arch>/<version>/` (`platform` is `linux\|darwin\|win32`, `arch` is `x64\|arm64`, `version` is the registry browser version, e.g. `158.0.8127.18`); `externals` defaults to `<resolveHarnessHome()>/externals` (`HARNESS__HOME` or `~/.decaf-harness`, `BROWSER__EXTERNALS_DIR` override) and the folder is git-ignored; the Playwright CLI child gets `PLAYWRIGHT_BROWSERS_PATH=<externals>/chromium/<platform>-<arch>/<version>` and writes its `chromium-<revision>` directory with the `INSTALLATION_COMPLETE` marker there, so several versions coexist; discovery picks the newest installed version with marker and executable right after `BROWSER__EXECUTABLE_PATH` | `<BROWSER__DATA_DIR>/chromium` (the data dir holds outputs and `outputDir` containment, may be overridden per deployment) or Playwright's default cache (`~/.cache/ms-playwright`, a global cache shared with unrelated Playwright consumers); flat directory without version (cannot keep several versions) |
+| Externals install layout | Downloaded browsers live under `<externals>/chromium/<platform>-<arch>/<version>/` (`platform` is `linux\|darwin\|win32`, `arch` is `x64\|arm64`, `version` is the registry browser version, e.g. `158.0.8127.18`); `externals` defaults to `<resolveHarnessHome()>/externals` (`HARNESS__HOME` or `~/.decaf-harness`, `BROWSER__EXTERNALS_DIR` override) and the folder is git-ignored; the Playwright CLI child gets `PLAYWRIGHT_BROWSERS_PATH=<externals>/chromium/<platform>-<arch>/<version>` and writes its `chromium-<revision>` directory with the `INSTALLATION_COMPLETE` marker there, so several versions coexist; discovery reads it as the `externals` family of `## Chrome discovery` | `<BROWSER__DATA_DIR>/chromium` (the data dir holds outputs and `outputDir` containment, may be overridden per deployment) or Playwright's default cache (`~/.cache/ms-playwright`, a global cache shared with unrelated Playwright consumers); flat directory without version (cannot keep several versions) |
 | Privilege escalation seam | `plugins/browser/src/backend/install/privilege-runner.ts` exports `IChromePrivilegeRunner` (`run(argv, options: {signal})` returning `installed\|declined\|unavailable\|failed`); the default runner spawns `pkexec <argv>` (polkit dialog; the harness never sees or stores the password), and tests inject a fake runner with no real `pkexec` | `sudo` through a shell (needs a TTY and cannot show a polkit dialog), running the package install in-process (no root, no user consent), or leaving the Linux deps step as a printed command only (the owner requires the Download flow to try the root step itself) |
 
 - Nothing else in this change is hard to reverse.
@@ -297,13 +407,14 @@ The product ships per OS (Linux, macOS, Windows) and will also ship as a desktop
 Tauri. This change writes no Tauri code; it keeps these constraints true so the carrier can land
 later (`TICKET-18-12-2026-02-browser-tauri-native-webview-carrier-def.md`).
 
-- **One platform module.** OS-specific rules live in `plugins/browser/src/shared/platform.ts`
-  (pure functions taking `platform`, `arch`, `env`, `homedir`, `osRelease`): system Chrome paths
-  built with `node:path`, arch normalization, the externals path layout with platform/arch/version
+- **One platform module.** OS-specific rules live in `plugins/browser/src/backend/platform.ts`
+  (pure functions taking `platform`, `arch`, `env`, `homedir`, `osRelease`): the candidates of
+  `## Chrome discovery`, arch normalization, the externals path layout with platform/arch/version
   segments, supported Chrome for Testing build selection, the Linux deps command resolved from
-  `/etc/os-release` for apt/dnf/pacman, and manual install commands. No other module branches on
-  `process.platform`; discovery never invokes a shell. Unit tests cover the win32, darwin and
-  linux branches.
+  `/etc/os-release` for apt/dnf/pacman, and manual install commands. Paths are joined with
+  `path.win32` or `path.posix` chosen by the `platform` argument, never the host's `path`, so one
+  host tests every OS. No other module branches on `process.platform`; discovery never invokes a
+  shell. Unit tests cover the win32, darwin and linux branches.
 - **Portable archive on every OS.** The main path on Linux, macOS and Windows is the portable
   Chrome for Testing archive extracted under `externals` (no administrator, no permission dialog
   for the download itself); the official Chrome installer (`.exe`, `.msi`, `.pkg`, `.dmg`) is
@@ -341,8 +452,8 @@ no-chrome state without failing boot.
 4. WHEN `PUT /browser/settings` receives `{settings:{headless:false}}` THEN the singleton `BrowserSettings` row SHALL persist `headless:false` and a later `GET /browser/settings` after a server restart SHALL return `headless:false`.
 5. IF a settings patch sets `chromePath:"bin/chrome"`, `outputDir` outside the browser data dir, an unknown `approvalMode`, or `viewportWidth:0` THEN the server SHALL answer 422 naming the failing field and persist nothing.
    - `chromePath: "bin/chrome"` → 422 field `chromePath`; `outputDir: "/outside"` with data dir `/data/browser` → 422 field `outputDir`; `approvalMode: "sometimes"` → 422 field `approvalMode`; `viewportWidth: 0` → 422 field `viewportWidth`; valid `{headless:false}` → 200.
-6. WHEN `GET /browser/chrome/status` is called THEN it SHALL return 200 `{state, chrome, activeSessions}` where `chrome.source` is the first existing entry in the order `BROWSER__EXECUTABLE_PATH` (`exec-path`), the `externals` download (`externals`, `<externals>/chromium/<platform>-<arch>/<version>/` newest installed version with marker and executable), settings `chromePath` (`configured`), `CHROME_PATH` env (`env`), per-OS system paths (`system`), Playwright browser cache (`playwright-cache`), none; `state` is `ready` when one resolves and `no-chrome` otherwise; an installed system Chrome is reported as `system` and requires no download.
-   - `BROWSER__EXECUTABLE_PATH` exists plus `/usr/bin/google-chrome` → `exec-path`; only `/usr/bin/google-chrome` → `system`; an `externals` build plus `/usr/bin/google-chrome` → `externals` (externals precedes configured/env/system); `externals` with two version directories → the newest version with marker and executable; only the Playwright cache → `playwright-cache`; none → `no-chrome` with `chrome.source:"none"` and no `path`.
+6. WHEN `GET /browser/chrome/status` is called THEN it SHALL return 200 `{state, chrome, activeSessions}` where `chrome.source` and `chrome.path` name the first candidate, in the order of `## Chrome discovery`, that passes its verification; a candidate that is missing, not executable or fails the launch check SHALL be recorded in `searched` and the next one tried; `state` is `ready` when one passes and `no-chrome` otherwise; an installed system browser is reported as `system` and requires no download; a second call after a pass SHALL launch no new probe, and concurrent calls SHALL share one.
+   - every family present → `exec-path`; an `externals` build plus Google Chrome → `externals`; two `externals` versions → the newest with marker; Google Chrome, Chromium and Edge present → Google Chrome; Google Chrome failing the launch check plus Chromium → Chromium, with Google Chrome recorded `launch-failed`; only `/snap/bin/chromium`, failing, plus Edge → Edge; only the Playwright cache with revisions 999 and 1254 → `playwright-cache` at 1254; `BROWSER__EXECUTABLE_PATH` pointing to a missing file plus Google Chrome → `system`; none → `no-chrome` with `chrome.source:"none"` and no `path`.
 7. IF no Chrome executable resolves THEN the plugin SHALL still load and `GET /browser/settings` SHALL answer 200; a view `open` SHALL emit SSE `{t:"error",code:"no-chrome",message,noChrome}` followed by `{t:"close",code:4503,reason:"no-chrome",noChrome}` where both `noChrome` payloads equal the `GET /browser/chrome/status` no-chrome payload.
 8. WHEN the persisted `enabled` setting is false at activation THEN the bundle SHALL register no browser tools and no `tool:skt-browser` prompt section, `GET /browser/settings` SHALL stay 200, and `GET /browser/chrome/status` SHALL report `state:"disabled"`; WHEN a browser tool is invoked while a live settings update has `enabled:false` THEN it SHALL return an error result naming the disabled browser.
 
@@ -445,10 +556,10 @@ download.
 
 **Acceptance Criteria**
 
-46. WHEN `GET /browser/chrome/status` is called and no Chrome resolves THEN it SHALL answer 200 `{state:"no-chrome", chrome:{source:"none"}, activeSessions, platform, arch, searched, install:{commands, note, download}}` where `platform` is `linux|darwin|win32`, `arch` is the normalized `x64|arm64`, `searched` lists every env key and candidate path checked in discovery order (including the `externals` root), `install.commands` lists the per-OS manual commands, `install.note` explains the alternatives, `install.download` is `{browser:"Chrome for Testing", version:"158.0.8127.18", url, maxBytes}` from the `playwright-core` registry and `browser.installMaxBytes`, and no secret or credential appears in any field.
-   - linux x64 with no Chrome → `platform:"linux"`, `arch:"x64"`, `searched` contains `BROWSER__EXECUTABLE_PATH`, the `externals` root, `CHROME_PATH`, `/usr/bin/google-chrome` and the Playwright cache path; `install.commands` contains `node node_modules/playwright-core/cli.js install chromium` and the Linux package suggestion; Windows x64 → `platform:"win32"`, backslash system paths, winget/choco suggestions.
-47. WHEN the `platform` helpers are called for win32, darwin and linux THEN they SHALL return that OS's system Chrome paths built with `node:path`, the normalized architecture, the `externals` path layout for platform/arch/version, the supported Chrome for Testing build (linux x64/arm64, darwin x64/arm64, win32 x64; win32 arm64 unsupported) and the per-OS manual install command list; discovery SHALL NOT spawn a shell and SHALL NOT hard-code a `localhost` origin.
-   - win32 x64 → `C:\Program Files\Google\Chrome\Application\chrome.exe` and `<externals>\chromium\win32-x64\<version>`; darwin arm64 → `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`; linux arm64 → build `chrome-linux-arm64/chrome`; win32 arm64 → no build.
+46. WHEN `GET /browser/chrome/status` is called and no Chrome resolves THEN it SHALL answer 200 `{state:"no-chrome", chrome:{source:"none"}, activeSessions, platform, arch, searched, install:{commands, note, download}}` where `platform` is `linux|darwin|win32`, `arch` is the normalized `x64|arm64`, `searched` lists every candidate of `## Chrome discovery` for that OS as `{source, candidate, outcome}` in discovery order (unset env and settings keys by name, the `externals` root when it holds no build), `install.commands` lists the per-OS manual commands, `install.note` explains the alternatives, `install.download` is `{browser:"Chrome for Testing", version:"158.0.8127.18", url, maxBytes}` from the `playwright-core` registry and `browser.installMaxBytes`, and no secret or credential appears in any field.
+   - linux x64 with no Chrome → `platform:"linux"`, `arch:"x64"`, `searched` contains `BROWSER__EXECUTABLE_PATH` and `CHROME_PATH` as `unset`, and the `externals` root, `/usr/bin/google-chrome`, `/snap/bin/chromium`, `/opt/microsoft/msedge/msedge` and the Playwright cache root as `missing`; `install.commands` contains `node node_modules/playwright-core/cli.js install chromium` and the Linux package suggestion; Windows x64 → `platform:"win32"`, backslash system paths, winget/choco suggestions.
+47. WHEN the `platform` helpers are called for win32, darwin and linux THEN they SHALL return that OS's candidates exactly as `## Chrome discovery` lists them, with that OS's path separator, the normalized architecture, the `externals` path layout for platform/arch/version, the supported Chrome for Testing build (linux x64/arm64, darwin x64/arm64, win32 x64; win32 arm64 unsupported) and the per-OS manual install command list; discovery SHALL NOT spawn a shell and SHALL NOT hard-code a `localhost` origin. Tests SHALL pass the environment, home, file system and probe as fixtures for the three OSes and SHALL NOT read the host's browsers.
+   - win32 x64 → `C:\Program Files\Google\Chrome\Application\chrome.exe` first, `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe` among the Edge candidates, and `<externals>\chromium\win32-x64\<version>`; darwin arm64 → `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` before `/Users/u/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`; linux with `PATH=/custom/bin` → `/custom/bin/google-chrome` before `/usr/bin/google-chrome`; `XDG_CACHE_HOME=/c` → cache root `/c/ms-playwright`; linux arm64 → build `chrome-linux-arm64/chrome`; win32 arm64 → no build.
 
 ### S10: In-app Chromium download and install (P1)
 
@@ -466,7 +577,7 @@ system-library step through `pkexec`, and discovery picks it up with no restart.
 52. IF the installer child exits non-zero, the job exceeds `browser.installTimeoutMs` (600 000 ms by default), the archive or unpacked build exceeds `browser.installMaxBytes` (268 435 456 bytes by default), or verification (`INSTALLATION_COMPLETE` marker present, executable file present, `<exe> --version` exiting 0 within 10 000 ms and reporting the registry browser version) fails for any reason other than the Linux missing-shared-library case of AC 56 THEN the service SHALL emit `{t:"install", state:"failed", code}` with `code` one of `install-failed`, `install-verify-failed`, `install-timeout` or `install-too-large`, remove the partial build directory, keep the server running and write no secret to logs.
    - child exit 1 → `install-failed`; timer past 600 000 ms → `install-timeout`; sampled size over cap → `install-too-large`; marker missing or `--version` mismatch → `install-verify-failed`.
 53. WHEN `POST /browser/chrome/install` is called after a failed or cancelled install THEN a fresh install SHALL start with no stale job state and no partial build directory present.
-54. WHEN an install reaches `ready` THEN `GET /browser/chrome/status` SHALL answer 200 with `state:"ready"`, `chrome.source:"externals"` and the installed executable path with no server restart, and a view `open` SHALL launch that executable.
+54. WHEN an install reaches `ready` with a build that passes the launch check THEN `GET /browser/chrome/status` SHALL answer 200 with `state:"ready"`, `chrome.source:"externals"` and the installed executable path with no server restart, and a view `open` SHALL launch that executable; IF the build does not launch because its Linux libraries are still missing (AC 56 `declined`, `unavailable` or `failed`) THEN discovery SHALL fall through, the panel SHALL keep showing `deps.manualCommand`, and the next status call SHALL probe the build again.
 55. IF the detected platform and architecture have no Chrome for Testing build THEN `POST /browser/chrome/install` SHALL answer 422 `{code:"unsupported-platform"}`, spawn no child, and `GET /browser/chrome/install` SHALL report no running job.
 56. WHEN on Linux `<exe> --version` after extraction fails with a missing shared library (stderr containing `error while loading shared libraries`) THEN the service SHALL enter state `installing-deps`, resolve the deps plan from `/etc/os-release` through `platform` (Debian/Ubuntu family → `node node_modules/playwright-core/cli.js install-deps chromium`; Fedora/RHEL family → `dnf install -y ...`; Arch family → `pacman -S --needed --noconfirm ...`; unknown → the Playwright `install-deps` command), emit `{t:"install", state:"installing-deps", deps:{status:"running", command, manualCommand}}` where `command` is the exact `pkexec ...` line and `manualCommand` is the `sudo ...` line, run it through `IChromePrivilegeRunner` (default `pkexec`, the harness never sees the password), and on exit 0 re-run `--version`; when `--version` then matches, state `ready` carries `deps.status:"installed"`, while pkexec missing (ENOENT), exit 127 (no polkit agent) or exit 126 (dialog dismissed) keeps the browser installed and reaches `ready` with `deps.status` `unavailable` or `declined` plus `manualCommand`, and any other non-zero exit reaches `ready` with `deps.status:"failed"` plus `manualCommand`; no real `pkexec` runs in tests (injected fake runner).
    - fake runner `installed` → `ready`, `deps.status:"installed"`; `declined` → `ready`, `deps.status:"declined"`, `manualCommand`; `unavailable` → `ready`, `deps.status:"unavailable"`, `manualCommand`; `failed` → `ready`, `deps.status:"failed"`, `manualCommand`.
@@ -498,6 +609,18 @@ carrier.
 63. WHEN the docs are checked THEN `plugins/browser/README.md`, `plugins/browser/AGENTS.md` and `PARITY.md` §4.1 SHALL record the discovery order, the three install routes, the config keys, the `externals` layout, the Linux `pkexec` deps step, the `IBrowserViewSource` seam, the ported `chrome-install.ts` row and the Tauri carrier deferred to `TICKET-18-12-2026-02-browser-tauri-native-webview-carrier-def.md`, and no file under `plugins/browser/src` or `src/frontend/src` SHALL contain Tauri code from this change.
 64. WHEN the repository is checked THEN `.gitignore` SHALL ignore the `externals/` directory, the installer SHALL write only the portable Chrome for Testing archive extraction under `<externals>/chromium/<platform>-<arch>/<version>/`, no task code SHALL execute an official Chrome installer (`.exe`, `.msi`, `.pkg`, `.dmg`), and the ticket SHALL mention the official installer as an optional alternative.
 
+### S13: Plugin structure (P1)
+
+The plugin keeps the agreed shape, so no later move is needed.
+
+**Acceptance Criteria**
+
+65. WHEN the source tree of `plugins/browser/src` is listed THEN it SHALL match `## Plugin structure`: only `index.ts`, `shared/`, `backend/` and `ui/` at the root, only the listed entries at the first level of each folder, and every folder of `ui/components/` holding its component `.ts`, `.html`, `.scss` and `.spec.ts`, `theme.ts` and `README.md`, with a class named `DcfHarnessBrowser<Name>Component` exported from `ui/index.ts`.
+   - an extra `ui/foo.component.ts`, a `shared/platform.ts`, or a component folder without `README.md` → reported by path.
+66. WHEN the imports of every file under `plugins/browser/src` are read (static, dynamic, type-only and re-exports) THEN none SHALL cross the import table of `## Plugin structure`.
+   - `shared/x.ts` importing `node:path`, `ui/x.ts` importing `../backend/index.js`, `backend/x.ts` importing `@angular/core` → each reported by file and specifier.
+67. WHEN the panel is in `no-chrome` THEN it SHALL render `DcfHarnessBrowserChromeInstallComponent` with the payload, and WHEN that component reports `ready` THEN the panel SHALL retry its view stream once; both component specs SHALL run in the frontend runner with their names in its output.
+
 ## Out of scope
 
 | Excluded | Why |
@@ -509,6 +632,8 @@ carrier.
 | `browser_recall` legacy `facts` records | dsh has no caller for `recordBrowserFacts` outside tests; bundles, records and observation reads are kept. |
 | LLM image parts from `browser_view_elements` | Harness tool results are text-only; clips are written to files and returned as paths/metadata. |
 | New agent-tool URL policy behavior | dsh applies `urlPolicy` only to viewer navigation and owned-page interception; the agent tools keep the access-challenge guard only. A policy on agent navigation is a product change, not this port. |
+| Other browser families, a preferred-browser setting and the Windows `App Paths` registry key | The owner closed the family list on 2026-12-21; the registry key only repeats installs the fixed paths already cover. |
+| Moving `BrowserPanelComponent`, `browser-feed.ts` or other existing `ui/` files, and the ng-packagr build of `./ui` | They stay where they are (owner rule); packaging belongs to the plugin-owned UI migration. |
 | System-prompt/skill text changes beyond the ported `tool:skt-browser` section | Prompt text is copied from dsh; later tuning is separate. |
 
 ## Assumptions
@@ -518,7 +643,7 @@ carrier.
 | Driver dependency declaration | `playwright-core@1.65.0` added to `plugins/browser/package.json` dependencies; resolution uses the copy already present in root `node_modules` (via devDependency `@playwright/test`), so no install is needed to build or test; the owner/orchestrator runs `npm install` later to sync `package-lock.json` | P2 decision: implementer dispatches may not install packages, and `playwright-core` is already available; runtime manifest must still declare it | n |
 | Real-Chromium test in CI | Integration real-Chrome test runs when a Chrome binary resolves and skips (exit 0) otherwise; the optional real-install test runs only with `BROWSER_REAL_INSTALL=1` and skips (exit 0) otherwise | CI image availability and network are unknown; local box has `/usr/bin/google-chrome`; default suites never download Chromium | n |
 | In-app installer tool | Spawned `node node_modules/playwright-core/cli.js install chromium` child with `PLAYWRIGHT_BROWSERS_PATH=<externals>/chromium/<platform>-<arch>/<version>`; no `@puppeteer/browsers` dependency | `playwright-core@1.65.0` is already resolvable (door 1) and its own CLI drives its registry; the in-process registry API exposes no abort/progress hook and itself forks `entry/oopBrowserDownload.js`; `PLAYWRIGHT_BROWSERS_PATH` is read at module load so the child env is the reliable override (`evidence/INSTALLER-CONTEXT.md`) | n |
-| Externals install location | `<externals>/chromium/<platform>-<arch>/<version>/` with `externals` defaulting to `<HARNESS__HOME or ~/.decaf-harness>/externals` (`resolveHarnessHome()` in `src/core/config.ts`), `BROWSER__EXTERNALS_DIR` override; git-ignored; discovery right after `BROWSER__EXECUTABLE_PATH`; newest version with marker and executable | Owner correction: downloaded Chromium lives in an `externals` folder inside the per-user harness home (not `BROWSER__DATA_DIR`); platform/version subfolders let several versions coexist; Playwright's `chromium-<revision>` directory sits inside the version folder | n |
+| Externals install location | `<externals>/chromium/<platform>-<arch>/<version>/` with `externals` defaulting to `<HARNESS__HOME or ~/.decaf-harness>/externals` (resolved in `backend/config.ts`, same rule as `resolveHarnessHome()` in `src/core/config.ts`), `BROWSER__EXTERNALS_DIR` override; git-ignored; its place in discovery is in `## Chrome discovery` | Owner correction: downloaded Chromium lives in an `externals` folder inside the per-user harness home (not `BROWSER__DATA_DIR`); platform/version subfolders let several versions coexist; Playwright's `chromium-<revision>` directory sits inside the version folder | n |
 | Install location and bounds | `browser.installTimeoutMs` 600 000 ms; `browser.installMaxBytes` 268 435 456 bytes | Values configurable through `BrowserEnvironment`; download itself needs no admin/sudo | n |
 | Install verification | `INSTALLATION_COMPLETE` marker + executable file + `<exe> --version` within 10 s matching registry version 158.0.8127.18; Linux missing-shared-library stderr routes to the deps step instead of `install-verify-failed` | `playwright-core` has no checksum manifest; HTTPS CDN and Playwright's `content-length` check precede the marker (`evidence/INSTALLER-CONTEXT.md`) | n |
 | Install progress stream | Dedicated `GET /browser/chrome/install` SSE route carrying `{t:"install", state, progress?, deps?}`; states are authoritative, `progress` is filled when the CLI child reports a percentage | The no-chrome state precedes any view stream and the install job is global, not view-scoped | n |
@@ -529,17 +654,20 @@ carrier.
 | Effective loopback allowlist | Comma-union of `BROWSER__ALLOWED_LOOPBACK` and the `open` command `allowedLoopback` | The finished panel sends its allowlist input; server config remains the floor and the always-allowed set is folded in by `urlPolicy` | n |
 | Session cleanup trigger | `workspace/session-archived` parallel channel plus plugin disable disposer | decaf has no `session/disposed`; `WORKSPACE_SESSION_ARCHIVED_CHANNEL` is the archive hook | n |
 | Settings live application | Services read the persisted `BrowserSettings` row per call; `headless` flip restarts running managers; `enabled:false` blocks tools | dsh keeps live settings per call and restarts on headless change | n |
-| Browser tool approval mapping | All browser tools declare `requiresApproval:true`; a `tools/pre-execute` listener installed before the guard allows calls that do not ask under `approvalMode` (`off`, non-mutating, guide-only) and defers the rest to the harness guard/approval handler | maps dsh `approvalMode` onto the existing harness guard without changing core | n |
+| Browser tool approval mapping | Each browser tool implements `requiresApprovalFor(args)` (`src/core/tools/Tool.ts:180`): false for calls that do not ask under `approvalMode` (`off`, non-mutating, guide-only), true for the rest, which the harness guard decides; it is synchronous, so it reads an in-memory snapshot kept by `BrowserSettingsService` | the guard is the first `tools/pre-execute` registration (`src/core/AGENTS.md`), so a plugin listener cannot run before it; the per-call hook gives the same AC 20 outcome | n |
 | `browser_recall` durable source | `tool/result` events read through `ctx.sessions` (`payload.result.meta.browserContext`) | decaf ToolRegistry persists `{call, result, message}`; no dsh surface nodes | n |
 | Browser data directory | `BROWSER__DATA_DIR` env override; default `<HARNESS__HOME or ~/.decaf-harness>/browser`; outputs under `<dataDir>/outputs` | `validateBrowserSettingsPatch` contains `outputDir` inside the browser data dir; harness home default is `~/.decaf-harness` | n |
 
-**Open questions:** none - the two execution prerequisites (dependency install and CI Chrome presence) and the installer choices are recorded above with defaults; no product decision is unresolved.
+| Discovery reading | The second "Chrome" in the owner's sentence is Chromium (`## Chrome discovery`) | Voice dictation; the orchestrator told the owner | n |
+| Install `ready` without libraries | `ready` means the archive is installed; discovery still requires a launch, so a build whose Linux libraries are missing is not chosen (AC 54) | AC 56 keeps `ready` when the root step is declined, and the launch check would otherwise contradict AC 54 | n |
+
+**Open questions:** none blocks the build. Amendment 3 is approved.
 
 ## Sources
 
 - dsh `src/tools/browser/**` — port reference (read-only) — agent tools, runtime, manager, CDP/DOM, Chrome resolution, identity, window fit, access guard, output limiter, recall evidence (`evidence/DSH-MAP.md` §1); `chrome-install.ts` is ported through the `playwright-core` CLI (`evidence/INSTALLER-CONTEXT.md`).
 - dsh `src/web-sidebar/extended/services/screencast*.ts` and `client/design-runtime.ts` — port reference (read-only) — view registry, pure screencast rules, permissions, page scripts, design runtime, launch wiring; dsh `client/native-*` is the deferred Tauri carrier reference (`TICKET-18-12-2026-02-browser-tauri-native-webview-carrier-def.md`).
-- `plugins/browser/src/shared/**`, `src/backend/index.ts`, `src/ui/**`, `plugins/browser/README.md`, `plugins/browser/AGENTS.md` — existing client contracts and round-1 state (panel no-chrome block `browser-panel.component.ts:317`, `browser-panel.component.html:225-244`, i18n keys `en.json:1932` / `pt.json:1837`).
+- `plugins/browser/src/shared/**`, `src/backend/index.ts`, `src/ui/**`, `plugins/browser/README.md`, `plugins/browser/AGENTS.md` — existing client contracts and round-1 state (panel no-chrome block `browser-panel.component.ts:333-355`, `browser-panel.component.html:225-246`, i18n keys `en.json:2121` / `pt.json:2026`).
 - `src/plugins/types.ts`, `src/plugins/PluginLoaderService.ts`, `src/plugins/AGENTS.md`, `src/server/bootstrap.ts`, `src/core/config.ts` (`harness.home` default `~/.decaf-harness`, `HARNESS__HOME`, `resolveHarnessHome()`/`harnessHomePath()`), `src/core/tools/**`, `src/core/workspace/WorkspaceRegistry.ts`, `src/core/session/SessionLogService.ts` — target-side architecture cited in Shape/Surface; `.gitignore` gains the `externals/` rule.
 - `node_modules/playwright-core@1.65.0` (`package.json`, `cli.js`, `browsers.json`, `lib/coreBundle.js`, `lib/serverRegistry.js`) — installer registry, CLI commands, supported builds (`evidence/INSTALLER-CONTEXT.md`).
 - `workdocs/ai/specs/browser-plugin/analysis.md` and `plan.md` — earlier browser-plugin analysis and plan; backend scope reused, changed and dropped per `REPORT.md`.

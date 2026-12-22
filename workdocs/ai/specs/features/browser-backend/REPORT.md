@@ -1,6 +1,8 @@
 # Browser backend — flow report
 
-**Base commit:** c8730abb57a36a3844ecb9be4ae5ecffe76ed0bd
+**Base commit:** 97e8125 (branch `spec/terminal-plugin-owned-ui`, shared with the terminal task)
+
+First written at `c8730ab`, amended 2026-12-18 at `4204e5e`, rebased and amended 2026-12-21 at `97e8125`.
 
 ## Playbook
 
@@ -63,11 +65,76 @@ scope; only the Tauri native webview carrier is deferred
 
 `DECISION FLAGGED FOR REVIEW: install progress on a dedicated GET /browser/chrome/install SSE route vs reusing the view SSE channel — the no-chrome state exists before any view stream and the install job is global, not view-scoped; states are authoritative and progress is best-effort from the CLI child output.`
 
-`DECISION FLAGGED FOR REVIEW: install location = <externals>/chromium/<platform>-<arch>/<version>/ with externals defaulting to <HARNESS__HOME or ~/.decaf-harness>/externals (`resolveHarnessHome()` in `src/core/config.ts`, `BROWSER__EXTERNALS_DIR` override), git-ignored, discovery right after `BROWSER__EXECUTABLE_PATH`, newest installed version with marker and executable — owner correction: the downloaded Chromium goes to an `externals` folder inside the per-user harness home, not `BROWSER__DATA_DIR`; platform and version subfolders let several versions coexist; Playwright's `chromium-<revision>` directory sits inside the version folder.`
+`DECISION FLAGGED FOR REVIEW: install location = <externals>/chromium/<platform>-<arch>/<version>/ with externals defaulting to <HARNESS__HOME or ~/.decaf-harness>/externals (`resolveHarnessHome()` in `src/core/config.ts`, `BROWSER__EXTERNALS_DIR` override), git-ignored, its place in discovery now stated only in `plan.md` `## Chrome discovery`, newest installed version with marker and executable — owner correction: the downloaded Chromium goes to an `externals` folder inside the per-user harness home, not `BROWSER__DATA_DIR`; platform and version subfolders let several versions coexist; Playwright's `chromium-<revision>` directory sits inside the version folder.`
 
 `DECISION FLAGGED FOR REVIEW: Linux deps step = after extraction, a missing shared library (`error while loading shared libraries`) enters state `installing-deps`; `platform` resolves the command from `/etc/os-release` (Debian/Ubuntu → `node node_modules/playwright-core/cli.js install-deps chromium`; Fedora/RHEL → `dnf install -y ...`; Arch → `pacman -S --needed --noconfirm ...`; unknown → Playwright `install-deps`), run through `IChromePrivilegeRunner` as `pkexec <argv>` with the exact command shown in the panel and a `sudo ...` manual fallback; decline (126), unavailable (ENOENT or 127) and failure keep the browser installed and reach `ready` with the matching `deps.status` — owner correction: the Download flow tries the root step itself through polkit (the harness never sees the password) instead of only printing a command; Playwright's own `install-deps` only supports apt-get (`coreBundle.js:33769-33815`), so dnf/pacman use the runtime-resolved package manager (package names unverified, recorded in `evidence/INSTALLER-CONTEXT.md`).`
 
 `DECISION FLAGGED FOR REVIEW: macOS and Windows main path = portable Chrome for Testing archive extracted under `externals` with no administrator and no permission dialog; official Chrome installers (`.exe`, `.msi`, `.pkg`, `.dmg`) are never run in this spec and are recorded in `TICKET-18-12-2026-02-browser-tauri-native-webview-carrier-def.md` as an optional alternative — owner correction; `@puppeteer/browsers`/`install-deps` per-distro packages are not used.`
+
+### Amendment 2026-12-21 (amend 3, base `97e8125`)
+
+Source: `workdocs/ai/artifacts/HANDOFF-21-12-2026-07-browser-backend-with-chrome-install.md`. The
+owner decided the discovery order and the family list on 2026-12-21; the words are in `plan.md`,
+relayed by the orchestrator. Everything else in this amendment waits for the owner's review.
+
+| Changed | Where |
+| --- | --- |
+| Discovery order, families, per-OS candidates, launch check, `searched` outcomes, in one place | plan `## Chrome discovery`; AC 6, 46, 47; C6, C48, C49 |
+| `ready` after a declined Linux libraries step | AC 54, C56 |
+| Tree and import table, new install component, both component specs run | plan `## Plugin structure`; AC 65-67; C67-C69 |
+
+Drift fixed: `config.ts` and `platform.ts` were planned in `shared/`, which takes no `node:*`
+import; the plugin was told to use `src/core/config.ts`, which it may not import; the approval
+mapping relied on a listener running before the guard, which the pipeline does not allow
+(`src/core/AGENTS.md`); `BUG-17-12-2026-05` and `-06` are closed and the frontend runner works; the
+commit subject is `DECAF-895 ...`; new classes use `dcf-`; line references to the panel, the i18n
+files and `src/core/config.ts` moved; the "Owner decision needed" note was stale.
+
+`DECISION FLAGGED FOR REVIEW: `chrome.source:"externals"` only for a downloaded build that launches vs always after `ready` — AC 56 reaches `ready` even when the Linux libraries step is declined, and the owner's launch check would refuse that build; the panel keeps the manual command and the next status call probes again.`
+
+`DECISION FLAGGED FOR REVIEW: the no-chrome flow as a new component `DcfHarnessBrowserChromeInstallComponent` in `ui/components/` vs more markup inside `BrowserPanelComponent` — the placement rule sends new UI to `ui/components/<name>/` and the panel stays where it is.`
+
+`DECISION FLAGGED FOR REVIEW: `searched` entries as `{source, candidate, outcome}` vs plain strings — with a launch check, a user whose browser is installed but fails needs to see why; no consumer exists yet.`
+
+`DECISION FLAGGED FOR REVIEW: boundaries checked by a jest test under `tests/unit/plugins/browser` vs a block in the root `eslint.config.js` — the terminal task may edit that file, and the test needs no shared file.`
+
+## Shared files
+
+`workdocs/ai/specs/features/terminal-plugin-owned-ui` did not exist when this was written
+(2026-12-21), so the terminal side comes from the planner dispatch and `HANDOFF-21-12-2026-06`.
+Read its spec again before starting a waiting slice.
+
+| File | Browser needs it for | Slice |
+| --- | --- | --- |
+| `src/frontend/tsconfig.spec.json` | the plugin spec glob (below) | C69 in S11/S13 |
+| `src/frontend/src/vitest.config.ts` | only if a browser spec needs an alias it lacks | C69 in S11/S13 |
+| `PARITY.md` | section 4.1 rows | S8, S12 (C46, C64) |
+| `package-lock.json` | sync after `playwright-core` is declared in `plugins/browser/package.json`; owner or orchestrator runs it, the build does not need it | after S1 |
+
+Not needed: root `package.json`, root `eslint.config.js`, `jest.config.cjs`, root `AGENTS.md`,
+`src/frontend/tsconfig.json`, `tsconfig.browser-app.json` (it already includes
+`plugins/browser/src/{ui,shared}/**`).
+
+**What the browser needs from the frontend runner.** `npm run test:frontend -- <spec>` works at the
+base for `src/ui` specs, and answers "No tests found" for `plugins/browser/src/ui` because
+`src/frontend/tsconfig.spec.json` includes no plugin path. It needs one `include` entry,
+`../../plugins/*/src/ui/**/*.spec.ts`, which also serves the terminal. If the terminal task adds a
+glob for `plugins/terminal` only, the browser adds its own line after that lands. The existing
+`browser-panel.component.spec.ts` has never run in this runner, so failures may appear on its first run.
+
+| Slices | Start |
+| --- | --- |
+| S1, S9, S2, S3, S4, S5, S6, S7, S10, C67 and C68 | now, in parallel with the terminal: they touch only `plugins/browser/**`, `tests/unit/plugins/browser/**`, `tests/integration/server/browser-plugin*` and `.gitignore` |
+| S11 helper, component files, transport and i18n (C59-C62, C65) | now, after S10 |
+| C69; S12 except `PARITY.md`; S8 | C69 waits for the spec glob; the `PARITY.md` rows wait for the terminal's last edit there |
+
+The order inside the browser build is still sequential, one implementer: the structure test, the
+driver seam and `chrome-probe.ts` first, because C6 needs them; then S1 with S9, S2-S7, S10, S11,
+S12, S8. Both tasks share one working tree and one index: commit with explicit paths only.
+
+## Regression test
+
+required: the existing `tests/unit/plugins/browser/*.test.ts` and `plugins/browser/src/ui/helpers/*.spec.ts` pass unchanged (C62), and `browser-panel.component.spec.ts` guards the finished panel once it runs (C69).
 
 ## Throughput
 
@@ -109,6 +176,11 @@ Not a bug task; no repro hypotheses. Facts confirmed before the spec:
   (`evidence/CHROMIUM-CONTROL-CONTEXT.md`).
 
 ## Baseline gates
+
+Rerun at `97e8125` on 2026-12-21: plugin typecheck, root typecheck and `npx eslint plugins/browser`
+exit 0; shared browser tests 3 suites / 17 tests; UI helper specs 6 files / 32 tests; the plugin
+compiles (emitted to a temporary folder). Root build, root lint and the full suite were not rerun.
+The table below is the first run.
 
 Scoped to `plugins/browser` at base `c8730ab` (`evidence/BASELINE.md`,
 `evidence/baseline-raw.log`):
@@ -161,7 +233,7 @@ was built and is not in the spec-lean schema. Reused for the backend scope:
   with the in-app Chrome installer (child-process lifecycle, SSE progress, cancel/timeout/size/
   verify failure modes, `pkexec` Linux deps step through a fakeable privilege runner, `externals`
   layout under the harness home), a per-OS platform module, the `IBrowserViewSource` seam, and a
-  panel no-chrome/Download/deps UI slice with en/pt copy — 64 ACs, 66 checks, 9 one-way doors,
+  panel no-chrome/Download/deps UI slice with en/pt copy — 67 ACs, 69 checks, 9 one-way doors,
   >100 files; still above the single-builder budget and requires sequential slices.
 
 ## Tokens
