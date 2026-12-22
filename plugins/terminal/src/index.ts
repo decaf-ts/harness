@@ -12,7 +12,8 @@
  * the persisted and settings models, pure contracts, defaults, and errors;
  * `backend/` holds the services, tools, controller, server config, and bundle
  * registration;
- * `ui/` exposes the decorated models for the client contribution plane.
+ * `ui/` holds the Angular terminal panel, its replaceable PTY transport and the client
+ * exports of the decorated models (`@decaf-ts/harness-terminal/ui`), and is not re-exported here.
  */
 export * from "./shared/index";
 export * from "./backend/index";
