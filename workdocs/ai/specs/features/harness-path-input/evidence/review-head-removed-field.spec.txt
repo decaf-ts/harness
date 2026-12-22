@@ -1,0 +1,40 @@
+// Reviewer probe. Fails at 28d0ec9: { path: '', log: [''] }. Copy next to the component as *.spec.ts to run it.
+import { expect, it } from 'vitest';
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideTranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
+import { NgxMediaService } from '@decaf-ts/for-angular';
+import { DcfHarnessPathInputComponent } from '@harness/ui';
+
+@Component({
+  imports: [DcfHarnessPathInputComponent],
+  template: `@if (shown()) {
+    <ngx-decaf-harness-path-input [(value)]="path" (valueChange)="log.push($event)" [listEntries]="source" />
+  }`,
+})
+class Host {
+  shown = signal(true);
+  path = signal('/srv/project');
+  log: string[] = [];
+  source = (path = '/root') => of({ path, entries: [] });
+}
+
+it('removing the field with @if keeps the caller value', async () => {
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      provideTranslateService(),
+      { provide: NgxMediaService, useValue: { isDarkModeSignal: signal(false), toggleClass: () => undefined } },
+    ],
+  });
+  const fixture = TestBed.createComponent(Host);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  const host = fixture.componentInstance;
+  host.shown.set(false);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  expect({ path: host.path(), log: host.log }).toEqual({ path: '/srv/project', log: [] });
+});

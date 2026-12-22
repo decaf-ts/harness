@@ -1,9 +1,9 @@
 # harness-path-input proofs
 
-**HEAD**: 5836f06
-**Tree**: dirty - plugins/browser/src/shared/constants.ts, plugins/browser/src/ui/browser-feed.ts, plugins/browser/src/ui/browser-panel.component.html, plugins/browser/src/ui/browser-panel.component.spec.ts, plugins/browser/src/ui/browser-panel.component.ts
+**HEAD**: 3f175e6
+**Tree**: dirty - src/core/skills/SkillRegistryService.ts, src/plugins/PluginHttpRegistry.ts, src/plugins/commands/CommandRegistry.ts, src/plugins/commands/errors.ts, src/plugins/commands/types.ts
 **Shell**: /bin/sh
-**Result**: 54 pass, 0 fail
+**Result**: 55 pass, 0 fail
 
 | Check | Proof | Result |
 | --- | --- | --- |
@@ -22,6 +22,7 @@
 | C38 | `run unit / ✓ [C38]` | pass |
 | C44 | `run unit / ✓ [C44]` | pass |
 | C45 | `run unit / ✓ [C45]` | pass |
+| C46 | `run unit / ✓ [C46]` | pass |
 | C10 | `run unit / ✓ [C10]` | pass |
 | C11 | `run unit / ✓ [C11]` | pass |
 | C11 | `walk - on the probe page read getComputedStyle(...).textTransform as none on the button of a row and of a brea` | pass (Walked) |
@@ -67,21 +68,21 @@
 `Run unit` - exit 0
 
 ```
- ✓ |harness-client| ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S4 creating a folder and the host chooser > [C29] writes the path of the host chooser and ignores a dismissed one 61ms
- ✓ |harness-client| ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S4 creating a folder and the host chooser > [C29] hides the host chooser for good after a rejection 12ms
- ✓ |harness-client| ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S4 creating a folder and the host chooser > [C41] writes a host-chosen path outside startDir as absolute 6ms
- ✓ |harness-client| ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S4 creating a folder and the host chooser > [C42] takes HarnessUiApi as the source without a cast 12ms
+ ✓ |harness-client| ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S4 creating a folder and the host chooser > [C29] writes the path of the host chooser and ignores a dismissed one 66ms
+ ✓ |harness-client| ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S4 creating a folder and the host chooser > [C29] hides the host chooser for good after a rejection 16ms
+ ✓ |harness-client| ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S4 creating a folder and the host chooser > [C41] writes a host-chosen path outside startDir as absolute 7ms
+ ✓ |harness-client| ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S4 creating a folder and the host chooser > [C42] takes HarnessUiApi as the source without a cast 16ms
  ✓ |harness-client| ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S5 theme contract > [C31] uses only harness tokens or light and dark pairs for colours 1ms
- ✓ |harness-client| ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S5 theme contract > renders every theme slot 16ms
+ ✓ |harness-client| ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S5 theme contract > renders every theme slot 19ms
  ✓ |harness-client| ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S5 theme contract > references only ids that exist 12ms
 
  Test Files  2 passed (2)
-      Tests  121 passed (121)
-   Start at  22:50:02
-   Duration  5.85s (transform 2.67s, setup 350ms, import 4.19s, tests 1.11s, environment 605ms)
+      Tests  125 passed (125)
+   Start at  23:24:06
+   Duration  5.16s (transform 1.93s, setup 625ms, import 2.75s, tests 1.60s, environment 743ms)
 
 
-vite-runner memory (8 workers): min: 0.6 GB, avg: 2.0 GB, max: 3.1 GB
+vite-runner memory (8 workers): min: 0.6 GB, avg: 2.2 GB, max: 3.4 GB
 ```
 
 `Run regression` - exit 0
@@ -89,19 +90,19 @@ vite-runner memory (8 workers): min: 0.6 GB, avg: 2.0 GB, max: 3.1 GB
 ```
  ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > does not cancel while a creation is in flight 10ms
  ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > resets the form each time it reopens 17ms
- ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > browses folders: lists directories, goes in and up, uses one and creates one 23ms
- ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > shows a browser alert when listing fails 16ms
- ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > renders every theme slot through the DOM 23ms
- ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > exposes the IDecafComponent surface 11ms
- ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > follows the media service dark palette and honours enableDarkMode 10ms
+ ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > browses folders: lists directories, goes in and up, uses one and creates one 19ms
+ ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > shows a browser alert when listing fails 13ms
+ ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > renders every theme slot through the DOM 25ms
+ ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > exposes the IDecafComponent surface 10ms
+ ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > follows the media service dark palette and honours enableDarkMode 9ms
 
  Test Files  1 passed (1)
       Tests  18 passed (18)
-   Start at  22:50:21
-   Duration  3.02s (transform 1.37s, setup 198ms, import 2.03s, tests 362ms, environment 317ms)
+   Start at  23:24:27
+   Duration  3.09s (transform 1.43s, setup 229ms, import 2.09s, tests 346ms, environment 308ms)
 
 
-vite-runner memory (8 workers): min: 0.6 GB, avg: 1.9 GB, max: 2.9 GB
+vite-runner memory (8 workers): min: 0.0 GB, avg: 1.9 GB, max: 3.3 GB
 ```
 
 `node -e "for(const l of ['en','pt']){const m=require('./src/frontend/src/assets/i18n/'+l+'.json').harness.path` - exit 0
@@ -143,7 +144,7 @@ chunk-NXSOUE6S.js   | ion-item_8-entry   |  68.52 kB |
 chunk-F4EAOP7P.js   | index              |  64.98 kB | 
 ...and 99 more lazy chunks files. Use "--verbose" to show all the files.
 
-Application bundle generation complete. [14.104 seconds] - 2026-12-22T01:50:40.216Z
+Application bundle generation complete. [11.663 seconds] - 2026-12-22T02:24:43.810Z
 
 Output location: /home/demerson/development/pdm/harness/dist/harness-path-input-probe
 ```

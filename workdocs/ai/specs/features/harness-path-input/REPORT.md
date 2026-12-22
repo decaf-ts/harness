@@ -174,7 +174,7 @@ Every step holds, with no console error: loading then root; enter, up, breadcrum
 folder" writes `/projeto/new one` and focuses browse; failed and empty folders; file mode writes
 `wiki/index.md` and reopens in `wiki`; keyboard only, the focus is never on `body`; in the modal the first
 Escape closes the list and the second the modal, from the list and from the plain input. Computed
-`text-transform` is `none` on a row and on a segment.
+`text-transform` is `none` on a row and on a segment. Fix round 1 repeated it.
 
 ### Frontend report
 
@@ -203,6 +203,44 @@ New component, so there is no BEFORE.
 
 **Kit findings:** BUG-21-12-2026-27 (kit input loses its value on navigation), BUG-21-12-2026-28 (the app
 stylesheet hides the error border, so an invalid path input shows only the caller's message).
+
+### Fix round 1
+
+Review finding (Major): taking the field off the page erased the value the caller had bound. The kit
+input drops its value when it is destroyed, and `syncText()` took that for its clear button.
+
+| Commit | Content |
+| --- | --- |
+| `91949a1` | C46, failing: removal with `@if` and host destroy |
+| `fe0cb7f` | the fix, the late create answer, the rewritten tests, README and BUG-21-12-2026-27 |
+
+- One rule replaces the navigation case: `undefined` from the kit is never a text, so the kit gets its
+  text back. Only `handleClear()`, a click listener in the capture phase, empties the text. The component
+  no longer reads the router.
+- A create answer that arrives after the user went to another folder clears the name and does not move the
+  list.
+- `[C16]` with two lists used two fixtures, and the second one took the first off the page: both fields are
+  now in one host. `[C40]` with a closed modal was also held by the dialog comparison: it now uses a panel
+  that takes its content off the page. Each guard was removed in turn, and exactly its own test failed.
+
+```
+× [C46] keeps the value when the caller removes the field
+   → expected { path: '', log: [ '' ] } to deeply equal { path: '/srv/project', log: [] }
+× [C46] keeps the value when its host is destroyed
+   → expected { path: '', log: [ '' ] } to deeply equal { path: '/srv/project', log: [] }
+Tests  2 failed | 73 passed (75)
+--- after the fix
+Tests  77 passed (77)
+```
+
+- Proofs: `check_proofs.py` 56 pass, 0 fail; unit 125 tests, regression 18 tests. Two earlier runs failed
+  on half-done work of other tasks in the shared checkout (a type error in
+  `src/ui/agent/components/chat-message/chat-message.component.spec.ts`, then the regression run) and passed
+  when repeated.
+- Live scenario: same results as before, no console error. New step: the field is hidden, shown again and
+  cleared; the bound value stays `/projeto` until the clear button empties it.
+- `DECISION FLAGGED FOR REVIEW: AC 27 "list the returned path" holds only while the user is still where the folder was created vs always listing it` - a late answer would pull the user out of the folder they chose.
+- `DECISION FLAGGED FOR REVIEW: a late create failure still shows its message after the user moved vs dropping it` - otherwise the user would believe the folder exists.
 
 ### Documented symbols
 

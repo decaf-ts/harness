@@ -200,6 +200,6 @@ Proof: walk - run the live scenario of `IMPLEMENTER-PROMPT.md` on the probe page
 
 - **Settled mid-build:** AC 4 in file mode, 2026-12-21, relayed by the orchestrator - owner, asked whether reopening with a file already chosen should open the list in that file's folder: "sim, na pasta dele"
 - **Dispatched:** none
-- **Boundary:** C1-C9, C30, C36-C38, C44 closed at `7434242`; C10-C16, C39, C40 at `28b3019`; C17-C24 at `124b732`; C25-C29, C41, C42 at `ed68bb7`; C31-C35, C43, C45 at `7558bef`; C46 and the late answer of C27 at the fix of review round 1
+- **Boundary:** C1-C9, C30, C36-C38, C44 closed at `7434242`; C10-C16, C39, C40 at `28b3019`; C17-C24 at `124b732`; C25-C29, C41, C42 at `ed68bb7`; C31-C35, C43, C45 at `7558bef`; C46 and the late answer of C27 at `fe0cb7f`
 - **Abandoned:** none
 - **Walked:** C11 and C43 on the probe page (`evidence/probe`, script `evidence/scenario.js`), Chromium, 2026-12-21: the five steps of the live scenario, from the browse button of each field and from the modal
