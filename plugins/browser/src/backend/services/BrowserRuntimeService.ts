@@ -204,18 +204,17 @@ export class BrowserRuntimeService extends Service {
   private waitIdle(sessionId: string, ms: number, signal?: AbortSignal): Promise<void> {
     if (!this.busy.has(sessionId) || signal?.aborted) return Promise.resolve();
     return new Promise((resolve) => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
       let stop: () => void = () => undefined;
       const done = (): void => {
-        if (timer !== undefined) clearTimeout(timer);
+        clearTimeout(timer);
         stop();
         signal?.removeEventListener("abort", done);
         resolve();
       };
+      const timer = setTimeout(done, ms);
       stop = this.subscribe((event) => {
         if (event.type === "busy" && event.sessionId === sessionId && !event.busy) done();
       });
-      timer = setTimeout(done, ms);
       signal?.addEventListener("abort", done, { once: true });
     });
   }
