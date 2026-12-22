@@ -399,12 +399,17 @@ describe('settings form save', () => {
       await until(() => expect(api['settings']).toHaveBeenCalledTimes(2));
       type(input, 'Second');
       submit();
-      await fixture.whenStable();
-      fixture.detectChanges();
+      // Fixed turns, not a condition: whether the second save runs is what differs without the lock.
+      const settle = async (): Promise<void> => {
+        for (let turn = 0; turn < 10; turn++) {
+          await new Promise((resolve) => setTimeout(resolve));
+          fixture.detectChanges();
+        }
+      };
+      await settle();
       late.resolve(branding('First'));
-      await until(() => expect(success).toHaveBeenCalled());
-      await fixture.whenStable();
-      fixture.detectChanges();
+      await settle();
+      expect(success).toHaveBeenCalled();
       expect(input.value).toBe('Second');
     });
 
