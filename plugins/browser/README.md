@@ -39,7 +39,8 @@ tell when a client falls behind. A view keeps at most 64 waiting frames and drop
 A view opened with a session whose agent has a browser shows that browser and never closes its
 pages. Any other view owns one page of a headless browser: downloads and file choosers are denied,
 every main-frame address (redirects included) passes the URL policy, and the page closes 30 s after
-the viewer leaves.
+the viewer leaves. New windows are closed before their first request, and their address loads in the
+page through the same policy. Frames inside a page are not covered by the policy.
 
 The controller knows only `IBrowserViewSource` (`src/shared/view-source.ts`).
 `BrowserViewRegistryService` implements it with Chromium. A desktop carrier with a native webview
@@ -125,9 +126,13 @@ sandbox, viewport, approvals, limits) are one row of `harness_browser_settings`.
 - Default feed: a view is addressed by view id alone — HTTP/SSE `/browser/view/:viewId/stream` +
   REST `/browser/view/:viewId/:command` POSTs. When a session is open, `sessionId` is sent as the
   optional `?sessionId=...` query parameter on both routes.
-  The feed closes its `EventSource` on transport error, on server `close` / close-coded `error`
-  events and on retry/replacement; HTTP statuses map 404/410→4404, 4503, 429/503→1013,
-  502/504→1012, other 5xx→1011 (`closeCodeForHttpStatus`).
+  Both streams (view and install) are read with `fetch` (`helpers/event-stream.ts`), because
+  `EventSource` cannot send the `Authorization: Bearer` header; the token (`apiToken`) is never part
+  of an address. The feed leaves its stream on transport error, on server `close` / close-coded
+  `error` events and on retry/replacement; HTTP statuses map 401/403→4401 (stops with a notice),
+  404→4504, 410→4404, 4503, 429/503→1013, 502/504→1012, other 5xx→1011 (`closeCodeForHttpStatus`).
+- `viewId` is unique per panel by default. At the limit of views, the page that has waited longest
+  for its viewer gives its place, so a panel can be reopened or reloaded any number of times.
   **No fake data is ever used by default.** The dev-only fixture is opt-in through
   `?browserFixture=1` or `[devFixture]="true"` **only when `ngDevMode` is truthy** (the same
   check as `isDevMode()`); the dynamic import is eliminated from optimized builds

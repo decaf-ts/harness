@@ -46,6 +46,10 @@ The tree and the imports of each folder are checked by
 - **Services** are decaf singletons: `new X()` returns the live instance. Each one has a
   `configure(...)` that `activateBrowser` calls on every activation and that tests use to
   replace collaborators.
+- **Lifetimes.** A session, a view, an install job, a discovery and the plugin may end during any
+  `await`. Take the owner's signal or state before the first wait and check it after each one,
+  before starting anything that outlives the call (`browser/lifetime.ts`,
+  `BrowserRuntimeService.lifetime`, `IEntry.ended`, the `turn` of `ScreencastView`).
 - **Routes write their own response.** The plugin gateway fixes the status of a POST and
   hides the back-pressure of a stream.
 - **Tools** return expected failures as error results, never as exceptions: the registry
