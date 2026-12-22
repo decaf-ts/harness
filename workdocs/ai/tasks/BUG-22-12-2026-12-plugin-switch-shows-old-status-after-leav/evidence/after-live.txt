@@ -1,0 +1,12 @@
+toggle-leave-return {"ok":true,"open":[{"checked":true,"on":"bg-primary-500"}],"back":[{"checked":true,"on":"bg-primary-500"}],"end":[{"checked":false,"on":"bg-gray-500"}],"server":false}
+toggle-leave-return-fails {"ok":true,"open":[{"checked":true,"on":"bg-primary-500"}],"back":[{"checked":true,"on":"bg-primary-500"}],"end":[{"checked":true,"on":"bg-primary-500"}],"server":true}
+toggle-leave-stay {"ok":true,"budget":"11k","s":[{"checked":false,"on":"bg-gray-500"}],"server":false}
+toggle-double {"ok":true,"s":[{"checked":false,"on":"bg-gray-500"}],"server":false,"text":"unsaved"}
+toggle-then-save {"ok":true,"s":[{"checked":false,"on":"bg-gray-500"}],"server":false,"text":"t1797905773516"}
+== toggle
+{"step":"open","same":true,"text":"unsaved text","checked":true,"knobOn":true}
+{"step":"off","same":true,"text":"unsaved text","checked":false,"knobOn":false}
+{"step":"on","same":true,"text":"unsaved text","checked":true,"knobOn":true}
+{"step":"off, request refused","same":true,"text":"unsaved text","checked":true,"knobOn":true}
+POST /plugins/%40decaf-ts%2Fharness-files/disable, POST /plugins/%40decaf-ts%2Fharness-files/enable, POST /plugins/%40decaf-ts%2Fharness-files/disable
+late load of a left section: budget 1 heroHeadline 0

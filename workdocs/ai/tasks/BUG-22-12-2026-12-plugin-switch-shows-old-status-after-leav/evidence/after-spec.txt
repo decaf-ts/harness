@@ -1,0 +1,27 @@
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the form mounted without the spinner and shows the values the server returns 281ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps a form whose enabled field follows the plugin status, also after a failed toggle 186ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > keeps the form and the unsaved text when the plugin is switched off and on 170ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > moves only the switch back when the toggle fails 116ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > shows the resulting status on the form returned to while the toggle was pending: succeeds 226ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > shows the resulting status on the form returned to while the toggle was pending: fails 226ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > does not show the status read before the toggle when the section is still loading 169ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > leaves another section alone when the toggle ends 165ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > moves the switch back when the toggle never answers 62ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > shows the plugin status, not the settings document, when the section opens 58ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the form and what the user typed when the save fails 114ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the saved form when the refresh after the save fails 113ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps what the user types while the refresh is pending 162ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > shows only the new section when it changes during the refresh 218ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > leaves the new section alone when it changes while the save is pending 167ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > refreshes the section the user left and returned to while the save was pending 223ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > does not show the values read before the save when the section is still loading 169ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the saved values on the returned form when the refresh fails 221ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > moves a switch of the returned form to the saved value 272ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > one save at a time > never puts an older value back when the refresh of a first save arrives late 135ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > one save at a time > ignores a second submit until the save and its refresh end, then sends what was typed 218ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > one save at a time > holds across leaving and returning, while another section saves 226ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > one save at a time > releases when the save fails 112ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > one save at a time > releases when the refresh fails 112ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > one save at a time > releases a save that never answers and keeps what was typed 63ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > one save at a time > drops the answer of a refresh that arrives after the limit and after a second save 114ms
+      Tests  26 passed (26)
