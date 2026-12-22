@@ -2153,6 +2153,7 @@
         "verifying": "Checking the browser…",
         "installingDeps": "Installing system libraries…"
       },
+      "librariesTitle": "System libraries are missing",
       "librariesRunning": "The server is asking for permission to run this command. Confirm it in the dialog on the server's screen.",
       "librariesManual": "The browser was downloaded, but it needs system libraries that are missing. Run this command on the server, then check again.",
       "failure": {

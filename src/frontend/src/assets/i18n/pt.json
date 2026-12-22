@@ -2058,6 +2058,7 @@
         "verifying": "Verificando o navegador…",
         "installingDeps": "Instalando bibliotecas do sistema…"
       },
+      "librariesTitle": "Faltam bibliotecas do sistema",
       "librariesRunning": "O servidor está pedindo permissão para executar este comando. Confirme na janela aberta na tela do servidor.",
       "librariesManual": "O navegador foi baixado, mas precisa de bibliotecas do sistema que estão faltando. Execute este comando no servidor e verifique de novo.",
       "failure": {
