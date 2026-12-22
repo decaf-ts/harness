@@ -694,6 +694,31 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     expect(warning()?.textContent).toContain('no sandbox runner');
   });
 
+  it('warns the same way when the terminal plugin holds the approval', async () => {
+    api.terminalInteractions.mockResolvedValue([
+      {
+        id: 'terminal-wider',
+        sessionId: 'source',
+        kind: 'approval',
+        status: 'pending',
+        payload: {
+          toolName: 'shell',
+          arguments: { argv: ['mkdir', 'x'], sandbox_permissions: 'danger-full-access', justification: 'needed' },
+        },
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ]);
+    page.activeSessionId.set('source');
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(
+        root().querySelector('[data-testid="workspace-approval-escalation"]')?.textContent
+      ).toContain('without isolation');
+    });
+    expect(root().querySelector('[data-testid="workspace-approval-dock"]')?.textContent).toContain('mkdir');
+  });
+
   it('C17 File opens the picker and Plan toggles plan mode', async () => {
     await openMenuWithSlash();
     const fileInput = root().querySelector(

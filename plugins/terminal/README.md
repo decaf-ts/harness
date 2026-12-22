@@ -126,7 +126,9 @@ as the `ToolRegistry` approval handler (restoring the previous handler on
 disable). Guarded-tool approvals therefore surface as approval-kind interactions
 here rather than on the approval broker's `POST /approvals/:id`; the broker
 remains mounted when enabled but receives no guarded-tool requests while the
-terminal handler is active.
+terminal handler is active. The interaction carries every argument of the call
+and the reason the registry gives, which for a call asking for a wider sandbox
+mode says that it runs without isolation.
 
 Live and replayable events are appended to the session log with
 `type` values `terminal/question`, `terminal/approval`, `terminal/answer`, and
