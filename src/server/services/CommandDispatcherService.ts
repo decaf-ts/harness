@@ -17,7 +17,13 @@ import type {
   CommandResult,
   CommandSubmitAttachment,
 } from "../../shared/commands/types";
-import { parseCommand, resolveCommand } from "../../shared/commands/parse-command";
+import {
+  COMMAND_NAME_PATTERN,
+  parseCommand,
+  resolveCommand,
+} from "../../shared/commands/parse-command";
+import { CUSTOM_COMMAND_DEFINITION_ID } from "../../shared/commands/custom";
+import type { CustomCommandService } from "./CustomCommandService";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import type { PluginLoaderService } from "../../plugins/PluginLoaderService";
 import type { ContributionRegistry } from "../../plugins/contributions/ContributionRegistry";
@@ -44,7 +50,6 @@ const MAX_LINE_CHARS = 8_000;
 const MAX_ATTACHMENTS = 10;
 const MAX_RESULT_TEXT_CHARS = 8_000;
 const MAX_COMMAND_ID_CHARS = 160;
-const COMMAND_NAME_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 
 /**
  * @description Collaborators of {@link CommandDispatcherService}
@@ -55,6 +60,8 @@ export interface CommandDispatcherDependencies {
   readonly contributions: ContributionRegistry;
   readonly loader: PluginLoaderService;
   readonly sessions?: SessionLogService;
+  /** Command files, which are not contributions: they depend on the workspace. */
+  readonly custom?: Pick<CustomCommandService, "available" | "send">;
 }
 
 interface PluginState {
@@ -335,10 +342,13 @@ export class CommandDispatcherService {
    * @summary Metadata comes from the live contribution catalogue; handler-only
    * registrations are included with an id-derived label so a handler never
    * becomes unreachable. Commands owned by a disabled plugin are omitted.
+   * Command files listed are the global ones and those of `workspaceId`.
+   * @param {string} [workspaceId] - workspace of a conversation not yet created.
    * @param {...MaybeContextualArg<any>} args - decaf request context.
    * @return {Promise<CommandDescriptor[]>} sorted descriptors.
    */
   async list(
+    workspaceId?: string,
     ...args: MaybeContextualArg<any>
   ): Promise<CommandDescriptor[]> {
     const state = await this.pluginState(...args);
@@ -348,6 +358,11 @@ export class CommandDispatcherService {
       if (entry.pluginId && state.disabled.has(entry.pluginId)) continue;
       descriptors.push(this.paletteDescriptor(entry, state));
     }
+    descriptors.push(
+      ...(await this.fileCommands(state, undefined, workspaceId, ...args)).map(
+        (row) => ({ ...row, label: row.name, title: row.name })
+      )
+    );
     return descriptors.sort((left, right) => {
       if (left.pluginId !== right.pluginId) {
         return (left.pluginId ?? "").localeCompare(right.pluginId ?? "");
@@ -376,6 +391,9 @@ export class CommandDispatcherService {
     const descriptors = this.allEntries(state)
       .filter(({ entry }) => !(entry.pluginId && state.disabled.has(entry.pluginId)))
       .map(({ entry }) => this.wireDescriptor(entry, state));
+    descriptors.push(
+      ...(await this.fileCommands(state, sessionId, undefined, ...args))
+    );
     return descriptors.sort((left, right) => {
       const byName = left.name.localeCompare(right.name);
       return byName !== 0 ? byName : left.id.localeCompare(right.id);
@@ -441,13 +459,19 @@ export class CommandDispatcherService {
       this.wireDescriptor(entry, state)
     );
     const descriptor = resolveCommand(parsed.name, descriptors);
-    const entry = descriptor
+    // the project file of a name comes first, so typing runs it
+    const file = descriptor
+      ? undefined
+      : (await this.fileCommands(state, sessionId, undefined, ...args)).find(
+          (candidate) => candidate.name === parsed.name
+        );
+    const entry: CommandEntry | undefined = file ?? (descriptor
       ? entries.find(
           ({ entry: candidate }) =>
             candidate.id === descriptor.id &&
             (candidate.pluginId ?? undefined) === descriptor.pluginId
         )?.entry
-      : undefined;
+      : undefined);
     if (!entry) {
       throw new UnknownCommandError(
         `Command "${parsed.name}" is not registered`
@@ -458,7 +482,12 @@ export class CommandDispatcherService {
         `Command "${parsed.name}" belongs to disabled plugin "${entry.pluginId}"`
       );
     }
-    const handler = this.handlerFor(entry);
+    const handler: CommandHandler | undefined = file
+      ? async () => {
+          await this.deps.custom?.send(sessionId, line, file.id, ...args);
+          return { kind: "success" };
+        }
+      : this.handlerFor(entry);
     if (!handler) {
       throw new CommandUnavailableError(
         `Command "${parsed.name}" has no executable handler`
@@ -874,6 +903,36 @@ export class CommandDispatcherService {
       if (entry?.id === id) entries.push(entry);
     }
     return entries;
+  }
+
+  /** Command files as descriptors; a contributed name hides the file. */
+  private async fileCommands(
+    state: PluginState,
+    sessionId?: string,
+    workspaceId?: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<CommandDescriptor[]> {
+    if (!this.deps.custom) return [];
+    const taken = new Set(
+      this.allEntries(state).map(({ entry }) => entryName(entry))
+    );
+    const rows = await this.deps.custom.available(
+      sessionId,
+      workspaceId,
+      ...args
+    );
+    return rows
+      .filter((row) => !taken.has(row.name))
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        description: row.description,
+        definitionId: CUSTOM_COMMAND_DEFINITION_ID,
+        scope: row.scope,
+        ...(row.argumentHint ? { input: { hint: row.argumentHint } } : {}),
+        enabled: true,
+        available: true,
+      }));
   }
 
   private wireDescriptor(

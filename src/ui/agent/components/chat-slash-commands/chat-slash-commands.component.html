@@ -17,7 +17,7 @@
       (keydown)="onKeydown($event)"
     >
       @if (filtered().length > 0) {
-        @for (command of filtered(); track command.name; let index = $index) {
+        @for (command of filtered(); track command.id ?? command.name; let index = $index) {
           @if (sectionHeading(index); as headingKey) {
             <div
               [class]="theme.sectionTitle"
@@ -54,6 +54,11 @@
                 <span [class]="theme.name" data-slot="title">{{ titleOf(command) }}</span>
                 @if (aliasOf(command); as alias) {
                   <span [class]="theme.alias" data-slot="alias">{{ alias }}</span>
+                }
+                @if (command.scope) {
+                  <ngx-decaf-badge size="small" shape="rounded" fill="light" color="light" data-slot="scope">
+                    {{ 'settings.commands.scope.' + command.scope | translate }}
+                  </ngx-decaf-badge>
                 }
                 @if (command.pluginId) {
                   <span

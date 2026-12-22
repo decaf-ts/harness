@@ -728,6 +728,16 @@ export class ContributionRegistry {
     };
   }
 
+  /**
+   * @description Announce a catalogue change with no contribution added or removed
+   * @summary Open command menus reload on it, for commands that live outside
+   * the registry (command files).
+   * @return {void}
+   */
+  touch(): void {
+    this.publish([], [], []);
+  }
+
   private publish(added: string[], updated: string[], removed: string[]): void {
     this.revision += 1;
     const change: ContributionCatalogChange = {

@@ -4,10 +4,11 @@
  * section order, fuzzy matching and dispatch-kind resolution.
  * @summary Builds the menu rows from the effective session catalogue (or the
  * global `GET /commands` catalogue before a session exists), orders the
- * empty-query sections as the dsh menu does, and ranks typed queries with
+ * empty-query sections by usage, and ranks typed queries with
  * prefix matches first and no section headings.
  */
 import { builtinCommandName } from '@decaf-ts/harness/shared';
+import { Logging } from '@decaf-ts/logging';
 import type {
   BuiltinCommandName,
   CommandDescriptor,
@@ -18,6 +19,7 @@ import type {
   AgentChatCommandSection,
   AgentChatSlashCommand,
 } from '../../types';
+import type { HarnessClientCommand } from '../../services/harness-client-commands.service';
 
 /** Translator used to resolve the localized copy of a menu row. */
 export type CommandTranslate = (
@@ -28,7 +30,7 @@ export type CommandTranslate = (
 /**
  * @description One display-ready slash-command menu row
  * @summary Extends the composer slash-command shape with the required face of
- * the dsh menu: localized title, glyph, section, dispatch kind and the
+ * the menu: localized title, glyph, section, dispatch kind and the
  * `/name` alias shown when the title differs from the registered name.
  * @interface CommandMenuRow
  * @memberOf module:agent/components/chat-slash-commands/command-menu
@@ -52,6 +54,8 @@ export interface CommandMenuRow extends AgentChatSlashCommand {
   readonly capability?: BuiltinCommandName | 'file';
   /** True for a user-invocable skill row; accepting or sending it sends a message. */
   readonly skill?: boolean;
+  /** Set on the row of a client-owned command. */
+  readonly client?: HarnessClientCommand;
 }
 
 /** Registered name of the client-only File row (it owns no host command). */
@@ -85,7 +89,7 @@ export const COMMAND_MENU_KINDS: Readonly<
   export: 'execute',
 };
 
-/** Row names per empty-query section, in dsh usage order. */
+/** Row names per empty-query section, in usage order. */
 export const COMMAND_SECTIONS: Readonly<
   Record<AgentChatCommandSection, readonly string[]>
 > = {
@@ -261,7 +265,11 @@ function menuRowFromDescriptor(
     section: 'commands',
     kind: resolveCommandKind(descriptor),
     alias: aliasOf(title, descriptor.name),
+    ...(descriptor.definitionId
+      ? { definitionId: descriptor.definitionId }
+      : {}),
     ...(descriptor.pluginId ? { pluginId: descriptor.pluginId } : {}),
+    ...(descriptor.scope ? { scope: descriptor.scope } : {}),
     ...(input?.hint ? { hint: input.hint } : {}),
     ...(input?.attachments === true ? { attachments: true } : {}),
   };
@@ -272,15 +280,18 @@ function menuRowFromDescriptor(
  * @summary The plain client File row opens the Add section, followed by Goal,
  * Plan and Feedback, then Compact, Permission, Model and Export in Commands,
  * then any other row (plugin commands) sorted by name. Rows sharing a name are
- * deduplicated in catalogue order, so the first keeps the visible name. A
+ * deduplicated in catalogue order, so the first keeps the visible name; command
+ * files are told apart by id and both listed, the project one first. A
  * catalogue row named `file` is hidden behind the client File row. User-invocable
  * skills close the menu as the Skills section, sorted by name; a skill whose name
  * matches a host command is dropped, because a host command always wins. A skill
  * with `modelInvocable: false` carries the localized user-only prefix in its
- * description.
+ * description. Client commands join the Commands section; one whose name a host
+ * command holds is logged and dropped.
  * @param {readonly CommandDescriptor[]} descriptors - effective catalogue rows.
  * @param {CommandTranslate} t - localized copy lookup.
  * @param {readonly SkillCatalogEntry[]} [skills=[]] - merged skill catalog rows.
+ * @param {readonly HarnessClientCommand[]} [clientCommands=[]] - client-owned commands.
  * @return {CommandMenuRow[]} the ordered rows, each carrying its section.
  * @function buildCommandMenuRows
  * @memberOf module:agent/components/chat-slash-commands/command-menu
@@ -288,7 +299,8 @@ function menuRowFromDescriptor(
 export function buildCommandMenuRows(
   descriptors: readonly CommandDescriptor[],
   t: CommandTranslate,
-  skills: readonly SkillCatalogEntry[] = []
+  skills: readonly SkillCatalogEntry[] = [],
+  clientCommands: readonly HarnessClientCommand[] = []
 ): CommandMenuRow[] {
   const rows: CommandMenuRow[] = [];
   const seen = new Set<string>();
@@ -296,9 +308,32 @@ export function buildCommandMenuRows(
     if (!descriptor || typeof descriptor.name !== 'string') continue;
     const name = descriptor.name.trim();
     if (name.length === 0 || name === FILE_COMMAND_NAME) continue;
-    if (seen.has(name)) continue;
-    seen.add(name);
+    // two command files may share a name; their ids tell them apart
+    const key = descriptor.scope ? descriptor.id : name;
+    if (seen.has(key)) continue;
+    seen.add(key).add(name);
     rows.push(menuRowFromDescriptor({ ...descriptor, name }, t));
+  }
+  for (const client of clientCommands) {
+    // a host command of the same name keeps the name; the client one is dropped
+    if (seen.has(client.name) || client.name === FILE_COMMAND_NAME) {
+      Logging.for('buildCommandMenuRows').error(
+        `Client command "/${client.name}" collides with a host command`
+      );
+      continue;
+    }
+    seen.add(client.name);
+    const title = client.label?.() ?? client.name;
+    rows.push({
+      name: client.name,
+      title,
+      description: client.description?.() ?? '',
+      glyph: client.icon ?? PLUGIN_GLYPH,
+      section: 'commands',
+      kind: client.ui.kind === 'popupSelect' ? 'popupSelect' : 'action',
+      alias: aliasOf(title, client.name),
+      client,
+    });
   }
   const listed = new Set([
     ...COMMAND_SECTIONS.add,
@@ -327,7 +362,12 @@ export function buildCommandMenuRows(
   ];
   const plugins = rows
     .filter((row) => !listed.has(row.name))
-    .sort((left, right) => left.name.localeCompare(right.name));
+    // the project row of a name comes first: typing the name runs it
+    .sort(
+      (left, right) =>
+        left.name.localeCompare(right.name) ||
+        Number(right.scope === 'project') - Number(left.scope === 'project')
+    );
   const commands = [...pick(COMMAND_SECTIONS.commands), ...plugins].map(
     (row) => ({ ...row, section: 'commands' as const })
   );

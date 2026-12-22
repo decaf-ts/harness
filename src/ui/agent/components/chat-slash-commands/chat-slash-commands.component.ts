@@ -20,6 +20,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import {
   AngularEngineKeys,
+  DcfBadgeComponent,
   DcfButtonComponent,
   DcfEmptyStateComponent,
   DcfIconComponent,
@@ -41,6 +42,7 @@ import { chatSlashCommandsTheme } from './theme';
   standalone: true,
   imports: [
     CommonModule,
+    DcfBadgeComponent,
     DcfButtonComponent,
     DcfEmptyStateComponent,
     DcfIconComponent,

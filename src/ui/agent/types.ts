@@ -154,6 +154,8 @@ export interface AgentChatSlashCommand {
   aliases?: string[];
   /** Plugin command id when the command is contributed by a plugin. */
   id?: string;
+  /** Scope of a custom command file, shown as a badge; the row's `id` tells two apart. */
+  scope?: 'global' | 'project';
   /** Owning plugin id, shown as an owner badge in the popover. */
   pluginId?: string;
   /** True for host built-in commands handled without a plugin dispatch. */

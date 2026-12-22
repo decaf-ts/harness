@@ -137,6 +137,8 @@ export interface CommandDescriptor {
   definitionId?: CommandDefinitionId;
   /** Optional free-form input hint and attachment flag. */
   input?: CommandInputDescriptor;
+  /** Set on a custom command file: the scope its badge shows. */
+  scope?: "global" | "project";
   /** Owning plugin id. */
   pluginId?: string;
   /** Whether the owning plugin is currently active. */

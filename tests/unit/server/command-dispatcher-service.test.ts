@@ -44,7 +44,7 @@ interface Harness {
   setStatusError(on: boolean): void;
 }
 
-function harness(): Harness {
+function harness(extra: Partial<CommandDispatcherDependencies> = {}): Harness {
   const commands = new CommandRegistry();
   const contributions: Contribution[] = [];
   const events: EventRecord[] = [];
@@ -85,6 +85,7 @@ function harness(): Harness {
       },
     },
     sessions,
+    ...extra,
   } as unknown as CommandDispatcherDependencies;
 
   return {
@@ -144,12 +145,44 @@ async function rejection(promise: Promise<unknown>): Promise<any> {
 }
 
 describe("CommandDispatcherService (unit, injected doubles)", () => {
+  it("lists command files per conversation and runs a typed one by its id", async () => {
+    const sent: string[] = [];
+    const row = (id: string, scope: "global" | "project") => ({
+      id,
+      name: "go",
+      scope,
+      origin: "file" as const,
+      description: "d",
+      argumentHint: "",
+      enabled: true,
+    });
+    const unit = harness({
+      custom: {
+        available: async () => [
+          row("project:a:go", "project"),
+          row("global:go", "global"),
+        ],
+        send: async (_session: string, _line: string, id: string) => {
+          sent.push(id);
+        },
+      },
+    });
+
+    const listed = await unit.dispatcher.listForSession("session-known");
+    expect(listed.map((entry) => [entry.id, entry.scope])).toEqual([
+      ["global:go", "global"],
+      ["project:a:go", "project"],
+    ]);
+    await unit.dispatcher.executeLine("session-known", "/go now");
+    expect(sent).toEqual(["project:a:go"]);
+  });
+
   it("lists a command from its contribution metadata with handler availability", async () => {
     const unit = harness();
     unit.contributions.push(command("demo.echo", "demo", { handler: "demo.echo" }));
     register(unit, "demo.echo", ({ args }) => ({ echo: args }));
 
-    const listed = await unit.dispatcher.list();
+    const listed = await unit.dispatcher.list(undefined);
     const descriptor = listed.find(
       (entry: CommandDescriptor) => entry.id === "demo.echo"
     );
@@ -170,7 +203,7 @@ describe("CommandDispatcherService (unit, injected doubles)", () => {
     const unit = harness();
     register(unit, "demo.only", () => "ok", undefined as unknown as string);
 
-    const listed = await unit.dispatcher.list();
+    const listed = await unit.dispatcher.list(undefined);
 
     expect(listed.find((entry) => entry.id === "demo.only")).toMatchObject({
       id: "demo.only",
@@ -186,7 +219,7 @@ describe("CommandDispatcherService (unit, injected doubles)", () => {
     register(unit, "demo.echo", () => "ok");
     unit.setStatuses([{ id: "demo", name: "@scope/demo", enabled: false }]);
 
-    const listed = await unit.dispatcher.list();
+    const listed = await unit.dispatcher.list(undefined);
     expect(listed.find((entry) => entry.id === "demo.echo")).toBeUndefined();
 
     const error = await rejection(unit.dispatcher.dispatch("demo.echo"));
@@ -266,7 +299,7 @@ describe("CommandDispatcherService (unit, injected doubles)", () => {
     const unit = harness();
     unit.contributions.push(command("demo.unhandled"));
 
-    const listed = await unit.dispatcher.list();
+    const listed = await unit.dispatcher.list(undefined);
     expect(listed.find((entry) => entry.id === "demo.unhandled")).toMatchObject({
       available: false,
       enabled: true,
@@ -472,7 +505,7 @@ describe("CommandDispatcherService (unit, injected doubles)", () => {
     register(unit, "demo.echo", () => "ok");
     unit.setStatusError(true);
 
-    const listed = await unit.dispatcher.list();
+    const listed = await unit.dispatcher.list(undefined);
     expect(listed).toEqual([]);
 
     const error = await rejection(unit.dispatcher.dispatch("demo.echo"));

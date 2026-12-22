@@ -23,6 +23,7 @@ export * from './services/AgentChatLegacyChatTransportAdapter';
 export * from './services/AgentChatFakeTransport';
 export * from './services/AgentChatService';
 export * from './services/harness-command-directory.service';
+export * from './services/harness-client-commands.service';
 export * from './i18n/agent-translate-fallback.pipe';
 export * from './components/agent-chat/agent-chat.component';
 export * from './components/agent-chat/theme';

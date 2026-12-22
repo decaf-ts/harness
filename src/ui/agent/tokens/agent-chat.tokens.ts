@@ -94,6 +94,15 @@ export interface AgentCommandTransport {
     request: AgentCommandExecuteRequest
   ): Promise<CommandExecution>;
   /**
+   * Create the session when missing and build the prompt of a custom command
+   * line. Absent on transports without custom commands.
+   * @param {string} sessionId - session the line was typed in.
+   * @param {string} line - `/name args`.
+   * @param {string} [commandId] - command chosen in the menu.
+   * @return {Promise<{ prompt: string }>} the text to send as the user message.
+   */
+  expand?(sessionId: string, line: string, commandId?: string): Promise<{ prompt: string }>;
+  /**
    * Record dialog feedback through `POST /sessions/:id/feedback`.
    * @param {string} sessionId - target session id.
    * @param {AgentCommandFeedbackInput} feedback - category and optional description.

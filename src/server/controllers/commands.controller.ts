@@ -1,5 +1,13 @@
 import "reflect-metadata";
-import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { RemoteMethodGuard } from "../auth/remote-method.guard";
 import { CommandDispatcherService } from "../services/CommandDispatcherService";
@@ -29,13 +37,16 @@ export class CommandsController {
 
   /**
    * @description List every runnable slash command
+   * @param {string} [workspaceId] - workspace whose command files are included.
    * @return {Promise<CommandDescriptor[]>} the command descriptors.
    * @method
    * @memberOf CommandsController
    */
   @Get()
-  list(): Promise<CommandDescriptor[]> {
-    return this.dispatcher.list(this.context);
+  list(
+    @Query("workspaceId") workspaceId?: string
+  ): Promise<CommandDescriptor[]> {
+    return this.dispatcher.list(workspaceId, this.context);
   }
 
   /**

@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { COMMAND_NAME_PATTERN } from "../../shared/commands/parse-command";
 import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { stat } from "node:fs/promises";
@@ -141,8 +142,6 @@ function workspaceRootOf(ctx: BundleContext): string {
   return resolve(HarnessToolsEnvironment.harness.tools.workspaceRoot);
 }
 
-/** Valid command name pattern, matching the door-2 rule of the command plane. */
-const HOST_COMMAND_NAME_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 
 /** Derive a command name from a command id, mirroring the dispatcher rule. */
 function hostCommandNameOf(id: string): string {
@@ -215,7 +214,7 @@ function collectHostCommandNames(ctx: BundleContext): Set<string> {
   }
   const addName = (name: string): void => {
     const token = String(name ?? "").trim().toLowerCase();
-    if (HOST_COMMAND_NAME_PATTERN.test(token)) names.add(token);
+    if (COMMAND_NAME_PATTERN.test(token)) names.add(token);
   };
   const addAliases = (definitionId?: string): void => {
     if (!definitionId) return;
@@ -228,7 +227,7 @@ function collectHostCommandNames(ctx: BundleContext): Set<string> {
     id: string;
     name?: string;
   }): string =>
-    entry.name && HOST_COMMAND_NAME_PATTERN.test(entry.name.toLowerCase())
+    entry.name && COMMAND_NAME_PATTERN.test(entry.name.toLowerCase())
       ? entry.name.toLowerCase()
       : hostCommandNameOf(entry.id);
   for (const handler of ctx.commands.entries()) {
@@ -903,7 +902,8 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     ctx.effect(
       schedules.initialize(
         { sessions: ctx.sessions },
-        { autoStart: true },
+        // the booted adapter and its persistence root, so schedules survive a restart
+        { autoStart: true, alias: ctx.sessions.adapterAlias },
         ctx.context
       )
     );

@@ -67,7 +67,24 @@ function catalogue(): CommandDescriptor[] {
 }
 
 describe('command menu model', () => {
-  it('builds the Add and Commands sections in dsh order with plugin rows sorted by name', () => {
+  it('lists both command files of a name, the project one first', () => {
+    const rows = buildCommandMenuRows(
+      (['global', 'project'] as const).map((scope) => ({
+        id: `${scope}:go`,
+        name: 'go',
+        scope,
+        enabled: true,
+        available: true,
+      })),
+      t
+    ).filter((row) => row.name === 'go');
+    expect(rows.map((row) => [row.id, row.scope])).toEqual([
+      ['project:go', 'project'],
+      ['global:go', 'global'],
+    ]);
+  });
+
+  it('builds the Add and Commands sections in usage order with plugin rows sorted by name', () => {
     const rows = buildCommandMenuRows(catalogue(), t);
     expect(rows.map((row) => [row.section, row.name])).toEqual([
       ['add', 'file'],

@@ -126,7 +126,7 @@ describe('DcfChatSlashCommandsComponent', () => {
     expect(options[0].getAttribute('aria-selected')).toBe('true');
   });
 
-  it('C12 empty query shows the Add and Commands sections in dsh order', () => {
+  it('C12 empty query shows the Add and Commands sections in usage order', () => {
     const EN: Record<string, string> = {
       'harness.commands.label.file': 'File',
       'harness.commands.label.goal': 'Goal',

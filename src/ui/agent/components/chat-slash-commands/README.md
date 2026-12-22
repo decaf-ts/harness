@@ -1,6 +1,6 @@
 # `DcfChatSlashCommandsComponent`
 
-Slash-command menu used by the chat composer and the workspace chat. It renders the dsh command menu:
+Slash-command menu used by the chat composer and the workspace chat. It renders the command menu:
 on an empty query an **Add** section (File, Goal, Plan, Feedback) followed by a **Commands** section
 (Compact, Permission, Model, Export) and any plugin rows sorted by name; a typed query drops the
 headings and ranks prefix matches first, then contiguous substrings, then ordered case-insensitive
