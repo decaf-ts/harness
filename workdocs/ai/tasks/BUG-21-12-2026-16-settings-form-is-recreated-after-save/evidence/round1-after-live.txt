@@ -1,0 +1,42 @@
+run 0 before=  
+  0.2 PUT start
+  0.6 workflow
+  1.8 back
+  1.8 shown=<none>
+  1.8 GET start
+  1.8 GET start
+  1.8 GET sent
+  1.8 GET sent
+  2.0 shown=<spinner>
+  2.2 shown=
+  6.3 PUT sent
+  6.3 GET start
+  6.3 GET sent
+  6.4 shown=SAVED0 
+  server= SAVED0
+  after editing only heroBadge and saving, server= {"heroHeadline":"SAVED0","heroBadge":"badge","harnessName":"","appTitle":"","logoVersion":0,"faviconVersion":0}
+run 1 before= SAVED0 
+  0.1 PUT start
+  0.4 workflow
+  1.0 back
+  1.0 shown=<none>
+  1.1 GET start
+  1.1 GET start
+  1.1 GET sent
+  1.1 GET sent
+  1.2 shown=<spinner>
+  1.4 shown=SAVED0
+  6.1 PUT sent
+  6.1 GET start
+  6.1 GET sent
+  6.1 shown=SAVED1 
+  server= SAVED1
+return-then-save {"before":"SAVED1","same":true,"shown":"back 1797904126462","server":"back 1797904126462","mains":1}
+leave-return-during-save {"before":"back 1797904126462","typed":"leave-return-during-save1797904130872","onReturn":"back 1797904126462","final":"leave-return-during-save1797904130872","server":"leave-return-during-save1797904130872"}
+leave-return-during-refresh {"before":"leave-return-during-save1797904130872","typed":"leave-return-during-refresh1797904139460","onReturn":"leave-return-during-refresh1797904139460","final":"leave-return-during-refresh1797904139460","server":"leave-return-during-refresh1797904139460"}
+workspace workFolder "docs/ai" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"docs/ai"} PUT /settings, GET /settings, GET /ai/providers, GET /providers/default, GET /open-with/apps
+workspace turnRailThreshold "9" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"9"} PUT /settings, GET /settings, GET /ai/providers, GET /providers/default, GET /open-with/apps
+branding heroHeadline "  Live headline  " {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"Live headline"} PUT /settings, GET /settings
+workflow budget "250k" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"250k"} PUT /workflow/settings, GET /workflow/settings
+files ignoreFiles "tmp" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"tmp"} GET /files/settings, PUT /files/settings, GET /files/settings
+page errors: []

@@ -92,6 +92,36 @@ Documented symbols: `SettingsMenuComponent` (module comment), `refreshModel`, `S
 
 Out of scope, filed: `BUG-22-12-2026-01-plugin-toggle-in-settings-discards-unsav.md`.
 
+## Fix round 1
+
+Finding (MAJOR, confirmed): save, leave the section, return before the save ends. The returned form kept the
+value read before the save, and the next save wrote it back. The model and `reload` captured before the save
+no longer matched the form on screen.
+
+Commits: `85092f0` (failing test), `15ee7e8` (fix).
+
+- `handleSubmit` reads `save` and `reload` from the page store after the save. The same `save` function means the
+  same section; another section is left alone.
+- `refreshModel` updates the model on screen in place and publishes `refreshed`; every mounted `MainComponent`
+  writes those values into its form. The page recreates the component on navigation, so the instance that
+  submitted may not be the one on screen. A field the user edited keeps what was typed.
+- `save` and `reload` are published while loading too: a save that ends then restarts the load, which may have
+  read the settings before the save landed.
+- When the refresh fails, the returned form gets the submitted values.
+- The library switch does not follow its form control, so its `value` is written as well.
+
+This replaces the description of `reload` and `refreshFields` under `## Resolution`.
+
+Proof before (`evidence/round1-before-spec.txt`): 4 failed, 8 passed. After (`evidence/round1-after-spec.txt`):
+12 passed, "leaves the new section alone when it changes while the save is pending" included. Live
+(`evidence/round1-after-live.txt`, the reviewer's script in `evidence/round1-live.cjs`): the returned form ends
+with the saved value and saving only the badge keeps the headline; the four sections of the first round still
+keep the same element.
+
+Documented symbols: `SettingsRefresh`, `refreshModel`, `resolvedReload`, `resolvedRefresh`, `handleSubmit`,
+`fieldValues`, `refreshFields`, `setFieldValue`.
+
 ## Tokens
 
 - planner: not available
+- planner, fix round 1: not available

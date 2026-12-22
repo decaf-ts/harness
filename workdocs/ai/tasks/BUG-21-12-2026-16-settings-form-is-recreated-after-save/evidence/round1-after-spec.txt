@@ -1,0 +1,13 @@
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the form mounted without the spinner and shows the values the server returns 306ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps a form whose enabled field follows the plugin status, also after a failed toggle 198ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the submitted values in the form a toggle rebuilds when the refresh failed 171ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the form and what the user typed when the save fails 123ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the saved form when the refresh after the save fails 120ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps what the user types while the refresh is pending 168ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > shows only the new section when it changes during the refresh 223ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > leaves the new section alone when it changes while the save is pending 177ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > refreshes the section the user left and returned to while the save was pending 236ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > does not show the values read before the save when the section is still loading 178ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the saved values on the returned form when the refresh fails 225ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > moves a switch of the returned form to the saved value 284ms
+      Tests  12 passed (12)
