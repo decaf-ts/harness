@@ -43,4 +43,7 @@ Add the official prices of `deepseek-flash` and `deepseek-v4-pro` to `BUILTIN_MO
 register the built-in prices also for models the provider does not list, so older sessions and
 workflows keep their cost.
 
+The failing suite uses `deepseek-chat`. Pricing only the two new models does not turn it green: it also
+needs the second step.
+
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same change that completes it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.

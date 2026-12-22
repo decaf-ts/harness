@@ -29,7 +29,7 @@ DECISION FLAGGED FOR REVIEW (taken by the orchestrator, for the owner to confirm
 
 DECISION FLAGGED FOR REVIEW: provider saves answered by a mock in the regression suite vs a longer timeout - a timeout would keep real requests to a public address.
 
-Note: outside the tests, saving a provider whose host does not answer also waits up to 8 s (`PROVIDER_TEST_TIMEOUT_MS`, `ProvidersService.detectFastModels`).
+Note: outside the tests, saving a provider whose host does not answer also waits up to 8 s: `TICKET-22-12-2026-06`.
 
 ## Files to change
 
@@ -59,7 +59,10 @@ required: the listed suites themselves; no new test.
 
 - `48bbcd4`: provider suites. The first now also asserts the single request made by the save.
 - `1f66554`: `FilesController` is probed on `GET /files/search`.
-- `120e27d`: the expected digest includes the symlink mode.
+- `120e27d`: the expected digest includes the symlink mode. Replaced in part by `fc4255d`.
+- `fc4255d` (fix round 1): the test sets the symlink mode itself and expects a literal digest seed, instead of
+  copying the loader's detection. 3 passed with `--preserve-symlinks`, without it, and with
+  `NODE_PRESERVE_SYMLINKS=1` (`evidence/digest-round-1.txt`). eslint and typecheck: exit 0.
 - `e6a43c3`: `browser` and `open-with` rows in the plugin matrix.
 - `071f69a8`: descriptions of the browser plugin's catalogue entries.
 - `f4c88f0`: the five entries, by name: `BrowserSettings`, `FilesSettings`, `FilesSettingsController`,

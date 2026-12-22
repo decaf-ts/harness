@@ -1,0 +1,15 @@
+## --preserve-symlinks
+    ✓ STEP 1 - ESM intra-plugin relative import stays inside the unique snapshot while an escaping relative import rewrites to the original source tree (114 ms)
+    ✓ STEP 2 - CJS intra-plugin require stays relative inside the snapshot while an escaping relative require rewrites to the original absolute path (16 ms)
+    ✓ STEP 3 - pre-fix content-only snapshot cache with stale mirrored node_modules symlink is not reused and is pruned after a versioned snapshot is created (40 ms)
+Tests:       3 passed, 3 total
+## no flag
+    ✓ STEP 1 - ESM intra-plugin relative import stays inside the unique snapshot while an escaping relative import rewrites to the original source tree (120 ms)
+    ✓ STEP 2 - CJS intra-plugin require stays relative inside the snapshot while an escaping relative require rewrites to the original absolute path (20 ms)
+    ✓ STEP 3 - pre-fix content-only snapshot cache with stale mirrored node_modules symlink is not reused and is pruned after a versioned snapshot is created (24 ms)
+Tests:       3 passed, 3 total
+## NODE_PRESERVE_SYMLINKS=1
+    ✓ STEP 1 - ESM intra-plugin relative import stays inside the unique snapshot while an escaping relative import rewrites to the original source tree (91 ms)
+    ✓ STEP 2 - CJS intra-plugin require stays relative inside the snapshot while an escaping relative require rewrites to the original absolute path (19 ms)
+    ✓ STEP 3 - pre-fix content-only snapshot cache with stale mirrored node_modules symlink is not reused and is pruned after a versioned snapshot is created (23 ms)
+Tests:       3 passed, 3 total
