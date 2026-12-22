@@ -809,4 +809,146 @@ describe("hooks bridge integration", () => {
     );
     expect(String(hookResult?.payload.reason ?? "")).toContain("[redacted]");
   });
+
+  it("C38 a Bash hook runs before the guard allows the shell tool", async () => {
+    const dir = dirFor("c38");
+    const bashHook = writeHookScript(
+      dir,
+      "bash-hook.js",
+      `log({ payload });
+      const command = String((payload.tool_input && payload.tool_input.command) || "");
+      if (command.includes("C38_DENY")) {
+        process.stderr.write("C38 Bash blocked");
+        process.exitCode = 2;
+      }`
+    );
+    const editHook = writeHookScript(
+      dir,
+      "edit-hook.js",
+      `log({ payload });`
+    );
+    const file = writeConfigFile(dir, "hooks.json", {
+      PreToolUse: [
+        {
+          matcher: "Bash",
+          hooks: [{ type: "command", command: bashHook.command }],
+        },
+        {
+          matcher: "Edit|Write",
+          hooks: [{ type: "command", command: editHook.command }],
+        },
+      ],
+    });
+    await configureHooks(server, hookConfig([{ path: file }]));
+
+    const marker = join(dir, "c38-shell-ran.txt");
+    const patchInput = [
+      "*** Begin Patch",
+      "*** Add File: c38-patch-one.txt",
+      "+C38 one",
+      "*** Add File: c38-patch-two.txt",
+      "+C38 two",
+      "*** End Patch",
+      "",
+    ].join("\n");
+    const toolCalls = [
+      {
+        id: "c38-shell",
+        name: "shell",
+        arguments: JSON.stringify({
+          argv: [
+            "node",
+            "-e",
+            `require('fs').writeFileSync(${JSON.stringify(marker)}, 'ran') // C38_DENY`,
+          ],
+        }),
+      },
+      {
+        id: "c38-job",
+        name: "job_create",
+        arguments: JSON.stringify({
+          argv: ["c38-not-allowlisted-binary", "C38_JOB"],
+        }),
+      },
+      {
+        id: "c38-pty",
+        name: "pty",
+        arguments: JSON.stringify({
+          action: "write",
+          session_id: "c38-missing-pty",
+          data: "C38_PTY",
+        }),
+      },
+      {
+        id: "c38-write",
+        name: "fs_write",
+        arguments: JSON.stringify({
+          path: "c38-write.txt",
+          content: "alpha",
+        }),
+      },
+      {
+        id: "c38-edit",
+        name: "fs_edit",
+        arguments: JSON.stringify({
+          path: "c38-write.txt",
+          old_string: "alpha",
+          new_string: "beta",
+        }),
+      },
+      {
+        id: "c38-patch",
+        name: "apply_patch",
+        arguments: JSON.stringify({ input: patchInput }),
+      },
+    ];
+    const result = await runTurn(baseUrl, "C38 tool names", [
+      { toolCalls, finishReason: "tool-calls" },
+      stopTurn(),
+    ]);
+
+    const shellResult = result.events.find(
+      (event) =>
+        event.type === "tool/result" &&
+        event.payload?.call?.id === "c38-shell"
+    );
+    expect(shellResult?.payload.result.error.message).toBe("C38 Bash blocked");
+    expect(existsSync(marker)).toBe(false);
+
+    const bashEntries = readHookLog(bashHook.logPath);
+    expect(bashEntries).toHaveLength(3);
+    expect(bashEntries[0].payload).toMatchObject({
+      hook_event_name: "PreToolUse",
+      tool_name: "Bash",
+    });
+    expect(String(bashEntries[0].payload.tool_input.command)).toContain(
+      "C38_DENY"
+    );
+    expect(bashEntries[1].payload.tool_name).toBe("Bash");
+    expect(String(bashEntries[1].payload.tool_input.command)).toContain(
+      "C38_JOB"
+    );
+    expect(bashEntries[2].payload.tool_name).toBe("Bash");
+    expect(bashEntries[2].payload.tool_input.command).toBe("C38_PTY");
+
+    const editEntries = readHookLog(editHook.logPath);
+    expect(editEntries).toHaveLength(4);
+    const byPath = (name: string) =>
+      editEntries.find(
+        (entry) =>
+          entry.payload.tool_input?.file_path === join(workspaceRoot, name)
+      );
+    expect(byPath("c38-write.txt")).toBeDefined();
+    expect(editEntries.some((entry) => entry.payload.tool_name === "Write")).toBe(
+      true
+    );
+    expect(editEntries.some((entry) => entry.payload.tool_name === "Edit")).toBe(
+      true
+    );
+    expect(byPath("c38-patch-one.txt")?.payload.tool_name).toBe("Edit");
+    expect(byPath("c38-patch-two.txt")?.payload.tool_name).toBe("Edit");
+    expect(editEntries.filter((entry) => entry.payload.tool_name === "Edit")).toHaveLength(
+      3
+    );
+  });
 });
