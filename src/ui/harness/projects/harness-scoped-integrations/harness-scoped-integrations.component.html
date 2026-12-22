@@ -40,7 +40,7 @@
   }
 
   @if (adding()) {
-    <form [class]="theme.form" data-testid="integration-binding-form" (submit)="save($event)">
+    <form novalidate [class]="theme.form" data-testid="integration-binding-form" (submit)="save($event)">
       <div [class]="theme.field">
         <ngx-decaf-label
           [for]="providerInputId()"

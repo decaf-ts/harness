@@ -147,7 +147,7 @@
                     <summary [class]="theme.settingsSummary">
                       {{ 'harness.ai.providers.settings' | translate }}
                     </summary>
-                    <form [class]="theme.settingsForm" data-slot="settings-form" (submit)="saveSettings(provider, $event)">
+                    <form novalidate [class]="theme.settingsForm" data-slot="settings-form" (submit)="saveSettings(provider, $event)">
                       <div
                         [class]="theme.fieldset"
                         role="group"

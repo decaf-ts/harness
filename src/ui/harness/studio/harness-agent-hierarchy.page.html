@@ -168,7 +168,7 @@
         <h2 [class]="theme.panelTitle">
           {{ "harness.studio.hierarchy.new.title" | translate }}
         </h2>
-        <form
+        <form novalidate
           [class]="theme.form"
           (submit)="$event.preventDefault(); createHierarchy()"
         >
@@ -291,7 +291,7 @@
           </span>
           }
         </div>
-        <form
+        <form novalidate
           [class]="theme.form"
           (submit)="$event.preventDefault(); saveMetadata()"
         >
@@ -706,7 +706,7 @@
               </div>
             </div>
             } @if (editingNodeId() === detail.id) {
-            <form
+            <form novalidate
               [class]="theme.nodeEditor"
               (submit)="$event.preventDefault(); saveNode(detail.id)"
             >

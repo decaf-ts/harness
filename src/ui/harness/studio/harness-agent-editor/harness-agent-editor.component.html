@@ -1,4 +1,4 @@
-<form [class]="elementClass()" (submit)="$event.preventDefault(); onSubmit()">
+<form novalidate [class]="elementClass()" (submit)="$event.preventDefault(); onSubmit()">
   <header [class]="theme.header">
     <span [class]="theme.avatar" aria-hidden="true">{{ initials() }}</span>
     <div [class]="theme.heading">

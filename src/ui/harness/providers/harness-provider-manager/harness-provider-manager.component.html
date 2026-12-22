@@ -48,7 +48,7 @@
   }
 
   @if (formOpen()) {
-    <form
+    <form novalidate
       [class]="theme.form"
       data-testid="provider-form"
       (submit)="submit($event)"
