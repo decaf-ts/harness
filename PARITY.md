@@ -1228,3 +1228,8 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 
 - **Added:** `DcfHarnessNewWorkspaceDialogComponent` (`src/ui/harness/workspaces/harness-new-workspace-dialog/`, exported through `@harness/ui`), the upstream `dsh web` "add workspace" flow (folder path, name, project, server folder browser) extracted from `HarnessWorkspacesPage`. It renders in the top layer (`popover="manual"`) and styles its controls through the kit props only.
 - **Changed:** the home workspaces list (`HarnessWorkspacesList`) ends its toolbar row with a "New workspace" button that opens the dialog in place and reloads the list on `createdEvent`; `HarnessWorkspacesPage` hosts the same dialog instead of its inline copy. No route or navigation was added.
+
+## 11. Shared modal
+
+- **Added:** `DcfHarnessModalComponent` and `DcfHarnessModalSectionComponent` (`src/ui/harness/modal/`, exported through `@harness/ui`), the functional contract of the owner's dsh `Modal` (header actions, footer, headless, width presets, fullscreen, resize, stacked Escape and focus handling) as Angular content projection. Sizes use the decaf `ElementSizes` names, measurements are not ported, and the modal renders in the top layer (`popover="manual"`). Existing dialogs do not use it yet.
+- **Gap:** resize works with a pointer only (TICKET-22-12-2026-02).
