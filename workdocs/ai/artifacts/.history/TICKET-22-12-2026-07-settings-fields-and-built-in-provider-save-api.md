@@ -2,6 +2,10 @@
 author: claude/claude-sonnet-5-6
 session: 495706334736
 date: 2026-12-22
+resolved_by: "claude/claude-opus-5-6"
+resolved_session: "307bf505-b673-4657-93b4-86598a0fe139"
+resolved_at: "2026-12-22"
+resolution: "obsolete"
 ---
 
 # `GET /ai/providers` sends no `settings.fields` for user-managed providers, and built-in provider settings cannot be saved
