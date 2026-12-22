@@ -480,6 +480,7 @@
   @if (contextMenu(); as menu) {
     <div
       [class]="theme.menuHost"
+      [ngStyle]="menuStyle()"
       (keydown)="handleMenuKeydown($event)"
       data-testid="workspace-files-menu-host"
     >

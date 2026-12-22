@@ -1227,6 +1227,10 @@ describe("HarnessWorkspaceFilesTab context menus", () => {
     fixture.detectChanges();
     await flush(fixture, 2);
     const clamped = byTestId(fixture, "workspace-files-menu") as HTMLElement;
+    const menuHost = byTestId(fixture, "workspace-files-menu-host") as HTMLElement;
+    expect(menuHost.className).toContain("fixed");
+    expect(menuHost.style.left).toBe(clamped.style.left);
+    expect(menuHost.style.top).toBe(clamped.style.top);
     expect(parseInt(clamped.style.left, 10)).toBeLessThanOrEqual(
       window.innerWidth - 224
     );

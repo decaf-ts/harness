@@ -150,9 +150,9 @@ export const harnessWorkspaceFilesTabTheme = {
   filePath:
     'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[0.76rem] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
   fileBody: 'flex min-h-0 flex-1 flex-col overflow-auto',
-  menuHost: 'contents',
+  menuHost: 'fixed z-50',
   menuPanel:
-    'fixed z-50 flex w-56 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[0.8rem] text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)] dark:border-[var(--dcf-harness-color-border-overlay)] dark:bg-[var(--dcf-harness-color-bg-elevated)] dark:text-[var(--dcf-harness-fg)]',
+    'flex w-56 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[0.8rem] text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)] dark:border-[var(--dcf-harness-color-border-overlay)] dark:bg-[var(--dcf-harness-color-bg-elevated)] dark:text-[var(--dcf-harness-fg)]',
   menuItem:
     'w-full cursor-pointer rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-[0.8rem] text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] disabled:cursor-not-allowed disabled:opacity-50 dark:text-[var(--dcf-harness-fg)] dark:hover:bg-[var(--dcf-harness-interactive-hover)]',
   menuRow: 'flex w-full items-center gap-2',

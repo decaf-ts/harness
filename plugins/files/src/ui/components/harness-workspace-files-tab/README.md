@@ -184,7 +184,10 @@ panel-title keys stay `harness.workspace.rightPanel.files.*`.
   inner button; `data-path`, `data-testid` and `aria-current` intentionally sit
   on the host to identify the row.
 - **jsdom has no layout and no `ResizeObserver`:** stub `ResizeObserver` in
-  specs and leave geometry to the live walk.
+  specs and leave geometry to the live walk. In the app the host must fill the
+  right-panel tabpanel (`:host { width: 100%; height: 100%; min-height: 0 }`),
+  and the context menu's fixed wrapper carries `menuStyle()`; the inner
+  `ngx-decaf-dropdown` panel is not fixed itself.
 
 ## Spec
 
