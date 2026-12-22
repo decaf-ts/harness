@@ -126,6 +126,8 @@ swatches use `data-slot="swatch"`, the mix badge `data-slot="badge"`, the run ch
 - **The `.scss` holds only the `:host` layout block**; there is no component class rule, media
   query or keyframes. The pulse is `animate-pulse` and the narrow layout comes from `md:` grid
   utilities.
+- **The selected node's kind tag uses `theme.nodeKindActive`** (full-contrast ink in dark mode);
+  the muted `theme.nodeKind` falls below 4.5:1 on the selected tint and stays for unselected nodes.
 
 ## Spec and gates
 

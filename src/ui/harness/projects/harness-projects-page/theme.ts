@@ -400,9 +400,9 @@ export const harnessProjectsPageTheme = {
   },
   markTones: [
     'bg-primary-600 dark:bg-primary-500',
-    'bg-success-600 dark:bg-success-500',
-    'bg-warning-600 dark:bg-warning-500',
-    'bg-error-600 dark:bg-error-500',
+    'bg-success-600 dark:bg-success-700',
+    'bg-warning-600',
+    'bg-error-600',
     'bg-gray-600 dark:bg-gray-500',
   ],
 } as const satisfies IHarnessProjectsPageTheme;

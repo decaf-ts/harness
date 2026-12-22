@@ -1204,6 +1204,7 @@ describe('HarnessWorkflowCanvas', () => {
     fixture.componentInstance.selectedNodeId.set('trigger');
     fixture.detectChanges();
     expectSlotRendered(fixture, harnessWorkflowCanvasTheme.nodeActive);
+    expectSlotRendered(fixture, harnessWorkflowCanvasTheme.nodeKindActive);
     expectSlotRendered(fixture, harnessWorkflowCanvasTheme.nodeSelected);
     expect(harnessRoot(fixture).querySelector('[data-testid="workflow-node-selected"]')).not.toBeNull();
 

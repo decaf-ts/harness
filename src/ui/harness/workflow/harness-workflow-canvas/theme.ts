@@ -90,6 +90,7 @@ export type LogEntryEventKey = 'run-end' | 'cancel';
  * @property {string} nodeHeld - Stage node card parked at the human gate.
  * @property {string} nodeHead - Node header row (kind, status badges).
  * @property {string} nodeKind - Uppercase node kind tag.
+ * @property {string} nodeKindActive - Uppercase node kind tag of the selected node (full-contrast ink on the tint).
  * @property {string} nodeSelected - Selected badge of the node.
  * @property {string} nodeGate - Human-gate badge of the node.
  * @property {string} nodeLabel - Node label line.
@@ -184,6 +185,7 @@ export interface IHarnessWorkflowCanvasTheme {
   readonly nodeHeld: string;
   readonly nodeHead: string;
   readonly nodeKind: string;
+  readonly nodeKindActive: string;
   readonly nodeSelected: string;
   readonly nodeGate: string;
   readonly nodeLabel: string;
@@ -291,6 +293,8 @@ export const harnessWorkflowCanvasTheme = {
   nodeHead: 'flex items-center gap-1.5',
   nodeKind:
     'text-[10px] font-bold tracking-[0.05em] text-gray-500 uppercase dark:text-gray-400',
+  nodeKindActive:
+    'text-[10px] font-bold tracking-[0.05em] text-[var(--dcf-harness-fg-muted)] uppercase dark:text-[var(--dcf-harness-fg)]',
   nodeSelected:
     'ml-auto rounded-full bg-primary-50 px-1 text-[9px] font-bold text-primary-700 lowercase dark:bg-primary-500/[0.12] dark:text-primary-400',
   nodeGate:

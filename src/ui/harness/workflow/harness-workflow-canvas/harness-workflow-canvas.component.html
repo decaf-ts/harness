@@ -216,7 +216,7 @@
                     <span [class]="theme.portOut" data-slot="port-out" aria-hidden="true"></span>
                   }
                   <span [class]="theme.nodeHead">
-                    <span [class]="theme.nodeKind" data-slot="node-kind">{{ entry.node.kind }}</span>
+                    <span [class]="entry.selected ? theme.nodeKindActive : theme.nodeKind" data-slot="node-kind">{{ entry.node.kind }}</span>
                     @if (entry.selected) {
                       <span [class]="theme.nodeSelected" data-testid="workflow-node-selected">
                         {{ 'harness.workflow.stage.selected' | translate }}
