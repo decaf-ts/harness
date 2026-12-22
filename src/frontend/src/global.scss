@@ -454,11 +454,12 @@ $border-tones: error, success, warning, primary, secondary-light;
 // Fields: inputs, textareas, selects, select triggers and search shells. The class heuristic
 // matches the library select box (`combo` + the caller className); buttons of our themes carry
 // the same classes, so it excludes the native button and anchor `ngx-decaf-button` renders.
+// `:where` keeps the zero-type specificity so the transparent select trigger rule below still wins.
 input.border:not([type="checkbox"], [type="radio"]),
 textarea.border,
 select,
 .appearance-none.border:not(input, button),
-[class~="cursor-pointer"][class~="min-h-9"][class~="border"]:not(button, a),
+[class~="cursor-pointer"][class~="min-h-9"][class~="border"]:where(:not(button, a)),
 .dcf-searchbar-shell {
   background-color: var(--dcf-harness-color-bg-elevated);
   border-color: var(--dcf-harness-color-border);
