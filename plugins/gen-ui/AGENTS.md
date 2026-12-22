@@ -27,6 +27,10 @@ allowlist.
 - `src/ui/` — the client-facing entry; re-exports the shared decorated model and
   the pure spec surface so the client contribution plane can resolve
   `genui.settings` by manifest id.
+- `scripts/build-assets.mjs` — build step that copies the installed lazy engine
+  packages into `dist/assets` under the route names the client loader requests
+  (`echarts.js`, `mermaid.js`, `three.js`, `maplibre.js`); uninstalled engines
+  are skipped. `dist` is part of the published `files`.
 - Root-level `bundle.ts`, `config.ts`, `contracts.ts`, `errors.ts`,
   `prompts.ts`, `genui/`, `fences/`, `tools/`, `skill/`, `services/`, and `http/`
   are thin re-export shims kept for existing deep-import consumers; new code

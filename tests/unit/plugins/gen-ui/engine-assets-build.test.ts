@@ -40,14 +40,14 @@ describe("genui engine asset build", () => {
     expect(pkg.files).toContain("dist");
     expect(GenuiEnvironment.genui.assets.directory).toBe("dist/assets");
     for (const script of ["build", "build:prod"]) {
-      expect(pkg.scripts[script]).toMatch(/\bnode scripts\/copy-assets\.mjs/);
+      expect(pkg.scripts[script]).toMatch(/\bnode scripts\/build-assets\.mjs/);
     }
   });
 
   it("copies installed engines under the loader's route names and skips missing ones", () => {
     const out = mkdtempSync(join(tmpdir(), "genui-assets-"));
     try {
-      execFileSync(process.execPath, [join(PLUGIN, "scripts/copy-assets.mjs"), out], {
+      execFileSync(process.execPath, [join(PLUGIN, "scripts/build-assets.mjs"), out], {
         cwd: PLUGIN,
         encoding: "utf8",
       });
