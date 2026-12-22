@@ -12,6 +12,7 @@ Settings > Workspace.
 | `GET /open-with/apps` | none | `200 { apps: [{ id, name, kind, icon }] }` ordered file manager, terminals, editors; `icon` is `/open-with/apps/<id>/icon` or `null` |
 | `GET /open-with/apps/:id/icon` | none | `200` image bytes (`image/png`, `image/svg+xml` or `image/x-icon`), or `404` for an unknown id or no resolvable icon |
 | `POST /open-with/launch` | `{ workspaceId, appId }` only | `201 { opened: true, appId, appName }`; `400` invalid body or undiscovered app, `403` non-loopback peer, `404` unknown workspace, `502` launcher failure or unavailable folder |
+| `POST /open-with/launch-path` | `{ workspaceId, appId, path }` only | `201 { opened: true, appId, appName }`; `400` invalid body, path or undiscovered app, `403` non-loopback peer or path escaping the workspace, `404` unknown workspace or missing entry, `502` launcher failure |
 
 No command, argument, cwd or path ever crosses the wire: the request carries a
 server-discovered application id, and the plugin re-discovers the machine on
@@ -64,11 +65,20 @@ Settings > Workspace stores one `workspace.defaultEditor` value: a discovered
 editor id or `null`. The split button's main action opens that editor when it
 is discovered and falls back to the discovered file manager otherwise.
 
-`POST /open-with/launch` is loopback-only: a peer socket address that is not
-`127.0.0.0/8`, `::1`, `0:0:0:0:0:0:0:1` or `::ffff:127.0.0.1` (or an absent
-address) is refused with `403` before any workspace lookup or launcher call,
-even with a valid bearer token or proxy headers. The REST bearer guard also
-runs first when `HARNESS__AUTH__TOKEN` is configured.
+`POST /open-with/launch` and `POST /open-with/launch-path` are loopback-only:
+a peer socket address that is not `127.0.0.0/8`, `::1`, `0:0:0:0:0:0:0:1` or
+`::ffff:127.0.0.1` (or an absent address) is refused with `403` before any
+workspace lookup or launcher call, even with a valid bearer token or proxy
+headers. The REST bearer probe also runs first when `HARNESS__AUTH__TOKEN` is
+configured.
+
+`POST /open-with/launch-path` takes a workspace-relative `path` (non-empty, at
+most 4096 characters, no NUL, not absolute and no `..` segment; refused with
+`400` before resolution). The workspace root and the path's realpath must agree
+on the root: a symlink leaving the workspace answers `403`, a missing entry or
+unknown workspace `404`. The file's absolute path replaces `%f`/`%F`/`%u`/`%U`
+in the launch spec and the application starts with the workspace root as its
+working directory. No reply carries an absolute path.
 
 ## Develop
 

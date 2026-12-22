@@ -39,6 +39,14 @@ a registered workspace folder.
   `201 { opened: true, appId, appName }`; unknown workspace `404`, undiscovered
   app `400`, malformed body `400`, launcher failure or missing folder `502`
   (`OpenWithLaunchError` naming the application and reason).
+- `POST /open-with/launch-path` accepts exactly `{ workspaceId, appId, path }`
+  with a workspace-relative `path` (at most 4096 chars, no NUL, not absolute,
+  no `..` segment) and answers `201 { opened: true, appId, appName }`; invalid
+  body or path or undiscovered app `400`, non-loopback peer or realpath escape
+  `403`, unknown workspace or missing entry `404`, launcher failure `502`. The
+  file's absolute path replaces `%f`/`%F`/`%u`/`%U` in the launch spec and the
+  application starts with the workspace root as working directory; no reply
+  contains an absolute path.
 
 ## Machine discovery sources
 

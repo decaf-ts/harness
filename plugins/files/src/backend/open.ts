@@ -9,6 +9,7 @@ import {
 } from "node:path";
 import type { FileOpenAction } from "../shared/contracts";
 import { FilesOpenError } from "../shared/errors";
+import { WORKSPACE_FILES_MAX_PATH_LENGTH } from "../shared/workspace-files";
 
 export interface ResolvedOpenTarget {
   readonly path: string;
@@ -33,6 +34,83 @@ function insideRoot(root: string, target: string): boolean {
       !confined.startsWith(`..${sep}`) &&
       !isAbsolute(confined))
   );
+}
+
+/**
+ * @description Validate a workspace-relative path before any resolution
+ * @summary Refuses a non-string, an empty path, one over 4096 characters, one
+ * containing NUL, an absolute path (`/x`, `~/x`, `C:\x`, `\x`) and any `..`
+ * segment with a 400 `FILES_OPEN_INVALID_PATH` {@link FilesOpenError}. The
+ * path is returned unchanged; realpath confinement happens afterwards in
+ * {@link resolveOpenTarget}.
+ * @param {unknown} requested - the caller-supplied path.
+ * @returns {string} the accepted workspace-relative path.
+ * @throws {FilesOpenError} with reason `FILES_OPEN_INVALID_PATH` (400).
+ * @function validateWorkspaceRelativePath
+ * @memberOf module:harness-files
+ */
+export function validateWorkspaceRelativePath(requested: unknown): string {
+  if (typeof requested !== "string" || requested.length === 0) {
+    throw new FilesOpenError(
+      "FILES_OPEN_INVALID_PATH",
+      "An open request requires a non-empty workspace path"
+    );
+  }
+  if (requested.length > WORKSPACE_FILES_MAX_PATH_LENGTH) {
+    throw new FilesOpenError(
+      "FILES_OPEN_INVALID_PATH",
+      `An open request path must be at most ${WORKSPACE_FILES_MAX_PATH_LENGTH} characters`
+    );
+  }
+  if (requested.includes("\0")) {
+    throw new FilesOpenError(
+      "FILES_OPEN_INVALID_PATH",
+      "An open request path must not contain NUL"
+    );
+  }
+  if (
+    isAbsolute(requested) ||
+    /^(?:\/|~|[A-Za-z]:|\\\\)/.test(requested)
+  ) {
+    throw new FilesOpenError(
+      "FILES_OPEN_INVALID_PATH",
+      "An open request path must be workspace-relative"
+    );
+  }
+  if (requested.split(/[\\/]/).some((segment) => segment === "..")) {
+    throw new FilesOpenError(
+      "FILES_OPEN_INVALID_PATH",
+      "An open request path must not contain '..'"
+    );
+  }
+  return requested;
+}
+
+/**
+ * @description Decide whether a peer socket address is loopback
+ * @summary Allows `127.0.0.0/8`, `::1`, `0:0:0:0:0:0:0:1` and
+ * `::ffff:127.0.0.1`; every other or absent address is refused. Proxy headers
+ * are never consulted.
+ * @param {string | null | undefined} remoteAddress - the request peer socket address.
+ * @returns {{ allowed: boolean; reason?: string }} the decision and denial reason.
+ * @function decideLocalOnlyAccess
+ * @memberOf module:harness-files
+ */
+export function decideLocalOnlyAccess(
+  remoteAddress: string | null | undefined
+): { allowed: boolean; reason?: string } {
+  const normalized = String(remoteAddress ?? "").trim().toLowerCase();
+  const allowed =
+    normalized === "::1" ||
+    normalized === "0:0:0:0:0:0:0:1" ||
+    normalized === "::ffff:127.0.0.1" ||
+    normalized.startsWith("127.");
+  return allowed
+    ? { allowed: true }
+    : {
+        allowed: false,
+        reason: "Opening files is only allowed from the local machine",
+      };
 }
 
 export async function resolveOpenTarget(

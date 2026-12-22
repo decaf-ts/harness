@@ -7,6 +7,7 @@ import type {
   FileOpenAction,
   FileOpenRequest,
   FileOpenResult,
+  WorkspaceFileOpenRequest,
 } from "../../shared/contracts";
 import { FilesEnvironment } from "../../shared/config";
 import {
@@ -17,9 +18,11 @@ import {
   FilesValidationError,
 } from "../../shared/errors";
 import {
+  decideLocalOnlyAccess,
   launchDetached,
   openCommandFor,
   resolveOpenTarget,
+  validateWorkspaceRelativePath,
   type FileOpenLauncher,
 } from "../open";
 import { resolveRegisteredWorkspaceRoot } from "../workspace-root";
@@ -52,6 +55,73 @@ export interface FileOpenServiceOptions {
 
 function isAction(value: unknown): value is FileOpenAction {
   return value === "open" || value === "reveal";
+}
+
+/**
+ * @description Validate a workspace-scoped open body
+ * @summary Accepts exactly `{ workspaceId, path, action? }` with non-empty
+ * string ids, a validated workspace-relative path and an `open` or `reveal`
+ * action; every other key or shape is a 400 `FILES_OPEN_INVALID_PATH`.
+ * @param {unknown} input - raw request body that carries `workspaceId`.
+ * @returns {WorkspaceFileOpenRequest} the validated request.
+ * @throws {FilesOpenError} with reason `FILES_OPEN_INVALID_PATH` (400).
+ * @function validateWorkspaceOpenBody
+ * @memberOf module:harness-files
+ */
+export function validateWorkspaceOpenBody(
+  input: unknown
+): Required<WorkspaceFileOpenRequest> {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new FilesOpenError(
+      "FILES_OPEN_INVALID_PATH",
+      "The open request must be a JSON object with workspaceId, path and action"
+    );
+  }
+  const record = input as Record<string, unknown>;
+  const extra = Object.keys(record).filter(
+    (key) => key !== "workspaceId" && key !== "path" && key !== "action"
+  );
+  if (extra.length) {
+    throw new FilesOpenError(
+      "FILES_OPEN_INVALID_PATH",
+      `The open request accepts only workspaceId, path and action (unexpected: ${extra.join(
+        ", "
+      )})`
+    );
+  }
+  if (
+    typeof record["workspaceId"] !== "string" ||
+    record["workspaceId"].trim().length === 0
+  ) {
+    throw new FilesOpenError(
+      "FILES_OPEN_INVALID_PATH",
+      "The open request requires a non-empty workspaceId string"
+    );
+  }
+  const path = validateWorkspaceRelativePath(record["path"]);
+  const action = record["action"] ?? "open";
+  if (!isAction(action)) {
+    throw new FilesOpenError(
+      "FILES_OPEN_INVALID_PATH",
+      `Unknown open action "${String(action)}"`
+    );
+  }
+  return {
+    workspaceId: record["workspaceId"],
+    path,
+    action,
+  };
+}
+
+function isWorkspaceOpenRequest(
+  request: unknown
+): request is Partial<WorkspaceFileOpenRequest> & Record<string, unknown> {
+  return (
+    typeof request === "object" &&
+    request !== null &&
+    !Array.isArray(request) &&
+    Object.hasOwn(request, "workspaceId")
+  );
 }
 
 function envFlag(value: unknown): boolean {
@@ -88,8 +158,27 @@ export class FileOpenService extends Service {
     return this;
   }
 
+  /**
+   * @description Open or reveal one workspace path
+   * @summary Without `workspaceId` keeps the original contract: resolves the
+   * path under the configured workspace root and replies with the canonical
+   * path. With `workspaceId` (accepted only from a loopback peer, checked
+   * before any lookup) the body is exactly `{ workspaceId, path, action? }`,
+   * the path passes {@link validateWorkspaceRelativePath} before resolution,
+   * the workspace root comes from `harness-workspace-registry` (`requireRoot`),
+   * realpath confinement runs through {@link resolveOpenTarget}, and the reply
+   * path is workspace-relative.
+   * @param {FileOpenRequest | WorkspaceFileOpenRequest} request - the open request body.
+   * @param {string} [remoteAddress] - peer socket address used for the loopback rule.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<FileOpenResult>} the open receipt with the path, action and dryRun flag.
+   * @throws {FilesDisabledError} (403) when open-path is disabled.
+   * @throws {FilesOpenError} (400) invalid body or path, (403) non-loopback or escape, (404) missing, (502) launch failure.
+   * @throws {WorkspaceError} (404) when the workspace is unknown.
+   */
   async open(
-    request: FileOpenRequest,
+    request: FileOpenRequest | WorkspaceFileOpenRequest,
+    remoteAddress?: string,
     ...args: MaybeContextualArg<any>
   ): Promise<FileOpenResult> {
     const { log } = this.logCtx(args, this.open);
@@ -103,19 +192,39 @@ export class FileOpenService extends Service {
         "An open request requires a path"
       );
     }
-    const action = request.action ?? "open";
-    if (!isAction(action)) {
-      throw new FilesOpenError(
-        "FILES_OPEN_INVALID_PATH",
-        `Unknown open action "${String(action)}"`
-      );
+    let workspaceMode = false;
+    let workspaceId = "";
+    let requestedPath: unknown;
+    let action: unknown;
+    if (isWorkspaceOpenRequest(request)) {
+      workspaceMode = true;
+      const access = decideLocalOnlyAccess(remoteAddress);
+      if (!access.allowed) {
+        throw new FilesOpenError(
+          "FILES_OPEN_FORBIDDEN",
+          access.reason ?? "Opening files is only allowed from the local machine"
+        );
+      }
+      const validated = validateWorkspaceOpenBody(request);
+      workspaceId = validated.workspaceId;
+      requestedPath = validated.path;
+      action = validated.action;
+    } else {
+      requestedPath = (request as FileOpenRequest).path;
+      action = (request as FileOpenRequest).action ?? "open";
+      if (!isAction(action)) {
+        throw new FilesOpenError(
+          "FILES_OPEN_INVALID_PATH",
+          `Unknown open action "${String(action)}"`
+        );
+      }
     }
-    const target = await resolveOpenTarget(
-      this.workspace(...args),
-      request.path
-    );
+    const root = workspaceMode
+      ? await resolveRegisteredWorkspaceRoot(workspaceId)
+      : this.workspace(...args);
+    const target = await resolveOpenTarget(root, requestedPath as string);
     const platform = this.options.platform ?? process.platform;
-    const command = openCommandFor(platform, action, target.path);
+    const command = openCommandFor(platform, action as FileOpenAction, target.path);
     const dryRun =
       this.options.dryRun ??
       (config !== undefined && envFlag(config.dryRun));
@@ -134,15 +243,19 @@ export class FileOpenService extends Service {
         );
       }
     }
+    const replyPath = workspaceMode
+      ? relative(root, target.path).split(sep).join("/")
+      : target.path;
     log.info("Opened workspace path", {
       action,
       kind: target.kind,
       dryRun,
+      workspace: workspaceMode,
     });
     return {
       opened: true,
-      path: target.path,
-      action,
+      path: replyPath,
+      action: action as FileOpenAction,
       dryRun,
     };
   }

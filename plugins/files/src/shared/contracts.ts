@@ -386,6 +386,27 @@ export interface FileOpenRequest {
 }
 
 /**
+ * @description Request to open one workspace-relative path of a registered workspace
+ * @summary Accepted by `POST /files/open` when `workspaceId` is present. With
+ * it the body is exact (no other key), the peer must be loopback, and the
+ * reply path is workspace-relative.
+ * @interface WorkspaceFileOpenRequest
+ * @property {string} workspaceId - registered workspace id.
+ * @property {string} path - workspace-relative path to open or reveal.
+ * @property {FileOpenAction} [action] - open action; defaults to `open`.
+ * @memberOf module:harness-files
+ * @category Plugins
+ */
+export interface WorkspaceFileOpenRequest {
+  /** Registered workspace id. */
+  readonly workspaceId: string;
+  /** Workspace-relative path to open or reveal. */
+  readonly path: string;
+  /** Open action; defaults to `open`. */
+  readonly action?: FileOpenAction;
+}
+
+/**
  * @description Outcome of an open-path request
  * @summary Reports the canonical path and action used; `dryRun` is true when
  * the launcher was skipped by configuration or test options.

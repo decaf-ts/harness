@@ -2,10 +2,18 @@
  * @module tests/unit/plugins/open-with/launch-spec.test
  * @description Launch-spec and detached launcher proofs (C6).
  */
+import { Context } from "@decaf-ts/core";
+import { Logging } from "@decaf-ts/logging";
+import { mkdir, realpath, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { DiscoveredApp } from "../../../../plugins/open-with/src/backend/discovery.js";
 import { buildLaunchSpec } from "../../../../plugins/open-with/src/backend/launch-spec.js";
 import { launchDetached } from "../../../../plugins/open-with/src/backend/launcher.js";
+import { OpenWithService } from "../../../../plugins/open-with/src/backend/services/OpenWithService.js";
 import { OpenWithLaunchError } from "../../../../plugins/open-with/src/shared/errors.js";
+import { openCommandFor } from "../../../../plugins/files/src/backend/open.js";
+import { removeDir, tempDir } from "../../core/tools/support";
+import { MemoryFs, desktopEntry } from "./support.js";
 
 function linuxApp(exec: string, terminal = false): DiscoveredApp {
   return {
@@ -150,5 +158,96 @@ describe("buildLaunchSpec", () => {
     await expect(
       launchDetached("acme", [], "/tmp/ws", () => failing)
     ).rejects.toThrow("spawn acme ENOENT");
+  });
+
+  test("C24 reveal and launch-path argv per platform without a shell", async () => {
+    const target = "/tmp/ws/src/a.ts";
+    expect(openCommandFor("darwin", "reveal", target)).toEqual({
+      command: "open",
+      args: ["-R", target],
+    });
+    expect(openCommandFor("win32", "reveal", target)).toEqual({
+      command: "explorer",
+      args: [`/select,${target}`],
+    });
+    expect(openCommandFor("linux", "reveal", target)).toEqual({
+      command: "xdg-open",
+      args: ["/tmp/ws/src"],
+    });
+
+    const folder = "/tmp/ws";
+    const file = "/tmp/ws/src/a.ts";
+    expect(
+      buildLaunchSpec(linuxApp('acme %F --new-window "%u"'), folder, {
+        targetPath: file,
+      })
+    ).toEqual({
+      command: "acme",
+      args: [file, "--new-window", file],
+    });
+    expect(
+      buildLaunchSpec(linuxApp("acme --open"), folder, { targetPath: file })
+    ).toEqual({
+      command: "acme",
+      args: ["--open", file],
+    });
+
+    const root = await tempDir("harness-open-with-launch-path-");
+    try {
+      await mkdir(join(root, "src"), { recursive: true });
+      await writeFile(join(root, "src", "a.ts"), "export {}");
+      const canonicalRoot = await realpath(root);
+      const canonicalFile = await realpath(join(root, "src", "a.ts"));
+      const fs = new MemoryFs();
+      fs.addFile(
+        "/usr/share/applications/code.desktop",
+        desktopEntry({
+          name: "Acme Editor",
+          categories: "Development;IDE;",
+          exec: "acme-editor %f",
+        })
+      );
+      const launches: Array<{
+        command: string;
+        args: readonly string[];
+        cwd: string;
+      }> = [];
+      const openWith = new OpenWithService().configure({
+        platform: "linux",
+        env: {
+          XDG_DATA_HOME: "/home/tester/.local/share",
+          XDG_CONFIG_HOME: "/home/tester/.config",
+          XDG_DATA_DIRS: "/usr/share",
+        },
+        homeDir: "/home/tester",
+        fs,
+        resolveExecutable: async () => null,
+        workspaceLookup: async (id) =>
+          id === "ws" ? { path: root } : undefined,
+        launch: async (command, args, cwd) => {
+          launches.push({ command, args, cwd });
+        },
+      });
+      const context = new Context().accumulate({ logger: Logging.get() });
+      const result = await openWith.launchPath(
+        { workspaceId: "ws", appId: "code.desktop", path: "src/a.ts" },
+        "127.0.0.1",
+        context
+      );
+      expect(result).toEqual({
+        opened: true,
+        appId: "code.desktop",
+        appName: "Acme Editor",
+      });
+      expect(launches).toEqual([
+        {
+          command: "acme-editor",
+          args: [canonicalFile],
+          cwd: canonicalRoot,
+        },
+      ]);
+    } finally {
+      await removeDir(root);
+    }
   });
 });

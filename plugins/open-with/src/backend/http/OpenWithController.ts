@@ -2,12 +2,13 @@
  * @module harness-open-with/backend/http/OpenWithController
  * @description REST surface of the open-with plugin.
  * @summary Mounted at `/open-with`: `GET /open-with/apps` lists discovered
- * applications, `GET /open-with/apps/:id/icon` serves the app's own icon bytes
- * and `POST /open-with/launch` launches a discovered application for a
- * registered workspace. Every handler delegates to
+ * applications, `GET /open-with/apps/:id/icon` serves the app's own icon bytes,
+ * `POST /open-with/launch` launches a discovered application for a registered
+ * workspace folder and `POST /open-with/launch-path` launches it on one
+ * workspace-relative path. Every handler delegates to
  * {@link OpenWithService} with the injected request context. The plugin's
- * controller registration gates every route: disabling the plugin makes all
- * three routes answer `404` without a restart.
+ * controller registration gates every route: disabling the plugin makes them
+ * answer `404` without a restart.
  */
 import "reflect-metadata";
 import {
@@ -100,6 +101,24 @@ export class OpenWithController {
     @Req() request: OpenWithHttpRequest
   ): Promise<OpenWithLaunchResponse> {
     return openWithService().launch(
+      body,
+      request?.socket?.remoteAddress,
+      this.context
+    );
+  }
+
+  /**
+   * @description Launch a discovered application on one workspace path
+   * @param {unknown} body - request body (`{ workspaceId, appId, path }` only).
+   * @param {OpenWithHttpRequest} request - request carrying the peer socket address.
+   * @return {Promise<OpenWithLaunchResponse>} `{ opened: true, appId, appName }`.
+   */
+  @Post("launch-path")
+  launchPath(
+    @Body() body: unknown,
+    @Req() request: OpenWithHttpRequest
+  ): Promise<OpenWithLaunchResponse> {
+    return openWithService().launchPath(
       body,
       request?.socket?.remoteAddress,
       this.context

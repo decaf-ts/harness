@@ -23,16 +23,25 @@ export interface LaunchSpec {
 export interface BuildLaunchSpecOptions {
   /** Discovered terminal emulator used to wrap a `Terminal=true` entry. */
   readonly terminal?: DiscoveredApp | null;
+  /**
+   * File or directory opened instead of the workspace folder: substituted
+   * for `%f`/`%F`/`%u`/`%U` and appended when the entry has no file code.
+   */
+  readonly targetPath?: string;
 }
 
 /**
  * @description Build the launch command for a discovered application
- * @summary Uses the same launch data the desktop uses. Invalid or incomplete
- * machine entries and a missing terminal emulator for a `Terminal=true` entry
- * raise an {@link OpenWithLaunchError} naming the application and reason.
+ * @summary Uses the same launch data the desktop uses. When `targetPath` is
+ * set (the launch-path route), the file's absolute path replaces
+ * `%f`/`%F`/`%u`/`%U` and is passed to macOS and Windows entries instead of
+ * the workspace folder; the workspace folder still names the working
+ * directory where the caller spawns it. Invalid or incomplete machine entries
+ * and a missing terminal emulator for a `Terminal=true` entry raise an
+ * {@link OpenWithLaunchError} naming the application and reason.
  * @param {DiscoveredApp} app - discovered application to launch.
  * @param {string} workspacePath - workspace folder passed to the application.
- * @param {BuildLaunchSpecOptions} [options={}] - terminal emulator for wrapping.
+ * @param {BuildLaunchSpecOptions} [options={}] - terminal emulator for wrapping and target path.
  * @return {LaunchSpec} the command and argv.
  * @throws {OpenWithLaunchError} when the entry cannot produce a launch command.
  * @function buildLaunchSpec
@@ -43,17 +52,18 @@ export function buildLaunchSpec(
   options: BuildLaunchSpecOptions = {}
 ): LaunchSpec {
   const launch = app.launch;
+  const filePath = options.targetPath ?? workspacePath;
   if (launch.kind === "macos-bundle") {
     return {
       command: "open",
-      args: ["-a", launch.bundlePath, workspacePath],
+      args: ["-a", launch.bundlePath, filePath],
     };
   }
   if (launch.kind === "windows-exe") {
-    return { command: launch.executable, args: [workspacePath] };
+    return { command: launch.executable, args: [filePath] };
   }
   const argv = expandDesktopExec(launch.exec, {
-    workspacePath,
+    workspacePath: filePath,
     name: app.name,
     desktopPath: launch.desktopPath,
   });

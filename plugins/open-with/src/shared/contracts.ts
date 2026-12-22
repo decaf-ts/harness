@@ -46,6 +46,16 @@ export interface OpenWithLaunchRequest {
   readonly appId: string;
 }
 
+/** Request body of `POST /open-with/launch-path`; no other key is accepted. */
+export interface OpenWithLaunchPathRequest {
+  /** Registered workspace id whose root contains `path`. */
+  readonly workspaceId: string;
+  /** Application id from the current discovery result. */
+  readonly appId: string;
+  /** Workspace-relative path of the file or directory to open. */
+  readonly path: string;
+}
+
 /** Response body of a successful `POST /open-with/launch`. */
 export interface OpenWithLaunchResponse {
   /** Always `true` on success. */

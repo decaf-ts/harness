@@ -9,6 +9,8 @@
  * fixtures and never touch the host machine.
  */
 import "reflect-metadata";
+import { realpath, stat } from "node:fs/promises";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import type {
   DiscoveryFileSystem,
@@ -29,6 +31,7 @@ import type {
   OpenWithAppsResponse,
   OpenWithIcon,
   OpenWithKind,
+  OpenWithLaunchPathRequest,
   OpenWithLaunchResponse,
 } from "../../shared/contracts.js";
 import {
@@ -61,6 +64,103 @@ export interface OpenWithServiceOptions {
   readonly convertIcns?: (path: string) => Promise<Uint8Array | null>;
   readonly launch?: OpenWithLauncher;
   readonly workspaceLookup?: OpenWithWorkspaceLookup;
+}
+
+/** Maximum supported workspace-relative path length of `launch-path`. */
+const MAX_LAUNCH_PATH_LENGTH = 4096;
+
+function validateWorkspacePath(path: unknown): string {
+  if (typeof path !== "string" || path.length === 0) {
+    throw new OpenWithValidationError(
+      "The launch-path request requires a non-empty path string"
+    );
+  }
+  if (path.length > MAX_LAUNCH_PATH_LENGTH) {
+    throw new OpenWithValidationError(
+      `The launch-path path must be at most ${MAX_LAUNCH_PATH_LENGTH} characters`
+    );
+  }
+  if (path.includes("\0")) {
+    throw new OpenWithValidationError(
+      "The launch-path path must not contain NUL"
+    );
+  }
+  if (isAbsolute(path) || /^(?:\/|~|[A-Za-z]:|\\\\)/.test(path)) {
+    throw new OpenWithValidationError(
+      "The launch-path path must be workspace-relative"
+    );
+  }
+  if (path.split(/[\\/]/).some((segment) => segment === "..")) {
+    throw new OpenWithValidationError(
+      "The launch-path path must not contain '..'"
+    );
+  }
+  return path;
+}
+
+/**
+ * @description Validate the launch-path request body
+ * @summary Accepts exactly a JSON object with non-empty string `workspaceId`
+ * and `appId` keys and a workspace-relative `path`: non-empty, at most 4096
+ * characters, no NUL, not absolute (`/x`, `~/x`, `C:\x`) and no `..` segment.
+ * Every other shape, key or path fails with an
+ * {@link OpenWithValidationError} (400).
+ * @param {unknown} input - raw request body.
+ * @return {OpenWithLaunchPathRequest} the validated request.
+ * @throws {OpenWithValidationError} when the body or path is invalid.
+ * @function validateLaunchPathBody
+ */
+export function validateLaunchPathBody(
+  input: unknown
+): OpenWithLaunchPathRequest {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new OpenWithValidationError(
+      "The launch-path request must be a JSON object with workspaceId, appId and path"
+    );
+  }
+  const record = input as Record<string, unknown>;
+  const extra = Object.keys(record).filter(
+    (key) =>
+      key !== "workspaceId" && key !== "appId" && key !== "path"
+  );
+  if (extra.length) {
+    throw new OpenWithValidationError(
+      `The launch-path request accepts only workspaceId, appId and path (unexpected: ${extra.join(
+        ", "
+      )})`
+    );
+  }
+  if (
+    typeof record["workspaceId"] !== "string" ||
+    record["workspaceId"].trim().length === 0
+  ) {
+    throw new OpenWithValidationError(
+      "The launch-path request requires a non-empty workspaceId string"
+    );
+  }
+  if (
+    typeof record["appId"] !== "string" ||
+    record["appId"].trim().length === 0
+  ) {
+    throw new OpenWithValidationError(
+      "The launch-path request requires a non-empty appId string"
+    );
+  }
+  return {
+    workspaceId: record["workspaceId"],
+    appId: record["appId"],
+    path: validateWorkspacePath(record["path"]),
+  };
+}
+
+function insideRoot(root: string, target: string): boolean {
+  const confined = relative(root, target);
+  return (
+    confined === "" ||
+    (confined !== ".." &&
+      !confined.startsWith(`..${sep}`) &&
+      !isAbsolute(confined))
+  );
 }
 
 function toPublicApp(app: DiscoveredApp): OpenWithApp {
@@ -127,10 +227,12 @@ export function validateLaunchBody(input: unknown): {
  * @description Open-with backend service
  * @summary Registered as `harness-open-with`. `apps()` lists the applications
  * discovered on the machine in menu order, `icon(id)` serves the discovered
- * app's own icon bytes, and `launch(request, remoteAddress)` validates the
+ * app's own icon bytes, `launch(request, remoteAddress)` validates the
  * request, refuses non-loopback peers, resolves the workspace folder through
  * the workspace registry, re-discovers the app and spawns the detached launch
- * command. Every method resolves `{ log, ctx }` through `logCtx(...)`.
+ * command, and `launchPath(request, remoteAddress)` does the same for one
+ * workspace-relative path, confined to the workspace root. Every method
+ * resolves `{ log, ctx }` through `logCtx(...)`.
  * @class OpenWithService
  * @extends Service
  * @category Plugins
@@ -309,6 +411,109 @@ export class OpenWithService extends Service {
       app: app.id,
       appName: app.name,
       workspaceId,
+    });
+    return { opened: true, appId: app.id, appName: app.name };
+  }
+
+  /**
+   * @description Launch a discovered application on one workspace path
+   * @summary Refuses non-loopback peers with 403 before any lookup, validates
+   * the exact `{ workspaceId, appId, path }` body with
+   * {@link validateLaunchPathBody}, resolves the workspace folder, confines the
+   * path: the workspace root and the entry's realpath must agree on the root
+   * (a symlink leaving the workspace answers 403), a missing entry or unknown
+   * workspace answers 404. The launch spec substitutes the file's absolute path
+   * for `%f`/`%F`/`%u`/`%U` and spawns the application with the workspace root
+   * as working directory. The reply carries only ids and the application name.
+   * @param {unknown} request - raw request body (`{ workspaceId, appId, path }` only).
+   * @param {string} [remoteAddress] - peer socket address of the caller.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<OpenWithLaunchResponse>} `{ opened: true, appId, appName }`.
+   * @throws {OpenWithForbiddenError} (403) for a non-loopback peer or an escaping path.
+   * @throws {OpenWithValidationError} (400) for an invalid body, path or unknown app.
+   * @throws {OpenWithNotFoundError} (404) for an unknown workspace or missing entry.
+   * @throws {OpenWithLaunchError} (502) when the launch fails.
+   * @method
+   */
+  async launchPath(
+    request: unknown,
+    remoteAddress: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<OpenWithLaunchResponse> {
+    const { log } = this.logCtx(args, this.launchPath);
+    const access = decideOpenWithAccess(remoteAddress);
+    if (!access.allowed) {
+      throw new OpenWithForbiddenError(
+        access.reason ?? "Opening applications is only allowed from the local machine"
+      );
+    }
+    const { workspaceId, appId, path } = validateLaunchPathBody(request);
+    const workspace = this.options.workspaceLookup
+      ? await this.options.workspaceLookup(workspaceId)
+      : await this.lookupWorkspace(workspaceId);
+    if (!workspace || !workspace.path) {
+      throw new OpenWithNotFoundError(`Unknown workspace "${workspaceId}"`);
+    }
+    let canonicalRoot: string;
+    try {
+      canonicalRoot = await realpath(workspace.path);
+    } catch {
+      throw new OpenWithNotFoundError(`Unknown workspace "${workspaceId}"`);
+    }
+    let canonical: string;
+    try {
+      canonical = await realpath(resolve(canonicalRoot, path));
+    } catch {
+      throw new OpenWithNotFoundError(
+        `The launch-path entry does not exist: ${path}`
+      );
+    }
+    if (!insideRoot(canonicalRoot, canonical)) {
+      throw new OpenWithForbiddenError(
+        "The launch-path path escapes the workspace"
+      );
+    }
+    const info = await stat(canonical).catch(() => undefined);
+    if (!info) {
+      throw new OpenWithNotFoundError(
+        `The launch-path entry does not exist: ${path}`
+      );
+    }
+    if (!info.isFile() && !info.isDirectory()) {
+      throw new OpenWithValidationError(
+        "The launch-path entry must name a file or directory"
+      );
+    }
+    const discovered = await this.discover();
+    const app = discovered.find((entry) => entry.id === appId);
+    if (!app) {
+      throw new OpenWithValidationError(
+        `The application "${appId}" is not available on this machine`
+      );
+    }
+    const terminal =
+      discovered.find(
+        (entry) => entry.kind === "terminal" && entry.id !== app.id
+      ) ?? null;
+    const spec = buildLaunchSpec(app, canonicalRoot, {
+      terminal,
+      targetPath: canonical,
+    });
+    const launch =
+      this.options.launch ??
+      ((command: string, launchArgs: readonly string[], cwd: string) =>
+        launchDetached(command, launchArgs, cwd));
+    try {
+      await launch(spec.command, spec.args, canonicalRoot);
+    } catch (error: unknown) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new OpenWithLaunchError(`Failed to launch ${app.name}: ${reason}`);
+    }
+    log.info("Launched discovered application on path", {
+      app: app.id,
+      appName: app.name,
+      workspaceId,
+      kind: info.isDirectory() ? "directory" : "file",
     });
     return { opened: true, appId: app.id, appName: app.name };
   }

@@ -1,14 +1,20 @@
 import "reflect-metadata";
-import { Body, Controller, Get, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, Post, Query, Req } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import type {
   FileOpenRequest,
   FileOpenResult,
+  WorkspaceFileOpenRequest,
   WorkspaceIndex,
 } from "../../shared/contracts";
 import { FileOpenService } from "../services/FileOpenService";
 import { FileSearchService } from "../services/FileSearchService";
+
+/** Minimal peer request surface read by the open route. */
+interface FilesHttpRequest {
+  readonly socket?: { readonly remoteAddress?: string };
+}
 
 function searchService(): FileSearchService {
   return Service.get<FileSearchService>("harness-files-search");
@@ -65,8 +71,26 @@ export class FilesController {
     return searchService().search({ sessionId: id }, this.context);
   }
 
+  /**
+   * @description Open or reveal a workspace path
+   * @summary A body without `workspaceId` keeps the original contract: the
+   * path is resolved under the configured workspace root and the reply carries
+   * the canonical path. With `workspaceId` the body is exactly
+   * `{ workspaceId, path, action? }`, the peer must be loopback and the reply
+   * path is workspace-relative.
+   * @param {FileOpenRequest | WorkspaceFileOpenRequest} body - the open request.
+   * @param {FilesHttpRequest} request - request carrying the peer socket address.
+   * @returns {Promise<FileOpenResult>} the open receipt.
+   */
   @Post("open")
-  open(@Body() body: FileOpenRequest): Promise<FileOpenResult> {
-    return openService().open(body, this.context);
+  open(
+    @Body() body: FileOpenRequest | WorkspaceFileOpenRequest,
+    @Req() request: FilesHttpRequest
+  ): Promise<FileOpenResult> {
+    return openService().open(
+      body,
+      request?.socket?.remoteAddress,
+      this.context
+    );
   }
 }
