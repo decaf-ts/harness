@@ -1,0 +1,41 @@
+open branding GET /settings: 2 {"menus":[1],"calls":[]}
+go to workflow GET /settings: 0 {"menus":[1,2],"calls":[]}
+return to branding GET /settings: 1 {"menus":[1],"calls":[]}
+go to workflow GET /settings: 0 {"menus":[1,3],"calls":[]}
+return to branding GET /settings: 1 {"menus":[1],"calls":[]}
+go home GET /settings: 0 {"menus":[1],"calls":[]}
+back to branding GET /settings: 1 {"menus":[1],"calls":[]}
+late second read: {"ok":true,"shown":"NEW1797907398104","server":"NEW1797907398104","typed":"NEW1797907398104"}
+open branding visible settings links: 11 GET /settings: 2
+workflow visible settings links: 11 GET /settings: 0
+return to branding visible settings links: 11 GET /settings: 1
+focus on Update, save: during BODY after Update
+field focused during the save: after heroHeadline
+direct open of workflow: GET /workflow/settings 1
+== scenarios of BUG-21-12-2026-16 and BUG-22-12-2026-12
+#### head
+leave-return {"ok":true,"shown":"L1797907435169","badge":"typed","server":"L1797907435169"}
+leave-return-refresh-fails {"ok":true,"shown":"F1797907446036","t":"F1797907446036"}
+returned-still-loading {"ok":true,"shown":"G1797907453951","t":"G1797907453951"}
+other-section {"ok":true,"budget":"777k","server":true}
+two-saves-first-refresh-late {"ok":true,"first":"A1797907476657","second":"Z1797907476657","mid":"Z1797907476657","shown":"Z1797907476657","serverAfterSecondSave":"Z1797907476657","serverAfterSavingBadge":"Z1797907476657"}
+toggle-leave-return {"ok":true,"open":[{"checked":true,"on":"bg-primary-500"}],"back":[{"checked":true,"on":"bg-primary-500"}],"end":[{"checked":false,"on":"bg-gray-500"}],"server":false}
+toggle-leave-return-fails {"ok":true,"open":[{"checked":true,"on":"bg-primary-500"}],"back":[{"checked":true,"on":"bg-primary-500"}],"end":[{"checked":true,"on":"bg-primary-500"}],"server":true}
+toggle-leave-stay {"ok":true,"budget":"11k","s":[{"checked":false,"on":"bg-gray-500"}],"server":false}
+toggle-double {"ok":true,"s":[{"checked":false,"on":"bg-gray-500"}],"server":false,"text":"unsaved"}
+toggle-then-save {"ok":true,"s":[{"checked":false,"on":"bg-gray-500"}],"server":false,"text":"t1797907517486"}
+open {"disabled":false,"text":"Update","loader":false,"busy":null} text=Z1797907476657 puts=0
+pending {"disabled":true,"text":"Update","loader":true,"busy":"true"} text=Pending puts=1
+second Enter {"disabled":true,"text":"Update","loader":true,"busy":"true"} text=Typed while saving puts=1
+after the limit {"disabled":false,"text":"Update","loader":false,"busy":null,"error":"The server did not answer in 30 seconds."} text=Typed while saving puts=1
+saved again {"disabled":false,"text":"Update","loader":false,"busy":null} text=Typed while saving puts=2
+server Typed while saving
+return-then-save {"before":"Typed while saving","same":true,"shown":"back 1797907560638","server":"back 1797907560638","mains":1}
+leave-return-during-save {"before":"back 1797907560638","typed":"leave-return-during-save1797907563903","onReturn":"back 1797907560638","final":"leave-return-during-save1797907563903","server":"leave-return-during-save1797907563903"}
+leave-return-during-refresh {"before":"leave-return-during-save1797907563903","typed":"leave-return-during-refresh1797907571860","onReturn":"leave-return-during-refresh1797907571860","final":"leave-return-during-refresh1797907571860","server":"leave-return-during-refresh1797907571860"}
+workspace workFolder "docs/ai" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"docs/ai"} PUT /settings, GET /settings, GET /ai/providers, GET /providers/default, GET /open-with/apps
+workspace turnRailThreshold "9" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"9"} PUT /settings, GET /settings, GET /ai/providers, GET /providers/default, GET /open-with/apps
+branding heroHeadline "  Live headline  " {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"Live headline"} PUT /settings, GET /settings
+workflow budget "250k" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"250k"} PUT /workflow/settings, GET /workflow/settings
+files ignoreFiles "tmp" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"tmp"} GET /files/settings, PUT /files/settings, GET /files/settings
+page errors: []

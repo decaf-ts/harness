@@ -1,0 +1,34 @@
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the form mounted without the spinner and shows the values the server returns 318ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps a form whose enabled field follows the plugin status, also after a failed toggle 192ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > keeps the form and the unsaved text when the plugin is switched off and on 173ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > moves only the switch back when the toggle fails 124ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > shows the resulting status on the form returned to while the toggle was pending: succeeds 253ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > shows the resulting status on the form returned to while the toggle was pending: fails 239ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > does not show the status read before the toggle when the section is still loading 193ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > leaves another section alone when the toggle ends 183ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > moves the switch back when the toggle never answers 70ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > plugin toggle > shows the plugin status, not the settings document, when the section opens 64ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the form and what the user typed when the save fails 120ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the saved form when the refresh after the save fails 119ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps what the user types while the refresh is pending 170ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > shows only the new section when it changes during the refresh 227ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > leaves the new section alone when it changes while the save is pending 178ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > refreshes the section the user left and returned to while the save was pending 236ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > does not show the values read before the save when the section is still loading 184ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the saved values on the returned form when the refresh fails 228ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > moves a switch of the returned form to the saved value 277ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > one save at a time > never puts an older value back when the refresh of a first save arrives late 142ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > one save at a time > ignores a second submit until the save and its refresh end, then sends what was typed 232ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > one save at a time > holds across leaving and returning, while another section saves 237ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > one save at a time > releases when the save fails 115ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > one save at a time > releases when the refresh fails 114ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > one save at a time > releases a save that never answers and keeps what was typed 65ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > one save at a time > drops the answer of a refresh that arrives after the limit and after a second save 119ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > pages kept by the router outlet > loads a section once per navigation 177ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > pages kept by the router outlet > never replaces the form with the values of an older load 186ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > pages kept by the router outlet > keeps the settings menu when the page left behind is destroyed 136ms
+ × |harness-client| src/app/components/main/main.component.spec.ts > settings form save > focus of Update > returns to Update when it had it 1127ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > focus of Update > stays on a field focused meanwhile 120ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected <body>…(1)</body> to be <button …(3)>…(1)</button> // Object.is equality
+      Tests  1 failed | 30 passed (31)

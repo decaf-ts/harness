@@ -1,0 +1,7 @@
+open branding GET /settings: 2 {"menus":[1],"calls":[]}
+go to workflow GET /settings: 0 {"menus":[1,2],"calls":["workflow by menu 1 (NavigationEnd)","workflow by menu 2 (constructor)"]}
+return to branding GET /settings: 2 {"menus":[1],"calls":["branding by menu 1 (NavigationEnd)","branding by menu 2 (NavigationEnd)"]}
+Sidebar (same steps, second script):
+open branding visible settings links: 12 GET /settings: 2
+workflow visible settings links: 12 GET /settings: 0
+return to branding visible settings links: 0 GET /settings: 2

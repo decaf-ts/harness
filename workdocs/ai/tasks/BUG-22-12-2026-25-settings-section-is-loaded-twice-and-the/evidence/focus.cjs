@@ -1,0 +1,11 @@
+const { chromium } = require(process.argv[2] + '/node_modules/playwright');
+(async () => { const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+  await p.addInitScript(() => { window.HARNESS_API_BASE_URL = 'http://127.0.0.1:37916'; });
+  await p.route('http://127.0.0.1:37916/settings', async (r) => { if (r.request().method() === 'PUT') await new Promise((z) => setTimeout(z, 1000)); return r.continue(); });
+  await p.goto('http://127.0.0.1:4391/settings/branding'); const h = p.locator('[data-name="heroHeadline"] input:visible'); await h.waitFor(); await p.waitForTimeout(800);
+  const at = () => p.evaluate(() => document.activeElement.getAttribute('type') === 'submit' ? 'Update' : document.activeElement.name || document.activeElement.tagName);
+  const update = p.locator('[data-testid=main] button[type=submit]');
+  await update.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(500); const during = await at(); await p.waitForTimeout(1500);
+  console.log('focus on Update, save: during', during, 'after', await at());
+  await update.click(); await p.waitForTimeout(300); await h.focus(); await p.waitForTimeout(1700); console.log('field focused during the save: after', await at());
+  await b.close(); })();
