@@ -1,0 +1,436 @@
+{
+ "light": {
+  "input-plain-normal": [
+   "input oklch(0 0 0 / 0.08)"
+  ],
+  "input-plain-invalid": [
+   "input rgb(157, 0, 6)"
+  ],
+  "input-plain-success": [
+   "input rgb(22, 163, 74)"
+  ],
+  "input-plain-disabled": [
+   "input oklch(0 0 0 / 0.08)"
+  ],
+  "input-plain-focus": [
+   "input rgb(157, 0, 6)"
+  ],
+  "textarea-plain-normal": [
+   "textarea oklch(0 0 0 / 0.08)"
+  ],
+  "textarea-plain-invalid": [
+   "textarea rgb(157, 0, 6)"
+  ],
+  "textarea-plain-success": [
+   "textarea rgb(22, 163, 74)"
+  ],
+  "textarea-plain-disabled": [
+   "textarea oklch(0 0 0 / 0.08)"
+  ],
+  "textarea-plain-focus": [
+   "textarea rgb(157, 0, 6)"
+  ],
+  "select-plain-normal": [
+   "div:combobox oklch(0 0 0 / 0.08)"
+  ],
+  "select-plain-invalid": [
+   "div:combobox rgb(157, 0, 6)"
+  ],
+  "select-plain-success": [
+   "div:combobox rgb(22, 163, 74)"
+  ],
+  "select-plain-disabled": [
+   "div:combobox oklch(0 0 0 / 0.08)"
+  ],
+  "select-plain-focus": [
+   "div:combobox rgb(157, 0, 6)"
+  ],
+  "password-plain-normal": [
+   "input oklch(0 0 0 / 0.08)"
+  ],
+  "password-plain-invalid": [
+   "input rgb(157, 0, 6)"
+  ],
+  "password-plain-success": [
+   "input rgb(22, 163, 74)"
+  ],
+  "password-plain-disabled": [
+   "input oklch(0 0 0 / 0.08)"
+  ],
+  "password-plain-focus": [
+   "input rgb(157, 0, 6)"
+  ],
+  "multiselect-plain-normal": [
+   "div:combobox oklch(0 0 0 / 0.08)"
+  ],
+  "multiselect-plain-invalid": [
+   "div:combobox rgb(157, 0, 6)"
+  ],
+  "multiselect-plain-success": [
+   "div:combobox oklch(0 0 0 / 0.08)"
+  ],
+  "multiselect-plain-disabled": [
+   "div:combobox oklch(0 0 0 / 0.08)"
+  ],
+  "multiselect-plain-focus": [
+   "div:combobox rgb(157, 0, 6)"
+  ],
+  "pin-plain-normal": [
+   "input oklch(0 0 0 / 0.08)",
+   "input oklch(0 0 0 / 0.08)"
+  ],
+  "pin-plain-invalid": [
+   "input rgb(157, 0, 6)",
+   "input rgb(157, 0, 6)"
+  ],
+  "pin-plain-success": [
+   "input rgb(22, 163, 74)",
+   "input rgb(22, 163, 74)"
+  ],
+  "pin-plain-disabled": [
+   "input oklch(0 0 0 / 0.08)",
+   "input oklch(0 0 0 / 0.08)"
+  ],
+  "pin-plain-focus": [
+   "input rgb(157, 0, 6)",
+   "input rgb(157, 0, 6)"
+  ],
+  "input-form-normal": [
+   "input oklch(0 0 0 / 0.08)"
+  ],
+  "input-form-invalid": [
+   "input rgb(157, 0, 6)"
+  ],
+  "input-form-success": [
+   "input rgb(22, 163, 74)"
+  ],
+  "input-form-disabled": [
+   "input oklch(0 0 0 / 0.08)"
+  ],
+  "input-form-focus": [
+   "input rgb(157, 0, 6)"
+  ],
+  "textarea-form-normal": [
+   "textarea oklch(0 0 0 / 0.08)"
+  ],
+  "textarea-form-invalid": [
+   "textarea rgb(157, 0, 6)"
+  ],
+  "textarea-form-success": [
+   "textarea rgb(22, 163, 74)"
+  ],
+  "textarea-form-disabled": [
+   "textarea oklch(0 0 0 / 0.08)"
+  ],
+  "textarea-form-focus": [
+   "textarea rgb(157, 0, 6)"
+  ],
+  "select-form-normal": [
+   "div oklch(0 0 0 / 0.08)",
+   "div:combobox rgba(0, 0, 0, 0)"
+  ],
+  "select-form-invalid": [
+   "div rgb(157, 0, 6)",
+   "div:combobox rgb(157, 0, 6)"
+  ],
+  "select-form-success": [
+   "div rgb(22, 163, 74)",
+   "div:combobox rgb(22, 163, 74)"
+  ],
+  "select-form-disabled": [
+   "div oklch(0 0 0 / 0.08)",
+   "div:combobox rgba(0, 0, 0, 0)"
+  ],
+  "select-form-focus": [
+   "div rgb(157, 0, 6)",
+   "div:combobox rgb(157, 0, 6)"
+  ],
+  "password-form-normal": [
+   "input oklch(0 0 0 / 0.08)"
+  ],
+  "password-form-invalid": [
+   "input rgb(157, 0, 6)"
+  ],
+  "password-form-success": [
+   "input rgb(22, 163, 74)"
+  ],
+  "password-form-disabled": [
+   "input oklch(0 0 0 / 0.08)"
+  ],
+  "password-form-focus": [
+   "input rgb(157, 0, 6)"
+  ],
+  "multiselect-form-normal": [
+   "div:combobox oklch(0 0 0 / 0.08)"
+  ],
+  "multiselect-form-invalid": [
+   "div:combobox rgb(157, 0, 6)"
+  ],
+  "multiselect-form-success": [
+   "div:combobox oklch(0 0 0 / 0.08)"
+  ],
+  "multiselect-form-disabled": [
+   "div:combobox oklch(0 0 0 / 0.08)"
+  ],
+  "multiselect-form-focus": [
+   "div:combobox rgb(157, 0, 6)"
+  ],
+  "pin-form-normal": [
+   "input oklch(0 0 0 / 0.08)",
+   "input oklch(0 0 0 / 0.08)"
+  ],
+  "pin-form-invalid": [
+   "input rgb(157, 0, 6)",
+   "input rgb(157, 0, 6)"
+  ],
+  "pin-form-success": [
+   "input rgb(22, 163, 74)",
+   "input rgb(22, 163, 74)"
+  ],
+  "pin-form-disabled": [
+   "input oklch(0 0 0 / 0.08)",
+   "input oklch(0 0 0 / 0.08)"
+  ],
+  "pin-form-focus": [
+   "input rgb(157, 0, 6)",
+   "input rgb(157, 0, 6)"
+  ],
+  "input-plain-focus:focused": [
+   "rgb(157, 0, 6)",
+   "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.437377 0.178928 28.2606 / 0.3) 0px 0px 0px 3px, rg"
+  ],
+  "input-form-focus:focused": [
+   "rgb(157, 0, 6)",
+   "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.437377 0.178928 28.2606 / 0.3) 0px 0px 0px 3px, rg"
+  ],
+  "select-form-focus:focused": [
+   "rgb(157, 0, 6)",
+   "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.437377 0.178928 28.2606 / 0.3) 0px 0px 0px 3px, rg"
+  ],
+  "input-plain-normal:focused": [
+   "oklch(0.64 0 0)",
+   "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.64 0 0 / 0.3) 0px 0px 0px 3px, rgba(0, 0, 0, 0.05)"
+  ],
+  "input-form-normal:focused": [
+   "oklch(0.64 0 0)",
+   "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.64 0 0 / 0.3) 0px 0px 0px 3px, rgba(0, 0, 0, 0.05)"
+  ]
+ },
+ "dark": {
+  "input-plain-normal": [
+   "input oklch(1 0 0 / 0.07)"
+  ],
+  "input-plain-invalid": [
+   "input rgb(251, 73, 52)"
+  ],
+  "input-plain-success": [
+   "input rgb(74, 222, 128)"
+  ],
+  "input-plain-disabled": [
+   "input oklch(1 0 0 / 0.07)"
+  ],
+  "input-plain-focus": [
+   "input rgb(251, 73, 52)"
+  ],
+  "textarea-plain-normal": [
+   "textarea oklch(1 0 0 / 0.07)"
+  ],
+  "textarea-plain-invalid": [
+   "textarea rgb(251, 73, 52)"
+  ],
+  "textarea-plain-success": [
+   "textarea rgb(74, 222, 128)"
+  ],
+  "textarea-plain-disabled": [
+   "textarea oklch(1 0 0 / 0.07)"
+  ],
+  "textarea-plain-focus": [
+   "textarea rgb(251, 73, 52)"
+  ],
+  "select-plain-normal": [
+   "div:combobox oklch(1 0 0 / 0.07)"
+  ],
+  "select-plain-invalid": [
+   "div:combobox rgb(251, 73, 52)"
+  ],
+  "select-plain-success": [
+   "div:combobox rgb(74, 222, 128)"
+  ],
+  "select-plain-disabled": [
+   "div:combobox oklch(1 0 0 / 0.07)"
+  ],
+  "select-plain-focus": [
+   "div:combobox rgb(251, 73, 52)"
+  ],
+  "password-plain-normal": [
+   "input oklch(1 0 0 / 0.07)"
+  ],
+  "password-plain-invalid": [
+   "input rgb(251, 73, 52)"
+  ],
+  "password-plain-success": [
+   "input rgb(74, 222, 128)"
+  ],
+  "password-plain-disabled": [
+   "input oklch(1 0 0 / 0.07)"
+  ],
+  "password-plain-focus": [
+   "input rgb(251, 73, 52)"
+  ],
+  "multiselect-plain-normal": [
+   "div:combobox oklch(1 0 0 / 0.07)"
+  ],
+  "multiselect-plain-invalid": [
+   "div:combobox rgb(251, 73, 52)"
+  ],
+  "multiselect-plain-success": [
+   "div:combobox oklch(1 0 0 / 0.07)"
+  ],
+  "multiselect-plain-disabled": [
+   "div:combobox oklch(1 0 0 / 0.07)"
+  ],
+  "multiselect-plain-focus": [
+   "div:combobox rgb(251, 73, 52)"
+  ],
+  "pin-plain-normal": [
+   "input oklch(1 0 0 / 0.07)",
+   "input oklch(1 0 0 / 0.07)"
+  ],
+  "pin-plain-invalid": [
+   "input rgb(251, 73, 52)",
+   "input rgb(251, 73, 52)"
+  ],
+  "pin-plain-success": [
+   "input rgb(74, 222, 128)",
+   "input rgb(74, 222, 128)"
+  ],
+  "pin-plain-disabled": [
+   "input oklch(1 0 0 / 0.07)",
+   "input oklch(1 0 0 / 0.07)"
+  ],
+  "pin-plain-focus": [
+   "input rgb(251, 73, 52)",
+   "input rgb(251, 73, 52)"
+  ],
+  "input-form-normal": [
+   "input oklch(1 0 0 / 0.07)"
+  ],
+  "input-form-invalid": [
+   "input rgb(251, 73, 52)"
+  ],
+  "input-form-success": [
+   "input rgb(74, 222, 128)"
+  ],
+  "input-form-disabled": [
+   "input oklch(1 0 0 / 0.07)"
+  ],
+  "input-form-focus": [
+   "input rgb(251, 73, 52)"
+  ],
+  "textarea-form-normal": [
+   "textarea oklch(1 0 0 / 0.07)"
+  ],
+  "textarea-form-invalid": [
+   "textarea rgb(251, 73, 52)"
+  ],
+  "textarea-form-success": [
+   "textarea rgb(74, 222, 128)"
+  ],
+  "textarea-form-disabled": [
+   "textarea oklch(1 0 0 / 0.07)"
+  ],
+  "textarea-form-focus": [
+   "textarea rgb(251, 73, 52)"
+  ],
+  "select-form-normal": [
+   "div oklch(1 0 0 / 0.07)",
+   "div:combobox rgba(0, 0, 0, 0)"
+  ],
+  "select-form-invalid": [
+   "div rgb(251, 73, 52)",
+   "div:combobox rgb(251, 73, 52)"
+  ],
+  "select-form-success": [
+   "div rgb(74, 222, 128)",
+   "div:combobox rgb(74, 222, 128)"
+  ],
+  "select-form-disabled": [
+   "div oklch(1 0 0 / 0.07)",
+   "div:combobox rgba(0, 0, 0, 0)"
+  ],
+  "select-form-focus": [
+   "div rgb(251, 73, 52)",
+   "div:combobox rgb(251, 73, 52)"
+  ],
+  "password-form-normal": [
+   "input oklch(1 0 0 / 0.07)"
+  ],
+  "password-form-invalid": [
+   "input rgb(251, 73, 52)"
+  ],
+  "password-form-success": [
+   "input rgb(74, 222, 128)"
+  ],
+  "password-form-disabled": [
+   "input oklch(1 0 0 / 0.07)"
+  ],
+  "password-form-focus": [
+   "input rgb(251, 73, 52)"
+  ],
+  "multiselect-form-normal": [
+   "div:combobox oklch(1 0 0 / 0.07)"
+  ],
+  "multiselect-form-invalid": [
+   "div:combobox rgb(251, 73, 52)"
+  ],
+  "multiselect-form-success": [
+   "div:combobox oklch(1 0 0 / 0.07)"
+  ],
+  "multiselect-form-disabled": [
+   "div:combobox oklch(1 0 0 / 0.07)"
+  ],
+  "multiselect-form-focus": [
+   "div:combobox rgb(251, 73, 52)"
+  ],
+  "pin-form-normal": [
+   "input oklch(1 0 0 / 0.07)",
+   "input oklch(1 0 0 / 0.07)"
+  ],
+  "pin-form-invalid": [
+   "input rgb(251, 73, 52)",
+   "input rgb(251, 73, 52)"
+  ],
+  "pin-form-success": [
+   "input rgb(74, 222, 128)",
+   "input rgb(74, 222, 128)"
+  ],
+  "pin-form-disabled": [
+   "input oklch(1 0 0 / 0.07)",
+   "input oklch(1 0 0 / 0.07)"
+  ],
+  "pin-form-focus": [
+   "input rgb(251, 73, 52)",
+   "input rgb(251, 73, 52)"
+  ],
+  "input-plain-focus:focused": [
+   "rgb(251, 73, 52)",
+   "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.659694 0.217535 30.392 / 0.3) 0px 0px 0px 3px, rgb"
+  ],
+  "input-form-focus:focused": [
+   "rgb(251, 73, 52)",
+   "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.659694 0.217535 30.392 / 0.3) 0px 0px 0px 3px, rgb"
+  ],
+  "select-form-focus:focused": [
+   "rgb(251, 73, 52)",
+   "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.659694 0.217535 30.392 / 0.3) 0px 0px 0px 3px, rgb"
+  ],
+  "input-plain-normal:focused": [
+   "oklch(0.62 0.002 250)",
+   "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.62 0.002 250 / 0.3) 0px 0px 0px 3px, rgba(0, 0, 0,"
+  ],
+  "input-form-normal:focused": [
+   "oklch(0.62 0.002 250)",
+   "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.62 0.002 250 / 0.3) 0px 0px 0px 3px, rgba(0, 0, 0,"
+  ]
+ }
+}
