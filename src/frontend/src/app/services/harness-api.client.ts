@@ -1247,6 +1247,26 @@ export class HarnessApiClient {
   }
 
   /**
+   * @description Persist provider-specific settings values
+   * @summary Calls `PUT /providers/:id/settings` with the provider id and the values keyed by
+   * field; the providers plugin validates and merges them into the stored provider.
+   * @param {string} providerId - provider id, URL-encoded in the path.
+   * @param {Record<string, unknown>} values - setting values keyed by field.
+   * @returns {Promise<unknown>} the updated provider returned by the server.
+   * @method
+   */
+  async saveProviderSettings(
+    providerId: string,
+    values: Record<string, unknown>,
+  ): Promise<unknown> {
+    return this.request<unknown>(
+      "PUT",
+      `/providers/${encodeURIComponent(providerId)}/settings`,
+      { providerId, values },
+    );
+  }
+
+  /**
    * @description Upload one branding asset as JSON base64
    * @param {BrandingTarget} target - `logo` or `favicon`.
    * @param {{ contentType: string; data: string }} upload - media type and base64 payload.
