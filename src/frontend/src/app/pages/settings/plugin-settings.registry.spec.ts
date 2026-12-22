@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GitSettings, getGitCommitModelOptions } from '@decaf-ts/harness-git/ui';
 import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
+import { SkillSettings } from '@decaf-ts/harness/shared';
 import type { HarnessApiClient } from '../../services/harness-api.client';
 import { findPluginSettings } from './plugin-settings.registry';
 
@@ -55,6 +56,26 @@ describe('git settings section', () => {
     // The plugin routes give the reason as `error`.
     vi.stubGlobal('fetch', async () => new Response('{"error":"bad folder"}', { status: 400 }));
     await expect(entry.save!(api, values)).rejects.toThrow('bad folder');
+  });
+});
+
+describe('skills settings section', () => {
+  it('saves the form fields and keeps the switched-off names', async () => {
+    const entry = findPluginSettings('skills')!;
+    expect(entry.model).toBe(SkillSettings);
+    const stored = { catalogDescriptionMaxLength: 500, excludedSkills: ['beta'], customRoots: ['/a', '/b'], watch: true };
+    const saveSkillPreferences = vi.fn(async () => undefined);
+    const api = { skillPreferences: async () => stored, saveSkillPreferences } as unknown as HarnessApiClient;
+    const values = await entry.load!(api);
+    expect(values).toEqual({ catalogDescriptionMaxLength: 500, customRoots: '/a, /b', watch: true });
+
+    await entry.save!(api, { ...values, catalogDescriptionMaxLength: '900', customRoots: '/x, /y,', watch: false });
+    expect(saveSkillPreferences).toHaveBeenCalledWith({
+      catalogDescriptionMaxLength: 900,
+      excludedSkills: ['beta'],
+      customRoots: ['/x', '/y'],
+      watch: false,
+    });
   });
 });
 

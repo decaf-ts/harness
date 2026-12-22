@@ -320,6 +320,7 @@
         [name]="'enabled'"
         [label]="'harness.ai.providers.enabledLabel'"
         [className]="theme.toggle"
+        [switcher]="true"
         [checked]="formEnabled()"
         data-testid="provider-form-enabled"
         (changeEvent)="formEnabled.set($event.value === 'true')"

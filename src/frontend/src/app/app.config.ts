@@ -12,6 +12,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   DcfHarnessComposerInsertService,
   HARNESS_PREFERENCES_API,
+  SKILL_LIBRARY_TRANSPORT,
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   HARNESS_WORKSPACE_API,
@@ -96,6 +97,7 @@ export const appConfig: ApplicationConfig = {
     },
     { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
     { provide: HARNESS_PREFERENCES_API, useExisting: HarnessApiClient },
+    { provide: SKILL_LIBRARY_TRANSPORT, useExisting: HarnessApiClient },
     { provide: AGENT_CHAT_TRANSPORT, useExisting: HarnessAgentChatTransport },
     { provide: AGENT_COMMAND_TRANSPORT, useExisting: HarnessAgentCommandTransport },
     { provide: AGENT_SKILL_TRANSPORT, useExisting: HarnessApiClient },

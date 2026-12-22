@@ -1,9 +1,9 @@
 /**
  * @module shared/settings/theme-palettes
- * @description Colour palette catalog of the application theme and of the terminal theme.
- * @summary Shared so the server checks a terminal theme name against the list the client offers.
- * Every preset ships a dark and a light palette. The `harness` preset is the default and
- * applies no overrides: its values only feed the picker swatch.
+ * @description Colour palette catalog of the application theme, which the terminals follow.
+ * @summary Every preset ships a dark and a light palette. The `harness` preset is the default and
+ * applies no overrides: the interface and the terminals use the tokens of `tokens.css`, and its
+ * swatch is `DEFAULT_PALETTE_SWATCH`.
  */
 
 /** Colour roles of one palette. */
@@ -34,6 +34,23 @@ export interface IThemePreset {
 }
 
 export const DEFAULT_PALETTE_ID = "harness";
+
+/** Colours a picker swatch shows: the tokens a preset applies to the interface. */
+export interface IThemeSwatch {
+  readonly bg: string;
+  readonly primary: string;
+  readonly success: string;
+  readonly danger: string;
+}
+
+/**
+ * Swatch of the default preset. It applies no overrides, so its real tokens are the ones of
+ * `src/ui/harness/styles/tokens.css`; `palette-swatch.test.ts` fails when the two differ.
+ */
+export const DEFAULT_PALETTE_SWATCH: Readonly<Record<"light" | "dark", IThemeSwatch>> = {
+  light: { bg: "#fafafa", primary: "oklch(0.24 0 0)", success: "#16a34a", danger: "#9d0006" },
+  dark: { bg: "#18191a", primary: "oklch(0.9 0.002 250)", success: "#4ade80", danger: "#fb4934" },
+};
 
 export const THEME_PALETTES: readonly IThemePreset[] = [
   {

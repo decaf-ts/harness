@@ -293,7 +293,13 @@ export {
   isValidProvider,
   looksLikeRawSecret,
 } from "./projects/scoping-validation";
+export { DcfHarnessSettingsCardComponent } from "./settings/harness-settings-card/harness-settings-card.component";
+export type { IHarnessSettingsCardTheme } from "./settings/harness-settings-card/theme";
+export { DcfHarnessSettingsFormComponent } from "./settings/harness-settings-form/harness-settings-form.component";
+export { DcfHarnessSettingsItemComponent } from "./settings/harness-settings-item/harness-settings-item.component";
+export type { IHarnessSettingsItemTheme } from "./settings/harness-settings-item/theme";
 export { DcfHarnessSkillsSettingsComponent } from "./settings/harness-skills-settings/harness-skills-settings.component";
+export { SKILL_LIBRARY_TRANSPORT } from "./settings/harness-skills-settings/skill-library.transport";
 export { DcfHarnessCommandsSettingsComponent } from "./settings/harness-commands-settings/harness-commands-settings.component";
 export {
   CustomCommandsClient,

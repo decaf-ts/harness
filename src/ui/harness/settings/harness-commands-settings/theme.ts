@@ -6,6 +6,7 @@
 /** Class slots of the Commands settings section. */
 export interface ICommandsSettingsTheme {
   readonly root: string;
+  readonly section: string;
   readonly toolbar: string;
   readonly scope: string;
   readonly tab: string;
@@ -61,14 +62,14 @@ const muted = "text-xs text-gray-500 dark:text-gray-400";
 
 /** Theme of the Commands settings section. */
 export const commandsSettingsTheme = {
-  root: "dcf-harness-commands-settings flex flex-col gap-3 text-gray-900 dark:text-white",
+  root: "dcf-harness-commands-settings flex flex-col gap-3 pb-6 text-gray-900 dark:text-white",
+  section: "flex flex-col gap-3 px-6",
   toolbar: "flex flex-wrap items-center gap-3",
   scope: "w-44 shrink-0",
   tab: "text-sm font-medium whitespace-nowrap",
   count: "ml-1 text-xs font-normal text-gray-500 dark:text-gray-400",
   search: "order-last w-full sm:order-none sm:ml-auto sm:w-72 sm:shrink-0",
-  headingRow:
-    "flex flex-wrap items-center gap-3 border-b border-gray-200 pb-3 dark:border-gray-700",
+  headingRow: "flex flex-wrap items-center gap-3",
   heading: "m-0 text-base font-semibold",
   actions: "ml-auto flex items-center gap-2",
   button: `${button} ${neutral}`,
@@ -78,8 +79,8 @@ export const commandsSettingsTheme = {
   state: "m-0 py-2 text-sm text-gray-600 dark:text-gray-300",
   error:
     "m-0 flex flex-wrap items-center gap-2 rounded-md bg-error-50 px-3 py-2 text-xs text-error-600 dark:bg-error-500/10 dark:text-error-400",
-  list: "m-0 flex list-none flex-col divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white p-0 dark:divide-gray-700 dark:border-gray-700 dark:bg-white/[0.03]",
-  row: "flex flex-wrap items-center gap-3 px-4 py-3",
+  list: "m-0 flex list-none flex-col divide-y divide-[var(--dcf-harness-color-border)] border-t border-[var(--dcf-harness-color-border)] p-0",
+  row: "flex flex-wrap items-center gap-3 px-6 py-3",
   rowDimmed: "[&>div:first-child]:opacity-60",
   rowMain: "flex min-w-0 flex-1 basis-48 flex-col gap-0.5",
   rowTitle: "m-0 text-sm font-medium break-words",

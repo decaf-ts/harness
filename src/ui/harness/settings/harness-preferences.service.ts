@@ -150,7 +150,6 @@ export class HarnessPreferencesService {
         values.defaultEditor === undefined
           ? current.defaultEditor
           : values.defaultEditor || null,
-      terminalTheme: values.terminalTheme ?? current.terminalTheme,
     };
     // The server validates the group; an invalid value rejects with 400 here.
     const document = await this.api.updateSettings({ workspace: payload });

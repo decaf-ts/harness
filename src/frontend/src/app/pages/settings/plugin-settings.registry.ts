@@ -42,7 +42,10 @@ import { DcfHarnessFilesExtrasComponent } from "@decaf-ts/harness-files/ui";
 import {
   HarnessError,
   normalizeBrandingSettings,
+  SkillSettings,
   normalizeWorkspacePreferences,
+  skillPreferencesFromValues,
+  skillSettingsValues,
 } from "@decaf-ts/harness/shared";
 import type { HarnessPreferencesService } from "@harness/ui";
 import {
@@ -202,7 +205,6 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
           ? encodeProviderModel(selected.provider, selected.model)
           : "",
         defaultEditor: workspace.defaultEditor ?? "",
-        terminalTheme: workspace.terminalTheme,
         sidebarCollapse: workspace.sidebarCollapse,
         sidebarActions: workspace.sidebarActions,
         workFolder: workspace.workFolder,
@@ -261,8 +263,13 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
   {
     key: "skills",
     label: "settings.menu.skills",
-    component: DcfHarnessSkillsSettingsComponent,
-    load: async (api) => ({ transport: api }),
+    model: SkillSettings as unknown as PluginSettingsModel,
+    below: DcfHarnessSkillsSettingsComponent,
+    load: async (api) => skillSettingsValues(await api.skillPreferences()),
+    save: async (api, values) =>
+      api.saveSkillPreferences(
+        skillPreferencesFromValues(values, await api.skillPreferences())
+      ),
   },
   {
     key: "commands",

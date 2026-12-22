@@ -28,8 +28,6 @@ import type { Type } from "@angular/core";
 import { Model } from "@decaf-ts/decorator-validation";
 import {
   DcfButtonComponent,
-  DcfCardComponent,
-  DcfCardTitleComponent,
   DcfCheckboxComponent,
   DcfContainerComponent,
   DcfCrudFieldComponent,
@@ -45,7 +43,12 @@ import { ComponentEventNames } from "@decaf-ts/ui-decorators";
 import { HarnessApiClient } from "../../services/harness-api.client";
 import type { HarnessPluginStatus } from "../../services/harness-api.client";
 import { PageService } from "../../services/page.service";
-import { HarnessPreferencesService } from "@harness/ui";
+import {
+  DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsFormComponent,
+  DcfHarnessSettingsItemComponent,
+  HarnessPreferencesService,
+} from "@harness/ui";
 import {
   formatValidationError,
   validationFieldForMessage,
@@ -110,10 +113,10 @@ interface UiMetadata {
   standalone: true,
   imports: [
     DcfButtonComponent,
-    DcfCardComponent,
-    DcfCardTitleComponent,
     DcfCheckboxComponent,
     DcfContainerComponent,
+    DcfHarnessSettingsCardComponent,
+    DcfHarnessSettingsItemComponent,
     DcfRendererComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
@@ -135,6 +138,9 @@ export class MainComponent {
 
   /** Tailwind class slots of the component. */
   readonly theme: IMainTheme = mainTheme;
+
+  /** Form drawn for every settings model: one settings item per field. */
+  protected readonly settingsForm = DcfHarnessSettingsFormComponent;
 
   /** Render globals of the model renderer: an editable form. */
   protected readonly renderGlobals: Record<string, unknown> = {

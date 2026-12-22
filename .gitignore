@@ -270,3 +270,4 @@ tests/resources/credentials.json
 
 # creator test fixtures written at repo root
 /.harness-creator-*/
+/harness/.harness/data/harness-permissions

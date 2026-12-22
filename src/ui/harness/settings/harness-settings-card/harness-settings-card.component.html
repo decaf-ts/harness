@@ -1,0 +1,16 @@
+<ngx-decaf-card
+  [className]="resolvedTheme().card + ' ' + className()"
+  [theme]="cardTheme"
+>
+  @if (title(); as text) {
+    <ngx-decaf-card-title
+      [className]="resolvedTheme().title"
+      [content]="text"
+      [translatable]="true"
+      data-testid="settings-card-title"
+    />
+  }
+  <div [class]="resolvedTheme().body" data-testid="settings-card-body">
+    <ng-content />
+  </div>
+</ngx-decaf-card>

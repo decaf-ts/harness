@@ -2636,10 +2636,7 @@
         "nameTaken": "Uma pasta com este nome já existe na pasta global de skills",
         "pathOutsideAllowed": "A pasta de origem está fora dos diretórios de skills de agentes externos",
         "operationFailed": "Não foi possível importar a pasta da skill"
-      },
-      "preferences": "Preferências",
-      "save": "Salvar",
-      "saved": "Preferências salvas."
+      }
     },
     "menu": {
       "appearance": "Aparência",
@@ -2683,33 +2680,6 @@
       "turnRailThreshold": {
         "label": "Marcas de turnos após",
         "description": "As marcas de turnos ao lado da conversa aparecem quando a sessão tem mais turnos do que este número. 0 mostra sempre."
-      },
-      "terminalTheme": {
-        "label": "Tema do terminal",
-        "description": "Cores dos terminais. Os terminais abertos mudam ao salvar.",
-        "options": {
-          "app": "Seguir a aplicação",
-          "harness": "Harness",
-          "vercel": "Vercel",
-          "github": "GitHub",
-          "one": "One",
-          "catppuccin": "Catppuccin",
-          "tokyo-night": "Tokyo Night",
-          "dracula": "Dracula",
-          "nord": "Nord",
-          "gruvbox": "Gruvbox",
-          "rose-pine": "Rosé Pine",
-          "solarized": "Solarized",
-          "kanagawa": "Kanagawa",
-          "vscode": "VS Code",
-          "monokai": "Monokai",
-          "material": "Material",
-          "ayu": "Ayu",
-          "night-owl": "Night Owl",
-          "everforest": "Everforest",
-          "vitesse": "Vitesse",
-          "flexoki": "Flexoki"
-        }
       }
     },
     "branding": {

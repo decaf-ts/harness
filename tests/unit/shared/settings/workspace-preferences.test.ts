@@ -5,7 +5,6 @@ import {
   formatValidationError,
   normalizeWorkFolder,
   normalizeWorkspacePreferences,
-  THEME_PALETTES,
   validationFieldForMessage,
 } from "../../../../src/shared/settings";
 import { HarnessError } from "../../../../src/shared/errors";
@@ -46,7 +45,6 @@ describe("workspace preferences rules", () => {
       workFolder: "workdocs/ai",
       turnRailThreshold: 5,
       defaultEditor: null,
-      terminalTheme: "app",
     });
   });
 
@@ -109,7 +107,6 @@ describe("workspace preferences rules", () => {
       workFolder: "docs/ai",
       turnRailThreshold: 5,
       defaultEditor: null,
-      terminalTheme: "app",
     });
     expect(() =>
       normalizeWorkspacePreferences({ sidebarCollapse: "floating" })
@@ -162,14 +159,9 @@ describe("workspace defaultEditor rules", () => {
 });
 
 describe("terminal theme", () => {
-  it("C13 the terminal theme is one of the palettes", () => {
-    expect(THEME_PALETTES).toHaveLength(20);
-    expect(normalizeWorkspacePreferences({}).terminalTheme).toBe("app");
-    for (const value of ["app", ...THEME_PALETTES.map(({ id }) => id)]) {
-      expect(normalizeWorkspacePreferences({ terminalTheme: value }).terminalTheme).toBe(value);
+  it("ignores a value stored when the terminals had a theme of their own", () => {
+    for (const terminalTheme of ["nord", "neon", 7]) {
+      expect(normalizeWorkspacePreferences({ terminalTheme })).toEqual(normalizeWorkspacePreferences({}));
     }
-    expect(() => normalizeWorkspacePreferences({ terminalTheme: "neon" })).toThrow(
-      expect.objectContaining({ code: 400 })
-    );
   });
 });

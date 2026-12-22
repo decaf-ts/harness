@@ -96,46 +96,10 @@ ngx-decaf-imenu[data-menu-instant] aside.dcf-menu-panel {
   transition-property: none;
 }
 
-// Settings-style form rows: one row per field, separated by a border; the last row has none.
-// The border and the switch track mix the current text colour, so both palettes work.
-.dcf-crud-form-grid > ngx-decaf-col {
-  padding-block: 1rem;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
-
-  &:first-child {
-    padding-top: 0;
-  }
-
-  &:last-child {
-    border-bottom: 0;
-    padding-bottom: 0;
-  }
-}
-
-// Settings form text-field labels match the sibling switcher labels in `.dcf-crud-form-grid`
-// rows: same text colour, line-height, left inset and baseline, without editing the read-only
-// library label (which carries a bottom margin and a dimmer dark colour). The grid cells pad
-// 24px; the crud-field pads 2px horizontally and the switcher text sits at an 8px inset.
-.dcf-crud-form-grid .dcf-crud-field > ngx-decaf-input > ngx-decaf-label {
-  align-self: flex-start;
-  margin-left: -2px;
-}
-
-.dcf-crud-form-grid .dcf-crud-field > ngx-decaf-input > ngx-decaf-label > label {
-  height: 1.5rem;
-  margin-bottom: 0;
-  padding-left: 0.5rem;
-  line-height: 1.25rem;
-  color: var(--color-gray-700);
-}
-
-.dcf-palette-dark
-  .dcf-crud-form-grid
-  .dcf-crud-field
-  > ngx-decaf-input
-  > ngx-decaf-label
-  > label {
-  color: var(--color-gray-300);
+// Blank library cards (the page wrapper) have no surface, but still clip: menus and select panels
+// were cut at their edge.
+.dcf-card.bg-transparent {
+  overflow: visible;
 }
 
 // Library primary solid buttons (Sign In, Update): the harness primary pair swaps fill and
@@ -162,26 +126,10 @@ ngx-decaf-imenu[data-menu-instant] aside.dcf-menu-panel {
   color: var(--dcf-harness-color-primary-contrast);
 }
 
-// Field row layout: label on the left, control on the right.
-.dcf-crud-field > :is(ngx-decaf-input, ngx-decaf-select, ngx-decaf-textarea) {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-
-  > ngx-decaf-label {
-    flex: 1 1 40%;
-  }
-
-  > :not(ngx-decaf-label) {
-    flex: 1 1 60%;
-    min-width: 0;
-  }
-}
-
-// Library switch (checkbox with `switcher`): label text on the left, switch on the right.
+// Library switch (checkbox with `switcher`): label text on the left, switch on the right. The
+// library sizes track and knob from the field height (36px, 44px on touch); 1.5rem gives 40x24px.
 ngx-decaf-checkbox label:has(> input[role="switch"]) {
+  --dcf-control-height: 1.5rem;
   display: flex;
   width: 100%;
   flex-direction: row-reverse;
@@ -190,21 +138,7 @@ ngx-decaf-checkbox label:has(> input[role="switch"]) {
   gap: 1rem;
 }
 
-// Library switch track and knob: both palettes paint the token pair, keeping at least 3:1
-// knob-to-track contrast in the on and off states (primary pair on, medium on off).
-ngx-decaf-checkbox label:has(> input[role="switch"]) > div {
-  background-color: var(--dcf-harness-color-medium);
-}
-
-ngx-decaf-checkbox label:has(> input[role="switch"]:checked) > div {
-  background-color: var(--dcf-harness-color-settings-switch-on);
-}
-
-ngx-decaf-checkbox label:has(> input[role="switch"]) > div > div {
-  background-color: var(--dcf-harness-color-primary-contrast);
-}
-
-// Forced colors drop the token backgrounds of the library switch: use system colours. The knob's
+// Forced colors drop the backgrounds of the library switch: use system colours. The knob's
 // negative margin offsets the track border.
 @media (forced-colors: active) {
   ngx-decaf-checkbox label:has(> input[role="switch"]) > div {
@@ -224,96 +158,6 @@ ngx-decaf-checkbox label:has(> input[role="switch"]) > div > div {
       background-color: HighlightText;
     }
   }
-}
-
-// Checkbox rendered as a switch: label text on the left, switch on the right.
-ngx-decaf-checkbox
-  label:has(> div > input[type="checkbox"]:not([role="switch"])) {
-  display: flex;
-  width: 100%;
-  flex-direction: row-reverse;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-// The library wraps the native box in a 20px flex slot; without the track size the slot shrinks
-// the switch to 20px and the checked knob slides outside it.
-ngx-decaf-checkbox div:has(> input[type="checkbox"]:not([role="switch"])) {
-  flex: none;
-  width: 2.75rem;
-  height: 1.5rem;
-}
-
-ngx-decaf-checkbox div > input[type="checkbox"]:not([role="switch"]) {
-  appearance: none;
-  position: relative;
-  width: 2.75rem;
-  height: 1.5rem;
-  border: 0;
-  border-radius: 9999px;
-  background: var(--dcf-harness-color-medium);
-  cursor: pointer;
-  transition: background-color 150ms;
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 0.1875rem;
-    left: 0.1875rem;
-    width: 1.125rem;
-    height: 1.125rem;
-    border-radius: 9999px;
-    background: var(--dcf-harness-color-primary-contrast);
-    transition: transform 150ms;
-  }
-
-  &:checked {
-    background: var(--dcf-harness-color-settings-switch-on);
-
-    &::before {
-      transform: translateX(1.25rem);
-    }
-  }
-
-  // Partial selection: a bar centred on the active track, so the shape differs from on and off.
-  &:indeterminate {
-    background: var(--dcf-harness-color-settings-switch-on);
-
-    &::before {
-      top: 0.625rem;
-      left: 0.8125rem;
-      height: 0.25rem;
-      transform: none;
-    }
-  }
-
-  // Forced colors drop the token backgrounds and hide track and knob: use system colours. The
-  // negative margin offsets the border, which moves the knob's containing block.
-  @media (forced-colors: active) {
-    border: 1px solid ButtonText;
-    background: ButtonFace;
-
-    &::before {
-      margin: -1px;
-      background: ButtonText;
-    }
-
-    &:is(:checked, :indeterminate) {
-      background: Highlight;
-
-      &::before {
-        background: HighlightText;
-      }
-    }
-  }
-}
-
-// The box checkmark is not needed once the control is a switch.
-ngx-decaf-checkbox
-  div:has(> input[type="checkbox"]:not([role="switch"]))
-  > svg {
-  display: none;
 }
 
 // Shared enter/leave keyframes for the harness `@` file picker, workspace cards and main panel
@@ -431,7 +275,8 @@ $border-tones: error, success, warning, primary, secondary-light;
 
 // Library class maps still paint Tailwind grays (TICKET-21-12-2026-18). These
 // rules are unlayered, so they win over the library utilities once, app-wide
-// (overlays included). Fields, cards and dividers take the composer/menu tokens.
+// (overlays included). Fields, cards and dividers take the composer/menu tokens. The library
+// switch knob is not a surface and keeps its own colour.
 [class~="border-gray-100"],
 [class~="border-gray-200"],
 [class~="border-gray-300"],
@@ -459,12 +304,18 @@ $border-tones: error, success, warning, primary, secondary-light;
 [class~="bg-gray-50"],
 [class~="bg-gray-100"],
 [class~="dark:bg-gray-800"],
-[class~="dark:bg-gray-900"] {
+[class~="dark:bg-gray-900"]:where(:not([role="switch"] + div > div)) {
   background-color: var(--dcf-harness-bg-2);
 }
 
 .dcf-card:not(.bg-transparent),
-[class~="bg-white"][class~="border"]:not(input, textarea, select, button, .dcf-searchbar-shell) {
+[class~="bg-white"][class~="border"]:not(
+    input,
+    textarea,
+    select,
+    button,
+    .dcf-searchbar-shell
+  ) {
   background-color: var(--dcf-harness-card-background);
   border-color: var(--dcf-harness-color-border);
   color: var(--dcf-harness-card-foreground);
@@ -481,7 +332,9 @@ input.border:not([type="checkbox"], [type="radio"]),
 textarea.border,
 select,
 .appearance-none.border:not(input, button),
-[class~="cursor-pointer"][class~="min-h-9"][class~="border"]:where(:not(button, a)),
+[class~="cursor-pointer"][class~="min-h-9"][class~="border"]:where(
+    :not(button, a)
+  ),
 .dcf-searchbar-shell {
   background-color: var(--dcf-harness-color-bg-elevated);
   border-color: var(--dcf-harness-color-border);
@@ -492,22 +345,37 @@ select,
   &:not(
       [class*="border-error"],
       [class*="border-success"],
-      :has([role="combobox"][class*="border-error"], [role="combobox"][class*="border-success"])
+      :has(
+        [role="combobox"][class*="border-error"],
+        [role="combobox"][class*="border-success"]
+      )
     ):is(:focus, :focus-within) {
     border-color: var(--dcf-harness-alias-border-focus);
-    --tw-ring-color: color-mix(in oklch, var(--dcf-harness-alias-border-focus) 30%, transparent);
+    --tw-ring-color: color-mix(
+      in oklch,
+      var(--dcf-harness-alias-border-focus) 30%,
+      transparent
+    );
   }
 
   // This unlayered rule also beats the library state utilities, so it paints the state itself.
   // `:where` keeps the specificity below the transparent select trigger further down.
   &:where([class*="border-error"]) {
     border-color: var(--dcf-harness-color-danger);
-    --tw-ring-color: color-mix(in oklch, var(--dcf-harness-color-danger) 30%, transparent);
+    --tw-ring-color: color-mix(
+      in oklch,
+      var(--dcf-harness-color-danger) 30%,
+      transparent
+    );
   }
 
   &:where([class*="border-success"]) {
     border-color: var(--dcf-harness-color-success);
-    --tw-ring-color: color-mix(in oklch, var(--dcf-harness-color-success) 30%, transparent);
+    --tw-ring-color: color-mix(
+      in oklch,
+      var(--dcf-harness-color-success) 30%,
+      transparent
+    );
   }
 }
 
@@ -519,13 +387,21 @@ select,
 
 // The box is the only border left, so it shows the state of the select inside it. A multi-select is
 // box and trigger in one element, and the card rule above paints its border.
-[class~="min-h-9"][class~="border"][role="combobox"][class*="border-error"]:not([class~="min-h-9"][class~="border"] *),
-[class~="min-h-9"][class~="border"]:has([role="combobox"][class*="border-error"]) {
+[class~="min-h-9"][class~="border"][role="combobox"][class*="border-error"]:not(
+    [class~="min-h-9"][class~="border"] *
+  ),
+[class~="min-h-9"][class~="border"]:has(
+    [role="combobox"][class*="border-error"]
+  ) {
   border-color: var(--dcf-harness-color-danger);
 }
 
-[class~="min-h-9"][class~="border"][role="combobox"][class*="border-success"]:not([class~="min-h-9"][class~="border"] *),
-[class~="min-h-9"][class~="border"]:has([role="combobox"][class*="border-success"]) {
+[class~="min-h-9"][class~="border"][role="combobox"][class*="border-success"]:not(
+    [class~="min-h-9"][class~="border"] *
+  ),
+[class~="min-h-9"][class~="border"]:has(
+    [role="combobox"][class*="border-success"]
+  ) {
   border-color: var(--dcf-harness-color-success);
 }
 
@@ -537,10 +413,6 @@ textarea::placeholder {
 ion-modal,
 ion-popover {
   --ion-background-color: var(--dcf-harness-card-background);
-}
-
-.dcf-crud-field ngx-decaf-label label {
-  color: var(--dcf-harness-fg) !important;
 }
 
 // Important library utilities cannot be beaten from here: swap their gray.

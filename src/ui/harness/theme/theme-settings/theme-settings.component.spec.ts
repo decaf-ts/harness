@@ -38,5 +38,11 @@ describe("HarnessThemeSettingsComponent", () => {
     expect(document.documentElement.getAttribute(PALETTE_ATTRIBUTE)).toBe("nord");
     expect(trigger.textContent).toContain("Nord");
     expect(el.querySelector('[role="menu"]')).toBeNull();
+    // Both menus fill the control column of the row.
+    for (const menu of el.querySelectorAll("ngx-decaf-button")) {
+      expect(menu.getAttribute("expand")).toBe("block");
+      expect(menu.querySelector("button")!.classList).toContain("w-full");
+      expect(menu.parentElement!.classList).toContain("flex-1");
+    }
   });
 });

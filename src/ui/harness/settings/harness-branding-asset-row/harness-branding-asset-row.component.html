@@ -3,18 +3,14 @@
   data-testid="branding-asset-row"
   [attr.data-target]="target()"
 >
-  <p [class]="theme.label">{{ label() | translate }}</p>
-  <p [class]="theme.helper">{{ helperText() | translate }}</p>
-  <ngx-decaf-file-upload
+  <ngx-decaf-file-input
     [name]="'branding-' + target()"
     [formControl]="uploadControl"
-    [multiple]="false"
     operation="update"
     [accept]="['image/*']"
-    [maxFileSize]="pickerMaxFileSize"
+    [maxFileSize]="maxFileSize()"
     valueType="base64"
     [disabled]="busy()"
-    [label]="label()"
     [attr.data-testid]="'branding-asset-upload-' + target()"
     (changeEvent)="handleUploadChange($event)"
   />
@@ -43,6 +39,6 @@
       [class]="theme.error"
       role="alert"
       data-testid="branding-asset-error"
-    >{{ message }}</p>
+    >{{ message | translate }}</p>
   }
 </div>

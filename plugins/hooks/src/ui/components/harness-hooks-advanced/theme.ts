@@ -32,7 +32,9 @@ export interface IHooksSettingsTheme {
   /** Sub-section title typography. */
   readonly sectionTitle: string;
   /** Form column rhythm. */
+  readonly section: string;
   readonly form: string;
+  readonly sources: string;
   /** One label/control/hint column. */
   readonly field: string;
   /** Field label typography. */
@@ -67,6 +69,7 @@ export interface IHooksSettingsTheme {
   readonly toggle: string;
   /** Source row list reset. */
   readonly list: string;
+  readonly commandList: string;
   /** One source row card. */
   readonly row: string;
   /** Row title, path and badges line. */
@@ -106,7 +109,9 @@ export const hooksSettingsTheme = {
   hint: "m-0 text-xs text-gray-500 dark:text-gray-400",
   sectionTitle:
     "m-0 text-[0.9rem] font-semibold text-gray-900 dark:text-white",
-  form: "flex flex-col gap-3",
+  section: "flex flex-col gap-3 px-6",
+  form: "flex flex-col",
+  sources: "flex flex-col gap-3 pt-3",
   field: "flex flex-col gap-1",
   label: "text-xs font-semibold text-gray-900 dark:text-white",
   input:
@@ -131,8 +136,9 @@ export const hooksSettingsTheme = {
     "min-h-8 cursor-pointer rounded-lg border border-gray-200 bg-white px-3 text-sm font-semibold text-error-600 hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-error-400 dark:hover:bg-error-500/10 dark:focus-visible:outline-primary-400",
   buttonDisabled: "cursor-progress opacity-70",
   toggle: "inline-flex items-center gap-2 text-[0.8125rem] text-gray-900 dark:text-white",
-  list: "m-0 flex list-none flex-col gap-2 p-0",
-  row: "flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]",
+  list: "my-0 flex list-none flex-col divide-y divide-[var(--dcf-harness-color-border)] border-y border-[var(--dcf-harness-color-border)] p-0",
+  commandList: "m-0 flex list-none flex-col gap-2 p-0",
+  row: "flex flex-col gap-2 px-6 py-3",
   rowHeader: "flex flex-wrap items-center gap-2",
   rowTitle: "m-0 text-sm font-semibold text-gray-900 dark:text-white",
   badges: "inline-flex flex-wrap gap-1",

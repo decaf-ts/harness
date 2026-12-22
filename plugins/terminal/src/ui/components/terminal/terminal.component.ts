@@ -39,15 +39,8 @@ import type {
   TerminalEmulatorDataEvent,
   TerminalEmulatorResizeEvent,
 } from "@decaf-ts/for-angular/terminal";
-import {
-  DEFAULT_PALETTE_ID,
-  TERMINAL_THEME_APP,
-} from "@decaf-ts/harness/shared";
-import {
-  HarnessPreferencesService,
-  ThemePaletteService,
-  WorkspaceService,
-} from "@harness/ui";
+import { DEFAULT_PALETTE_ID } from "@decaf-ts/harness/shared";
+import { ThemePaletteService, WorkspaceService } from "@harness/ui";
 import { TERMINAL_PTY_TRANSPORT } from "../../transport/terminal-pty.transport";
 import {
   TerminalLiveConnection,
@@ -142,9 +135,6 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
   private readonly media = inject(NgxMediaService);
   private readonly palettes = inject(ThemePaletteService, { optional: true });
   private readonly workspaces = optional(() => inject(WorkspaceService, { optional: true }));
-  private readonly preferences = optional(() =>
-    inject(HarnessPreferencesService, { optional: true })
-  );
   private readonly emulator = viewChild(TerminalEmulatorComponent);
   private readonly screen = viewChild.required<ElementRef<HTMLElement>>("screen");
 
@@ -286,14 +276,13 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
     });
     effect(() => {
       const access = this.access();
-      const theme = this.preferences?.workspace()?.terminalTheme ?? TERMINAL_THEME_APP;
       const preset = this.palettes?.preset() ?? DEFAULT_PALETTE_ID;
       const dark = this.media.isDarkModeSignal();
       // After the emulator put the dark class on itself, so the tokens read the right mode.
       if (access) {
         queueMicrotask(() =>
           access.colors(
-            terminalColors({ theme, preset, dark, read: (name) => this.token(name) })
+            terminalColors({ preset, dark, read: (name) => this.token(name) })
           )
         );
       }

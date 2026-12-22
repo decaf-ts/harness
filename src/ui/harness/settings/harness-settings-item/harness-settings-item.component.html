@@ -1,0 +1,30 @@
+<div
+  [class]="resolvedTheme().root + ' ' + className()"
+  data-testid="settings-item"
+>
+  <div [class]="resolvedTheme().text">
+    <label
+      #labelElement
+      [id]="labelId()"
+      [class]="resolvedTheme().label"
+      data-testid="settings-item-label"
+    >
+      {{ label() | translate }}
+      @if (required()) {
+        <span [class]="resolvedTheme().required" aria-hidden="true">*</span>
+      }
+    </label>
+    @if (helperText(); as text) {
+      <p
+        [id]="helperId()"
+        [class]="resolvedTheme().helper"
+        data-testid="settings-item-helper"
+      >
+        {{ text | translate }}
+      </p>
+    }
+  </div>
+  <div #controlElement [class]="resolvedTheme().control">
+    <ng-content />
+  </div>
+</div>

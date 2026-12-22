@@ -38,7 +38,10 @@ import {
   Dynamic,
   NgxMediaService,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@harness/ui";
+import {
+  DcfHarnessModalComponent,
+  DcfHarnessSettingsItemComponent,
+} from "@harness/ui";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type {
   HookDialect,
@@ -92,6 +95,7 @@ function errorMessageOf(error: unknown): string {
     DcfTextAreaComponent,
     DcfTranslatePipe,
     DcfHarnessModalComponent,
+    DcfHarnessSettingsItemComponent,
   ],
   templateUrl: "./harness-hooks-advanced.component.html",
   styleUrl: "./harness-hooks-advanced.component.scss",

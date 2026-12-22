@@ -1,10 +1,10 @@
 /**
  * @module ui/harness/settings/harness-skills-settings
- * @description The Skills settings section.
- * @summary Lists the global skills folder with a switch and a preview per skill,
- * imports the skills of Claude Code, Codex CLI and OpenCode, and keeps the skill
- * preferences (description limit, custom roots, watching). Switching a skill
- * writes `excludedSkills`; no folder is removed.
+ * @description The skill list of the Skills settings page.
+ * @summary Shown below the preferences form, which the settings card draws from
+ * the `SkillSettings` model. Lists the global skills folder with a switch and a
+ * preview per skill and imports the skills of Claude Code, Codex CLI and
+ * OpenCode. Switching a skill writes `excludedSkills`; no folder is removed.
  */
 import {
   ChangeDetectionStrategy,
@@ -26,7 +26,6 @@ import {
   DcfEmptyStateComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
-  DcfLabelComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -38,10 +37,9 @@ import type {
   SkillImportResult,
   SkillImportScan,
   SkillLibraryRow,
-  SkillLibraryTransport,
-  SkillPreferences,
 } from "@decaf-ts/harness/shared";
 import { DcfHarnessModalComponent } from "../../modal/harness-modal/harness-modal.component";
+import { SKILL_LIBRARY_TRANSPORT } from "./skill-library.transport";
 import type { IHarnessSkillsSettingsTheme } from "./theme";
 import { harnessSkillsSettingsTheme } from "./theme";
 
@@ -60,7 +58,6 @@ function messageOf(error: unknown): string {
     DcfEmptyStateComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
-    DcfLabelComponent,
     DcfTranslatePipe,
     DcfHarnessModalComponent,
   ],
@@ -79,8 +76,7 @@ export class DcfHarnessSkillsSettingsComponent
   readonly locale = model("");
   readonly refreshing = model(false);
   readonly enableDarkMode = input(true);
-  /** Server calls; the settings page passes its REST client. */
-  readonly transport = input.required<SkillLibraryTransport>();
+  private readonly transport = inject(SKILL_LIBRARY_TRANSPORT);
 
   readonly loading = signal(true);
   readonly busy = signal(false);
@@ -133,13 +129,6 @@ export class DcfHarnessSkillsSettingsComponent
     (this.results() ?? []).filter((result) => result.status !== "imported")
   );
 
-  readonly limit = signal("");
-  readonly roots = signal("");
-  readonly watch = signal(true);
-  readonly preferencesLoaded = signal(false);
-  readonly preferencesError = signal("");
-  readonly preferencesSaved = signal(false);
-
   constructor() {
     effect(() => {
       const isDark =
@@ -158,26 +147,21 @@ export class DcfHarnessSkillsSettingsComponent
     void this.load();
   }
 
-  /** Read the list and the preferences. */
+  /** Read the list. */
   async load(): Promise<void> {
     this.loading.set(true);
-    await this.run(() => this.transport().skillLibrary());
+    await this.run(() => this.transport.skillLibrary());
     this.loading.set(false);
-    try {
-      this.show(await this.transport().skillPreferences());
-    } catch (error) {
-      this.preferencesError.set(messageOf(error));
-    }
   }
 
   /** Re-copy the imported skills from their sources. */
   rescan(): Promise<void> {
-    return this.run(() => this.transport().refreshSkillLibrary());
+    return this.run(() => this.transport.refreshSkillLibrary());
   }
 
   /** Remove the links whose source is gone. */
   consolidate(): Promise<void> {
-    return this.run(() => this.transport().consolidateSkillLibrary());
+    return this.run(() => this.transport.consolidateSkillLibrary());
   }
 
   /**
@@ -187,15 +171,15 @@ export class DcfHarnessSkillsSettingsComponent
    */
   toggle(row: SkillLibraryRow): Promise<void> {
     return this.run(async () => {
-      const preferences = await this.transport().skillPreferences();
+      const preferences = await this.transport.skillPreferences();
       const excluded = new Set(preferences.excludedSkills);
       if (row.enabled) excluded.add(row.name);
       else excluded.delete(row.name);
-      await this.transport().saveSkillPreferences({
+      await this.transport.saveSkillPreferences({
         ...preferences,
         excludedSkills: [...excluded],
       });
-      return this.transport().skillLibrary();
+      return this.transport.skillLibrary();
     });
   }
 
@@ -209,7 +193,7 @@ export class DcfHarnessSkillsSettingsComponent
     this.openGroups.set(new Set());
     this.results.set(null);
     try {
-      this.scan.set(await this.transport().scanSkillImports());
+      this.scan.set(await this.transport.scanSkillImports());
     } catch (error) {
       this.importError.set(messageOf(error));
     }
@@ -264,39 +248,18 @@ export class DcfHarnessSkillsSettingsComponent
         .map((candidate) => ({ path: candidate.path, harnessId: group.id }))
     );
     try {
-      const { results, rows } = await this.transport().importSkills(
+      const { results, rows } = await this.transport.importSkills(
         this.importMode(),
         selections
       );
       this.results.set(results);
       this.rows.set(rows);
       this.selected.set(new Set());
-      this.scan.set(await this.transport().scanSkillImports());
+      this.scan.set(await this.transport.scanSkillImports());
     } catch (error) {
       this.importError.set(messageOf(error));
     } finally {
       this.importBusy.set(false);
-    }
-  }
-
-  /** Save the description limit, custom roots and watching; the switches are kept. */
-  async savePreferences(): Promise<void> {
-    this.preferencesError.set("");
-    this.preferencesSaved.set(false);
-    try {
-      const current = await this.transport().skillPreferences();
-      await this.transport().saveSkillPreferences({
-        ...current,
-        catalogDescriptionMaxLength: Number(this.limit()),
-        customRoots: this.roots()
-          .split(",")
-          .map((root) => root.trim())
-          .filter(Boolean),
-        watch: this.watch(),
-      });
-      this.preferencesSaved.set(true);
-    } catch (error) {
-      this.preferencesError.set(messageOf(error));
     }
   }
 
@@ -307,13 +270,6 @@ export class DcfHarnessSkillsSettingsComponent
         ? event.value
         : event;
     return String(value ?? "");
-  }
-
-  private show(preferences: SkillPreferences): void {
-    this.limit.set(String(preferences.catalogDescriptionMaxLength));
-    this.roots.set(preferences.customRoots.join(", "));
-    this.watch.set(preferences.watch);
-    this.preferencesLoaded.set(true);
   }
 
   private async run(task: () => Promise<SkillLibraryRow[]>): Promise<void> {

@@ -1,0 +1,52 @@
+<form
+  #component
+  novalidate
+  data-testid="crud-form"
+  [class]="formTheme.form + ' ' + className()"
+  [id]="'container-' + uid()"
+  [formGroup]="resolvedFormGroup"
+  (ngSubmit)="submit($event)"
+>
+  @for (field of fields(); track field.key) {
+    <ngx-decaf-harness-settings-item
+      [label]="field.label"
+      [helperText]="field.helperText"
+      [required]="field.required"
+    >
+      <ngx-decaf-renderer
+        [definition]="field.definition"
+        [session]="session()"
+        [operation]="operation()"
+        [parentForm]="resolvedFormGroup"
+        (listenEvent)="handleEvent($event)"
+      />
+    </ngx-decaf-harness-settings-item>
+  }
+  <div [class]="formTheme.actions">
+    @if (showClearButton()) {
+      <ngx-decaf-button
+        type="button"
+        data-testid="back-btn"
+        [color]="clearColor()"
+        [fill]="clearFill()"
+        (clickEvent)="handleReset()"
+      >
+        {{ clearButtonLabel() | translate }}
+      </ngx-decaf-button>
+    }
+    @let submitKey = locale() + "." + submitText();
+    @let submitLabel = submitKey | translate;
+    <ngx-decaf-button
+      type="submit"
+      data-testid="submit-btn"
+      [color]="submitColor()"
+      [fill]="submitFill()"
+      [disabled]="submitDisabled()"
+    >
+      @if (submitIcon(); as icon) {
+        <ngx-decaf-icon [name]="icon" />
+      }
+      {{ submitLabel === submitKey ? submitText() : submitLabel }}
+    </ngx-decaf-button>
+  </div>
+</form>

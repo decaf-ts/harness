@@ -1,0 +1,115 @@
+import { Component, signal } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import type { ComponentFixture } from "@angular/core/testing";
+import { provideTranslateService } from "@ngx-translate/core";
+import { DcfCheckboxComponent, DcfInputFieldComponent, DcfSelectComponent, NgxMediaService } from "@decaf-ts/for-angular";
+import { afterEach, describe, expect, it } from "vitest";
+import { DcfHarnessSettingsItemComponent } from "./harness-settings-item.component";
+import { harnessSettingsItemTheme } from "./theme";
+
+@Component({
+  imports: [DcfHarnessSettingsItemComponent, DcfCheckboxComponent, DcfInputFieldComponent, DcfSelectComponent],
+  template: `
+    <ngx-decaf-harness-settings-item label="Name" [helperText]="helper()" [required]="true" [theme]="theme()">
+      @switch (kind()) {
+        @case ("input") {
+          <ngx-decaf-input name="field" value="x" [ariaDescribedBy]="extra()" />
+        }
+        @case ("select") {
+          <ngx-decaf-select name="field" [options]="[{ value: 'a', text: 'A' }]" value="a" />
+        }
+        @case ("switch") {
+          <ngx-decaf-checkbox name="field" [switcher]="true" />
+        }
+        @case ("hidden") {
+          <div data-testid="field" hidden></div>
+        }
+      }
+    </ngx-decaf-harness-settings-item>
+  `,
+})
+class HostComponent {
+  readonly kind = signal("input");
+  readonly helper = signal<string | undefined>("Shown on the page");
+  readonly extra = signal<string | undefined>(undefined);
+  readonly theme = signal<Record<string, string> | undefined>(undefined);
+}
+
+describe("DcfHarnessSettingsItemComponent", () => {
+  let fixture: ComponentFixture<HostComponent>;
+
+  function mount(kind = "input"): HTMLElement {
+    TestBed.configureTestingModule({ imports: [HostComponent], providers: [provideTranslateService()] });
+    fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.kind.set(kind);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  afterEach(() => fixture?.destroy());
+
+  it("draws label and helper on the left and only the control on the right", () => {
+    const root = mount();
+    const [left, right] = [...root.querySelector('[data-testid="settings-item"]')!.children];
+    expect(left.textContent).toContain("Name");
+    expect(left.textContent).toContain("Shown on the page");
+    expect(right.querySelector("input")).not.toBeNull();
+    expect(right.querySelector("label, p")).toBeNull();
+  });
+
+  it.each([
+    ["input", "input"],
+    ["select", '[role="combobox"]'],
+    ["switch", 'input[role="switch"]'],
+  ])("names the %s with the visible label and helper", (kind, selector) => {
+    const root = mount(kind);
+    const control = root.querySelector<HTMLElement>(selector)!;
+    const label = root.querySelector<HTMLLabelElement>('[data-testid="settings-item-label"]')!;
+    expect(control.getAttribute("aria-labelledby")).toBe(label.id);
+    expect(label.htmlFor).toBe(control.id);
+    const ids = control.getAttribute("aria-describedby")!.split(" ");
+    for (const id of ids) expect(document.getElementById(id) ?? root.querySelector(`[id="${id}"]`), id).not.toBeNull();
+    expect(ids).toContain(root.querySelector('[data-testid="settings-item-helper"]')!.id);
+  });
+
+  it("keeps the descriptions the control already has", () => {
+    const root = mount();
+    fixture.componentInstance.extra.set("own-id");
+    fixture.detectChanges();
+    const described = root.querySelector("input")!.getAttribute("aria-describedby")!;
+    expect(described).toContain("own-id");
+    expect(described).toContain(root.querySelector('[data-testid="settings-item-helper"]')!.id);
+  });
+
+  it("draws no helper when there is none", () => {
+    const root = mount();
+    fixture.componentInstance.helper.set(undefined);
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="settings-item-helper"]')).toBeNull();
+  });
+
+  it("carries every theme slot, and an override replaces only its slot", () => {
+    const root = mount();
+    const rendered = (classes: string): boolean =>
+      [...root.querySelectorAll("*")].some((element) =>
+        classes.split(/\s+/).filter(Boolean).every((name) => element.classList.contains(name))
+      );
+    for (const [slot, classes] of Object.entries(harnessSettingsItemTheme)) expect(rendered(classes), slot).toBe(true);
+    fixture.componentInstance.theme.set({ helper: "text-lg" });
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="settings-item-helper"]')!.className).toBe("text-lg");
+    expect(rendered(harnessSettingsItemTheme.label)).toBe(true);
+  });
+
+  it("hides the row of a hidden field", () => {
+    mount("hidden");
+    expect(harnessSettingsItemTheme.root).toContain("has-[[data-testid=field][hidden]]:hidden");
+  });
+
+  it("follows the dark palette", () => {
+    const root = mount();
+    const host = root.querySelector("ngx-decaf-harness-settings-item")!;
+    const dark = TestBed.inject(NgxMediaService).isDarkModeSignal();
+    expect(host.classList.contains("dcf-palette-dark")).toBe(dark);
+  });
+});

@@ -36,6 +36,7 @@ export class SettingsPageModel extends BasePageModel {
     model: "settings",
     title: "settings",
     plugin: "settings",
+    size: "sm",
   })
   override main!: string;
 }

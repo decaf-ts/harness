@@ -130,6 +130,24 @@ describe('settings form save', () => {
     fixture.detectChanges();
   }
 
+  it('does not clip the menus and select panels that open past the card', async () => {
+    await open('branding', 'heroHeadline', 'Hello');
+    expect(root().querySelector('[data-testid="main"] .dcf-card')?.classList).toContain('overflow-visible!');
+  });
+
+  it('draws every model field as a settings item whose control has no label or helper of its own', async () => {
+    await open('branding', 'heroHeadline', 'Hello');
+    const items = [...root().querySelectorAll<HTMLElement>('[data-testid="settings-item"]')];
+    // Four text fields, the logo and the favicon.
+    expect(items).toHaveLength(6);
+    for (const item of items) {
+      const label = item.querySelector('[data-testid="settings-item-label"]')!;
+      expect(label.textContent!.trim()).toMatch(/^settings\.branding\./);
+      expect(item.querySelectorAll('ngx-decaf-label, .dcf-input-helper')).toHaveLength(0);
+      expect(item.querySelector('input')!.getAttribute('aria-labelledby')).toBe(label.id);
+    }
+  });
+
   it('keeps the form mounted without the spinner and shows the values the server returns', async () => {
     const input = await open('branding', 'heroHeadline', 'Hello');
     const refresh = deferred<unknown>();

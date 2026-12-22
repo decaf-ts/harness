@@ -1,7 +1,7 @@
 /**
  * @module harness-ui/settings/harness-branding-asset-row/harness-branding-asset-row.component
  * @description Settings row for one branding asset (logo or favicon).
- * @summary Renders the row label and description, the library file upload
+ * @summary The settings item draws the label and description. Renders the library file upload
  * control, the current asset preview and a remove button shown only while the
  * asset is set. Uploads travel as JSON base64 to `PUT /branding/:target` and
  * the server's error message renders in the row on failure.
@@ -14,22 +14,20 @@ import {
   input,
   signal,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormControl } from "@angular/forms";
 import {
   DcfButtonComponent,
-  DcfFileUploadComponent,
+  DcfFileInputComponent,
   DcfImageComponent,
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
-import { formatValidationError } from "@decaf-ts/harness/shared";
+import { brandingMaxBytes, formatValidationError } from "@decaf-ts/harness/shared";
 import type { BrandingTarget } from "@decaf-ts/harness/shared";
 import { HarnessPreferencesService } from "../harness-preferences.service";
 import { harnessBrandingAssetRowTheme } from "./theme";
 import type { IHarnessBrandingAssetRowTheme } from "./theme";
-
-/** Maximum file size offered by the library picker, in MB (the server enforces exact caps). */
-const PICKER_MAX_FILE_SIZE_MB = 2;
 
 /** Parses the first data URL emitted by the file upload into its type and base64 payload. */
 function parseDataUrl(
@@ -65,7 +63,7 @@ function parseDataUrl(
   standalone: true,
   imports: [
     DcfButtonComponent,
-    DcfFileUploadComponent,
+    DcfFileInputComponent,
     DcfImageComponent,
     DcfTranslatePipe,
   ],
@@ -80,18 +78,16 @@ export class HarnessBrandingAssetRowComponent {
 
   /** Asset target handled by this row. */
   readonly target = input<BrandingTarget>("logo");
-  /** Translation key of the row label. */
-  readonly label = input<string>("");
-  /** Translation key of the row description. */
-  readonly helperText = input<string>("");
 
-  /** Picker size limit in MB; the server enforces the exact byte caps. */
-  protected readonly pickerMaxFileSize = PICKER_MAX_FILE_SIZE_MB;
-  /** Form control handed to the library file upload. */
+  /** Size limit of the picker in MB: the cap the server enforces for this asset. */
+  protected readonly maxFileSize = computed(
+    () => brandingMaxBytes(this.target()) / 1024 / 1024
+  );
+  /** Form control handed to the library file input. */
   protected readonly uploadControl = new FormControl<string | null>(null);
   /** Whether an upload or delete request is in flight. */
   protected readonly busy = signal(false);
-  /** Server or parsing error shown in the row. */
+  /** Error shown in the row: the message of the server, or a translation key. */
   protected readonly error = signal<string | null>(null);
 
   /** Current stored version of the target asset. */
@@ -117,13 +113,26 @@ export class HarnessBrandingAssetRowComponent {
     () => `settings.branding.${this.target()}.remove`
   );
 
+  constructor() {
+    // The library field refuses a wrong or too large file without a message and without an event.
+    this.uploadControl.statusChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((status) => {
+        if (status === "INVALID")
+          this.error.set(`settings.branding.${this.target()}.description`);
+      });
+  }
+
   /**
    * @description Upload the chosen image to the branding endpoint
    * @param {{ value?: unknown }} event - file upload change event.
    * @return {Promise<void>} resolves once the upload settles.
    * @method
    */
-  async handleUploadChange(event: { value?: unknown }): Promise<void> {
+  async handleUploadChange(event: {
+    value?: unknown;
+    event?: unknown;
+  }): Promise<void> {
     const parsed = parseDataUrl(event?.value);
     if (!parsed || this.busy()) return;
     this.busy.set(true);
@@ -134,6 +143,9 @@ export class HarnessBrandingAssetRowComponent {
         parsed.contentType,
         parsed.data
       );
+      // The preview shows the stored image: an empty picker lets the same file be chosen again.
+      const picker = (event.event as Event | undefined)?.target;
+      if (picker instanceof HTMLInputElement) picker.value = "";
     } catch (caught) {
       this.error.set(formatValidationError(caught));
     } finally {

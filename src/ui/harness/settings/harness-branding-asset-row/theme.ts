@@ -17,8 +17,6 @@
  */
 export interface IHarnessBrandingAssetRowTheme {
   readonly root: string;
-  readonly label: string;
-  readonly helper: string;
   readonly previewRow: string;
   readonly previewImage: string;
   readonly removeButton: string;
@@ -33,8 +31,6 @@ export interface IHarnessBrandingAssetRowTheme {
  */
 export const harnessBrandingAssetRowTheme = {
   root: "flex min-w-0 flex-col gap-2",
-  label: "m-0 text-sm font-medium text-gray-900 dark:text-white",
-  helper: "m-0 text-xs leading-5 text-gray-500 dark:text-gray-400",
   previewRow:
     "flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-white/[0.03]",
   previewImage: "size-10 shrink-0 rounded",

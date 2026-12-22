@@ -11,6 +11,7 @@
  */
 export interface IHarnessSkillsSettingsTheme {
   readonly root: string;
+  readonly section: string;
   readonly headingRow: string;
   readonly heading: string;
   readonly search: string;
@@ -44,10 +45,6 @@ export interface IHarnessSkillsSettingsTheme {
   readonly candidateSkipped: string;
   readonly footer: string;
   readonly footerRow: string;
-  readonly preferences: string;
-  readonly preferencesTitle: string;
-  readonly field: string;
-  readonly label: string;
   readonly input: string;
   readonly hint: string;
 }
@@ -66,17 +63,17 @@ const input = `min-h-9 w-full rounded-lg border border-gray-200 bg-white px-3 te
  * @category Harness UI
  */
 export const harnessSkillsSettingsTheme = {
-  root: "flex min-w-0 flex-col gap-3 text-gray-900 dark:text-white",
-  headingRow:
-    "flex flex-wrap items-center gap-3 border-b border-gray-200 pb-3 dark:border-gray-700",
+  root: "flex min-w-0 flex-col gap-3 border-t border-[var(--dcf-harness-color-border)] py-4 text-gray-900 dark:text-white",
+  section: "flex flex-col gap-3 px-6",
+  headingRow: "flex flex-wrap items-center gap-3",
   heading: "m-0 text-base font-semibold",
   search: "order-last w-full sm:order-none sm:ml-auto sm:w-72",
   actions: "ml-auto flex items-center gap-2 sm:ml-0",
   button: `${button} ${neutral}`,
   buttonPrimary: `${button} border-primary-500 bg-primary-500 text-white hover:bg-primary-600 dark:border-primary-400`,
   iconButton: `${button} ${neutral} inline-flex size-8 items-center justify-center px-0`,
-  list: "m-0 flex list-none flex-col divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white p-0 dark:divide-gray-700 dark:border-gray-700 dark:bg-white/[0.03]",
-  row: "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap",
+  list: "m-0 flex list-none flex-col divide-y divide-[var(--dcf-harness-color-border)] border-t border-[var(--dcf-harness-color-border)] p-0",
+  row: "flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3 sm:flex-nowrap",
   rowMain: "flex min-w-0 flex-1 basis-full flex-col gap-0.5 sm:basis-0",
   rowTitle: "m-0 text-sm font-medium break-words",
   rowText: "m-0 line-clamp-2 text-xs break-words text-gray-500 dark:text-gray-400",
@@ -106,11 +103,6 @@ export const harnessSkillsSettingsTheme = {
   candidateSkipped: "opacity-60",
   footer: "flex w-full flex-col gap-2 text-gray-900 dark:text-white",
   footerRow: "flex flex-wrap items-center gap-2",
-  preferences:
-    "mt-3 flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-white/[0.03]",
-  preferencesTitle: "m-0 text-sm font-semibold",
-  field: "flex flex-col gap-1",
-  label: "text-[0.8125rem] font-medium text-gray-900 dark:text-white",
   input,
   hint: "m-0 text-xs text-gray-500 dark:text-gray-400",
 } as const satisfies IHarnessSkillsSettingsTheme;

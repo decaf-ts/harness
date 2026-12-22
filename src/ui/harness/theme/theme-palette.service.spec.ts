@@ -60,4 +60,72 @@ describe("ThemePaletteService", () => {
       );
     }
   });
+
+  /** Declarations of the first rule of a selector. */
+  const rule = (css: string, selector: string): Record<string, string> => {
+    const start = css.indexOf(`${selector}{`) + selector.length + 1;
+    return Object.fromEntries(
+      css
+        .slice(start, css.indexOf("}", start))
+        .split(";")
+        .filter(Boolean)
+        .map((declaration) => {
+          const at = declaration.indexOf(":");
+          return [declaration.slice(0, at), declaration.slice(at + 1)];
+        })
+    );
+  };
+  const modes = THEME_PALETTES.slice(1).flatMap(({ id, light, dark }) => {
+    const root = `:root[${PALETTE_ATTRIBUTE}="${id}"]`;
+    const item = `[data-dcf-swatch="${id}"]`;
+    return [
+      { name: `${id} light`, palette: light, page: root, item },
+      {
+        name: `${id} dark`,
+        palette: dark,
+        page: `${root}.dcf-palette-dark,${root} .dcf-palette-dark`,
+        item: `.dcf-palette-dark ${item}`,
+      },
+    ];
+  });
+
+  it.each(modes)("$name: the swatch shows the tokens the page gets", ({ page, item }) => {
+    const css = buildPaletteStylesheet();
+    const tokens = rule(css, page);
+    expect(rule(css, item)).toEqual({
+      "--dcf-swatch-bg": tokens["--dcf-harness-bg"],
+      "--dcf-swatch-primary": tokens["--dcf-harness-color-primary"],
+      "--dcf-swatch-success": tokens["--dcf-harness-color-success"],
+      "--dcf-swatch-danger": tokens["--dcf-harness-color-danger"],
+    });
+  });
+
+  const luminance = (hex: string): number => {
+    const [r, g, b] = [1, 3, 5].map((at) => {
+      const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string): number => {
+    const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (high + 0.05) / (low + 0.05);
+  };
+
+  it.each(modes)("$name: state and code colours are readable", ({ page, palette }) => {
+    const tokens = rule(buildPaletteStylesheet(), page);
+    for (const name of ["color-text-danger", "color-text-success"])
+      for (const surface of [palette.panel, palette.bg])
+        expect(contrast(tokens[`--dcf-harness-${name}`], surface), name).toBeGreaterThanOrEqual(4.5);
+    for (const name of ["color-danger", "color-success", "color-warning", "color-info"])
+      expect(contrast(tokens[`--dcf-harness-${name}`], palette.panel), name).toBeGreaterThanOrEqual(3);
+    for (const name of ["comment", "keyword", "number", "string", "title", "type", "variable"])
+      expect(contrast(tokens[`--dcf-harness-code-${name}`], palette.element), name).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("themes the Tailwind gray scale", () => {
+    const tokens = rule(buildPaletteStylesheet(), modes[0].page);
+    for (const step of [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950])
+      expect(tokens[`--color-gray-${step}`], String(step)).toBeTruthy();
+  });
 });

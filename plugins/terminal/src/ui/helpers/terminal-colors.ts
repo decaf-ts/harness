@@ -1,13 +1,11 @@
 /**
  * @module harness-terminal/ui/helpers/terminal-colors
  * @description Colours of the terminal, taken from the application palettes.
- * @summary Pure functions: the caller gives the theme name, the application preset, the mode and a
- * reader of CSS custom properties. Every returned colour is `#rrggbb` or `#rrggbbaa`, the forms the
+ * @summary Pure functions: the caller gives the application preset, the mode and a reader of CSS custom properties. Every returned colour is `#rrggbb` or `#rrggbbaa`, the forms the
  * emulator accepts.
  */
 import {
   DEFAULT_PALETTE_ID,
-  TERMINAL_THEME_APP,
   THEME_PALETTES,
 } from "@decaf-ts/harness/shared";
 import type { IThemePalette } from "@decaf-ts/harness/shared";
@@ -117,28 +115,19 @@ function tokenColors(dark: boolean, read: TokenReader): TerminalColors {
 
 /**
  * @description Resolves the colours of the open terminals
- * @summary A named palette is used in the application's light or dark mode. `app` follows the
- * application preset. The default palette, chosen by name or followed, uses the terminal tokens.
- * @param {object} options - theme setting, application preset, mode and token reader.
+ * @summary The terminals follow the application theme: its palette in the light or dark mode, or
+ * the terminal tokens for the default palette.
+ * @param {object} options - application preset, mode and token reader.
  * @returns {TerminalColors} the emulator theme.
  */
 export function terminalColors(options: {
-  theme: string;
   preset: string;
   dark: boolean;
   read: TokenReader;
 }): TerminalColors {
-  const id = options.theme === TERMINAL_THEME_APP ? options.preset : options.theme;
-  const palette = THEME_PALETTES.find((entry) => entry.id === id);
-  if (!palette || id === DEFAULT_PALETTE_ID) {
-    const tokens = tokenColors(options.dark, options.read);
-    // Under another preset the background tokens are that preset's, not the chosen theme's.
-    if (options.theme !== DEFAULT_PALETTE_ID || options.preset === DEFAULT_PALETTE_ID) {
-      return tokens;
-    }
-    const own = THEME_PALETTES.find((entry) => entry.id === DEFAULT_PALETTE_ID)!;
-    const { bg, text } = options.dark ? own.dark : own.light;
-    return { ...tokens, background: bg, black: bg, cursorAccent: bg, foreground: text, cursor: text };
+  const palette = THEME_PALETTES.find((entry) => entry.id === options.preset);
+  if (!palette || palette.id === DEFAULT_PALETTE_ID) {
+    return tokenColors(options.dark, options.read);
   }
   return paletteColors(options.dark ? palette.dark : palette.light, options.dark);
 }

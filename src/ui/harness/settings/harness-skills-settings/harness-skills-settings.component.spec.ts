@@ -11,6 +11,7 @@ import { I18nParser } from "@decaf-ts/for-angular";
 import type { SkillLibraryRow } from "@decaf-ts/harness/shared";
 import EN from "../../../../frontend/src/assets/i18n/en.json";
 import { DcfHarnessSkillsSettingsComponent } from "./harness-skills-settings.component";
+import { SKILL_LIBRARY_TRANSPORT } from "./skill-library.transport";
 
 const row = (name: string, extra: Partial<SkillLibraryRow> = {}): SkillLibraryRow => ({
   name,
@@ -70,6 +71,7 @@ async function mount(transport = makeTransport()) {
     providers: [
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       provideRouter([]),
+      { provide: SKILL_LIBRARY_TRANSPORT, useValue: transport },
     ],
   });
   const translate = TestBed.inject(TranslateService);
@@ -77,7 +79,6 @@ async function mount(transport = makeTransport()) {
   translate.use("en");
   const fixture = TestBed.createComponent(DcfHarnessSkillsSettingsComponent);
   fixtures.push(fixture);
-  fixture.componentRef.setInput("transport", transport);
   await settle(fixture);
   const el = fixture.nativeElement as HTMLElement;
   const q = (id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`);
@@ -184,20 +185,6 @@ describe("DcfHarnessSkillsSettingsComponent", () => {
       { path: "/c/one", harnessId: "claude-code" },
     ]);
     expect(view.q("skills-results")?.textContent).toContain("Imported: 1");
-  });
-
-  it("saves the preferences and keeps the switched-off names", async () => {
-    const view = await mount();
-    view.component.limit.set("900");
-    view.component.roots.set("/x, /y");
-
-    await view.component.savePreferences();
-
-    expect(view.transport.saveSkillPreferences).toHaveBeenCalledWith({
-      ...preferences,
-      catalogDescriptionMaxLength: 900,
-      customRoots: ["/x", "/y"],
-    });
   });
 
   it("toggles the fullscreen preview", async () => {

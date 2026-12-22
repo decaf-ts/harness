@@ -31,6 +31,7 @@ import type { FilesExtraId, FilesExtraState } from "../../../shared/extras";
  */
 export interface IDcfHarnessFilesExtrasTheme {
   readonly root: string;
+  readonly section: string;
   readonly title: string;
   readonly description: string;
   readonly list: string;
@@ -71,12 +72,13 @@ export interface IFilesExtraRow {
  * @memberOf module:harness-files/ui/components/harness-files-extras/theme
  */
 export const dcfHarnessFilesExtrasTheme = {
-  root: "mt-6 flex flex-col gap-3 border-t border-[var(--dcf-harness-color-border)] pt-4 text-[var(--dcf-harness-fg)]",
+  root: "flex flex-col gap-3 border-t border-[var(--dcf-harness-color-border)] pt-4 text-[var(--dcf-harness-fg)]",
+  section: "flex flex-col gap-3 px-6",
   title: "text-sm font-semibold text-gray-900 dark:text-white",
   description: "text-xs leading-5 text-gray-600 dark:text-gray-300",
-  list: "flex flex-col gap-2",
+  list: "flex flex-col divide-y divide-[var(--dcf-harness-color-border)] border-t border-[var(--dcf-harness-color-border)]",
   item:
-    "flex flex-col gap-2 rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] p-3",
+    "flex flex-col gap-2 px-6 py-4",
   head: "flex flex-wrap items-center justify-between gap-2",
   name: "text-sm font-medium text-gray-900 dark:text-white",
   state: "text-xs text-gray-600 dark:text-gray-300",

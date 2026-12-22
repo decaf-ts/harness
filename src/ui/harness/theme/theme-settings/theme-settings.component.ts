@@ -21,6 +21,7 @@ import { THEME_PALETTES } from "@decaf-ts/harness/shared";
 import { ThemeModeService } from "../theme-mode.service";
 import type { ThemeMode } from "../theme-mode.service";
 import { ThemePaletteService } from "../theme-palette.service";
+import { DcfHarnessSettingsItemComponent } from "../../settings/harness-settings-item/harness-settings-item.component";
 import { themeSettingsTheme } from "./theme";
 
 /**
@@ -36,6 +37,7 @@ import { themeSettingsTheme } from "./theme";
     DcfButtonComponent,
     DcfDropdownComponent,
     DcfDropdownItemComponent,
+    DcfHarnessSettingsItemComponent,
     DcfIconComponent,
     TranslatePipe,
   ],

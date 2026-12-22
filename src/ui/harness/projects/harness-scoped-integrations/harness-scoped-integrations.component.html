@@ -97,6 +97,7 @@
           [for]="enabledInputId()"
           [name]="enabledInputId()"
           [label]="'harness.intBindings.field.enabled' | translate"
+          [switcher]="true"
           [checked]="draft().enabled"
           data-testid="integration-binding-enabled"
           (changeEvent)="patchEnabledValue($event.value === 'true')"

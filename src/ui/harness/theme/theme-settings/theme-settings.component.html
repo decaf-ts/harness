@@ -1,8 +1,8 @@
-<div [class]="theme.row" data-testid="theme-settings">
-  <p [class]="theme.label">{{ "settings.theme.label" | translate }}</p>
+<ngx-decaf-harness-settings-item label="settings.theme.label" data-testid="theme-settings">
   <div [class]="theme.controls">
     <div [class]="theme.menu">
       <ngx-decaf-button
+        expand="block"
         [unstyled]="true"
         [className]="theme.trigger"
         [ariaLabel]="('settings.theme.palette' | translate) + ': ' + presetLabel()"
@@ -12,9 +12,9 @@
       >
         <span [class]="theme.name">{{ presetLabel() }}</span>
         <span [class]="theme.swatch" [attr.data-dcf-swatch]="palette.preset()" aria-hidden="true">
-          <span [class]="theme.accent"></span>
-          <span [class]="theme.green"></span>
-          <span [class]="theme.red"></span>
+          <span [class]="theme.primary"></span>
+          <span [class]="theme.success"></span>
+          <span [class]="theme.danger"></span>
         </span>
         <ngx-decaf-icon name="chevron-down" [size]="14" aria-hidden="true" />
       </ngx-decaf-button>
@@ -34,9 +34,9 @@
           >
             <span [class]="theme.name">{{ preset.label }}</span>
             <span [class]="theme.swatch" [attr.data-dcf-swatch]="preset.id" aria-hidden="true">
-              <span [class]="theme.accent"></span>
-              <span [class]="theme.green"></span>
-              <span [class]="theme.red"></span>
+              <span [class]="theme.primary"></span>
+              <span [class]="theme.success"></span>
+              <span [class]="theme.danger"></span>
             </span>
           </ngx-decaf-dropdown-item>
         }
@@ -44,6 +44,7 @@
     </div>
     <div [class]="theme.menu">
       <ngx-decaf-button
+        expand="block"
         [unstyled]="true"
         [className]="theme.trigger"
         [ariaLabel]="('settings.theme.mode' | translate) + ': ' + ('settings.theme.' + themeMode.mode() | translate)"
@@ -74,4 +75,4 @@
       </ngx-decaf-dropdown>
     </div>
   </div>
-</div>
+</ngx-decaf-harness-settings-item>

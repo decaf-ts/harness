@@ -1,99 +1,104 @@
 <section [class]="theme.root" data-testid="commands-settings">
-  <div [class]="theme.toolbar">
-    <div [class]="theme.scope">
-      <ngx-decaf-select
-        [required]="true"
-        [for]="uid() + '-scope'"
-        name="commandsScope"
-        [className]="theme.input"
-        data-testid="commands-scope"
-        [ariaLabel]="'settings.commands.fieldScope' | translate"
-        [options]="scopeOptions()"
-        [value]="scope()"
-        (changeEvent)="setScope($event)"
-      ></ngx-decaf-select>
+  <div [class]="theme.section">
+    <div [class]="theme.toolbar">
+      <div [class]="theme.scope">
+        <ngx-decaf-select
+          [required]="true"
+          [for]="uid() + '-scope'"
+          name="commandsScope"
+          [className]="theme.input"
+          data-testid="commands-scope"
+          [ariaLabel]="'settings.commands.fieldScope' | translate"
+          [options]="scopeOptions()"
+          [value]="scope()"
+          (changeEvent)="setScope($event)"
+        ></ngx-decaf-select>
+      </div>
+      <span [class]="theme.tab">
+        {{ "settings.commands.title" | translate }}
+        <span [class]="theme.count" data-testid="commands-count">{{
+          rows().length
+        }}</span>
+      </span>
+      <div [class]="theme.search">
+        <ngx-decaf-input
+          type="search"
+          [for]="uid() + '-search'"
+          name="commandsSearch"
+          [className]="theme.input"
+          data-testid="commands-search"
+          [ariaLabel]="'settings.commands.search' | translate"
+          [placeholder]="'settings.commands.search' | translate"
+          [value]="search()"
+          (inputEvent)="search.set(valueOf($event))"
+        ></ngx-decaf-input>
+      </div>
     </div>
-    <span [class]="theme.tab">
-      {{ 'settings.commands.title' | translate }}
-      <span [class]="theme.count" data-testid="commands-count">{{ rows().length }}</span>
-    </span>
-    <div [class]="theme.search">
-      <ngx-decaf-input
-        type="search"
-        [for]="uid() + '-search'"
-        name="commandsSearch"
-        [className]="theme.input"
-        data-testid="commands-search"
-        [ariaLabel]="'settings.commands.search' | translate"
-        [placeholder]="'settings.commands.search' | translate"
-        [value]="search()"
-        (inputEvent)="search.set(valueOf($event))"
-      ></ngx-decaf-input>
-    </div>
-  </div>
 
-  <div [class]="theme.headingRow">
-    <h3 [class]="theme.heading" data-testid="commands-installed">
-      {{ 'settings.commands.installed' | translate }} {{ visible().length }}
-    </h3>
-    <div [class]="theme.actions">
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.button"
-        data-testid="commands-import"
-        (clickEvent)="openImport()"
-      >
-        {{ 'settings.commands.import' | translate }}
-      </ngx-decaf-button>
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.iconButton"
-        data-testid="commands-refresh"
-        [ariaLabel]="'settings.commands.refresh' | translate"
-        (clickEvent)="load()"
-      >
-        <ngx-decaf-icon name="refresh" size="small" aria-hidden="true" />
-      </ngx-decaf-button>
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.buttonPrimary"
-        data-testid="commands-new"
-        (clickEvent)="openNew()"
-      >
-        {{ 'settings.commands.new' | translate }}
-      </ngx-decaf-button>
+    <div [class]="theme.headingRow">
+      <h3 [class]="theme.heading" data-testid="commands-installed">
+        {{ "settings.commands.installed" | translate }} {{ visible().length }}
+      </h3>
+      <div [class]="theme.actions">
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.button"
+          data-testid="commands-import"
+          (clickEvent)="openImport()"
+        >
+          {{ "settings.commands.import" | translate }}
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.iconButton"
+          data-testid="commands-refresh"
+          [ariaLabel]="'settings.commands.refresh' | translate"
+          (clickEvent)="load()"
+        >
+          <ngx-decaf-icon name="refresh" size="small" aria-hidden="true" />
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.buttonPrimary"
+          data-testid="commands-new"
+          (clickEvent)="openNew()"
+        >
+          {{ "settings.commands.new" | translate }}
+        </ngx-decaf-button>
+      </div>
     </div>
-  </div>
 
-  @if (loading()) {
-    <p [class]="theme.state" role="status" data-testid="commands-loading">
-      {{ 'settings.commands.loading' | translate }}
-    </p>
-  } @else if (failed()) {
-    <div [class]="theme.error" role="alert" data-testid="commands-error">
-      <span>{{ 'settings.commands.error' | translate }}</span>
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.button"
-        data-testid="commands-retry"
-        (clickEvent)="load()"
-      >
-        {{ 'settings.commands.retry' | translate }}
-      </ngx-decaf-button>
-    </div>
-  } @else if (!visible().length) {
-    <div data-testid="commands-empty">
-      <ngx-decaf-empty-state
-        [title]="'settings.commands.empty'"
-        [subtitle]="'settings.commands.emptyHint'"
-        icon="terminal"
-      />
-    </div>
-  } @else {
+    @if (loading()) {
+      <p [class]="theme.state" role="status" data-testid="commands-loading">
+        {{ "settings.commands.loading" | translate }}
+      </p>
+    } @else if (failed()) {
+      <div [class]="theme.error" role="alert" data-testid="commands-error">
+        <span>{{ "settings.commands.error" | translate }}</span>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.button"
+          data-testid="commands-retry"
+          (clickEvent)="load()"
+        >
+          {{ "settings.commands.retry" | translate }}
+        </ngx-decaf-button>
+      </div>
+    } @else if (!visible().length) {
+      <div data-testid="commands-empty">
+        <ngx-decaf-empty-state
+          [title]="'settings.commands.empty'"
+          [subtitle]="'settings.commands.emptyHint'"
+          icon="terminal"
+        />
+      </div>
+    }
+  </div>
+  @if (!loading() && !failed() && visible().length) {
     <ul [class]="theme.list">
       @for (row of visible(); track row.id) {
         <li
@@ -109,20 +114,27 @@
             }
             <p [class]="theme.rowText">{{ row.description }}</p>
             @if (row.registrationError; as failure) {
-              <p [class]="theme.rowError" role="alert">{{ errorText(failure) }}</p>
+              <p [class]="theme.rowError" role="alert">
+                {{ errorText(failure) }}
+              </p>
             }
           </div>
           <div [class]="theme.rowControls">
-            <ngx-decaf-badge size="small" shape="rounded" fill="light" color="light">
+            <ngx-decaf-badge
+              size="small"
+              shape="rounded"
+              fill="light"
+              color="light"
+            >
               @if (row.harness) {
-                {{ 'settings.commands.imported' | translate }} ·
+                {{ "settings.commands.imported" | translate }} ·
               }
               {{ originKey(row) | translate }}
             </ngx-decaf-badge>
             @if (row.reserved) {
               <span [class]="theme.muted">
-                {{ 'settings.commands.overriddenBy' | translate }}
-                {{ 'settings.commands.scope.builtin' | translate }}
+                {{ "settings.commands.overriddenBy" | translate }}
+                {{ "settings.commands.scope.builtin" | translate }}
               </span>
             } @else {
               <ngx-decaf-checkbox
@@ -136,13 +148,15 @@
                 (changeEvent)="toggle(row)"
               ></ngx-decaf-checkbox>
             }
-            @if (row.origin === 'created') {
+            @if (row.origin === "created") {
               <ngx-decaf-button
                 type="button"
                 [unstyled]="true"
                 [className]="theme.iconButton"
                 data-testid="commands-edit"
-                [ariaLabel]="('settings.commands.edit' | translate) + ' /' + row.name"
+                [ariaLabel]="
+                  ('settings.commands.edit' | translate) + ' /' + row.name
+                "
                 (clickEvent)="openEdit(row)"
               >
                 <ngx-decaf-icon name="pencil" size="small" aria-hidden="true" />
@@ -158,16 +172,24 @@
 <ngx-decaf-harness-modal
   [open]="!!form()"
   (openChange)="$event || form.set(null)"
-  [title]="form()?.id ? '/' + form()!.name : ('settings.commands.newTitle' | translate)"
+  [title]="
+    form()?.id ? '/' + form()!.name : ('settings.commands.newTitle' | translate)
+  "
 >
   @if (form(); as current) {
     <div [class]="theme.form" data-testid="commands-form">
       <div [class]="theme.field">
         @if (current.id) {
-          <span [class]="theme.label">{{ 'settings.commands.fieldName' | translate }}</span>
+          <span [class]="theme.label">{{
+            "settings.commands.fieldName" | translate
+          }}</span>
           <span [class]="theme.value">/{{ current.name }}</span>
         } @else {
-          <ngx-decaf-label [for]="uid() + '-name'" label="settings.commands.fieldName" [className]="theme.label"></ngx-decaf-label>
+          <ngx-decaf-label
+            [for]="uid() + '-name'"
+            label="settings.commands.fieldName"
+            [className]="theme.label"
+          ></ngx-decaf-label>
           <ngx-decaf-input
             type="text"
             autocomplete="off"
@@ -181,11 +203,19 @@
           ></ngx-decaf-input>
         }
         @if (formErrors().name; as key) {
-          <p [class]="theme.rowError" role="alert" data-testid="commands-name-error">{{ key | translate }}</p>
+          <p
+            [class]="theme.rowError"
+            role="alert"
+            data-testid="commands-name-error"
+          >
+            {{ key | translate }}
+          </p>
         }
       </div>
       <div [class]="theme.field">
-        <span [class]="theme.label">{{ 'settings.commands.fieldScope' | translate }}</span>
+        <span [class]="theme.label">{{
+          "settings.commands.fieldScope" | translate
+        }}</span>
         @if (current.id) {
           <span [class]="theme.value">{{ scopeName(current.scope) }}</span>
         } @else {
@@ -203,7 +233,11 @@
         }
       </div>
       <div [class]="theme.field">
-        <ngx-decaf-label [for]="uid() + '-description'" label="settings.commands.fieldDescription" [className]="theme.label"></ngx-decaf-label>
+        <ngx-decaf-label
+          [for]="uid() + '-description'"
+          label="settings.commands.fieldDescription"
+          [className]="theme.label"
+        ></ngx-decaf-label>
         <ngx-decaf-input
           type="text"
           [for]="uid() + '-description'"
@@ -215,7 +249,11 @@
         ></ngx-decaf-input>
       </div>
       <div [class]="theme.field">
-        <ngx-decaf-label [for]="uid() + '-hint'" label="settings.commands.fieldArgumentHint" [className]="theme.label"></ngx-decaf-label>
+        <ngx-decaf-label
+          [for]="uid() + '-hint'"
+          label="settings.commands.fieldArgumentHint"
+          [className]="theme.label"
+        ></ngx-decaf-label>
         <ngx-decaf-input
           type="text"
           [for]="uid() + '-hint'"
@@ -227,7 +265,11 @@
         ></ngx-decaf-input>
       </div>
       <div [class]="theme.field">
-        <ngx-decaf-label [for]="uid() + '-prompt'" label="settings.commands.fieldPrompt" [className]="theme.label"></ngx-decaf-label>
+        <ngx-decaf-label
+          [for]="uid() + '-prompt'"
+          label="settings.commands.fieldPrompt"
+          [className]="theme.label"
+        ></ngx-decaf-label>
         <ngx-decaf-text-area
           [rows]="8"
           [for]="uid() + '-prompt'"
@@ -238,33 +280,23 @@
           (inputEvent)="patchForm({ prompt: valueOf($event) })"
         ></ngx-decaf-text-area>
         @if (formErrors().prompt; as key) {
-          <p [class]="theme.rowError" role="alert" data-testid="commands-prompt-error">{{ key | translate }}</p>
+          <p
+            [class]="theme.rowError"
+            role="alert"
+            data-testid="commands-prompt-error"
+          >
+            {{ key | translate }}
+          </p>
         }
       </div>
       @if (formErrors().general; as message) {
-        <p [class]="theme.error" role="alert" data-testid="commands-form-error">{{ message }}</p>
+        <p [class]="theme.error" role="alert" data-testid="commands-form-error">
+          {{ message }}
+        </p>
       }
     </div>
   }
-  <div dcfModalFooter [class]="theme.footer">
-    <ngx-decaf-button
-      type="button"
-      [unstyled]="true"
-      [className]="theme.buttonPrimary"
-      data-testid="commands-save"
-      (clickEvent)="save()"
-    >
-      {{ 'settings.commands.save' | translate }}
-    </ngx-decaf-button>
-    <ngx-decaf-button
-      type="button"
-      [unstyled]="true"
-      [className]="theme.button"
-      data-testid="commands-cancel"
-      (clickEvent)="form.set(null)"
-    >
-      {{ 'settings.commands.cancel' | translate }}
-    </ngx-decaf-button>
+  <div dcfModalFooter [class]="theme.footer + ' justify-end'">
     @if (form()?.id) {
       <ngx-decaf-button
         type="button"
@@ -273,9 +305,27 @@
         data-testid="commands-delete"
         (clickEvent)="remove()"
       >
-        {{ 'settings.commands.delete' | translate }}
+        {{ "settings.commands.delete" | translate }}
       </ngx-decaf-button>
     }
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.button"
+      data-testid="commands-cancel"
+      (clickEvent)="form.set(null)"
+    >
+      {{ "settings.commands.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.buttonPrimary"
+      data-testid="commands-save"
+      (clickEvent)="save()"
+    >
+      {{ "settings.commands.save" | translate }}
+    </ngx-decaf-button>
   </div>
 </ngx-decaf-harness-modal>
 
@@ -305,17 +355,25 @@
           [switcher]="false"
           label="settings.commands.selectAll"
           [className]="theme.toggle"
-          [checked]="importable().length > 0 && state.selected.size === importable().length"
+          [checked]="
+            importable().length > 0 &&
+            state.selected.size === importable().length
+          "
           [disabled]="!importable().length"
           data-testid="commands-select-all"
           (changeEvent)="selectAll()"
         ></ngx-decaf-checkbox>
         <span [class]="theme.muted">
-          {{ 'settings.commands.selectedCount' | translate: { n: state.selected.size, m: importable().length } }}
+          {{
+            "settings.commands.selectedCount"
+              | translate: { n: state.selected.size, m: importable().length }
+          }}
         </span>
       </div>
       @if (state.busy && !state.scan.length) {
-        <p [class]="theme.state" role="status">{{ 'settings.commands.loading' | translate }}</p>
+        <p [class]="theme.state" role="status">
+          {{ "settings.commands.loading" | translate }}
+        </p>
       }
       @for (harness of state.scan; track harness.id) {
         <div [class]="theme.group">
@@ -327,22 +385,37 @@
             [ariaExpanded]="state.open.has(harness.id)"
             (clickEvent)="toggleGroup(harness.id)"
           >
-            <ngx-decaf-icon [name]="state.open.has(harness.id) ? 'chevron-up' : 'chevron-down'" size="small" aria-hidden="true" />
-            <span [class]="theme.groupTitle">{{ 'settings.commands.harness.' + harness.id | translate }}</span>
+            <ngx-decaf-icon
+              [name]="
+                state.open.has(harness.id) ? 'chevron-up' : 'chevron-down'
+              "
+              size="small"
+              aria-hidden="true"
+            />
+            <span [class]="theme.groupTitle">{{
+              "settings.commands.harness." + harness.id | translate
+            }}</span>
             <span [class]="theme.muted">{{ countImportable(harness) }}</span>
             @if (!harness.installed) {
-              <span [class]="theme.muted">{{ 'settings.commands.notInstalled' | translate }}</span>
+              <span [class]="theme.muted">{{
+                "settings.commands.notInstalled" | translate
+              }}</span>
             }
           </ngx-decaf-button>
           @if (state.open.has(harness.id)) {
             <div [class]="theme.groupBody">
               @for (candidate of harness.candidates; track candidate.path) {
                 <div
-                  [class]="theme.candidate + (candidate.importable ? '' : ' ' + theme.candidateSkipped)"
+                  [class]="
+                    theme.candidate +
+                    (candidate.importable ? '' : ' ' + theme.candidateSkipped)
+                  "
                   data-testid="commands-candidate"
                 >
                   <ngx-decaf-checkbox
-                    [for]="uid() + '-candidate-' + candidate.name + '-' + harness.id"
+                    [for]="
+                      uid() + '-candidate-' + candidate.name + '-' + harness.id
+                    "
                     [name]="candidate.path"
                     [switcher]="false"
                     [label]="'/' + candidate.name"
@@ -355,18 +428,28 @@
                     <p [class]="theme.rowText">{{ candidate.description }}</p>
                   </div>
                   @if (candidate.skipReason) {
-                    <span [class]="theme.muted">{{ 'settings.commands.skip.' + candidate.skipReason | translate }}</span>
+                    <span [class]="theme.muted">{{
+                      "settings.commands.skip." + candidate.skipReason
+                        | translate
+                    }}</span>
                   }
                 </div>
               } @empty {
-                <p [class]="theme.muted">{{ 'settings.commands.noCandidates' | translate }}</p>
+                <p [class]="theme.muted">
+                  {{ "settings.commands.noCandidates" | translate }}
+                </p>
               }
             </div>
           }
         </div>
       }
       @for (result of failures(); track result.path) {
-        <p [class]="theme.error" role="alert">{{ result.name }}: {{ errorText(result.reason ?? { code: 'operationFailed', params: {} }) }}</p>
+        <p [class]="theme.error" role="alert">
+          {{ result.name }}:
+          {{
+            errorText(result.reason ?? { code: "operationFailed", params: {} })
+          }}
+        </p>
       }
       @if (state.error) {
         <p [class]="theme.error" role="alert">{{ state.error }}</p>
@@ -386,7 +469,11 @@
           [options]="modeOptions"
           [translatable]="true"
           [value]="state.mode"
-          (changeEvent)="patchImport({ mode: valueOf($event) === 'symlink' ? 'symlink' : 'copy' })"
+          (changeEvent)="
+            patchImport({
+              mode: valueOf($event) === 'symlink' ? 'symlink' : 'copy',
+            })
+          "
         ></ngx-decaf-select>
       </div>
       <ngx-decaf-button
@@ -397,12 +484,29 @@
         [disabled]="state.busy || !state.selected.size"
         (clickEvent)="runImport()"
       >
-        {{ 'settings.commands.importTo' | translate: { scope: scopeName(userScope) } }}
+        {{
+          "settings.commands.importTo"
+            | translate: { scope: scopeName(userScope) }
+        }}
       </ngx-decaf-button>
-      <span [class]="theme.muted">{{ 'settings.commands.importModeInfo' | translate }}</span>
+      <span [class]="theme.muted">{{
+        "settings.commands.importModeInfo" | translate
+      }}</span>
       @if (state.results) {
-        <span [class]="theme.muted" role="status" data-testid="commands-import-results">
-          {{ 'settings.commands.importResults' | translate: { imported: countResults('imported'), skipped: countResults('skipped'), failed: countResults('failed') } }}
+        <span
+          [class]="theme.muted"
+          role="status"
+          data-testid="commands-import-results"
+        >
+          {{
+            "settings.commands.importResults"
+              | translate
+                : {
+                    imported: countResults("imported"),
+                    skipped: countResults("skipped"),
+                    failed: countResults("failed"),
+                  }
+          }}
         </span>
       }
     }

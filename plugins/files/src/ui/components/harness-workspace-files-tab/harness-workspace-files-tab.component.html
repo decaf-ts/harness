@@ -272,6 +272,7 @@
             <ngx-decaf-checkbox
               [name]="uid() + '-rule-' + index"
               [for]="uid() + '-rule-' + index"
+              [switcher]="true"
               [checked]="rule.enabled"
               [label]="rule.path"
               [translatable]="false"
@@ -295,6 +296,7 @@
         <ngx-decaf-checkbox
           [name]="uid() + '-respect-gitignore'"
           [for]="uid() + '-respect-gitignore'"
+          [switcher]="true"
           [checked]="preferences().respectGitignore"
           [label]="('harness.workspaces.files.settings.respectGitignore' | translate)"
           [translatable]="false"

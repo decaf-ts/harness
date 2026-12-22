@@ -12,11 +12,11 @@ const TOKENS: Record<string, string> = {
 const read = (name: string): string => TOKENS[name] ?? "#123456";
 
 describe("terminal colours", () => {
-  it("C13 a palette gives the terminal colours", () => {
+  it("C13 the terminals take the colours of the application theme", () => {
     for (const { id, dark, light } of THEME_PALETTES.filter((p) => p.id !== "harness")) {
       for (const mode of [true, false]) {
         const palette = mode ? dark : light;
-        const colors = terminalColors({ theme: id, preset: "harness", dark: mode, read });
+        const colors = terminalColors({ preset: id, dark: mode, read });
         expect(Object.values(colors).every((value) => HEX.test(value))).toBe(true);
         expect(Object.keys(colors)).toHaveLength(22);
         expect(colors["black"]).toBe(palette.bg);
@@ -26,13 +26,9 @@ describe("terminal colours", () => {
         expect(colors["selectionBackground"]).toBe(`${palette.accent}${mode ? "4d" : "40"}`);
       }
     }
-    const defaults = terminalColors({ theme: "app", preset: "harness", dark: true, read });
+    const defaults = terminalColors({ preset: "harness", dark: true, read });
     expect(Object.values(defaults).every((value) => HEX.test(value))).toBe(true);
     expect(defaults["selectionBackground"]).toBe("#4d8dff4d");
     expect(defaults["black"]).toBe(defaults["background"]);
-    const chosen = terminalColors({ theme: "harness", preset: "github", dark: false, read });
-    expect(chosen["background"]).toBe("#f5f5f5");
-    const followed = terminalColors({ theme: "app", preset: "github", dark: false, read });
-    expect(followed["background"]).toBe("#ffffff");
   });
 });

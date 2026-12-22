@@ -2731,10 +2731,7 @@
         "nameTaken": "A folder with this name already exists in the global skills folder",
         "pathOutsideAllowed": "The source folder is outside the external agent skill directories",
         "operationFailed": "The skill folder could not be imported"
-      },
-      "preferences": "Preferences",
-      "save": "Save",
-      "saved": "Preferences saved."
+      }
     },
     "menu": {
       "appearance": "Appearance",
@@ -2778,33 +2775,6 @@
       "turnRailThreshold": {
         "label": "Turn rail after",
         "description": "The turn marks beside the chat show once a session has more turns than this. 0 always shows them."
-      },
-      "terminalTheme": {
-        "label": "Terminal theme",
-        "description": "Colours of the terminals. Open terminals change when you save.",
-        "options": {
-          "app": "Follow the application",
-          "harness": "Harness",
-          "vercel": "Vercel",
-          "github": "GitHub",
-          "one": "One",
-          "catppuccin": "Catppuccin",
-          "tokyo-night": "Tokyo Night",
-          "dracula": "Dracula",
-          "nord": "Nord",
-          "gruvbox": "Gruvbox",
-          "rose-pine": "Rosé Pine",
-          "solarized": "Solarized",
-          "kanagawa": "Kanagawa",
-          "vscode": "VS Code",
-          "monokai": "Monokai",
-          "material": "Material",
-          "ayu": "Ayu",
-          "night-owl": "Night Owl",
-          "everforest": "Everforest",
-          "vitesse": "Vitesse",
-          "flexoki": "Flexoki"
-        }
       }
     },
     "branding": {
