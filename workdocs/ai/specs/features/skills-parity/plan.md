@@ -262,3 +262,13 @@ recommended option of each is applied:
 - `accessibility-audit` (global) - disclosure semantics, WCAG 2.2 AA.
 - `typescript` (global) - policy and snapshot types.
 - `security-check` (global) - untrusted skill content, symlink confinement, new endpoint.
+
+## Implementation status
+
+Built and verified on 2026-12-22 at commit `76dae84` (client fixes) on top of the API lane commits
+`5576ed0`, `8ae1097`, `cf2abe2`, `369eaa1`, `b73f3dd`, `d178f7e`, `a3ee372` and the client commits
+`635e89b`, `3f175e6`, `6f516b0`, `a5112b6`, `0d55883`. Every check is green with its proof except
+slice W (`C13`, `C15`), which waits for `commands-parity`. The implementation follows the Shape and
+Landing tables above; the two UI additions that were not spelled out in the plan are the optional
+`data` argument of `requestRightPanelEntry(id, data?)` and `RightPanelEntry.showInLauncher: false`,
+both recorded in `workdocs/ai/specs/STATE.md` as AD-059. State entries landed as AD-054 to AD-059.

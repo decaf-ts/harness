@@ -166,10 +166,10 @@ Proof: run regression | ✓ publishes a durable replacement catalog once per rea
 Proof: run regression | ✓ STEP 1 - fs_write creates a first-time SKILL.md and the base-bundle observer refreshes the catalog
 
 **C42** - Sessions still run, fork, stream and store settings now that a catalog event enters ordinary sessions (regression)
-Proof: `NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=12288" npx jest tests/integration/server/settings-workspace-branding.test.ts tests/integration/server/cross-origin-write-rejection.test.ts tests/integration/core/agent-loop.test.ts tests/integration/server/boot-loop.test.ts tests/integration/server/session-fork.test.ts tests/integration/frontend/harness-agent-chat-transport.test.ts --runInBand`
+Proof: `NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=12288" npx jest tests/integration/server/settings-workspace-branding.test.ts tests/integration/server/cross-origin-write-rejection.test.ts tests/integration/core/agent-loop.test.ts tests/integration/server/boot-loop.test.ts tests/integration/server/session-fork.test.ts tests/integration/frontend/harness-agent-chat-transport.test.ts --runInBand` | ✓ 6 suites, 26 tests passed (`evidence/C42-regression.txt`)
 
 **C43** - The live scenario of `IMPLEMENTER-PROMPT.md` holds in the real workspace chat and Settings screen
-Proof: walk - run the live scenario of `IMPLEMENTER-PROMPT.md` in the workspace chat and in Settings
+Proof: walk - run the live scenario of `IMPLEMENTER-PROMPT.md` in the workspace chat and in Settings | ✓ walked on the scratch HEAD build with the stub model (`evidence/FINAL-REPORT.md`, `evidence/live-after-results.json`, `evidence/live-steps67-results.json`, `evidence/live-step7-results.json`, `evidence/after-*.png`, `evidence/before-*.png`)
 
 ## Coverage
 
@@ -207,5 +207,7 @@ Proof: walk - run the live scenario of `IMPLEMENTER-PROMPT.md` in the workspace 
 - observability: C3 - one warning per skipped file
 
 ## Handoff
+
+- **Closed (2026-12-22, build):** all checks pass with their proofs — C1-C12, C14, C16-C43 — except slice W (C13, C15), which waits for `commands-parity`. C41: 6 suites, 24 tests (`evidence/C41-regression.txt`); C42: 6 suites, 26 tests (`evidence/C42-regression.txt`); C43 walked with BEFORE and AFTER evidence in `evidence/FINAL-REPORT.md`. F closed the docs: `PARITY.md` §2 §5 and §13, `AGENTS.md` module map, state entries AD-054 to AD-059 in `workdocs/ai/specs/STATE.md`, and the build fixes in commit `76dae84`.
 
 **Dispatched:** none

@@ -172,7 +172,7 @@ src/
     tools/     tool contract, registry, guarded pipeline, built-ins
     prompt/    system prompt and tool-schema assembly
     agent/     Agent model + turn/step loop
-    skills/    skill registry and filesystem provider
+    skills/    skill registry, filesystem provider, catalog publisher and /name invocation
   shared/      pure contracts shared by core, server, plugins and frontend:
                HarnessError hierarchy, Session/SessionEvent models,
                event-type registry, token/stats projections, @llmProvider
@@ -188,7 +188,7 @@ src/ui/        harness-owned Angular components consumed through the @harness/* 
   harness/     shell, chat, settings, workspaces, projects, workflow, graph, evals and shared UI
   gen-ui/      declarative decaf-ui renderer components and themes
   slots/       slot contribution components
-  agent/       agent chat, composer, sidebar, header and settings drawer components
+  agent/       agent chat, composer, sidebar, header, skill source preview and settings drawer components
   files/       workspace file browser and preview components
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
   audit/       append-only activity trail from core events, read controllers, page and rail badge

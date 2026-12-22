@@ -144,3 +144,24 @@ required: C41 (existing registry, tool, publisher and save tests) and C42 (agent
 ## Tokens
 
 - planner: not available
+- api: not available
+- client: not available
+- final (F): not available
+
+## Implementation
+
+Built in two parallel lanes and closed in slice F. Every check except slice W (`C13`, `C15`, which waits for `commands-parity`) is green with its proof.
+
+### Commits
+
+- API lane: `5576ed0` (B0 shared contracts), `8ae1097` (A1 discovery and policy), `cf2abe2` (A2 settings on the server), `369eaa1` (A3 source endpoint), `b73f3dd` (A4 initial catalog and invocation-aware skill tool), `d178f7e` (A5 `/name` invocation), `a3ee372` (watch fixes).
+- Client lane: `635e89b` (spec globs), `3f175e6` (U1 skill row and ungrouped skill calls), `6f516b0` (U2 source preview, chips, right-panel request), `a5112b6` (U3 Skills settings section), `0d55883` (ignore stale right-panel requests at shell construction).
+- Final (F): `76dae84` — `chat-reference-text` uses the library `ngx-decaf-button` for the interactive skill chip (keeps `tests/unit/frontend/harness-ui/b15-standards.test.ts` green) and `SkillPreferencesSettings` uses the `dcf-` model class `dcf-skills-settings-model` instead of `dcfh-`; plus the documentation commits closing `PARITY.md`, `AGENTS.md`, `workdocs/ai/specs/STATE.md` (AD-054..AD-059), `plan.md`, `checks.md` and this report.
+
+### Implementation feedback
+
+- What was built: see `evidence/API-REPORT.md` (API lane) and `evidence/CLIENT-REPORT.md` (client lane); F's live scenario and evidence are summarised in `evidence/FINAL-REPORT.md`.
+- Deviations from the plan: `requestRightPanelEntry(id, data?)` takes optional data and `RightPanelEntry.showInLauncher: false` hides the `skill.source` entry from the launcher (AD-059); the settings lists are comma-separated text fields; the row highlight uses `animate-pulse`/`motion-reduce:animate-none`; the source preview's `loading`, `failed` and `truncated` screenshots were captured with Playwright route interception on the real app because a local source read is too fast to show loading and the UI truncated state needs a provider listing a file over 256 KiB.
+- Difficulties: HEAD did not compile at the F dispatch because another task's files-tab move (`b9358be`) left a stale `HarnessWorkspaceFilesTab` export in `src/ui/harness/public-api.ts` and an orphaned `plugins/files/src/ui/components/harness-workspace-files-tab/*.spec.ts`; the live scratch build at HEAD `76dae84` applied only those two neighbour-owned adjustments to the scratch copy and reported them. The booted scenario needed `HARNESS__SANDBOX__MODE=danger-full-access` in the scratch server so the `shell` tool could hold the skill row in its running state, and `src/frontend/node_modules` had to be linked inside the scratch copy for the dev server to serve its assets.
+- Points needing attention: the default-enabled `@decaf-ts/harness-open-with` package is not installed in the local `node_modules` (404 `/open-with/apps`), and the frontend probes `/terminal/interactions` and `/providers/default` (404s) when those plugins are absent; the live run filtered those unrelated 404s and the injected preview failures and saw no error from the skills surface. `HARNESS__TOOLS__WORKSPACE_ROOT` must point at the workspace whose skills should be discovered because `SkillFsProvider` is boot-scoped, not per-session.
+- Live scenario: all seven steps held on the real workspace chat and Settings screen (catalogs, skill row states, `/name` chip, right-panel preview at 1440 and 390 px, plain `/nope`, Skills save/reload/exclusion and restart without a second initial catalog); evidence and screenshots are under `evidence/`.
