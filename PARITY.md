@@ -311,19 +311,42 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   `workdocs/ai/specs/browser-plugin/analysis.md` and `plugins/browser/README.md`.
 - Package `@decaf-ts/harness-browser`; v2 manifest
   `decaf.plugin = { apiVersion: 2, id: "browser", entry: "./dist/index.js" }` with
-  capabilities `panels`, `models`, `tools`, `services`, `controllers`, `events`. Round 1 ships
-  the scaffold, shared contracts (`src/shared`: settings model/defaults/validator, URL policy,
-  protocol types, constants, errors) and the right-sidebar panel UI (`src/ui`), with no
-  Chromium backend yet.
-- Viewer transport: SSE stream + REST command routes replace dsh's WebSocket
-  `/sidebar/ws/browser` (server-paced base64 frames, client ack dropped).
+  capabilities `panels`, `models`, `tools`, `services`, `controllers`, `events`: shared
+  contracts (`src/shared`), the server side (`src/backend`) and the right-sidebar panel
+  (`src/ui`).
+- Backend map (`plugins/browser/src/backend`; every key and default is in
+  `plugins/browser/README.md`):
+
+  | dsh | decaf | Change |
+  | --- | --- | --- |
+  | `src/tools/browser/{browser-runtime,browser-access,output-limiter,browser-observation}.ts`, `src/tools/browser/browser/**` | `browser/**` | `puppeteer-core` replaced by `playwright-core` behind `IBrowserDriver` |
+  | `src/tools/browser/browser/{cdp,dom}/**` | `cdp/**`, `dom/**` | ported; record/replay, statistics and debug dumps dropped |
+  | `src/tools/browser/provider.ts`, `tool-schemas.ts` | `tools/**` | the 16 tools, the `tool:skt-browser` prompt section and the approval rule through `requiresApprovalFor` |
+  | `browser-evidence.ts`, `browser-evidence-recall.ts` | `memory/**`, `BrowserRecallService` | `browser_recall` reads `tool/result` events; the unused `facts` records are dropped |
+  | `src/web-sidebar/extended/services/screencast*.ts`, `client/design-runtime.ts` | `screencast/**`, `BrowserViewRegistryService` | implements `IBrowserViewSource`, the seam a later carrier replaces |
+  | `host.ts`, `shared/chrome.ts` | `platform.ts`, `ChromeResolverService` | order decided by the owner: `BROWSER__EXECUTABLE_PATH`, `externals`, `chromePath`, `CHROME_PATH`, Google Chrome, Chromium, Microsoft Edge, Playwright cache; a candidate must launch |
+  | `chrome-install.ts` | `install/**`, `BrowserInstallService` | `@puppeteer/browsers` replaced by the `playwright-core` CLI; portable build under `<externals>/chromium/<platform>-<arch>/<version>/` |
+  | settings file | `harness_browser_settings` row | decaf `ModelService` instead of a JSON file |
+
+- Attribution of the code that came to dsh from `dsh-browser-use` (MIT): `plugins/browser/NOTICE`.
+- Added: `GET`/`POST`/`DELETE /browser/chrome/install` and the download screen of the panel, the
+  Linux system-libraries step through `pkexec` with the manual command as fallback, and the
+  `BROWSER__*` environment group (`BROWSER__EXTERNALS_DIR`, `BROWSER__INSTALL_TIMEOUT_MS`,
+  `BROWSER__INSTALL_MAX_BYTES` and the others).
+- Viewer transport: the stream `GET /browser/view/:viewId/stream` (SSE) and the commands
+  `POST /browser/view/:viewId/:command` replace dsh's WebSocket `/sidebar/ws/browser`
+  (server-paced base64 frames, client ack dropped).
 - Frontend wiring: static plugin-UI import registers `BrowserPanelComponent` as entry
   `browser.panel` (`order: 100`) in the Workspace right-panel registry
   (`registerRightPanelEntry`, `src/frontend/src/app/plugins/browser-panel.registration.ts`);
   `plugin-settings.registry.ts` adds the Browser settings entry; `browser.*` i18n keys live
-  in `src/frontend/src/assets/i18n/en.json`.
-- Dropped: Tauri native child-webview backend, sandboxed iframe backend, Cordis `browserUse`
-  fiber registry (harness capability claim), runtime hot-enable of an open viewer.
+  in `src/frontend/src/assets/i18n/{en,pt}.json`.
+- Deferred: the Tauri native child-webview carrier
+  (`workdocs/ai/artifacts/TICKET-18-12-2026-02-browser-tauri-native-webview-carrier-def.md`).
+- Dropped: sandboxed iframe backend and `/browser/probe`, Cordis `browserUse` fiber registry
+  (harness capability claim), the context surface rewriting and its compaction pricing (decaf
+  derives the turns from the append-only log), image parts in tool results (saved as files), and
+  the legacy session translation of `host-compat.ts`.
 - Upstream `upstream/deepseek` has no browser plugin; the dsh tree is the only port source and
   stays untouched.
 

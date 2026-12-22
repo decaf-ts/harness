@@ -1,7 +1,7 @@
 # `@decaf-ts/harness-browser`
 
-Browser plugin port of dsh `skt-browser`: shared browser contracts (round 1), the live
-right-sidebar panel (`BrowserPanelComponent`), its pure helpers, and the dev-only fixture.
+Browser plugin port of dsh `skt-browser`: the agent browser tools, the live view streamed to the
+right-sidebar panel (`BrowserPanelComponent`), the browser discovery and the in-app download.
 
 Reference (read-only): `/home/demerson/development/saaskit/harness/dsh/src/web-sidebar/extended/client/`
 (`ScreencastBrowserView.tsx`, `permissions-modal.tsx`, `sidebar.module.css`, `browser.ts`,
@@ -12,10 +12,107 @@ Reference (read-only): `/home/demerson/development/saaskit/harness/dsh/src/web-s
 | Path | Contents |
 | --- | --- |
 | `src/shared/` | `BrowserSettings` model, defaults, patch validator, errors, URL policy, permissions table, frame/event/command protocol types, constants |
-| `src/backend/` | Backend entry stub (round 1 has no services/controllers, no Chromium code) |
+| `src/backend/` | Server side: `bundle.ts` (registration), `config.ts` (environment), `platform.ts` (every rule that depends on the operating system), `http/` (controller), `services/`, `install/`, `browser/` (driver, manager, operations), `cdp/` and `dom/` (page snapshot), `screencast/` (views), `tools/`, `memory/` (recall) |
 | `src/ui/` | `BrowserPanelComponent`, `theme.ts` Tailwind class map, decorated `BrowserSettings` UI model, feed contract, dev-only fake feed |
-| `src/ui/helpers/` | Frame codec, input mapping, reconnect plan, client URL policy, dev-fixture guard, feed spec (+ `*.spec.ts`) |
+| `src/ui/components/` | `harness-browser-chrome-install/`: the screen shown while the server has no browser |
+| `src/ui/transport/` | `BROWSER_INSTALL_FEED` token and the HTTP client of the install |
+| `src/ui/helpers/` | Frame codec, input mapping, reconnect plan, client URL policy, dev-fixture guard, install flow, feed spec (+ `*.spec.ts`) |
 | `tests/` | Plugin-local jest test placeholder; shared tests live in `tests/unit/plugins/browser/` |
+
+## HTTP routes
+
+All routes answer 404 while the plugin is disabled, and use the authentication of the harness.
+
+| Route | Answer |
+| --- | --- |
+| `GET /browser/view/:viewId/stream?sessionId=` | Event stream of a view. Close codes: 4404 session gone, 4503 no browser, 1011 launch failed, 1012 browser restarted or closed, 1013 too many views |
+| `POST /browser/view/:viewId/:command` | `{"ok": true}`; 404 without a stream, 409 too many views, 422 malformed command, 423 refused address |
+| `GET /browser/settings`, `PUT /browser/settings` | Settings with their defaults; 422 names the invalid field |
+| `GET /browser/chrome/status` | The browser found, or `no-chrome` with what was searched and how to install one |
+| `POST /browser/chrome/install` | 202 started, 200 already running or ready, 422 no build for this machine |
+| `GET /browser/chrome/install` | Event stream of the install, the current state first |
+| `DELETE /browser/chrome/install` | Cancels the install; during the libraries step, only that step |
+
+The routes write the event streams on the response themselves, because the harness gateway does not
+tell when a client falls behind. A view keeps at most 64 waiting frames and drops the oldest.
+
+A view opened with a session whose agent has a browser shows that browser and never closes its
+pages. Any other view owns one page of a headless browser: downloads and file choosers are denied,
+every main-frame address (redirects included) passes the URL policy, and the page closes 30 s after
+the viewer leaves.
+
+The controller knows only `IBrowserViewSource` (`src/shared/view-source.ts`).
+`BrowserViewRegistryService` implements it with Chromium. A desktop carrier with a native webview
+(Tauri) can implement the same interface; it is deferred to
+`workdocs/ai/artifacts/TICKET-18-12-2026-02-browser-tauri-native-webview-carrier-def.md`.
+
+## Agent tools
+
+`browser_start`, `browser_goto`, `browser_refresh`, `browser_restore_state`, `browser_new_tab`,
+`browser_switch_tab`, `browser_close_tab`, `browser_click`, `browser_input`,
+`browser_reveal_offscreen`, `browser_scroll_next_screen`, `browser_scroll_to_page`,
+`browser_execute_script`, `browser_observe`, `browser_view_elements`, `browser_wait` and
+`browser_recall`.
+
+- `approvalMode` decides which calls the harness guard asks about: the twelve that act on a page
+  (`mutating`), all (`always`) or none (`off`).
+- Each result carries its page observation in `meta.browserContext` (version 1). `browser_recall`
+  reads those observations back from the session log, without opening the page.
+- One browser call runs at a time per session. After three refused accesses in a turn the next step
+  stops with `BROWSER_ACCESS_BLOCKED`.
+- Long script results and element images are written to `<data dir>/outputs`.
+
+## Which browser is used
+
+The first of these that launches (`CHROME_DISCOVERY_ORDER` in `src/backend/platform.ts`):
+
+1. `BROWSER__EXECUTABLE_PATH`
+2. the build downloaded into the `externals` folder
+3. `chromePath` of the settings
+4. `CHROME_PATH`
+5. Google Chrome installed on the system
+6. Chromium installed on the system
+7. Microsoft Edge installed on the system
+8. the Playwright cache
+
+A browser that launched is remembered until it fails or the settings change. No shell is started.
+
+## Downloading a browser
+
+The panel offers it when none is found. The server runs the CLI of its own `playwright-core`
+(`install chromium`) in a separate process, without the server's keys in its environment, and
+extracts the portable Chrome for Testing build to:
+
+```
+<externals>/chromium/<platform>-<arch>/<version>/chromium-<revision>/
+```
+
+- No administrator is needed and no official installer (`.exe`, `.msi`, `.pkg`, `.dmg`) is run.
+- The build must hold its completion marker and report the expected version. Otherwise, and after a
+  cancel, the files are removed.
+- On Linux, when the browser misses system libraries, the server tries to install them through
+  `pkexec`: the desktop asks for the password, and the harness never sees it. The command depends
+  on the distribution (apt through Playwright's `install-deps`, dnf or pacman). When the step is
+  declined, unavailable or fails, the browser stays and the panel shows the `sudo` command to run.
+- Windows on ARM has no published build. Set `BROWSER__EXECUTABLE_PATH` there.
+- Playwright publishes no checksum for the archive: the check is the HTTPS source, the marker and
+  the version.
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `BROWSER__EXECUTABLE_PATH` | empty | Browser to use before any other |
+| `BROWSER__EXTERNALS_DIR` | `<harness home>/externals` | Downloaded builds; ignored by git |
+| `BROWSER__DATA_DIR` | `<harness home>/browser` | Output files; `outputDir` of the settings must be inside it |
+| `BROWSER__ALLOWED_LOOPBACK` | empty | Local addresses a view may open besides `localhost` and loopback literals |
+| `BROWSER__MAX_VIEWS` | `4` | Views that may own a page at the same time |
+| `BROWSER__GRACE_MS` | `30000` | Time an owned page waits for its viewer to return |
+| `BROWSER__INSTALL_TIMEOUT_MS` | `600000` | Longest download |
+| `BROWSER__INSTALL_MAX_BYTES` | `1073741824` | Largest build on disk (linux x64 takes about 730 MB) |
+
+The harness home is `HARNESS__HOME`, or `~/.decaf-harness`. The user settings (visible browser,
+sandbox, viewport, approvals, limits) are one row of `harness_browser_settings`.
 
 ## Panel contract
 
@@ -127,9 +224,12 @@ their own `IBrowserFeed` through `[feed]`.
   `src/frontend/src/app/plugins/tsconfig.browser-app.json`, which maps both
   `@decaf-ts/harness-browser/ui` and `@harness/agent` to their sources so the Angular compiler
   processes the component template).
-- Angular panel spec: compiled/typechecked separately; the frontend test runner discovers only
-  specs under `src/frontend/src` and currently fails on pre-existing `root-shell.component.spec.ts`
-  type errors, so the panel spec was not executed by that runner (see final report).
+- Angular specs: `npm run test:frontend -- "../../../plugins/browser/src/ui/**/*.spec.ts"` (the paths
+  are relative to `src/frontend/src`)
+- Server tests: `npm --prefix plugins/browser run build`, then
+  `NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks" npx jest --testPathPatterns="tests/integration/server/browser-plugin" --runInBand`.
+  `browser-plugin-real-chrome` drives an installed browser and passes without one;
+  `browser-plugin-real-install` downloads the real build only with `BROWSER_REAL_INSTALL=1`.
 - Visual verification (worktree dev server on 127.0.0.1:4320, `/home?browserFixture=1`, expanded
   panel with free-size bar open so every control is visible; 1440×900 viewport) was performed in
   both light and dark modes; the screenshots are not committed in this tree.

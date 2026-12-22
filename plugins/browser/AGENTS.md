@@ -13,16 +13,53 @@ v2 `decaf.plugin` manifest (`apiVersion: 2`, `id: "browser"`, entry
 - `src/shared/` — pure contracts shared by the server and the client: settings
   defaults and validator, `BrowserSettings` model, errors, URL policy, frame and
   event protocol types, constants.
-- `src/backend/` — server-only surface (bundle, services, tools, controller).
-  Round 1 carries the export stub only; no Chromium or puppeteer code yet. The
-  planned HTTP contract addresses a view by view id alone
+- `src/backend/` — server-only surface: `bundle.ts`, `config.ts`, `platform.ts`,
+  `http/BrowserController.ts`, `services/`, `install/`, `browser/`, `cdp/`, `dom/`,
+  `screencast/`, `tools/`, `memory/`. A view is addressed by its id alone
   (`/browser/view/:viewId/stream`, `/browser/view/:viewId/:command`); `sessionId`
-  is an optional `?sessionId=...` query parameter, never a path segment.
+  is an optional `?sessionId=...` query parameter, never a path segment. The other
+  routes are `/browser/settings`, `/browser/chrome/status` and
+  `/browser/chrome/install`.
 - `src/ui/` — client-only surface: decorated UI settings model, pure helpers
   (frame codec, input mapping, reconnect plan, client URL policy), the live
   `BrowserPanelComponent`, overlays and `theme.ts`; the dev-only fake feed used
-  by specs and the marked dev fixture.
-- `README.md` — pixel-parity table against the dsh reference (`file:line`).
+  by specs and the marked dev fixture. A new component goes to
+  `src/ui/components/<name>/`, a transport to `src/ui/transport/`.
+- `README.md` — routes, tools, configuration, download, and the pixel-parity
+  table against the dsh reference (`file:line`).
+
+The tree and the imports of each folder are checked by
+`tests/unit/plugins/browser/structure.test.ts`.
+
+## Rules of the backend
+
+- **Seams.** `playwright-core` is imported only by `browser/playwright-driver.ts`
+  (loaded on first use) behind `IBrowserDriver`, and its CLI is started only by
+  `install/playwright-installer.ts`. The controller uses the views only through
+  `IBrowserViewSource` (`src/shared/view-source.ts`), so another carrier can replace
+  Chromium. The Tauri carrier is deferred
+  (`TICKET-18-12-2026-02-browser-tauri-native-webview-carrier-def.md`).
+- **Platform.** Only `platform.ts` depends on the operating system, as pure functions
+  that take the platform as an argument. `CHROME_DISCOVERY_ORDER` is the only home of
+  the discovery order: `BROWSER__EXECUTABLE_PATH`, `externals`, `chromePath`,
+  `CHROME_PATH`, Google Chrome, Chromium, Microsoft Edge, Playwright cache.
+- **Services** are decaf singletons: `new X()` returns the live instance. Each one has a
+  `configure(...)` that `activateBrowser` calls on every activation and that tests use to
+  replace collaborators.
+- **Routes write their own response.** The plugin gateway fixes the status of a POST and
+  hides the back-pressure of a stream.
+- **Tools** return expected failures as error results, never as exceptions: the registry
+  drops the metadata of an exception, and the recall needs it. `requiresApprovalFor`
+  must stay an arrow function, the harness calls it without its owner.
+- **Download.** Builds go to `<externals>/chromium/<platform>-<arch>/<version>/`
+  (`BROWSER__EXTERNALS_DIR`, `BROWSER__INSTALL_TIMEOUT_MS`, `BROWSER__INSTALL_MAX_BYTES`).
+  Never run an official installer. Only `install/privilege-runner.ts` may ask for root,
+  through `pkexec`, and only for the Linux libraries; the harness never handles the password.
+- **Secrets.** Site credentials typed in the panel go to the page and nowhere else: never
+  log a command body.
+- **Moving to a new Playwright** changes `CHROMIUM_VERSION` and the build table in
+  `platform.ts` together with the dependency; `platform.test.ts` compares them with the
+  installed registry.
 
 ## Boundaries
 
@@ -42,4 +79,9 @@ v2 `decaf.plugin` manifest (`apiVersion: 2`, `id: "browser"`, entry
   jest tree (`.test.ts`, never `.spec.ts`).
 - Plugin-local tests: `plugins/browser/tests/unit/**/*.test.ts`.
 - Angular UI specs live beside their source as `*.spec.ts` and run through the
-  frontend test runner.
+  frontend test runner:
+  `npm run test:frontend -- "../../../plugins/browser/src/ui/**/*.spec.ts"`.
+- Server suites: `tests/integration/server/browser-plugin-*.test.ts`, over the built
+  plugin. They pretend the host (`pretendHost`): a default suite never looks for the
+  browsers of the machine, never downloads one and never runs `pkexec`. The two
+  `browser-plugin-real-*` suites are the exceptions, and skip by themselves.
