@@ -1,0 +1,398 @@
+@if (repo()) {
+  <div [class]="theme.root" data-testid="git-branch">
+    <button
+      type="button"
+      [class]="selector.panelTrigger"
+      [attr.aria-expanded]="branchOpen()"
+      [attr.aria-haspopup]="'menu'"
+      [attr.aria-label]="'harness.git.selector.aria' | translate"
+      [attr.title]="branchLabel()"
+      data-testid="git-branch-trigger"
+      (click)="togglePopover()"
+    >
+      <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
+      <span [class]="selector.panelTriggerName" data-testid="git-branch-name">{{ branchLabel() }}</span>
+      <ngx-decaf-icon name="chevron-down" [size]="12" aria-hidden="true" />
+    </button>
+
+    @if (branchOpen()) {
+      <div
+        [class]="theme.popover"
+        role="menu"
+        tabindex="-1"
+        [attr.aria-label]="'harness.git.selector.aria' | translate"
+        data-testid="git-branch-popover"
+        (keydown)="onPanelKeydown($event)"
+      >
+        <div [class]="selector.panelSearchWrap">
+          <span [class]="selector.panelSearchGlyph" aria-hidden="true"></span>
+          <ngx-decaf-input
+            type="search"
+            size="small"
+            [className]="selector.panelSearchField"
+            name="git-branch-search"
+            [label]="''"
+            [placeholder]="'harness.git.selector.search' | translate"
+            [value]="query()"
+            data-role="search"
+            data-testid="git-branch-search"
+            (inputEvent)="handleQuery($event.value)"
+          />
+        </div>
+
+        @if (dirtyCount() > 0) {
+          <div [class]="theme.dirty" data-testid="git-branch-dirty">
+            {{ 'harness.git.selector.dirty' | translate: { count: dirtyCount() } }}
+          </div>
+        }
+
+        <div [class]="selector.panelList">
+          @for (branch of filteredBranches(); track branch.name) {
+            <button
+              type="button"
+              role="menuitemradio"
+              [class]="selector.panelRow"
+              [attr.aria-checked]="branch.current ? 'true' : 'false'"
+              [attr.aria-current]="branch.current ? 'true' : null"
+              [attr.aria-label]="branch.name"
+              [attr.title]="branch.name"
+              [attr.data-branch]="branch.name"
+              [disabled]="pendingBranch() !== null"
+              data-testid="git-branch-row"
+              (click)="switchTo(branch.name)"
+            >
+              <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
+              <span [class]="selector.panelRowName">{{ branch.name }}</span>
+              @if (branch.current) {
+                <ngx-decaf-icon [class]="theme.check" name="check" [size]="14" aria-hidden="true" />
+              }
+            </button>
+          } @empty {
+            <div role="status" aria-live="polite" [class]="selector.empty" data-testid="git-branch-empty">
+              {{ 'harness.git.selector.empty' | translate }}
+            </div>
+          }
+        </div>
+
+        @if (success(); as ok) {
+          <div role="status" aria-live="polite" [class]="theme.noticeOk" data-testid="git-branch-success">{{ ok }}</div>
+        }
+        @if (popoverError(); as error) {
+          <div role="alert" [class]="theme.noticeError" data-testid="git-branch-error">{{ error }}</div>
+        }
+
+        <div [class]="selector.panelDivider"></div>
+        <div [class]="theme.actions">
+          <button
+            type="button"
+            [class]="selector.panelRow"
+            data-testid="git-branch-create"
+            (click)="openCreate()"
+          >
+            <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
+            <span [class]="selector.panelRowName">{{ 'harness.git.selector.create' | translate }}</span>
+          </button>
+          <button
+            type="button"
+            [class]="selector.panelRow"
+            data-testid="git-branch-graph"
+            (click)="openGraph()"
+          >
+            <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
+            <span [class]="selector.panelRowName">{{ 'harness.git.selector.graph' | translate }}</span>
+          </button>
+          <button
+            type="button"
+            [class]="selector.panelRow"
+            data-testid="git-branch-worktree-create"
+            (click)="openWorktreeCreate()"
+          >
+            <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
+            <span [class]="selector.panelRowName">{{ 'harness.git.selector.worktree.create' | translate }}</span>
+          </button>
+          <button
+            type="button"
+            [class]="selector.panelRow"
+            data-testid="git-branch-worktree-manage"
+            (click)="openManager()"
+          >
+            <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
+            <span [class]="selector.panelRowName">{{ 'harness.git.selector.worktree.manage' | translate }}</span>
+          </button>
+        </div>
+      </div>
+    }
+  </div>
+}
+
+@if (createOpen()) {
+  <ngx-decaf-harness-modal
+    [open]="createOpen()"
+    (openChange)="createOpen.set($event)"
+    [title]="'harness.git.selector.createDialog.title' | translate"
+    [description]="'harness.git.selector.createDialog.description' | translate"
+    size="small"
+    data-testid="git-create-branch-dialog"
+  >
+    <div [class]="theme.dialogBody" (keydown.enter)="submitCreate()">
+      <div [class]="theme.field">
+        <label [class]="theme.label" for="git-branch-name">
+          {{ 'harness.git.selector.createDialog.nameLabel' | translate }}
+        </label>
+        <ngx-decaf-input
+          for="git-branch-name"
+          name="git-branch-name"
+          type="text"
+          data-modal-autofocus
+          data-testid="git-branch-name-input"
+          [value]="createName()"
+          [placeholder]="'harness.git.selector.createDialog.placeholder' | translate"
+          (inputEvent)="handleCreateInput($event.value)"
+        />
+      </div>
+      @if (createError(); as error) {
+        <p role="alert" [class]="theme.error" data-testid="git-branch-name-error">{{ error }}</p>
+      }
+    </div>
+    <div dcfModalFooter [class]="theme.actionsRow">
+      <ngx-decaf-button
+        type="button"
+        color="default"
+        fill="clear"
+        data-testid="git-create-branch-cancel"
+        (clickEvent)="createOpen.set(false)"
+      >
+        {{ 'harness.git.selector.createDialog.cancel' | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        fill="solid"
+        [disabled]="createDisabled()"
+        data-testid="git-create-branch-confirm"
+        (clickEvent)="submitCreate()"
+      >
+        {{ 'harness.git.selector.createDialog.confirm' | translate }}
+      </ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
+}
+
+@if (graphOpen()) {
+  <ngx-decaf-harness-modal
+    [open]="graphOpen()"
+    (openChange)="graphOpen.set($event)"
+    [title]="'harness.git.selector.graphDialog.title' | translate"
+    [description]="graphSubtitle()"
+    size="large"
+    [closeOnEscape]="false"
+    data-testid="git-graph-dialog"
+  >
+    <div [class]="theme.graphBody" data-testid="git-graph-body">
+      @if (graphLoading() && !graphLoaded()) {
+        <p [class]="theme.graphEmpty" role="status">{{ 'harness.git.selector.graphDialog.loading' | translate }}</p>
+      } @else if (graphError(); as error) {
+        <p role="alert" [class]="theme.graphEmpty">{{ error }}</p>
+      } @else if (graphEntries().length === 0) {
+        <p [class]="theme.graphEmpty">{{ 'harness.git.selector.graphDialog.empty' | translate }}</p>
+      } @else {
+        <ngx-decaf-harness-git-commit-rows
+          [entries]="graphEntries()"
+          [currentBranch]="graphBranch()"
+          [label]="'harness.git.selector.graphDialog.title' | translate"
+        />
+      }
+    </div>
+    <div dcfModalFooter [class]="theme.graphFooter">
+      @if (graphHasMore()) {
+        <ngx-decaf-button
+          type="button"
+          color="default"
+          fill="clear"
+          [disabled]="graphLoading()"
+          data-testid="git-graph-more"
+          (clickEvent)="loadGraph(graphEntries().length + 100)"
+        >
+          {{ 'harness.git.selector.graphDialog.loadMore' | translate }}
+        </ngx-decaf-button>
+      }
+    </div>
+  </ngx-decaf-harness-modal>
+}
+
+@if (worktreeCreateOpen()) {
+  <ngx-decaf-harness-modal
+    [open]="worktreeCreateOpen()"
+    (openChange)="worktreeCreateOpen.set($event)"
+    [title]="'harness.git.selector.worktree.dialog.title' | translate"
+    [description]="'harness.git.selector.worktree.dialog.description' | translate"
+    size="small"
+    data-testid="git-create-worktree-dialog"
+  >
+    <div [class]="theme.dialogBody" (keydown.enter)="submitWorktree()">
+      <div [class]="theme.field">
+        <label [class]="theme.label" for="git-worktree-name">
+          {{ 'harness.git.selector.worktree.dialog.nameLabel' | translate }}
+        </label>
+        <ngx-decaf-input
+          for="git-worktree-name"
+          name="git-worktree-name"
+          type="text"
+          data-modal-autofocus
+          data-testid="git-worktree-name-input"
+          [value]="worktreeName()"
+          [placeholder]="'harness.git.selector.worktree.dialog.namePlaceholder' | translate"
+          (inputEvent)="handleWorktreeName($event.value)"
+        />
+      </div>
+      <div [class]="theme.field">
+        <label [class]="theme.label" for="git-worktree-base">
+          {{ 'harness.git.selector.worktree.dialog.baseLabel' | translate }}
+        </label>
+        <ngx-decaf-select
+          for="git-worktree-base"
+          name="git-worktree-base"
+          data-testid="git-worktree-base"
+          [options]="baseOptions()"
+          [value]="worktreeBase()"
+          [placeholder]="'harness.git.selector.worktree.dialog.baseLabel' | translate"
+          [translatable]="false"
+          (changeEvent)="handleWorktreeBase($event)"
+        ></ngx-decaf-select>
+      </div>
+      @if (worktreeError(); as error) {
+        <p role="alert" [class]="theme.error" data-testid="git-worktree-error">{{ error }}</p>
+      }
+    </div>
+    <div dcfModalFooter [class]="theme.actionsRow">
+      <ngx-decaf-button
+        type="button"
+        color="default"
+        fill="clear"
+        data-testid="git-create-worktree-cancel"
+        (clickEvent)="worktreeCreateOpen.set(false)"
+      >
+        {{ 'harness.git.selector.worktree.dialog.cancel' | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        fill="solid"
+        [disabled]="worktreeDisabled()"
+        data-testid="git-create-worktree-confirm"
+        (clickEvent)="submitWorktree()"
+      >
+        {{ 'harness.git.selector.worktree.dialog.confirm' | translate }}
+      </ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
+}
+
+@if (managerOpen()) {
+  <ngx-decaf-harness-modal
+    [open]="managerOpen()"
+    (openChange)="managerOpen.set($event)"
+    [title]="'harness.git.selector.worktree.manager.title' | translate"
+    size="large"
+    [closeOnEscape]="false"
+    data-testid="git-worktree-manager"
+  >
+    <div [class]="theme.managerBody">
+      <div [class]="theme.managerList">
+        @if (managerLoading()) {
+          <p [class]="theme.graphEmpty" role="status">{{ 'harness.git.selector.worktree.manager.loading' | translate }}</p>
+        }
+        @if (!managerLoading() && worktrees().length <= 1) {
+          <p [class]="theme.graphEmpty" data-testid="git-worktree-empty">{{ 'harness.git.selector.worktree.manager.empty' | translate }}</p>
+        }
+        @if (!managerLoading()) {
+          @for (item of worktrees(); track item.path) {
+            <div [class]="theme.managerRow" [attr.data-main]="item.main || null" data-testid="git-worktree-row">
+              <div [class]="theme.managerInfo">
+                <div [class]="theme.managerHeadline">
+                  <ngx-decaf-icon name="git-branch" [size]="13" aria-hidden="true" />
+                  <span [class]="theme.managerBranch">{{ worktreeBranch(item) }}</span>
+                  @if (item.main) {
+                    <ngx-decaf-badge size="small" shape="rounded" fill="light" data-testid="git-worktree-main">
+                      {{ 'harness.git.selector.worktree.manager.main' | translate }}
+                    </ngx-decaf-badge>
+                  }
+                  <code [class]="theme.managerOid">{{ item.head.slice(0, 7) }}</code>
+                </div>
+                <div [class]="theme.managerPath" [attr.title]="item.path">{{ item.path }}</div>
+                @if (force(); as ask) {
+                  @if (ask.path === item.path) {
+                  <div [class]="theme.managerConfirm" role="alert" data-testid="git-worktree-force">
+                    <span>{{ 'harness.git.selector.worktree.manager.forceConfirm' | translate }}</span>
+                    @if (ask.losses.length) {
+                      <ul [class]="theme.managerLosses">
+                        @for (loss of ask.losses; track loss) {
+                          <li>{{ 'harness.git.selector.worktree.manager.loss.' + loss | translate }}</li>
+                        }
+                      </ul>
+                    }
+                    <ngx-decaf-button
+                      type="button"
+                      color="danger"
+                      fill="clear"
+                      size="small"
+                      [disabled]="managerPending() !== null"
+                      data-testid="git-worktree-force-yes"
+                      (clickEvent)="removeWorktree(item, ask.losses)"
+                    >
+                      {{ 'harness.git.selector.worktree.manager.forceYes' | translate }}
+                    </ngx-decaf-button>
+                  </div>
+                  }
+                }
+              </div>
+              @if (removable(item)) {
+                <div [class]="theme.managerActions">
+                  @if (managedBranch(item)) {
+                    <ngx-decaf-checkbox
+                      [name]="'git-delete-branch-' + item.path"
+                      [for]="'git-delete-branch-' + item.path"
+                      [checked]="branchDelete().has(item.path)"
+                      [label]="'harness.git.selector.worktree.manager.deleteBranch' | translate"
+                      [translatable]="false"
+                      data-testid="git-worktree-delete-branch"
+                      (changeEvent)="toggleBranchDelete(item.path)"
+                    />
+                  }
+                  <ngx-decaf-button
+                    type="button"
+                    color="default"
+                    fill="outline"
+                    size="small"
+                    [disabled]="managerPending() !== null"
+                    data-testid="git-worktree-remove"
+                    (clickEvent)="removeWorktree(item)"
+                  >
+                    {{ 'harness.git.selector.worktree.manager.remove' | translate }}
+                  </ngx-decaf-button>
+                </div>
+              }
+            </div>
+          }
+        }
+      </div>
+      @if (managerWarning(); as warning) {
+        <p role="status" [class]="theme.warning" data-testid="git-worktree-warning">{{ warning }}</p>
+      }
+      @if (managerError(); as error) {
+        <p role="alert" [class]="theme.error" data-testid="git-worktree-manager-error">{{ error }}</p>
+      }
+    </div>
+    <div dcfModalFooter [class]="theme.footer">
+      <ngx-decaf-button
+        type="button"
+        color="default"
+        fill="clear"
+        data-testid="git-worktree-manager-close"
+        (clickEvent)="managerOpen.set(false)"
+      >
+        {{ 'harness.git.selector.worktree.manager.close' | translate }}
+      </ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
+}

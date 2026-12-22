@@ -1,0 +1,146 @@
+<div
+  [class]="preview() ? theme.pane : theme.tab"
+  [ngStyle]="preview() ? { height: height() + 'px' } : null"
+  data-testid="git-diff"
+>
+  @if (preview()) {
+    <app-shell-resize-handle
+      edge="top"
+      [value]="height()"
+      [min]="140"
+      [max]="maxHeight()"
+      [step]="24"
+      [label]="'harness.git.diff.resize' | translate"
+      (valueChange)="height.set($event)"
+      (commitEvent)="heightEvent.emit($event)"
+    />
+  }
+  <div [class]="theme.head">
+    @if (preview()) {
+      @if (operation(); as op) {
+        <span [class]="theme.badge">{{ 'harness.git.kind.' + op.kind | translate }}</span>
+      } @else if (ref()?.kind === 'worktree') {
+        <span [class]="theme.badge">{{ ($any(ref()).staged ? 'harness.git.staged' : 'harness.git.unstaged') | translate }}</span>
+      } @else {
+        <span [class]="theme.badge">{{ $any(ref())?.hash }}</span>
+      }
+    }
+    <span [class]="theme.title" [attr.title]="title()">{{ title() }}</span>
+    @if (preview() && added()) {
+      <span [class]="theme.added">+{{ added() }}</span>
+    }
+    @if (preview() && removed()) {
+      <span [class]="theme.removed">−{{ removed() }}</span>
+    }
+    @if (redacted()) {
+      <span [class]="theme.badge" role="status">{{ 'harness.git.redaction.banner' | translate }}</span>
+    }
+    @if (ref()) {
+      <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.refresh' | translate" [disabled]="loading()" data-testid="git-diff-refresh" (clickEvent)="refresh()">
+        <ngx-decaf-icon name="refresh" size="small" aria-hidden="true" />
+      </ngx-decaf-button>
+      @if (preview() && host?.openDiff) {
+        <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.diff.openTab' | translate" data-testid="git-diff-open-tab" (clickEvent)="openInTab()">
+          <ngx-decaf-icon name="arrow-up-right" size="small" aria-hidden="true" />
+        </ngx-decaf-button>
+      }
+    }
+    @if (operation()) {
+      <ngx-decaf-button type="button" fill="clear" color="medium" size="small" [ariaPressed]="redacting()" data-testid="git-diff-redaction" (clickEvent)="toggleRedaction()">
+        {{ (redacting() ? 'harness.git.redaction.on' : 'harness.git.redaction.off') | translate }}
+      </ngx-decaf-button>
+    }
+    @if (renderable(); as kind) {
+      <ngx-decaf-button type="button" fill="clear" color="medium" size="small" [ariaPressed]="mode() === kind" data-testid="git-diff-render" (clickEvent)="toggleMode(kind)">
+        {{ (mode() === kind ? 'harness.git.diff.source' : kind === 'reading' ? 'harness.git.diff.reading' : 'harness.git.diff.render') | translate }}
+      </ngx-decaf-button>
+    }
+    @if (preview()) {
+      <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.diff.close' | translate" data-testid="git-diff-close" (clickEvent)="closeEvent.emit()">
+        <ngx-decaf-icon name="x" size="small" aria-hidden="true" />
+      </ngx-decaf-button>
+    }
+  </div>
+  <div [class]="theme.body">
+    @if (loading()) {
+      <p [class]="theme.message" role="status">{{ 'harness.git.loading' | translate }}</p>
+    } @else if (failure(); as text) {
+      <p [class]="theme.error" role="alert">{{ 'harness.git.diff.loadError' | translate }}: {{ text }}</p>
+    } @else if (mode() === 'html' && frame()) {
+      <iframe [class]="theme.frame" [title]="title()" sandbox="allow-scripts allow-popups allow-downloads allow-modals" referrerpolicy="no-referrer" allow="" [src]="frame()"></iframe>
+    } @else if (mode() === 'pdf' && frame()) {
+      <iframe [class]="theme.frame" [title]="title()" [src]="frame()"></iframe>
+    } @else if (mode() === 'reading') {
+      <ngx-decaf-harness-file-preview kind="markdown" [path]="title()" [text]="markdown()" [resolveImage]="resolveImage" />
+    } @else if (operation()?.isError) {
+      <p [class]="theme.error" role="alert">{{ operation()?.errorText || ('harness.git.failed' | translate) }}</p>
+    } @else if (operation()?.kind === 'read') {
+      @for (row of reading(); track row.line) {
+        <div [class]="theme.line">
+          <span [class]="theme.lineNumber">{{ row.line }}</span>
+          <span><ng-container [ngTemplateOutlet]="runs" [ngTemplateOutletContext]="{ $implicit: row.tokens }" /></span>
+        </div>
+      }
+    } @else {
+      @if (priorUnknown()) {
+        <p [class]="theme.message">{{ 'harness.git.diff.priorUnknown' | translate }}</p>
+      }
+      @for (file of views(); track file.key) {
+        <div data-testid="git-diff-file">
+          @if (!operation()) {
+            <button type="button" [class]="theme.file" [disabled]="!file.expandable" [attr.aria-expanded]="file.expandable ? file.open : null" (click)="toggleFile(file.key)">
+              <ngx-decaf-icon [name]="file.open ? 'chevron-down' : 'chevron-right'" size="small" aria-hidden="true" />
+              <span [class]="theme.filePath">{{ file.path }}@if (file.from) { ← {{ file.from }}}</span>
+              @if (file.tag) {
+                <span [class]="theme.fileTag">{{ 'harness.git.diff.' + file.tag | translate }}</span>
+              }
+              @if (file.added) {
+                <span [class]="theme.added">+{{ file.added }}</span>
+              }
+              @if (file.removed) {
+                <span [class]="theme.removed">−{{ file.removed }}</span>
+              }
+            </button>
+          }
+          @for (item of file.items; track $index) {
+            @if (item.kind === 'block') {
+              <ng-template #draw let-line let-side="side">
+                <ng-container [ngTemplateOutlet]="runs" [ngTemplateOutletContext]="{ $implicit: tokensOf(item, side, line.number) }" />
+              </ng-template>
+              <ngx-decaf-chat-artifact-diff
+                [className]="theme.block"
+                mode="inline"
+                [showToggle]="false"
+                [showHeader]="false"
+                [previous]="item.previous"
+                [current]="item.current"
+                [previousStart]="item.previousStart"
+                [currentStart]="item.currentStart"
+                [lineTemplate]="draw"
+              />
+              @for (note of item.notes; track $index) {
+                <p [class]="theme.note">{{ note }}</p>
+              }
+            } @else {
+              @let state = foldState(file.key, item.index, item.segment);
+              <button type="button" [class]="theme.fold" data-testid="git-diff-fold" [disabled]="state !== 'open'" [attr.aria-expanded]="state === 'open' ? item.open : null" (click)="openFold(file.key, item.index, item.segment, file.file)">
+                {{ (state === 'failed' ? 'harness.git.diff.foldUnavailable' : 'harness.git.diff.fold') | translate: { count: item.segment.count } }}
+              </button>
+            }
+          }
+          @if (file.open && file.hidden) {
+            <button type="button" [class]="theme.fold" data-testid="git-diff-expand" (click)="showAllRows(file.key)">{{ 'harness.git.diff.expand' | translate: { count: file.hidden } }}</button>
+          }
+        </div>
+      } @empty {
+        <p [class]="theme.message">{{ 'harness.git.diff.empty' | translate }}</p>
+      }
+    }
+  </div>
+</div>
+
+<ng-template #runs let-tokens>
+  @for (token of tokens; track $index) {
+    <span [class]="tokenClass(token)">{{ token.text }}</span>
+  }
+</ng-template>

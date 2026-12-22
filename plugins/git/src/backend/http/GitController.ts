@@ -1,0 +1,689 @@
+import "reflect-metadata";
+import { Controller, Get, Param, Post, Req, Sse } from "@nestjs/common";
+import type { MessageEvent } from "@nestjs/common";
+import { Observable } from "rxjs";
+import { DecafRequestContext } from "@decaf-ts/for-nest";
+import { Service } from "@decaf-ts/core";
+import type {
+  GitBranchesView,
+  GitDiffResult,
+  GitFeatureConfig,
+  GitFileResult,
+  GitGraphResult,
+  GitLogEntry,
+  GitMessageSuggestion,
+  GitPreviewAddress,
+  GitShowResult,
+  GitStatusResult,
+  GitSuggestInfo,
+  GitSwitchResult,
+  GitWorktreeAddResult,
+  GitWorktreeList,
+  GitWorktreeRemoveResult,
+  WorkspaceFilesGitBlame,
+  WorkspaceFilesGitLines,
+  WorkspaceFilesGitStatus,
+} from "../../shared/contracts.js";
+import { removalLosses } from "../../shared/contracts.js";
+import { GitForbiddenError, GitValidationError } from "../../shared/errors.js";
+import type { GitRepositoryService } from "../services/GitRepositoryService.js";
+import type { GitBranchService } from "../services/GitBranchService.js";
+import type { GitCommitMessageService } from "../services/GitCommitMessageService.js";
+import type { GitPreviewService } from "./git-preview.route.js";
+import type { GitSettingsService } from "../services/GitSettingsService.js";
+import { decideLocalOnlyAccess, resolveWorkspaceRoot } from "../workspace-gate.js";
+import { worktreesHome } from "../worktree-home.js";
+
+interface PeerRequest {
+  readonly socket?: { readonly remoteAddress?: string };
+  readonly params?: Record<string, string>;
+  readonly query?: Record<string, unknown>;
+  readonly body?: unknown;
+}
+
+function repository(): GitRepositoryService {
+  return Service.get<GitRepositoryService>("harness-git-repository");
+}
+
+function settings(): GitSettingsService {
+  return Service.get<GitSettingsService>("harness-git-settings");
+}
+
+function branches(): GitBranchService {
+  return Service.get<GitBranchService>("harness-git-branch");
+}
+
+function messages(): GitCommitMessageService {
+  return Service.get<GitCommitMessageService>("harness-git-message");
+}
+
+function optionalString(value: unknown, field: string): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value === "") {
+    throw new GitValidationError(`${field} must be a non-empty string`);
+  }
+  return value;
+}
+
+function requiredString(value: unknown, field: string): string {
+  const text = optionalString(value, field);
+  if (text === undefined) throw new GitValidationError(`${field} is required`);
+  return text;
+}
+
+function optionalNumber(value: unknown, field: string): number | undefined {
+  if (value === undefined || value === "") return undefined;
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && /^-?\d+$/.test(value.trim())) {
+    return Number(value.trim());
+  }
+  throw new GitValidationError(`${field} must be an integer`);
+}
+
+function flag(value: unknown): boolean {
+  return value === true || value === "true" || value === "1";
+}
+
+function requireLocal(request?: PeerRequest): void {
+  const access = decideLocalOnlyAccess(request?.socket?.remoteAddress);
+  if (!access.allowed) {
+    throw new GitForbiddenError(
+      access.reason ?? "Git changes are only allowed from the local machine"
+    );
+  }
+}
+
+function objectBody(request?: PeerRequest): Record<string, unknown> {
+  const body = request?.body;
+  if (body === undefined || body === null) return {};
+  if (typeof body !== "object" || Array.isArray(body)) {
+    throw new GitValidationError("The request body must be a JSON object");
+  }
+  return body as Record<string, unknown>;
+}
+
+function targetOf(query: Record<string, unknown>): {
+  repo?: string;
+  worktree?: string;
+} {
+  return {
+    repo: optionalString(query.repo, "repo"),
+    worktree: optionalString(query.worktree, "worktree"),
+  };
+}
+
+/**
+ * @description REST surface of the git plugin under a workspace
+ * @summary Mounted at `/workspaces/:workspaceId/git` while the git plugin is
+ * enabled; every route answers `404` while it is off or for an unknown
+ * workspace. Read routes follow the REST authentication rule; change routes
+ * additionally require a loopback peer and check it before any lookup.
+ * @class GitController
+ * @category Plugins
+ */
+@Controller("workspaces/:workspaceId/git")
+export class GitController {
+  static readonly description =
+    "Serves the git routes of a workspace: status, diffs, marks, branches, worktrees, commit messages and the preview address.";
+
+  constructor(private readonly context: DecafRequestContext) {}
+
+  /**
+   * @description Working-tree status of the selected checkout
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - request carrying the optional selectors.
+   * @return {Promise<GitStatusResult>} status, entries and line counts.
+   * @method
+   */
+  @Get("status")
+  status(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitStatusResult> {
+    const query = request?.query ?? {};
+    return repository().status(workspaceId, targetOf(query), this.context);
+  }
+
+  /**
+   * @description Git marks of the workspace files plugin
+   * @param {string} workspaceId - registered workspace id.
+   * @return {Promise<WorkspaceFilesGitStatus>} workspace-relative marks.
+   * @method
+   */
+  @Get("marks")
+  marks(@Param("workspaceId") workspaceId: string): Promise<WorkspaceFilesGitStatus> {
+    return repository().marks(workspaceId, this.context);
+  }
+
+  /**
+   * @description Changed line kinds of one workspace file
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - query carrying `path`.
+   * @return {Promise<WorkspaceFilesGitLines>} line kinds.
+   * @method
+   */
+  @Get("lines")
+  lines(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<WorkspaceFilesGitLines> {
+    const query = request?.query ?? {};
+    return repository().lines(
+      workspaceId,
+      requiredString(query.path, "path"),
+      this.context
+    );
+  }
+
+  /**
+   * @description Blame of one line of a workspace file
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - query carrying `path` and `line`.
+   * @return {Promise<WorkspaceFilesGitBlame | null>} the blame row, or null.
+   * @method
+   */
+  @Get("blame")
+  blame(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<WorkspaceFilesGitBlame | null> {
+    const query = request?.query ?? {};
+    const line = optionalNumber(query.line, "line");
+    return repository().blame(
+      workspaceId,
+      requiredString(query.path, "path"),
+      line,
+      this.context
+    );
+  }
+
+  /**
+   * @description Unified diff of the worktree or the index
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - query carrying `path`, `staged`, `repo` and `worktree`.
+   * @return {Promise<GitDiffResult>} the patch text.
+   * @method
+   */
+  @Get("diff")
+  diff(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitDiffResult> {
+    const query = request?.query ?? {};
+    const path = optionalString(query.path, "path");
+    return repository().diff(
+      workspaceId,
+      path,
+      flag(query.staged),
+      targetOf(query),
+      this.context
+    );
+  }
+
+  /**
+   * @description Patch of one commit
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - query carrying `hash`, `repo` and `worktree`.
+   * @return {Promise<GitDiffResult>} the patch text.
+   * @method
+   */
+  @Get("commit-diff")
+  commitDiff(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitDiffResult> {
+    const query = request?.query ?? {};
+    return repository().commitDiff(
+      workspaceId,
+      requiredString(query.hash, "hash"),
+      targetOf(query),
+      this.context
+    );
+  }
+
+  /**
+   * @description Content of one file at a revision
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - query carrying `rev`, `path`, `repo` and `worktree`.
+   * @return {Promise<GitShowResult>} the content, or null when absent.
+   * @method
+   */
+  @Get("show")
+  show(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitShowResult> {
+    const query = request?.query ?? {};
+    return repository().show(
+      workspaceId,
+      requiredString(query.rev, "rev"),
+      requiredString(query.path, "path"),
+      targetOf(query),
+      this.context
+    );
+  }
+
+  /**
+   * @description Read one file of the selected checkout
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - query carrying `path`, `repo` and `worktree`.
+   * @return {Promise<GitFileResult>} text, binary or too-large.
+   * @method
+   */
+  @Get("file")
+  file(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitFileResult> {
+    const query = request?.query ?? {};
+    return repository().file(
+      workspaceId,
+      requiredString(query.path, "path"),
+      targetOf(query),
+      this.context
+    );
+  }
+
+  /**
+   * @description Local branch list with the current branch marked
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - query carrying `repo` and `worktree`.
+   * @return {Promise<GitBranchesView | null>} the view, or null outside a repository.
+   * @method
+   */
+  @Get("branches")
+  branches(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitBranchesView | null> {
+    const query = request?.query ?? {};
+    return repository().branches(workspaceId, targetOf(query), this.context);
+  }
+
+  /**
+   * @description Recent commit history, lazily pageable
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - query carrying `count`, `skip`, `repo` and `worktree`.
+   * @return {Promise<GitLogEntry[]>} the rows newest first.
+   * @method
+   */
+  @Get("log")
+  log(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitLogEntry[]> {
+    const query = request?.query ?? {};
+    return repository().logEntries(
+      workspaceId,
+      query.count,
+      query.skip,
+      targetOf(query),
+      this.context
+    );
+  }
+
+  /**
+   * @description Bounded, read-only commit topology
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - query carrying `count`, `branch`, `repo` and `worktree`.
+   * @return {Promise<GitGraphResult>} the graph page.
+   * @method
+   */
+  @Get("graph")
+  graph(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitGraphResult> {
+    const query = request?.query ?? {};
+    return repository().graph(
+      workspaceId,
+      query.count,
+      query.branch,
+      targetOf(query),
+      this.context
+    );
+  }
+
+  /**
+   * @description All linked checkouts of the repository
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - query carrying `repo` and `worktree`.
+   * @return {Promise<GitWorktreeList>} the checkout list.
+   * @method
+   */
+  @Get("worktrees")
+  worktrees(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitWorktreeList> {
+    const query = request?.query ?? {};
+    return repository().worktrees(workspaceId, targetOf(query), this.context);
+  }
+
+  /**
+   * @description Effective feature configuration and managed worktree home
+   * @param {string} workspaceId - registered workspace id.
+   * @return {Promise<GitFeatureConfig>} auto-isolation flags and worktree home.
+   * @method
+   */
+  @Get("config")
+  async config(@Param("workspaceId") workspaceId: string): Promise<GitFeatureConfig> {
+    const live = await settings().get(this.context);
+    const root = await repository()
+      .repositoryRoot(workspaceId, {}, this.context)
+      .catch(() => null);
+    return {
+      autoIsolate: live.autoIsolate,
+      autoBaseline: live.autoBaseline,
+      worktreesHome: worktreesHome(root ?? undefined, live.worktreesPath),
+    };
+  }
+
+  /**
+   * @description Stage one path or every change
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying optional `path`, `repo` and `worktree`.
+   * @return {Promise<{ ok: true }>} acknowledgement.
+   * @method
+   */
+  @Post("stage")
+  async stage(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<{ ok: true }> {
+    requireLocal(request);
+    const body = objectBody(request);
+    await repository().stage(
+      workspaceId,
+      body.path,
+      targetOf(body),
+      this.context
+    );
+    return { ok: true };
+  }
+
+  /**
+   * @description Unstage one path or every change
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying optional `path`, `repo` and `worktree`.
+   * @return {Promise<{ ok: true }>} acknowledgement.
+   * @method
+   */
+  @Post("unstage")
+  async unstage(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<{ ok: true }> {
+    requireLocal(request);
+    const body = objectBody(request);
+    await repository().unstage(
+      workspaceId,
+      body.path,
+      targetOf(body),
+      this.context
+    );
+    return { ok: true };
+  }
+
+  /**
+   * @description Commit the staged changes
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying `message`, `repo` and `worktree`.
+   * @return {Promise<{ ok: true }>} acknowledgement.
+   * @method
+   */
+  @Post("commit")
+  async commit(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<{ ok: true }> {
+    requireLocal(request);
+    const body = objectBody(request);
+    await repository().commit(
+      workspaceId,
+      body.message,
+      targetOf(body),
+      this.context
+    );
+    return { ok: true };
+  }
+
+  /**
+   * @description Discard the worktree changes of one path
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying `path`, `repo` and `worktree`.
+   * @return {Promise<{ ok: true }>} acknowledgement.
+   * @method
+   */
+  @Post("discard")
+  async discard(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<{ ok: true }> {
+    requireLocal(request);
+    const body = objectBody(request);
+    await repository().discard(
+      workspaceId,
+      body.path,
+      targetOf(body),
+      this.context
+    );
+    return { ok: true };
+  }
+
+  /**
+   * @description Revert one commit onto the current branch
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying `hash`, `repo` and `worktree`.
+   * @return {Promise<{ ok: true }>} acknowledgement.
+   * @method
+   */
+  @Post("revert")
+  async revert(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<{ ok: true }> {
+    requireLocal(request);
+    const body = objectBody(request);
+    await repository().revert(
+      workspaceId,
+      body.hash,
+      targetOf(body),
+      this.context
+    );
+    return { ok: true };
+  }
+
+  /**
+   * @description Cherry-pick one commit onto the current branch
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying `hash`, `repo` and `worktree`.
+   * @return {Promise<{ ok: true }>} acknowledgement.
+   * @method
+   */
+  @Post("cherry-pick")
+  async cherryPick(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<{ ok: true }> {
+    requireLocal(request);
+    const body = objectBody(request);
+    await repository().cherryPick(
+      workspaceId,
+      body.hash,
+      targetOf(body),
+      this.context
+    );
+    return { ok: true };
+  }
+
+  /**
+   * @description Switch the checked-out branch through the guarded switch
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying `branch`, `repo` and `worktree`.
+   * @return {Promise<GitSwitchResult>} success with the branch or the refusal.
+   * @method
+   */
+  @Post("switch")
+  async switchBranch(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitSwitchResult> {
+    requireLocal(request);
+    const body = objectBody(request);
+    return branches().switchBranch(
+      workspaceId,
+      requiredString(body.branch, "branch"),
+      targetOf(body),
+      this.context
+    );
+  }
+
+  /**
+   * @description Create a branch from the current HEAD and switch to it
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying `name`, `repo` and `worktree`.
+   * @return {Promise<GitSwitchResult>} success with the branch or the refusal.
+   * @method
+   */
+  @Post("create-branch")
+  async createBranch(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitSwitchResult> {
+    requireLocal(request);
+    const body = objectBody(request);
+    return branches().createBranch(
+      workspaceId,
+      requiredString(body.name, "name"),
+      targetOf(body),
+      this.context
+    );
+  }
+
+  /**
+   * @description Create a managed worktree on a new `wt/<name>` branch
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying `name`, optional `baseRef`, `repo` and `worktree`.
+   * @return {Promise<GitWorktreeAddResult>} the created worktree or the refusal.
+   * @method
+   */
+  @Post("worktree-add")
+  async addWorktree(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitWorktreeAddResult> {
+    requireLocal(request);
+    const body = objectBody(request);
+    const name = requiredString(body.name, "name");
+    const baseRef =
+      body.baseRef === undefined
+        ? undefined
+        : typeof body.baseRef === "string"
+          ? body.baseRef
+          : (() => {
+              throw new GitValidationError("baseRef must be a string");
+            })();
+    return branches().addWorktree(
+      workspaceId,
+      name,
+      baseRef,
+      targetOf(body),
+      this.context
+    );
+  }
+
+  /**
+   * @description Remove a managed worktree
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying `worktreePath`, optional `acceptLosses` and `deleteBranch`, `repo` and `worktree`. A `force` flag is ignored.
+   * @return {Promise<GitWorktreeRemoveResult>} success or the refusal.
+   * @method
+   */
+  @Post("worktree-remove")
+  async removeWorktree(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitWorktreeRemoveResult> {
+    requireLocal(request);
+    const body = objectBody(request);
+    return branches().removeWorktree(
+      workspaceId,
+      requiredString(body.worktreePath, "worktreePath"),
+      { acceptLosses: removalLosses(body.acceptLosses), deleteBranch: body.deleteBranch === true },
+      targetOf(body),
+      this.context
+    );
+  }
+
+  /**
+   * @description Change stream of one workspace
+   * @summary Sends `ready` once, then a `change` frame whenever the branch,
+   * head, status or worktree list changes. One poll loop per workspace is
+   * shared by every reader; the last reader stops it.
+   * @param {string} workspaceId - registered workspace id.
+   * @return {Promise<Observable<MessageEvent>>} the SSE frame stream.
+   * @method
+   */
+  @Sse("events")
+  async events(@Param("workspaceId") workspaceId: string): Promise<Observable<MessageEvent>> {
+    await resolveWorkspaceRoot(workspaceId);
+    const service = branches();
+    return new Observable<MessageEvent>((subscriber) => {
+      subscriber.next({ type: "ready", data: {} });
+      const off = service.watchEvents(workspaceId, (payload) => {
+        subscriber.next({ type: "change", data: payload });
+      });
+      return () => off();
+    });
+  }
+
+  /**
+   * @description Report whether commit message generation is enabled and available
+   * @param {string} workspaceId - registered workspace id.
+   * @return {Promise<GitSuggestInfo>} enabled and available flags.
+   * @method
+   */
+  @Get("suggest")
+  suggestInfo(@Param("workspaceId") workspaceId: string): Promise<GitSuggestInfo> {
+    void workspaceId;
+    return messages().info(this.context);
+  }
+
+  /**
+   * @description Generate one commit message from the pending changes
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying optional `repo` and `worktree`.
+   * @return {Promise<GitMessageSuggestion>} the message and the model used.
+   * @method
+   */
+  @Post("suggest")
+  async suggest(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitMessageSuggestion> {
+    requireLocal(request);
+    const body = objectBody(request);
+    return messages().suggest(workspaceId, targetOf(body), this.context);
+  }
+
+  /**
+   * @description Issue the preview address of one workspace file
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - query carrying `path`.
+   * @return {Promise<GitPreviewAddress>} the address of the file.
+   * @method
+   */
+  @Get("preview")
+  preview(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitPreviewAddress> {
+    const query = request?.query ?? {};
+    return Service.get<GitPreviewService>("harness-git-preview").issue(
+      workspaceId,
+      requiredString(query.path, "path"),
+      this.context
+    );
+  }
+}

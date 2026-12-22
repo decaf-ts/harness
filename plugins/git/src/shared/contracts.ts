@@ -1,0 +1,362 @@
+/**
+ * @module harness-git/shared/contracts
+ * @description Wire contracts and pure validators of the git plugin.
+ * @summary Shared by the backend routes and the browser screen: the shapes of
+ * the `/workspaces/:workspaceId/git` routes, the files-plugin mark, line and
+ * blame shapes, the stable operation error codes, and the limits and path,
+ * hash and revision rules applied before any git command runs. No Node or
+ * Angular type crosses this file.
+ */
+
+/** Most status rows a status route returns before `truncated`. */
+export const GIT_STATUS_LIMIT = 2000;
+
+/** Changed paths above this many bytes skip the `+n -n` line counts. */
+export const GIT_NUMSTAT_PATHSPEC_MAX_BYTES = 8000;
+
+/** Largest stdout or stderr one git command may produce. */
+export const GIT_OUTPUT_MAX_BYTES = 8388608;
+
+/** Longest one git command may run. */
+export const GIT_TIMEOUT_MS = 30000;
+
+/** Largest preview file served by the preview address. */
+export const GIT_PREVIEW_MAX_BYTES = 20971520;
+
+/** Longest path accepted from a request. */
+export const GIT_MAX_PATH_LENGTH = 4096;
+
+/** Most preview tickets alive at the same time. */
+export const GIT_MAX_PREVIEW_TICKETS = 64;
+
+/** Characters fed to the model when suggesting a commit message. */
+export const GIT_SUGGEST_DIFF_LIMIT = 12000;
+
+/** Largest file the file read route returns as text. */
+export const GIT_FILE_MAX_BYTES = 5242880;
+
+/** Branch prefix of every managed worktree. */
+export const GIT_WORKTREE_BRANCH_PREFIX = "wt/";
+
+/** Line counts of one file side, or its binary marker. */
+export type GitLineCounts =
+  | { additions: number; deletions: number }
+  | { binary: true };
+
+/** One parsed entry of `git status --porcelain=v1 -z`. */
+export interface GitStatusEntry {
+  /** Repository-relative path (the new path for a rename or copy). */
+  path: string;
+  /** Two-letter index/worktree status, for example `M `, ` M` or `??`. */
+  xy: string;
+  /** Line counts of the index side. */
+  staged?: GitLineCounts;
+  /** Line counts of the worktree side. */
+  unstaged?: GitLineCounts;
+}
+
+/** Wire shape of `GET .../git/status`. */
+export interface GitStatusResult {
+  isRepo: boolean;
+  branch?: string;
+  upstream?: string;
+  ahead?: number;
+  behind?: number;
+  /** Repository root of the checkout that was read. */
+  root?: string;
+  /** Every repository found for the workspace, in discovery order. */
+  repositories: string[];
+  entries: GitStatusEntry[];
+  truncated: boolean;
+}
+
+/** State git reports for one path in the files plugin. */
+export type WorkspaceFilesGitCode =
+  | "untracked"
+  | "added"
+  | "modified"
+  | "renamed"
+  | "copied"
+  | "deleted"
+  | "conflict";
+
+/** Wire shape of `GET .../git/marks`; paths are relative to the workspace. */
+export interface WorkspaceFilesGitStatus {
+  /** False outside a git repository. */
+  readonly repository: boolean;
+  /** Paths are relative to the workspace root. */
+  readonly entries: readonly { readonly path: string; readonly code: WorkspaceFilesGitCode }[];
+}
+
+/** Wire shape of `GET .../git/lines`; `line` is 1-based. */
+export interface WorkspaceFilesGitLines {
+  readonly lines: readonly {
+    readonly line: number;
+    readonly kind: "added" | "changed" | "removed";
+  }[];
+}
+
+/** Wire shape of `GET .../git/blame`. */
+export interface WorkspaceFilesGitBlame {
+  readonly author: string;
+  /** ISO 8601 author date. */
+  readonly date: string;
+  readonly summary: string;
+  readonly commit: string;
+}
+
+/** Wire shape of `GET .../git/diff` and `GET .../git/commit-diff`. */
+export interface GitDiffResult {
+  diff: string;
+}
+
+/** Wire shape of `GET .../git/show`. */
+export interface GitShowResult {
+  content: string | null;
+}
+
+/** Wire shape of `GET .../git/file`. */
+export interface GitFileResult {
+  kind: "text" | "binary" | "too-large";
+  content?: string;
+  size: number;
+}
+
+/** One local branch row. */
+export interface GitBranchRow {
+  name: string;
+  current: boolean;
+}
+
+/** Wire shape of `GET .../git/branches`; `null` outside a repository. */
+export interface GitBranchesView {
+  root: string;
+  branch: string;
+  branches: GitBranchRow[];
+  dirtyFiles: number;
+  untrackedFiles: number;
+  conflicts: number;
+  operationInProgress: boolean;
+}
+
+/** One `git log` row. */
+export interface GitLogEntry {
+  /** Short hash. */
+  hash: string;
+  /** Full 40-character hash. */
+  hashFull: string;
+  subject: string;
+  author: string;
+  /** ISO 8601 author date. */
+  date: string;
+  /** Ref decorations (`%D` with `--decorate=short`); empty when none. */
+  refs: string;
+}
+
+/** One commit of the topology graph. */
+export interface GitGraphEntry {
+  hash: string;
+  hashFull: string;
+  parents: string[];
+  subject: string;
+  message: string;
+  author: string;
+  authorTime: number;
+  refs: string[];
+}
+
+/** Wire shape of `GET .../git/graph`. */
+export interface GitGraphResult {
+  root: string;
+  branch: string;
+  entries: GitGraphEntry[];
+  hasMore: boolean;
+}
+
+/** One linked checkout of the repository. */
+export interface GitWorktree {
+  path: string;
+  /** Branch name without `refs/heads/`, or `HEAD` when detached. */
+  branch: string;
+  /** Full HEAD oid. */
+  head: string;
+  /** Whether this is the primary checkout. */
+  main: boolean;
+  /** Whether this checkout contains the workspace root. */
+  current: boolean;
+  /** Number of changed rows in the checkout. */
+  changes: number;
+  /** Whether the harness may remove it: a linked checkout under the worktrees folder. */
+  managed?: boolean;
+}
+
+/** Wire shape of `GET .../git/worktrees`. */
+export interface GitWorktreeList {
+  root: string;
+  worktrees: GitWorktree[];
+}
+
+/** Wire shape of `GET .../git/config`. */
+export interface GitFeatureConfig {
+  autoIsolate: boolean;
+  autoBaseline: "current" | "default";
+  worktreesHome: string;
+}
+
+/** Stable rejection codes of branch and worktree operations. */
+export type GitErrorCode =
+  | "conflicts-present"
+  | "operation-in-progress"
+  | "branch-in-other-worktree"
+  | "tracked-changes-would-be-overwritten"
+  | "untracked-changes-would-be-overwritten"
+  | "target-branch-not-found"
+  | "invalid-branch-name"
+  | "branch-already-exists"
+  | "workspace-unknown"
+  | "invalid-worktree-name"
+  | "worktree-already-exists"
+  | "worktree-dirty"
+  | "worktree-not-found"
+  | "worktree-is-main"
+  | "base-ref-not-found"
+  | "internal";
+
+/** What a forced worktree removal would destroy. */
+export type GitRemovalLoss = "uncommitted-files" | "own-commits";
+
+/** The losses a request names, unknown entries dropped; anything but a list names none. */
+export function removalLosses(value: unknown): GitRemovalLoss[] {
+  return (["uncommitted-files", "own-commits"] as const).filter(
+    (loss) => Array.isArray(value) && value.includes(loss)
+  );
+}
+
+/**
+ * One rejected operation with the data its copy needs. `losses` comes with the
+ * `worktree-dirty` refusal of a worktree removal.
+ */
+export interface GitOperationError {
+  code: GitErrorCode;
+  message: string;
+  paths?: string[];
+  moreFiles?: number;
+  losses?: GitRemovalLoss[];
+}
+
+/** Outcome of one switch or branch creation. */
+export type GitSwitchResult =
+  | { ok: true; branch: string }
+  | { ok: false; error: GitOperationError };
+
+/** Outcome of one worktree creation. */
+export type GitWorktreeAddResult =
+  | { ok: true; path: string; branch: string; name: string; warning?: string }
+  | { ok: false; error: GitOperationError };
+
+/** Outcome of one worktree removal. */
+export type GitWorktreeRemoveResult =
+  /** `keptBranch` names the branch git refused to delete; `warning` says it in English. */
+  | { ok: true; warning?: string; keptBranch?: string }
+  | { ok: false; error: GitOperationError };
+
+/** Wire shape of `GET .../git/suggest`. */
+export interface GitSuggestInfo {
+  enabled: boolean;
+  available: boolean;
+}
+
+/** Wire shape of `POST .../git/suggest`. */
+export interface GitMessageSuggestion {
+  message: string;
+  provider: string;
+  model: string;
+}
+
+/** Wire shape of `GET .../git/preview`. */
+export interface GitPreviewAddress {
+  url: string;
+}
+
+/**
+ * @description Tell whether a path is a safe workspace-relative path
+ * @summary Refuses a non-string, an empty path, one over 4096 characters, one
+ * containing NUL, an absolute path (`/x`, `~/x`, `C:\x`, `\x`) and any `.` or
+ * `..` segment.
+ * @param {unknown} value - the request path.
+ * @return {string | null} the rejection reason, or null when accepted.
+ * @function relativePathProblem
+ */
+export function relativePathProblem(value: unknown): string | null {
+  if (typeof value !== "string" || value.length === 0) return "a path is required";
+  if (value.length > GIT_MAX_PATH_LENGTH) {
+    return `a path must be at most ${GIT_MAX_PATH_LENGTH} characters`;
+  }
+  if (value.includes("\0")) return "a path must not contain NUL";
+  if (/^(?:\/|~|[A-Za-z]:|\\\\)/.test(value)) return "a path must be workspace-relative";
+  const segments = value.split(/[\\/]/);
+  if (segments.some((segment) => segment === "..")) {
+    return "a path must not contain '..'";
+  }
+  if (segments.some((segment) => segment === "." || segment === "")) {
+    return "a path must not contain empty or '.' segments";
+  }
+  return null;
+}
+
+/**
+ * @description Tell whether a value is a usable relative path
+ * @param {unknown} value - the request path.
+ * @return {boolean} true when accepted.
+ * @function isRelativePath
+ */
+export function isRelativePath(value: unknown): value is string {
+  return relativePathProblem(value) === null;
+}
+
+/**
+ * @description Tell whether a commit hash has the accepted form
+ * @summary Seven to sixty-four hexadecimal digits; anything else (including a
+ * flag such as `--output=x`) is refused.
+ * @param {unknown} value - the request hash.
+ * @return {boolean} true when accepted.
+ * @function isGitHash
+ */
+export function isGitHash(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-fA-F]{7,64}$/.test(value);
+}
+
+/**
+ * @description Tell whether a revision has the accepted form
+ * @summary `HEAD`, `:0`, a commit hash, or a commit hash followed by `^`.
+ * @param {unknown} value - the request revision.
+ * @return {boolean} true when accepted.
+ * @function isGitRevision
+ */
+export function isGitRevision(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    (value === "HEAD" || value === ":0" || /^[0-9a-fA-F]{7,64}\^?$/.test(value))
+  );
+}
+
+/**
+ * @description Map a porcelain status pair onto the files mark code
+ * @param {string} xy - two-letter status, for example `??` or `R `.
+ * @return {WorkspaceFilesGitCode} the mark code.
+ * @function gitMarkCode
+ */
+export function gitMarkCode(xy: string): WorkspaceFilesGitCode {
+  if (xy === "??") return "untracked";
+  const x = xy[0] ?? " ";
+  const y = xy[1] ?? " ";
+  if (x === "U" || y === "U" || (x === "A" && y === "A") || (x === "D" && y === "D")) {
+    return "conflict";
+  }
+  const letter = x !== " " && x !== "?" ? x : y;
+  if (letter === "A") return "added";
+  if (letter === "D") return "deleted";
+  if (letter === "R") return "renamed";
+  if (letter === "C") return "copied";
+  return "modified";
+}

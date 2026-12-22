@@ -1,0 +1,457 @@
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
+import { I18nParser } from "@decaf-ts/for-angular";
+import { GIT_HOST } from "../../transport/git-host";
+import { fakeTransport } from "../../testing/fake-transport";
+import { DcfHarnessGitBranchComponent } from "./harness-git-branch.component";
+
+const BRANCHES = {
+  root: "/w",
+  branch: "main",
+  branches: [
+    { name: "main", current: true },
+    { name: "feature/x", current: false },
+    { name: "bugfix/y", current: false },
+  ],
+  dirtyFiles: 3,
+  untrackedFiles: 1,
+  conflicts: 0,
+  operationInProgress: false,
+};
+
+const TRANSLATIONS = {
+  harness: {
+    git: {
+      selector: {
+        search: "Search branches",
+        empty: "No matching branches",
+        detached: "Detached HEAD",
+        dirty: "Uncommitted changes: {count} files",
+        create: "Create and switch to new branch…",
+        graph: "Git Graph",
+        aria: "Branch",
+        toast: { switchSuccess: "Switched to branch {branchName}" },
+        createDialog: {
+          title: "Create and switch to new branch",
+          description: "Create a new local branch.",
+          nameLabel: "Branch name",
+          placeholder: "For example, feature/git-branch-switcher",
+          confirm: "Create and switch",
+          cancel: "Cancel",
+        },
+        graphDialog: {
+          title: "Git Graph",
+          subtitle: "{count} commits across {lanes} lanes",
+          loading: "Loading…",
+          loadMore: "Load more",
+          empty: "No commits",
+        },
+        error: {
+          conflictsPresent: "The repository still has unresolved conflicts.",
+          trackedOverwrite:
+            "Switch failed because tracked files would be overwritten: {paths}.",
+          untrackedOverwrite:
+            "Switch failed because untracked files would be overwritten: {paths}.",
+          moreFiles: "{count} more files",
+          pathsSeparator: ", ",
+          invalidBranchName: "The branch name is invalid. Enter a different name.",
+          invalidWorktreeName: "The worktree name is invalid. Enter a different name.",
+          requestFailed: "Branch operation failed: {error}",
+          internal: "The operation failed. Please try again.",
+        },
+        worktree: {
+          create: "Start a new session in a worktree…",
+          manage: "Manage worktrees…",
+          dialog: {
+            title: "Start a new session in a worktree",
+            description: "Create an isolated worktree.",
+            nameLabel: "Worktree name",
+            namePlaceholder: "For example, fix-login-race",
+            baseLabel: "Base branch",
+            confirm: "Create and start session",
+            cancel: "Cancel",
+          },
+          manager: {
+            title: "Worktree Manager",
+            loading: "Loading…",
+            empty: "No managed worktrees",
+            main: "main checkout",
+            detached: "detached HEAD",
+            remove: "Remove",
+            forceConfirm: "This worktree has uncommitted changes. Force-remove it?",
+            forceYes: "Force remove",
+            deleteBranch: "Also delete the branch",
+            close: "Close",
+            loss: { "uncommitted-files": "Uncommitted files", "own-commits": "Commits that exist only there" },
+          },
+        },
+      },
+    },
+  },
+};
+
+describe("DcfHarnessGitBranchComponent", () => {
+  let fixture: ComponentFixture<DcfHarnessGitBranchComponent>;
+  let transport: ReturnType<typeof fakeTransport>;
+  const host = { openSessionAt: vi.fn(), forgetWorkspace: vi.fn(), openFile: vi.fn(), openDiff: vi.fn() };
+
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const all = (testid: string) =>
+    Array.from(root().querySelectorAll<HTMLElement>(`[data-testid="${testid}"]`));
+  const one = (testid: string) => all(testid)[0];
+  const press = (testid: string, index = 0) => {
+    const element = all(testid)[index];
+    (element.querySelector("button") ?? element).click();
+    fixture.detectChanges();
+  };
+  const until = (assert: () => void) =>
+    vi.waitFor(() => {
+      fixture.detectChanges();
+      assert();
+    });
+  const type = (testid: string, value: string) => {
+    const input = one(testid).querySelector("input") as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+  };
+  const escape = () => {
+    const target = (document.activeElement as HTMLElement | null) ?? document.body;
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+    );
+    fixture.detectChanges();
+  };
+
+  async function mount(): Promise<void> {
+    fixture = TestBed.createComponent(DcfHarnessGitBranchComponent);
+    fixture.componentRef.setInput("transport", transport);
+    fixture.componentRef.setInput("workspaceId", "w1");
+    fixture.detectChanges();
+    await until(() => expect(one("git-branch-trigger")).toBeTruthy());
+  }
+
+  beforeEach(async () => {
+    transport = fakeTransport();
+    transport.branches.mockResolvedValue(BRANCHES);
+    host.openSessionAt.mockReset().mockResolvedValue(undefined);
+    host.forgetWorkspace.mockReset();
+    await TestBed.configureTestingModule({
+      imports: [DcfHarnessGitBranchComponent],
+      providers: [
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+        { provide: GIT_HOST, useValue: host }],
+    }).compileComponents();
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", TRANSLATIONS);
+    translate.setDefaultLang("en");
+    translate.use("en");
+  });
+
+  afterEach(() => fixture?.destroy());
+
+  it("draws nothing outside a repository and the branch with the selector inside one", async () => {
+    transport.status.mockResolvedValueOnce({
+      isRepo: false,
+      repositories: [],
+      entries: [],
+      truncated: false,
+    });
+    fixture = TestBed.createComponent(DcfHarnessGitBranchComponent);
+    fixture.componentRef.setInput("transport", transport);
+    fixture.componentRef.setInput("workspaceId", "w1");
+    fixture.detectChanges();
+    await until(() => expect(all("git-branch")).toHaveLength(0));
+    transport.status.mockResolvedValue({
+      isRepo: true,
+      branch: "main",
+      repositories: ["/w"],
+      entries: [],
+      truncated: false,
+    });
+    await mount();
+    expect(one("git-branch-name").textContent?.trim()).toBe("main");
+  });
+
+  it("C34 opens, searches, switches with the success text, and switches again after a refusal", async () => {
+    await mount();
+    press("git-branch-trigger");
+    expect(all("git-branch-row")).toHaveLength(3);
+    expect(one("git-branch-dirty").textContent).toContain("3");
+    type("git-branch-search", "FEAT");
+    expect(all("git-branch-row")).toHaveLength(1);
+    expect(all("git-branch-row")[0].textContent).toContain("feature/x");
+
+    transport.switchBranch.mockResolvedValueOnce({
+      ok: false,
+      error: {
+        code: "tracked-changes-would-be-overwritten",
+        message: "tracked",
+        paths: ["a.ts", "b.ts"],
+        moreFiles: 3,
+      },
+    });
+    press("git-branch-row");
+    await until(() =>
+      expect(one("git-branch-error").textContent).toContain(
+        'Switch failed because tracked files would be overwritten: "a.ts", "b.ts" 3 more files.'
+      )
+    );
+    expect(transport.switchBranch).toHaveBeenCalledWith("w1", "feature/x");
+
+    transport.switchBranch.mockResolvedValueOnce({ ok: true, branch: "feature/x" });
+    press("git-branch-row");
+    await until(() =>
+      expect(one("git-branch-success").textContent).toContain("Switched to branch feature/x")
+    );
+    await until(() => expect(one("git-branch-popover")).toBeUndefined());
+  });
+
+  it("C34 creates a branch, refuses an invalid name and closes the form on Escape", async () => {
+    await mount();
+    press("git-branch-trigger");
+    press("git-branch-create");
+    await until(() => expect(one("git-create-branch-dialog")).toBeTruthy());
+    expect(one("git-create-branch-confirm").querySelector("button")?.disabled).toBe(true);
+    type("git-branch-name-input", "foo..bar");
+    press("git-create-branch-confirm");
+    expect(one("git-branch-name-error").textContent).toContain(
+      "The branch name is invalid"
+    );
+    expect(transport.createBranch).not.toHaveBeenCalled();
+    type("git-branch-name-input", "feature/awesome");
+    press("git-create-branch-confirm");
+    await until(() => expect(transport.createBranch).toHaveBeenCalledWith("w1", "feature/awesome"));
+    await until(() => expect(one("git-create-branch-dialog")).toBeUndefined());
+
+    press("git-branch-trigger");
+    press("git-branch-create");
+    await until(() => expect(one("git-create-branch-dialog")).toBeTruthy());
+    escape();
+    expect(one("git-create-branch-dialog")).toBeUndefined();
+  });
+
+  it("C34 starts a session in a new worktree and rolls the worktree back when registration fails", async () => {
+    await mount();
+    press("git-branch-trigger");
+    press("git-branch-worktree-create");
+    await until(() => expect(one("git-create-worktree-dialog")).toBeTruthy());
+    type("git-worktree-name-input", "Fix Login Bug!");
+    transport.addWorktree.mockResolvedValueOnce({
+      ok: true,
+      path: "/w/.harness/worktrees/fix-login-bug",
+      branch: "wt/fix-login-bug",
+      name: "fix-login-bug",
+    });
+    host.openSessionAt.mockRejectedValueOnce(new Error("register failed"));
+    press("git-create-worktree-confirm");
+    await until(() =>
+      expect(transport.removeWorktree).toHaveBeenCalledWith(
+        "w1",
+        "/w/.harness/worktrees/fix-login-bug",
+        { acceptLosses: ["uncommitted-files"] }
+      )
+    );
+    await until(() =>
+      expect(one("git-worktree-error").textContent).toContain("register failed")
+    );
+    host.openSessionAt.mockResolvedValueOnce(undefined);
+    transport.addWorktree.mockResolvedValueOnce({
+      ok: true,
+      path: "/w/.harness/worktrees/fix-login-bug",
+      branch: "wt/fix-login-bug",
+      name: "fix-login-bug",
+    });
+    press("git-create-worktree-confirm");
+    await until(() =>
+      expect(host.openSessionAt).toHaveBeenLastCalledWith("/w/.harness/worktrees/fix-login-bug")
+    );
+    await until(() => expect(one("git-create-worktree-dialog")).toBeUndefined());
+  });
+
+  it("C34 removes a worktree with its branch checkbox and forces a dirty one only from its row", async () => {
+    const worktrees = {
+      root: "/w",
+      worktrees: [
+        { path: "/w", branch: "main", head: "1234567890", main: true, current: true, changes: 0 },
+        { path: "/w/wt/fix", branch: "wt/fix", head: "abcdef1234", main: false, current: false, changes: 2 },
+        { path: "/w/other", branch: "other", head: "9999999999", main: false, current: false, changes: 0 },
+      ],
+    };
+    transport.worktrees.mockResolvedValue(worktrees);
+    await mount();
+    press("git-branch-trigger");
+    press("git-branch-worktree-manage");
+    await until(() => expect(all("git-worktree-row")).toHaveLength(3));
+    expect(one("git-worktree-main")).toBeTruthy();
+    expect(all("git-worktree-delete-branch")).toHaveLength(1);
+    expect(one("git-worktree-delete-branch").tagName).toBe("NGX-DECAF-CHECKBOX");
+    (one("git-worktree-delete-branch").querySelector("input") as HTMLInputElement).click();
+    fixture.detectChanges();
+    transport.removeWorktree
+      .mockResolvedValueOnce({
+        ok: false,
+        error: { code: "worktree-dirty", message: "dirty", losses: ["uncommitted-files"] },
+      })
+      .mockResolvedValueOnce({ ok: true });
+    press("git-worktree-remove", 0);
+    await until(() => expect(one("git-worktree-force")).toBeTruthy());
+    expect(transport.removeWorktree).toHaveBeenLastCalledWith("w1", "/w/wt/fix", {
+      deleteBranch: true,
+    });
+    press("git-worktree-force-yes");
+    await until(() =>
+      expect(transport.removeWorktree).toHaveBeenLastCalledWith("w1", "/w/wt/fix", {
+        acceptLosses: ["uncommitted-files"],
+        deleteBranch: true,
+      })
+    );
+    await until(() => expect(one("git-worktree-force")).toBeUndefined());
+    expect(host.forgetWorkspace).toHaveBeenCalledWith("/w/wt/fix");
+  });
+
+  it("C34 loads the graph in pages and Escape leaves the graph and the manager open", async () => {
+    transport.graph.mockResolvedValue({
+      root: "/w",
+      branch: "main",
+      entries: [
+        {
+          hash: "abc1234",
+          hashFull: "abc1234def",
+          parents: [],
+          subject: "first commit",
+          message: "",
+          author: "someone",
+          authorTime: 1000,
+          refs: ["HEAD -> main"],
+        },
+      ],
+      hasMore: true,
+    });
+    await mount();
+    press("git-branch-trigger");
+    press("git-branch-graph");
+    await until(() => expect(one("git-graph-dialog")).toBeTruthy());
+    await until(() => expect(all("git-commit-row")).toHaveLength(1));
+    expect(transport.graph).toHaveBeenCalledWith("w1", 200);
+    expect(one("git-graph-dialog").textContent).toContain("1 commits across 1 lanes");
+    press("git-graph-more");
+    await until(() => expect(transport.graph).toHaveBeenLastCalledWith("w1", 101));
+    escape();
+    expect(one("git-graph-dialog")).toBeTruthy();
+    press("modal-close");
+    expect(one("git-graph-dialog")).toBeUndefined();
+  });
+
+  const WORKTREES = {
+    root: "/w",
+    worktrees: [
+      { path: "/w", branch: "main", head: "1234567890", main: true, current: true, changes: 0 },
+      { path: "/w/wt/fix", branch: "wt/fix", head: "abcdef1234", main: false, current: false, changes: 2 },
+    ],
+  };
+
+  async function manager(): Promise<void> {
+    transport.worktrees.mockResolvedValue(WORKTREES);
+    await mount();
+    press("git-branch-trigger");
+    press("git-branch-worktree-manage");
+    await until(() => expect(all("git-worktree-row")).toHaveLength(2));
+  }
+
+  it("names each loss before force and shows the warning of a removal", async () => {
+    await manager();
+    transport.removeWorktree
+      .mockResolvedValueOnce({
+        ok: false,
+        error: { code: "worktree-dirty", message: "dirty", losses: ["uncommitted-files", "own-commits"] },
+      })
+      .mockResolvedValueOnce({ ok: true, warning: "branch was kept" } as never);
+    press("git-worktree-remove");
+    await until(() => expect(one("git-worktree-force")).toBeTruthy());
+    expect(one("git-worktree-force").textContent).toContain("Uncommitted files");
+    expect(one("git-worktree-force").textContent).toContain("Commits that exist only there");
+    press("git-worktree-force-yes");
+    await until(() => expect(one("git-worktree-warning").textContent).toContain("branch was kept"));
+  });
+
+  it("offers no Remove on a checkout it did not create and words a kept branch itself", async () => {
+    transport.worktrees.mockResolvedValue({
+      ...WORKTREES,
+      worktrees: [
+        { ...WORKTREES.worktrees[0], managed: false },
+        { ...WORKTREES.worktrees[1], managed: true },
+        { path: "/elsewhere", branch: "other", head: "9999999999", main: false, current: false, changes: 0, managed: false },
+      ],
+    } as never);
+    await mount();
+    press("git-branch-trigger");
+    press("git-branch-worktree-manage");
+    await until(() => expect(all("git-worktree-row")).toHaveLength(3));
+    expect(all("git-worktree-remove")).toHaveLength(1);
+    transport.removeWorktree.mockResolvedValueOnce({ ok: true, warning: "server text", keptBranch: "wt/fix" } as never);
+    press("git-worktree-remove");
+    await until(() =>
+      expect(one("git-worktree-warning").textContent).toContain("harness.git.selector.worktree.manager.branchKept")
+    );
+  });
+
+  it("shows nothing of the previous workspace after a change, late answers included", async () => {
+    await manager();
+    let answer!: (value: never) => void;
+    transport.removeWorktree.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    press("git-worktree-remove");
+    fixture.componentRef.setInput("workspaceId", "w2");
+    fixture.detectChanges();
+    expect(one("git-worktree-manager")).toBeUndefined();
+    answer({ ok: false, error: { code: "internal", message: "late" } } as never);
+    await fixture.whenStable();
+    await until(() => expect(one("git-branch-trigger")).toBeTruthy());
+    press("git-branch-trigger");
+    press("git-branch-worktree-manage");
+    await until(() => expect(all("git-worktree-row")).toHaveLength(2));
+    expect(one("git-worktree-manager-error")).toBeUndefined();
+  });
+
+  it("unregisters the worktree workspace when the session cannot start there", async () => {
+    await mount();
+    press("git-branch-trigger");
+    press("git-branch-worktree-create");
+    await until(() => expect(one("git-create-worktree-dialog")).toBeTruthy());
+    type("git-worktree-name-input", "late");
+    host.openSessionAt.mockRejectedValueOnce(new Error("no session"));
+    press("git-create-worktree-confirm");
+    await until(() => expect(host.forgetWorkspace).toHaveBeenCalledWith("/w/.harness/worktrees/late"));
+  });
+
+  it("draws a panel wide enough for its actions", async () => {
+    await mount();
+    press("git-branch-trigger");
+    const panel = one("git-branch-worktree-manage").closest('[class*="absolute"]')!;
+    expect(panel.className).toContain("w-80");
+    expect(panel.className).not.toContain("w-64");
+  });
+
+  it("drops the question when the branch box changes, and asks again with the present losses", async () => {
+    await manager();
+    const asked = (losses: string[]) =>
+      ({ ok: false, error: { code: "worktree-dirty", message: "dirty", losses } }) as never;
+    transport.removeWorktree.mockResolvedValueOnce(asked(["uncommitted-files"]));
+    press("git-worktree-remove");
+    await until(() => expect(one("git-worktree-force")).toBeTruthy());
+    (one("git-worktree-delete-branch").querySelector("input") as HTMLInputElement).click();
+    await until(() => expect(one("git-worktree-force")).toBeUndefined());
+
+    transport.removeWorktree.mockResolvedValueOnce(asked(["uncommitted-files"]));
+    press("git-worktree-remove");
+    await until(() => expect(one("git-worktree-force")).toBeTruthy());
+    transport.removeWorktree.mockResolvedValueOnce(asked(["uncommitted-files", "own-commits"]));
+    press("git-worktree-force-yes");
+    await until(() => expect(one("git-worktree-force").textContent).toContain("Commits that exist only there"));
+    expect(transport.removeWorktree).toHaveBeenLastCalledWith("w1", "/w/wt/fix", {
+      acceptLosses: ["uncommitted-files"],
+      deleteBranch: true,
+    });
+  });
+});
+

@@ -1,0 +1,54 @@
+<div [class]="theme.root">
+  <div [class]="theme.filters" role="group" [attr.aria-label]="'harness.git.lens.session' | translate">
+    @for (entry of filters(); track entry.value) {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.filter + ' ' + (filter() === entry.value ? theme.filterActive : '')"
+        [ariaPressed]="filter() === entry.value"
+        [attr.data-testid]="'git-session-filter-' + entry.value"
+        (clickEvent)="filter.set(entry.value)"
+      >
+        {{ (entry.value === 'all' ? 'harness.git.all' : 'harness.git.kind.' + entry.value) | translate }}
+        @if (entry.count !== undefined) {
+          {{ entry.count }}
+        }
+      </ngx-decaf-button>
+    }
+  </div>
+  <div [class]="theme.list">
+    @if (failed()) {
+      <p [class]="theme.empty" role="alert">{{ 'harness.git.session.loadError' | translate }}</p>
+    } @else if (!operations().length) {
+      <p [class]="theme.empty">{{ 'harness.git.session.empty' | translate }}</p>
+    } @else if (!groups().length) {
+      <p [class]="theme.empty">{{ 'harness.git.session.filterEmpty' | translate }}</p>
+    }
+    @for (group of groups(); track group.path) {
+      <p [class]="theme.path" [attr.title]="group.path">{{ group.path }}</p>
+      @for (row of group.rows; track row.op.id) {
+        <button
+          type="button"
+          data-testid="git-session-row"
+          [class]="theme.row + ' ' + (selected() === row.op.id ? theme.rowSelected : '')"
+          [attr.aria-pressed]="selected() === row.op.id"
+          (click)="pick.emit(row.op)"
+        >
+          <span [class]="theme.kind">{{ 'harness.git.kind.' + row.op.kind | translate }}</span>
+          @if (row.op.running) {
+            <span [class]="theme.flag">{{ 'harness.git.session.running' | translate }}</span>
+          }
+          @if (row.op.isError) {
+            <span [class]="theme.error">{{ 'harness.git.failed' | translate }}</span>
+          }
+          <span [class]="theme.meta">
+            @if (row.size) {
+              <span>{{ row.size }}</span>
+            }
+            <span>{{ row.age.key ? (row.age.key | translate: { n: row.age.n }) : row.age.date }}</span>
+          </span>
+        </button>
+      }
+    }
+  </div>
+</div>

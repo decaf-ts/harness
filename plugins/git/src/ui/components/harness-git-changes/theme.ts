@@ -1,0 +1,86 @@
+/**
+ * @module harness-git/ui/components/harness-git-changes/theme
+ * @description Tailwind class map of the changes tab.
+ */
+
+/** Class slots of the changes tab. */
+export interface IHarnessGitChangesTheme {
+  readonly root: string;
+  readonly lenses: string;
+  readonly scroll: string;
+  readonly row: string;
+  readonly label: string;
+  readonly grow: string;
+  readonly messageField: string;
+  readonly previewHost: string;
+  readonly section: string;
+  readonly sectionHeader: string;
+  readonly sectionToggle: string;
+  readonly count: string;
+  readonly link: string;
+  readonly empty: string;
+  readonly error: string;
+  readonly treeRow: string;
+  readonly treeRowSelected: string;
+  readonly treeMain: string;
+  readonly name: string;
+  readonly letter: string;
+  readonly added: string;
+  readonly removed: string;
+  readonly logRow: string;
+  readonly logLine: string;
+  readonly logMeta: string;
+  readonly refBadge: string;
+  readonly details: string;
+  readonly message: string;
+  readonly footer: string;
+  readonly menuAnchor: string;
+  readonly menuPanel: string;
+  readonly menuItem: string;
+  readonly menuItemDanger: string;
+  readonly menuDivider: string;
+}
+
+export const harnessGitChangesTheme = {
+  root: "flex h-full min-h-0 w-full flex-col text-xs text-[var(--dcf-harness-fg)]",
+  lenses: "flex gap-1 px-2 py-1.5",
+  // The list keeps a few rows when the preview below is taller than what is left.
+  scroll: "min-h-24 flex-1 overflow-auto overscroll-contain",
+  row: "flex flex-wrap items-center gap-2 px-2 py-1",
+  label: "shrink-0 text-[var(--dcf-harness-fg-muted)]",
+  grow: "min-w-0 flex-1",
+  // Its own line: beside the two buttons it is too narrow to read at the default panel width.
+  messageField: "min-w-0 basis-full",
+  previewHost: "flex min-h-0 flex-col",
+  section: "border-t border-[var(--dcf-harness-color-border)] py-1",
+  sectionHeader: "flex items-center gap-2 px-2",
+  sectionToggle:
+    "flex min-w-0 flex-1 cursor-pointer items-center gap-2 bg-transparent py-1 text-left text-[11px] uppercase text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
+  count: "rounded bg-[var(--dcf-harness-interactive-hover)] px-1.5",
+  link: "cursor-pointer bg-transparent text-primary-700 hover:underline disabled:opacity-50 dark:text-primary-300",
+  empty: "px-3 py-1 text-[var(--dcf-harness-fg-muted)]",
+  error: "px-3 py-1 break-words whitespace-pre-wrap text-[var(--dcf-harness-color-text-danger)]",
+  treeRow: "flex items-center gap-1 pr-1 pl-[calc(0.5rem+var(--dcf-git-level)*0.75rem)] hover:bg-[var(--dcf-harness-interactive-hover)]",
+  treeRowSelected: "bg-[var(--dcf-harness-interactive-hover)]",
+  treeMain:
+    "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 bg-transparent py-1 text-left text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
+  name: "min-w-0 flex-1 truncate",
+  letter: "w-4 shrink-0 rounded text-center font-mono text-[11px] text-[var(--dcf-harness-fg-muted)] bg-[var(--dcf-harness-interactive-hover)]",
+  added: "shrink-0 text-[11px] text-emerald-700 dark:text-emerald-400",
+  removed: "shrink-0 text-[11px] text-red-700 dark:text-red-400",
+  logRow:
+    "flex w-full min-w-0 cursor-pointer flex-col bg-transparent px-3 py-1 text-left text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
+  logLine: "flex min-w-0 items-center gap-2",
+  logMeta: "flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-[11px] text-[var(--dcf-harness-fg-muted)]",
+  refBadge: "shrink-0 rounded border border-[var(--dcf-harness-color-border)] px-1",
+  details: "flex flex-col gap-1 border-t border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] px-3 py-2",
+  message: "m-0 max-h-32 overflow-auto font-mono text-[11px] whitespace-pre-wrap",
+  footer: "flex justify-between gap-2 border-t border-[var(--dcf-harness-color-border)] px-3 py-1 text-[11px] text-[var(--dcf-harness-fg-muted)]",
+  menuAnchor: "fixed z-50",
+  menuPanel:
+    "absolute top-0 left-0 z-40 flex w-56 flex-col gap-0.5 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[13px] [box-shadow:var(--dcf-harness-shadow-popover)]",
+  menuItem:
+    "flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
+  menuItemDanger: "text-[var(--dcf-harness-color-text-danger)]!",
+  menuDivider: "my-1 h-px bg-[var(--dcf-harness-color-border)]",
+} as const satisfies IHarnessGitChangesTheme;

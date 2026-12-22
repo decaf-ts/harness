@@ -1,0 +1,111 @@
+/**
+ * @module harness-git/ui/transport/git.transport
+ * @description Contract between the git screens and the server.
+ * @summary One method per route a screen calls. The screens take an implementation from their
+ * `transport` input, then from {@link GIT_TRANSPORT}, then build a {@link GitClient}.
+ */
+import { InjectionToken, type Provider, type Type } from "@angular/core";
+import type {
+  GitRemovalLoss,
+  GitBranchesView,
+  GitDiffResult,
+  GitFeatureConfig,
+  GitFileResult,
+  GitGraphResult,
+  GitLogEntry,
+  GitMessageSuggestion,
+  GitShowResult,
+  GitStatusResult,
+  GitSuggestInfo,
+  GitSwitchResult,
+  GitWorktreeAddResult,
+  GitWorktreeList,
+  GitWorktreeRemoveResult,
+} from "../../shared/index";
+
+/** Repository and checkout a request is about; absent fields mean the server default. */
+export interface GitTarget {
+  /** One of `GitStatusResult.repositories`. */
+  readonly repo?: string;
+  /** Path of a listed worktree. */
+  readonly worktree?: string;
+}
+
+/** One durable session event, as much of it as the session lens reads. */
+export interface GitSessionEvent {
+  readonly seq: number;
+  readonly type: string;
+  readonly payload: Record<string, unknown>;
+  readonly ts: number;
+}
+
+/** One page of the durable history of a session. */
+export interface GitHistoryPage {
+  readonly records: readonly GitSessionEvent[];
+  readonly hasMore: boolean;
+  /** Last sequence delivered; the next `after`. */
+  readonly cursor: number;
+}
+
+/** Server calls of the git screens. */
+export interface IGitTransport {
+  status(workspaceId: string, target?: GitTarget): Promise<GitStatusResult>;
+  worktrees(workspaceId: string, target?: GitTarget): Promise<GitWorktreeList>;
+  branches(workspaceId: string, target?: GitTarget): Promise<GitBranchesView | null>;
+  log(workspaceId: string, count: number, skip: number, target?: GitTarget): Promise<GitLogEntry[]>;
+  graph(
+    workspaceId: string,
+    count: number,
+    branch?: string,
+    target?: GitTarget
+  ): Promise<GitGraphResult>;
+  diff(
+    workspaceId: string,
+    path: string,
+    staged: boolean,
+    target?: GitTarget
+  ): Promise<GitDiffResult>;
+  commitDiff(workspaceId: string, hash: string, target?: GitTarget): Promise<GitDiffResult>;
+  show(workspaceId: string, rev: string, path: string, target?: GitTarget): Promise<GitShowResult>;
+  file(workspaceId: string, path: string, target?: GitTarget): Promise<GitFileResult>;
+  stage(workspaceId: string, path?: string, target?: GitTarget): Promise<void>;
+  unstage(workspaceId: string, path?: string, target?: GitTarget): Promise<void>;
+  commit(workspaceId: string, message: string, target?: GitTarget): Promise<void>;
+  discard(workspaceId: string, path: string, target?: GitTarget): Promise<void>;
+  revert(workspaceId: string, hash: string, target?: GitTarget): Promise<void>;
+  cherryPick(workspaceId: string, hash: string, target?: GitTarget): Promise<void>;
+  switchBranch(workspaceId: string, branch: string, target?: GitTarget): Promise<GitSwitchResult>;
+  createBranch(workspaceId: string, name: string, target?: GitTarget): Promise<GitSwitchResult>;
+  addWorktree(
+    workspaceId: string,
+    name: string,
+    baseRef?: string,
+    target?: GitTarget
+  ): Promise<GitWorktreeAddResult>;
+  removeWorktree(
+    workspaceId: string,
+    worktreePath: string,
+    options?: { readonly acceptLosses?: readonly GitRemovalLoss[]; readonly deleteBranch?: boolean },
+    target?: GitTarget
+  ): Promise<GitWorktreeRemoveResult>;
+  config(workspaceId: string): Promise<GitFeatureConfig>;
+  /** Live branch-state changes of one workspace (SSE `change`); returns the disposer. */
+  subscribeChanges(workspaceId: string, onChange: () => void): () => void;
+  suggestInfo(workspaceId: string): Promise<GitSuggestInfo>;
+  suggest(workspaceId: string, target?: GitTarget): Promise<GitMessageSuggestion>;
+  /** Absolute address of one workspace file, loadable without the token. */
+  preview(workspaceId: string, path: string): Promise<string>;
+  history(sessionId: string, after: number): Promise<GitHistoryPage>;
+}
+
+/** Application-wide transport of the git screens; optional. */
+export const GIT_TRANSPORT = new InjectionToken<IGitTransport>("GIT_TRANSPORT");
+
+/**
+ * @description Provides an application-wide git transport
+ * @param {Type<IGitTransport>} clazz - injectable implementation.
+ * @returns {Provider} the provider of {@link GIT_TRANSPORT}.
+ */
+export function provideGitTransport(clazz: Type<IGitTransport>): Provider {
+  return { provide: GIT_TRANSPORT, useClass: clazz };
+}

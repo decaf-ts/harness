@@ -1,0 +1,109 @@
+/**
+ * @module harness-git/ui/testing/fake-transport
+ * @description In-memory transport of the git screen specs.
+ */
+import { vi } from "vitest";
+import type {
+  GitStatusResult,
+  GitSwitchResult,
+  GitWorktreeAddResult,
+  GitWorktreeRemoveResult,
+} from "../../shared/index";
+import type { IGitTransport } from "../transport/git.transport";
+
+/** A status of one repository with a staged, a modified and an untracked file. */
+export const FAKE_STATUS: GitStatusResult = {
+  isRepo: true,
+  branch: "main",
+  upstream: "origin/main",
+  ahead: 1,
+  behind: 0,
+  root: "/w",
+  repositories: ["/w"],
+  truncated: false,
+  entries: [
+    { path: "src/a.ts", xy: "M ", staged: { additions: 1, deletions: 1 } },
+    { path: "src/b.ts", xy: " M", unstaged: { additions: 2, deletions: 0 } },
+    { path: "new.txt", xy: "??" },
+  ],
+};
+
+/** The patch every diff of the fake answers. */
+export const FAKE_PATCH = [
+  "diff --git a/src/b.ts b/src/b.ts",
+  "--- a/src/b.ts",
+  "+++ b/src/b.ts",
+  "@@ -1 +1 @@",
+  "-old",
+  "+new",
+].join("\n");
+
+/** A transport whose calls are spies over a fixed repository. */
+export function fakeTransport(status: GitStatusResult = FAKE_STATUS) {
+  const commit = {
+    hash: "abc1234",
+    hashFull: "abc1234def",
+    parents: [],
+    subject: "first commit",
+    message: "",
+    author: "someone",
+    authorTime: 1000,
+    refs: ["HEAD -> main"],
+  };
+  return {
+    status: vi.fn(async () => status),
+    worktrees: vi.fn(async () => ({
+      root: "/w",
+      worktrees: [{ path: "/w", branch: "main", head: "a", main: true, current: true, changes: 3 }],
+    })),
+    branches: vi.fn(async () => ({
+      root: "/w",
+      branch: "main",
+      branches: [{ name: "main", current: true }],
+      dirtyFiles: 3,
+      untrackedFiles: 1,
+      conflicts: 0,
+      operationInProgress: false,
+    })),
+    log: vi.fn(async () => [
+      { hash: "abc1234", hashFull: "abc1234def", subject: "first commit", author: "someone", date: "2020-01-01", refs: "" },
+    ]),
+    graph: vi.fn(async () => ({ root: "/w", branch: "main", entries: [commit], hasMore: false })),
+    diff: vi.fn(async () => ({ diff: FAKE_PATCH })),
+    commitDiff: vi.fn(async () => ({ diff: FAKE_PATCH })),
+    show: vi.fn(async () => ({ content: "new\n" })),
+    file: vi.fn(async () => ({ kind: "text" as const, content: "new\n", size: 4 })),
+    stage: vi.fn(async () => undefined),
+    unstage: vi.fn(async () => undefined),
+    commit: vi.fn(async () => undefined),
+    discard: vi.fn(async () => undefined),
+    revert: vi.fn(async () => undefined),
+    cherryPick: vi.fn(async () => undefined),
+    switchBranch: vi.fn(async (): Promise<GitSwitchResult> => ({ ok: true, branch: "main" })),
+    createBranch: vi.fn(
+      async (_workspaceId: string, name: string): Promise<GitSwitchResult> => ({
+        ok: true,
+        branch: name,
+      })
+    ),
+    addWorktree: vi.fn(
+      async (_workspaceId: string, name: string): Promise<GitWorktreeAddResult> => ({
+        ok: true,
+        path: `/w/.harness/worktrees/${name}`,
+        branch: `wt/${name}`,
+        name,
+      })
+    ),
+    removeWorktree: vi.fn(async (): Promise<GitWorktreeRemoveResult> => ({ ok: true })),
+    config: vi.fn(async () => ({
+      autoIsolate: false,
+      autoBaseline: "current" as const,
+      worktreesHome: "/w/.harness/worktrees",
+    })),
+    subscribeChanges: vi.fn(() => () => undefined),
+    suggestInfo: vi.fn(async () => ({ enabled: true, available: true })),
+    suggest: vi.fn(async () => ({ message: "suggested", provider: "p", model: "m" })),
+    preview: vi.fn(async (_workspaceId: string, path: string) => `/git-preview/t/${path}`),
+    history: vi.fn(async () => ({ records: [], hasMore: false, cursor: -1 })),
+  } satisfies Partial<IGitTransport>;
+}
