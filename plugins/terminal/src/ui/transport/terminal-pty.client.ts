@@ -171,6 +171,7 @@ export class TerminalPtyClient implements TerminalPtyTransport {
 
   /**
    * @description Close a session and terminate its process
+   * @summary The request is sent with `keepalive`, so it completes even when the page is being left.
    * @param {string} owner - PTY owner.
    * @param {string} id - PTY session id.
    * @return {Promise<TerminalPtyStateFrame>} Exited state frame.
@@ -183,7 +184,8 @@ export class TerminalPtyClient implements TerminalPtyTransport {
       "POST",
       path,
       owner,
-      {}
+      {},
+      true
     );
     return this.expectType(frame, "state", `POST ${path}`);
   }
@@ -192,7 +194,8 @@ export class TerminalPtyClient implements TerminalPtyTransport {
     method: "GET" | "POST",
     path: string,
     owner: string,
-    body?: Record<string, unknown>
+    body?: Record<string, unknown>,
+    keepalive = false
   ): Promise<T> {
     const url = `${this.baseUrl}${path}?owner=${encodeURIComponent(owner)}`;
     const headers: Record<string, string> = { Accept: "application/json" };
@@ -204,6 +207,7 @@ export class TerminalPtyClient implements TerminalPtyTransport {
         method,
         headers,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        ...(keepalive ? { keepalive } : {}),
       });
     } catch (error) {
       throw new HarnessTerminalClientError(

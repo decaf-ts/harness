@@ -8,7 +8,8 @@
  * emulator input and resize events, polls the session every 700 ms sequentially, surfaces failures
  * in a notice with a `role="alert"` and Reconnect or New terminal (the status line is screen-reader
  * only while healthy), and closes the session once on destroy. A session whose open response arrives
- * after destroy, or after a newer open, is closed as soon as it arrives.
+ * after destroy, or after a newer open, is closed as soon as it arrives. Leaving or reloading the page
+ * closes the session too, and a page restored from the back/forward cache opens a new one.
  * @class TerminalComponent
  * @memberOf module:harness-terminal/ui/components/terminal/terminal.component
  */
@@ -16,6 +17,7 @@ import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
+  HostListener,
   OnDestroy,
   OnInit,
   computed,
@@ -161,6 +163,28 @@ export class TerminalComponent implements OnInit, OnDestroy {
     this.clearPollTimer();
     const sessionId = this.state().sessionId;
     if (sessionId) this.closeOnce(sessionId);
+  }
+
+  /**
+   * @description Closes the session when the page is reloaded, left or closed, because Angular does not
+   * destroy the component then. A session still opening has no known id yet and is not closed.
+   * @returns {void}
+   */
+  @HostListener("window:pagehide")
+  protected handlePageHide(): void {
+    const sessionId = this.state().sessionId;
+    if (sessionId) this.closeOnce(sessionId);
+  }
+
+  /**
+   * @description Opens a new session when the page returns from the back/forward cache, because its old
+   * one was closed when the page was left.
+   * @param {PageTransitionEvent} event - Page event; `persisted` is `false` on a normal load.
+   * @returns {void}
+   */
+  @HostListener("window:pageshow", ["$event"])
+  protected handlePageShow(event: PageTransitionEvent): void {
+    if (event.persisted) this.handleNewTerminal();
   }
 
   /**
