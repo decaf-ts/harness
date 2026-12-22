@@ -1,0 +1,1098 @@
+{
+ "wide-light": {
+  "save": [
+   [
+    "Save",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ]
+  ],
+  "pairs": [
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "evals",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "evals",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-project-settings",
+    "rgb(18, 18, 18)",
+    "oklch(1 0 0)",
+    18.73
+   ],
+   [
+    "harness-projects-page",
+    "rgb(18, 18, 18)",
+    "oklch(1 0 0)",
+    18.73
+   ],
+   [
+    "harness-scoped-credentials",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-scoped-integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-provider-manager",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-recovery-card",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-agent-editor",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-agent-editor",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-agent-library",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-agent-test-bench",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "studio",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-workflow-canvas",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-workspaces-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ]
+  ],
+  "saveHover": [
+   [
+    "Save",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ]
+  ],
+  "pairsHover": [
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "evals",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "evals",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-project-settings",
+    "rgb(18, 18, 18)",
+    "oklch(1 0 0)",
+    18.73
+   ],
+   [
+    "harness-projects-page",
+    "rgb(18, 18, 18)",
+    "oklch(1 0 0)",
+    18.73
+   ],
+   [
+    "harness-scoped-credentials",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-scoped-integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-provider-manager",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-recovery-card",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-agent-editor",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-agent-editor",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-agent-library",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-agent-test-bench",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "studio",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-workflow-canvas",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-workspaces-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ]
+  ]
+ },
+ "wide-dark": {
+  "save": [
+   [
+    "Save",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ]
+  ],
+  "pairs": [
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "evals",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "evals",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-project-settings",
+    "rgb(244, 245, 246)",
+    "oklch(0.3 0.002 250)",
+    12.46
+   ],
+   [
+    "harness-projects-page",
+    "rgb(244, 245, 246)",
+    "oklch(0.3 0.002 250)",
+    12.46
+   ],
+   [
+    "harness-scoped-credentials",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-scoped-integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-provider-manager",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-recovery-card",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-agent-editor",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-agent-editor",
+    "oklch(0.21 0.034 264.665)",
+    "oklch(0.929998 0.00141494 250)",
+    14.47
+   ],
+   [
+    "harness-agent-library",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-agent-test-bench",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "studio",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-workflow-canvas",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "harness-workspaces-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ]
+  ],
+  "saveHover": [
+   [
+    "Save",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ]
+  ],
+  "pairsHover": [
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.929998 0.00141494 250)",
+    16.41
+   ],
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "evals",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.929998 0.00141494 250)",
+    16.41
+   ],
+   [
+    "evals",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.929998 0.00141494 250)",
+    1.23
+   ],
+   [
+    "harness-project-settings",
+    "rgb(244, 245, 246)",
+    "oklch(0.3 0.002 250)",
+    12.46
+   ],
+   [
+    "harness-projects-page",
+    "rgb(244, 245, 246)",
+    "oklch(0.3 0.002 250)",
+    12.46
+   ],
+   [
+    "harness-scoped-credentials",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-scoped-integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-provider-manager",
+    "rgb(255, 255, 255)",
+    "oklch(0.929998 0.00141494 250)",
+    1.23
+   ],
+   [
+    "harness-recovery-card",
+    "rgb(255, 255, 255)",
+    "oklch(0.929998 0.00141494 250)",
+    1.23
+   ],
+   [
+    "harness-agent-editor",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-agent-editor",
+    "oklch(0.21 0.034 264.665)",
+    "oklch(0.949997 0.0010249 250)",
+    15.31
+   ],
+   [
+    "harness-agent-library",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-agent-test-bench",
+    "rgb(255, 255, 255)",
+    "oklch(0.929998 0.00141494 250)",
+    1.23
+   ],
+   [
+    "studio",
+    "rgb(255, 255, 255)",
+    "oklch(0.929998 0.00141494 250)",
+    1.23
+   ],
+   [
+    "harness-workflow-canvas",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.929998 0.00141494 250)",
+    16.41
+   ],
+   [
+    "harness-workspaces-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ]
+  ]
+ },
+ "narrow390-light": {
+  "save": [
+   [
+    "Save",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ]
+  ],
+  "pairs": [
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "evals",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "evals",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-project-settings",
+    "rgb(18, 18, 18)",
+    "oklch(1 0 0)",
+    18.73
+   ],
+   [
+    "harness-projects-page",
+    "rgb(18, 18, 18)",
+    "oklch(1 0 0)",
+    18.73
+   ],
+   [
+    "harness-scoped-credentials",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-scoped-integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-provider-manager",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-recovery-card",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-agent-editor",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-agent-editor",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-agent-library",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-agent-test-bench",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "studio",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-workflow-canvas",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-workspaces-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ]
+  ],
+  "saveHover": [
+   [
+    "Save",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ]
+  ],
+  "pairsHover": [
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-board-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "evals",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "evals",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-project-settings",
+    "rgb(18, 18, 18)",
+    "oklch(1 0 0)",
+    18.73
+   ],
+   [
+    "harness-projects-page",
+    "rgb(18, 18, 18)",
+    "oklch(1 0 0)",
+    18.73
+   ],
+   [
+    "harness-scoped-credentials",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-scoped-integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ],
+   [
+    "harness-provider-manager",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-recovery-card",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-agent-editor",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-agent-editor",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-agent-library",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-agent-test-bench",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "studio",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-workflow-canvas",
+    "rgb(255, 255, 255)",
+    "oklch(0.204 0 0)",
+    17.93
+   ],
+   [
+    "harness-workspaces-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.24 0 0)",
+    16.48
+   ]
+  ]
+ },
+ "narrow390-dark": {
+  "save": [
+   [
+    "Save",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ]
+  ],
+  "pairs": [
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "evals",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "evals",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-project-settings",
+    "rgb(244, 245, 246)",
+    "oklch(0.3 0.002 250)",
+    12.46
+   ],
+   [
+    "harness-projects-page",
+    "rgb(244, 245, 246)",
+    "oklch(0.3 0.002 250)",
+    12.46
+   ],
+   [
+    "harness-scoped-credentials",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-scoped-integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-provider-manager",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-recovery-card",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-agent-editor",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-agent-editor",
+    "oklch(0.21 0.034 264.665)",
+    "oklch(0.929998 0.00141494 250)",
+    14.47
+   ],
+   [
+    "harness-agent-library",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-agent-test-bench",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "studio",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-workflow-canvas",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "harness-workspaces-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ]
+  ],
+  "saveHover": [
+   [
+    "Save",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ]
+  ],
+  "pairsHover": [
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.929998 0.00141494 250)",
+    16.41
+   ],
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "harness-board-page",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "evals",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.929998 0.00141494 250)",
+    16.41
+   ],
+   [
+    "evals",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.9 0.002 250)",
+    14.95
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.929998 0.00141494 250)",
+    1.23
+   ],
+   [
+    "harness-project-settings",
+    "rgb(244, 245, 246)",
+    "oklch(0.3 0.002 250)",
+    12.46
+   ],
+   [
+    "harness-projects-page",
+    "rgb(244, 245, 246)",
+    "oklch(0.3 0.002 250)",
+    12.46
+   ],
+   [
+    "harness-scoped-credentials",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-scoped-integrations",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-provider-manager",
+    "rgb(255, 255, 255)",
+    "oklch(0.929998 0.00141494 250)",
+    1.23
+   ],
+   [
+    "harness-recovery-card",
+    "rgb(255, 255, 255)",
+    "oklch(0.929998 0.00141494 250)",
+    1.23
+   ],
+   [
+    "harness-agent-editor",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-agent-editor",
+    "oklch(0.21 0.034 264.665)",
+    "oklch(0.949997 0.0010249 250)",
+    15.31
+   ],
+   [
+    "harness-agent-library",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ],
+   [
+    "harness-agent-test-bench",
+    "rgb(255, 255, 255)",
+    "oklch(0.929998 0.00141494 250)",
+    1.23
+   ],
+   [
+    "studio",
+    "rgb(255, 255, 255)",
+    "oklch(0.929998 0.00141494 250)",
+    1.23
+   ],
+   [
+    "harness-workflow-canvas",
+    "oklch(0.13 0.028 261.692)",
+    "oklch(0.929998 0.00141494 250)",
+    16.41
+   ],
+   [
+    "harness-workspaces-page",
+    "rgb(255, 255, 255)",
+    "oklch(0.9 0.002 250)",
+    1.35
+   ]
+  ]
+ }
+}
