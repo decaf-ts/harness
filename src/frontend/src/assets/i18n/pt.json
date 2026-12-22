@@ -71,7 +71,8 @@
     "modal": {
       "close": "Fechar",
       "expand": "Expandir para tela cheia",
-      "collapse": "Sair da tela cheia"
+      "collapse": "Sair da tela cheia",
+      "resize": "Redimensionar janela"
     },
     "pathInput": {
       "browse": "Procurar pastas",

@@ -71,7 +71,8 @@
     "modal": {
       "close": "Close",
       "expand": "Expand to full screen",
-      "collapse": "Exit full screen"
+      "collapse": "Exit full screen",
+      "resize": "Resize dialog"
     },
     "pathInput": {
       "browse": "Browse folders",
