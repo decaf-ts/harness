@@ -1,21 +1,126 @@
 /**
  * @module harness-hooks/backend/bundle
  * @description Bundle registration of the hooks plugin.
- * @summary Scaffold placeholder; the runner, trust store, bridge and controller
- * are registered by the following slices.
+ * @summary Resolves the host `harness-subprocess`, `harness-redaction` and
+ * workspace registry services, initializes {@link HookBridgeService} on the
+ * lifecycle seams, and moves the tool guard after the hooks handler so guard
+ * mode `auto` still runs `PreToolUse` hooks. Every effect is pushed through
+ * `ctx.effect`, so disabling the plugin unwinds the bridge and drains detached
+ * runs.
  */
+import "reflect-metadata";
+import { Service } from "@decaf-ts/core";
 import { defineBundle } from "@decaf-ts/integrations/plugins/sdk";
 import type { PluginContext } from "@decaf-ts/ui-decorators/plugin";
+import { normalizeHooksSettings } from "../shared/settings.js";
+import type { HooksSettings } from "../shared/contracts.js";
+import {
+  HookBridgeService,
+  type HookBusLike,
+  type HookRedactionLike,
+  type HookSessionsLike,
+  type HookToolsLike,
+} from "./services/HookBridgeService.js";
+import { HookTrustStore } from "./services/HookTrustStore.js";
+import type { HookSubprocessLike } from "./runner/run-hook.js";
+
+interface HooksBundleContext {
+  config?: Readonly<Record<string, unknown>>;
+  onConfigChange?: (
+    handler: (
+      config: Readonly<Record<string, unknown>>,
+      changedKeys: ReadonlyArray<string>
+    ) => void
+  ) => () => void;
+  bus: HookBusLike;
+  sessions: HookSessionsLike;
+  tools: HookToolsLike & {
+    configure(config: Record<string, unknown>, ...args: any[]): void;
+  };
+  registerController?(controller: unknown, options?: { always?: boolean }): () => void;
+  resolve?<T>(key: string): T;
+  require?<T>(key: string): T;
+  effect(disposer: () => void | Promise<void>, options?: any): void;
+  context: unknown;
+}
+
+function resolveService<T>(ctx: HooksBundleContext, key: string): T {
+  for (const fn of [ctx.require, ctx.resolve]) {
+    if (typeof fn === "function") {
+      try {
+        const value = fn.call(ctx, key);
+        if (value !== undefined && value !== null) return value as T;
+      } catch {
+        // Try the next resolver.
+      }
+    }
+  }
+  return Service.get(key as any) as unknown as T;
+}
 
 /**
  * @description Hooks harness bundle
+ * @summary Registers the lifecycle bridge and its service dependencies. The
+ * REST surface is contributed by the same bundle when the host supports
+ * controllers.
  * @const hooksBundle
  * @category Plugins
  */
 export const hooksBundle = defineBundle({
   name: "hooks",
-  register(_ctx: PluginContext): void {
-    // Registrations are added by the runner and bridge slices.
+  async register(context: PluginContext): Promise<void> {
+    const ctx = context as unknown as HooksBundleContext;
+    let currentSettings: HooksSettings = normalizeHooksSettings(ctx.config);
+    const getSettings = (): HooksSettings => currentSettings;
+    if (typeof ctx.onConfigChange === "function") {
+      ctx.effect(
+        ctx.onConfigChange((config) => {
+          currentSettings = normalizeHooksSettings(config);
+        })
+      );
+    }
+    const trustStore = Service.get<HookTrustStore>("harness-hooks-trust");
+    const bridge = Service.get<HookBridgeService>("harness-hooks-bridge");
+    const subprocess = resolveService<HookSubprocessLike>(
+      ctx,
+      "harness-subprocess"
+    );
+    const redaction = resolveService<HookRedactionLike>(
+      ctx,
+      "harness-redaction"
+    );
+    const contextArgs = ctx.context === undefined ? [] : [ctx.context];
+    const disposeBridge = await bridge.initialize(
+      {
+        bus: ctx.bus,
+        sessions: ctx.sessions,
+        tools: ctx.tools,
+        subprocess,
+        redaction,
+        trustStore,
+        getSettings,
+        workspaceRoot: () => {
+          const configured = ctx.tools.settings(...contextArgs)?.workspaceRoot;
+          return typeof configured === "string" && configured.length > 0
+            ? configured
+            : process.cwd();
+        },
+        workspaceRegistry: () => {
+          try {
+            return Service.get<any>("harness-workspace-registry");
+          } catch {
+            return undefined;
+          }
+        },
+        context: ctx.context,
+      },
+      ctx.context as any
+    );
+    ctx.effect(disposeBridge);
+    // The guard listener is registered first and ends the bail channel on
+    // `auto` allow; re-registering it after our handler lets PreToolUse hooks
+    // run before the guard in every guard mode.
+    ctx.tools.configure({}, ctx.context);
   },
 });
 

@@ -34,7 +34,8 @@
       "capabilities": [
         "controllers",
         "services",
-        "events"
+        "events",
+        "tools"
       ],
       "entry": "./dist/index.js",
       "config": {
