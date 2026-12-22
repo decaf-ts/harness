@@ -1,0 +1,29 @@
+Reviewer live run on a scratch copy of 5836f06 (API 3697, web 4497, mock provider, isolated home and data).
+ids {"S":"222b16dc-8a29-4859-8644-ba2d0c2b727d"}
+1 opened old S: {"url":"?sessionId=222b16dc-8a29-4859-8644-ba2d0c2b727d","rows":["222b16dc-8a2|Old S 6min|d0|icons0|CURRENT","ca26655e-9c0|Forked session Old S 3min|d1|icons1|","a8e20ecf-137|Newer 6 6min|d0|icons0|","15229981-356|Newer 5 6min|d0|icons0|","841fcb5e-028|Newer 4 6min|d0|icons0|","3695aa59-cc9|Newer 3 6min|d0|icons0|"],"tabs":["Old S*","New tab*"]}
+  POST /sessions/<id>/fork 200
+2 forked S: {"url":"?sessionId=b5641aaf-0e98-4e6a-86c2-9b164dd42b89","rows":["222b16dc-8a2|Old S 6min|d0|icons0|","b5641aaf-0e9|Forked session Old S now|d1|icons1|CURRENT","ca26655e-9c0|Forked session Old S 3min|d1|icons1|","a8e20ecf-137|Newer 6 6min|d0|icons0|","15229981-356|Newer 5 6min|d0|icons0|","841fcb5e-028|Newer 4 6min|d0|icons0|","3695aa59-cc9|Newer 3 6min|d0|icons0|"],"tabs":["Old S","Old S*","New tab*"]}
+no menu btn
+no menu btn
+3 reloaded: {"url":"?sessionId=b5641aaf-0e98-4e6a-86c2-9b164dd42b89","rows":["222b16dc-8a2|Old S 6min|d0|icons0|","b5641aaf-0e9|Forked session Old S now|d1|icons1|CURRENT","ca26655e-9c0|Forked session Old S 4min|d1|icons1|","a8e20ecf-137|Newer 6 6min|d0|icons0|","15229981-356|Newer 5 6min|d0|icons0|","841fcb5e-028|Newer 4 6min|d0|icons0|","3695aa59-cc9|Newer 3 6min|d0|icons0|"],"tabs":["Old S*","New tab*"]}
+tab sessions-list-session-222b16dc-8a29-4859-8644-ba2d0c2b727d | Old S 6min | oklch(0.64 0 0) solid 2px
+tab sessions-list-session-b5641aaf-0e98-4e6a-86c2-9b164dd42b89 | Forked session Old S now | oklch(0.64 0 0) solid 2px
+tab sessions-list-session-ca26655e-9c01-4654-9eae-c9e66763ccfc | Forked session Old S 4min | oklch(0.64 0 0) solid 2px
+tab sessions-list-session-a8e20ecf-1377-4445-b22d-f7430e9b168d | Newer 6 6min | oklch(0.64 0 0) solid 2px
+3b Enter on S row: {"url":"?sessionId=222b16dc-8a29-4859-8644-ba2d0c2b727d","rows":["222b16dc-8a2|Old S 6min|d0|icons0|CURRENT","b5641aaf-0e9|Forked session Old S now|d1|icons1|","ca26655e-9c0|Forked session Old S 4min|d1|icons1|","a8e20ecf-137|Newer 6 6min|d0|icons0|","15229981-356|Newer 5 6min|d0|icons0|","841fcb5e-028|Newer 4 6min|d0|icons0|","3695aa59-cc9|Newer 3 6min|d0|icons0|"],"tabs":["Old S","Old S*","New tab*"]}
+3c Enter on fork row: {"url":"?sessionId=b5641aaf-0e98-4e6a-86c2-9b164dd42b89","rows":["222b16dc-8a2|Old S 6min|d0|icons0|","b5641aaf-0e9|Forked session Old S now|d1|icons1|CURRENT","ca26655e-9c0|Forked session Old S 4min|d1|icons1|","a8e20ecf-137|Newer 6 6min|d0|icons0|","15229981-356|Newer 5 6min|d0|icons0|","841fcb5e-028|Newer 4 6min|d0|icons0|","3695aa59-cc9|Newer 3 6min|d0|icons0|"],"tabs":["Old S*","Old S","New tab*"]}
+  POST /sessions/<id>/fork 200
+4 second fork of S (3 turns): {"url":"?sessionId=589e9b99-b86c-4b4a-b73a-e06871289535","rows":["222b16dc-8a2|Old S 6min|d0|icons0|","589e9b99-b86|Forked session Old S now|d1|icons1|CURRENT","b5641aaf-0e9|Forked session Old S now|d1|icons1|","ca26655e-9c0|Forked session Old S 4min|d1|icons1|","a8e20ecf-137|Newer 6 6min|d0|icons0|","15229981-356|Newer 5 6min|d0|icons0|","841fcb5e-028|Newer 4 6min|d0|icons0|","3695aa59-cc9|Newer 3 6min|d0|icons0|"],"tabs":["Old S","Old S*","New tab*"]}
+5 fork F2 opened, before roll back: {"url":"?sessionId=589e9b99-b86c-4b4a-b73a-e06871289535","rows":["222b16dc-8a2|Old S 6min|d0|icons0|","589e9b99-b86|Forked session Old S now|d1|icons1|CURRENT","b5641aaf-0e9|Forked session Old S now|d1|icons1|","ca26655e-9c0|Forked session Old S 4min|d1|icons1|","a8e20ecf-137|Newer 6 6min|d0|icons0|","15229981-356|Newer 5 6min|d0|icons0|","841fcb5e-028|Newer 4 6min|d0|icons0|","3695aa59-cc9|Newer 3 6min|d0|icons0|"],"tabs":["Old S*","New tab*"]}
+  POST /sessions/<id>/rewind 200
+6 rolled back INSIDE fork F2: {"url":"?sessionId=rewind-486bfb096c60a01fb0c7b6393c124ec1","rows":["rewind-486bf|Old S now|d0|icons0|CURRENT","222b16dc-8a2|Old S 7min|d0|icons0|","b5641aaf-0e9|Forked session Old S now|d1|icons1|","ca26655e-9c0|Forked session Old S 4min|d1|icons1|","a8e20ecf-137|Newer 6 6min|d0|icons0|","15229981-356|Newer 5 6min|d0|icons0|","841fcb5e-028|Newer 4 7min|d0|icons0|"],"tabs":["Old S*","New tab*"]}
+no menu btn
+no menu btn
+  POST /sessions/<id>/rewind 200
+7 rolled back source S, which has fork F: {"url":"?sessionId=rewind-c16822438ff1caf80c9838bd34512139","rows":["rewind-c1682|Old S now|d0|icons0|CURRENT","rewind-486bf|Old S now|d0|icons0|","b5641aaf-0e9|Forked session Old S 1min|d0|icons1|","ca26655e-9c0|Forked session Old S 4min|d0|icons1|","a8e20ecf-137|Newer 6 7min|d0|icons0|"],"tabs":["Old S*","New tab*"]}
+no menu btn
+no menu btn
+8 reloaded: {"url":"?sessionId=rewind-c16822438ff1caf80c9838bd34512139","rows":["rewind-c1682|Old S now|d0|icons0|CURRENT","rewind-486bf|Old S now|d0|icons0|","b5641aaf-0e9|Forked session Old S 1min|d0|icons1|","ca26655e-9c0|Forked session Old S 5min|d0|icons1|","a8e20ecf-137|Newer 6 7min|d0|icons0|"],"tabs":["Old S*","New tab*"]}
+api [{"id":"rewind-c168224","parent":"222b16dc-8a29-","origin":"rewind","status":"active","ws":true},{"id":"rewind-486bfb0","parent":"589e9b99-b86c-","origin":"rewind","status":"active","ws":true},{"id":"589e9b99-b86c-","parent":"222b16dc-8a29-","origin":"fork","status":"archived","ws":true},{"id":"b5641aaf-0e98-","parent":"222b16dc-8a29-","origin":"fork","status":"active","ws":true},{"id":"ca26655e-9c01-","parent":"222b16dc-8a29-","origin":"fork","status":"active","ws":true},{"id":"222b16dc-8a29-","status":"archived","ws":true}]
+registry ids ["589e9b99-b86c-","b5641aaf-0e98-","ca26655e-9c01-","a8e20ecf-1377-","15229981-356a-","841fcb5e-0285-","3695aa59-cc97-","3a6629eb-eb24-","fad56553-68e2-","222b16dc-8a29-"]
+console errors Failed to load resource: the server responded with a status of 404 (Not Found)
