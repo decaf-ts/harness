@@ -377,6 +377,30 @@ ngx-decaf-harness-right-panel ngx-decaf-searchbar [class~="bg-white"] {
   color: var(--dcf-harness-fg);
 }
 
+// The neutral border rules below are unlayered and beat every border utility. These mixins give the
+// colour back to the utility of a state tone; `:where` keeps the specificity of the rule they extend.
+$border-tones: error, success, warning, primary, secondary-light;
+
+@mixin keep-toned-border {
+  @each $tone in $border-tones {
+    &:where([class*=" border-#{$tone}-"]) {
+      border-color: revert-layer;
+    }
+  }
+}
+
+@mixin keep-toned-side {
+  @each $tone in $border-tones {
+    &:where([class*=" border-l-#{$tone}-"]) {
+      border-left-color: revert-layer;
+    }
+
+    &:where([class*=" border-s-#{$tone}-"]) {
+      border-inline-start-color: revert-layer;
+    }
+  }
+}
+
 // Library class maps still paint Tailwind grays (TICKET-21-12-2026-18). These
 // rules are unlayered, so they win over the library utilities once, app-wide
 // (overlays included). Fields, cards and dividers take the composer/menu tokens.
@@ -386,6 +410,8 @@ ngx-decaf-harness-right-panel ngx-decaf-searchbar [class~="bg-white"] {
 [class~="dark:border-gray-700"],
 [class~="dark:border-gray-800"] {
   border-color: var(--dcf-harness-color-border);
+
+  @include keep-toned-side;
 }
 
 [class~="text-gray-400"],
@@ -414,6 +440,9 @@ ngx-decaf-harness-right-panel ngx-decaf-searchbar [class~="bg-white"] {
   background-color: var(--dcf-harness-card-background);
   border-color: var(--dcf-harness-color-border);
   color: var(--dcf-harness-card-foreground);
+
+  @include keep-toned-border;
+  @include keep-toned-side;
 }
 
 // Fields: inputs, textareas, selects, select triggers and search shells.
