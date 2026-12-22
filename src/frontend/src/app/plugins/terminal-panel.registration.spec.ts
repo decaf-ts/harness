@@ -4,7 +4,11 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { provideTranslateService } from "@ngx-translate/core";
 import { WorkspaceService } from "@harness/ui";
-import { HarnessRightPanelComponent, rightPanelEntries } from "@harness/ui";
+import {
+  HarnessPreferencesService,
+  HarnessRightPanelComponent,
+  rightPanelEntries,
+} from "@harness/ui";
 import "./panel-stubs.registration";
 import {
   TERMINAL_PANEL_ENTRY,
@@ -46,7 +50,19 @@ describe("workspace terminal registration", () => {
     configureTestBed([
       {
         provide: WorkspaceService,
-        useValue: { activeSessionId: signal<string | null>(null) },
+        useValue: {
+          activeSessionId: signal<string | null>(null),
+          activeWorkspaceId: signal<string | null>(null),
+          activeWorkspace: signal<{
+            workspaceId: string;
+            title: string;
+            path: string;
+          } | null>(null),
+        },
+      },
+      {
+        provide: HarnessPreferencesService,
+        useValue: { workspace: signal({ defaultEditor: "" }) },
       },
     ]);
     installFetch((url) => {
