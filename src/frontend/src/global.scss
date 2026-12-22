@@ -431,12 +431,36 @@ select,
     border-color: var(--dcf-harness-alias-border-focus);
     --tw-ring-color: color-mix(in oklch, var(--dcf-harness-alias-border-focus) 30%, transparent);
   }
+
+  // This unlayered rule also beats the library state utilities, so it paints the state itself.
+  // `:where` keeps the specificity below the transparent select trigger further down.
+  &:where([class*="border-error"]) {
+    border-color: var(--dcf-harness-color-danger);
+    --tw-ring-color: color-mix(in oklch, var(--dcf-harness-color-danger) 30%, transparent);
+  }
+
+  &:where([class*="border-success"]) {
+    border-color: var(--dcf-harness-color-success);
+    --tw-ring-color: color-mix(in oklch, var(--dcf-harness-color-success) 30%, transparent);
+  }
 }
 
 // The library select nests a bordered trigger inside a bordered box: one border.
 [class~="min-h-9"][class~="border"] [role="combobox"] {
   background-color: transparent;
   border-color: transparent;
+}
+
+// The box is the only border left, so it shows the state of the select inside it. A multi-select is
+// box and trigger in one element, and the card rule above paints its border.
+[class~="min-h-9"][class~="border"][role="combobox"][class*="border-error"],
+[class~="min-h-9"][class~="border"]:has([role="combobox"][class*="border-error"]) {
+  border-color: var(--dcf-harness-color-danger);
+}
+
+[class~="min-h-9"][class~="border"][role="combobox"][class*="border-success"],
+[class~="min-h-9"][class~="border"]:has([role="combobox"][class*="border-success"]) {
+  border-color: var(--dcf-harness-color-success);
 }
 
 input::placeholder,
