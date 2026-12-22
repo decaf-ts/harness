@@ -5,6 +5,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
+import type { SubagentService } from "../../../src/core/subagent/SubagentService";
 import type { LlmSelector } from "../../../src/core/llm/LlmSelector";
 import type { HarnessServer } from "../../../src/server/bootstrap";
 import { bootHarness, postJson, request, serverUrl } from "./server-support";
@@ -192,6 +193,20 @@ describe("the composer's model reaches the turn", () => {
         { messages: [], reasoning: { effort: "medium" } }
       )
     ).toMatchObject({ reasoning_effort: "medium" });
+  });
+
+  it("runs a subagent on the provider, model and effort of its parent", async () => {
+    const id = await newSession();
+    await send(id, { provider: "deepseek", model: "deepseek-v4-pro", reasoningEffort: "max" });
+    await turnRequests(1);
+    const subagents = Service.get<SubagentService>("harness-subagents");
+    await subagents.fork({ parentSessionId: id, prompt: "delegated" });
+    const child = (await turnRequests(2))[1];
+    expect([child.host, child.body.model, child.body.reasoning_effort]).toEqual([
+      "second",
+      "deepseek-v4-pro",
+      "max",
+    ]);
   });
 
   it("keeps the provider and effort in a fork", async () => {

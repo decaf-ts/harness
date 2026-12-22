@@ -584,11 +584,17 @@ export class AgentLoopService extends Service {
     }
 
     const session = await this.ensureSession(sessionId, options, ...args);
+    // Without an override the turn runs where the session does: a resumed or
+    // delegated turn must not move to the booted provider.
+    const stored =
+      session.provider && session.model && this.llm?.hasProvider(session.provider)
+        ? { provider: session.provider, model: session.model }
+        : undefined;
     const agent = this.createAgent(
       {
         id: options.agentId,
         sessionId,
-        model: options.model ?? session.model,
+        model: options.model ?? stored ?? session.model,
       },
       ...args
     );
@@ -596,7 +602,7 @@ export class AgentLoopService extends Service {
     const entry = agent.enqueue(input);
     const llm = await this.resolveLlm(options, ...args);
     const model = this.normalizeModel(
-      options.model ?? agent.model ?? session.model ?? llm.modelName
+      options.model ?? stored ?? agent.model ?? session.model ?? llm.modelName
     );
     if (!model) {
       throw new HarnessError(
