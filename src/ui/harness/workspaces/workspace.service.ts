@@ -272,6 +272,8 @@ export class WorkspaceService {
   // FUTURE SPLIT -> WorkspaceChatSettingsService: composer model/effort/approval settings
   /** Models offered by the composer selector. */
   readonly models = signal<AgentChatModel[]>([]);
+  /** Whether the catalogue answered and offers no model: no provider is configured. */
+  readonly noProvider = signal(false);
   /** Selected model, or `null` until the catalogue loads. */
   readonly selectedModel = signal<AgentChatModel | null>(null);
   /** Selected reasoning effort id, or `null` for the provider default. */
@@ -628,6 +630,8 @@ export class WorkspaceService {
   /** Loads the page data once and applies the route query params. */
   init(): Promise<void> {
     if (!this.initPromise) this.initPromise = this.initialize();
+    // A provider added in the settings since the first load must show on return.
+    else void this.loadModels();
     return this.initPromise;
   }
 
@@ -1007,8 +1011,14 @@ export class WorkspaceService {
       const providers = await this.api.aiProviders();
       const models = modelsOf(Array.isArray(providers) ? providers : []);
       this.models.set(models);
-      if (!this.selectedModel() && models.length > 0) {
-        this.selectModel(models[0]);
+      this.noProvider.set(models.length === 0);
+      const selected = this.selectedModel();
+      const kept = models.find(
+        (entry) => entry.id === selected?.id && entry.providerId === selected?.providerId
+      );
+      if (!kept) {
+        if (models.length > 0) this.selectModel(models[0]);
+        else this.selectedModel.set(null);
       }
     } catch {
       // The selector renders the empty list when the provider catalogue is unavailable.

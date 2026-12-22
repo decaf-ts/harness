@@ -34,7 +34,7 @@ export class AiController {
    */
   @Get("providers")
   providers() {
-    return llm().providers();
+    return llm().configuredProviders();
   }
 
   /**

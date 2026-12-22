@@ -363,6 +363,17 @@
         }
       </div>
     }
+    <div [class]="theme.noProvider" role="status" data-testid="workspace-no-provider">
+      @if (page.noProvider()) {
+        <span>{{ 'harness.workspace.no_provider' | translate }}</span>
+        <ngx-decaf-button
+          fill="clear"
+          size="small"
+          data-testid="workspace-no-provider-settings"
+          (clickEvent)="handleManageProviders()"
+        >{{ 'harness.workspace.no_provider_link' | translate }}</ngx-decaf-button>
+      }
+    </div>
     <div [class]="theme.mockNotice" role="status" data-testid="workspace-mock-notice">
       @if (selectedModel()?.providerId === 'mock') {
         <ngx-decaf-badge size="small" shape="rounded" fill="light" color="warning">{{ 'harness.workspace.mock_notice' | translate }}</ngx-decaf-badge>

@@ -60,6 +60,7 @@ export interface IHarnessWorkspaceChatTheme {
   readonly footerCounterValue: string;
   readonly footerBranch: string;
   readonly mockNotice: string;
+  readonly noProvider: string;
 }
 
 export const harnessWorkspaceChatTheme = {
@@ -118,6 +119,8 @@ export const harnessWorkspaceChatTheme = {
   footerBranch: 'min-w-0 overflow-hidden whitespace-nowrap',
   // In flow below the footer, so it never covers it; the empty live region cancels the column gap.
   mockNotice: 'flex w-full justify-end empty:-mt-2',
+  noProvider:
+    'flex w-full flex-wrap items-center justify-end gap-2 text-sm text-gray-600 empty:-mt-2 dark:text-gray-300',
 } as const satisfies IHarnessWorkspaceChatTheme;
 
 /**

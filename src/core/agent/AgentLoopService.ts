@@ -1165,20 +1165,20 @@ export class AgentLoopService extends Service {
         selection: primary,
       };
     }
-    // A turn that names another provider than the booted one is sent to it.
-    if (
+    // A turn that names another provider than the booted one (or one whose
+    // saved settings changed) is sent through that provider's own client.
+    const direct =
       llm instanceof LlmSelector &&
       llm.ready &&
-      primary.provider !== llm.provider &&
-      llm.hasProvider(primary.provider)
-    ) {
-      llm = await llm.clientFor(primary.provider, primary.model, ...args);
-    }
+      llm.hasProvider(primary.provider) &&
+      (primary.provider !== llm.provider || llm.hasOverride(primary.provider))
+        ? await llm.clientFor(primary.provider, primary.model, ...args)
+        : llm;
     const routing = this.routing;
     if (!routing) {
       await recordHeader(primary, request);
       return {
-        response: await llm.stream(request, onChunk, ...args),
+        response: await direct.stream(request, onChunk, ...args),
         selection: primary,
       };
     }
@@ -1188,7 +1188,7 @@ export class AgentLoopService extends Service {
     } catch {
       await recordHeader(primary, request);
       return {
-        response: await llm.stream(request, onChunk, ...args),
+        response: await direct.stream(request, onChunk, ...args),
         selection: primary,
       };
     }
@@ -1196,7 +1196,7 @@ export class AgentLoopService extends Service {
       const scoped: LlmRequest = { ...request, model: primary.model };
       await recordHeader(primary, scoped);
       return {
-        response: await llm.stream(scoped, onChunk, ...args),
+        response: await direct.stream(scoped, onChunk, ...args),
         selection: primary,
       };
     }

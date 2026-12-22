@@ -392,6 +392,8 @@
         "error_unknown": "O turno terminou sem resultado.",
         "retry": "Tentar novamente"
       },
+      "no_provider": "Nenhum provedor de IA está configurado.",
+      "no_provider_link": "Adicionar provedor",
       "mock_notice": "Provedor mock: as respostas não são reais",
       "footer": {
         "branch": "Branch",

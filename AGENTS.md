@@ -28,7 +28,11 @@ design; update it with every token or menu change.
    and requires `HARNESS__LLM__MODEL`), `OpenAiLlmService` (`openai`, contributed
    by the built-in provider bundle), and `MockLlmService` (`mock`); they are
    selected by `env.harness.llm.provider`, and an unknown id with a configured
-   base URL also falls back to the OpenAI-compatible service.
+   base URL also falls back to the OpenAI-compatible service. A provider is
+   listed (`GET /ai/providers`) and runs a web message only when it has a key or
+   an address (`LlmSelector.isConfigured`); none is listed out of the box.
+   DeepSeek is added in the settings like any other. A message runs on the
+   provider and model it names, which the session stores.
 3. Persistence: `SessionEvent` log through decaf `ModelService`; fs adapter by
    default, RAM for unit tests, CouchDB switchable by config.
 4. Plugins are npm packages with a `decaf.plugin` manifest, loaded by

@@ -176,7 +176,7 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     expect(created.id).toBe("custom-provider");
   });
 
-  it.each(["deepseek", "mock"])(
+  it.each(["mock"])(
     "rejects the reserved built-in id %s with a conflict",
     async (id) => {
       await expect(service.create(request({ id }))).rejects.toBeInstanceOf(

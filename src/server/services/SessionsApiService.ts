@@ -723,10 +723,12 @@ export class SessionsApiService extends Service {
     });
     const model = session.model || resolved.model;
     const picked = typeof input === "string" ? undefined : input;
-    const selection =
+    const selection = this.usableSelection(
       picked?.provider || picked?.model
         ? this.pickedSelection(picked, session, { provider: resolved.provider, model })
-        : { provider: resolved.provider, model };
+        : { provider: resolved.provider, model },
+      !!picked?.provider
+    );
     if (
       selection.provider !== session.provider ||
       selection.model !== session.model
@@ -760,6 +762,40 @@ export class SessionsApiService extends Service {
     });
     log.info(`Enqueued user message for session "${sessionId}"`);
     return { sessionId, accepted: true, queuedAt: Date.now(), messageId };
+  }
+
+  /**
+   * @description Keep a turn off a provider that has no key and no address
+   * @summary A message that names no provider moves to the first configured
+   * one. `mock` needs nothing and is always usable.
+   * @param {Object} selection - the `{ provider, model }` about to run.
+   * @param {boolean} named - whether the message named the provider.
+   * @return {Object} the `{ provider, model }` of the turn.
+   * @throws {HarnessError} `400` when the named provider, or every provider, is
+   * not configured.
+   * @private
+   */
+  private usableSelection(
+    selection: { provider: string; model: string },
+    named: boolean
+  ): { provider: string; model: string } {
+    if (selection.provider === "mock" || this.llm.isConfigured(selection.provider)) {
+      return selection;
+    }
+    const first = named ? undefined : this.llm.configuredProviders()[0];
+    if (!first) {
+      throw new HarnessError(
+        named
+          ? `The AI provider "${selection.provider}" is not configured. Add its key in Settings, AI providers.`
+          : "No AI provider is configured. Add one in Settings, AI providers.",
+        "ValidationError",
+        400
+      );
+    }
+    return {
+      provider: first.id,
+      model: first.defaultModel ?? first.models[0] ?? "",
+    };
   }
 
   /**

@@ -392,6 +392,8 @@
         "error_unknown": "The turn ended without a result.",
         "retry": "Retry"
       },
+      "no_provider": "No AI provider is configured.",
+      "no_provider_link": "Add a provider",
       "mock_notice": "Mock provider: answers are not real",
       "footer": {
         "branch": "Branch",
