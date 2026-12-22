@@ -1,0 +1,13 @@
+default {
+  empty: 1,
+  typed: 0,
+  valid: false,
+  msg: 'Please match the requested format.'
+}
+novalidate {
+  empty: 1,
+  typed: 1,
+  valid: false,
+  msg: 'Please match the requested format.'
+}
+158.0.8127.18

@@ -1,0 +1,176 @@
+diff --git a/src/frontend/angular.json b/src/frontend/angular.json
+index 956781f..64f5bbf 100644
+--- a/src/frontend/angular.json
++++ b/src/frontend/angular.json
+@@ -173,17 +173,10 @@
+             "tsConfig": "tsconfig.spec.json",
+             "include": [
+               "**/*.spec.ts",
+-              "../../../plugins/browser/src/ui/**/*.spec.ts",
+-              "../../../plugins/terminal/src/ui/**/*.spec.ts",
+-              "../../ui/harness/workspaces/harness-workspace-sessions-list/**/*.spec.ts",
+-              "../../ui/harness/workspaces/workspace.service.spec.ts",
+-              "../../ui/harness/workspaces/harness-workspace-chat/**/*.spec.ts",
+-              "../../ui/agent/services/AgentChatService.spec.ts",
+-              "../../ui/agent/services/AgentChatLegacyChatTransportAdapter.spec.ts",
+-              "../../ui/agent/services/agentEnvelopeChunks.spec.ts",
+-              "../../ui/harness/modal/**/*.spec.ts",
+-              "../../ui/harness/path-input/**/*.spec.ts"
++              "../../ui/**/*.spec.ts",
++              "../../../plugins/*/src/ui/**/*.spec.ts"
+             ],
++            "providersFile": "src/test-providers.ts",
+             "runnerConfig": "src/vitest.config.ts",
+             "setupFiles": [
+               "src/test-setup.ts"
+diff --git a/src/frontend/src/test-providers.ts b/src/frontend/src/test-providers.ts
+new file mode 100644
+index 0000000..2c2723e
+--- /dev/null
++++ b/src/frontend/src/test-providers.ts
+@@ -0,0 +1,4 @@
++import { provideRouter } from '@angular/router';
++
++/** Router services the application bootstrap always provides; a spec overrides them with its own providers. */
++export default [provideRouter([])];
+diff --git a/src/frontend/tsconfig.spec.json b/src/frontend/tsconfig.spec.json
+index be87542..8a2cf46 100644
+--- a/src/frontend/tsconfig.spec.json
++++ b/src/frontend/tsconfig.spec.json
+@@ -23,21 +23,10 @@
+   "include": [
+     "src/**/*.d.ts",
+     "src/**/*.spec.ts",
+-    "../ui/harness/theme/**/*.spec.ts",
+-    "../ui/harness/open-with/**/*.spec.ts",
+-    "../ui/harness/modal/**/*.spec.ts",
+-    "../ui/harness/path-input/**/*.spec.ts",
+-    "../../plugins/browser/src/ui/**/*.spec.ts",
+-    "../../plugins/terminal/src/ui/**/*.spec.ts",
+-    "../ui/harness/workspaces/harness-workspace-topbar-host/**/*.spec.ts",
+-    "../ui/harness/workspaces/harness-new-workspace-dialog/**/*.spec.ts",
+-    "../ui/harness/workspaces/harness-workspaces-list/**/*.spec.ts",
+-    "../ui/harness/workspaces/harness-workspace-sessions-list/**/*.spec.ts",
+-    "../ui/harness/workspaces/workspace.service.spec.ts",
+-    "../ui/harness/workspaces/harness-workspace-chat/**/*.spec.ts",
+-    "../ui/agent/services/AgentChatService.spec.ts",
+-    "../ui/agent/services/AgentChatLegacyChatTransportAdapter.spec.ts",
+-    "../ui/agent/services/agentEnvelopeChunks.spec.ts",
++    "../ui/**/*.spec.ts",
++    "../../plugins/*/src/ui/**/*.spec.ts",
++    "src/test-providers.ts",
++    "../../node_modules/vitest/globals.d.ts",
+     "src/test-setup.ts",
+     "src/polyfills.ts",
+     "src/zone-flags.ts",
+diff --git a/src/ui/harness/workspaces/harness-file-preview/harness-file-preview.component.spec.ts b/src/ui/harness/workspaces/harness-file-preview/harness-file-preview.component.spec.ts
+index 511a86f..86df1dc 100644
+--- a/src/ui/harness/workspaces/harness-file-preview/harness-file-preview.component.spec.ts
++++ b/src/ui/harness/workspaces/harness-file-preview/harness-file-preview.component.spec.ts
+@@ -173,7 +173,7 @@ describe('HarnessFilePreviewComponent', () => {
+       });
+       const root = harnessRoot(fixture);
+ 
+-      expect(root.querySelector('h1')?.textContent).toBe('Heading');
++      expect(root.querySelector('h1')?.textContent?.trim()).toBe('Heading');
+       expect(root.querySelector('strong')?.textContent).toBe('bold');
+       expect(root.querySelector('[data-testid="harness-file-preview-surface"]')?.getAttribute('data-preview-kind')).toBe('markdown');
+     });
+@@ -247,11 +247,11 @@ describe('HarnessFilePreviewComponent', () => {
+       const fixture = render({ kind: 'markdown', text: ALL_BLOCKS });
+       const root = harnessRoot(fixture);
+ 
+-      expect(root.querySelector('h1')?.textContent).toBe('Level one');
+-      expect(root.querySelector('h2')?.textContent).toBe('Level two');
+-      expect(root.querySelector('h3')?.textContent).toBe('Level three');
+-      expect(root.querySelector('h4')?.textContent).toBe('Level four');
+-      expect(root.querySelector('h5')?.textContent).toBe('Level five');
++      expect(root.querySelector('h1')?.textContent?.trim()).toBe('Level one');
++      expect(root.querySelector('h2')?.textContent?.trim()).toBe('Level two');
++      expect(root.querySelector('h3')?.textContent?.trim()).toBe('Level three');
++      expect(root.querySelector('h4')?.textContent?.trim()).toBe('Level four');
++      expect(root.querySelector('h5')?.textContent?.trim()).toBe('Level five');
+       // Level six reuses the level-five presentation.
+       expect(root.querySelectorAll('h5')).toHaveLength(2);
+       expect(root.querySelector('ul')?.classList.contains('list-disc')).toBe(true);
+diff --git a/src/ui/harness/workspaces/harness-workspaces-page/harness-workspaces-page.component.spec.ts b/src/ui/harness/workspaces/harness-workspaces-page/harness-workspaces-page.component.spec.ts
+index 0450dc8..f01ad24 100644
+--- a/src/ui/harness/workspaces/harness-workspaces-page/harness-workspaces-page.component.spec.ts
++++ b/src/ui/harness/workspaces/harness-workspaces-page/harness-workspaces-page.component.spec.ts
+@@ -47,7 +47,7 @@ const ENTRIES: WorkspaceDirectoryEntry[] = [
+ ];
+ 
+ /** Compiled library utilities the cascade proof reads (`npm run build:lib-css` output). */
+-const CORE_CSS = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
++const CORE_CSS = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
+ 
+ /**
+  * @description Compiled declaration of one Tailwind utility.
+@@ -73,8 +73,8 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
+     provide: NgxMediaService,
+     useValue: {
+       isDarkModeSignal: mediaDark,
+-      toggleClass: (host: ElementRef<HTMLElement>, name: string, enabled: boolean) =>
+-        host.nativeElement.classList.toggle(name, enabled),
++      toggleClass: (host: ElementRef<HTMLElement> | [ElementRef<HTMLElement>], name: string, enabled: boolean) =>
++        [host].flat().forEach((ref) => ref.nativeElement.classList.toggle(name, enabled)),
+     },
+   };
+ }
+@@ -1069,7 +1069,7 @@ describe('HarnessWorkspacesPage', () => {
+     fixture.componentInstance.archiveError.set('archive failed');
+     fixture.detectChanges();
+ 
+-    for (const slot of [theme.notice, theme.button, theme.buttonPrimary, theme.state, theme.stateError]) {
++    for (const slot of [theme.notice, theme.buttonPrimary, theme.state, theme.stateError]) {
+       expectSlotRendered(fixture, slot);
+     }
+ 
+@@ -1090,6 +1090,10 @@ describe('HarnessWorkspacesPage', () => {
+     api.workspaceFiles.mockReturnValue(of(directoryResult({ entries: ENTRIES })));
+     const complete = mount();
+     expectSlotRendered(complete, theme.indexDot);
++
++    // The create button moved to the new-workspace dialog; the page keeps this slot for its retry buttons.
++    api.workspaceFiles.mockReturnValue(throwError(() => ({ status: 500, error: 'files-boom' })));
++    expectSlotRendered(mount(), theme.button);
+   });
+ 
+   it('exposes the IDecafComponent surface and joins caller classes on the root slot', () => {
+diff --git a/tests/unit/structure/ui-specs-run.test.ts b/tests/unit/structure/ui-specs-run.test.ts
+new file mode 100644
+index 0000000..1bfb603
+--- /dev/null
++++ b/tests/unit/structure/ui-specs-run.test.ts
+@@ -0,0 +1,31 @@
++import { readdirSync, readFileSync } from "node:fs";
++import { join, matchesGlob, resolve } from "node:path";
++import * as ts from "typescript";
++
++const ROOT = resolve(__dirname, "../../..");
++const FRONTEND = join(ROOT, "src/frontend");
++
++/** Every UI spec of the core and of the plugins, as absolute paths. */
++function uiSpecs(): string[] {
++  const plugins = readdirSync(join(ROOT, "plugins"), { withFileTypes: true })
++    .filter((entry) => entry.isDirectory())
++    .map((entry) => join(ROOT, "plugins", entry.name, "src/ui"));
++  return [join(ROOT, "src/ui"), ...plugins].flatMap((dir) => ts.sys.readDirectory(dir, [".spec.ts"], ["**/node_modules"]));
++}
++
++describe("the default frontend run holds every UI spec", () => {
++  it("matches each spec in the include list of the Angular test target", () => {
++    const { include } = JSON.parse(readFileSync(join(FRONTEND, "angular.json"), "utf8")).projects["harness-client"]
++      .architect.test.options;
++    const globs = (include as string[]).map((glob) => join(FRONTEND, "src", glob));
++    expect(uiSpecs().length).toBeGreaterThan(0);
++    expect(uiSpecs().filter((spec) => !globs.some((glob) => matchesGlob(spec, glob)))).toEqual([]);
++  });
++
++  it("compiles each spec with tsconfig.spec.json", () => {
++    const file = join(FRONTEND, "tsconfig.spec.json");
++    const { fileNames } = ts.parseJsonConfigFileContent(ts.readConfigFile(file, ts.sys.readFile).config, ts.sys, FRONTEND);
++    const compiled = new Set(fileNames);
++    expect(uiSpecs().filter((spec) => !compiled.has(spec))).toEqual([]);
++  });
++});
