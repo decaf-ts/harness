@@ -168,6 +168,63 @@ describe("a view that ends while it is opening", () => {
     expect(next.sessions[0]!.of("Fetch.enable")).toEqual([]);
   });
 
+  it("[C44] opens no replacement tab when the view ended while it was closing one", async () => {
+    const closing = gate();
+    const { registry, runtime, agent, attach } = world();
+    await runtime.getManager("s1").newTab("http://agent.test/");
+    attach("s1");
+    await registry.open("v1", OPEN);
+    const page = agent.browsers[0]!.pages[0]!;
+    let reached!: () => void;
+    const waiting = new Promise<void>((resolve) => (reached = resolve));
+    const close = page.close.bind(page);
+    page.close = async () => {
+      reached();
+      await closing.wait();
+      return close();
+    };
+    const command = registry.command("v1", { t: "tab-close", id: "tab0" });
+    await waiting;
+    await registry.close("v1");
+    closing.open();
+    await command;
+    await settle();
+    expect(agent.browsers[0]!.pages).toHaveLength(1);
+    expect(runtime.peek("s1")!.listTabs()).toEqual([]);
+    await registry.dispose();
+  });
+
+  it("[C44] leaves a view that moved to another session when the old session ends", async () => {
+    const ending = gate();
+    const known = new Set(["s1", "s2"]);
+    let calls = 0;
+    let reached!: () => void;
+    const waiting = new Promise<void>((resolve) => (reached = resolve));
+    const { registry, runtime, attach } = world({
+      sessionExists: async (id) => {
+        calls += 1;
+        if (calls === 3) {
+          reached();
+          await ending.wait();
+        }
+        return known.has(id);
+      },
+    });
+    await runtime.getManager("s1").newTab("http://agent.test/");
+    attach("s1");
+    await registry.open("v1", OPEN);
+    const cleaning = runtime.cleanupSession("s1");
+    await waiting;
+    const next = { send: () => true, close: jest.fn() };
+    registry.attach("v1", next, { sessionId: "s2" });
+    await cleaning;
+    ending.open();
+    await settle();
+    expect(next.close).not.toHaveBeenCalled();
+    expect(registry.snapshot()).toEqual([{ viewId: "v1", mode: "shared", attached: true, sessionId: "s2" }]);
+    await registry.dispose();
+  });
+
   it("[C44] closes its own page, and not the first page of the browser that came after", async () => {
     const stopping = gate();
     let slow = true;
