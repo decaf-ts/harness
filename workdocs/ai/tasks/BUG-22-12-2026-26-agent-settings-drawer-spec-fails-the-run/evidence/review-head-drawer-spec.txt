@@ -1,0 +1,318 @@
+
+> @decaf-ts/harness@0.5.0 test:frontend
+> node bin/vite-runner.mjs ../../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+
+vite-runner: harness-client, 58.6 GB free, 8 worker(s)
+Using Vitest configuration file: /tmp/claude-1000/s/495706334736/scratchpad/review-FnTdGr/src/frontend/src/vitest.config.ts
+❯ Building...
+✔ Building...
+Initial chunk files                     | Names                                |  Raw size
+styles.css                              | styles                               | 583.87 kB | 
+polyfills.js                            | polyfills                            |  89.98 kB | 
+spec-agent-settings-drawer.component.js | spec-agent-settings-drawer.component |  31.26 kB | 
+chunk-WNHUKSQP.js                       | -                                    |   5.31 kB | 
+setup-test-setup.js                     | setup-test-setup                     |   1.41 kB | 
+init-testbed.js                         | init-testbed                         |   1.38 kB | 
+vitest-mock-patch.js                    | vitest-mock-patch                    | 974 bytes | 
+
+                                        | Initial total                        | 714.18 kB
+
+Application bundle generation complete. [13.780 seconds] - 2026-12-22T03:05:27.472Z
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/tmp/claude-1000/s/495706334736/scratchpad/review-FnTdGr/src/frontend[39m
+
+[90mstdout[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mdecaf's angular rendering engine loaded
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonRouterOutlet' and 'IonRouterOutlet' with selector 'ion-router-outlet' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonBackButton' and 'IonBackButton' with selector 'ion-back-button' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonModal' and 'IonModal' with selector 'ion-modal' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonPopover' and 'IonPopover' with selector 'ion-popover' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonTab' and 'IonTab' with selector 'ion-tab' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonTabBar' and 'IonTabBar' with selector 'ion-tab-bar' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonTabs' and 'IonTabs' with selector 'ion-tabs' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonNav' and 'IonNav' with selector 'ion-nav' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonCheckbox' and 'IonCheckbox' with selector 'ion-checkbox' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonDatetime' and 'IonDatetime' with selector 'ion-datetime' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonIcon' and 'IonIcon' with selector 'ion-icon' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonInput' and 'IonInput' with selector 'ion-input' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonInputOtp' and 'IonInputOtp' with selector 'ion-input-otp' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonRadioGroup' and 'IonRadioGroup' with selector 'ion-radio-group' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonRange' and 'IonRange' with selector 'ion-range' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonSearchbar' and 'IonSearchbar' with selector 'ion-searchbar' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonSegment' and 'IonSegment' with selector 'ion-segment' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonSelect' and 'IonSelect' with selector 'ion-select' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonTextarea' and 'IonTextarea' with selector 'ion-textarea' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonToggle' and 'IonToggle' with selector 'ion-toggle' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonAccordion' and 'IonAccordion' with selector 'ion-accordion' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonAccordionGroup' and 'IonAccordionGroup' with selector 'ion-accordion-group' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonActionSheet' and 'IonActionSheet' with selector 'ion-action-sheet' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonAlert' and 'IonAlert' with selector 'ion-alert' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonApp' and 'IonApp' with selector 'ion-app' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonAvatar' and 'IonAvatar' with selector 'ion-avatar' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonBackdrop' and 'IonBackdrop' with selector 'ion-backdrop' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonBadge' and 'IonBadge' with selector 'ion-badge' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonBreadcrumb' and 'IonBreadcrumb' with selector 'ion-breadcrumb' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonBreadcrumbs' and 'IonBreadcrumbs' with selector 'ion-breadcrumbs' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonButton' and 'IonButton' with selector 'ion-button' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonButtons' and 'IonButtons' with selector 'ion-buttons' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonCard' and 'IonCard' with selector 'ion-card' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonCardContent' and 'IonCardContent' with selector 'ion-card-content' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonCardHeader' and 'IonCardHeader' with selector 'ion-card-header' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonCardSubtitle' and 'IonCardSubtitle' with selector 'ion-card-subtitle' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonCardTitle' and 'IonCardTitle' with selector 'ion-card-title' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonChip' and 'IonChip' with selector 'ion-chip' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonCol' and 'IonCol' with selector 'ion-col' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonContent' and 'IonContent' with selector 'ion-content' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonDatetimeButton' and 'IonDatetimeButton' with selector 'ion-datetime-button' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonFab' and 'IonFab' with selector 'ion-fab' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonFabButton' and 'IonFabButton' with selector 'ion-fab-button' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonFabList' and 'IonFabList' with selector 'ion-fab-list' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonFooter' and 'IonFooter' with selector 'ion-footer' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonGrid' and 'IonGrid' with selector 'ion-grid' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonHeader' and 'IonHeader' with selector 'ion-header' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonImg' and 'IonImg' with selector 'ion-img' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonInfiniteScroll' and 'IonInfiniteScroll' with selector 'ion-infinite-scroll' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonInfiniteScrollContent' and 'IonInfiniteScrollContent' with selector 'ion-infinite-scroll-content' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonInputPasswordToggle' and 'IonInputPasswordToggle' with selector 'ion-input-password-toggle' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonItem' and 'IonItem' with selector 'ion-item' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonItemDivider' and 'IonItemDivider' with selector 'ion-item-divider' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonItemGroup' and 'IonItemGroup' with selector 'ion-item-group' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonItemOption' and 'IonItemOption' with selector 'ion-item-option' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonItemOptions' and 'IonItemOptions' with selector 'ion-item-options' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonItemSliding' and 'IonItemSliding' with selector 'ion-item-sliding' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonLabel' and 'IonLabel' with selector 'ion-label' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonList' and 'IonList' with selector 'ion-list' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonListHeader' and 'IonListHeader' with selector 'ion-list-header' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonLoading' and 'IonLoading' with selector 'ion-loading' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonMenu' and 'IonMenu' with selector 'ion-menu' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonMenuButton' and 'IonMenuButton' with selector 'ion-menu-button' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonMenuToggle' and 'IonMenuToggle' with selector 'ion-menu-toggle' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonNavLink' and 'IonNavLink' with selector 'ion-nav-link' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonNote' and 'IonNote' with selector 'ion-note' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonPicker' and 'IonPicker' with selector 'ion-picker' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonPickerColumn' and 'IonPickerColumn' with selector 'ion-picker-column' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonPickerColumnOption' and 'IonPickerColumnOption' with selector 'ion-picker-column-option' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonProgressBar' and 'IonProgressBar' with selector 'ion-progress-bar' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonRadio' and 'IonRadio' with selector 'ion-radio' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonRefresher' and 'IonRefresher' with selector 'ion-refresher' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonRefresherContent' and 'IonRefresherContent' with selector 'ion-refresher-content' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonReorder' and 'IonReorder' with selector 'ion-reorder' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonReorderGroup' and 'IonReorderGroup' with selector 'ion-reorder-group' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonRippleEffect' and 'IonRippleEffect' with selector 'ion-ripple-effect' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonRow' and 'IonRow' with selector 'ion-row' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonSegmentButton' and 'IonSegmentButton' with selector 'ion-segment-button' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonSegmentContent' and 'IonSegmentContent' with selector 'ion-segment-content' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonSegmentView' and 'IonSegmentView' with selector 'ion-segment-view' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonSelectModal' and 'IonSelectModal' with selector 'ion-select-modal' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonSelectOption' and 'IonSelectOption' with selector 'ion-select-option' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonSkeletonText' and 'IonSkeletonText' with selector 'ion-skeleton-text' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonSpinner' and 'IonSpinner' with selector 'ion-spinner' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonSplitPane' and 'IonSplitPane' with selector 'ion-split-pane' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonTabButton' and 'IonTabButton' with selector 'ion-tab-button' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonText' and 'IonText' with selector 'ion-text' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonThumbnail' and 'IonThumbnail' with selector 'ion-thumbnail' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonTitle' and 'IonTitle' with selector 'ion-title' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonToast' and 'IonToast' with selector 'ion-toast' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+[90mstderr[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mNG0912: Component ID generation collision detected. Components 'IonToolbar' and 'IonToolbar' with selector 'ion-toolbar' generated the same component ID. To fix this, you can change the selector of one of those components or add an extra host attribute to force a different ID. Find more at https://v21.angular.dev/errors/NG0912
+
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders nothing while open is false[32m 35[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders a modal dialog with the translated title when opened[32m 28[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mfalls back to the title fallback when the key is missing[32m 8[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders one model renderer per supplied model and forwards each model[32m 64[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders the empty state when no models are supplied[32m 7[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22memits openChange(false) and dismiss when the close button is clicked[32m 7[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22memits openChange(false) and dismiss when Escape is pressed[32m 5[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mmoves focus to the inner close button when opened[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders the scrim for the drawer variant and omits it for the panel variant[32m 10[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mproves the theme root slot, the elementClass join, the panel variant and the dark palette toggle[32m 6[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m10 passed[39m[22m[90m (10)[39m
+[2m   Start at [22m 00:05:27
+[2m   Duration [22m 3.95s[2m (transform 2.06s, setup 227ms, import 3.14s, tests 175ms, environment 298ms)[22m
+
+
+vite-runner memory (8 workers): min: 0.7 GB, avg: 2.2 GB, max: 3.6 GB
