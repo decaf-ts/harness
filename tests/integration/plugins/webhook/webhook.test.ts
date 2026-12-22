@@ -400,6 +400,16 @@ describe("webhook plugin integration", () => {
       );
       expect(after.status).toBe(200);
       expect(after.body.settings.enabled).toBe(true);
+      const statuses = await request<Array<Record<string, any>>>(
+        `${baseUrl}/plugins`
+      );
+      expect(statuses.status).toBe(200);
+      const webhookStatus = statuses.body.find(
+        (entry) => entry.name === WEBHOOK_PLUGIN
+      );
+      expect(webhookStatus?.config?.current?.secretEnv).toBe(
+        WEBHOOK_SECRET_ENV
+      );
     } finally {
       await dispose();
     }

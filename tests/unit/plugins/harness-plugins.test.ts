@@ -32,6 +32,8 @@ interface FixtureOptions {
   toolName?: string;
   sectionName?: string;
   bundleFile?: string;
+  localUserOnly?: boolean;
+  manifestConfig?: Record<string, unknown>;
 }
 
 async function writePluginFixture(
@@ -51,7 +53,13 @@ async function writePluginFixture(
     type: "module",
   };
   if (options.manifest === "valid") {
-    manifest.decaf = { plugin: { bundles: [`./${bundleFile}`] } };
+    manifest.decaf = {
+      plugin: {
+        bundles: [`./${bundleFile}`],
+        ...(options.localUserOnly === true ? { localUserOnly: true } : {}),
+        ...(options.manifestConfig ? { config: options.manifestConfig } : {}),
+      },
+    };
   }
   if (options.manifest === "malformed") {
     manifest.decaf = { plugin: {} };
@@ -179,6 +187,76 @@ describe("harness_plugins: local install round-trip without a registry", () => {
     expect(removed.enabled).toBe(false);
     expect(removed.bundles).toEqual([]);
     await expect(access(target)).rejects.toBeDefined();
+  });
+
+  it("refuses harness_plugins mutations for local-user-only plugins", async () => {
+    const name = "harness-local-only-fixture";
+    const source = await writePluginFixture(join(base, "local-only-source"), name, {
+      manifest: "valid",
+      localUserOnly: true,
+      manifestConfig: {
+        schema: {
+          type: "object",
+          properties: { note: { type: "string" } },
+          additionalProperties: false,
+        },
+        defaults: { note: "initial" },
+      },
+    });
+    await loader.install(source);
+    expect((loader.manifestFor(name) as Record<string, unknown> | undefined)?.["localUserOnly"]).toBe(true);
+    const tool = new HarnessPluginsTool(loader);
+    const context = { sessionId: "local-only-session", workspaceRoot: base } as any;
+    for (const args of [
+      { action: "update_config", target: name, config: { note: "changed" } },
+      { action: "update", target: name },
+      { action: "install", target: name },
+      { action: "enable", target: name },
+      { action: "disable", target: name },
+      { action: "remove", target: name },
+    ]) {
+      const failure = await tool.execute(args, context).catch((error) => error);
+      expect(failure).toBeInstanceOf(HarnessError);
+      expect((failure as HarnessError).code).toBe(403);
+      expect(String((failure as Error).message)).toContain("local user");
+    }
+    const status = (await loader.status()).find((entry) => entry.name === name);
+    expect(status?.enabled).toBe(false);
+    expect(loader.currentConfig(name)).toEqual({ note: "initial" });
+    const pathFailure = await tool
+      .execute({ action: "install", target: source }, context)
+      .catch((error) => error);
+    expect(pathFailure).toBeInstanceOf(HarnessError);
+    expect((pathFailure as HarnessError).code).toBe(403);
+    expect(String((pathFailure as Error).message)).toContain("local user");
+    const listed = await tool.execute({ action: "list" }, context);
+    expect(listed.content).toContain(name);
+  });
+
+  it("exposes manifest-declared redaction-exempt config keys without leaking secrets", async () => {
+    const name = "harness-redaction-exempt-fixture";
+    const source = await writePluginFixture(join(base, "redaction-exempt-source"), name, {
+      manifest: "valid",
+      manifestConfig: {
+        schema: {
+          type: "object",
+          properties: {
+            apiKey: { type: "string" },
+            secretEnv: { type: "string" },
+          },
+          additionalProperties: false,
+        },
+        defaults: {
+          apiKey: "sk-default-secret-1234567890",
+          secretEnv: "MY_WEBHOOK_SECRET",
+        },
+        redactExempt: ["secretEnv"],
+      },
+    });
+    await loader.install(source);
+    const status = (await loader.status()).find((entry) => entry.name === name);
+    expect(status?.config?.current?.["apiKey"]).toBe("***redacted***");
+    expect(status?.config?.current?.["secretEnv"]).toBe("MY_WEBHOOK_SECRET");
   });
 
   it("preserves an enabled plugin's active state across a successful update and unwinds the previous registration", async () => {

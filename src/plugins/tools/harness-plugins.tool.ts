@@ -149,6 +149,10 @@ export class HarnessPluginsTool extends Tool {
       typeof args.registry === "string" && args.registry.length > 0
         ? args.registry
         : undefined;
+    if (action !== "list") {
+      const guardedTarget = this.requireTarget(action, target);
+      await this.assertModelToolAllowed(action, guardedTarget);
+    }
 
     switch (action) {
       case "list": {
@@ -213,6 +217,19 @@ export class HarnessPluginsTool extends Tool {
         return this.output(context, { action, plugin: status });
       }
     }
+  }
+
+  private async assertModelToolAllowed(
+    action: HarnessPluginsAction,
+    target: string
+  ): Promise<void> {
+    const manifest = await this.loader.manifestForTarget(target);
+    if (manifest?.localUserOnly !== true) return;
+    throw new HarnessError(
+      `Plugin action "${action}" is not allowed for "${target}": this plugin is local-user-only and its configuration, sources, trust and activation can only be changed by the local user`,
+      "PluginLocalOnlyError",
+      403
+    );
   }
 
   private requireTarget(

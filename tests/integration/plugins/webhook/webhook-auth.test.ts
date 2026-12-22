@@ -75,6 +75,26 @@ describe("webhook ingress auth integration", () => {
     });
     expect(signed.status).toBe(202);
 
+    const upperPath = await postWebhook(baseUrl, {
+      body,
+      path: "/WEBHOOKS/github/primary",
+      headers: {
+        "x-github-delivery": "delivery-c39-upper",
+        "x-hub-signature-256": signBody(WEBHOOK_SECRET, body),
+      },
+    });
+    expect(upperPath.status).toBe(401);
+
+    const trailingPath = await postWebhook(baseUrl, {
+      body,
+      path: "/webhooks/github/primary/",
+      headers: {
+        "x-github-delivery": "delivery-c39-trailing",
+        "x-hub-signature-256": signBody(WEBHOOK_SECRET, body),
+      },
+    });
+    expect(trailingPath.status).toBe(401);
+
     const getIngress = await request(`${baseUrl}/webhooks/github/primary`);
     expect(getIngress.status).toBe(401);
 

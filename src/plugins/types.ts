@@ -402,11 +402,18 @@ export interface HarnessPluginManifest {
   readonly compatibility?: {
     readonly harness?: string;
   };
+  /**
+   * Whether configuration, sources, trust and activation are local-user-only.
+   * Model tools must refuse to change or enable such a plugin.
+   */
+  readonly localUserOnly?: boolean;
   /** Optional plugin config schema/defaults metadata. */
   readonly config?: {
     readonly schema?: Readonly<Record<string, unknown>>;
     readonly defaults?: Readonly<Record<string, unknown>>;
     readonly volatile?: ReadonlyArray<string>;
+    /** Config keys whose identifier values stay visible in redacted snapshots. */
+    readonly redactExempt?: ReadonlyArray<string>;
   };
 }
 

@@ -201,6 +201,61 @@ describe("hooks bridge integration", () => {
     }
   });
 
+  it("C29 codex plain stdout and joined contexts stay capped", async () => {
+    const codexDir = dirFor("c29-codex-stdout");
+    const stdoutHook = writeHookScript(
+      codexDir,
+      "stdout.js",
+      `process.stdout.write("x".repeat(20000));`
+    );
+    const codexFile = writeConfigFile(codexDir, "hooks.json", {
+      SessionStart: [{ hooks: [{ type: "command", command: stdoutHook.command }] }],
+    });
+    await configureHooks(
+      server,
+      hookConfig([{ path: codexFile, dialect: "codex" }])
+    );
+    const codexTurn = await runTurn(baseUrl, "codex cap", [stopTurn()]);
+    const codexDeveloper = codexTurn.events.find(
+      (event) => event.type === "developer/message"
+    );
+    expect(messageText(codexDeveloper?.payload.message)).toHaveLength(10_000);
+
+    const joinDir = dirFor("c29-join");
+    const startHook = writeHookScript(
+      joinDir,
+      "start.js",
+      `process.stdout.write(JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: "SessionStart",
+          additionalContext: "a".repeat(6000),
+        },
+      }));`
+    );
+    const promptHook = writeHookScript(
+      joinDir,
+      "prompt.js",
+      `process.stdout.write(JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: "UserPromptSubmit",
+          additionalContext: "b".repeat(6000),
+        },
+      }));`
+    );
+    const joinFile = writeConfigFile(joinDir, "hooks.json", {
+      SessionStart: [{ hooks: [{ type: "command", command: startHook.command }] }],
+      UserPromptSubmit: [
+        { hooks: [{ type: "command", command: promptHook.command }] },
+      ],
+    });
+    await configureHooks(server, hookConfig([{ path: joinFile }]));
+    const joinTurn = await runTurn(baseUrl, "join cap", [stopTurn()]);
+    const joinDeveloper = joinTurn.events.find(
+      (event) => event.type === "developer/message"
+    );
+    expect(messageText(joinDeveloper?.payload.message)).toHaveLength(10_000);
+  });
+
   it("C9 UserPromptSubmit blocks and adds context", async () => {
     for (const dialect of DIALECTS) {
       const dir = dirFor(`c9-${dialect}`);

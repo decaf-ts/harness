@@ -43,20 +43,25 @@ export function redactHarnessValue(value: string): string {
 /**
  * @description Recursively redacts configuration values and secret-named keys
  * @param {unknown} value - configuration value to sanitize.
+ * @param {ReadonlySet<string>} [exemptKeys] - plugin-declared keys whose identifier values are not secrets.
  * @return {unknown} a copy with sensitive keys and credential-shaped strings redacted.
  * @function redactHarnessConfig
  */
-export function redactHarnessConfig(value: unknown): unknown {
+export function redactHarnessConfig(
+  value: unknown,
+  exemptKeys: ReadonlySet<string> = new Set()
+): unknown {
   if (Array.isArray(value)) {
-    return value.map((entry) => redactHarnessConfig(entry));
+    return value.map((entry) => redactHarnessConfig(entry, exemptKeys));
   }
   if (typeof value === "string") return redactHarnessValue(value);
   if (!value || typeof value !== "object") return value;
   const output: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    output[key] = SENSITIVE_KEY.test(key)
-      ? REDACTED
-      : redactHarnessConfig(entry);
+    output[key] =
+      !exemptKeys.has(key) && SENSITIVE_KEY.test(key)
+        ? REDACTED
+        : redactHarnessConfig(entry, exemptKeys);
   }
   return output;
 }

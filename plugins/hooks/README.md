@@ -44,6 +44,27 @@ recorded only.
   refused even when listed.
 - `/hooks/*` routes and the plugin config route answer 403 to non-local peers.
 
+## Model tools and the local-user boundary
+
+The manifest marks this plugin `localUserOnly: true`. The model-facing
+`harness_plugins` tool refuses `enable`, `disable`, `install`, `update`,
+`remove` and `update_config` for it with a 403 `PluginLocalOnlyError`, and
+non-local peers get 403 from its settings/config routes.
+
+Because the model may still have an unsandboxed shell as the same OS user, the
+following stay open and are not closable by this plugin:
+
+- direct file writes by that shell to the harness plugin config store, the hook
+  trust store and user hook source files under `HARNESS__HOME` (including
+  `~/.claude/...`); `fs_write` is workspace-confined, an unsandboxed shell is not;
+- loopback HTTP calls from that shell to the plugin config, enable/disable and
+  settings routes when the server has no `HARNESS__AUTH__TOKEN` configured,
+  because the peer-address check cannot distinguish the model's shell from the
+  owner's browser.
+
+Set `HARNESS__AUTH__TOKEN` and run the model shell inside a sandbox to close
+those paths.
+
 ## Develop
 
     npm run build

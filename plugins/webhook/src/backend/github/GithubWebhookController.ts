@@ -12,6 +12,7 @@ import type {
   VerifiedWebhookDelivery,
   WebhookSettings,
 } from "../../shared/contracts.js";
+import { WebhookError } from "../../shared/errors.js";
 import {
   GITHUB_DELIVERY_HEADER,
   GITHUB_EVENT_HEADER,
@@ -22,14 +23,12 @@ import {
 } from "./signature.js";
 
 /** HTTP refusal whose message is safe to return without request data. */
-export class WebhookHttpError extends Error {
-  override readonly name = "WebhookHttpError";
-
+export class WebhookHttpError extends WebhookError {
   constructor(
     readonly status: 400 | 401 | 404 | 413 | 415 | 503,
     message: string
   ) {
-    super(message);
+    super(message, "WebhookHttpError", status);
   }
 }
 

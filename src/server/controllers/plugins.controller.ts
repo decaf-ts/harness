@@ -11,11 +11,6 @@ import type { PluginStatus } from "../../plugins/types";
 import { isLoopbackAddress } from "../auth/remote-method.guard";
 import { buildPluginDetail, type PluginDetailView } from "./plugin-detail";
 
-/** Package name of the hooks plugin whose settings route is local-only. */
-const HOOKS_PLUGIN_NAME = "@decaf-ts/harness-hooks";
-/** Manifest id of the hooks plugin whose settings route is local-only. */
-const HOOKS_PLUGIN_ID = "hooks";
-
 /**
  * @description HTTP surface for installed harness plugins
  * @summary Lists discovered plugins and toggles their bundle registrations.
@@ -260,11 +255,11 @@ export class PluginsController {
       const { merge: _merge, ...rest } = body;
       config = rest;
     }
-    if (await this.isHooksPluginTarget(id)) {
+    if (await this.isLocalUserOnlyTarget(id)) {
       if (!isLoopbackAddress(request?.socket?.remoteAddress)) {
         throw new HarnessError(
-          "Hooks settings can only be changed from the local machine",
-          "HookSettingsForbiddenError",
+          "Plugin settings for local-user-only plugins can only be changed from the local machine",
+          "PluginSettingsForbiddenError",
           403
         );
       }
@@ -278,24 +273,19 @@ export class PluginsController {
   }
 
   /**
-   * @description Whether a config route target resolves to the hooks plugin
-   * @summary Compares the trimmed target (and the loader's canonical plugin
-   * name/id when installed) against the hooks package name and manifest id, so
-   * whitespace variants such as `/plugins/%20hooks/config` are recognized too.
+   * @description Whether a config route target is declared local-user-only
+   * @summary Reads the manifest `localUserOnly` property through the loader, so
+   * whitespace variants such as `/plugins/%20hooks/config` and any future
+   * local-user-only plugin are covered without hard-coded package names.
    * @param {string} id - the raw route parameter.
-   * @return {Promise<boolean>} true when the target is the hooks plugin.
+   * @return {Promise<boolean>} true when the target's manifest is local-user-only.
    */
-  private async isHooksPluginTarget(id: string): Promise<boolean> {
+  private async isLocalUserOnlyTarget(id: string): Promise<boolean> {
     const key = typeof id === "string" ? id.trim() : "";
     if (!key) return false;
-    if (key === HOOKS_PLUGIN_ID || key === HOOKS_PLUGIN_NAME) return true;
     try {
-      const statuses = await this.loader.status(this.context);
-      return statuses.some(
-        (entry) =>
-          (entry.name === key || entry.id === key) &&
-          (entry.name === HOOKS_PLUGIN_NAME || entry.id === HOOKS_PLUGIN_ID)
-      );
+      const manifest = await this.loader.manifestForTarget(key);
+      return manifest?.localUserOnly === true;
     } catch {
       return false;
     }

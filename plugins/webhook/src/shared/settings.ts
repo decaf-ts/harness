@@ -18,6 +18,21 @@ export const WEBHOOK_MIN_BODY_BYTES = 1024;
 /** Largest accepted body ceiling in bytes. */
 export const WEBHOOK_MAX_BODY_BYTES = 26_214_400;
 
+/** Marker the server uses for redacted values in config snapshots. */
+export const WEBHOOK_REDACTED_VALUE = "***redacted***";
+
+/**
+ * @description Whether a value is the server's redaction marker
+ * @param {unknown} value - candidate value.
+ * @return {boolean} true when the value is the redaction marker.
+ * @function isRedactedWebhookValue
+ */
+export function isRedactedWebhookValue(value: unknown): boolean {
+  return (
+    typeof value === "string" && value.trim() === WEBHOOK_REDACTED_VALUE
+  );
+}
+
 /** Default webhook configuration (matches the manifest defaults). */
 export const DEFAULT_WEBHOOK_SETTINGS: WebhookSettings = {
   enabled: false,
@@ -54,25 +69,23 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  */
 export function normalizeWebhookSettings(raw: unknown): WebhookSettings {
   const record = isPlainObject(raw) ? raw : {};
+  const textValue = (key: string, fallback: string): string => {
+    const value = record[key];
+    return typeof value === "string" && !isRedactedWebhookValue(value)
+      ? value
+      : fallback;
+  };
   return {
     enabled:
       typeof record['enabled'] === "boolean"
         ? record['enabled']
         : DEFAULT_WEBHOOK_SETTINGS.enabled,
-    source:
-      typeof record['source'] === "string"
-        ? record['source']
-        : DEFAULT_WEBHOOK_SETTINGS.source,
-    path:
-      typeof record['path'] === "string"
-        ? record['path']
-        : DEFAULT_WEBHOOK_SETTINGS.path,
-    secretEnv:
-      typeof record['secretEnv'] === "string"
-        ? record['secretEnv']
-        : DEFAULT_WEBHOOK_SETTINGS.secretEnv,
+    source: textValue("source", DEFAULT_WEBHOOK_SETTINGS.source),
+    path: textValue("path", DEFAULT_WEBHOOK_SETTINGS.path),
+    secretEnv: textValue("secretEnv", DEFAULT_WEBHOOK_SETTINGS.secretEnv),
     maxBodyBytes:
-      typeof record['maxBodyBytes'] === "number"
+      typeof record['maxBodyBytes'] === "number" &&
+      !isRedactedWebhookValue(record['maxBodyBytes'])
         ? record['maxBodyBytes']
         : DEFAULT_WEBHOOK_SETTINGS.maxBodyBytes,
   };

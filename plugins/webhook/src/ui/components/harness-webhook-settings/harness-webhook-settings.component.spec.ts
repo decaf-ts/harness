@@ -266,6 +266,59 @@ describe("DcfHarnessWebhookSettingsComponent", () => {
     });
   });
 
+  it("never shows or saves a redacted configuration value while the plugin is off", async () => {
+    const transport = makeTransport();
+    const redactedConfig = {
+      enabled: true,
+      source: "deploy",
+      path: "/webhooks/github/deploy",
+      secretEnv: "***redacted***",
+      maxBodyBytes: 2048,
+    };
+    transport.pluginStatus
+      .mockResolvedValueOnce({
+        name: "@decaf-ts/harness-webhook",
+        id: "webhook",
+        enabled: false,
+        config: redactedConfig,
+      })
+      .mockResolvedValue({
+        name: "@decaf-ts/harness-webhook",
+        id: "webhook",
+        enabled: true,
+        config: redactedConfig,
+      });
+    transport.saveConfig.mockResolvedValue({
+      enabled: true,
+      config: redactedConfig,
+    });
+    transport.settings.mockResolvedValue({
+      settings: { ...DEFAULT_WEBHOOK_SETTINGS, ...redactedConfig, secretEnv: DEFAULT_WEBHOOK_SETTINGS.secretEnv },
+      rules: [],
+    });
+    const { fixture, el } = mount(transport);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="webhook-form"]')).not.toBeNull();
+    });
+    expect(el.textContent).not.toContain("***redacted***");
+    expect(input(el, "webhook-secret-env").value).toBe(
+      DEFAULT_WEBHOOK_SETTINGS.secretEnv
+    );
+    expect(button(el, "webhook-save").disabled).toBe(false);
+    button(el, "webhook-save").click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(transport.saveConfig).toHaveBeenCalledTimes(1);
+    });
+    expect(transport.saveConfig.mock.calls[0][0].secretEnv).toBe(
+      DEFAULT_WEBHOOK_SETTINGS.secretEnv
+    );
+    expect(JSON.stringify(transport.saveConfig.mock.calls)).not.toContain(
+      "***redacted***"
+    );
+  });
+
   it("shows loading, error and retry states", async () => {
     let rejectLoad!: (error: unknown) => void;
     const pending = new Promise<any>((_resolve, reject) => {

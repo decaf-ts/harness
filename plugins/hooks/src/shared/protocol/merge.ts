@@ -5,6 +5,7 @@
  * `continue: false` stop sticks; context is joined in hook order with `\n`.
  */
 import type { HookOutput } from "../contracts.js";
+import { capAdditionalContext } from "./codec.js";
 
 /** Merged decision of one hook point. */
 export type MergedDecision = "allow" | "ask" | "deny" | "none";
@@ -57,7 +58,7 @@ function decisionForRank(maxRank: number): MergedDecision {
  * @summary Runs the precedence fold over every output in hook order: `deny`
  * beats `ask` beats `allow`; only reasons of the winning rank are kept; the
  * first `continue: false` sticks; `additionalContext` values are joined with
- * `\n`; `systemMessages` accumulate in order.
+ * `\n` and re-capped at the context limit; `systemMessages` accumulate in order.
  * @param {HookOutput[]} outputs - decoded hook outputs in hook order.
  * @return {MergedHookOutcome} the folded outcome.
  * @function mergeHookOutputs
@@ -104,7 +105,7 @@ export function mergeHookOutputs(outputs: HookOutput[]): MergedHookOutcome {
     ...(reasons.length > 0 ? { reason: reasons.join("\n\n") } : {}),
     stop,
     ...(stopReason !== undefined ? { stopReason } : {}),
-    additionalContext: contexts.join("\n"),
+    additionalContext: capAdditionalContext(contexts.join("\n")),
     systemMessages,
   };
 }

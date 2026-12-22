@@ -16,6 +16,8 @@ describe("webhook settings validation", () => {
     );
     const plugin = manifest.decaf.plugin;
     expect(plugin.id).toBe("webhook");
+    expect(plugin.localUserOnly).toBe(true);
+    expect(plugin.config.redactExempt).toEqual(["secretEnv"]);
     expect(plugin.config.defaults).toEqual(DEFAULT_WEBHOOK_SETTINGS);
     expect(plugin.config.schema.properties.path.pattern).toBe(
       "^/webhooks/github/[A-Za-z0-9._-]+$"
@@ -73,5 +75,12 @@ describe("webhook settings validation", () => {
         maxBodyBytes: 1024,
       }).valid
     ).toBe(true);
+    const redacted = normalizeWebhookSettings({
+      ...DEFAULT_WEBHOOK_SETTINGS,
+      secretEnv: "***redacted***",
+      source: "***redacted***",
+    });
+    expect(redacted.secretEnv).toBe(DEFAULT_WEBHOOK_SETTINGS.secretEnv);
+    expect(redacted.source).toBe(DEFAULT_WEBHOOK_SETTINGS.source);
   });
 });

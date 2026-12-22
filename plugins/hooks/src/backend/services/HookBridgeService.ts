@@ -32,6 +32,7 @@ import {
 } from "../../shared/errors.js";
 import { expandHookPath } from "../../shared/settings.js";
 import {
+  capAdditionalContext,
   evaluateMatcherForNames,
   mergeHookOutputs,
   type MergedHookOutcome,
@@ -671,7 +672,7 @@ export class HookBridgeService extends Service {
             output.stdout.length > 0 &&
             !output.stdout.startsWith("{")
           ) {
-            output.additionalContext = output.stdout;
+            output.additionalContext = capAdditionalContext(output.stdout);
           }
           if (output.updatedInput !== undefined) {
             this.warn(
@@ -836,10 +837,12 @@ export class HookBridgeService extends Service {
     }
     let contextMessage: Record<string, unknown> | undefined;
     if (state.pendingContexts.length > 0) {
-      const content = state.pendingContexts
-        .map((entry) => entry.trim())
-        .filter((entry) => entry.length > 0)
-        .join("\n\n");
+      const content = capAdditionalContext(
+        state.pendingContexts
+          .map((entry) => entry.trim())
+          .filter((entry) => entry.length > 0)
+          .join("\n\n")
+      );
       state.pendingContexts = [];
       if (content.length > 0) {
         const turnId =

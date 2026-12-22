@@ -23,6 +23,8 @@ function effective(overrides: Record<string, unknown>): Record<string, unknown> 
   };
 }
 
+expect(manifest.decaf.plugin.localUserOnly).toBe(true);
+
 describe("hooks settings validation table", () => {
   it("C19 invalid hooks settings disable save and are rejected by the schema and shared validator", () => {
     const invalidCases: Array<[string, Record<string, unknown>]> = [

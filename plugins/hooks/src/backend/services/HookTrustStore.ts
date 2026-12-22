@@ -59,6 +59,7 @@ export class HookTrustStore extends Service {
   private now: () => number;
   private records = new Map<string, HookTrustRecord>();
   private loaded = false;
+  private loading?: Promise<void>;
   private queue: Promise<void> = Promise.resolve();
 
   constructor(options: HookTrustStoreOptions = {}) {
@@ -78,6 +79,7 @@ export class HookTrustStore extends Service {
     if (options.now !== undefined) this.now = options.now;
     this.records.clear();
     this.loaded = false;
+    this.loading = undefined;
     return this;
   }
 
@@ -173,29 +175,36 @@ export class HookTrustStore extends Service {
 
   private async ensureLoaded(): Promise<void> {
     if (this.loaded) return;
-    this.loaded = true;
-    try {
-      const raw = await readFile(this.file, "utf8");
-      const parsed = JSON.parse(raw) as unknown;
-      if (Array.isArray(parsed)) {
-        for (const entry of parsed) {
-          const candidate = entry as Partial<HookTrustRecord>;
-          if (
-            typeof candidate?.workspace === "string" &&
-            typeof candidate?.sourceId === "string" &&
-            typeof candidate?.sha256 === "string" &&
-            typeof candidate?.trustedAt === "number"
-          ) {
-            this.records.set(
-              recordKey(candidate.workspace, candidate.sourceId),
-              candidate as HookTrustRecord
-            );
+    if (!this.loading) {
+      this.loading = (async () => {
+        try {
+          const raw = await readFile(this.file, "utf8");
+          const parsed = JSON.parse(raw) as unknown;
+          if (Array.isArray(parsed)) {
+            for (const entry of parsed) {
+              const candidate = entry as Partial<HookTrustRecord>;
+              if (
+                typeof candidate?.workspace === "string" &&
+                typeof candidate?.sourceId === "string" &&
+                typeof candidate?.sha256 === "string" &&
+                typeof candidate?.trustedAt === "number"
+              ) {
+                this.records.set(
+                  recordKey(candidate.workspace, candidate.sourceId),
+                  candidate as HookTrustRecord
+                );
+              }
+            }
           }
+        } catch {
+          // A missing or unreadable trust file starts empty (fail closed).
+        } finally {
+          this.loaded = true;
+          this.loading = undefined;
         }
-      }
-    } catch {
-      // A missing or unreadable trust file starts empty (fail closed).
+      })();
     }
+    await this.loading;
   }
 
   private persist(): Promise<void> {

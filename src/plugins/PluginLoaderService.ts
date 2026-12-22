@@ -3037,12 +3037,66 @@ export class PluginLoaderService extends Service {
               }
             : {}),
           ...(entry.plugin.manifest.config
-            ? { config: { ...entry.plugin.manifest.config } }
+            ? {
+                config: {
+                  ...entry.plugin.manifest.config,
+                  ...(entry.plugin.manifest.config.redactExempt
+                    ? { redactExempt: [...entry.plugin.manifest.config.redactExempt] }
+                    : {}),
+                },
+              }
             : {}),
         };
       }
     }
     return undefined;
+  }
+
+  /**
+   * @description Resolve a target's manifest, including local directories and npm specs
+   * @summary Checks installed plugins by package name/id, installed owners of a
+   * filesystem path, local package directories (read from package.json), and
+   * npm spec package names. Used by local-user-only guards without naming any
+   * plugin package.
+   * @param {string} target - package name, manifest id, local path, or npm spec.
+   * @return {Promise<HarnessPluginManifest | undefined>} the resolved manifest, when known.
+   * @method manifestForTarget
+   */
+  async manifestForTarget(target: string): Promise<HarnessPluginManifest | undefined> {
+    const key = typeof target === "string" ? target.trim() : "";
+    if (!key) return undefined;
+    const direct = this.manifestFor(key);
+    if (direct) return direct;
+    const owner = this.pluginForPath(key);
+    if (owner) {
+      const manifest = this.manifestFor(owner);
+      if (manifest) return manifest;
+    }
+    if (this.isLocalSpec(key)) {
+      try {
+        const directory = resolve(key.replace(/^file:/, ""));
+        const pkg = JSON.parse(
+          await readFile(join(directory, "package.json"), "utf8")
+        ) as HarnessPluginPackageManifest;
+        const plugin = pkg?.decaf?.plugin as Record<string, unknown> | undefined;
+        if (!plugin || typeof plugin !== "object") return undefined;
+        return {
+          bundles: Array.isArray(plugin["bundles"])
+            ? (plugin["bundles"] as string[])
+            : [],
+          ...(typeof plugin["localUserOnly"] === "boolean"
+            ? { localUserOnly: plugin["localUserOnly"] as boolean }
+            : {}),
+        } as HarnessPluginManifest;
+      } catch {
+        return undefined;
+      }
+    }
+    try {
+      return this.manifestFor(this.packageNameOfSpec(key));
+    } catch {
+      return undefined;
+    }
   }
 
   /**
@@ -5355,6 +5409,7 @@ export class PluginLoaderService extends Service {
     const override = this.overrideForEntry(entry);
     const hasConfig =
       manifestConfig !== undefined || Object.keys(override).length > 0;
+    const redactExempt = new Set(manifestConfig?.redactExempt ?? []);
     const configStatus: PluginConfigStatus | undefined = hasConfig
       ? {
           ...(manifestConfig?.schema
@@ -5363,12 +5418,14 @@ export class PluginLoaderService extends Service {
           ...(manifestConfig?.defaults
             ? {
                 defaults: redactHarnessConfig(
-                  manifestConfig.defaults
+                  manifestConfig.defaults,
+                  redactExempt
                 ) as Record<string, unknown>,
               }
             : {}),
           current: redactHarnessConfig(
-            this.effectiveConfigForEntry(entry)
+            this.effectiveConfigForEntry(entry),
+            redactExempt
           ) as Record<string, unknown>,
           ...(manifestConfig?.volatile
             ? { volatile: [...manifestConfig.volatile] }
@@ -5576,6 +5633,10 @@ export class PluginLoaderService extends Service {
       : isBooleanRecord(rawInject)
         ? { ...(rawInject as Record<string, boolean>) }
         : undefined;
+    const localUserOnly =
+      typeof pluginRecord.localUserOnly === "boolean"
+        ? pluginRecord.localUserOnly
+        : undefined;
     const rawConfig =
       pluginRecord.config &&
       typeof pluginRecord.config === "object" &&
@@ -5599,12 +5660,18 @@ export class PluginLoaderService extends Service {
           (entry): entry is string => typeof entry === "string"
         )
       : undefined;
+    const configRedactExempt = Array.isArray(rawConfig?.redactExempt)
+      ? (rawConfig.redactExempt as unknown[]).filter(
+          (entry): entry is string => typeof entry === "string"
+        )
+      : undefined;
     const config =
-      configSchema || configDefaults || configVolatile
+      configSchema || configDefaults || configVolatile || configRedactExempt
         ? {
             ...(configSchema ? { schema: configSchema } : {}),
             ...(configDefaults ? { defaults: configDefaults } : {}),
             ...(configVolatile ? { volatile: configVolatile } : {}),
+            ...(configRedactExempt ? { redactExempt: configRedactExempt } : {}),
           }
         : undefined;
     let entry =
@@ -5680,6 +5747,7 @@ export class PluginLoaderService extends Service {
         ...(dependsOn ? { dependsOn } : {}),
         ...(inject !== undefined ? { inject } : {}),
         ...(entry ? { entry } : {}),
+        ...(localUserOnly !== undefined ? { localUserOnly } : {}),
         ...(rawCompatibility ? { compatibility: rawCompatibility } : {}),
         ...(config ? { config } : {}),
       },

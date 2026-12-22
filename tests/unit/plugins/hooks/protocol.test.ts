@@ -254,6 +254,15 @@ describe("hooks shared protocol", () => {
     );
   });
 
+  it("C29 merged context stays capped after the join", () => {
+    const merged = mergeHookOutputs([
+      output({ additionalContext: "a".repeat(6_000) }),
+      output({ additionalContext: "b".repeat(6_000) }),
+    ]);
+    expect(merged.additionalContext).toHaveLength(MAX_ADDITIONAL_CONTEXT_CHARS);
+    expect(merged.additionalContext.startsWith("a".repeat(6_000))).toBe(true);
+  });
+
   it("C38 Claude tool names map to the harness tools", () => {
     const root = "/work/space";
     const shell = resolveHookToolTargets(

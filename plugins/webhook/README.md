@@ -31,6 +31,29 @@ environment variable` (the secret value itself is never shown or stored) and
 `Max body (bytes)` (1 024-26 214 400). Registered rule ids are listed read
 only.
 
+## Model tools and the local-user boundary
+
+The manifest marks this plugin `localUserOnly: true`. The model-facing
+`harness_plugins` tool refuses `enable`, `disable`, `install`, `update`,
+`remove` and `update_config` for it with a 403 `PluginLocalOnlyError`, and
+non-local peers get 403 from its settings and config routes. The configured
+secret is read from the named environment variable at request time and is never
+stored or returned; the environment variable name itself is not a secret and is
+listed in the plugin config status.
+
+Because the model may still have an unsandboxed shell as the same OS user, the
+following stay open and are not closable by this plugin:
+
+- direct file writes by that shell to the harness plugin config store under
+  `HARNESS__HOME`; `fs_write` is workspace-confined, an unsandboxed shell is not;
+- loopback HTTP calls from that shell to the plugin config, enable/disable and
+  settings routes when the server has no `HARNESS__AUTH__TOKEN` configured,
+  because the peer-address check cannot distinguish the model's shell from the
+  owner's browser.
+
+Set `HARNESS__AUTH__TOKEN` and run the model shell inside a sandbox to close
+those paths.
+
 ## Develop
 
     npm run build

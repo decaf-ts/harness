@@ -31,6 +31,7 @@
     "plugin": {
       "apiVersion": 2,
       "id": "webhook",
+      "localUserOnly": true,
       "capabilities": [
         "controllers",
         "services",
@@ -82,7 +83,8 @@
           "path",
           "secretEnv",
           "maxBodyBytes"
-        ]
+        ],
+        "redactExempt": ["secretEnv"]
       }
     }
   },

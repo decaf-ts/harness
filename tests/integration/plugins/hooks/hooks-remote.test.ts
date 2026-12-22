@@ -110,6 +110,14 @@ describe("hooks routes remote caller integration", () => {
       expect(response.text).toContain("local machine");
     }
 
+    const remoteWebhookConfig = await postJson(
+      `${remoteBase}/plugins/${encodeURIComponent(WEBHOOK_PLUGIN)}/config`,
+      { enabled: true },
+      bearer
+    );
+    expect(remoteWebhookConfig.status).toBe(403);
+    expect(remoteWebhookConfig.text).toContain("local machine");
+
     const remoteWebhookSettings = await request(
       `${remoteBase}/webhooks/settings`,
       { headers: bearer }
