@@ -417,12 +417,6 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
         key: collisionName,
         secretRef: `secretRef:${collisionName}`,
       });
-      await ModelService.forModel(CustomProvider).create(
-        oldRow("pdm.ai", token(ownerName))
-      );
-      await ModelService.forModel(CustomProvider).create(
-        oldRow("pdm-ai", token(collisionName))
-      );
       const existsSpy = jest.spyOn(secrets, "exists");
       const retrieveSpy = jest.spyOn(secrets, "retrieve");
       const fetchSpy = jest.spyOn(globalThis, "fetch");
@@ -462,6 +456,15 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
           request({ id: "pdm-ai", credentialRef: token(collisionName) })
         )
       ).rejects.toBeInstanceOf(ProviderValidationError);
+
+      // Seeded after the refused creates: with a row in place `create` refuses the
+      // duplicate id first and never reaches the binding guard.
+      await ModelService.forModel(CustomProvider).create(
+        oldRow("pdm.ai", token(ownerName))
+      );
+      await ModelService.forModel(CustomProvider).create(
+        oldRow("pdm-ai", token(collisionName))
+      );
 
       await expect(service.test("pdm.ai")).rejects.toBeInstanceOf(
         ProviderValidationError
