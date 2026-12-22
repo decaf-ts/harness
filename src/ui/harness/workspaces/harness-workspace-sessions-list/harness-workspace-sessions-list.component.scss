@@ -1,3 +1,7 @@
+// Shrinkable column host: the sidebar caps its own height, and a block host would keep its
+// content height (min-height: auto) so the inner overflow-y-auto list never scrolls.
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
