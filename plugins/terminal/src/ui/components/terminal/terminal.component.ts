@@ -7,7 +7,8 @@
  * the `sessionId` input, applies reconnect snapshots through `reset` with CRLF lines, forwards
  * emulator input and resize events, polls the session every 700 ms sequentially, surfaces failures
  * in a notice with a `role="alert"` and Reconnect or New terminal (the status line is screen-reader
- * only while healthy), and closes the session once on destroy.
+ * only while healthy), and closes the session once on destroy. A session whose open response arrives
+ * after destroy, or after a newer open, is closed as soon as it arrives.
  * @class TerminalComponent
  * @memberOf module:harness-terminal/ui/components/terminal/terminal.component
  */
@@ -150,7 +151,8 @@ export class TerminalComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * @description Clears the poll timer, ignores in-flight responses and closes the open session once.
+   * @description Clears the poll timer, ignores in-flight responses and closes the open session once;
+   * a session still opening is closed when its response arrives.
    * @returns {void}
    */
   ngOnDestroy(): void {
@@ -278,7 +280,11 @@ export class TerminalComponent implements OnInit, OnDestroy {
     this.state.set(createTerminalSessionState());
     try {
       const frame = await this.requireTransport().open(this.owner, {});
-      if (this.destroyed || seq !== this.openSeq) return;
+      if (this.destroyed || seq !== this.openSeq) {
+        // Nobody else knows this session: without a close its shell stays alive on the server.
+        this.closeOnce(frame.info.sessionId);
+        return;
+      }
       this.applySnapshotFrame(frame);
     } catch (error: unknown) {
       if (this.destroyed || seq !== this.openSeq) return;

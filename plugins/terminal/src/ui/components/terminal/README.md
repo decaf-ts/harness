@@ -31,6 +31,8 @@ bearer token".
 
 It opens a session when it mounts, polls the screen every 700 ms, forwards input and resize, offers
 Reconnect and New terminal when the session needs the user, and closes the session once on destroy.
+When it is destroyed while the session is still opening, it closes the session as soon as the open
+response arrives, so no shell stays on the server.
 
 ```bash
 npm run test:frontend -- '../../../plugins/terminal/src/ui/**/*.spec.ts'
