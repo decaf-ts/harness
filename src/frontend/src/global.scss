@@ -206,6 +206,7 @@ ngx-decaf-checkbox
   flex-direction: row-reverse;
   align-items: center;
   justify-content: space-between;
+  gap: 1rem;
 }
 
 // The library wraps the native box in a 20px flex slot; without the track size the slot shrinks
@@ -244,6 +245,38 @@ ngx-decaf-checkbox div > input[type="checkbox"]:not([role="switch"]) {
 
     &::before {
       transform: translateX(1.25rem);
+    }
+  }
+
+  // Partial selection: a bar centred on the active track, so the shape differs from on and off.
+  &:indeterminate {
+    background: var(--dcf-harness-color-settings-switch-on);
+
+    &::before {
+      top: 0.625rem;
+      left: 0.8125rem;
+      height: 0.25rem;
+      transform: none;
+    }
+  }
+
+  // Forced colors drop the token backgrounds and hide track and knob: use system colours. The
+  // negative margin offsets the border, which moves the knob's containing block.
+  @media (forced-colors: active) {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+
+    &::before {
+      margin: -1px;
+      background: ButtonText;
+    }
+
+    &:is(:checked, :indeterminate) {
+      background: Highlight;
+
+      &::before {
+        background: HighlightText;
+      }
     }
   }
 }
