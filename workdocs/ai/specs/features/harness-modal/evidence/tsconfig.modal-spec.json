@@ -1,0 +1,11 @@
+{
+  "extends": "../../../../../../src/frontend/tsconfig.spec.json",
+  "include": [
+    "../../../../../../src/frontend/src/**/*.d.ts",
+    "../../../../../../src/frontend/src/test-setup.ts",
+    "../../../../../../src/frontend/src/polyfills.ts",
+    "../../../../../../src/frontend/src/zone-flags.ts",
+    "../../../../../../node_modules/@decaf-ts/**/*.d.ts",
+    "../../../../../../src/ui/harness/modal/**/*.spec.ts"
+  ]
+}

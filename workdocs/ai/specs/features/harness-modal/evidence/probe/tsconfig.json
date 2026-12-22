@@ -1,0 +1,5 @@
+{
+  "extends": "../../../../../../../src/frontend/src/app/plugins/tsconfig.browser-app.json",
+  "files": ["./main.ts", "../../../../../../../src/frontend/src/polyfills.ts"],
+  "include": ["../../../../../../../src/frontend/src/**/*.d.ts", "../../../../../../../node_modules/@decaf-ts/**/*.d.ts"]
+}

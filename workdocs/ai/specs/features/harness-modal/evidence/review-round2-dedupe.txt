@@ -1,0 +1,70 @@
+HEAD ed68bb7, scratch copies from git archive
+== r2without suite
+ FAIL  |harness-client| ../ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > open, close and layering > [C31] exposes the IDecafComponent surface and follows the dark palette
+ FAIL  |harness-client| ../ui/harness/modal/harness-modal-section/harness-modal-section.component.spec.ts > DcfHarnessModalSectionComponent > exposes the IDecafComponent surface and follows the dark palette
+ Test Files  2 failed | 2 passed (4)
+      Tests  2 failed | 55 passed (57)
+== r2without unit
+ Test Files  4 passed (4)
+      Tests  57 passed (57)
+== r2without all
+ FAIL  |harness-client| ../ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > open, close and layering > [C31] exposes the IDecafComponent surface and follows the dark palette
+ FAIL  |harness-client| ../ui/harness/modal/harness-modal-section/harness-modal-section.component.spec.ts > DcfHarnessModalSectionComponent > exposes the IDecafComponent surface and follows the dark palette
+ FAIL  |harness-client| ../ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S1 input and opening the list > [C36] exposes the IDecafComponent surface and follows the dark palette
+ Test Files  3 failed | 21 passed (24)
+      Tests  3 failed | 260 passed (263)
+== r2with suite
+ Test Files  4 passed (4)
+      Tests  57 passed (57)
+== r2with unit
+ Test Files  4 passed (4)
+      Tests  57 passed (57)
+== r2with all
+ Test Files  24 passed (24)
+      Tests  263 passed (263)
+== live checkout, unfiltered
+chunk-TS6HCLKQ.js                                                  | -                                                               |  18.13 kB | 
+ FAIL  |harness-client| src/app/components/main/main.component.spec.ts > settings form save > does not show the values read before the save when the section is still loading
+ FAIL  |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the saved values on the returned form when the refresh fails
+ FAIL  |harness-client| src/app/components/main/main.component.spec.ts > settings form save > moves a switch of the returned form to the saved value
+ FAIL  |harness-client| src/app/components/main/main.component.spec.ts > settings form save > refreshes the section the user left and returned to while the save was pending
+ Test Files  1 failed | 35 passed (36)
+      Tests  4 failed | 390 passed (394)
+
+== 85092f0 snapshot, unfiltered: names that change result (< without dedupe, > with)
+163c163
+<  × |harness-client| ../ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > open, close and layering > [C31] exposes the IDecafComponent surface and follows the dark palette
+---
+>  ✓ |harness-client| ../ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > open, close and layering > [C31] exposes the IDecafComponent surface and follows the dark palette
+204c204
+<  × |harness-client| ../ui/harness/modal/harness-modal-section/harness-modal-section.component.spec.ts > DcfHarnessModalSectionComponent > exposes the IDecafComponent surface and follows the dark palette
+---
+>  ✓ |harness-client| ../ui/harness/modal/harness-modal-section/harness-modal-section.component.spec.ts > DcfHarnessModalSectionComponent > exposes the IDecafComponent surface and follows the dark palette
+207c207
+<  × |harness-client| ../ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S1 input and opening the list > [C36] exposes the IDecafComponent surface and follows the dark palette
+---
+>  ✓ |harness-client| ../ui/harness/path-input/harness-path-input/harness-path-input.component.spec.ts > DcfHarnessPathInputComponent > S1 input and opening the list > [C36] exposes the IDecafComponent surface and follows the dark palette
+355c355
+<  × |harness-client| ../ui/harness/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component.spec.ts > HarnessWorkspaceSessionsList > component contract > follows the media service dark palette and honours enableDarkMode
+---
+>  ✓ |harness-client| ../ui/harness/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component.spec.ts > HarnessWorkspaceSessionsList > component contract > follows the media service dark palette and honours enableDarkMode
+== still failing with dedupe
+ × |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > annotates duplicate rows and disables rows on an insecure origin
+ × |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > avoids focusable aria-hidden nodes and dangling associations
+ × |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > forwards non-passive wheel input from the canvas
+ × |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > maps url-blocked loopback and link-local reasons to the loopback notice
+ × |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > opens the permissions modal, shows the 13 rows, applies changes and restores focus on Escape
+ × |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > reacts to the dark palette media signal and toggles inspection
+ × |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > renders dialog, auth, select and permission ask overlays and answers them
+ × |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > reports the backend unavailable state without a session when the feed route is missing
+ × |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > sends an open command on connect and follows state and tab events
+ × |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > sends canvas pointer, key, paste and composition input commands
+ × |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > shows blocked notices and retries a lost connection with backoff
+ × |harness-client| ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C14 destroy clears the timer ignores late responses and closes once
+ × |harness-client| ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > closes a session that opens after destroy through the app-wide transport
+ × |harness-client| ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > closes a session that opens after destroy through the default client
+ × |harness-client| ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > closes a session whose open was replaced by a newer one and keeps the newer
+ × |harness-client| src/app/components/main/main.component.spec.ts > settings form save > does not show the values read before the save when the section is still loading
+ × |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the saved values on the returned form when the refresh fails
+ × |harness-client| src/app/components/main/main.component.spec.ts > settings form save > moves a switch of the returned form to the saved value
+ × |harness-client| src/app/components/main/main.component.spec.ts > settings form save > refreshes the section the user left and returned to while the save was pending
