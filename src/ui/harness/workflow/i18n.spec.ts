@@ -3,8 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { HarnessAgentLibrary, HarnessWorkflowCanvas } from '@harness/ui';
-import en from '../../lib/i18n/data/en.json';
-import pt from '../../lib/i18n/data/pt.json';
+import { en, pt } from '../testing/catalogs';
 import { createFakeHarnessApi, harnessTestProviders } from '../testing/harness-ui-testing';
 
 type TranslationTree = { [key: string]: string | TranslationTree };

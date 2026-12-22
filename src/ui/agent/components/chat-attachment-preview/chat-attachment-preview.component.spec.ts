@@ -10,7 +10,7 @@ import type { AgentChatStagedAttachment } from '../../types';
 import { DcfChatAttachmentPreviewComponent } from './chat-attachment-preview.component';
 import { chatAttachmentPreviewTheme } from './theme';
 
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 const IMAGE: AgentChatStagedAttachment = {
   id: 'img-theme',
   name: 'photo.png',

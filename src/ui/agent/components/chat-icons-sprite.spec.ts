@@ -15,7 +15,7 @@ import { DcfChatNotificationComponent } from './chat-notification/chat-notificat
 import { DcfChatTelemetryComponent } from './chat-telemetry/chat-telemetry.component';
 import { DcfChatToolTrackerComponent } from './chat-tool-tracker/chat-tool-tracker.component';
 
-const sprite = readFileSync(join(process.cwd(), 'src/assets/icons-sprites.svg'), 'utf8');
+const sprite = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/icons-sprites.svg'), 'utf8');
 
 /** Symbol ids referenced by every rendered svg `use`, each asserted to exist in the sprite. */
 function symbols(host: HTMLElement): string[] {

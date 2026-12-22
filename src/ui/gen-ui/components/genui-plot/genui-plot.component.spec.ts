@@ -74,7 +74,7 @@ function stylesheetText(): string {
   return readFileSync(
     join(
       process.cwd(),
-      "src/ui/gen-ui/components/genui-plot/genui-plot.component.scss"
+      "../../src/ui/gen-ui/components/genui-plot/genui-plot.component.scss"
     ),
     "utf8"
   );

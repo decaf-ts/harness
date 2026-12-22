@@ -19,8 +19,8 @@ import { GenuiSocialPostComponent } from "./genui-social-post.component";
 import { genuiSocialPostTheme } from "./theme";
 
 const STYLESHEET_PATH =
-  "src/gen-ui/components/genui-social-post/genui-social-post.component.scss";
-const PALETTE_PATH = "src/assets/theme/variables.scss";
+  "../../src/ui/gen-ui/components/genui-social-post/genui-social-post.component.scss";
+const PALETTE_PATH = "../../node_modules/@decaf-ts/for-angular/assets/theme/variables.scss";
 
 let mediaDark: WritableSignal<boolean>;
 

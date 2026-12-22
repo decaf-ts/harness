@@ -10,7 +10,7 @@ import { DcfChatVisibilitySelectorComponent } from './chat-visibility-selector.c
 import { chatVisibilitySelectorTheme } from './theme';
 
 let darkMode: ReturnType<typeof signal<boolean>>;
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 
 function compiledRule(className: string): string {
   const selector = `.${className.replaceAll(':', '\\:')}`;
@@ -275,7 +275,7 @@ describe('DcfChatVisibilitySelectorComponent', () => {
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     const style = document.createElement('style');
     style.dataset['visibilitySelectorCoreCss'] = 'true';
-    style.textContent = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    style.textContent = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     document.head.append(style);
     const fixture = mount();
     fixture.componentInstance.toggle();

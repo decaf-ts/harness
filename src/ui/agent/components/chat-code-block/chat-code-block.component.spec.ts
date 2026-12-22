@@ -11,7 +11,7 @@ import { DcfButtonComponent, NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfChatCodeBlockComponent, tokenizeAgentChatCode } from './chat-code-block.component';
 import { chatCodeBlockTheme } from './theme';
 
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 let dark = signal(false);
 class FakeTranslateService {
   readonly onLangChange = of({ lang: 'en' });

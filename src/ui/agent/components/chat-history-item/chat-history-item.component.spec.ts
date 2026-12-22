@@ -405,7 +405,7 @@ describe('DcfChatHistoryItemComponent', () => {
   });
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const core = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    const core = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     const fixture = mount();
     const article = element(fixture).querySelector('article') as HTMLElement;
     const base = article.className;

@@ -7,13 +7,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DcfChatArtifactSkeletonComponent } from './chat-artifact-skeleton.component';
 import { chatArtifactSkeletonTheme } from './theme';
-import '../../../assets/core.css';
 
 const labels = {
   'component.agent.artifact_skeleton.full_label': 'Loading artifact panel…',
   'component.agent.artifact_skeleton.inline_label': 'Loading artifact…',
 };
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatArtifactSkeletonComponent> {
   TestBed.resetTestingModule();

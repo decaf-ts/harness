@@ -10,7 +10,6 @@ import { join } from 'node:path';
 import type { AgentChatArtifactDocument } from '../../types';
 import { DcfChatArtifactDocumentComponent } from './chat-artifact-document.component';
 import { chatArtifactDocumentTheme } from './theme';
-import '../../../assets/core.css';
 
 const labels: Record<string, string> = {
   'component.agent.artifact_document.label': 'Document artifact',
@@ -29,7 +28,7 @@ const labels: Record<string, string> = {
   'component.agent.artifact.kind.image': 'Image',
   'component.agent.artifact.kind.sheet': 'Sheet',
 };
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 const DOCUMENT: AgentChatArtifactDocument = {
   id: 'doc-1',
   title: 'Expense report',

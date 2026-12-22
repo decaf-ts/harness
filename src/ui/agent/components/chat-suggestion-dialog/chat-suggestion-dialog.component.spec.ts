@@ -8,7 +8,7 @@ import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfChatSuggestionDialogComponent } from './chat-suggestion-dialog.component';
 import { chatSuggestionDialogTheme } from './theme';
 
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 let darkMode: ReturnType<typeof signal<boolean>>;
 
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatSuggestionDialogComponent> {

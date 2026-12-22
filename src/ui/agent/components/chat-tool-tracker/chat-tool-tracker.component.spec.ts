@@ -350,7 +350,7 @@ describe('DcfChatToolTrackerComponent', () => {
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     const style = document.createElement('style');
-    style.textContent = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    style.textContent = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     document.head.append(style);
     const f = mount({ status: 'shipped' });
     for (const node of Array.from(element(f).querySelectorAll('[data-slot="node"]'))) {
@@ -379,7 +379,7 @@ describe('DcfChatToolTrackerComponent', () => {
   });
 
   it('renders the upstream progressbar attributes and resolves its compiled focus outline', () => {
-    const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     const style = document.createElement('style');
     style.dataset['trackerFocusCss'] = 'true';
     style.textContent = coreCss;

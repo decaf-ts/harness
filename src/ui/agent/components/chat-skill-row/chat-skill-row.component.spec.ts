@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTranslateService } from '@ngx-translate/core';
 import { Component, ElementRef, isSignal, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { NgxMediaService } from '@decaf-ts/for-angular';
@@ -18,6 +19,7 @@ let dark = signal(false);
 
 function providers() {
   return [
+    provideTranslateService(),
     {
       provide: NgxMediaService,
       useValue: {

@@ -349,7 +349,7 @@ describe('DcfChatTelemetryComponent', () => {
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     const style = document.createElement('style');
-    style.textContent = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    style.textContent = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     document.head.append(style);
     for (const status of Object.keys(chatTelemetryTheme.statusTone) as Array<
       keyof typeof chatTelemetryTheme.statusTone
@@ -396,6 +396,6 @@ describe('DcfChatTelemetryComponent', () => {
     const button = trigger(mount());
     expect(button.className).toContain('focus-visible:outline-2');
     expect(button.className).toContain('min-h-11');
-    expect(readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8')).toContain('.focus-visible\\:outline-2');
+    expect(readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8')).toContain('.focus-visible\\:outline-2');
   });
 });

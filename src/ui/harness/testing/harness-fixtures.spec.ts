@@ -7,7 +7,7 @@ import { boardView, createHarnessApi, taskView, workflowView } from './harness-f
 
 describe('harness-fixtures (framework-agnostic core)', () => {
   it('does not import vitest or test-only Angular modules', () => {
-    const source = readFileSync(join(process.cwd(), 'src/harness-ui/testing/harness-fixtures.ts'), 'utf8');
+    const source = readFileSync(join(process.cwd(), '../../src/ui/harness/testing/harness-fixtures.ts'), 'utf8');
     const specifiers = [...source.matchAll(/^\s*import\b[^;]*?from\s+['"]([^'"]+)['"]/gm)].map((match) => match[1]);
     expect(specifiers.some((specifier) => specifier === 'vitest' || specifier.startsWith('@angular/core/testing'))).toBe(
       false

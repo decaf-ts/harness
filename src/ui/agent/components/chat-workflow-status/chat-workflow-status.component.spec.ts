@@ -234,7 +234,7 @@ describe('DcfChatWorkflowStatusComponent', () => {
     expect(chatWorkflowStatusTheme.summary).toContain('dark:focus-visible:outline-primary-300');
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const css = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    const css = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     for (const status of Object.keys(chatWorkflowStatusTheme.status) as AgentChatWorkflowStepStatus[]) {
       const classes = chatWorkflowStatusTheme.status[status].split(' ');
       expect(classes.filter((item) => item.startsWith('border-') && !item.startsWith('border-l-'))).toHaveLength(1);
@@ -275,6 +275,6 @@ describe('DcfChatWorkflowStatusComponent', () => {
     const summary = mount({ steps: STEPS }).nativeElement.firstElementChild?.querySelector('summary') as HTMLElement;
     expect(summary.className).toContain('focus-visible:outline-2');
     expect(summary.className).toContain('min-h-6');
-    expect(readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8')).toContain('.focus-visible\\:outline-2');
+    expect(readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8')).toContain('.focus-visible\\:outline-2');
   });
 });

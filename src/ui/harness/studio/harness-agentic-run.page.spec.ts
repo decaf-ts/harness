@@ -5,7 +5,7 @@ import { of } from 'rxjs';
 
 import { HarnessAgenticRunPage } from './harness-agentic-run.page';
 import type { AgenticSessionMeta } from '../api/types';
-import en from '../../lib/i18n/data/en.json';
+import { en } from '../testing/catalogs';
 import {
   agentProfileView,
   agenticRunView,

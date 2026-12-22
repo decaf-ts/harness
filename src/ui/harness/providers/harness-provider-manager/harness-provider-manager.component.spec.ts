@@ -31,8 +31,8 @@ import {
   type HarnessProviderView,
   type HarnessProviderWriteRequest,
 } from '@harness/ui';
-import { I18nParser } from '../../../lib/i18n/Loader';
-import en from '../../../lib/i18n/data/en.json';
+import { I18nParser } from '@decaf-ts/for-angular';
+import { en } from '../../testing/catalogs';
 import { expectNoAxeViolations } from '../../testing/harness-ui-testing';
 import type { HarnessProviderManagerBadgeState, HarnessProviderManagerTestState } from './theme';
 import { harnessProviderManagerTheme } from './theme';
@@ -46,8 +46,8 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
     provide: NgxMediaService,
     useValue: {
       isDarkModeSignal: mediaDark,
-      toggleClass: (host: ElementRef<HTMLElement>, name: string, enabled: boolean) =>
-        host.nativeElement.classList.toggle(name, enabled),
+      toggleClass: (host: ElementRef<HTMLElement> | [ElementRef<HTMLElement>], name: string, enabled: boolean) =>
+        [host].flat().forEach((ref) => ref.nativeElement.classList.toggle(name, enabled)),
     },
   };
 }

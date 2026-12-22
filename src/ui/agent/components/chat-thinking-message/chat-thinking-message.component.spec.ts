@@ -10,7 +10,7 @@ import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { DcfChatThinkingMessageComponent } from './chat-thinking-message.component';
 import { chatThinkingMessageTheme } from './theme';
 
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 let dark = signal(false);
 
 class FakeTranslateService {
@@ -160,7 +160,7 @@ describe('DcfChatThinkingMessageComponent', () => {
     expect(resolvedUtilityValue('rounded-lg', 'border-radius')).toBe('.5rem');
     expect(utilityValue('bg-white', 'background-color')).toContain('white');
     expect(mount().componentInstance.elementClass()).not.toContain('__');
-    const scss = readFileSync(join(process.cwd(), 'src/ui/agent/components/chat-thinking-message/chat-thinking-message.component.scss'), 'utf8');
+    const scss = readFileSync(join(process.cwd(), '../../src/ui/agent/components/chat-thinking-message/chat-thinking-message.component.scss'), 'utf8');
     expect(scss).toContain("@keyframes dcf-thinking-pulse");
     expect(scss).toContain("prefers-reduced-motion");
     expect(scss).not.toContain('__');

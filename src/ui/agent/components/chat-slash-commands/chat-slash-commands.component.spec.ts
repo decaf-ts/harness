@@ -16,7 +16,7 @@ const COMMANDS: AgentChatSlashCommand[] = [
   { name: 'search', description: 'Search the knowledge base' },
   { name: 'sum', aliases: ['total'], description: 'Sum a column' },
 ];
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 let darkMode: ReturnType<typeof signal<boolean>>;
 
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatSlashCommandsComponent> {

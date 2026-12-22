@@ -8,7 +8,7 @@ import type { GenuiNode } from '../../types';
 import { GenuiDiagramComponent } from './genui-diagram.component';
 import { genuiDiagramTheme } from './theme';
 
-const STYLESHEET_PATH = 'src/ui/gen-ui/components/genui-diagram/genui-diagram.component.scss';
+const STYLESHEET_PATH = '../../src/ui/gen-ui/components/genui-diagram/genui-diagram.component.scss';
 
 let mediaDark: WritableSignal<boolean>;
 

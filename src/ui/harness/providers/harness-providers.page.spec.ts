@@ -7,7 +7,7 @@ import {
   type HarnessProviderSettingsSave,
   type HarnessProvidersBudget,
 } from '@harness/ui';
-import en from '../../lib/i18n/data/en.json';
+import { en } from '../testing/catalogs';
 import { expectNoAxeViolations } from '../testing/harness-ui-testing';
 
 function resolve(source: unknown, path: string): string {

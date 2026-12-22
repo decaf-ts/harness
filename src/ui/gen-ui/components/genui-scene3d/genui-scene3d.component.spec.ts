@@ -418,7 +418,7 @@ describe('GenuiScene3dComponent', () => {
         `title ${genuiScene3dTheme.title}`
       ).toBe(true);
       const canvas = host(fixture)?.querySelector('canvas');
-      expect(hasSlot(canvas, genuiScene3dTheme.canvas), `canvas ${genuiScene3dTheme.canvas}`).toBe(true);
+      expect(hasSlot(canvas ?? null, genuiScene3dTheme.canvas), `canvas ${genuiScene3dTheme.canvas}`).toBe(true);
 
       loadSpy.mockRejectedValue(new Error('boom'));
       const failedFixture = mount(scene());

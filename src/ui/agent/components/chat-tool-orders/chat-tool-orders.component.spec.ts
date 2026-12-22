@@ -193,7 +193,7 @@ describe('DcfChatToolOrdersComponent', () => {
   });
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     const row = rows(mount({ orders: ORDERS }))[0];
     expect(coreCss).toContain('.focus-visible\\:outline-2');
     expect(row.classList.contains('bg-gray-50')).toBe(false);
@@ -226,7 +226,7 @@ describe('DcfChatToolOrdersComponent', () => {
   });
 
   it('shows a visible focus outline and a 24 by 24 target on every interactive element', () => {
-    const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     const button = rows(mount({ orders: ORDERS }))[0];
     expect(button.className).toContain('focus-visible:outline-2');
     expect(button.className).toContain('dcf-touch-target');

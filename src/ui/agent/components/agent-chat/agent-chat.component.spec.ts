@@ -1137,7 +1137,7 @@ describe('DcfAgentChatComponent', () => {
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     fixture = mount(transport);
-    const core = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    const core = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     expect(core).toContain('.focus-visible\\:ring-2');
     expect(agentChatTheme.root).toContain('bg-white');
     expect(agentChatTheme.root).toContain('dark:bg-gray-900');

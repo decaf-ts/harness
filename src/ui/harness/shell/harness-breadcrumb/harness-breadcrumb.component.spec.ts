@@ -8,6 +8,7 @@
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessBreadcrumbComponent, type HarnessBreadcrumbItem } from '@harness/ui';
@@ -72,7 +73,7 @@ describe('HarnessBreadcrumbComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [HarnessBreadcrumbComponent],
-      providers: [mediaProvider()],
+      providers: [mediaProvider(), provideTranslateService()],
     });
   });
 

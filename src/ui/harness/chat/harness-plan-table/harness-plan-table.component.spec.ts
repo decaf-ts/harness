@@ -12,7 +12,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { NgxMediaService } from '@decaf-ts/for-angular';
 
-import en from '../../../lib/i18n/data/en.json';
+import { en } from '../../testing/catalogs';
 import { HarnessPlanTableComponent } from './harness-plan-table.component';
 import type { HarnessPlanStep } from './harness-plan-table.component';
 import { harnessPlanTableTheme } from './theme';

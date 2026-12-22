@@ -507,7 +507,7 @@ describe('HarnessMemorySkillsComponent', () => {
         ['badge', 'badge'],
       ];
       for (const [slot, key] of initialSlots) {
-        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key]);
+        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key] as string);
       }
       expectSlotRendered(
         fixture,
@@ -529,7 +529,7 @@ describe('HarnessMemorySkillsComponent', () => {
         ['list-inline', 'listInline'],
       ];
       for (const [slot, key] of settingsSlots) {
-        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key]);
+        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key] as string);
       }
       expectSlotRendered(
         fixture,
@@ -559,7 +559,7 @@ describe('HarnessMemorySkillsComponent', () => {
         ['table-preview', 'tableCompact'],
         ['code-after', 'codeAfter'],
       ] as const) {
-        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key]);
+        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key] as string);
       }
       expectSlotRendered(
         fixture,
@@ -591,7 +591,7 @@ describe('HarnessMemorySkillsComponent', () => {
         ['muted', 'muted'],
         ['list-inline', 'listInline'],
       ] as const) {
-        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key]);
+        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key] as string);
       }
       query<HTMLButtonElement>(fixture, '[data-testid="memory-merge-cancel"]').click();
       fixture.detectChanges();
@@ -603,7 +603,7 @@ describe('HarnessMemorySkillsComponent', () => {
         ['ledger-row', 'ledgerRow'],
         ['ledger-name', 'ledgerName'],
       ] as const) {
-        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key]);
+        expectSlotRendered(fixture, `[data-slot="${slot}"]`, harnessMemorySkillsTheme[key] as string);
       }
       expectSlotRendered(
         fixture,

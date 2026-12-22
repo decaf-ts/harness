@@ -16,7 +16,7 @@ import { DcfChatMessageComponent } from './chat-message.component';
 import { DcfChatCodeBlockComponent } from '../chat-code-block/chat-code-block.component';
 import { chatMessageTheme } from './theme';
 
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 let dark = signal(false);
 class FakeTranslateService {
   readonly onLangChange = of({ lang: 'en' });

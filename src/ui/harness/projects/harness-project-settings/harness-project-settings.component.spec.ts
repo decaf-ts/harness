@@ -68,8 +68,8 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
     provide: NgxMediaService,
     useValue: {
       isDarkModeSignal: mediaDark,
-      toggleClass: (host: ElementRef<HTMLElement>, name: string, enabled: boolean) =>
-        host.nativeElement.classList.toggle(name, enabled),
+      toggleClass: (host: ElementRef<HTMLElement> | [ElementRef<HTMLElement>], name: string, enabled: boolean) =>
+        [host].flat().forEach((ref) => ref.nativeElement.classList.toggle(name, enabled)),
     },
   };
 }

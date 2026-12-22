@@ -10,7 +10,6 @@ import { join } from 'node:path';
 import type { AgentChatConsoleRow } from '../../types';
 import { DcfChatArtifactConsoleComponent } from './chat-artifact-console.component';
 import { chatArtifactConsoleTheme } from './theme';
-import '../../../assets/core.css';
 
 const labels: Record<string, string> = {
   'component.agent.artifact_console.title': 'Output',
@@ -22,7 +21,7 @@ const labels: Record<string, string> = {
   'component.agent.artifact_console.aria': 'Console output',
   'component.agent.artifact_console.empty': 'No output yet.',
 };
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 const ROWS: AgentChatConsoleRow[] = [
   { id: '1', level: 'log', text: 'booting', timestamp: '2026-01-01T00:00:00Z' },
   { id: '2', level: 'warn', text: 'slow' },

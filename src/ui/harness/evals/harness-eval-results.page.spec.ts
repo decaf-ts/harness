@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { HarnessEvalResultsPage } from '@harness/ui';
-import en from '../../lib/i18n/data/en.json';
+import { en } from '../testing/catalogs';
 import { comparisonRow, evalCaseResult, evalRun, evalSuite } from './eval-fixtures';
 
 function setupTranslations(): void {

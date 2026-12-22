@@ -10,7 +10,7 @@ import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfChatComposerComponent } from './chat-composer.component';
 import { chatComposerTheme } from './theme';
 
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 let darkMode: ReturnType<typeof signal<boolean>>;
 
 function compiledRule(className: string): string {
@@ -430,7 +430,7 @@ describe('DcfChatComposerComponent', () => {
     for (const slot of Object.keys(chatComposerTheme) as (keyof typeof chatComposerTheme)[]) {
       fixture.componentRef.setInput('running', slot === 'stop');
       fixture.detectChanges();
-      const classes = chatComposerTheme[slot].split(/\s+/).filter(Boolean);
+      const classes = (chatComposerTheme[slot] as string).split(/\s+/).filter(Boolean);
       expect(
         Array.from(element(fixture).querySelectorAll<HTMLElement>('*')).some((node) =>
           classes.every((name) => node.classList.contains(name))

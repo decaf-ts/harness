@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import type { AgentChatArtifactKind, AgentChatArtifactTool } from '../../types';
 import { DcfChatArtifactToolbarComponent } from './chat-artifact-toolbar.component';
 import { DEFAULT_AGENT_CHAT_ARTIFACT_TOOLS, chatArtifactToolbarTheme } from './theme';
-import '../../../assets/core.css';
 
 const labels: Record<string, string> = {
   'component.agent.artifact_toolbar.label': 'Artifact tools',
@@ -18,7 +17,7 @@ const labels: Record<string, string> = {
   'component.agent.artifact_toolbar.sheet': 'sheet',
   'custom.text': 'Custom text',
 };
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatArtifactToolbarComponent> {
   TestBed.resetTestingModule();
   const changes = new Subject<unknown>();

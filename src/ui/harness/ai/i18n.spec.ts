@@ -8,9 +8,8 @@ import {
   HarnessUsagePage,
   type HarnessCostRow,
 } from '@harness/ui';
-import { I18nParser } from '../../lib/i18n/Loader';
-import en from '../../lib/i18n/data/en.json';
-import pt from '../../lib/i18n/data/pt.json';
+import { I18nParser } from '@decaf-ts/for-angular';
+import { en, pt } from '../testing/catalogs';
 
 type TranslationTree = { [key: string]: string | TranslationTree };
 

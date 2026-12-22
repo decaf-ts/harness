@@ -42,7 +42,7 @@ class FakeTranslateService {
 
 let translate: FakeTranslateService;
 let mediaDark: WritableSignal<boolean>;
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 
 function providers(): Provider[] {
   mediaDark = signal(false);

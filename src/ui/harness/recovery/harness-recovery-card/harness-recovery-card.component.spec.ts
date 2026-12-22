@@ -10,6 +10,7 @@
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { NgxMediaService } from '@decaf-ts/for-angular';
 
@@ -122,7 +123,7 @@ describe('HarnessRecoveryCardComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [HarnessRecoveryCardComponent],
-      providers: [mediaProvider()],
+      providers: [mediaProvider(), provideTranslateService()],
     });
   });
 

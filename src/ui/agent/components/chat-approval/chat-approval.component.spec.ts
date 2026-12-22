@@ -243,7 +243,7 @@ describe('DcfChatApprovalComponent', () => {
       expect(emptyNode?.classList.contains(token), `emptyPayload: ${token}`).toBe(true);
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const css = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    const css = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     for (const status of ['pending', 'approved', 'rejected'] as const) {
       const classes = chatApprovalTheme.status[status].split(' ');
       expect(classes.filter((item) => item.startsWith('border-') && item !== 'border')).toHaveLength(1);
@@ -295,6 +295,6 @@ describe('DcfChatApprovalComponent', () => {
       expect(button.className).toContain('min-h-11');
     }
     expect((root(f).querySelector('pre') as HTMLElement).className).toContain('focus-visible:outline-2');
-    expect(readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8')).toContain('.focus-visible\\:outline-2');
+    expect(readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8')).toContain('.focus-visible\\:outline-2');
   });
 });

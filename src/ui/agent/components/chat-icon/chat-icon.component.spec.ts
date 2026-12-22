@@ -5,9 +5,8 @@ import { DcfChatIconComponent } from './chat-icon.component';
 import { AGENT_CHAT_ICON_NAMES, chatIconGlyphs, chatIconTheme } from './theme';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import '../../../assets/core.css';
 
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatIconComponent> {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({

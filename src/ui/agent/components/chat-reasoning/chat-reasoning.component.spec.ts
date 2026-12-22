@@ -212,7 +212,7 @@ describe('DcfChatReasoningComponent', () => {
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
     const style = document.createElement('style');
-    style.textContent = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    style.textContent = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     document.head.append(style);
     const f = mount({ open: true });
     const content = element(f).querySelector('[data-slot="content"]')!;
@@ -251,6 +251,6 @@ describe('DcfChatReasoningComponent', () => {
     const button = element(mount()).querySelector('button')!;
     expect(button.className).toContain('focus-visible:outline-2');
     expect(button.className).toContain('min-h-11');
-    expect(readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8')).toContain('.focus-visible\\:outline-2');
+    expect(readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8')).toContain('.focus-visible\\:outline-2');
   });
 });

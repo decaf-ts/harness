@@ -10,7 +10,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DcfChatArtifactComponent } from './chat-artifact.component';
 import { chatArtifactTheme } from './theme';
-import '../../../assets/core.css';
 
 const labels: Record<string, string> = {
   'component.agent.artifact.title': 'Artifact',
@@ -28,7 +27,7 @@ const labels: Record<string, string> = {
   'component.agent.artifact.visibility.public': 'public',
   'component.agent.artifact.close': 'Close artifact',
 };
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 function translate(key: string, params?: Record<string, unknown>): string {
   return Object.entries(params ?? {}).reduce(
     (text, [name, value]) => text.replaceAll(`{{${name}}}`, String(value)),

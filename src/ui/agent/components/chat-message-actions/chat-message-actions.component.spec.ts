@@ -17,7 +17,7 @@ import type {
 import { DcfChatMessageActionsComponent } from './chat-message-actions.component';
 import { chatMessageActionsTheme } from './theme';
 
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 function utilityValue(className: string, property: string): string {
   const start = coreCss.indexOf(`.${className.replaceAll(':', '\\:')}`);
   if (start < 0) throw new Error(`Missing ${className} in src/assets/core.css`);

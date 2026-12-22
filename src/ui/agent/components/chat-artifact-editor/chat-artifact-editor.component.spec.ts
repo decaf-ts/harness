@@ -11,7 +11,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DcfChatArtifactEditorComponent } from './chat-artifact-editor.component';
 import { chatArtifactEditorTheme } from './theme';
-import '../../../assets/core.css';
 
 const labels: Record<string, string> = {
   'component.agent.artifact_editor.label': 'Artifact editor',
@@ -26,7 +25,7 @@ const labels: Record<string, string> = {
   'component.agent.artifact_editor.kind.image': 'image',
   'component.agent.artifact_editor.kind.sheet': 'sheet',
 };
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 
 async function mount(inputs: Record<string, unknown> = {}): Promise<ComponentFixture<DcfChatArtifactEditorComponent>> {
   TestBed.resetTestingModule();

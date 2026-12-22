@@ -8,6 +8,7 @@
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessRailComponent, type HarnessRailItem } from '@harness/ui';
@@ -75,7 +76,7 @@ describe('HarnessRailComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [HarnessRailComponent],
-      providers: [mediaProvider()],
+      providers: [mediaProvider(), provideTranslateService()],
     });
   });
 

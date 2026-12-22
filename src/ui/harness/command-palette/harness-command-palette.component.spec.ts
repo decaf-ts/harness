@@ -8,6 +8,7 @@
 import { ElementRef, PLATFORM_ID, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessCommandPaletteComponent, type HarnessCommand } from '@harness/ui';
@@ -114,7 +115,7 @@ describe('HarnessCommandPaletteComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [HarnessCommandPaletteComponent],
-      providers: [{ provide: PLATFORM_ID, useValue: 'browser' }, mediaProvider()],
+      providers: [{ provide: PLATFORM_ID, useValue: 'browser' }, mediaProvider(), provideTranslateService()],
     });
   });
 

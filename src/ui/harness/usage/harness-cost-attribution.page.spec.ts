@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { HarnessCostAttributionPage, type HarnessProviderLimit } from '@harness/ui';
-import en from '../../lib/i18n/data/en.json';
+import { en } from '../testing/catalogs';
 import { costRow } from '../evals/eval-fixtures';
 
 function setupTranslations(): void {

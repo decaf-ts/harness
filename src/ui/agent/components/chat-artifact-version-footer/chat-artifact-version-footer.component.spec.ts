@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { DcfChatArtifactVersionFooterComponent } from './chat-artifact-version-footer.component';
 import { chatArtifactVersionFooterTheme } from './theme';
 import type { AgentChatArtifactVersionEntry } from '../../types';
-import '../../../assets/core.css';
 
 const labels: Record<string, string> = {
   'component.agent.artifact_version_footer.navigation': 'Artifact versions',
@@ -18,7 +17,7 @@ const labels: Record<string, string> = {
   'component.agent.artifact_version_footer.newer_short': 'Newer',
   'component.agent.artifact_version_footer.position': 'Version {{current}} of {{total}}',
 };
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 const versions: AgentChatArtifactVersionEntry[] = [
   { id: 'v1', label: 'Initial draft' },
   { id: 'v2', label: 'Added totals' },

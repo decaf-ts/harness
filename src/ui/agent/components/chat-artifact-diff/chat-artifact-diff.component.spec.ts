@@ -13,7 +13,6 @@ import {
   hasAgentChatArtifactChanges,
 } from './chat-artifact-diff.component';
 import { chatArtifactDiffTheme } from './theme';
-import '../../../assets/core.css';
 
 const labels: Record<string, string> = {
   'component.agent.artifact_diff.label': 'Artifact changes',
@@ -29,7 +28,7 @@ const labels: Record<string, string> = {
   'component.agent.artifact_diff.previous': 'Previous',
   'component.agent.artifact_diff.current': 'Current',
 };
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 
 async function mount(inputs: Record<string, unknown> = {}): Promise<ComponentFixture<DcfChatArtifactDiffComponent>> {
   TestBed.resetTestingModule();

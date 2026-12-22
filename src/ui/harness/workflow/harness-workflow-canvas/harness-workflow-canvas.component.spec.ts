@@ -35,7 +35,7 @@ import {
 import type { WorkflowLiveRun } from '../workflow-live-run';
 import { harnessWorkflowCanvasTheme } from './theme';
 
-const COMPONENT_DIR = 'src/harness-ui/workflow/harness-workflow-canvas';
+const COMPONENT_DIR = '../../src/ui/harness/workflow/harness-workflow-canvas';
 const WORKFLOW_STYLE = `${COMPONENT_DIR}/harness-workflow-canvas.component.scss`;
 const WORKFLOW_TEMPLATE = `${COMPONENT_DIR}/harness-workflow-canvas.component.html`;
 const LAST_WORKFLOW_KEY = 'decaf.harness.workflow.last';
@@ -118,8 +118,8 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
     provide: NgxMediaService,
     useValue: {
       isDarkModeSignal: mediaDark,
-      toggleClass: (host: ElementRef<HTMLElement>, name: string, enabled: boolean) =>
-        host.nativeElement.classList.toggle(name, enabled),
+      toggleClass: (host: ElementRef<HTMLElement> | [ElementRef<HTMLElement>], name: string, enabled: boolean) =>
+        [host].flat().forEach((ref) => ref.nativeElement.classList.toggle(name, enabled)),
     },
   };
 }

@@ -20,7 +20,7 @@ import type {
 import { DcfChatKnowledgeBaseSelectorComponent } from './chat-knowledge-base-selector.component';
 import { chatKnowledgeBaseSelectorTheme } from './theme';
 
-const coreCss = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const coreCss = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 let darkMode: ReturnType<typeof signal<boolean>>;
 
 const ENTRIES: AgentChatKnowledgeBaseEntry[] = [

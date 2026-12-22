@@ -6,7 +6,7 @@ import {
   type HarnessContributionCatalogLike,
   type HarnessCostRow,
 } from '@harness/ui';
-import en from '../../lib/i18n/data/en.json';
+import { en } from '../testing/catalogs';
 
 function resolve(source: unknown, path: string): string {
   return path.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], source) as string;

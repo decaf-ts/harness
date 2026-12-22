@@ -8,7 +8,7 @@
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 
@@ -90,7 +90,7 @@ describe('HarnessSessionActivitiesComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [HarnessSessionActivitiesComponent],
-      providers: [mediaProvider()],
+      providers: [mediaProvider(), provideTranslateService()],
     });
     fixture = TestBed.createComponent(HarnessSessionActivitiesComponent);
   });

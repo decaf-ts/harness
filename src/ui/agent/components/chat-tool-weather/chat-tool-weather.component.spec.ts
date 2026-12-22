@@ -228,7 +228,7 @@ describe('DcfChatToolWeatherComponent', () => {
     expect(mount({ night: false }).nativeElement.firstElementChild?.getAttribute('data-variant')).toBe('day');
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const css = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    const css = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     const html = mount({ state: 'error' }).nativeElement as HTMLElement;
     expect(css).toContain('.border-danger');
     expect(html.querySelector('[role="alert"]')?.className).toContain('border-danger');
@@ -260,6 +260,6 @@ describe('DcfChatToolWeatherComponent', () => {
   });
   it('shows a visible focus outline and a 24 by 24 target on every interactive element', () => {
     expect(mount().nativeElement.firstElementChild?.querySelector('button, a, input, select, textarea')).toBeNull();
-    expect(readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8')).toContain(':focus-visible');
+    expect(readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8')).toContain(':focus-visible');
   });
 });

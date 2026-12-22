@@ -194,7 +194,7 @@ describe('DcfChatNestedAgentComponent', () => {
       );
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const css = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    const css = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     for (const status of Object.keys(chatNestedAgentTheme.status) as AgentChatWorkflowStepStatus[]) {
       const colors = chatNestedAgentTheme.status[status]
         .split(' ')
@@ -234,6 +234,6 @@ describe('DcfChatNestedAgentComponent', () => {
   });
   it('shows a visible focus outline and a 24 by 24 target on every interactive element', () => {
     expect(mount().nativeElement.firstElementChild?.querySelector('button, a, input, select, textarea')).toBeNull();
-    expect(readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8')).toContain(':focus-visible');
+    expect(readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8')).toContain(':focus-visible');
   });
 });

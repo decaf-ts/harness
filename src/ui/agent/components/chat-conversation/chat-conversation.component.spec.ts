@@ -346,7 +346,7 @@ describe('DcfChatConversationComponent', () => {
   });
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const core = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    const core = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     const fixture = mount();
     const transcript = transcriptOf(fixture);
     expect(transcript.className).toContain('focus-visible:outline-2');

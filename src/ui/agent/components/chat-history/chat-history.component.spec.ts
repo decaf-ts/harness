@@ -586,7 +586,7 @@ describe('DcfChatHistoryComponent', () => {
   });
 
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const core = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    const core = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     const panel = mount({ entries: ENTRIES, variant: 'panel' }).nativeElement.querySelector('nav') as HTMLElement;
     const drawer = mount({ entries: ENTRIES, variant: 'drawer', open: false }).nativeElement.querySelector(
       'nav'

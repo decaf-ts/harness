@@ -195,7 +195,7 @@ describe('DcfChatAgentStepComponent', () => {
     }
   });
   it('keeps one state class over its base slot in computed style with core.css loaded', () => {
-    const css = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+    const css = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
     for (const status of Object.keys(chatAgentStepTheme.status) as AgentChatAgentStepStatus[]) {
       const classes = chatAgentStepTheme.status[status].split(' ');
       const border = classes.filter((token) => token.startsWith('border-') && token !== 'border');
@@ -234,6 +234,6 @@ describe('DcfChatAgentStepComponent', () => {
     const summary = mount({ stepInput: {} }).nativeElement.firstElementChild?.querySelector('summary') as HTMLElement;
     expect(summary.className).toContain('focus-visible:outline-2');
     expect(summary.className).toContain('min-h-6');
-    expect(readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8')).toContain('.focus-visible\\:outline-2');
+    expect(readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8')).toContain('.focus-visible\\:outline-2');
   });
 });

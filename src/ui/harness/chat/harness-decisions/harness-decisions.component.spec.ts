@@ -16,14 +16,14 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { NgxMediaService } from '@decaf-ts/for-angular';
 
-import en from '../../../lib/i18n/data/en.json';
+import { en } from '../../testing/catalogs';
 import { decision } from '../../evals/eval-fixtures';
 import { HarnessDecisionsComponent } from './harness-decisions.component';
 import type { HarnessDecision } from './harness-decisions.component';
 import { harnessDecisionsTheme } from './theme';
 
 /** Compiled library utilities the cascade proof reads (`npm run build:lib-css` output). */
-const CORE_CSS = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const CORE_CSS = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 
 /**
  * @description Compiled declaration of one Tailwind utility.
