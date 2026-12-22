@@ -75,7 +75,8 @@ export function parseSseChunk(raw: string): SseFrame | null {
  * `Accept` header or be aborted as cleanly). Resolves when the stream ends and
  * calls `onError` for a transport or non-OK response failure.
  * @param {string} url - the absolute or same-origin stream URL.
- * @param {ReadSseOptions} options - signal and frame callbacks.
+ * @param {ReadSseOptions} options - signal, optional extra headers (for example
+ * `Authorization`) and frame callbacks.
  * @return {Promise<void>} resolves when the stream ends.
  * @function readSseStream
  * @category Harness UI

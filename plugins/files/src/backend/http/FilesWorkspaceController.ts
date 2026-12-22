@@ -53,8 +53,9 @@ function attachmentDisposition(filename: string): string {
  * @description REST surface of the files plugin for workspace-scoped routes
  * @summary Mounted at `/workspaces` when the files plugin is enabled, and
  * unmounted (`404`) while it is disabled. It serves the workspace files tab:
- * `GET /workspaces/:workspaceId/files/search` (and in later slices the change
- * stream and download). The core `files/list`, `files/read`, `files/raw` and
+ * `GET /workspaces/:workspaceId/files/search`, `GET
+ * /workspaces/:workspaceId/files/changes` (SSE) and `GET
+ * /workspaces/:workspaceId/files/download`. The core `files/list`, `files/read`, `files/raw` and
  * `files/meta` routes live in `src/server` and are not touched here. Every
  * handler delegates to a decaf service with the injected request context.
  * @class FilesWorkspaceController
@@ -105,22 +106,6 @@ export class FilesWorkspaceController {
   }
 
   /**
-   * @description Stream change frames for the named workspace directories
-   * @summary Validates the `dir` values, resolves the workspace and checks
-   * every directory's confinement before the stream starts, so refusals keep
-   * their status codes (`400`, `403`, `404`, `429`). The stream sends `ready`
-   * once, then coalesced `change` frames `{ dirs }`. Closing the HTTP response
-   * unsubscribes every directory and closes the `fs.watch` handles whose last
-   * subscriber left.
-   * @param {string} workspaceId - registered workspace id.
-   * @param {unknown} dir - repeatable workspace-relative directories (`.` is the root).
-   * @returns {Promise<Observable<MessageEvent>>} the SSE frame stream.
-   * @throws {FilesValidationError} (400) for missing or invalid `dir` values.
-   * @throws {WorkspaceError} (404) for an unknown workspace.
-   * @throws {FilesForbiddenError} (403) when a directory escapes the workspace.
-   * @throws {FilesStreamLimitError} (429) when the workspace holds 8 streams.
-   */
-  /**
    * @description Download one workspace file as an attachment
    * @summary Confines the path with {@link FileOpenService.download} before
    * any byte is written, so refusals keep their status codes (`400`, `403`,
@@ -166,6 +151,22 @@ export class FilesWorkspaceController {
     }
   }
 
+  /**
+   * @description Stream change frames for the named workspace directories
+   * @summary Validates the `dir` values, resolves the workspace and checks
+   * every directory's confinement before the stream starts, so refusals keep
+   * their status codes (`400`, `403`, `404`, `429`). The stream sends `ready`
+   * once, then coalesced `change` frames `{ dirs }`. Closing the HTTP response
+   * unsubscribes every directory and closes the `fs.watch` handles whose last
+   * subscriber left.
+   * @param {string} workspaceId - registered workspace id.
+   * @param {unknown} dir - repeatable workspace-relative directories (`.` is the root).
+   * @returns {Promise<Observable<MessageEvent>>} the SSE frame stream.
+   * @throws {FilesValidationError} (400) for missing or invalid `dir` values.
+   * @throws {WorkspaceError} (404) for an unknown workspace.
+   * @throws {FilesForbiddenError} (403) when a directory escapes the workspace.
+   * @throws {FilesStreamLimitError} (429) when the workspace holds 8 streams.
+   */
   @Sse(":workspaceId/files/changes")
   async changes(
     @Param("workspaceId") workspaceId: string,
