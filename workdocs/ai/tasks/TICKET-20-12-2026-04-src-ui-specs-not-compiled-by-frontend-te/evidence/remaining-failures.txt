@@ -1,0 +1,133 @@
+# Failures left with every UI spec included (clone at 9be17fa-era sources plus f2dcff1 and 224853b)
+# Test Files 48 failed | 149 passed (197); Tests 88 failed | 2988 passed (3076)
+# P/browser: 11 failures only in the clone, which mixed committed specs with another task's files; it passes in the checkout
+## P/browser/src/ui/browser-panel.component.spec.ts 11
+    1 AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a wea @ browser-panel.component.spec.ts:212
+    1 AssertionError: expected undefined to match object { t: 'open' } @ browser-panel.component.spec.ts:232
+    1 TypeError: Cannot read properties of null (reading 'getAttribute') @ browser-panel.component.spec.ts:306
+    1 AssertionError: expected null to be truthy @ browser-panel.component.spec.ts:368
+    1 TypeError: Cannot read properties of null (reading 'click') @ browser-panel.component.spec.ts:412
+    1 AssertionError: expected [ 'move', 'up' ] to deeply equal [ 'down', 'move', 'up' ] @ browser-panel.component.spec.ts:436
+## agent/services/GraphRunAgentChatTransport.spec.ts 3
+    1 AssertionError: expected "vi.fn()" to be called with arguments: [ true ] @ GraphRunAgentChatTransport.spec.ts:498
+    1 Error: Test timed out in 5000ms. @ GraphRunAgentChatTransport.spec.ts:573
+    1 TypeError: Cannot read properties of undefined (reading 'emit') @ GraphRunAgentChatTransport.spec.ts:628
+## harness/integrations/harness-integrations.page.spec.ts 1
+    1 AssertionError: expected [ '', 'Alpha (ALP)' ] to deeply equal [ 'Alpha (ALP)' ] @ harness-integrations.page.spec.ts:284
+## harness/studio/harness-agent-hierarchy.page.spec.ts 4
+    1 AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times @ harness-agent-hierarchy.page.spec.ts:280
+    1 AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times @ harness-agent-hierarchy.page.spec.ts:337
+    1 AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times @ harness-agent-hierarchy.page.spec.ts:496
+    1 AssertionError: expected null not to be null @ harness-agent-hierarchy.page.spec.ts:596
+## agent/components/agent-chat/agent-chat.component.spec.ts 3
+    1 AssertionError: expected <p _ngcontent-a-c249910886 …(2)></p> to have a length of +0 but got 1 @ agent-chat.component.spec.ts:345
+    1 AssertionError: expected 'dcf-agent-chat flex h-full min-h-0 mi…' to contain 'bg-white' @ agent-chat.component.spec.ts:1142
+    1 AssertionError: expected 'bg-primary-500 border border-transpar…' to match /(?:min-h-(?:6|8|10|11|12|16|20|24)|h-…/ @ agent-chat.component.spec.ts:1197
+## agent/components/chat-agent-step/chat-agent-step.component.spec.ts 1
+    1 AssertionError: expected '/*! tailwindcss v4.3.5 | MIT License …' to contain '.border-[var(--dcf-harness-color-prim…' @ chat-agent-step.component.spec.ts:205
+## agent/components/chat-approval/chat-approval.component.spec.ts 1
+    1 AssertionError: expected '/*! tailwindcss v4.3.5 | MIT License …' to contain '.border-[var(--dcf-harness-color-warn…' @ chat-approval.component.spec.ts:252
+## agent/components/chat-artifact/chat-artifact.component.spec.ts 1
+    1 AssertionError: expected 'border-[var(--dcf-harness-color-prima…' to contain 'text-teal-700' @ chat-artifact.component.spec.ts:174
+## agent/components/chat-artifact-console/chat-artifact-console.component.spec.ts 1
+    1 AssertionError: expected false to be true // Object.is equality @ chat-artifact-console.component.spec.ts:141
+## agent/components/chat-artifact-diff/chat-artifact-diff.component.spec.ts 1
+    1 AssertionError: expected false to be true // Object.is equality @ chat-artifact-diff.component.spec.ts:154
+## agent/components/chat-artifact-document/chat-artifact-document.component.spec.ts 2
+    1 AssertionError: expected 'border-[var(--dcf-harness-color-borde…' to contain 'text-gray-600' @ chat-artifact-document.component.spec.ts:116
+    1 AssertionError: expected 'border-[var(--dcf-harness-color-dange…' to contain 'text-red-700' @ chat-artifact-document.component.spec.ts:145
+## agent/components/chat-artifact-toolbar/chat-artifact-toolbar.component.spec.ts 1
+    1 AssertionError: expected false to be true // Object.is equality @ chat-artifact-toolbar.component.spec.ts:110
+## agent/components/chat-attachment-input/chat-attachment-input.component.spec.ts 2
+    1 AssertionError: expected false to be true // Object.is equality @ chat-attachment-input.component.spec.ts:423
+    1 AssertionError: expected 'dcf-touch-target-hit inline-flex h-10…' to contain 'focus-visible:ring-primary-500/20' @ chat-attachment-input.component.spec.ts:467
+## agent/components/chat-attachment-part/chat-attachment-part.component.spec.ts 1
+    1 AssertionError: expected false to be true // Object.is equality @ chat-attachment-part.component.spec.ts:266
+## agent/components/chat-attachment-preview/chat-attachment-preview.component.spec.ts 1
+    1 AssertionError: expected false to be true // Object.is equality @ chat-attachment-preview.component.spec.ts:404
+## agent/components/chat-composer/chat-composer.component.spec.ts 3
+    1 TypeError: chatComposerTheme[slot].split is not a function @ chat-composer.component.spec.ts:433
+    1 AssertionError: expected false to be true // Object.is equality @ chat-composer.component.spec.ts:449
+    1 AssertionError: expected 'border border-[var(--dcf-harness-colo…' to contain 'focus-within:border-primary-300' @ chat-composer.component.spec.ts:505
+## agent/components/chat-conversation/chat-conversation.component.spec.ts 1
+    1 AssertionError: expected 'dcf-chat-conversation relative grid h…' to contain 'bg-white' @ chat-conversation.component.spec.ts:354
+## agent/components/chat-header/chat-header.component.spec.ts 1
+    1 AssertionError: expected [] to have a length of 1 but got +0 @ chat-header.component.spec.ts:345
+## agent/components/chat-history-item/chat-history-item.component.spec.ts 1
+    1 AssertionError: expected [ Array(1) ] to deeply equal [ 'border-primary-500' ] @ chat-history-item.component.spec.ts:421
+## agent/components/chat-message-actions/chat-message-actions.component.spec.ts 1
+    1 AssertionError: expected false to be true // Object.is equality @ chat-message-actions.component.spec.ts:226
+## agent/components/chat-message-editor/chat-message-editor.component.spec.ts 1
+    1 AssertionError: expected 'bg-[var(--dcf-harness-color-primary)]…' to contain 'bg-primary-600' @ chat-message-editor.component.spec.ts:414
+## agent/components/chat-nested-agent/chat-nested-agent.component.spec.ts 1
+    1 AssertionError: expected false to be true // Object.is equality @ chat-nested-agent.component.spec.ts:204
+## agent/components/chat-notification/chat-notification.component.spec.ts 1
+    1 AssertionError: expected '/*! tailwindcss v4.3.5 | MIT License …' to contain '.border-[var(--dcf-harness-color-warn…' @ chat-notification.component.spec.ts:274
+## agent/components/chat-progress/chat-progress.component.spec.ts 1
+    1 AssertionError: expected false to be true // Object.is equality @ chat-progress.component.spec.ts:320
+## agent/components/chat-slash-commands/chat-slash-commands.component.spec.ts 2
+    1 AssertionError: expected +0 to be 2 // Object.is equality @ chat-slash-commands.component.spec.ts:261
+    1 AssertionError: expected false to be true // Object.is equality @ chat-slash-commands.component.spec.ts:332
+## agent/components/chat-suggestion-dialog/chat-suggestion-dialog.component.spec.ts 1
+    1 AssertionError: expected false to be true // Object.is equality @ chat-suggestion-dialog.component.spec.ts:304
+## agent/components/chat-telemetry/chat-telemetry.component.spec.ts 1
+    1 AssertionError: expected 'text-[var(--dcf-harness-color-success…' to be 'text-success-700 dark:text-success-ti…' // Object.is equality @ chat-telemetry.component.spec.ts:345
+## agent/components/chat-thinking-message/chat-thinking-message.component.spec.ts 1
+    1 AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a wea @ chat-thinking-message.component.spec.ts:154
+## agent/components/chat-tool/chat-tool.component.spec.ts 1
+    1 AssertionError: expected [] to have a length of 1 but got +0 @ chat-tool.component.spec.ts:321
+## agent/components/chat-tool-orders/chat-tool-orders.component.spec.ts 1
+    1 AssertionError: expected false to be true // Object.is equality @ chat-tool-orders.component.spec.ts:200
+## agent/components/chat-tool-tracker/chat-tool-tracker.component.spec.ts 2
+    1 AssertionError: expected [] to deeply equal [ 'active', 'cancelled', …(2) ] @ chat-tool-tracker.component.spec.ts:346
+    1 AssertionError: expected [] to have a length of 1 but got +0 @ chat-tool-tracker.component.spec.ts:360
+## agent/components/chat-tool-weather/chat-tool-weather.component.spec.ts 1
+    1 AssertionError: expected 'my-2 rounded-lg border border-[var(--…' to contain 'border-danger' @ chat-tool-weather.component.spec.ts:234
+## agent/components/chat-visibility-selector/chat-visibility-selector.component.spec.ts 2
+    1 AssertionError: expected false to be true // Object.is equality @ chat-visibility-selector.component.spec.ts:285
+    1 AssertionError: expected 'inline-flex h-10 items-center gap-2 r…' to contain 'focus-visible:ring-primary-500/20' @ chat-visibility-selector.component.spec.ts:361
+## agent/components/chat-workflow-status/chat-workflow-status.component.spec.ts 3
+    1 AssertionError: expected 'border-t p-3 first:border-t-0 border-…' to contain 'border-l-2 border-[var(--dcf-harness-…' @ chat-workflow-status.component.spec.ts:121
+    1 AssertionError: expected 'border-t p-3 first:border-t-0 border-…' to contain 'border-l-2 border-[var(--dcf-harness-…' @ chat-workflow-status.component.spec.ts:229
+    1 AssertionError: expected '/*! tailwindcss v4.3.5 | MIT License …' to contain 'bg-[var(--dcf-harness-interactive-act…' @ chat-workflow-status.component.spec.ts:242
+## gen-ui/components/genui-block/genui-block.component.spec.ts 2
+    1 AssertionError: expected undefined to be 'sent' // Object.is equality @ genui-block.component.spec.ts:361
+    1 AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a wea @ genui-block.component.spec.ts:407
+## gen-ui/components/genui-echart/genui-echart.component.spec.ts 2
+    1 AssertionError: expected { …(3) } to deeply equal { primary: '#101010', …(2) } @ genui-echart.component.spec.ts:200
+    1 AssertionError: expected { …(3) } to deeply equal { primary: '#111111', …(2) } @ genui-echart.component.spec.ts:216
+## gen-ui/components/genui-node/genui-visual-wiring.spec.ts 1
+    1 AssertionError: expected undefined to be 'Visual panel' // Object.is equality @ genui-visual-wiring.spec.ts:109
+## gen-ui/components/genui-plot/genui-plot.component.spec.ts 1
+    1 AssertionError: expected '@use "../genui-palette";\n\n@include …' to contain '--genui-plot-chart-4: color-mix(in sr…' @ genui-plot.component.spec.ts:312
+## harness/chat/harness-decisions/harness-decisions.component.spec.ts 1
+    1 AssertionError: expected false to be true // Object.is equality @ harness-decisions.component.spec.ts:388
+## harness/chat/harness-rewind-confirm/harness-rewind-confirm.component.spec.ts 1
+    1 AssertionError: expected …(3) to have a length of 2 but got 3 @ harness-rewind-confirm.component.spec.ts:146
+## harness/projects/harness-project-settings/harness-project-settings.component.spec.ts 2
+    1 AssertionError: expected null to be 'false' // Object.is equality @ harness-project-settings.component.spec.ts:525
+    1 AssertionError: expected null to be 'false' // Object.is equality @ harness-project-settings.component.spec.ts:570
+## harness/projects/harness-projects-page/harness-projects-page.component.spec.ts 1
+    1 AssertionError: expected 'ws-1 —' to be 'ws-1' // Object.is equality @ harness-projects-page.component.spec.ts:402
+## harness/projects/harness-scoped-credentials/harness-scoped-credentials.component.spec.ts 7
+    1 AssertionError: expected "vi.fn()" to be called with arguments: [ { projectId: 'p1' }, …(1) ] @ harness-scoped-credentials.component.spec.ts:243
+    1 AssertionError: input inside credential-key-input: expected null not to be null @ harness-scoped-credentials.component.spec.ts:136
+    1 AssertionError: expected '' to be 'harness.credentials.validation.key' // Object.is equality @ harness-scoped-credentials.component.spec.ts:328
+    1 AssertionError: expected '' to be 'harness.credentials.validation.secret…' // Object.is equality @ harness-scoped-credentials.component.spec.ts:352
+    1 AssertionError: expected '' to be 'harness.credentials.validation.keyFor…' // Object.is equality @ harness-scoped-credentials.component.spec.ts:367
+    1 AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times @ harness-scoped-credentials.component.spec.ts:382
+## harness/projects/harness-scoped-integrations/harness-scoped-integrations.component.spec.ts 4
+    1 AssertionError: expected "vi.fn()" to be called with arguments: [ { projectId: 'p1' }, …(1) ] @ harness-scoped-integrations.component.spec.ts:302
+    1 AssertionError: expected "vi.fn()" to be called with arguments: [ { projectId: 'p1' }, …(1) ] @ harness-scoped-integrations.component.spec.ts:334
+    1 AssertionError: expected '' to be 'harness.intBindings.validation.provid…' // Object.is equality @ harness-scoped-integrations.component.spec.ts:407
+    1 AssertionError: expected "vi.fn()" to be called with arguments: [ { projectId: 'p1' }, …(1) ] @ harness-scoped-integrations.component.spec.ts:420
+## harness/projects/harness-workspace-picker/harness-workspace-picker.component.spec.ts 2
+    1 AssertionError: expected 'ws-missing —' to be 'ws-missing' // Object.is equality @ harness-workspace-picker.component.spec.ts:185
+    1 AssertionError: inner search input: expected null not to be null @ harness-workspace-picker.component.spec.ts:123
+## harness/providers/harness-provider-manager/harness-provider-manager.component.spec.ts 1
+    1 AssertionError: missing describedby target harness-provider-manager-21-hint-label: expected false to be true // Object.is equality @ harness-provider-manager.component.spec.ts:826
+## harness/workspaces/harness-file-preview/harness-file-preview.component.spec.ts 2
+    1 AssertionError: expected ' Heading ' to be 'Heading' // Object.is equality @ harness-file-preview.component.spec.ts:176
+    1 AssertionError: expected ' Level one ' to be 'Level one' // Object.is equality @ harness-file-preview.component.spec.ts:250
+## harness/workspaces/harness-workspaces-page/harness-workspaces-page.component.spec.ts 1
+    1 AssertionError: theme slot classes: mt-2 inline-flex min-h-[34px] cursor-pointer items-center rounded-[0.625rem] border border-gray-200 bg-transparent px-3 font-[inherit] @ harness-workspaces-page.component.spec.ts:87

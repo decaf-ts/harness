@@ -1,0 +1,95 @@
+--- a/src/frontend/angular.json
++++ b/src/frontend/angular.json
+@@ -173,17 +173,10 @@
+             "tsConfig": "tsconfig.spec.json",
+             "include": [
+               "**/*.spec.ts",
+-              "../../../plugins/browser/src/ui/**/*.spec.ts",
+-              "../../../plugins/terminal/src/ui/**/*.spec.ts",
+-              "../../ui/harness/workspaces/harness-workspace-sessions-list/**/*.spec.ts",
+-              "../../ui/harness/workspaces/workspace.service.spec.ts",
+-              "../../ui/harness/workspaces/harness-workspace-chat/**/*.spec.ts",
+-              "../../ui/agent/services/AgentChatService.spec.ts",
+-              "../../ui/agent/services/AgentChatLegacyChatTransportAdapter.spec.ts",
+-              "../../ui/agent/services/agentEnvelopeChunks.spec.ts",
+-              "../../ui/harness/modal/**/*.spec.ts",
+-              "../../ui/harness/path-input/**/*.spec.ts"
++              "../../ui/**/*.spec.ts",
++              "../../../plugins/*/src/ui/**/*.spec.ts"
+             ],
++            "providersFile": "src/test-providers.ts",
+             "runnerConfig": "src/vitest.config.ts",
+             "setupFiles": [
+               "src/test-setup.ts"
+--- a/src/frontend/tsconfig.spec.json
++++ b/src/frontend/tsconfig.spec.json
+@@ -23,24 +23,13 @@
+   "include": [
+     "src/**/*.d.ts",
+     "src/**/*.spec.ts",
+-    "../ui/harness/theme/**/*.spec.ts",
+-    "../ui/harness/open-with/**/*.spec.ts",
+-    "../ui/harness/modal/**/*.spec.ts",
+-    "../ui/harness/path-input/**/*.spec.ts",
+-    "../../plugins/browser/src/ui/**/*.spec.ts",
+-    "../../plugins/terminal/src/ui/**/*.spec.ts",
+-    "../ui/harness/workspaces/harness-workspace-topbar-host/**/*.spec.ts",
+-    "../ui/harness/workspaces/harness-new-workspace-dialog/**/*.spec.ts",
+-    "../ui/harness/workspaces/harness-workspaces-list/**/*.spec.ts",
+-    "../ui/harness/workspaces/harness-workspace-sessions-list/**/*.spec.ts",
+-    "../ui/harness/workspaces/workspace.service.spec.ts",
+-    "../ui/harness/workspaces/harness-workspace-chat/**/*.spec.ts",
+-    "../ui/agent/services/AgentChatService.spec.ts",
+-    "../ui/agent/services/AgentChatLegacyChatTransportAdapter.spec.ts",
+-    "../ui/agent/services/agentEnvelopeChunks.spec.ts",
++    "../ui/**/*.spec.ts",
++    "../../plugins/*/src/ui/**/*.spec.ts",
++    "src/test-providers.ts",
+     "src/test-setup.ts",
+     "src/polyfills.ts",
+     "src/zone-flags.ts",
++    "../../node_modules/vitest/globals.d.ts",
+     "../../node_modules/@decaf-ts/**/*.d.ts",
+     "../../plugins/open-with/src/shared/**/*.ts"
+   ]
+--- /dev/null
++++ b/src/frontend/src/test-providers.ts
+@@ -0,0 +1,4 @@
++import { provideRouter } from '@angular/router';
++
++/** Router services the application bootstrap always provides; a spec overrides them with its own providers. */
++export default [provideRouter([])];
+--- /dev/null
++++ b/tests/unit/structure/ui-specs-run.test.ts
+@@ -0,0 +1,31 @@
++import { readdirSync, readFileSync } from "node:fs";
++import { join, matchesGlob, resolve } from "node:path";
++import * as ts from "typescript";
++
++const ROOT = resolve(__dirname, "../../..");
++const FRONTEND = join(ROOT, "src/frontend");
++
++/** Every UI spec of the core and of the plugins, as absolute paths. */
++function uiSpecs(): string[] {
++  const plugins = readdirSync(join(ROOT, "plugins"), { withFileTypes: true })
++    .filter((entry) => entry.isDirectory())
++    .map((entry) => join(ROOT, "plugins", entry.name, "src/ui"));
++  return [join(ROOT, "src/ui"), ...plugins].flatMap((dir) => ts.sys.readDirectory(dir, [".spec.ts"], ["**/node_modules"]));
++}
++
++describe("the default frontend run holds every UI spec", () => {
++  it("matches each spec in the include list of the Angular test target", () => {
++    const { include } = JSON.parse(readFileSync(join(FRONTEND, "angular.json"), "utf8")).projects["harness-client"]
++      .architect.test.options;
++    const globs = (include as string[]).map((glob) => join(FRONTEND, "src", glob));
++    expect(uiSpecs().length).toBeGreaterThan(0);
++    expect(uiSpecs().filter((spec) => !globs.some((glob) => matchesGlob(spec, glob)))).toEqual([]);
++  });
++
++  it("compiles each spec with tsconfig.spec.json", () => {
++    const file = join(FRONTEND, "tsconfig.spec.json");
++    const { fileNames } = ts.parseJsonConfigFileContent(ts.readConfigFile(file, ts.sys.readFile).config, ts.sys, FRONTEND);
++    const compiled = new Set(fileNames);
++    expect(uiSpecs().filter((spec) => !compiled.has(spec))).toEqual([]);
++  });
++});
