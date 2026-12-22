@@ -89,6 +89,25 @@ describe('WorkspaceService fork and rewind', () => {
     expect(api.selectSessionPermission).toHaveBeenLastCalledWith('source', 'full');
   });
 
+  it('never applies the waiting mode to a conversation opened after the request', async () => {
+    api.selectSessionPermission.mockRejectedValue({ code: 401 });
+    service.selectApprovalMode('full');
+    await vi.waitFor(() => expect(service.approvalTokenNeeded()).toBe(true));
+    api.selectSessionPermission.mockClear();
+
+    service.activeSessionId.set('child');
+    service.submitApprovalToken('secret');
+    expect(api.selectSessionPermission).not.toHaveBeenCalled();
+    TestBed.tick();
+    expect(service.approvalTokenNeeded()).toBe(false);
+
+    service.activeSessionId.set('source');
+    service.selectApprovalMode('full');
+    service.activeSessionId.set('child');
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(service.approvalTokenNeeded()).toBe(false);
+  });
+
   it('shows and answers the approval a tool is waiting for', async () => {
     api.sessionApprovals.mockResolvedValue([{ id: 'a1', tool: 'shell', args: {}, createdAt: 1 }]);
     TestBed.tick();

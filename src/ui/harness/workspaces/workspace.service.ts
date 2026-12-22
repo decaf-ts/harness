@@ -268,7 +268,7 @@ export class WorkspaceService {
   /** Ids of the pending approvals that come from the tool approval broker. */
   private brokerApprovalIds = new Set<string>();
   /** Mode waiting for the approval token. */
-  private pendingMode: WorkspaceApprovalMode | null = null;
+  private pendingMode: { sessionId: string; mode: WorkspaceApprovalMode } | null = null;
   /** Mode write in flight; a message waits for it. */
   private permissionWrite: Promise<void> | null = null;
   private permissionSeq = 0;
@@ -424,7 +424,14 @@ export class WorkspaceService {
     // The composer shows the mode the server applies, also before the first message.
     effect(() => {
       const sessionId = this.activeSessionId() ?? this.draftSessionId();
-      untracked(() => void this.loadPermission(sessionId));
+      untracked(() => {
+        // A widening waits for the token of one conversation only.
+        if (this.pendingMode && this.pendingMode.sessionId !== sessionId) {
+          this.pendingMode = null;
+          this.approvalTokenNeeded.set(false);
+        }
+        void this.loadPermission(sessionId);
+      });
     });
     effect(() => {
       const sessionId = this.activeSessionId();
@@ -556,8 +563,14 @@ export class WorkspaceService {
     return (globalThis as { sessionStorage?: Storage }).sessionStorage ?? null;
   }
 
+  /** The conversation the composer writes to, sent or not. */
+  private composerSessionId(): string | null | undefined {
+    return this.activeSessionId() ?? this.draftSessionId() ?? this.chat.sessionId;
+  }
+
   /**
    * @description Keep the approval token for this tab and retry the waiting mode change
+   * @summary The change is retried only while its own conversation is the open one.
    * @param {string} token - the token the server printed when it started, or the configured one.
    * @return {void}
    */
@@ -567,9 +580,11 @@ export class WorkspaceService {
     this.tokenStorage()?.setItem(APPROVAL_TOKEN_KEY, value);
     (globalThis as Record<string, unknown>)['HARNESS_APPROVAL_TOKEN'] = value;
     this.approvalTokenNeeded.set(false);
-    const mode = this.pendingMode;
+    const pending = this.pendingMode;
     this.pendingMode = null;
-    if (mode) this.selectApprovalMode(mode);
+    if (pending && pending.sessionId === this.composerSessionId()) {
+      this.selectApprovalMode(pending.mode);
+    }
   }
 
   /** Schedules the next quiet pending-approval refresh while a session is active. */
@@ -785,7 +800,7 @@ export class WorkspaceService {
    * @return {void}
    */
   selectApprovalMode(mode: WorkspaceApprovalMode): void {
-    const sessionId = this.activeSessionId() ?? this.draftSessionId() ?? this.chat.sessionId;
+    const sessionId = this.composerSessionId();
     if (!sessionId) return;
     const seq = ++this.permissionSeq;
     const write: Promise<void> = this.api.selectSessionPermission(sessionId, mode).then(
@@ -796,7 +811,9 @@ export class WorkspaceService {
       },
       (error: unknown) => {
         if (isUnauthorized(error)) {
-          this.pendingMode = mode;
+          // The conversation was left while the server answered: nothing to widen.
+          if (sessionId !== this.composerSessionId()) return;
+          this.pendingMode = { sessionId, mode };
           this.approvalTokenNeeded.set(true);
           return;
         }
