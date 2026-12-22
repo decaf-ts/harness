@@ -32,9 +32,10 @@ and server-only adapters are loaded lazily. Pure contracts live in
 | `tools/ToolRegistry.ts` | Decaf service `harness-tools`. Reversible `register(tool)` disposers, `configure(...)` guard/workspace settings, `execute(sessionId, batch, limits)` that runs pre-execute, tool body, post-execute, then appends `tool/result` to the session log. `limits.signal` cancels the batch: an unstarted call returns a failed `ToolCancelledError` (499) without invoking the tool body, and `ToolExecutionContext.signal` combines the timeout, deadline and batch signals with `AbortSignal.any`. |
 | `tools/SandboxPolicy.ts` | `SandboxPolicyService` and the logical sandbox policy contract: modes `read-only`, `workspace-write`, `danger-full-access`; provider registration (`SandboxProviderLike`, `LOGICAL_ONLY_SANDBOX_PROVIDER`), confinement options, verdicts, and `sandbox/policy` / `sandbox/mode` session-event types. `enforcement` (`full\|partial\|none`) is reported honestly; logical-only providers do not provide OS isolation. |
 | `tools/builtin/` | `fs_read`/`fs_write` (workspace-rooted path guard), `shell` (argv allowlist, no shell expansion, per-session cwd, scrubbed subprocess environment), `todo_write`/`todo_read`, `web_fetch` (host allowlist), and the `skill` tool wiring. `registerBuiltinTools(registry, config)` installs the non-skill set. |
-| `skills/SkillRegistryService.ts` | Decaf service `harness-skills`. Reversible provider registration, merged `catalog()`, `load(name)`, and `save(name, content, layer)` self-update writes with project > custom > user priority and `skills/change` invalidation. |
-| `skills/SkillFsProvider.ts` | Filesystem provider over project/custom/user roots; parses `SKILL.md` frontmatter, writes to any configured layer, and watches roots with `fs.watch` to invalidate the catalog. A not-yet-existing root is covered by a watcher on its nearest existing ancestor, promoted to a recursive root watcher once the root appears; `observeMutation(path)` lets the tool pipeline invalidate the catalog after a tool-actor `fs_write`/`fs_edit`. |
-| `skills/SkillCatalogPublisher.ts` | Decaf service `harness-skill-catalog`. Seeds one SHA-256 catalog digest per active agent session (`agent/created`) and, on `skills/change`, appends a durable `skills/catalog-update` event (user-role message carrying the replacement catalog) to every session whose digest changed; no-op invalidations are suppressed by the digest. |
+| `skills/SkillRegistryService.ts` | Decaf service `harness-skills`. Reversible provider registration, merged `snapshot()`/`catalog()` with `complete` and per-skill `invocation` policy, `load(name)`/`loadUnexcluded(name)`, and `save(name, content, layer)` self-update writes over the five ranked layers (`project` 100, `project-agents` 200, `custom` 300, `user` 400, `user-agents` 500); `excludedSkills` hides a name from catalog, load and `/name`, and `configure(preferences)` pushes live skills settings to providers. |
+| `skills/SkillFsProvider.ts` | Filesystem provider over the five ranked roots (`.harness/skills` workspace then `.git` project root, `.agents/skills`, custom roots, `~/.decaf-harness/skills`, `~/.agents/skills`); parses `SKILL.md` frontmatter including `disable-model-invocation` and `user-invocable`, skips files over 256 KiB, escaping symlinks and non-kebab names with one warning, reports `complete: false` for unreadable roots, writes to any writable layer, and watches roots with `fs.watch` to invalidate the catalog. A not-yet-existing root is covered by a watcher on its nearest existing ancestor, promoted to a recursive root watcher once the root appears; `configure(preferences)` applies custom roots and watching live; `observeMutation(path)` lets the tool pipeline invalidate the catalog after a tool-actor `fs_write`/`fs_edit`. |
+| `skills/SkillCatalogPublisher.ts` | Decaf service `harness-skill-catalog`. On `agent/pre-step` appends one initial `skills/catalog-update` (user-role message carrying the model-invocable catalog, capped descriptions and the incomplete-discovery warning) before the first request of a session when a model-invocable skill exists or discovery is incomplete; seeds one SHA-256 catalog digest per active agent session (`agent/created`) and, on `skills/change`, appends a durable replacement `skills/catalog-update` (`complete`, `initial`) to every session whose digest changed; no-op invalidations are suppressed by the digest. |
+| `skills/SkillInvocationService.ts` | Decaf service `harness-skill-invocation`. Listens on `user/message`; a leading `/name` naming a user-invocable, non-excluded skill (and not a host command) appends one durable `developer/message` with a `user`-role `<skill_content>` block and `source: { kind: "skill", name }`. |
 | `context.ts` | Shared `HarnessContext` alias and the synchronous `withHarnessContext(...)` helper used by service methods that must log without awaiting `logCtx`. |
 | `../shared/` | Pure contracts consumed by core: `HarnessError` (500), `SessionNotFoundError` (404), `ToolExecutionError`, `LlmServiceError` (503), `PluginLoadError`, `asHarnessError`, the `Session`/`SessionEvent` models and event-type registry, and the token/statistics projections. Shared imports no `node:*`, Nest or Angular. |
 All capability services follow the same `@service`, `logCtx`, and `BaseError`
@@ -162,10 +163,14 @@ values only.
 
 - Providers are reversible registrations; removing the last provider empties the
   catalog and closes its watcher.
-- One skill name resolves once: project (100) beats custom (200) beats user
-  (300); equal ranks keep the first registered provider. `save(...)` writes to
-  the requested layer and invalidates the cache, but a higher-priority skill of
-  the same name still wins the catalog.
+- One skill name resolves once: project (100) beats project-agents (200), custom
+  (300), user (400) and user-agents (500); bundled providers keep their own
+  rank and equal ranks keep the first registered provider. A skill carries an
+  `invocation` policy (`modelInvocable`, `userInvocable`, omitted keys default
+  to `true`); `excludedSkills` treats a name as unknown in the catalog, the
+  `skill` tool, `/name` and the source endpoint. `save(...)` writes to the
+  requested layer and invalidates the cache, but a higher-priority skill of the
+  same name still wins the catalog.
 - Catalog invalidation is mutation-triggered, not only `save()`-driven:
   `SkillFsProvider` watches each root and covers a not-yet-existing root with a
   watcher on its nearest existing ancestor (promoted to a root watcher once the
@@ -173,22 +178,33 @@ values only.
   `fs_write`/`fs_edit` into `observeMutation(path)`, so a first-time `SKILL.md`
   created by a tool refreshes the catalog without a restart.
 - `SkillCatalogPublisher` (`harness-skill-catalog`) republishes catalog changes
-  into active conversations: it seeds one SHA-256 digest per active agent
+  into active conversations: it appends one initial `skills/catalog-update`
+  before the first request of a session (when a model-invocable skill exists
+  or discovery is incomplete), seeds one SHA-256 digest per active agent
   session on `agent/created`, and on `skills/change` appends one durable
   `skills/catalog-update` event per session whose digest changed. The event's
-  user-role message is a `<system-reminder>` carrying the complete replacement
-  catalog; identical catalogs (same name/description/source set) are not
-  republished.
+  user-role message is a `<system-reminder>` carrying the complete catalog with
+  `complete` and `initial` in the payload; identical catalogs (same
+  name/description/source/invocation set) are not republished.
+- `SkillInvocationService` (`harness-skill-invocation`) turns a leading `/name`
+  user message into durable skill instructions: a user-invocable, non-excluded
+  skill with no host-command match appends one `developer/message` carrying a
+  `user`-role `<skill_content>` block with `source: { kind: "skill", name }`;
+  the chat does not render it as a bubble.
 - `BundledSkillProvider` is owned by `@decaf-ts/harness-plugin-sdk` (it serves
   read-only bundled skills at rank 50, custom layer, no `save`, no watcher);
   core's `SkillRegistryService` accepts it through the provider contract.
-- `SkillFsProvider` roots are `<workspace>/harness/.harness/skills` (project),
-  configured custom roots, and `~/.decaf-harness/skills` (user). `SKILL.md`
-  frontmatter supplies `name` and `description`; the directory name is the
-  fallback name and the first body paragraph the fallback description.
-- `skill` with no name returns `<available_skills>` plus slash-command data;
-  with a name it returns `<skill_content>` and supports `/name` composer
-  invocation through `parseSkillInvocation(...)`.
+- `SkillFsProvider` roots are `<workspace>/.harness/skills` then
+  `<projectRoot>/.harness/skills` (project), `<projectRoot>/.agents/skills`
+  (project-agents), configured custom roots, `~/.decaf-harness/skills` (user)
+  and `~/.agents/skills` (user-agents). `SKILL.md` frontmatter supplies `name`,
+  `description`, `disable-model-invocation` and `user-invocable`; the
+  directory name is the fallback name and the first body paragraph the
+  fallback description.
+- `skill` with no name returns `<available_skills>` and slash-command data for
+  model-invocable skills only; with a name it returns `<skill_content>` and
+  rejects a skill whose `modelInvocable` is false. `/name` resolution is
+  `parseSkillInvocation(...)`.
 
 ## Model decorator rules
 
