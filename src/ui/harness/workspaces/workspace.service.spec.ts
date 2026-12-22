@@ -108,6 +108,37 @@ describe('WorkspaceService fork and rewind', () => {
     expect(service.approvalTokenNeeded()).toBe(false);
   });
 
+  it('keeps the answer of a selection when the mode is read while it is on its way', async () => {
+    await service.selectWorkspace('ws-1');
+    service.activeSessionId.set('source');
+    TestBed.tick();
+    let answer!: (view: { mode: string; enforced: boolean }) => void;
+    api.selectSessionPermission.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    service.selectApprovalMode('agent');
+    // The server still answers the old mode until the selection is stored.
+    const chat = TestBed.inject(AgentChatService);
+    (chat.running as ReturnType<typeof signal<boolean>>).set(true);
+    TestBed.tick();
+    (chat.running as ReturnType<typeof signal<boolean>>).set(false);
+    TestBed.tick();
+    api.sessionPermission.mockResolvedValue({ mode: 'agent', enforced: true });
+    answer({ mode: 'agent', enforced: true });
+    await vi.waitFor(() => expect(service.approvalMode()).toBe('agent'));
+  });
+
+  it('never shows the mode of the previous conversation as the one of the next', async () => {
+    api.sessionPermission.mockResolvedValue({ mode: 'full', enforced: true });
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.approvalMode()).toBe('full'));
+    api.sessionPermission.mockRejectedValueOnce(new Error('offline'));
+    api.sessionPermission.mockResolvedValue({ mode: 'agent', enforced: true });
+    service.activeSessionId.set('child');
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.approvalMode()).toBe('edits'));
+    // Read again by the next poll.
+    await vi.waitFor(() => expect(service.approvalMode()).toBe('agent'), { timeout: 4000 });
+  });
+
   it('shows and answers the approval a tool is waiting for', async () => {
     api.sessionApprovals.mockResolvedValue([{ id: 'a1', tool: 'shell', args: {}, createdAt: 1 }]);
     TestBed.tick();

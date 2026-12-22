@@ -272,6 +272,10 @@ export class WorkspaceService {
   /** Mode write in flight; a message waits for it. */
   private permissionWrite: Promise<void> | null = null;
   private permissionSeq = 0;
+  /** Session whose mode the composer shows. */
+  private permissionOf: string | null = null;
+  /** Session whose mode could not be read yet; the poll reads it again. */
+  private permissionFailed: string | null = null;
   /** Oldest pending approval interaction of the active session, or `null`. */
   readonly pendingApproval = computed<TerminalInteractionSnapshot | null>(
     () => this.pendingApprovals()[0] ?? null
@@ -545,17 +549,27 @@ export class WorkspaceService {
     );
   }
 
-  /** Reads the mode the server applies to a session; a failure keeps the shown one. */
+  /**
+   * Reads the mode the server applies to a session.
+   * @summary A selection still on its way is waited for, so the read sees it. When the mode of
+   * another conversation cannot be read, the composer goes back to the default instead of
+   * keeping the previous one, and the poll reads it again.
+   */
   private async loadPermission(sessionId: string | null): Promise<void> {
-    const seq = ++this.permissionSeq;
     if (!sessionId) return;
+    this.permissionFailed = null;
+    while (this.permissionWrite) await this.permissionWrite;
+    const seq = ++this.permissionSeq;
     try {
       const view = await this.api.sessionPermission(sessionId);
-      if (seq !== this.permissionSeq) return;
+      if (seq !== this.permissionSeq || sessionId !== this.composerSessionId()) return;
+      this.permissionOf = sessionId;
       this.approvalMode.set(view.mode);
       this.sandboxEnforced.set(view.enforced);
     } catch {
-      // The next session change or run reads it again.
+      if (seq !== this.permissionSeq || sessionId !== this.composerSessionId()) return;
+      this.permissionFailed = sessionId;
+      if (this.permissionOf !== sessionId) this.approvalMode.set('edits');
     }
   }
 
@@ -594,6 +608,9 @@ export class WorkspaceService {
     this.approvalTimer = setTimeout(() => {
       this.approvalTimer = null;
       if (!this.activeSessionId()) return;
+      if (this.permissionFailed === this.activeSessionId()) {
+        void this.loadPermission(this.permissionFailed);
+      }
       void this.refreshPendingApprovals().finally(() => {
         if (this.activeSessionId()) this.scheduleApprovalRefresh();
       });
@@ -805,7 +822,9 @@ export class WorkspaceService {
     const seq = ++this.permissionSeq;
     const write: Promise<void> = this.api.selectSessionPermission(sessionId, mode).then(
       (view) => {
-        if (seq !== this.permissionSeq) return;
+        // A late answer never paints another conversation.
+        if (seq !== this.permissionSeq || sessionId !== this.composerSessionId()) return;
+        this.permissionOf = sessionId;
         this.approvalMode.set(view.mode);
         this.sandboxEnforced.set(view.enforced);
       },
