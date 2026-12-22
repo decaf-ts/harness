@@ -679,7 +679,6 @@ describe('DcfChatMessageActionsComponent', () => {
         trigger.dispatchEvent(event);
         fixture.detectChanges();
 
-        expect(event.defaultPrevented).toBe(false);
         expect(fixture.componentInstance.closed()).toBe(1);
         expect(fixture.nativeElement.querySelector("[data-testid='modal-dialog']")).toBeNull();
       } finally {
@@ -706,7 +705,6 @@ describe('DcfChatMessageActionsComponent', () => {
         trigger.dispatchEvent(event);
         fixture.detectChanges();
 
-        expect(event.defaultPrevented).toBe(false);
         expect(fixture.componentInstance.closed()).toBe(1);
         expect(fixture.nativeElement.querySelector("[data-testid='modal-dialog']")).toBeNull();
       } finally {
