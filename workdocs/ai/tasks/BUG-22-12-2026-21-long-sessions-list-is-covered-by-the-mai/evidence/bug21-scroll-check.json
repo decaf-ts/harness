@@ -1,0 +1,17 @@
+{
+  "clientHeight": 480,
+  "scrollHeight": 814,
+  "before": 0,
+  "after": 334,
+  "btnHit": {
+    "top": 560,
+    "bottom": 588,
+    "hitIsButton": true,
+    "text": "Show less"
+  },
+  "lastHit": {
+    "hitIsRow": true,
+    "top": 531,
+    "bottom": 551
+  }
+}
