@@ -1,0 +1,4 @@
+@import "@decaf-ts/for-angular/assets/tailwind.consumer.css";
+@source "../../../../plugins/terminal/dist/ui/fesm2022/*.mjs";
+:root { --dcf-harness-bg: #101418; --dcf-harness-fg: #e8eaed; --dcf-harness-fg-muted: #9aa0a6; --dcf-harness-color-border: #3c4043; --dcf-harness-interactive-hover: #202124; --dcf-harness-alias-border-focus: #8ab4f8; --dcf-harness-color-text-danger: #f28b82; }
+body { margin: 0; }

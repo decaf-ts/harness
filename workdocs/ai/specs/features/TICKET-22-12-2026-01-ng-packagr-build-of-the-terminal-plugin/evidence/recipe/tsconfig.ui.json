@@ -1,0 +1,12 @@
+{
+  "extends": "../src/frontend/tsconfig.json",
+  "compilerOptions": {
+    "declaration": true,
+    "inlineSources": true,
+    "types": [],
+    "paths": {}
+  },
+  "angularCompilerOptions": {
+    "compilationMode": "partial"
+  }
+}
