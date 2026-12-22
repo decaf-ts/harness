@@ -67,8 +67,9 @@ ui/         Angular only
   another plugin's `ui/`.
 - A component never owns data that must last: it goes to the server through the
   transport, and the server keeps it in a decaf `@table` model (skill
-  `harness-plugin`, section 2). Browser storage is only for the look of this
-  browser (open panels, sizes) and unsaved drafts.
+  `harness-plugin`, section 2): a setting is a field of the plugin's one settings
+  model. Browser storage is only for the look of this browser and unsaved drafts.
+  The tabs and panes of the right panel live in the memory of the page.
 - A component that talks to a server receives its transport through an
   injection token (interface in `shared/`, token and default client in
   `ui/transport/`); it never hardcodes the harness URL.

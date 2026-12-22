@@ -19,7 +19,8 @@ a new one.
 |:--|:--|:--|
 | Add a capability with server and screen | one plugin that owns both | [feature-end-to-end](./references/feature-end-to-end.md) |
 | Extend something that exists | nothing new: change the plugin that owns it | its `AGENTS.md` and README |
-| Keep any data | one `@table` model in the decaf persistence | [persistence](./references/persistence.md) |
+| Keep settings | a field of the plugin's one settings model | [persistence](./references/persistence.md) |
+| Keep a list of records | one `@table` model, one row per record | [persistence](./references/persistence.md) |
 | Share data between server, screen or plugins | one model or type in the owner's `src/shared` | [feature-end-to-end](./references/feature-end-to-end.md) |
 | Draw a screen, panel, menu or dialog | often nothing: reuse or wrap | skill `harness-ui-components` |
 | Draw a settings form | a decorated model, no component | [persistence](./references/persistence.md), Choices |
@@ -47,8 +48,8 @@ Options: `-d/--dir`, `--id`, `--template-source`, `--template-path`,
 `plugin/v2`, `pluginApiVersion: 2`).
 
 Manual alternative: copy `plugins/dummy` and rename package, `decaf.plugin.id`
-and identifiers. Place the package in `plugins/<id>/` and add it to the root
-workspaces and the `build:plugins` script.
+and identifiers. Place the package in `plugins/<id>/` (the root workspaces already take
+`plugins/*`) and add it to the list of the `build:plugins` script.
 
 ## 2. Layout (copy from dummy)
 
@@ -59,7 +60,8 @@ plugins/<id>/
   AGENTS.md           boundaries (copy dummy's, adjust names)
   src/
     shared/           decorated models + pure types, imported by BOTH sides
-      <name>.model.ts   @panel / @page / @flow / @locale / @theme metadata
+      models/<Name>.ts     decorated models: settings, @panel / @page / @flow metadata
+      constants/tables.ts  table names, prefixed with harness_
       plugin.ts         defineBundle({ name, contributions, register })
       index.ts
     backend/          server only: services, controllers, tools, models
@@ -90,6 +92,29 @@ Rules from `plugins/dummy/AGENTS.md`:
   with `services/FileQuotesService.ts` (`@expose("never")` when no generated CRUD
   route may reach the record). Not state: the user's own files, a project's own
   files, downloads.
+- **The models come first.** Before any service, route or screen, list everything the
+  plugin remembers and where each item goes:
+  - **settings: one model per plugin.** A new option is a field of the settings model the plugin
+    already has (`FilesSettings`, `GitSettings`, `BrowserSettings`...), never a second model. A plugin
+    with settings and no settings model gets its one;
+  - **a list of records** (hooks of the user, trusted files, open tabs) is its own model, one row per
+    record;
+  - **nothing** for what does not have to come back: see the table in
+    [persistence](./references/persistence.md).
+
+  A plugin with something to remember and no model is not started, however complete its routes and
+  screens are. Before writing a model, say its name and what each row is; if that repeats one that
+  exists, it is a field.
+- **Settings are drawn from the model** (`@uimodel`, `@uielement`): the renderer draws the form. An
+  `interface XSettings` with a hand-made form, client and transport is wrong, also when the feature
+  being ported does it that way. `ctx.config` and `POST /plugins/:id/config` are for the deployment and
+  give the initial value; what the user edits on a screen is saved in the row. Reference:
+  `plugins/webhook/src/shared/models/WebhookSettingsForm.ts` with
+  `src/backend/services/WebhookSettingsService.ts`.
+- **A name used once.** A model is registered by its class name: grep `plugins` and `src` before naming a
+  class, a table or a service key. The files plugin already uses `AtFile*`.
+- **Export each service from `src/backend/index.ts`.** Imported only as a type, it is never registered and
+  the plugin does not activate.
 - Services use core `@service("<key>")` with trailing contextual args resolved
   via `logCtx(...)` (see `src/core/AGENTS.md`).
 
@@ -212,12 +237,13 @@ The merged host shell has its own framework-neutral slot registry in
 
 The Workspace right panel is a separate ordered, signal-reactive registry
 (`registerRightPanelEntry` in
-`src/frontend/src/app/plugins/right-panel.registration.ts`). The browser plugin
-registers `BrowserPanelComponent` there as `browser.panel` (`order: 100`) through
-`src/frontend/src/app/plugins/browser-panel.registration.ts`.
+`src/frontend/src/app/plugins/right-panel.registration.ts`). Copy
+`src/frontend/src/app/plugins/terminal-panel.registration.ts`: the panel body comes from a dynamic
+`import()` of the plugin `/ui` (`loadComponent`), and what the shell needs at start comes from the light
+`src/ui/shell.ts` of the plugin, so the first load does not carry the panel.
 
-What an entry of the right panel can do (several tabs, end of a tab, menu entries, unsaved mark, badge, tabs that come back after
-a reload) is in `src/ui/harness/right-panel/harness-right-panel/README.md`: read it before adding one.
+What an entry of the right panel can do (several tabs, end of a tab, menu entries, unsaved mark, badge,
+`restore`) is in `src/ui/harness/right-panel/harness-right-panel/README.md`: read it before adding one.
 
 A plugin that is off registers no route. Its settings section must open anyway, with the switch that turns it on, and load its
 values only when it is on (`src/frontend/src/app/pages/settings/plugin-settings.registry.ts`).
@@ -252,10 +278,9 @@ consumer must be wired explicitly.
    `harness-ui-components`; reference: `plugins/terminal/src/ui`, imported as
    `@decaf-ts/harness-terminal/ui`; `plugins/browser/src/ui` predates that layout). In
    the merged shell there is no generic `PluginUiModuleLoader` or
-   `contribution-renderer`: a custom component must be statically imported and
-   registered by the client (for example in the right-panel registry, as
-   `terminal-panel.registration.ts` does) so `@Dynamic()` metadata also survives
-   tree-shaking.
+   `contribution-renderer`: a custom component must be registered by the client. A right-panel
+   body is loaded with `loadComponent`, as `terminal-panel.registration.ts` does; a component drawn by
+   name through `@Dynamic()` needs a static import, or tree-shaking drops it.
 
 Ordering: `order` (server catalog sorts by `order`, then `id`) and client
 metadata fields (`weight`, `width`, `layer`, `z`, `position`, `pointerEvents`)
@@ -285,7 +310,9 @@ npm --prefix plugins/<id> run build   # single plugin
 npm --prefix plugins/<id> run test:unit
 ```
 
-Activation is allowlist-only. Install does not activate.
+Activation is allowlist-only. Install does not activate. The plugins of
+`DEFAULT_ENABLED_PLUGINS` (`src/core/config.ts`) are on in every boot; a new one there needs the owner's
+word.
 
 - Config: `PLUGINS__ENABLED__0=<package-name>` (`plugins.enabled`);
   `plugins.disabled` always wins.
@@ -311,6 +338,9 @@ Prefer the real `PluginLoaderService` over a built plugin; run
 ## 8. Checklist for a new plugin
 
 1. Scaffold or copy `plugins/dummy`; set name, `id`, `capabilities`, `entry`.
+   Then write the list of what the plugin remembers: which items are fields of its settings model,
+   which are a list of records, which are not kept. Put it in the plan or the report. "Nothing" is an
+   answer to write down, not to assume.
 2. Put decorated models in `src/shared/`, server code in `src/backend/`, and
    UI components in the plugin's `src/ui/components/<name>/`; `src/ui` never
    imports `src/backend`.
@@ -318,9 +348,11 @@ Prefer the real `PluginLoaderService` over a built plugin; run
    needed, and wire a custom component into the merged client explicitly (for
    example the Workspace right-panel registry).
 4. Register everything through `ctx.effect(...)`.
-   State: a `@table` model registered with `ctx.registerModel(...)`; search your
-   diff for `writeFile` and `.json` before reporting done.
-5. Add the package to the workspaces and `build:plugins`.
+   State: each `@table` model registered with `ctx.registerModel(...)`; no second settings model;
+   search your
+   diff for `writeFile`, `.json`, `localStorage`, `ctx.config` and `interface .*Settings`
+   before reporting done. Then prove it: save, restart the server, read it back.
+5. Add the package to `build:plugins`.
 6. Build, add to `plugins.enabled`, check `/plugins` and `/plugins/ui-contributions`.
 7. Update `PARITY.md` (harness-change rule) and the plugin's `AGENTS.md`.
 
@@ -329,10 +361,8 @@ Prefer the real `PluginLoaderService` over a built plugin; run
 - How a string `component` name in `@panel` is resolved to a class at runtime
   in the merged client: the pre-merge `contribution-renderer` is not ported, so
   custom components are registered explicitly (see
-  `src/frontend/src/app/plugins/browser-panel.registration.ts`).
+  `src/frontend/src/app/plugins/terminal-panel.registration.ts`).
 - Where exactly the pre-merge `chat-region` outlet sat inside the chat page
   relative to the composer: the merged shell does not port the plugin panel
   outlet; the workspace chat is composed in `WorkspacePageModel` with
   `@harness/agent`.
-- Whether the workspaces/`build:plugins` lists need manual edits for a new
-  package (check root `package.json`).

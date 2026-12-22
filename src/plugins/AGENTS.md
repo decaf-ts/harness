@@ -6,7 +6,8 @@ is an npm package whose `package.json` declares a `decaf.plugin`
 manifest (v2: `apiVersion: 2`, `id`, `entry`, `capabilities`; the v1 `bundles`
 entrypoint list stays supported as the escape hatch); this module owns the
 manifest types, the v2 entry scan, discovery, allowlist-gated activation, and
-reverse unwinding. User-facing usage examples live in `workdocs/5-HowToUse.md`
+reverse unwinding. Before creating or changing a plugin, load the project skill
+`harness-plugin` (`workdocs/ai/skills/harness-plugin/SKILL.md`). User-facing usage examples live in `workdocs/5-HowToUse.md`
 §Plugins; the upstream→decaf admission mapping lives in `PARITY.md` §1.
 
 ## Module map

@@ -13,7 +13,9 @@ Copy the **behaviour, contract and logic**. Storage, structure, names, component
 
 | There | Here |
 |:--|:--|
-| JSON or database file | `@table` model, [persistence](./persistence.md) |
+| Settings file | the plugin's one settings model, [persistence](./persistence.md) |
+| JSON or database file with records | a `@table` model, one row per record |
+| What it keeps only in memory | memory here too |
 | Its dialogs, menus, selectors | the table in `harness-ui-components`, `references/which-component.md` |
 | Its colours, sizes, CSS | our tokens and `theme.ts` |
 | Remote calls | `shared/` contract, Nest controller, UI transport |

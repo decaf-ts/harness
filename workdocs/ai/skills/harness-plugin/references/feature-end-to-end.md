@@ -18,12 +18,15 @@ plugins/<id>/src/
 | Not stored: request, answer, event | a type in `shared/`, used by the controller, the transport and the component |
 | Used by another plugin | the owner plugin's `shared`, imported as `@decaf-ts/harness-<id>/shared`; the other plugin works when this one is off |
 
-`shared/` imports no `node:*`, `@nestjs/*`, `@angular/*` or `@decaf-ts/for-nest`; a model that needs
-`@expose` stays in `backend/models/` and follows the second row.
+`shared/` imports no `node:*`, `@nestjs/*`, `@angular/*` or `@decaf-ts/for-nest`. A model there that must
+not have a generated route gets it from the bundle: `expose("never")(TheModel)`
+([persistence](./persistence.md), Choices). It does not move to `backend/models/` for that, and its fields
+are not written twice.
 
 ## Order of work
 
-1. Search: does a plugin already own this subject? Build on it.
+1. Search: does a plugin already own this subject? Build on it. Does it have a settings model? A new
+   option is a field there.
 2. `shared/`: model or contract, errors, limits.
 3. `backend/`: service with [persistence](./persistence.md), controller, bundle; tests.
 4. `ui/`: transport and component (skill `harness-ui-components`); specs.

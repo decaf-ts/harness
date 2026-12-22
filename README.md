@@ -57,6 +57,17 @@ The vendored `upstream/deepseek` tree is a reference-only copy of the original p
 
 ## Architecture and plugin development
 
+> **Before creating or changing a plugin, use the project skills. This is mandatory, for people and for AI agents.**
+>
+> | Work | Skill |
+> |:--|:--|
+> | Any plugin: models, persistence, services, routes, tools, registration | [`harness-plugin`](./workdocs/ai/skills/harness-plugin/SKILL.md) |
+> | Any screen, panel, menu or form | [`harness-ui-components`](./workdocs/ai/skills/harness-ui-components/SKILL.md) |
+>
+> A feature with data and a screen needs both, read before the first file. The usual mistakes they prevent: a plugin with settings
+> and no model, a second settings model where a field was enough, settings kept in a JSON file or in the browser, and a hand-made
+> form for what the renderer draws from the model.
+
 - [`workdocs/architecture.md`](./architecture.md) — shared contracts and the three runtime layers, boot order, persistence/SSE topology, and the plugin engine (manifest v2, loader, contribution catalog, slots, cross-plugin composition, trust model).
 - [`workdocs/plugin-development.md`](./plugin-development.md) — the developer plugin API: package manifest, the generic `@decaf-ts/integrations/plugins/sdk` and its `@decaf-ts/harness-plugin-sdk` adapter, the `@decaf-ts/integrations/plugins/cli` scaffolder, `BundleContext`, extension points, CSS-only theming, lifecycle, testing, and the panel/slot model.
 

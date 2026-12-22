@@ -7,11 +7,18 @@ decides where data goes. Code only knows models and `ModelService`.
 
 | Data | Where |
 |:--|:--|
-| Settings, switches, maps, imports, trust, history, per-session data | a `@table` model, through `ModelService` |
-| Content the user creates in the app (a command, a note) | the same: a field of the record |
+| Settings and preferences of a plugin | fields of its **one** settings model (`@table`), through `ModelService`; a new option never brings a new model |
+| Lists of records: maps, imports, trust, history, per-session data | one `@table` model per kind of record, one row per record |
+| Content the user creates in the app (a note, a hook) | a field of the record |
+| A command or a skill | its `.md` file is the one place of the content; the record keeps what we know about it (scope, origin, hash, switch) |
 | The user's own files, a project's own files | the file itself, read when needed; never rewritten to keep our state |
 | Downloaded packages, caches, tool output | a folder of the harness home; can be deleted and built again |
-| Look of this browser (open panels, sizes), unsaved draft | browser storage |
+| Tabs, panes, active tab and open state of the right panel | the memory of the page, per workspace and session; gone after a reload |
+| Unsaved draft, look of this browser (collapsed sidebar, theme) | browser storage |
+| Live processes, tickets, queues, caches in use | memory of the server |
+
+The tabs of the agent's browser are records (`BrowserTabRecord`): they come back after a restart. They are
+not the tabs of the right panel.
 
 A copy or a symlink of a user's file stays a file. What we know about it (scope, project, origin,
 hash, enabled) is a record.
@@ -66,10 +73,14 @@ private repo(): ModelService<SessionQuotes> {
 - **Id with meaning.** The same name in two scopes is two records (`global:<name>`,
   `project:<workspaceId>:<name>`), never one that overrides the other by accident. The server checks
   that the id belongs to the caller's session or workspace.
-- **`@expose("never")`** when the record decides what may run (trust, permissions) or has bounds that
+- **`@expose("never")`** when the row decides what may run (trust, permissions) or has bounds that
   only the service checks. Without it a generated CRUD route writes around the service.
 - **Settings** are one row with a fixed id and `@uimodel`/`@uielement`/`@panel` metadata, so the form is
   drawn by the renderer with no component: `plugins/files/src/shared/models/FilesSettings.ts`.
+- **A model in `shared/` that must not be exposed**: `shared/` cannot import `@decaf-ts/for-nest`, so the
+  bundle applies it once, `expose("never")(WebhookSettingsForm)`: `plugins/webhook/src/backend/bundle.ts`.
+  A test asks the generated route and expects 404.
+- **A list field** needs `@list(...)`; without it the row is refused when it is saved (`SkillSettings.excludedSkills`).
 
 - **Where the data goes.** The adapter and root of the harness (`PERSISTENCE__ROOT`, `HARNESS__HOME`), with a fixed alias. Never a
   path relative to the checkout, never a name made at each start: what was saved would not be found after a restart. Tests set
@@ -80,6 +91,10 @@ private repo(): ModelService<SessionQuotes> {
 | Signal | Fix |
 |:--|:--|
 | `writeFile(..., JSON.stringify(...))` in a service or store | a model |
-| A `.state.json`, `.imports.json`, `trust.json` | a model, plus one migration that reads the old file once |
-| `localStorage` for something the user expects on another machine | a model behind the transport |
+| A `.state.json`, `.imports.json`, `trust.json` | a model; read the old place once only when a released version, or the owner, has data there |
+| `localStorage` for something the user expects on another machine | a field of the settings model, behind the transport |
+| A second settings model in a plugin, or a model for one or two options | fields of the settings model |
+| `interface XSettings` plus a hand-made settings form and client | a settings model drawn by the renderer |
+| Settings the user edits saved through `POST /plugins/:id/config` | a settings model |
+| A plugin with settings or records and no `@table` | the models, before anything else |
 | Test only with a temporary folder | test with the RAM adapter, and the files round trip |

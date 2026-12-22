@@ -30,7 +30,9 @@ design; update it with every token or menu change.
    selected by `env.harness.llm.provider`, and an unknown id with a configured
    base URL also falls back to the OpenAI-compatible service.
 3. Persistence: `SessionEvent` log through decaf `ModelService`; fs adapter by
-   default, RAM for unit tests, CouchDB switchable by config.
+   default, RAM for unit tests, CouchDB switchable by config. A plugin with settings
+   has **one** settings model (`@table`); a new option is a field of it. Rules:
+   skill `harness-plugin`, `references/persistence.md`.
 4. Plugins are npm packages with a `decaf.plugin` manifest, loaded by
    `PluginLoaderService` on top of `integrations-loader`; profile/bundle/patch
    layering is preserved.
@@ -102,7 +104,9 @@ Project-local skills live in `workdocs/ai/skills/<name>/SKILL.md`, next to the
 global skills (`<global-ai>/skills/`). Invoke them via the `Skill` tool; on
 "Unknown skill", read the `SKILL.md` at that path. **Project-local skills are
 mandatory:** always invoke the matching one before touching its area; its rules
-override the global skills where they differ. The frontend skill table is under
+override the global skills where they differ. **Creating or changing a plugin always
+starts with `harness-plugin`; any screen or panel, with `harness-ui-components`; a
+feature with data and a screen, with both.** The whole skill table is under
 [Frontend](#frontend-srcfrontend-rebuild-in-progress).
 
 ## Skills setup (creator plugin)

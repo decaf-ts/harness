@@ -15,5 +15,10 @@ subject is `DECAF-895 <summary>`.
   in `src/ui/harness` move only through the planned migration
   (`workdocs/ai/analisys/ANALYSIS-21-12-2026-plugin-owned-ui-packaging.md`). This also applies
   to every queued spec and ticket.
+- One settings model per plugin (2026-12-22). A plugin that has settings has a `@table` model for them,
+  saved through the decaf persistence and drawn by the renderer; a new option is a field of that
+  model, never a second one. Lists of records are their own models. What does not have to come back
+  (tabs and panes of the right panel, live processes, caches) has no model. Creating or changing a
+  plugin starts with the skill `harness-plugin`.
 - New UI classes are named `DcfHarness<Name><Type>` (2026-12-21); existing classes are not
   renamed yet (`TICKET-21-12-2026-21`).

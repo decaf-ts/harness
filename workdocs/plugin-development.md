@@ -191,7 +191,9 @@ a second definition path.
 Decorate decaf model classes and let the v2 entry scan collect them:
 
 ```ts
-import { model, pk, prop } from "@decaf-ts/decorator-validation";
+import { pk, table } from "@decaf-ts/core";
+import { Model, model } from "@decaf-ts/decorator-validation";
+import { prop } from "@decaf-ts/decoration";
 import { uimodel, uielement } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 
@@ -205,9 +207,10 @@ import { panel } from "@decaf-ts/ui-decorators/plugin";
   width: "md",
   props: { modelId: "notes" },
 })
-@uimodel("ngx-decaf-notes-settings")
+@table("harness_notes_settings")
+@uimodel("ngx-decaf-crud-form")
 @model()
-export class NotesSettings {
+export class NotesSettings extends Model {
   @pk()
   id!: string;
 
@@ -218,7 +221,10 @@ export class NotesSettings {
 ```
 
 The loader's v2 scan finds `@panel` on the class and registers a
-`PanelContribution`. No imperative call is needed.
+`PanelContribution`. No imperative call is needed for the panel. The table is a
+persisted model: register it with `ctx.effect(ctx.registerModel(NotesSettings))`
+and save it through a service. A plugin has one settings model; a new option is
+a field of it.
 
 Every contribution — decorator or bundle — must declare a human
 `title`/`label` and a `description`. The engine auto-renders all of them in the
@@ -342,7 +348,7 @@ through `ctx.effect(...)`.
 | Themes | Register a `ThemeContribution` as data (`@theme` for compatibility, or `ctx.registerTheme`); the visuals live in CSS (see [Theming](#theming-data--css)). |
 | Locales | `@locale` decorator or `ctx.registerLocaleNamespace`. |
 | Services | decaf `@service("key")` on the class, `ctx.services.provide(key, value)`, or `ctx.registerService(key, value)`. Allowed core seams (`tools`, `prompts`, `llm`, `sessions`, `agents`) can be replaced reversibly with `ctx.services.replace(...)`; protected seams are refused. |
-| Config | Declare a manifest `config` schema; read `ctx.config` and subscribe with `ctx.onConfigChange(listener)`. Runtime updates use `harness_plugins update_config` or `POST /plugins/:id/config`. |
+| Config | Declare a manifest `config` schema; read `ctx.config` and subscribe with `ctx.onConfigChange(listener)`. Runtime updates use `harness_plugins update_config` or `POST /plugins/:id/config`. For the deployment only: what the user edits on a screen is a field of the plugin's settings model. |
 | Message actions | Register a `message-action` contribution (`MESSAGE_ACTION_KIND`) with `messageActionKindDefinition()`; the host renders it in the per-message overflow menu and emits the selected action. See [`user-guide/rewind.md`](./user-guide/rewind.md#message-action-contribution-contract-plugin-authors). |
 | Assets | Server-served plugin UI/theme assets: `GET /plugins/:id/ui/index.js` and `GET /plugins/:id/theme/:file`; plugins with own assets serve them from their controllers. The pre-merge client `PluginAssetResolver` (`shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:` resolution) is not ported into the merged shell. |
 
