@@ -173,7 +173,7 @@ describe('HarnessFilePreviewComponent', () => {
       });
       const root = harnessRoot(fixture);
 
-      expect(root.querySelector('h1')?.textContent).toBe('Heading');
+      expect(root.querySelector('h1')?.textContent?.trim()).toBe('Heading');
       expect(root.querySelector('strong')?.textContent).toBe('bold');
       expect(root.querySelector('[data-testid="harness-file-preview-surface"]')?.getAttribute('data-preview-kind')).toBe('markdown');
     });
@@ -247,11 +247,11 @@ describe('HarnessFilePreviewComponent', () => {
       const fixture = render({ kind: 'markdown', text: ALL_BLOCKS });
       const root = harnessRoot(fixture);
 
-      expect(root.querySelector('h1')?.textContent).toBe('Level one');
-      expect(root.querySelector('h2')?.textContent).toBe('Level two');
-      expect(root.querySelector('h3')?.textContent).toBe('Level three');
-      expect(root.querySelector('h4')?.textContent).toBe('Level four');
-      expect(root.querySelector('h5')?.textContent).toBe('Level five');
+      expect(root.querySelector('h1')?.textContent?.trim()).toBe('Level one');
+      expect(root.querySelector('h2')?.textContent?.trim()).toBe('Level two');
+      expect(root.querySelector('h3')?.textContent?.trim()).toBe('Level three');
+      expect(root.querySelector('h4')?.textContent?.trim()).toBe('Level four');
+      expect(root.querySelector('h5')?.textContent?.trim()).toBe('Level five');
       // Level six reuses the level-five presentation.
       expect(root.querySelectorAll('h5')).toHaveLength(2);
       expect(root.querySelector('ul')?.classList.contains('list-disc')).toBe(true);

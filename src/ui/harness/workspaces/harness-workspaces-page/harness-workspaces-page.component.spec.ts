@@ -47,7 +47,7 @@ const ENTRIES: WorkspaceDirectoryEntry[] = [
 ];
 
 /** Compiled library utilities the cascade proof reads (`npm run build:lib-css` output). */
-const CORE_CSS = readFileSync(join(process.cwd(), 'src/assets/core.css'), 'utf8');
+const CORE_CSS = readFileSync(join(process.cwd(), '../../node_modules/@decaf-ts/for-angular/assets/core.css'), 'utf8');
 
 /**
  * @description Compiled declaration of one Tailwind utility.
@@ -73,8 +73,8 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
     provide: NgxMediaService,
     useValue: {
       isDarkModeSignal: mediaDark,
-      toggleClass: (host: ElementRef<HTMLElement>, name: string, enabled: boolean) =>
-        host.nativeElement.classList.toggle(name, enabled),
+      toggleClass: (host: ElementRef<HTMLElement> | [ElementRef<HTMLElement>], name: string, enabled: boolean) =>
+        [host].flat().forEach((ref) => ref.nativeElement.classList.toggle(name, enabled)),
     },
   };
 }
@@ -1069,7 +1069,7 @@ describe('HarnessWorkspacesPage', () => {
     fixture.componentInstance.archiveError.set('archive failed');
     fixture.detectChanges();
 
-    for (const slot of [theme.notice, theme.button, theme.buttonPrimary, theme.state, theme.stateError]) {
+    for (const slot of [theme.notice, theme.buttonPrimary, theme.state, theme.stateError]) {
       expectSlotRendered(fixture, slot);
     }
 
@@ -1090,6 +1090,10 @@ describe('HarnessWorkspacesPage', () => {
     api.workspaceFiles.mockReturnValue(of(directoryResult({ entries: ENTRIES })));
     const complete = mount();
     expectSlotRendered(complete, theme.indexDot);
+
+    // The create button moved to the new-workspace dialog; the page keeps this slot for its retry buttons.
+    api.workspaceFiles.mockReturnValue(throwError(() => ({ status: 500, error: 'files-boom' })));
+    expectSlotRendered(mount(), theme.button);
   });
 
   it('exposes the IDecafComponent surface and joins caller classes on the root slot', () => {
