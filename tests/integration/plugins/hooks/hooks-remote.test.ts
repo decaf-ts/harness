@@ -6,6 +6,8 @@ import { postJson, request } from "../../server/server-support";
 import { bootHarnessFromLib } from "../../server/terminal-server-support";
 import { HOOKS_PLUGIN } from "./hooks-support";
 
+const WEBHOOK_PLUGIN = "@decaf-ts/harness-webhook";
+
 jest.setTimeout(120000);
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-hooks-remote-ws-"));
@@ -44,7 +46,7 @@ describe("hooks routes remote caller integration", () => {
       host: "0.0.0.0",
       patchPath: false,
       pluginRoots: [],
-      enabledPlugins: [HOOKS_PLUGIN],
+      enabledPlugins: [HOOKS_PLUGIN, WEBHOOK_PLUGIN],
     });
     const port = server.app.getHttpServer().address().port;
     const addresses = Object.values(networkInterfaces())
@@ -108,9 +110,22 @@ describe("hooks routes remote caller integration", () => {
       expect(response.text).toContain("local machine");
     }
 
+    const remoteWebhookSettings = await request(
+      `${remoteBase}/webhooks/settings`,
+      { headers: bearer }
+    );
+    expect(remoteWebhookSettings.status).toBe(403);
+    expect(remoteWebhookSettings.text).toContain("local machine");
+
     const localSources = await request(`${loopbackBase}/hooks/sources`, {
       headers: bearer,
     });
     expect(localSources.status).toBe(200);
+
+    const localWebhookSettings = await request(
+      `${loopbackBase}/webhooks/settings`,
+      { headers: bearer }
+    );
+    expect(localWebhookSettings.status).toBe(200);
   });
 });
