@@ -401,8 +401,8 @@ export class WorkspaceService {
           (entry) => entry.providerId === session.provider && entry.id === session.model
         );
         if (!model) return;
-        this.selectModel(model);
-        if (session.reasoningEffort) this.selectEffort(session.reasoningEffort);
+        this.showModel(model);
+        if (session.reasoningEffort) this.selectedEffort.set(session.reasoningEffort);
       });
     });
     effect(() => {
@@ -714,8 +714,14 @@ export class WorkspaceService {
   }
 
   // FUTURE SPLIT -> WorkspaceChatSettingsService: model/effort/approval setters and payload
-  /** Sets the selected model and resets the effort to the model default. */
+  /** The user's model pick; a stored model read later does not replace it. */
   selectModel(model: AgentChatModel): void {
+    this.restoredModelOf = this.activeSessionId();
+    this.showModel(model);
+  }
+
+  /** Sets the selected model and resets the effort to the model default. */
+  private showModel(model: AgentChatModel): void {
     this.selectedModel.set(model);
     this.selectedEffort.set(model.reasoning?.defaultEffort ?? null);
     this.fastMode.set(model.supportsFast === true && this.fastMode());
@@ -767,6 +773,7 @@ export class WorkspaceService {
 
   /** Sets the selected reasoning effort, or `null` for the provider default. */
   selectEffort(effort: string | null): void {
+    this.restoredModelOf = this.activeSessionId();
     this.selectedEffort.set(effort);
   }
 
@@ -1118,7 +1125,7 @@ export class WorkspaceService {
         (entry) => entry.id === selected?.id && entry.providerId === selected?.providerId
       );
       if (!kept) {
-        if (models.length > 0) this.selectModel(models[0]);
+        if (models.length > 0) this.showModel(models[0]);
         else this.selectedModel.set(null);
       }
     } catch {

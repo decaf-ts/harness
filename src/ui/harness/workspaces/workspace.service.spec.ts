@@ -177,4 +177,16 @@ describe('WorkspaceService fork and rewind', () => {
     service.selectModel(alpha);
     expect(service.queued()[0].modelSelection).toEqual({ provider: 'p', model: 'beta' });
   });
+
+  it('keeps a model picked before a new conversation reaches the list', () => {
+    const alpha = { id: 'alpha', name: 'alpha', provider: 'P', providerId: 'p' };
+    const beta = { id: 'beta', name: 'beta', provider: 'P', providerId: 'p' };
+    service.models.set([alpha, beta]);
+    service.activeSessionId.set('fresh');
+    TestBed.tick();
+    service.selectModel(beta);
+    service.sessions.set([{ ...row('fresh', 'New'), provider: 'p', model: 'alpha' } as never]);
+    TestBed.tick();
+    expect(service.selectedModel()).toEqual(beta);
+  });
 });
