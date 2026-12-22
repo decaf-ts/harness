@@ -1,0 +1,237 @@
+/**
+ * @module app/components/main/main.component.spec
+ * @summary Save contract of the settings form: {@link SettingsMenuComponent} publishes the section and
+ * {@link MainComponent} renders it. A save keeps the form elements mounted and refreshes only their
+ * values; the loading state belongs to section changes.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { provideTranslateService } from '@ngx-translate/core';
+import { getNgxToast } from '@decaf-ts/for-angular';
+import { HarnessBrandingAssetRowComponent, HarnessPreferencesService } from '@harness/ui';
+import { HarnessApiClient } from '../../services/harness-api.client';
+import { SettingsMenuComponent } from '../settings-menu/settings-menu.component';
+import { MainComponent } from './main.component';
+
+// The spec tsconfig maps this entry to a declaration file, so the run would load the plugin's built
+// package outside the Angular linker. No case opens the browser section.
+vi.mock('@decaf-ts/harness-browser/ui', () => ({ BrowserSettings: class {} }));
+
+@Component({
+  imports: [SettingsMenuComponent, MainComponent],
+  template: `<app-settings-menu /><app-main model="settings" title="settings" plugin="settings" />`,
+})
+class SettingsHostComponent {}
+
+@Component({ template: '' })
+class BlankComponent {}
+
+/** Promise settled by the test. */
+function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void; reject: (error: Error) => void } {
+  let resolve!: (value: T) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
+}
+
+const branding = (heroHeadline: string) => ({ values: { branding: { heroHeadline, appTitle: 'Tab' } } });
+const workflow = (budget: string) => ({ potetoDefault: false, budget, checkpoint: {} });
+const files = (ignoreFiles: string[]) => ({ enabled: true, ignoreFiles, workspaceIgnoreFiles: [] });
+
+describe('settings form save', () => {
+  let api: Record<string, Mock>;
+  let preferences: Record<string, Mock>;
+  let fixture: ComponentFixture<SettingsHostComponent>;
+  let success: Mock;
+  let failure: Mock;
+
+  beforeEach(() => {
+    api = {
+      settings: vi.fn().mockResolvedValue(branding('Hello')),
+      workflowPreferences: vi.fn().mockResolvedValue(workflow('100')),
+      filesSettings: vi.fn().mockResolvedValue(files(['dist'])),
+      saveFilesSetting: vi.fn().mockResolvedValue(undefined),
+      pluginStatuses: vi.fn().mockResolvedValue([]),
+      setPluginEnabled: vi.fn(),
+    };
+    preferences = { branding: vi.fn().mockReturnValue({}), saveBranding: vi.fn().mockResolvedValue(undefined) };
+    success = vi.spyOn(getNgxToast(), 'success').mockResolvedValue(undefined as never) as unknown as Mock;
+    failure = vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never) as unknown as Mock;
+    TestBed.configureTestingModule({
+      imports: [SettingsHostComponent],
+      providers: [
+        provideRouter([{ path: '**', component: BlankComponent }]),
+        provideTranslateService(),
+        // Row of the branding model: the settings page registers it the same way.
+        HarnessBrandingAssetRowComponent,
+        { provide: HarnessApiClient, useValue: api },
+        { provide: HarnessPreferencesService, useValue: preferences },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    vi.restoreAllMocks();
+  });
+
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const loading = (): Element | null => root().querySelector('[data-testid="main-loading"]');
+  const field = (name: string): HTMLInputElement | null =>
+    root().querySelector<HTMLInputElement>(`[data-name="${name}"] input`);
+
+  async function until(assertion: () => void): Promise<void> {
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      assertion();
+    });
+  }
+
+  /** Mounts the settings screen on a section and waits for a field to show its loaded value. */
+  async function open(section: string, name: string, value: string): Promise<HTMLInputElement> {
+    await TestBed.inject(Router).navigateByUrl(`/settings/${section}`);
+    fixture = TestBed.createComponent(SettingsHostComponent);
+    await until(() => expect(field(name)?.value).toBe(value));
+    return field(name)!;
+  }
+
+  function type(input: HTMLInputElement, value: string): void {
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+  }
+
+  function submit(): void {
+    const button = root().querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(button, 'submit button').toBeTruthy();
+    button!.click();
+    fixture.detectChanges();
+  }
+
+  it('keeps the form mounted without the spinner and shows the values the server returns', async () => {
+    const input = await open('branding', 'heroHeadline', 'Hello');
+    const refresh = deferred<unknown>();
+    api['settings'].mockReturnValue(refresh.promise);
+
+    type(input, 'Typed');
+    submit();
+    await until(() => expect(api['settings']).toHaveBeenCalledTimes(2));
+    expect(preferences['saveBranding']).toHaveBeenCalledWith(expect.objectContaining({ heroHeadline: 'Typed' }));
+    expect(loading()).toBeNull();
+    expect(field('heroHeadline')).toBe(input);
+
+    refresh.resolve(branding('Normalised'));
+    await until(() => expect(field('heroHeadline')?.value).toBe('Normalised'));
+    expect(field('heroHeadline')).toBe(input);
+    expect(input.isConnected).toBe(true);
+    await until(() => expect(success).toHaveBeenCalledTimes(1));
+  });
+
+  it('keeps a form whose enabled field follows the plugin status, also after a failed toggle', async () => {
+    api['pluginStatuses'].mockResolvedValue([{ name: '@decaf-ts/harness-files', id: 'files', enabled: true }]);
+    const input = await open('files', 'ignoreFiles', 'dist');
+    api['filesSettings'].mockResolvedValueOnce(files(['dist'])).mockResolvedValue(files(['saved']));
+
+    type(input, 'build');
+    submit();
+    await until(() => expect(success).toHaveBeenCalledTimes(1));
+    await until(() => expect(field('ignoreFiles')?.value).toBe('saved'));
+    expect(field('ignoreFiles')).toBe(input);
+
+    api['setPluginEnabled'].mockRejectedValue(new Error('toggle refused'));
+    root().querySelector<HTMLElement>('[data-name="enabled"] input')!.click();
+    await until(() => expect(failure).toHaveBeenCalledTimes(1));
+    await until(() => expect(field('ignoreFiles')?.value).toBe('saved'));
+  });
+
+  it('keeps the form and what the user typed when the save fails', async () => {
+    const input = await open('branding', 'heroHeadline', 'Hello');
+    preferences['saveBranding'].mockRejectedValue(new Error('save refused'));
+
+    type(input, 'Typed');
+    submit();
+    await until(() => expect(failure).toHaveBeenCalledTimes(1));
+    expect(field('heroHeadline')).toBe(input);
+    expect(input.value).toBe('Typed');
+    expect(root().querySelector('[data-testid="main-save-error"]')?.textContent).toContain('save refused');
+    expect(api['settings']).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the saved form when the refresh after the save fails', async () => {
+    const input = await open('branding', 'heroHeadline', 'Hello');
+    api['settings'].mockRejectedValue(new Error('refresh refused'));
+
+    type(input, 'Typed');
+    submit();
+    await until(() => expect(success).toHaveBeenCalledTimes(1));
+    expect(field('heroHeadline')).toBe(input);
+    expect(input.value).toBe('Typed');
+    expect(root().querySelector('[data-testid="settings-error"]')).toBeNull();
+    expect(failure).not.toHaveBeenCalled();
+  });
+
+  it('keeps what the user types while the refresh is pending', async () => {
+    const input = await open('branding', 'heroHeadline', 'Hello');
+    const refresh = deferred<unknown>();
+    api['settings'].mockReturnValue(refresh.promise);
+
+    type(input, 'Typed');
+    submit();
+    await until(() => expect(api['settings']).toHaveBeenCalledTimes(2));
+    type(input, 'Typed again');
+    refresh.resolve(branding('Typed'));
+    await until(() => expect(success).toHaveBeenCalledTimes(1));
+    expect(field('heroHeadline')).toBe(input);
+    expect(input.value).toBe('Typed again');
+  });
+
+  it('shows only the new section when it changes during the refresh', async () => {
+    const input = await open('branding', 'heroHeadline', 'Hello');
+    const refresh = deferred<unknown>();
+    api['settings'].mockReturnValue(refresh.promise);
+
+    type(input, 'Typed');
+    submit();
+    await until(() => expect(api['settings']).toHaveBeenCalledTimes(2));
+    const next = deferred<unknown>();
+    api['workflowPreferences'].mockReturnValue(next.promise);
+    await TestBed.inject(Router).navigateByUrl('/settings/workflow');
+    await until(() => expect(loading()).not.toBeNull());
+
+    refresh.resolve(branding('Late'));
+    await until(() => expect(success).toHaveBeenCalledTimes(1));
+    expect(loading()).not.toBeNull();
+    next.resolve(workflow('100'));
+    await until(() => expect(field('budget')?.value).toBe('100'));
+    await until(() => expect(field('heroHeadline')).toBeNull());
+  });
+
+  it('leaves the new section alone when it changes while the save is pending', async () => {
+    const input = await open('branding', 'heroHeadline', 'Hello');
+    const save = deferred<void>();
+    preferences['saveBranding'].mockReturnValue(save.promise);
+
+    type(input, 'Typed');
+    submit();
+    await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(1));
+    await TestBed.inject(Router).navigateByUrl('/settings/workflow');
+    await until(() => expect(field('budget')?.value).toBe('100'));
+    const budget = field('budget')!;
+    type(budget, '250');
+
+    save.reject(new Error('save refused'));
+    await until(() => expect(failure).toHaveBeenCalledTimes(1));
+    expect(field('budget')).toBe(budget);
+    expect(budget.value).toBe('250');
+    expect(api['workflowPreferences']).toHaveBeenCalledTimes(1);
+    expect(root().querySelector('[data-testid="main-save-error"]')).toBeNull();
+  });
+});
