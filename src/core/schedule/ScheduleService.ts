@@ -346,6 +346,7 @@ export class ScheduleService extends Service {
         ? { createdBySessionId: request.createdBySessionId }
         : {}),
     });
+    await this.assertNotWider(row.createdBySessionId, row.targetSessionId);
     try {
       const created = await this.schedules!.create(row, ...args);
       return this.view(created);
@@ -439,6 +440,7 @@ export class ScheduleService extends Service {
         row.targetSessionId =
           target.kind === "session" ? target.sessionId : undefined;
       }
+      await this.assertNotWider(row.createdBySessionId, row.targetSessionId);
       row.revision += 1;
       row.updatedAt = now;
       const updated = await this.schedules!.update(row, ...args);
@@ -663,6 +665,8 @@ export class ScheduleService extends Service {
         now,
         ...args
       );
+      // Modes change after a schedule is written, so delivery checks again.
+      await this.assertNotWider(row.createdBySessionId, sessionId);
       const messageId = `schedule-message-${scheduleId}-${occurrenceAt}`;
       await this.sessions().append(
         sessionId,
@@ -759,6 +763,26 @@ export class ScheduleService extends Service {
       .build();
     const { tracker } = await this.taskService().push(task, true);
     return (await tracker.resolve()) as ScheduleDeliveryResult | undefined;
+  }
+
+  /**
+   * @description Refuse a schedule a session writes into a wider conversation
+   * @param {string} [creator] - session whose tool call wrote the schedule.
+   * @param {string} [target] - conversation the instruction goes to.
+   * @return {Promise<void>}
+   * @throws {ScheduleError} `SCHEDULE_TARGET_WIDER` (403).
+   */
+  private async assertNotWider(
+    creator: string | undefined,
+    target: string | undefined
+  ): Promise<void> {
+    if (!creator || !target || creator === target) return;
+    if (await this.deps.widerThan?.(target, creator)) {
+      throw new ScheduleError(
+        `conversation "${target}" allows more than the one that wrote the schedule`,
+        "SCHEDULE_TARGET_WIDER"
+      );
+    }
   }
 
   private async resolveDeliverySession(

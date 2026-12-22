@@ -208,6 +208,11 @@ export interface ScheduleServiceConfig {
 export interface ScheduleServiceDependencies {
   /** Durable session log used to deliver instructions. */
   sessions?: ScheduleServiceSessionLog;
+  /**
+   * Whether `target` allows more without asking than `creator`. When set, a
+   * schedule a session wrote never reaches such a conversation.
+   */
+  widerThan?: (target: string, creator: string) => Promise<boolean>;
 }
 
 /** Minimal session-log shape the schedule runtime needs. */
@@ -241,6 +246,7 @@ export type ScheduleErrorCode =
   | "SCHEDULE_INVALID_TIME_ZONE"
   | "SCHEDULE_INVALID_TARGET"
   | "SCHEDULE_NOT_FOUND"
+  | "SCHEDULE_TARGET_WIDER"
   | "SCHEDULE_STALE_REVISION"
   | "SCHEDULE_DELIVERY_FAILED"
   | "SCHEDULE_NOT_READY";

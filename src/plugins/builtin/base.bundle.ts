@@ -918,7 +918,14 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     const schedules = new ScheduleService();
     ctx.effect(
       schedules.initialize(
-        { sessions: ctx.sessions },
+        {
+          sessions: ctx.sessions,
+          widerThan: async (target, creator) =>
+            permissionPresets.widens(
+              creator,
+              (await permissionPresets.effective(target)).preset
+            ),
+        },
         // the booted adapter and its persistence root, so schedules survive a restart
         { autoStart: true, alias: ctx.sessions.adapterAlias },
         ctx.context

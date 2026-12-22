@@ -80,11 +80,15 @@ describe("harness server integration: every child session takes its parent's app
 
   it("of a team run", async () => {
     const parent = await newSession();
-    const node = (id: string) => ({ id, subject: id, description: id });
+    // Task ids are stored by the team service and have to be new in every run.
+    const node = (name: string) => {
+      const id = `${name}-${parent}`;
+      return { id, subject: id, description: id };
+    };
     const result = await run(parent, "team_run", {
       nodes: [node("one"), node("two")],
     });
-    expect(result.isError).toBe(false);
+    expect(result.error).toBeUndefined();
     await narrow(parent);
     const children = await childrenOf(parent);
     expect(children.length).toBeGreaterThan(0);
@@ -159,5 +163,37 @@ describe("harness server integration: every child session takes its parent's app
       if (!child) await new Promise((resolve) => setTimeout(resolve, 50));
     }
     expect(await mode(child.sessionId)).toBe("agent");
+  });
+
+  it("never lets a schedule write into a wider conversation", async () => {
+    const schedule = (from: string, to: string, at: number) =>
+      run(from, "schedule_create", {
+        title: "into another",
+        prompt: "hi",
+        timing: { kind: "at", at },
+        target: { kind: "session", sessionId: to },
+      });
+    const delivered = async (id: string) =>
+      (await sessions.history(id).catch(() => [])).some(
+        (e: any) => e.type === "user/message"
+      );
+    const narrowed = await newSession();
+    await narrow(narrowed);
+    const wide = await newSession();
+    expect((await schedule(narrowed, wide, Date.now() + 500)).isError).toBe(true);
+
+    // Allowed at creation, refused at delivery: the creator narrowed meanwhile.
+    const later = await newSession();
+    const other = await newSession();
+    const equal = await newSession();
+    expect((await schedule(later, other, Date.now() + 700)).isError).toBe(false);
+    expect((await schedule(equal, equal, Date.now() + 700)).isError).toBe(false);
+    await narrow(later);
+    for (let attempt = 0; attempt < 100 && !(await delivered(equal)); attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(await delivered(equal)).toBe(true);
+    expect(await delivered(other)).toBe(false);
   });
 });

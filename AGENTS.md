@@ -64,7 +64,8 @@ design; update it with every token or menu change.
     `auto` and `danger-full-access`, re-applied before every tool call. A web
     conversation starts in `edits` (`HARNESS__SANDBOX__MODE` sets another
     default, which alone never skips a command prompt). A child session is never
-    wider than its parent; widening takes the human approval credential, or an
+    wider than its parent, and a schedule a session wrote never reaches a wider
+    conversation; widening takes the human approval credential, or an
     approval when the model asks. With no credential configured the server
     prints a token when it starts.
 
