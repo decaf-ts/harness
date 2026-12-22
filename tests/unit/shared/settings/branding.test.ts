@@ -1,11 +1,8 @@
 import {
-  DEFAULT_BRANDING_SETTINGS,
   DEFAULT_DOCUMENT_TITLE,
-  HERO_HEADLINE_MAX_LENGTH,
-  normalizeBrandingSettings,
+  brandingVersions,
   normalizeBrowserTitle,
   resolveBrandingDocumentTitle,
-  validateBrandingPatch,
   validateBrandingUpload,
 } from "../../../../src/shared/settings";
 import { HarnessError } from "../../../../src/shared/errors";
@@ -16,37 +13,12 @@ function documentTitleAfterAssignment(value: string): string {
 }
 
 describe("branding rules", () => {
-  test("C21 the hero headline accepts 80 characters and rejects 81", () => {
-    const eighty = "a".repeat(HERO_HEADLINE_MAX_LENGTH);
-    expect(normalizeBrandingSettings({ heroHeadline: eighty }).heroHeadline).toBe(
-      eighty
-    );
-    expect(validateBrandingPatch({ heroHeadline: eighty }).heroHeadline).toBe(
-      eighty
-    );
-    expect(normalizeBrandingSettings({ heroHeadline: "" }).heroHeadline).toBe("");
-    expect(() =>
-      normalizeBrandingSettings({ heroHeadline: "a".repeat(81) })
-    ).toThrow("Hero headline must be at most 80 characters");
-    expect(() =>
-      validateBrandingPatch({ heroHeadline: "a".repeat(81) })
-    ).toThrow("Hero headline must be at most 80 characters");
-  });
-
-  test("C26 blank harness name and app title are stored empty", () => {
-    const patch = validateBrandingPatch({
-      harnessName: "   ",
-      appTitle: "\t \n",
+  test("reads the stored asset versions, zero when unset or invalid", () => {
+    expect(brandingVersions(undefined)).toEqual({ logoVersion: 0, faviconVersion: 0 });
+    expect(brandingVersions({ heroHeadline: "x", logoVersion: 3, faviconVersion: -1 })).toEqual({
+      logoVersion: 3,
+      faviconVersion: 0,
     });
-    expect(patch.harnessName).toBe("");
-    expect(patch.appTitle).toBe("");
-    const normalized = normalizeBrandingSettings({
-      harnessName: "   ",
-      appTitle: "  ",
-    });
-    expect(normalized.harnessName).toBe("");
-    expect(normalized.appTitle).toBe("");
-    expect(normalizeBrandingSettings(undefined)).toEqual(DEFAULT_BRANDING_SETTINGS);
   });
 
   test("the document title collapses whitespace to a fixed point and falls back to Decaf Harness", () => {

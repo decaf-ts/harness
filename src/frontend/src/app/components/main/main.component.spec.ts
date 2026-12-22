@@ -12,7 +12,9 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { getNgxToast } from '@decaf-ts/for-angular';
-import { HarnessBrandingAssetRowComponent, HarnessPreferencesService } from '@harness/ui';
+import { DEFAULT_HARNESS_GENERAL_VALUES, HarnessPreferencesService } from '@harness/ui';
+import type { HarnessGeneralValues } from '@harness/ui';
+import { HarnessBrandingAssetRowComponent, generalSettingsValues } from '@decaf-ts/harness-settings/ui';
 import { HarnessApiClient } from '../../services/harness-api.client';
 import { WORKSPACE_FILES_EXTRAS } from '@decaf-ts/harness-files/ui';
 import { MenuService } from '../../services/menu.service';
@@ -20,8 +22,6 @@ import { SettingsMenuComponent } from '../settings-menu/settings-menu.component'
 import { MainComponent } from './main.component';
 import { FILES_SETTINGS, PLUGIN_SETTINGS, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
-import { DEFAULT_GENERAL_PREFERENCES } from '@decaf-ts/harness/shared';
-import type { GeneralPreferencesValues } from '@decaf-ts/harness/shared';
 
 // Sections with an Update button, made from models whose real section saves on change.
 const themeTab = findPluginSettings('general')!.tabs![1];
@@ -54,7 +54,7 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void; reje
   return { promise, resolve, reject };
 }
 
-const branding = (heroHeadline: string) => ({ values: { branding: { heroHeadline, appTitle: 'Tab' } } });
+const branding = (heroHeadline: string) => generalSettingsValues({ heroHeadline, appTitle: 'Tab' });
 const workflow = (budget: string) => ({ potetoDefault: false, budget, checkpoint: {} });
 const files = (ignoreFiles: string[]) => ({ enabled: true, ignoreFiles, workspaceIgnoreFiles: [] });
 
@@ -67,7 +67,8 @@ describe('settings form save', () => {
 
   beforeEach(() => {
     api = {
-      settings: vi.fn().mockResolvedValue(branding('Hello')),
+      settings: vi.fn().mockResolvedValue({ values: {} }),
+      generalSettings: vi.fn().mockResolvedValue(branding('Hello')),
       workflowPreferences: vi.fn().mockResolvedValue(workflow('100')),
       filesSettings: vi.fn().mockResolvedValue(files(['dist'])),
       saveFilesSetting: vi.fn().mockResolvedValue(undefined),
@@ -79,11 +80,10 @@ describe('settings form save', () => {
     };
     preferences = {
       branding: vi.fn().mockReturnValue({}),
-      saveBranding: vi.fn().mockResolvedValue(undefined),
       saveGeneral: vi.fn().mockResolvedValue(undefined),
       saveWorkspace: vi.fn().mockResolvedValue(undefined),
       saveDefaultProvider: vi.fn().mockResolvedValue(undefined),
-      general: signal<GeneralPreferencesValues>({ ...DEFAULT_GENERAL_PREFERENCES }) as unknown as Mock,
+      general: signal<HarnessGeneralValues>({ ...DEFAULT_HARNESS_GENERAL_VALUES }) as unknown as Mock,
     };
     success = vi.spyOn(getNgxToast(), 'success').mockResolvedValue(undefined as never) as unknown as Mock;
     failure = vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never) as unknown as Mock;
@@ -169,12 +169,12 @@ describe('settings form save', () => {
   it('keeps the form mounted without the spinner and shows the values the server returns', async () => {
     const input = await open('branding-form', 'heroHeadline', 'Hello');
     const refresh = deferred<unknown>();
-    api['settings'].mockReturnValue(refresh.promise);
+    api['generalSettings'].mockReturnValue(refresh.promise);
 
     type(input, 'Typed');
     submit();
-    await until(() => expect(api['settings']).toHaveBeenCalledTimes(2));
-    expect(preferences['saveBranding']).toHaveBeenCalledWith(expect.objectContaining({ heroHeadline: 'Typed' }));
+    await until(() => expect(api['generalSettings']).toHaveBeenCalledTimes(2));
+    expect(preferences['saveGeneral']).toHaveBeenCalledWith(expect.objectContaining({ heroHeadline: 'Typed' }));
     expect(loading()).toBeNull();
     expect(field('heroHeadline')).toBe(input);
 
@@ -407,7 +407,7 @@ describe('settings form save', () => {
 
   it('keeps the form and what the user typed when the save fails', async () => {
     const input = await open('branding-form', 'heroHeadline', 'Hello');
-    preferences['saveBranding'].mockRejectedValue(new Error('save refused'));
+    preferences['saveGeneral'].mockRejectedValue(new Error('save refused'));
 
     type(input, 'Typed');
     submit();
@@ -415,12 +415,12 @@ describe('settings form save', () => {
     expect(field('heroHeadline')).toBe(input);
     expect(input.value).toBe('Typed');
     expect(root().querySelector('[data-testid="main-save-error"]')?.textContent).toContain('save refused');
-    expect(api['settings']).toHaveBeenCalledTimes(1);
+    expect(api['generalSettings']).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the saved form when the refresh after the save fails', async () => {
     const input = await open('branding-form', 'heroHeadline', 'Hello');
-    api['settings'].mockRejectedValue(new Error('refresh refused'));
+    api['generalSettings'].mockRejectedValue(new Error('refresh refused'));
 
     type(input, 'Typed');
     submit();
@@ -434,11 +434,11 @@ describe('settings form save', () => {
   it('keeps what the user types while the refresh is pending', async () => {
     const input = await open('branding-form', 'heroHeadline', 'Hello');
     const refresh = deferred<unknown>();
-    api['settings'].mockReturnValue(refresh.promise);
+    api['generalSettings'].mockReturnValue(refresh.promise);
 
     type(input, 'Typed');
     submit();
-    await until(() => expect(api['settings']).toHaveBeenCalledTimes(2));
+    await until(() => expect(api['generalSettings']).toHaveBeenCalledTimes(2));
     type(input, 'Typed again');
     refresh.resolve(branding('Typed'));
     await until(() => expect(success).toHaveBeenCalledTimes(1));
@@ -449,11 +449,11 @@ describe('settings form save', () => {
   it('shows only the new section when it changes during the refresh', async () => {
     const input = await open('branding-form', 'heroHeadline', 'Hello');
     const refresh = deferred<unknown>();
-    api['settings'].mockReturnValue(refresh.promise);
+    api['generalSettings'].mockReturnValue(refresh.promise);
 
     type(input, 'Typed');
     submit();
-    await until(() => expect(api['settings']).toHaveBeenCalledTimes(2));
+    await until(() => expect(api['generalSettings']).toHaveBeenCalledTimes(2));
     const next = deferred<unknown>();
     api['workflowPreferences'].mockReturnValue(next.promise);
     await TestBed.inject(Router).navigateByUrl('/settings/workflow');
@@ -470,11 +470,11 @@ describe('settings form save', () => {
   it('leaves the new section alone when it changes while the save is pending', async () => {
     const input = await open('branding-form', 'heroHeadline', 'Hello');
     const save = deferred<void>();
-    preferences['saveBranding'].mockReturnValue(save.promise);
+    preferences['saveGeneral'].mockReturnValue(save.promise);
 
     type(input, 'Typed');
     submit();
-    await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(1));
+    await until(() => expect(preferences['saveGeneral']).toHaveBeenCalledTimes(1));
     await TestBed.inject(Router).navigateByUrl('/settings/workflow');
     await until(() => expect(field('budget')?.value).toBe('100'));
     const budget = field('budget')!;
@@ -491,11 +491,11 @@ describe('settings form save', () => {
   it('refreshes the section the user left and returned to while the save was pending', async () => {
     const input = await open('branding-form', 'heroHeadline', 'Hello');
     const save = deferred<void>();
-    preferences['saveBranding'].mockReturnValue(save.promise);
+    preferences['saveGeneral'].mockReturnValue(save.promise);
 
     type(input, 'Typed');
     submit();
-    await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(1));
+    await until(() => expect(preferences['saveGeneral']).toHaveBeenCalledTimes(1));
     await TestBed.inject(Router).navigateByUrl('/settings/workflow');
     await until(() => expect(field('budget')?.value).toBe('100'));
     await TestBed.inject(Router).navigateByUrl('/settings/branding-form');
@@ -503,15 +503,15 @@ describe('settings form save', () => {
     const returned = field('heroHeadline')!;
     type(field('appTitle')!, 'Typed on return');
 
-    api['settings'].mockResolvedValue(branding('Typed'));
+    api['generalSettings'].mockResolvedValue(branding('Typed'));
     save.resolve();
     await until(() => expect(field('heroHeadline')?.value).toBe('Typed'));
     expect(field('heroHeadline')).toBe(returned);
     expect(field('appTitle')?.value).toBe('Typed on return');
 
     submit();
-    await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(2));
-    expect(preferences['saveBranding']).toHaveBeenLastCalledWith(
+    await until(() => expect(preferences['saveGeneral']).toHaveBeenCalledTimes(2));
+    expect(preferences['saveGeneral']).toHaveBeenLastCalledWith(
       expect.objectContaining({ heroHeadline: 'Typed', appTitle: 'Typed on return' })
     );
   });
@@ -519,15 +519,15 @@ describe('settings form save', () => {
   it('does not show the values read before the save when the section is still loading', async () => {
     const input = await open('branding-form', 'heroHeadline', 'Hello');
     const save = deferred<void>();
-    preferences['saveBranding'].mockReturnValue(save.promise);
+    preferences['saveGeneral'].mockReturnValue(save.promise);
 
     type(input, 'Typed');
     submit();
-    await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(1));
+    await until(() => expect(preferences['saveGeneral']).toHaveBeenCalledTimes(1));
     await TestBed.inject(Router).navigateByUrl('/settings/workflow');
     await until(() => expect(field('budget')?.value).toBe('100'));
     const stale = deferred<unknown>();
-    api['settings'].mockReturnValueOnce(stale.promise).mockResolvedValue(branding('Typed'));
+    api['generalSettings'].mockReturnValueOnce(stale.promise).mockResolvedValue(branding('Typed'));
     await TestBed.inject(Router).navigateByUrl('/settings/branding-form');
     await until(() => expect(loading()).not.toBeNull());
 
@@ -540,17 +540,17 @@ describe('settings form save', () => {
   it('keeps the saved values on the returned form when the refresh fails', async () => {
     const input = await open('branding-form', 'heroHeadline', 'Hello');
     const save = deferred<void>();
-    preferences['saveBranding'].mockReturnValue(save.promise);
+    preferences['saveGeneral'].mockReturnValue(save.promise);
 
     type(input, 'Typed');
     submit();
-    await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(1));
+    await until(() => expect(preferences['saveGeneral']).toHaveBeenCalledTimes(1));
     await TestBed.inject(Router).navigateByUrl('/settings/workflow');
     await until(() => expect(field('budget')?.value).toBe('100'));
     await TestBed.inject(Router).navigateByUrl('/settings/branding-form');
     await until(() => expect(field('heroHeadline')?.value).toBe('Hello'));
 
-    api['settings'].mockRejectedValue(new Error('refresh refused'));
+    api['generalSettings'].mockRejectedValue(new Error('refresh refused'));
     save.resolve();
     await until(() => expect(field('heroHeadline')?.value).toBe('Typed'));
   });
@@ -594,10 +594,10 @@ describe('settings form save', () => {
     it('never puts an older value back when the refresh of a first save arrives late', async () => {
       const input = await open('branding-form', 'heroHeadline', 'Hello');
       const late = deferred<unknown>();
-      api['settings'].mockReturnValueOnce(late.promise).mockResolvedValue(branding('Second'));
+      api['generalSettings'].mockReturnValueOnce(late.promise).mockResolvedValue(branding('Second'));
       type(input, 'First');
       submit();
-      await until(() => expect(api['settings']).toHaveBeenCalledTimes(2));
+      await until(() => expect(api['generalSettings']).toHaveBeenCalledTimes(2));
       type(input, 'Second');
       submit();
       // Fixed turns, not a condition: whether the second save runs is what differs without the lock.
@@ -618,8 +618,8 @@ describe('settings form save', () => {
       const input = await open('branding-form', 'heroHeadline', 'Hello');
       const save = deferred<void>();
       const refresh = deferred<unknown>();
-      preferences['saveBranding'].mockReturnValueOnce(save.promise);
-      api['settings'].mockReturnValueOnce(refresh.promise);
+      preferences['saveGeneral'].mockReturnValueOnce(save.promise);
+      api['generalSettings'].mockReturnValueOnce(refresh.promise);
 
       type(input, 'First');
       submit();
@@ -629,24 +629,24 @@ describe('settings form save', () => {
       submit();
       pressEnter();
       save.resolve();
-      await until(() => expect(api['settings']).toHaveBeenCalledTimes(2));
+      await until(() => expect(api['generalSettings']).toHaveBeenCalledTimes(2));
       expect(button().disabled).toBe(true);
       pressEnter();
-      expect(preferences['saveBranding']).toHaveBeenCalledTimes(1);
+      expect(preferences['saveGeneral']).toHaveBeenCalledTimes(1);
 
       refresh.resolve(branding('First'));
       await until(() => expect(button().disabled).toBe(false));
       expect(root().querySelector('app-main')?.hasAttribute('aria-busy')).toBe(false);
       expect(input.value).toBe('Second');
       expect(field('heroHeadline')).toBe(input);
-      api['settings'].mockResolvedValue(branding('Second'));
+      api['generalSettings'].mockResolvedValue(branding('Second'));
       submit();
       await until(() => expect(success).toHaveBeenCalledTimes(2));
       await until(() => expect(button().disabled).toBe(false));
       type(field('appTitle')!, 'Other');
       submit();
-      await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(3));
-      expect(preferences['saveBranding']).toHaveBeenLastCalledWith(
+      await until(() => expect(preferences['saveGeneral']).toHaveBeenCalledTimes(3));
+      expect(preferences['saveGeneral']).toHaveBeenLastCalledWith(
         expect.objectContaining({ heroHeadline: 'Second', appTitle: 'Other' })
       );
     });
@@ -654,7 +654,7 @@ describe('settings form save', () => {
     it('holds across leaving and returning, while another section saves', async () => {
       const input = await open('branding-form', 'heroHeadline', 'Hello');
       const save = deferred<void>();
-      preferences['saveBranding'].mockReturnValueOnce(save.promise);
+      preferences['saveGeneral'].mockReturnValueOnce(save.promise);
       api['updateWorkflowPreferences'] = vi.fn().mockResolvedValue(undefined);
 
       type(input, 'Typed');
@@ -668,14 +668,14 @@ describe('settings form save', () => {
       await until(() => expect(button().disabled).toBe(true));
       type(field('appTitle')!, 'Typed on return');
       pressEnter();
-      expect(preferences['saveBranding']).toHaveBeenCalledTimes(1);
+      expect(preferences['saveGeneral']).toHaveBeenCalledTimes(1);
 
-      api['settings'].mockResolvedValue(branding('Typed'));
+      api['generalSettings'].mockResolvedValue(branding('Typed'));
       save.resolve();
       await until(() => expect(button().disabled).toBe(false));
       submit();
-      await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(2));
-      expect(preferences['saveBranding']).toHaveBeenLastCalledWith(
+      await until(() => expect(preferences['saveGeneral']).toHaveBeenCalledTimes(2));
+      expect(preferences['saveGeneral']).toHaveBeenLastCalledWith(
         expect.objectContaining({ heroHeadline: 'Typed', appTitle: 'Typed on return' })
       );
     });
@@ -683,7 +683,7 @@ describe('settings form save', () => {
     it.each(['save', 'refresh'])('releases when the %s fails', async (step) => {
       const input = await open('branding-form', 'heroHeadline', 'Hello');
       const pending = deferred<never>();
-      (step === 'save' ? preferences['saveBranding'] : api['settings']).mockReturnValueOnce(pending.promise);
+      (step === 'save' ? preferences['saveGeneral'] : api['generalSettings']).mockReturnValueOnce(pending.promise);
       type(input, 'Typed');
       submit();
       await until(() => expect(button().disabled).toBe(true));
@@ -694,7 +694,7 @@ describe('settings form save', () => {
 
     it('releases a save that never answers and keeps what was typed', async () => {
       const input = await open('branding-form', 'heroHeadline', 'Hello');
-      preferences['saveBranding'].mockReturnValueOnce(deferred<void>().promise);
+      preferences['saveGeneral'].mockReturnValueOnce(deferred<void>().promise);
       vi.useFakeTimers();
       type(input, 'Typed');
       submit();
@@ -709,7 +709,7 @@ describe('settings form save', () => {
     it('drops the answer of a refresh that arrives after the limit and after a second save', async () => {
       const input = await open('branding-form', 'heroHeadline', 'Hello');
       const late = deferred<unknown>();
-      api['settings'].mockReturnValueOnce(late.promise);
+      api['generalSettings'].mockReturnValueOnce(late.promise);
       vi.useFakeTimers();
       type(input, 'First');
       submit();
@@ -718,7 +718,7 @@ describe('settings form save', () => {
       await until(() => expect(button().disabled).toBe(false));
       expect(success).toHaveBeenCalledTimes(1);
 
-      api['settings'].mockResolvedValue(branding('Second'));
+      api['generalSettings'].mockResolvedValue(branding('Second'));
       type(input, 'Second');
       submit();
       await until(() => expect(success).toHaveBeenCalledTimes(2));
@@ -747,7 +747,7 @@ describe('settings form save', () => {
 
     beforeEach(() => {
       api['pluginStatuses'].mockResolvedValue([{ ...FILES, enabled: true }]);
-      api['settings'].mockResolvedValue({ values: { workspace: { workFolder: 'notes' }, branding: { heroHeadline: 'Hello' } } });
+      api['settings'].mockResolvedValue({ values: { workspace: { workFolder: 'notes' } } });
       api['providerDefault'] = vi.fn().mockResolvedValue(null);
       api['openWithApps'] = vi.fn().mockResolvedValue({ apps: [] });
       api['setProviderDefault'] = vi.fn();
@@ -755,11 +755,11 @@ describe('settings form save', () => {
 
     it.each([
       ['workspace', 0], ['files', 0], ['appearance', 1], ['branding', 1], ['general', 0],
-    ])('/settings/%s lands on General, tab %i, with the three groups in one form', async (section, tab) => {
+    ])('/settings/%s lands on General, tab %i, with the three groups in it', async (section, tab) => {
       await open(section, 'fontSize', '14');
       expect(TestBed.inject(Router).url.split('#')[0]).toBe('/settings/general');
       expect(panels().map((panel) => panel.hidden)).toEqual([tab !== 0, tab !== 1]);
-      expect(panels()[0].querySelectorAll('form')).toHaveLength(1);
+      expect(panels()[0].querySelectorAll('form')).toHaveLength(3);
       expect(panels()[0].querySelectorAll('[data-testid="settings-section"] h3')).toHaveLength(3);
       expect(panels()[0].querySelector('[data-name="fontSize"]')).toBeNull();
       expect(panels()[1].querySelector('[data-name="fontSize"]')).not.toBeNull();
@@ -776,7 +776,7 @@ describe('settings form save', () => {
       type(input, '18');
       await until(() => expect(preferences['saveGeneral']).toHaveBeenCalledWith({ fontSize: 18 }));
       await until(() => expect(success).toHaveBeenCalledTimes(1));
-      expect(preferences['saveBranding']).not.toHaveBeenCalled();
+      expect(preferences['saveGeneral']).toHaveBeenCalledTimes(1);
       expect(preferences['saveWorkspace']).not.toHaveBeenCalled();
       expect(api['saveFilesSetting']).not.toHaveBeenCalled();
     });
@@ -788,8 +788,8 @@ describe('settings form save', () => {
       input.dispatchEvent(new Event('change', { bubbles: true }));
       await until(() => expect(success).toHaveBeenCalledTimes(1));
       await settle();
-      expect(preferences['saveBranding']).toHaveBeenCalledTimes(1);
-      expect(preferences['saveBranding']).toHaveBeenCalledWith(expect.objectContaining({ heroHeadline: 'Typed' }));
+      expect(preferences['saveGeneral']).toHaveBeenCalledTimes(1);
+      expect(preferences['saveGeneral']).toHaveBeenCalledWith(expect.objectContaining({ heroHeadline: 'Typed' }));
     });
 
     it('saves a switch and a list at once', async () => {
@@ -811,8 +811,9 @@ describe('settings form save', () => {
       expect(root().querySelector('[data-name="fontSize"]')!.closest('ngx-decaf-harness-settings-item')!
         .querySelector('ngx-decaf-field-error, [role="alert"]')?.textContent?.trim()).toBeTruthy();
       type(field('appTitle')!, 'Other');
-      await until(() => expect(preferences['saveBranding']).toHaveBeenCalledWith(expect.objectContaining({ appTitle: 'Other' })));
-      expect(preferences['saveGeneral']).not.toHaveBeenCalled();
+      await until(() => expect(preferences['saveGeneral']).toHaveBeenCalledWith(expect.objectContaining({ appTitle: 'Other' })));
+      expect(preferences['saveGeneral']).toHaveBeenCalledTimes(1);
+      expect(preferences['saveGeneral']).toHaveBeenCalledWith({ appTitle: 'Other' });
       await settle();
       expect(input.value).toBe('99');
     });
@@ -820,23 +821,23 @@ describe('settings form save', () => {
     it('sends the values changed during a save after it, also when the page was left', async () => {
       const input = await open('branding', 'heroHeadline', 'Hello');
       const save = deferred<void>();
-      preferences['saveBranding'].mockReturnValueOnce(save.promise);
+      preferences['saveGeneral'].mockReturnValueOnce(save.promise);
       type(input, 'First');
-      await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(1));
+      await until(() => expect(preferences['saveGeneral']).toHaveBeenCalledTimes(1));
       type(input, 'Second');
       type(field('appTitle')!, 'Other');
       await TestBed.inject(Router).navigateByUrl('/settings/workflow');
       await until(() => expect(field('budget')?.value).toBe('100'));
       save.resolve();
-      await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(2));
-      expect(preferences['saveBranding']).toHaveBeenLastCalledWith(
+      await until(() => expect(preferences['saveGeneral']).toHaveBeenCalledTimes(2));
+      expect(preferences['saveGeneral']).toHaveBeenLastCalledWith(
         expect.objectContaining({ heroHeadline: 'Second', appTitle: 'Other' })
       );
     });
 
     it('keeps the failure on screen with the typed value until it is saved', async () => {
       const input = await open('branding', 'heroHeadline', 'Hello');
-      preferences['saveBranding'].mockRejectedValueOnce(new Error('save refused'));
+      preferences['saveGeneral'].mockRejectedValueOnce(new Error('save refused'));
       type(input, 'Typed');
       const error = (): Element | null => root().querySelector('[data-testid="main-save-error"]');
       await until(() => expect(error()?.textContent).toContain('save refused'));
@@ -844,7 +845,7 @@ describe('settings form save', () => {
       expect(error()).not.toBeNull();
       expect(input.value).toBe('Typed');
       root().querySelector<HTMLElement>('[data-testid="main-save-retry"] button, button[data-testid="main-save-retry"]')!.click();
-      await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(2));
+      await until(() => expect(preferences['saveGeneral']).toHaveBeenCalledTimes(2));
       await until(() => expect(error()).toBeNull());
     });
 
@@ -870,6 +871,23 @@ describe('settings form save', () => {
       await until(() => expect(panels()[0].hidden).toBe(false));
       expect(field('workFolder')).toBe(input);
       expect(input.value).toBe('typed');
+    });
+
+    it('shows the switch of the settings plugin in both tabs while it is off, and keeps the other groups', async () => {
+      const SETTINGS = { name: '@decaf-ts/harness-settings', id: 'settings' };
+      api['pluginStatuses'].mockResolvedValue([{ ...SETTINGS, enabled: false }, { ...FILES, enabled: true }]);
+      await open('general', 'workFolder', 'notes');
+      const off = (): Element[] => [...root().querySelectorAll('[data-testid="settings-off"]')];
+      await until(() => expect(off()).toHaveLength(2));
+      expect(field('ignoreFiles')?.value).toBe('dist');
+      expect(api['generalSettings']).not.toHaveBeenCalled();
+      preferences['refresh'] = vi.fn().mockResolvedValue(undefined);
+      api['setPluginEnabled'].mockResolvedValue({ ...SETTINGS, enabled: true });
+      api['pluginStatuses'].mockResolvedValue([{ ...SETTINGS, enabled: true }, { ...FILES, enabled: true }]);
+      off()[0].querySelector<HTMLElement>('input, [role="switch"]')!.click();
+      await until(() => expect(field('fontSize')?.value).toBe('14'));
+      expect(off()).toHaveLength(0);
+      expect(preferences['refresh']).toHaveBeenCalledTimes(1);
     });
 
     it('opens with the Files plugin off, and reads its values when it is switched on', async () => {
@@ -915,17 +933,17 @@ describe('settings form save', () => {
     it('loads a section once per navigation', async () => {
       await openTwoPages();
       expect(api['workflowPreferences']).toHaveBeenCalledTimes(1);
-      api['settings'].mockClear();
+      api['generalSettings'].mockClear();
       await go('branding-form');
       fixture = kept;
       await until(() => expect(field('heroHeadline')?.value).toBe('Hello'));
-      expect(api['settings']).toHaveBeenCalledTimes(1);
+      expect(api['generalSettings']).toHaveBeenCalledTimes(1);
     });
 
     it('never replaces the form with the values of an older load', async () => {
       await openTwoPages();
       const late = deferred<unknown>();
-      api['settings'].mockResolvedValueOnce(branding('Newest')).mockReturnValueOnce(late.promise);
+      api['generalSettings'].mockResolvedValueOnce(branding('Newest')).mockReturnValueOnce(late.promise);
       await go('branding-form');
       fixture = kept;
       await until(() => expect(field('heroHeadline')?.value).toBe('Newest'));
@@ -1035,7 +1053,7 @@ describe('settings form save', () => {
       const input = await open('branding-form', 'heroHeadline', 'Hello');
       document.body.appendChild(fixture.nativeElement);
       const save = deferred<void>();
-      preferences['saveBranding'].mockReturnValueOnce(save.promise);
+      preferences['saveGeneral'].mockReturnValueOnce(save.promise);
       button().focus();
       submit();
       await until(() => expect(button().disabled).toBe(true));

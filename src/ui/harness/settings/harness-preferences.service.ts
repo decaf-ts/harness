@@ -1,8 +1,8 @@
 /**
  * @module harness-ui/settings/harness-preferences.service
  * @description Root preferences store for the general, workspace and branding settings.
- * @summary Loads the `preferences`, `workspace` and `branding` groups from `GET /settings`
- * once at boot, saves whole groups through `PUT /settings`, stores the default
+ * @summary Loads the workspace group and the asset versions from `GET /settings` and the general
+ * settings from the settings plugin once at boot, saves them, stores the default
  * provider/model through `PUT /providers/default`, uploads and removes the
  * logo/favicon assets, and drives the document title and favicon link from
  * Angular effects. Readers inject this singleton so saves made in Settings
@@ -22,24 +22,25 @@ import type { NavigationEnd } from "@angular/router";
 import { DCF_LANG_STORAGE_KEY, NgxStorage } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import {
-  DEFAULT_BRANDING_SETTINGS,
   DEFAULT_DOCUMENT_TITLE,
-  DEFAULT_GENERAL_PREFERENCES,
   DEFAULT_WORKSPACE_PREFERENCES,
-  INTERFACE_LANGUAGES,
-  normalizeBrandingSettings,
-  normalizeGeneralPreferences,
+  brandingVersions,
   normalizeWorkspacePreferences,
   resolveBrandingDocumentTitle,
 } from "@decaf-ts/harness/shared";
 import type {
-  BrandingSettings,
   BrandingTarget,
-  GeneralPreferencesValues,
-  InterfaceLanguage,
+  BrandingVersions,
   WorkspacePreferences,
 } from "@decaf-ts/harness/shared";
-import { HARNESS_PREFERENCES_API } from "./harness-preferences-api";
+import {
+  DEFAULT_HARNESS_GENERAL_VALUES,
+  HARNESS_PREFERENCES_API,
+} from "./harness-preferences-api";
+import type {
+  HarnessBranding,
+  HarnessGeneralValues,
+} from "./harness-preferences-api";
 
 export { DEFAULT_DOCUMENT_TITLE };
 /** Attribute marking the branding-managed favicon link. */
@@ -61,22 +62,24 @@ export class HarnessPreferencesService {
   readonly workspace = signal<WorkspacePreferences>({
     ...DEFAULT_WORKSPACE_PREFERENCES,
   });
-  /** Current branding settings group. */
-  /** General preferences (`preferences` group of the settings). */
-  readonly general = signal<GeneralPreferencesValues>({
-    ...DEFAULT_GENERAL_PREFERENCES,
+  /** General settings, kept by the settings plugin. */
+  readonly general = signal<HarnessGeneralValues>({
+    ...DEFAULT_HARNESS_GENERAL_VALUES,
   });
-  readonly branding = signal<BrandingSettings>({
-    ...DEFAULT_BRANDING_SETTINGS,
+  private readonly versions = signal<BrandingVersions>(brandingVersions(undefined));
+  /** Branding texts and asset versions. */
+  readonly branding = computed<HarnessBranding>(() => {
+    const { heroHeadline, heroBadge, harnessName, appTitle } = this.general();
+    return { heroHeadline, heroBadge, harnessName, appTitle, ...this.versions() };
   });
   /** Current default provider/model selection, or `null`. */
   readonly defaultProvider = signal<{ provider: string; model: string } | null>(
     null
   );
   /** Version of the stored logo asset (`0` when unset). */
-  readonly logoVersion = computed(() => this.branding().logoVersion);
+  readonly logoVersion = computed(() => this.versions().logoVersion);
   /** Version of the stored favicon asset (`0` when unset). */
-  readonly faviconVersion = computed(() => this.branding().faviconVersion);
+  readonly faviconVersion = computed(() => this.versions().faviconVersion);
   /** URL of the stored logo at its current version, or `null` at version 0. */
   readonly logoUrl = computed(() => {
     const version = this.logoVersion();
@@ -101,8 +104,8 @@ export class HarnessPreferencesService {
     // The language button of the sidebar changes the same preference.
     const languages = this.translate?.onLangChange?.subscribe(({ lang }) => {
       if (!this.generalLoaded || lang === this.general().language) return;
-      if (!(INTERFACE_LANGUAGES as readonly string[]).includes(lang)) return;
-      void this.saveGeneral({ language: lang as InterfaceLanguage }).catch(
+      if (lang !== "en" && lang !== "pt") return;
+      void this.saveGeneral({ language: lang }).catch(
         () => undefined
       );
     });
@@ -123,7 +126,7 @@ export class HarnessPreferencesService {
   }
 
   /**
-   * @description Load the `workspace` and `branding` groups and default model
+   * @description Load the workspace group, the asset versions, the general settings and default model
    * @summary Quietly keeps the defaults when the settings read fails.
    * @return {Promise<void>} resolves once the first load settles.
    * @method
@@ -143,15 +146,15 @@ export class HarnessPreferencesService {
       this.workspace.set(
         normalizeWorkspacePreferences(document?.values?.["workspace"])
       );
-      this.branding.set(
-        normalizeBrandingSettings(document?.values?.["branding"])
-      );
-      this.general.set(
-        normalizeGeneralPreferences(document?.values?.["preferences"])
-      );
-      this.generalLoaded = true;
+      this.versions.set(brandingVersions(document?.values?.["branding"]));
     } catch {
       // Settings unavailable: keep the defaults.
+    }
+    try {
+      this.general.set(await this.api.generalSettings());
+      this.generalLoaded = true;
+    } catch {
+      // The settings plugin is off: keep the defaults.
     }
     try {
       const selected = await this.api.providerDefault();
@@ -193,49 +196,17 @@ export class HarnessPreferencesService {
   }
 
   /**
-   * @description Persist general preferences through `PUT /settings`
-   * @param {Partial<GeneralPreferencesValues>} values - fields to change.
-   * @return {Promise<GeneralPreferencesValues>} the stored group.
+   * @description Save some general settings; the server keeps the others
+   * @param {Partial<HarnessGeneralValues>} values - fields to change.
+   * @return {Promise<HarnessGeneralValues>} the stored settings.
    * @method
    */
   async saveGeneral(
-    values: Partial<GeneralPreferencesValues>
-  ): Promise<GeneralPreferencesValues> {
-    const preferences = { ...this.general(), ...values };
-    // The server validates the group; an invalid value rejects with 400 here.
-    const document = await this.api.updateSettings({ preferences });
-    const stored = normalizeGeneralPreferences(
-      document?.values?.["preferences"] ?? preferences
-    );
+    values: Partial<HarnessGeneralValues>
+  ): Promise<HarnessGeneralValues> {
+    // The server validates the fields; an invalid value rejects with 400 here.
+    const stored = await this.api.saveGeneralSettings(values);
     this.general.set(stored);
-    return stored;
-  }
-
-  /**
-   * @description Save the branding text fields
-   * @summary Sends the whole branding group; the server keeps the stored asset
-   * versions and returns the normalised document.
-   * @param {Partial<BrandingSettings>} values - submitted branding values.
-   * @return {Promise<BrandingSettings>} the stored group.
-   * @method
-   */
-  async saveBranding(
-    values: Partial<BrandingSettings>
-  ): Promise<BrandingSettings> {
-    const current = this.branding();
-    const payload: BrandingSettings = {
-      heroHeadline: values.heroHeadline ?? current.heroHeadline,
-      heroBadge: values.heroBadge ?? current.heroBadge,
-      harnessName: values.harnessName ?? current.harnessName,
-      appTitle: values.appTitle ?? current.appTitle,
-      logoVersion: current.logoVersion,
-      faviconVersion: current.faviconVersion,
-    };
-    const document = await this.api.updateSettings({ branding: payload });
-    const stored = document?.values?.["branding"]
-      ? normalizeBrandingSettings(document.values["branding"])
-      : payload;
-    this.branding.set(stored);
     return stored;
   }
 
@@ -311,7 +282,7 @@ export class HarnessPreferencesService {
   }
 
   private patchVersion(target: BrandingTarget, version: number): void {
-    this.branding.update((current) => ({
+    this.versions.update((current) => ({
       ...current,
       ...(target === "logo"
         ? { logoVersion: version }
@@ -320,7 +291,7 @@ export class HarnessPreferencesService {
   }
 
   /** Apply the document title and favicon link for a branding snapshot. */
-  private applyDocumentBranding(branding: BrandingSettings): void {
+  private applyDocumentBranding(branding: HarnessBranding): void {
     if (typeof document === "undefined") return;
     const title = resolveBrandingDocumentTitle(branding.appTitle);
     if (document.title !== title) document.title = title;

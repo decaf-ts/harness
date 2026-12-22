@@ -293,14 +293,6 @@ export {
   isValidProvider,
   looksLikeRawSecret,
 } from "./projects/scoping-validation";
-export { DcfHarnessSettingsCardComponent } from "./settings/harness-settings-card/harness-settings-card.component";
-export type { IHarnessSettingsCardTheme } from "./settings/harness-settings-card/theme";
-export { DcfHarnessSettingsFormComponent } from "./settings/harness-settings-form/harness-settings-form.component";
-export { DcfHarnessSettingsSectionComponent } from "./settings/harness-settings-section/harness-settings-section.component";
-export type { IHarnessSettingsSectionTheme } from "./settings/harness-settings-section/theme";
-export { DcfHarnessSettingsTabsComponent } from "./settings/harness-settings-tabs/harness-settings-tabs.component";
-export type { IHarnessSettingsTab } from "./settings/harness-settings-tabs/harness-settings-tabs.component";
-export type { IHarnessSettingsTabsTheme } from "./settings/harness-settings-tabs/theme";
 export { DcfHarnessSettingsItemComponent } from "./settings/harness-settings-item/harness-settings-item.component";
 export type { IHarnessSettingsItemTheme } from "./settings/harness-settings-item/theme";
 export { DcfHarnessSkillsSettingsComponent } from "./settings/harness-skills-settings/harness-skills-settings.component";
@@ -477,10 +469,13 @@ export type {
 } from "./shell/session-grouping";
 
 export {
+  DEFAULT_HARNESS_GENERAL_VALUES,
   HARNESS_PREFERENCES_API,
 } from "./settings/harness-preferences-api";
 export type {
+  HarnessBranding,
   HarnessBrandingUpload,
+  HarnessGeneralValues,
   HarnessPreferencesApi,
   HarnessPreferencesDocument,
 } from "./settings/harness-preferences-api";
@@ -488,12 +483,10 @@ export {
   DEFAULT_DOCUMENT_TITLE,
   HarnessPreferencesService,
 } from "./settings/harness-preferences.service";
-export { HarnessBrandingAssetRowComponent } from "./settings/harness-branding-asset-row/harness-branding-asset-row.component";
 export { ThemeModeService } from "./theme/theme-mode.service";
 export type { ThemeMode } from "./theme/theme-mode.service";
 export { DcfHarnessThemeModeComponent } from "./theme/harness-theme-mode/harness-theme-mode.component";
-export { ThemePaletteService } from "./theme/theme-palette.service";
-export { HarnessThemeSettingsComponent } from "./theme/theme-settings/theme-settings.component";
+export { PALETTE_ATTRIBUTE, PALETTE_STORAGE_KEY, ThemePaletteService } from "./theme/theme-palette.service";
 export { OpenWithButtonComponent } from "./open-with/open-with-button.component";
 export { openWithButtonTheme } from "./open-with/theme";
 export { HarnessWorkspaceTopbarHostComponent } from "./workspaces/harness-workspace-topbar-host/harness-workspace-topbar-host.component";

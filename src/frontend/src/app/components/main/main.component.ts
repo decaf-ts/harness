@@ -30,7 +30,6 @@ import { Model } from "@decaf-ts/decorator-validation";
 import {
   DcfButtonComponent,
   DcfCheckboxComponent,
-  DcfContainerComponent,
   DcfCrudFieldComponent,
   DcfCrudFormComponent,
   DcfRendererComponent,
@@ -45,12 +44,13 @@ import { HarnessApiClient } from "../../services/harness-api.client";
 import type { HarnessPluginStatus } from "../../services/harness-api.client";
 import { PageService } from "../../services/page.service";
 import {
-  DcfHarnessSettingsCardComponent,
-  DcfHarnessSettingsFormComponent,
   DcfHarnessSettingsItemComponent,
-  DcfHarnessSettingsTabsComponent,
   HarnessPreferencesService,
 } from "@harness/ui";
+import {
+  DcfHarnessSettingsFormComponent,
+  DcfHarnessSettingsPageComponent,
+} from "@decaf-ts/harness-settings/ui";
 import {
   formatValidationError,
   validationFieldForMessage,
@@ -122,10 +122,10 @@ interface RendererSessionHost {
   };
 }
 
-/** One tab of the section on screen: its title and the page key of its content. */
+/** One tab of the section on screen: its title and the page keys of the sections in it. */
 interface MainTab {
   readonly title: string;
-  readonly page: string;
+  readonly pages: readonly string[];
 }
 
 /** Reader of `@uielement` metadata that the decorators add to `Model` at run time. */
@@ -140,10 +140,8 @@ interface UiMetadata {
   imports: [
     DcfButtonComponent,
     DcfCheckboxComponent,
-    DcfContainerComponent,
-    DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
-    DcfHarnessSettingsTabsComponent,
+    DcfHarnessSettingsPageComponent,
     DcfRendererComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
@@ -176,10 +174,19 @@ export class MainComponent {
     return typeof key === "string" && !!this.pageService.select<boolean>(key, "autosave")();
   });
 
-  /** Render globals of the model renderer: an editable form. */
+  /** Property the settings menu published for this section, when `model` carries a page key. */
+  private published<T>(name: string): T | undefined {
+    const key = this.model();
+    return typeof key === "string" ? this.pageService.select<T>(key, name)() : undefined;
+  }
+
+  /** Render globals of the model renderer: an editable form and what it draws. */
   protected readonly renderGlobals = computed<Record<string, unknown>>(() => ({
     operation: "update",
     autosave: this.autosave(),
+    fields: this.published<readonly string[]>("fields"),
+    heading: this.published<string>("heading"),
+    gate: this.published<string>("gate"),
   }));
 
   /** Renderer event handlers: the submit action calls the page's save function. */
@@ -213,6 +220,9 @@ export class MainComponent {
 
   /** Whether it is the content of a tab: it draws neither the page container nor the card. */
   readonly embedded = input(false);
+
+  /** Whether it draws nothing while loading: another section of the tab shows the spinner. */
+  readonly quiet = input(false);
 
   /** Host element, used to reach the submit button drawn by the library form. */
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -784,6 +794,8 @@ export class MainComponent {
           enabled,
         };
       applyPluginStatuses(statuses.length ? statuses : [status]);
+      // The open screens read the general settings from the store.
+      if (plugin.id === "settings" && enabled) void this.preferences.refresh();
       void getNgxToast().success(
         this.translate.instant(
           enabled ? "main.pluginEnabledToast" : "main.pluginDisabledToast",

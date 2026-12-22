@@ -2563,6 +2563,7 @@
       "hint": "Este plugin está desligado. Ligue-o para usá-lo e alterar suas configurações.",
       "switch": "Ligar",
       "about": {
+        "settings": "Guarda as configurações gerais e de tema da aplicação.",
         "hooks": "Executa comandos (hooks) em volta do trabalho do agente.",
         "webhook": "Cria sessões a partir de webhooks assinados do GitHub.",
         "browser": "Dá ao agente um navegador, com visualização ao vivo e permissões por site.",
@@ -2935,7 +2936,7 @@
     },
     "general": {
       "tabs": {
-        "general": "Geral",
+        "general": "Generals",
         "theme": "Tema"
       },
       "sections": {

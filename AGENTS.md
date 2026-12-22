@@ -157,7 +157,7 @@ package is retired; this single package replaces both profiles.
   with the plugin package discoverable under a configured `plugins.roots`,
   `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`.
   `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`,
-  `@decaf-ts/harness-files` and `@decaf-ts/harness-git` are default plugins (`DEFAULT_ENABLED_PLUGINS`):
+  `@decaf-ts/harness-files`, `@decaf-ts/harness-git` and `@decaf-ts/harness-settings` are default plugins (`DEFAULT_ENABLED_PLUGINS`):
   enabled on every boot unless `PLUGINS__DISABLED__N` disables them, and an
   explicit `enabledPlugins` boot option replaces the whole allowlist. The
   creator bundle always registers the five first-party `SKILL.md` roots at
@@ -242,6 +242,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   runners/     AI agent runner screen and runner contributions
   sandbox-bwrap/ Bubblewrap OS sandbox runner: fail-closed Linux confinement of shell and subprocess argv
   session-auto-resume/ interrupted-turn recovery, resume/ask/off policy, crash-loop protection and recovery endpoints
+  settings/    general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, form, section and tabs (`plugins/settings/src/ui`, `@decaf-ts/harness-settings/ui`)
   studio-agents/ Studio Agents screen: agent library and editor surface
   studio-workflows/ Studio Workflows screen: single mixed-block workflow canvas
   terminal/    dsh-tui capability port: user questions, approvals, web surface, PTY sessions and the terminal panel UI (`plugins/terminal/src/ui`, `@decaf-ts/harness-terminal/ui`)

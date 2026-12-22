@@ -10,11 +10,8 @@ import { NotFoundError } from "@decaf-ts/db-decorators";
 import { asHarnessError } from "../../shared/errors";
 import { env, resolveToolGuardMode } from "../../core/config";
 import {
-  normalizeBrandingSettings,
-  normalizeGeneralPreferences,
   normalizeSkillPreferences,
   normalizeWorkspacePreferences,
-  validateBrandingPatch,
   type BrandingTarget,
   type SkillPreferences,
 } from "../../shared/settings";
@@ -94,9 +91,10 @@ export class SettingsService extends Service {
   /**
    * @description Merge a partial settings document into the stored values
    * @summary Shallow-merges the top-level keys of the patch into the stored
-   * values. When the patch carries the `workspace`, `preferences`, `branding` or `skills`
-   * group, the group is validated with the shared settings rules; the stored
-   * asset versions in `branding` always win over client-supplied values. A
+   * values. When the patch carries the `workspace` or `skills`
+   * group, the group is validated with the shared settings rules. The `preferences` and `branding`
+   * groups are never taken from a patch: the settings plugin owns those values, and the asset
+   * versions left in `branding` are written by the server only. A
    * valid `skills` group is pushed into the skill registry after it persists.
    * @param {Record<string, any>} patch - the values to merge.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
@@ -113,21 +111,10 @@ export class SettingsService extends Service {
     return this.exclusive(async () => {
       const current = await this.ensure(...args);
       const incoming: Record<string, any> = { ...(patch ?? {}) };
+      delete incoming.preferences;
+      delete incoming.branding;
       if (Object.prototype.hasOwnProperty.call(incoming, "workspace")) {
         incoming.workspace = normalizeWorkspacePreferences(incoming.workspace);
-      }
-      if (Object.prototype.hasOwnProperty.call(incoming, "preferences")) {
-        incoming.preferences = normalizeGeneralPreferences(incoming.preferences);
-      }
-      if (Object.prototype.hasOwnProperty.call(incoming, "branding")) {
-        const stored = normalizeBrandingSettings(current.values?.branding);
-        const fields = validateBrandingPatch(incoming.branding);
-        incoming.branding = {
-          ...stored,
-          ...fields,
-          logoVersion: stored.logoVersion,
-          faviconVersion: stored.faviconVersion,
-        };
       }
       let skillPreferences: SkillPreferences | undefined;
       if (Object.prototype.hasOwnProperty.call(incoming, "skills")) {
@@ -166,7 +153,8 @@ export class SettingsService extends Service {
    * @description Record the current version of a branding asset
    * @summary Internal server write used by `BrandingService`: updates only the
    * `logoVersion` or `faviconVersion` field of the stored `branding` group,
-   * preserving every text field and the sibling version.
+   * preserving the sibling version and the texts an earlier version kept there, which the settings
+   * plugin copies.
    * @param {BrandingTarget} target - the asset target.
    * @param {number} version - the new stored version (`0` when removed).
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
@@ -184,9 +172,8 @@ export class SettingsService extends Service {
     ).for(this.updateBrandingAssetVersion);
     return this.exclusive(async () => {
       const current = await this.ensure(...args);
-      const stored = normalizeBrandingSettings(current.values?.branding);
       const branding = {
-        ...stored,
+        ...current.values?.branding,
         ...(target === "logo"
           ? { logoVersion: version }
           : { faviconVersion: version }),

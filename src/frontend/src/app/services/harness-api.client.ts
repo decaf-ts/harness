@@ -44,6 +44,7 @@ import type {
   SkillCatalogEntry,
   SkillSourceView,
 } from "@decaf-ts/harness/shared";
+import type { GeneralSettingsValues } from "@decaf-ts/harness-settings/ui";
 import { asError } from "../utils/errors";
 import { chatMessageBody } from "../transport/chat-message-body";
 import type { ChatMessageAttachment, ChatMessageModelSelection } from "../transport/chat-message-body";
@@ -1937,6 +1938,16 @@ export class HarnessApiClient {
   /** Merge updated settings values. */
   async updateSettings(values: Record<string, any>): Promise<HarnessSettingsDocument> {
     return this.request<HarnessSettingsDocument>("PUT", "/settings", { values });
+  }
+
+  /** Read the general settings; rejects with `404` while the settings plugin is off. */
+  async generalSettings(): Promise<GeneralSettingsValues> {
+    return this.request<GeneralSettingsValues>("GET", "/general-settings", undefined, { quiet: true });
+  }
+
+  /** Save some general settings; the others keep their value. */
+  async saveGeneralSettings(values: Partial<GeneralSettingsValues>): Promise<GeneralSettingsValues> {
+    return this.request<GeneralSettingsValues>("PUT", "/general-settings", values);
   }
 
   /** List the global skills folder (`SkillLibraryTransport`). */

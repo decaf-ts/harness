@@ -1,0 +1,24 @@
+<div class="dcf-page-{{ page() }}">
+  <ngx-decaf-container
+    size="small"
+    [className]="resolvedTheme().root + ' ' + className()"
+    data-testid="main"
+  >
+    <ngx-decaf-harness-settings-card [title]="title()">
+      @if (tabs(); as list) {
+        <ngx-decaf-harness-settings-tabs
+          [tabs]="list"
+          [(activeIndex)]="activeIndex"
+        >
+          <ng-template let-tab>
+            <ng-container
+              *ngTemplateOutlet="content(); context: { $implicit: tab }"
+            />
+          </ng-template>
+        </ngx-decaf-harness-settings-tabs>
+      } @else {
+        <ng-container *ngTemplateOutlet="content()" />
+      }
+    </ngx-decaf-harness-settings-card>
+  </ngx-decaf-container>
+</div>

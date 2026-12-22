@@ -12,7 +12,7 @@ import { uislot } from "../../slots/slot.decorator";
 import { SettingsMenuComponent } from "../../components/settings-menu/settings-menu.component";
 import { BasePageModel } from "../../shared/BasePageModel";
 import { DcfCheckboxComponent } from "@decaf-ts/for-angular";
-import { HarnessBrandingAssetRowComponent } from "@harness/ui";
+import { HarnessBrandingAssetRowComponent } from "@decaf-ts/harness-settings/ui";
 
 @uilayout("ngx-decaf-section", true, 1)
 @model()

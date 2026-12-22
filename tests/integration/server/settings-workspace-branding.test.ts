@@ -26,10 +26,7 @@ process.env.HARNESS__HOME = harnessHome;
 
 jest.setTimeout(90000);
 
-const _PNG_BASE64 =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
-
-describe("settings workspace and branding validation", () => {
+describe("settings workspace validation", () => {
   let server: HarnessServer;
   let baseUrl = "";
 
@@ -69,21 +66,13 @@ describe("settings workspace and branding validation", () => {
     expect(read.body.values?.workspace?.sidebarCollapse).toBe("hidden");
   });
 
-  test("a preferences group round-trips next to the others, and an invalid one is refused", async () => {
-    const put = (preferences: Record<string, unknown>) =>
-      putJson<Record<string, any>>(`${baseUrl}/settings`, { values: { preferences } });
-    const updated = await put({ language: "pt", fontSize: 18, busySend: "interrupt" });
-    expect(updated.status).toBe(200);
-    expect((await put({ fontSize: 99 })).status).toBe(400);
-    const read = await request<Record<string, any>>(`${baseUrl}/settings`);
-    expect(read.body.values?.preferences).toEqual({
-      sessionPermission: "",
-      language: "pt",
-      fontSize: 18,
-      workDetail: "standard",
-      busySend: "interrupt",
+  test("the groups of the settings plugin are never taken from a patch", async () => {
+    const updated = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
+      values: { preferences: { fontSize: 18 }, branding: { heroHeadline: "x", logoVersion: 9 } },
     });
-    expect(read.body.values?.workspace?.sidebarCollapse).toBe("hidden");
+    expect(updated.status).toBe(200);
+    expect(updated.body.values).not.toHaveProperty("preferences");
+    expect(updated.body.values).not.toHaveProperty("branding");
   });
 
   test("C5 a workspace group with sidebarActions list round-trips through the settings row", async () => {
@@ -198,27 +187,10 @@ describe("settings workspace and branding validation", () => {
     expect(readOmitted.body.values?.workspace?.defaultEditor).toBeNull();
   });
 
-  test("C21 a headline of 81 characters is rejected with 400", async () => {
-    const accepted = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
-      values: { branding: { heroHeadline: "a".repeat(80) } },
-    });
-    expect(accepted.status).toBe(200);
-    expect(accepted.body.values?.branding?.heroHeadline).toBe("a".repeat(80));
-
-    const rejected = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
-      values: { branding: { heroHeadline: "a".repeat(81) } },
-    });
-    expect(rejected.status).toBe(400);
-    expect(JSON.stringify(rejected.body)).toMatch(/80 characters/);
-
-    const read = await request<Record<string, any>>(`${baseUrl}/settings`);
-    expect(read.body.values?.branding?.heroHeadline).toBe("a".repeat(80));
-  });
-
   test("two concurrent updates of different groups keep both", async () => {
     const settings = Service.get("harness-settings") as SettingsService;
     await Promise.all([
-      settings.update({ branding: { heroHeadline: "Concurrent" } }),
+      settings.update({ guard: "ask" }),
       settings.update({
         workspace: {
           sidebarCollapse: "hidden",
@@ -229,7 +201,7 @@ describe("settings workspace and branding validation", () => {
       }),
     ]);
     const read = await settings.get();
-    expect(read.values?.branding?.heroHeadline).toBe("Concurrent");
+    expect(read.values?.guard).toBe("ask");
     expect(read.values?.workspace?.workFolder).toBe("workdocs/concurrent");
   });
 });

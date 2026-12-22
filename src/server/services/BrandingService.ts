@@ -8,8 +8,8 @@ import {
 import { BaseError, NotFoundError } from "@decaf-ts/db-decorators";
 import { HarnessError, asHarnessError } from "../../shared/errors";
 import {
+  brandingVersions,
   isBrandingTarget,
-  normalizeBrandingSettings,
   validateBrandingUpload,
   type BrandingTarget,
 } from "../../shared/settings";
@@ -117,7 +117,7 @@ export class BrandingService extends Service {
       upload?.data
     );
     const current = await this.settings().get(...args);
-    const stored = normalizeBrandingSettings(current.values?.branding);
+    const stored = brandingVersions(current.values?.branding);
     const existing = await this.readRow(resolved, ...args);
     const storedVersion =
       resolved === "logo" ? stored.logoVersion : stored.faviconVersion;

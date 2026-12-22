@@ -40,30 +40,23 @@ import {
 } from "@decaf-ts/harness-files/shared";
 import { DcfHarnessFilesExtrasComponent } from "@decaf-ts/harness-files/ui";
 import {
-  GeneralPreferences,
   HarnessError,
   SkillSettings,
-  generalPreferencesFromValues,
-  normalizeBrandingSettings,
-  normalizeGeneralPreferences,
   normalizeWorkspacePreferences,
   skillPreferencesFromValues,
   skillSettingsValues,
 } from "@decaf-ts/harness/shared";
-import { DCF_LANG_STORAGE_KEY, NgxStorage } from "@decaf-ts/for-angular";
+import { GeneralSettings, SETTINGS_TABS } from "@decaf-ts/harness-settings/ui";
 import type { HarnessPreferencesService } from "@harness/ui";
 import {
   CustomCommandsClient,
   DcfHarnessCommandsSettingsComponent,
   DcfHarnessSkillsSettingsComponent,
-  HarnessThemeSettingsComponent,
 } from "@harness/ui";
 import type { WorkspacePreferences } from "@decaf-ts/harness/shared";
 import type { HarnessApiClient } from "../../services/harness-api.client";
 import { resolveHarnessApiToken } from "../../services/harness-api.client";
 import { FilesSettings } from "../../models/FilesSettings";
-import { GeneralSettings } from "../../models/GeneralSettings";
-import { BrandingSettings } from "../../models/BrandingSettings";
 import { ProvidersSettingsComponent } from "./providers-settings.component";
 import {
   WorkspacePreferencesSettings,
@@ -136,9 +129,17 @@ export interface PluginSettingsEntry {
     api: HarnessApiClient,
     values: Record<string, unknown>,
     preferences?: HarnessPreferencesService,
-    /** Paths of the fields that changed (`model.field`), given by the sections with `autosave`. */
+    /** Names of the fields that changed, given by the sections with `autosave`. */
     changed?: readonly string[]
   ) => Promise<void>;
+  /** Fields of the model to draw; all of them when absent. */
+  readonly fields?: readonly string[];
+  /** Title over the rows of a section that is one group among others. */
+  readonly heading?: string;
+  /** Switch field that opens the form: while it is off only its row shows. */
+  readonly gate?: string;
+  /** Sections drawn under this one in the same tab, each with its own model, load and save. */
+  readonly blocks?: readonly PluginSettingsEntry[];
   /** Whether each change is saved on its own; without it the form has an Update button. */
   readonly autosave?: boolean;
 }
@@ -148,7 +149,7 @@ let loadedTerminalSettings:
   | Awaited<ReturnType<TerminalPtyClient["getSettings"]>>
   | undefined;
 
-/** Workspace part of the General tab. */
+/** Workspace group under the general settings. */
 const WORKSPACE_SETTINGS = {
   key: "workspace",
   label: "settings.general.sections.workspace",
@@ -218,7 +219,7 @@ const WORKSPACE_SETTINGS = {
   },
 } satisfies PluginSettingsEntry;
 
-/** Files plugin part of the General tab. */
+/** Settings of the Files plugin. */
 export const FILES_SETTINGS = {
   key: "files",
   plugin: "files",
@@ -325,117 +326,61 @@ async function filesPluginOn(api: HarnessApiClient): Promise<boolean> {
   );
 }
 
-/** General tab: globals, workspace and Files in one form, each saved where it always was. */
-const GENERAL_TAB: PluginSettingsEntry = {
-  key: "general",
-  label: "settings.general.tabs.general",
-  model: GeneralSettings as unknown as PluginSettingsModel,
+/** Files group under the general settings; its switch turns the plugin on. */
+const FILES_BLOCK: PluginSettingsEntry = {
+  ...FILES_SETTINGS,
+  plugin: undefined,
   switches: "files",
+  heading: FILES_SETTINGS.label,
+  gate: "enabled",
   autosave: true,
   below: DcfHarnessFilesExtrasComponent,
   load: async (api) => {
-    const document = await api.settings();
-    const preferences = normalizeGeneralPreferences(
-      document.values?.["preferences"]
-    );
-    const workspace = await WORKSPACE_SETTINGS.load(api);
-    const filesOn = await filesPluginOn(api);
-    const files = filesOn
-      ? { ...(await FILES_SETTINGS.load(api)), enabled: true }
-      : FILES_OFF_VALUES;
-    if (filesOn) filesLoaded = true;
-    return {
-      preferences: Object.assign(new GeneralPreferences(), preferences, {
-        sessionPermission: preferences.sessionPermission || "server",
-        language:
-          preferences.language ||
-          (await NgxStorage.get(DCF_LANG_STORAGE_KEY)) ||
-          "en",
-      }),
-      workspace: Object.assign(new WorkspacePreferencesSettings(), workspace),
-      files: Object.assign(new FilesSettings(), files),
-    };
+    if (!(await filesPluginOn(api))) return FILES_OFF_VALUES;
+    const files = await FILES_SETTINGS.load(api);
+    filesLoaded = true;
+    return { ...files, enabled: true };
   },
-  save: async (api, values, preferences, changed) => {
-    const part = (key: string) => (values[key] ?? {}) as Record<string, unknown>;
-    const touched = (path: string): boolean =>
-      !changed || changed.some((field) => field === path || field.startsWith(`${path}.`));
-    const saveFiles =
-      touched("files") &&
-      part("files")["enabled"] !== false &&
-      (await filesPluginOn(api));
-    if (saveFiles && !filesLoaded) {
+  save: async (api, values) => {
+    if (values["enabled"] === false || !(await filesPluginOn(api))) return;
+    if (!filesLoaded) {
       throw new HarnessError(
         "The file settings were not loaded; open this page again before saving",
         "ConflictError",
         409
       );
     }
-    if (touched("preferences")) {
-      // Only what changed: the language button of the sidebar writes the same group.
-      const general = Object.fromEntries(
-        Object.entries(generalPreferencesFromValues(part("preferences"))).filter(
-          // The Theme tab saves the font size.
-          ([field]) => field !== "fontSize" && touched(`preferences.${field}`)
-        )
-      );
-      if (preferences) await preferences.saveGeneral(general);
-      else await api.updateSettings({ preferences: general });
-    }
-    if (touched("workspace"))
-      await WORKSPACE_SETTINGS.save(api, part("workspace"), preferences);
-    if (saveFiles) await FILES_SETTINGS.save(api, part("files"));
+    await FILES_SETTINGS.save(api, values);
   },
 };
 
-/** Theme tab: palette and mode, then the form with the font size and the branding. */
-const THEME_TAB: PluginSettingsEntry = {
-  key: "theme",
-  label: "settings.general.tabs.theme",
-  above: HarnessThemeSettingsComponent,
+/** Tabs of the settings plugin; Workspace and Files are drawn under the general settings. */
+const GENERAL_TABS: readonly PluginSettingsEntry[] = SETTINGS_TABS.map((tab) => ({
+  ...tab,
+  plugin: "settings",
+  model: GeneralSettings as unknown as PluginSettingsModel,
   autosave: true,
-  model: BrandingSettings as unknown as PluginSettingsModel,
-  load: async (api) => {
-    const document = await api.settings();
-    const branding = normalizeBrandingSettings(document.values?.["branding"]);
-    return {
-      fontSize: normalizeGeneralPreferences(document.values?.["preferences"])
-        .fontSize,
-      heroHeadline: branding.heroHeadline,
-      heroBadge: branding.heroBadge,
-      harnessName: branding.harnessName,
-      appTitle: branding.appTitle,
-    };
-  },
-  save: async (api, values, preferences, changed) => {
-    if (!changed || changed.includes("fontSize")) {
-      const { fontSize } = normalizeGeneralPreferences({
-        fontSize: values["fontSize"],
-      });
-      if (preferences) await preferences.saveGeneral({ fontSize });
-      else await api.updateSettings({ preferences: { fontSize } });
-    }
-    if (changed?.every((field) => field === "fontSize")) return;
-    const branding = {
-      heroHeadline: String(values["heroHeadline"] ?? ""),
-      heroBadge: String(values["heroBadge"] ?? ""),
-      harnessName: String(values["harnessName"] ?? ""),
-      appTitle: String(values["appTitle"] ?? ""),
-    };
-    if (preferences) {
-      await preferences.saveBranding(branding);
-    } else {
-      await api.updateSettings({ branding });
-    }
-  },
-};
+  save: (api, values, preferences, changed) =>
+    tab.save(
+      api,
+      values,
+      preferences ?? { saveGeneral: (patch) => api.saveGeneralSettings(patch) },
+      changed
+    ),
+  ...(tab.key === "general" && {
+    blocks: [
+      { ...WORKSPACE_SETTINGS, heading: WORKSPACE_SETTINGS.label, autosave: true },
+      FILES_BLOCK,
+    ],
+  }),
+}));
 
 /** Tab of the General section that holds what an older section showed: its links still work. */
 export const SETTINGS_ALIASES: Readonly<Record<string, string>> = {
-  workspace: GENERAL_TAB.key,
-  files: GENERAL_TAB.key,
-  appearance: THEME_TAB.key,
-  branding: THEME_TAB.key,
+  workspace: "general",
+  files: "general",
+  appearance: "theme",
+  branding: "theme",
 };
 
 /** Sections of the settings menu: General first, then the others. */
@@ -444,7 +389,7 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
     key: "general",
     label: "settings.menu.general",
     icon: "ti-settings",
-    tabs: [GENERAL_TAB, THEME_TAB],
+    tabs: GENERAL_TABS,
   },
   {
     key: "hooks",

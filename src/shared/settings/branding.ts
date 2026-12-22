@@ -1,9 +1,9 @@
 /**
  * @module shared/settings/branding
  * @description Branding rules shared by the server and the client.
- * @summary Pure validation and normalisation of the `branding` settings group
- * and the logo/favicon upload constraints (targets, media types, byte caps and
- * base64 validation).
+ * @summary The versions of the logo and favicon, their upload constraints (targets, media types,
+ * byte caps and base64 validation) and the document title rule. The branding texts belong to the
+ * settings plugin (`plugins/settings`).
  */
 import { HarnessError } from "../errors";
 
@@ -12,37 +12,16 @@ export const BRANDING_TARGETS = ["logo", "favicon"] as const;
 /** One branding asset target. */
 export type BrandingTarget = (typeof BRANDING_TARGETS)[number];
 
-/** Maximum hero headline length, in characters. */
-export const HERO_HEADLINE_MAX_LENGTH = 80;
-
 /** Default browser tab title when no application title is set. */
 export const DEFAULT_DOCUMENT_TITLE = "Decaf Harness";
 
-/** Stored branding settings group. */
-export interface BrandingSettings {
-  /** Headline shown on the empty workspace chat. */
-  heroHeadline: string;
-  /** Badge shown beside the greeting title. */
-  heroBadge: string;
-  /** Product name shown as the shell logo title and alternative text. */
-  harnessName: string;
-  /** Browser tab title. */
-  appTitle: string;
-  /** Server-owned version of the stored logo asset (`0` when unset). */
+/** Server-owned versions of the stored branding images: the `branding` group of the settings row. */
+export interface BrandingVersions {
+  /** Version of the stored logo asset (`0` when unset). */
   logoVersion: number;
-  /** Server-owned version of the stored favicon asset (`0` when unset). */
+  /** Version of the stored favicon asset (`0` when unset). */
   faviconVersion: number;
 }
-
-/** Default branding values read when the group is absent. */
-export const DEFAULT_BRANDING_SETTINGS: Readonly<BrandingSettings> = {
-  heroHeadline: "",
-  heroBadge: "",
-  harnessName: "",
-  appTitle: "",
-  logoVersion: 0,
-  faviconVersion: 0,
-};
 
 /** Allowed media types per branding target. */
 export const BRANDING_MEDIA_TYPES: Readonly<
@@ -97,36 +76,6 @@ export function brandingMaxBytes(target: BrandingTarget): number {
   return BRANDING_MAX_BYTES[target];
 }
 
-/** Coerce a stored text value to a string. */
-function textValue(value: unknown, field: string): string {
-  if (value === undefined || value === null) return "";
-  if (typeof value !== "string") {
-    throw validationError(`${field} must be a string`);
-  }
-  return value;
-}
-
-/**
- * Validate the hero headline length rule.
- * @param {unknown} value - raw headline.
- * @return {string} the headline.
- */
-function headlineValue(value: unknown): string {
-  const headline = textValue(value, "Hero headline");
-  if (headline.length > HERO_HEADLINE_MAX_LENGTH) {
-    throw validationError(
-      `Hero headline must be at most ${HERO_HEADLINE_MAX_LENGTH} characters`
-    );
-  }
-  return headline;
-}
-
-/** Trim a name; whitespace-only names are stored empty. */
-function blankNameValue(value: unknown, field: string): string {
-  const name = textValue(value, field).trim();
-  return name;
-}
-
 /** Read a stored asset version, defaulting to zero. */
 function versionValue(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0
@@ -135,62 +84,14 @@ function versionValue(value: unknown): number {
 }
 
 /**
- * @description Validate the client-editable branding fields
- * @summary Validates only the fields present in the patch. Asset versions are
- * never taken from a client patch.
- * @param {unknown} input - raw submitted branding patch.
- * @return {Partial<BrandingSettings>} the validated editable fields.
- * @throws {HarnessError} `ValidationError` (400) on an invalid field.
- * @function validateBrandingPatch
+ * @description Read the asset versions of a stored `branding` group
+ * @param {unknown} input - raw stored group.
+ * @return {BrandingVersions} both versions, `0` when unset.
+ * @function brandingVersions
  */
-export function validateBrandingPatch(
-  input: unknown
-): Partial<Omit<BrandingSettings, "logoVersion" | "faviconVersion">> {
-  if (input === undefined || input === null) return {};
-  if (typeof input !== "object" || Array.isArray(input)) {
-    throw validationError("Branding settings must be an object");
-  }
-  const record = input as Record<string, unknown>;
-  const patch: Partial<
-    Omit<BrandingSettings, "logoVersion" | "faviconVersion">
-  > = {};
-  if (Object.prototype.hasOwnProperty.call(record, "heroHeadline")) {
-    patch.heroHeadline = headlineValue(record["heroHeadline"]);
-  }
-  if (Object.prototype.hasOwnProperty.call(record, "heroBadge")) {
-    patch.heroBadge = textValue(record["heroBadge"], "Hero badge");
-  }
-  if (Object.prototype.hasOwnProperty.call(record, "harnessName")) {
-    patch.harnessName = blankNameValue(record["harnessName"], "Harness name");
-  }
-  if (Object.prototype.hasOwnProperty.call(record, "appTitle")) {
-    patch.appTitle = blankNameValue(record["appTitle"], "Application title");
-  }
-  return patch;
-}
-
-/**
- * @description Normalise a stored branding settings group
- * @summary Absent fields read as defaults; asset versions are coerced to
- * non-negative integers. The hero headline length rule is enforced.
- * @param {unknown} input - raw stored branding group.
- * @return {BrandingSettings} the complete normalised group.
- * @throws {HarnessError} `ValidationError` (400) on an invalid field.
- * @function normalizeBrandingSettings
- */
-export function normalizeBrandingSettings(input: unknown): BrandingSettings {
-  if (input === undefined || input === null) {
-    return { ...DEFAULT_BRANDING_SETTINGS };
-  }
-  if (typeof input !== "object" || Array.isArray(input)) {
-    throw validationError("Branding settings must be an object");
-  }
-  const record = input as Record<string, unknown>;
+export function brandingVersions(input: unknown): BrandingVersions {
+  const record = (input ?? {}) as Record<string, unknown>;
   return {
-    heroHeadline: headlineValue(record["heroHeadline"]),
-    heroBadge: textValue(record["heroBadge"], "Hero badge"),
-    harnessName: blankNameValue(record["harnessName"], "Harness name"),
-    appTitle: blankNameValue(record["appTitle"], "Application title"),
     logoVersion: versionValue(record["logoVersion"]),
     faviconVersion: versionValue(record["faviconVersion"]),
   };
@@ -286,7 +187,7 @@ export function normalizeBrowserTitle(value: string): string {
 }
 
 /**
- * @description Resolve the browser tab title for a branding snapshot
+ * @description Resolve the browser tab title of an application title
  * @summary Empty application titles fall back to {@link DEFAULT_DOCUMENT_TITLE};
  * any title is whitespace-normalised to the form the browser's `document.title`
  * getter returns, so applying it is idempotent and never re-triggers the title

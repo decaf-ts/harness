@@ -1,33 +1,28 @@
 @if (embedded()) {
   <ng-container [ngTemplateOutlet]="content" />
 } @else {
-  <div class="dcf-page-{{ page() }}">
-    <ngx-decaf-container
-      size="small"
-      [className]="theme.root"
-      data-testid="main"
-    >
-      <ngx-decaf-harness-settings-card [title]="resolvedTitle()">
-        @if (resolvedTabs(); as tabs) {
-          <ngx-decaf-harness-settings-tabs
-            [tabs]="tabs"
-            [(activeIndex)]="activeTab"
-          >
-            <ng-template let-tab>
-              <app-main
-                [embedded]="true"
-                [model]="tab.page"
-                [title]="tab.page"
-                [plugin]="tab.page"
-              />
-            </ng-template>
-          </ngx-decaf-harness-settings-tabs>
-        } @else {
-          <ng-container [ngTemplateOutlet]="content" />
+  <ngx-decaf-harness-settings-page
+    [title]="resolvedTitle()"
+    [page]="page()"
+    [tabs]="resolvedTabs()"
+    [(activeIndex)]="activeTab"
+  >
+    <ng-template let-tab>
+      @if (tab) {
+        @for (section of tab.pages; track section) {
+          <app-main
+            [embedded]="true"
+            [quiet]="!$first"
+            [model]="section"
+            [title]="section"
+            [plugin]="section"
+          />
         }
-      </ngx-decaf-harness-settings-card>
-    </ngx-decaf-container>
-  </div>
+      } @else {
+        <ng-container [ngTemplateOutlet]="content" />
+      }
+    </ng-template>
+  </ngx-decaf-harness-settings-page>
 }
 
 <ng-template #content>
@@ -134,7 +129,7 @@
         {{ "settings.retry" | translate }}
       </ngx-decaf-button>
     </div>
-  } @else {
+  } @else if (!quiet()) {
     <div
       [class]="theme.state"
       data-testid="main-loading"

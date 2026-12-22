@@ -46,6 +46,9 @@ const MAIN_PROPS = [
   'component',
   'componentInputs',
   'above',
+  'fields',
+  'heading',
+  'gate',
   'switches',
   'autosave',
   'below',
@@ -103,6 +106,9 @@ const PAGE = 'settings';
 
 /** Page-store key of one tab of a section. */
 const tabPage = (key: string): string => `${PAGE}/${key}`;
+
+/** A tab and the sections drawn under it. */
+const sectionsOf = (tab: PluginSettingsEntry): PluginSettingsEntry[] => [tab, ...(tab.blocks ?? [])];
 
 /** Plugin whose settings model is shown when no plugin is selected. */
 const DEFAULT_PLUGIN = 'memory';
@@ -213,8 +219,8 @@ export class SettingsMenuService {
 
   /** Drops what the section on screen published. */
   private clearPages(): void {
-    const tabs = PLUGIN_SETTINGS.flatMap((entry) => entry.tabs ?? []).map(({ key }) => tabPage(key));
-    for (const page of [PAGE, ...tabs]) this.pageService.clear(page, ...MAIN_PROPS);
+    const tabs = PLUGIN_SETTINGS.flatMap((entry) => entry.tabs ?? []).flatMap(sectionsOf);
+    for (const page of [PAGE, ...tabs.map(({ key }) => tabPage(key))]) this.pageService.clear(page, ...MAIN_PROPS);
   }
 
   /**
@@ -232,15 +238,17 @@ export class SettingsMenuService {
     const activeTab = Math.max(0, entry.tabs.findIndex((tab) => tab.key === wanted));
     this.pageService.set(PAGE, {
       title: entry.label,
-      tabs: entry.tabs.map((tab) => ({ title: tab.label, page: tabPage(tab.key) })),
+      tabs: entry.tabs.map((tab) => ({ title: tab.label, pages: sectionsOf(tab).map(({ key: section }) => tabPage(section)) })),
       activeTab,
     });
-    await Promise.all(entry.tabs.map((tab) => this.loadSection(tab, tabPage(tab.key), seq)));
+    await Promise.all(
+      entry.tabs.flatMap(sectionsOf).map((section) => this.loadSection(section, tabPage(section.key), seq))
+    );
   }
 
   /**
-   * Loads one section, or one tab of it, into its page-store key. A failed load is tried again only
-   * there, so the other tab keeps what was typed.
+   * Loads one section, or one part of a tab, into its page-store key. A failed load is tried again only
+   * there, so the others keep what was typed.
    */
   private async loadSection(
     entry: PluginSettingsEntry | undefined,
@@ -298,6 +306,9 @@ export class SettingsMenuService {
       this.pageService.set(page, {
         model,
         above: entry.above,
+        fields: entry.fields,
+        heading: entry.heading,
+        gate: entry.gate,
         switches: !!entry.switches,
         autosave: entry.autosave === true,
         below: entry.below,
@@ -331,6 +342,10 @@ export class SettingsMenuService {
     const model = this.pageService.select<Model>(page, 'model')();
     if (!model) {
       void this.loadSection(entry, page, this.mainSeq);
+      // The other tab of the same plugin was off too.
+      for (const tab of PLUGIN_SETTINGS.flatMap(({ tabs }) => tabs ?? []))
+        if (tab !== entry && this.pageService.select<string>(tabPage(tab.key), 'state')() === 'off')
+          void this.loadSection(tab, tabPage(tab.key), this.mainSeq);
       return;
     }
     const read = await (entry.load && withinLimit(entry.load(this.api)).catch(() => undefined));

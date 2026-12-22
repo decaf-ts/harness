@@ -19,6 +19,8 @@ import {
 } from "../prompt/SystemPromptService";
 import { LlmSelector } from "../llm/LlmSelector";
 import { MockLlmService } from "../llm/MockLlmService";
+import { TokenMeterService } from "../llm/TokenMeterService";
+import { resolveContextWindow } from "../../shared/session/projections";
 import { LlmRoutingService } from "../ai/routing/LlmRoutingService";
 import type { LlmSelection } from "../ai/models";
 import type {
@@ -411,6 +413,13 @@ export class AgentLoopService extends Service {
   @service("harness-ai-routing")
   protected routing!: LlmRoutingService;
 
+  /**
+   * @description Reads the context window the session log already states
+   * @type {TokenMeterService}
+   */
+  @service("harness-token-meter")
+  protected meter!: TokenMeterService;
+
   private readonly agents = new Map<string, Agent>();
   private mock?: MockLlmService;
   private maxSteps = DEFAULT_MAX_STEPS;
@@ -543,7 +552,8 @@ export class AgentLoopService extends Service {
    * publishing `llm/stream`, persist the assistant message, execute tool calls
    * through {@link ToolRegistry}, and persist each step. Durable
    * `turn/start`, `step/start`, `user/message`, `system/message`,
-   * `request/header` (one per actual provider call), `assistant/message`,
+   * `request/header` (one per actual provider call), `request/context` (when the
+   * context window of the route changes), `assistant/message`,
    * `tool/call`, `tool/result`, `step/end`, and `turn/end` events are appended
    * to the session log and mirrored live on the bus. Usage is summed across
    * steps in tokens. Provider and tool failures propagate to the caller and
@@ -633,6 +643,7 @@ export class AgentLoopService extends Service {
     let turnStarted = false;
     let turnEnded = false;
     let committedSystem: string | undefined;
+    let windowRoute: string | undefined;
     let continuations = 0;
 
     const append = async (
@@ -815,6 +826,22 @@ export class AgentLoopService extends Service {
             "request/header",
             payload as unknown as Record<string, any>
           );
+          // The window belongs to the provider and the model, not to the model id
+          // alone. The log states it only when it is not what the session has.
+          const route = `${selection.provider}/${selection.model}`;
+          if (route === windowRoute) return;
+          windowRoute = route;
+          const contextWindow =
+            selector?.contextWindow(selection.provider, selection.model) ??
+            resolveContextWindow(selection.model);
+          const known = await this.meter.pressure(sessionId, ...args);
+          if (known.contextWindow !== contextWindow) {
+            await appendAndEmit("request/context", {
+              turnId,
+              stepId,
+              contextWindow,
+            });
+          }
         };
 
         try {

@@ -1,0 +1,50 @@
+<form
+  #component
+  novalidate
+  data-testid="crud-form"
+  [class]="formTheme.form + ' ' + className()"
+  [id]="'container-' + uid()"
+  [formGroup]="resolvedFormGroup"
+  (ngSubmit)="autosave() ? commit($event) : submit($event)"
+  (change)="commitText($event)"
+  (keydown.enter)="commitText($event)"
+>
+  <ngx-decaf-harness-settings-section
+    [children]="drawnFields()"
+    [label]="heading() ?? ''"
+    [gate]="gate() ?? ''"
+    [session]="session()"
+    [operation]="operation()"
+    [parentForm]="resolvedFormGroup"
+    (listenEvent)="handleEvent($event)"
+  />
+  @if (!autosave()) {
+    <div [class]="formTheme.actions">
+      @if (showClearButton()) {
+        <ngx-decaf-button
+          type="button"
+          data-testid="back-btn"
+          [color]="clearColor()"
+          [fill]="clearFill()"
+          (clickEvent)="handleReset()"
+        >
+          {{ clearButtonLabel() | translate }}
+        </ngx-decaf-button>
+      }
+      @let submitKey = locale() + "." + submitText();
+      @let submitLabel = submitKey | translate;
+      <ngx-decaf-button
+        type="submit"
+        data-testid="submit-btn"
+        [color]="submitColor()"
+        [fill]="submitFill()"
+        [disabled]="submitDisabled()"
+      >
+        @if (submitIcon(); as icon) {
+          <ngx-decaf-icon [name]="icon" />
+        }
+        {{ submitLabel === submitKey ? submitText() : submitLabel }}
+      </ngx-decaf-button>
+    </div>
+  }
+</form>

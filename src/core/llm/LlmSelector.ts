@@ -650,6 +650,17 @@ export class LlmSelector extends ClientBasedService<
   }
 
   /**
+   * @description Context window of a model on one provider
+   * @param {string} providerId - the provider id.
+   * @param {string} model - the model id.
+   * @return {number | undefined} the window its provider declares, in tokens.
+   * @method
+   */
+  contextWindow(providerId: string, model: string): number | undefined {
+    return this.providersById.get(providerId)?.contextWindows?.[model];
+  }
+
+  /**
    * @description List the models available for all providers or one provider
    * @summary Refreshes the built-in `custom` catalogue from configuration
    * before reading the registered model lists.

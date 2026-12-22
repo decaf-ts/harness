@@ -192,7 +192,6 @@ describe("branding asset routes", () => {
     const updated = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
       values: {
         branding: {
-          heroHeadline: "Headline",
           logoVersion: 0,
           faviconVersion: 0,
         },
@@ -201,7 +200,6 @@ describe("branding asset routes", () => {
     expect(updated.status).toBe(200);
     expect(updated.body.values?.branding?.logoVersion).toBe(previous);
     expect(updated.body.values?.branding?.faviconVersion).toBe(0);
-    expect(updated.body.values?.branding?.heroHeadline).toBe("Headline");
   });
 
   test("branding image GET is anonymous while every other REST route still requires the bearer token", async () => {

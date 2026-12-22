@@ -12,7 +12,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NgxMediaService, NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BUILTIN_COMMAND_DEFINITION_IDS, DEFAULT_GENERAL_PREFERENCES } from '@decaf-ts/harness/shared';
+import { BUILTIN_COMMAND_DEFINITION_IDS } from '@decaf-ts/harness/shared';
 import type { CommandDescriptor, SkillCatalogEntry } from '@decaf-ts/harness/shared';
 import { WORKSPACE_FILES_CHAT } from '@decaf-ts/harness-files/ui';
 import { AGENT_COMMAND_TRANSPORT, AGENT_SKILL_TRANSPORT, AgentChatService, DcfHarnessClientCommandsService, agentChatMessagesFromUI } from '@harness/agent';
@@ -21,6 +21,7 @@ import type { AgentChatMessageView } from '@harness/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActivePlugins } from '../../right-panel/harness-right-panel/plugin-activity';
 import { registerWorkspaceBranchEntry } from '../workspace-branch.registry';
+import { DEFAULT_HARNESS_GENERAL_VALUES } from '../../settings/harness-preferences-api';
 import { HarnessPreferencesService } from '../../settings/harness-preferences.service';
 import { DcfHarnessComposerInsertService } from '../composer-insert.service';
 import { HARNESS_WORKSPACE_API } from '../workspace-api';
@@ -64,7 +65,7 @@ describe('HarnessWorkspaceChatComponent message ids', () => {
         provideRouter([]),
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: HARNESS_WORKSPACE_API, useValue: {} },
-        { provide: HarnessPreferencesService, useValue: { general: signal({ ...DEFAULT_GENERAL_PREFERENCES }) } },
+        { provide: HarnessPreferencesService, useValue: { general: signal({ ...DEFAULT_HARNESS_GENERAL_VALUES }) } },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
         { provide: WorkspaceService, useValue: page },
         {
@@ -163,7 +164,7 @@ describe('HarnessWorkspaceChatComponent roll back against the session log', () =
         provideRouter([]),
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: HARNESS_WORKSPACE_API, useValue: api },
-        { provide: HarnessPreferencesService, useValue: { general: signal({ ...DEFAULT_GENERAL_PREFERENCES }) } },
+        { provide: HarnessPreferencesService, useValue: { general: signal({ ...DEFAULT_HARNESS_GENERAL_VALUES }) } },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
         {
@@ -434,7 +435,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
           provide: HarnessPreferencesService,
           useValue: {
             branding: signal({ heroHeadline: '', heroBadge: '' }),
-            general: signal({ ...DEFAULT_GENERAL_PREFERENCES }),
+            general: signal({ ...DEFAULT_HARNESS_GENERAL_VALUES }),
             workspace: signal({ turnRailThreshold: 0 }),
           },
         },
@@ -1499,7 +1500,7 @@ describe('HarnessWorkspaceChatComponent composer reference', () => {
         provideRouter([]),
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: HARNESS_WORKSPACE_API, useValue: {} },
-        { provide: HarnessPreferencesService, useValue: { general: signal({ ...DEFAULT_GENERAL_PREFERENCES }) } },
+        { provide: HarnessPreferencesService, useValue: { general: signal({ ...DEFAULT_HARNESS_GENERAL_VALUES }) } },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
         { provide: WorkspaceService, useValue: page },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },

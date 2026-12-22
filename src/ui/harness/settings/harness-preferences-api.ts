@@ -7,13 +7,58 @@
  * {@link HARNESS_PREFERENCES_API} bound to its own client.
  */
 import { InjectionToken } from "@angular/core";
-import type { BrandingTarget } from "@decaf-ts/harness/shared";
+import type { BrandingTarget, BrandingVersions } from "@decaf-ts/harness/shared";
 
 /** Stored settings document shape read by the preferences service. */
 export interface HarnessPreferencesDocument {
   id?: string;
   values: Record<string, any>;
 }
+
+/**
+ * General settings the core screens read. The settings plugin owns the model, the rules and the
+ * storage; the core does not import a plugin, so it names here only what it uses.
+ */
+export interface HarnessGeneralValues {
+  /** Approval mode of new sessions; empty keeps the one of the server. */
+  sessionPermission: "" | "agent" | "edits" | "auto" | "full";
+  /** Language of the interface; empty keeps the one of the browser. */
+  language: "" | "en" | "pt";
+  /** Text size of the conversation, in pixels. */
+  fontSize: number;
+  /** How much of the tool calls the conversation shows. */
+  workDetail: "standard" | "detailed" | "verbose";
+  /** What sending does while the agent is running. */
+  busySend: "queue" | "interrupt";
+  /** Headline of the empty workspace chat. */
+  heroHeadline: string;
+  /** Badge beside the headline. */
+  heroBadge: string;
+  /** Product name of the shell logo. */
+  harnessName: string;
+  /** Browser tab title. */
+  appTitle: string;
+}
+
+/** What applies until the settings plugin answers, and while it is off. */
+export const DEFAULT_HARNESS_GENERAL_VALUES: Readonly<HarnessGeneralValues> = {
+  sessionPermission: "",
+  language: "",
+  fontSize: 14,
+  workDetail: "standard",
+  busySend: "queue",
+  heroHeadline: "",
+  heroBadge: "",
+  harnessName: "",
+  appTitle: "",
+};
+
+/** Branding texts and the versions of the stored images. */
+export type HarnessBranding = Pick<
+  HarnessGeneralValues,
+  "heroHeadline" | "heroBadge" | "harnessName" | "appTitle"
+> &
+  BrandingVersions;
 
 /** Upload payload for one branding asset. */
 export interface HarnessBrandingUpload {
@@ -33,6 +78,12 @@ export interface HarnessPreferencesApi {
   updateSettings(
     values: Record<string, any>
   ): Promise<HarnessPreferencesDocument>;
+  /** Read the general settings; rejects while the settings plugin is off. */
+  generalSettings(): Promise<HarnessGeneralValues>;
+  /** Save some general settings; the others keep their value. */
+  saveGeneralSettings(
+    values: Partial<HarnessGeneralValues>
+  ): Promise<HarnessGeneralValues>;
   /** Read the default provider/model quietly (`null` when absent or unavailable). */
   providerDefault(): Promise<{ provider: string; model: string } | null>;
   /** Persist the default provider/model through `PUT /providers/default`. */

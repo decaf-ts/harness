@@ -2658,6 +2658,7 @@
       "hint": "This plugin is off. Turn it on to use it and to change its settings.",
       "switch": "Turn on",
       "about": {
+        "settings": "Keeps the general and theme settings of the application.",
         "hooks": "Runs command hooks around the work of the agent.",
         "webhook": "Creates sessions from signed GitHub webhooks.",
         "browser": "Gives the agent a browser, with a live view and site permissions.",
@@ -3030,7 +3031,7 @@
     },
     "general": {
       "tabs": {
-        "general": "General",
+        "general": "Generals",
         "theme": "Theme"
       },
       "sections": {

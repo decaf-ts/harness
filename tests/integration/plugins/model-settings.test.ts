@@ -88,12 +88,20 @@ describe("plugin and skill settings are stored as models", () => {
     expect(stored("harness_skill_settings")).toBe(true);
   });
 
+  it("general settings: own table, and the old groups are copied into it once", () => {
+    expect(saved.general).toEqual({ invalid: 400, saved: 200 });
+    expect(read.general).toMatchObject({ language: "pt", fontSize: 18, heroHeadline: "Kept", busySend: "queue" });
+    expect(legacy.general).toMatchObject({ language: "pt", fontSize: 20, appTitle: "Old title", heroHeadline: "" });
+    expect(legacy.generalAfter).toEqual(legacy.general);
+    expect(stored("harness_general_settings")).toBe(true);
+  });
+
   it("git: secrets stay shown after the settings page saves and the server restarts", () => {
     expect(saved.git).toMatchObject({ before: true });
     expect(read.git).toBe(false);
   });
 
   it("no generated route reaches what decides what may run or enter", () => {
-    expect(read.generated).toEqual({ control: 200, webhook: 404, hooks: 404, skills: 404 });
+    expect(read.generated).toEqual({ control: 200, webhook: 404, hooks: 404, skills: 404, general: 404 });
   });
 });

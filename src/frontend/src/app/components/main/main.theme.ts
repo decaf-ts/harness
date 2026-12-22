@@ -3,7 +3,6 @@
  * @description Tailwind class map of the main component.
  */
 export interface IMainTheme {
-  readonly root: string;
   readonly body: string;
   readonly offText: string;
   readonly error: string;
@@ -16,7 +15,6 @@ export interface IMainTheme {
 }
 
 export const mainTheme = {
-  root: 'flex w-full flex-col text-sm text-[var(--dcf-harness-fg)]',
   body: 'flex w-full flex-col',
   offText: 'm-0 px-6 pb-2 text-[var(--dcf-harness-fg)]',
   error: 'flex flex-wrap items-center justify-between gap-3 mx-6 mt-0 mb-4 rounded-lg border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] px-3 py-2 text-sm text-[var(--dcf-harness-color-text-danger)]',

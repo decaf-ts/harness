@@ -520,9 +520,10 @@ export abstract class CompactionService extends Service {
   ): Promise<CompactionDecision> {
     const model = projection.model ?? this.config.model;
     const meter = this.meterRef ?? this.injectedMeter;
-    const contextWindow = meter
-      ? meter.contextWindow(model)
-      : resolveContextWindow(model);
+    // The session's own reading: it follows the provider, not only the model id.
+    const pressure = await meter?.pressure(projection.sessionId, ...args);
+    const contextWindow =
+      pressure?.contextWindow ?? resolveContextWindow(model);
     const fallbackThreshold =
       this.config.thresholdTokens ??
       Math.max(1, Math.floor(this.config.thresholdOccupancy * contextWindow));
