@@ -2,6 +2,7 @@
 
 Build: npx tsc -p src/frontend/tsconfig.app.json --noEmit --rootDir .; npx tsc -p src/frontend/tsconfig.spec.json --noEmit --rootDir .; npx eslint --no-error-on-unmatched-pattern src/ui/harness/modal src/ui/harness/public-api.ts
 Run unit: NO_COLOR=1 npm run test:frontend -- '../ui/harness/modal/**/*.spec.ts'
+Run suitepath: NO_COLOR=1 npm run test:frontend -- '../../ui/harness/modal/**/*.spec.ts'
 Run regression: NO_COLOR=1 npm run test:frontend -- '../ui/harness/workspaces/harness-new-workspace-dialog/*.spec.ts'
 Plan: workdocs/ai/specs/features/harness-modal/plan.md
 
@@ -121,11 +122,15 @@ Proof: `python3 -c "import pathlib,sys; r=pathlib.Path('src/ui/harness/modal'); 
 **C33** - Both components have the door 1 class names and selectors, `@Dynamic()`, `OnPush`, `templateUrl`, `styleUrl`, a typed theme and a `public-api.ts` export, with no `styles:`, `style=`, `dsw-`, hex or rgb colour, or `src/frontend` import (door 1)
 Proof: `python3 -c "import pathlib,re,sys; r=pathlib.Path('src/ui/harness/modal'); t=lambda p:(r/p).read_text(); m=t('harness-modal/harness-modal.component.ts'); s=t('harness-modal-section/harness-modal-section.component.ts'); a=pathlib.Path('src/ui/harness/public-api.ts').read_text(); need=[(m,'export class DcfHarnessModalComponent'),(s,'export class DcfHarnessModalSectionComponent'),(m,'ngx-decaf-harness-modal'),(s,'ngx-decaf-harness-modal-section'),(t('harness-modal/theme.ts'),'as const satisfies IHarnessModalTheme'),(t('harness-modal-section/theme.ts'),'as const satisfies IHarnessModalSectionTheme'),(a,'./modal/harness-modal/harness-modal.component'),(a,'./modal/harness-modal-section/harness-modal-section.component')]+[(c,k) for c in (m,s) for k in ('@Dynamic()','ChangeDetectionStrategy.OnPush','templateUrl:','styleUrl:')]; bad=['missing '+k for c,k in need if k not in c]; rx=re.compile(r'\bstyles\s*:|\sstyle=|dsw-|prefers-color-scheme|src/frontend|harness-ui-testing|(?<![\w&])#[0-9a-fA-F]{6}\b|\brgba?\('); bad+=[p.name+': '+h.group(0) for p in r.rglob('*') if p.suffix in ('.ts','.html','.scss') and not p.name.endswith('.spec.ts') for h in [rx.search(p.read_text())] if h]; sys.exit('CONVENTION MISMATCH '+repr(bad) if bad else 0)"`
 
-**C34** - The runner output names each of the 4 new spec files
+**C34** - The runner output names each of the 4 new spec files, and they also pass under the path form of the `angular.json` test target (`suitepath`), which an unfiltered run uses
 Proof: run unit | ✓ harness-modal/harness-modal.component.spec.ts
 Proof: run unit | ✓ harness-modal/modal-layer-stack.spec.ts
 Proof: run unit | ✓ harness-modal/modal-resize.spec.ts
 Proof: run unit | ✓ harness-modal-section/harness-modal-section.component.spec.ts
+Proof: run suitepath | ✓ harness-modal/harness-modal.component.spec.ts [C31]
+Proof: run suitepath | ✓ harness-modal/modal-layer-stack.spec.ts
+Proof: run suitepath | ✓ harness-modal/modal-resize.spec.ts
+Proof: run suitepath | ✓ harness-modal-section/harness-modal-section.component.spec.ts follows the dark palette
 
 **C35** - `harness-new-workspace-dialog`, the existing consumer of `@harness/ui` and of the top-layer pattern, keeps its open and Escape behaviour (regression)
 Proof: run regression | ✓ renders nothing while closed and the labelled modal dialog when opened

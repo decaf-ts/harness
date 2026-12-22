@@ -235,3 +235,40 @@ the structure checks pass. `check_proofs.py` at `3dabb62`: 45 proofs pass, 0 fai
 tree holds other tasks' changes and this spec's uncommitted `evidence/`.
 
 **Documented symbols:** `endDrag` (private), new.
+
+## Fix round 2
+
+**Finding:** the two modal specs that check the dark palette failed in an unfiltered
+`npm run test:frontend` and with `'../../ui/harness/modal/**/*.spec.ts'`, the path form of the
+`angular.json` test target. The official `'../ui/...'` form passed and hid it.
+
+**Root cause:** the runner loaded two copies of `@decaf-ts/for-angular`, not the component.
+
+- `vitest.config.ts` keeps symlinks as they are and inlines that package. `src/frontend/node_modules`
+  is a link to the root one, so one package has two paths and becomes two modules.
+- With `'../../ui/...'` the spec is `src/ui/...` and loads the root path, while the compiled component
+  loads the `src/frontend` path. The spec then provided its `NgxMediaService` stand-in under a
+  different token, and the component kept the real service.
+- With `'../ui/...'` the spec is found through the `src/frontend/ui` link, so both sides load the same
+  path.
+
+**Fix:** `resolve.dedupe: ['@decaf-ts/for-angular']` in `src/frontend/src/vitest.config.ts`. The
+component, the specs and their assertions did not change.
+
+| Commit | Content |
+| --- | --- |
+| `4488e46` | The `dedupe` line |
+
+| Run | Before | After |
+| --- | --- | --- |
+| unfiltered `npm run test:frontend` | 2 failed, 144 passed | 146 passed, 22 files |
+| `'../../ui/harness/modal/**/*.spec.ts'` | 2 failed, 55 passed | 57 passed |
+| `'../ui/harness/modal/**/*.spec.ts'` | 57 passed | 57 passed |
+| C35 regression | 18 passed | 18 passed |
+
+C34 now also runs the `'../../ui/...'` form (`Run suitepath` in `checks.md`), with C31 and the section's
+dark palette spec among its proofs. `check_proofs.py` at `e35f101`: 49 proofs pass, 0 fail; exit 1
+only for the tree other tasks are editing. An earlier run at `80fa333` failed because the shared spec
+program did not compile while other tasks were editing it; it was repeated once it compiled.
+
+- `DECISION FLAGGED FOR REVIEW: src/frontend/src/vitest.config.ts changed, outside "Files to change" vs importing the token another way in the modal specs` - every spec outside `src/frontend` that provides a for-angular token has the same problem, so the fix belongs in the runner.
