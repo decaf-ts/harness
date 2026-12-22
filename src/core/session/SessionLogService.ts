@@ -726,7 +726,8 @@ export class SessionLogService extends Service {
    * @description Fork a session at an inclusive durable boundary
    * @summary Copies the source prefix `[0..boundarySeq]` into a child, appends
    * a `session/end-seed` boundary at the first live seq, and records child
-   * lineage (`parentSessionId`, `origin`, `inheritedEventCount`). The source
+   * lineage (`parentSessionId`, `origin`, `inheritedEventCount`). A new child
+   * inherits the source's `workspaceId`/`projectId` scope. The source
    * log is never modified, so it stays readable. A caller that retries with an
    * already-written `childSessionId` receives the existing child and any
    * missing prefix/seed events are filled in, making a retry idempotent.
@@ -803,6 +804,8 @@ export class SessionLogService extends Service {
           sessionId: childId,
           title: input.title ?? source.title,
           model: source.model,
+          projectId: source.projectId,
+          workspaceId: source.workspaceId,
           status: "active",
           parentSessionId: input.parentSessionId ?? sourceSessionId,
           origin: input.origin ?? "fork",
@@ -973,8 +976,8 @@ export class SessionLogService extends Service {
 
   /**
    * @description Set a session's lifecycle status
-   * @summary Validates the status, preserves the session's lineage fields, and
-   * returns the unchanged session when the status already matches. A rewind
+   * @summary Validates the status, preserves every other field of the session
+   * (scope, provider, settings and lineage included), and returns the unchanged session when the status already matches. A rewind
    * uses this to archive the source after forking the child.
    * @param {string} sessionId - the session to update.
    * @param {SessionStatus} status - `"active"` or `"archived"`.
@@ -1004,15 +1007,9 @@ export class SessionLogService extends Service {
     const session = await this.requireSession(sessionId, ...args);
     if (session.status === status) return session;
     const updated = new Session({
-      sessionId: session.sessionId,
-      title: session.title,
-      createdAt: session.createdAt,
-      updatedAt: new Date(),
-      model: session.model,
+      ...session,
       status,
-      parentSessionId: session.parentSessionId,
-      origin: session.origin,
-      inheritedEventCount: session.inheritedEventCount,
+      updatedAt: new Date(),
     });
     try {
       const persisted = await this.sessions!.update(updated, ...args);

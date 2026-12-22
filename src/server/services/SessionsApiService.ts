@@ -187,6 +187,36 @@ export class SessionsApiService extends Service {
   }
 
   /**
+   * @description Best-effort attach a workspace-scoped session to its workspace
+   * @summary Does nothing for a session without a workspace; a failure is
+   * logged and never undoes the session that was already created.
+   * @param {Session} session - the created or forked session.
+   * @param {object} log - the scoped logger.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<void>} resolves once the attach was attempted.
+   * @private
+   */
+  private async attachToWorkspace(
+    session: Session,
+    log: { warn: (message: string, error?: any) => void },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (!session.workspaceId) return;
+    try {
+      await this.workspaces().attachSession(
+        session.workspaceId,
+        session.sessionId,
+        ...args
+      );
+    } catch (error: unknown) {
+      log.warn(
+        `Session "${session.sessionId}" was created but could not be attached to workspace "${session.workspaceId}"`,
+        error
+      );
+    }
+  }
+
+  /**
    * @description Validate and normalize a session's project/workspace context
    * @summary A session is scoped to a project, a workspace, or nothing; both at
    * once is rejected. A supplied project or workspace must exist.
@@ -282,20 +312,7 @@ export class SessionsApiService extends Service {
       },
       ...args
     );
-    if (session.workspaceId) {
-      try {
-        await this.workspaces().attachSession(
-          session.workspaceId,
-          session.sessionId,
-          ...args
-        );
-      } catch (error: unknown) {
-        log.warn(
-          `Session "${session.sessionId}" was created but could not be attached to workspace "${session.workspaceId}"`,
-          error
-        );
-      }
-    }
+    await this.attachToWorkspace(session, log, ...args);
     log.info(`Created harness session "${session.sessionId}"`);
     return session;
   }
@@ -568,7 +585,8 @@ export class SessionsApiService extends Service {
    * unknown). The boundary is the closing `turn/end` seq of the message's turn,
    * or the message event seq when no completed turn end follows. Forks through
    * {@link SessionLogService.forkSession} with `origin: "fork"` and leaves the
-   * source session active and listed; no child is created on error.
+   * source session active and listed; no child is created on error. A child of
+   * a workspace-scoped source is best-effort attached to that workspace.
    * @param {string} sessionId - the source session id.
    * @param {ForkSessionBody} body - message id and optional child title.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
@@ -629,6 +647,7 @@ export class SessionsApiService extends Service {
       },
       ...args
     );
+    await this.attachToWorkspace(result.session, log, ...args);
     log.info(
       `Forked session "${sessionId}" into "${result.childSessionId}" at seq ${result.boundarySeq}`
     );
