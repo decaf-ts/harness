@@ -1243,3 +1243,9 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 
 - **Added:** `DcfHarnessModalComponent` and `DcfHarnessModalSectionComponent` (`src/ui/harness/modal/`, exported through `@harness/ui`), the functional contract of the owner's dsh `Modal` (header actions, footer, headless, width presets, fullscreen, resize, stacked Escape and focus handling) as Angular content projection. Sizes use the decaf `ElementSizes` names, measurements are not ported, and the modal renders in the top layer (`popover="manual"`). Existing dialogs do not use it yet.
 - **Gap:** resize works with a pointer only (TICKET-22-12-2026-02).
+
+## 12. Shared path input
+
+- **Added:** `DcfHarnessPathInputComponent` (`src/ui/harness/path-input/`, exported through `@harness/ui`), the functional contract of the owner's dsh `InputFolder` (breadcrumb, `startDir` limit, `pickMode`, host chooser, row titles) plus the up button and create-folder row of the new workspace dialog. It also picks files (`target="file"`), and reads only through sources its caller passes.
+- **Changed from dsh:** a click on a folder always enters it; "Use this folder" chooses it. `listEntries` answers `{ path, entries }` instead of an entry array, so the source can choose its own root.
+- **Not done:** the new workspace dialog keeps its own inline browser.
