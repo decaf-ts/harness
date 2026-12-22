@@ -469,8 +469,15 @@ export {
 export type { WorkspaceTopbarEntry } from "./workspaces/harness-workspace-topbar-host/workspace-topbar.registry";
 export { HarnessRightPanelComponent } from "./right-panel/harness-right-panel/harness-right-panel.component";
 export {
+  acknowledgeRightPanelRequest,
+  pendingRightPanelRequest,
   registerRightPanelEntry,
+  requestRightPanelEntry,
   rightPanelEntries,
+  rightPanelRequest,
 } from "./right-panel/harness-right-panel/right-panel.registry";
-export type { RightPanelEntry } from "./right-panel/harness-right-panel/right-panel.registry";
+export type {
+  RightPanelEntry,
+  RightPanelRequest,
+} from "./right-panel/harness-right-panel/right-panel.registry";
 export { HarnessRightPanelStubComponent } from "./right-panel/harness-right-panel-stub/harness-right-panel-stub.component";

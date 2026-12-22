@@ -18,6 +18,7 @@ import "../../plugins/browser-panel.registration";
 import "../../plugins/open-with.registration";
 import "../../plugins/inspector-panel.registration";
 import "../../plugins/terminal-panel.registration";
+import "../../plugins/skill-source-panel.registration";
 import "../../plugins/panel-stubs.registration";
 import {
   HarnessWorkspaceChatComponent,

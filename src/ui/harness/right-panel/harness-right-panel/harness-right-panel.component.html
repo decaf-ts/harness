@@ -110,7 +110,7 @@
           [hidden]="tab.id !== activeId()"
           data-testid="harness-right-panel-panel"
         >
-          <ng-container [ngComponentOutlet]="entry.component" [ngComponentOutletInputs]="inputsFor(entry)" />
+          <ng-container [ngComponentOutlet]="entry.component" [ngComponentOutletInputs]="inputsFor(entry, tab)" />
         </div>
       }
     }

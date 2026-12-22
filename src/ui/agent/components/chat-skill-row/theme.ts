@@ -71,7 +71,7 @@ export interface IChatSkillRowTheme {
 export const chatSkillRowTheme = {
   root: 'dcf-chat-skill-row flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg-muted)]',
   trigger:
-    'flex w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2.5 py-1.5 text-left text-[0.8rem] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-default',
+    'flex w-full cursor-pointer items-center gap-1.5 border-0 bg-[var(--dcf-harness-bg)] px-2.5 py-1.5 text-left text-[0.8rem] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-default',
   label: 'shrink-0 font-semibold text-[var(--dcf-harness-fg)]',
   separator: 'shrink-0 opacity-50',
   name: `${summaryBase} text-[var(--dcf-harness-fg)]`,

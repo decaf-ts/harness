@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ElementRef, isSignal, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { NgxMediaService } from '@decaf-ts/for-angular';
@@ -12,6 +13,8 @@ import {
 } from './reference-tokens';
 import type { ReferenceChipToken } from './reference-tokens';
 import { chatReferenceTextTheme } from './theme';
+import { AGENT_SKILL_PREVIEW_OPENER, AGENT_SKILL_TRANSPORT } from '../../tokens/agent-skill.tokens';
+import type { SkillCatalogEntry, SkillTransport } from '@decaf-ts/harness/shared';
 
 let dark = signal(false);
 
@@ -151,6 +154,127 @@ describe('DcfChatReferenceTextComponent', () => {
       expectSlotRendered(host, chatReferenceTextTheme[slot], slot);
     for (const kind of ['file', 'folder', 'skill'] as const)
       expectSlotRendered(host, chatReferenceTextTheme.chips[kind], `chips.${kind}`);
+  });
+
+  it('[C18] makes a known skill with a path a button that asks the opener for the preview', async () => {
+    const catalog: SkillCatalogEntry[] = [
+      {
+        name: 'review-pr',
+        description: 'Review a pull request',
+        source: 'project',
+        path: '/skills/review-pr/SKILL.md',
+        invocation: { modelInvocable: true, userInvocable: true },
+      },
+      {
+        name: 'no-path',
+        description: 'Bundled without a path',
+        source: 'bundled',
+        invocation: { modelInvocable: true, userInvocable: true },
+      },
+    ];
+    const transport: SkillTransport = {
+      catalog: vi.fn(async () => catalog),
+      source: vi.fn(async () => ({ name: 'review-pr', content: '', truncated: false })),
+    };
+    const opener = vi.fn();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [DcfChatReferenceTextComponent],
+      providers: [
+        {
+          provide: NgxMediaService,
+          useValue: {
+            isDarkModeSignal: dark,
+            toggleClass: (host: ElementRef<HTMLElement>, name: string, value: boolean) =>
+              host.nativeElement.classList.toggle(name, value),
+          },
+        },
+        { provide: AGENT_SKILL_TRANSPORT, useValue: transport },
+        { provide: AGENT_SKILL_PREVIEW_OPENER, useValue: opener },
+      ],
+    });
+    const fixture = mount({
+      text: 'run /review-pr and /no-path and /nope and /Review-pr and /review-pr.',
+    });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(element(fixture).querySelector('button[data-slot="chip"]')).not.toBeNull();
+    });
+    const host = element(fixture);
+    const rendered = chips(fixture);
+    const buttons = rendered.filter((chip) => chip.tagName === 'BUTTON');
+
+    expect(rendered).toHaveLength(5);
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].getAttribute('aria-label')).toBe('/review-pr');
+    expect(buttons[0].textContent).toContain('/review-pr');
+    expect(transport.catalog).toHaveBeenCalled();
+    expectSlotRendered(host, chatReferenceTextTheme.chipAction, 'chipAction');
+
+    buttons[0].click();
+    expect(opener).toHaveBeenCalledTimes(1);
+    expect(opener).toHaveBeenCalledWith('review-pr');
+    fixture.destroy();
+  });
+
+  it('[C18] keeps unknown names, skills without a path and apps without the tokens as plain labels', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [DcfChatReferenceTextComponent],
+      providers: [
+        {
+          provide: NgxMediaService,
+          useValue: {
+            isDarkModeSignal: dark,
+            toggleClass: (host: ElementRef<HTMLElement>, name: string, value: boolean) =>
+              host.nativeElement.classList.toggle(name, value),
+          },
+        },
+        {
+          provide: AGENT_SKILL_TRANSPORT,
+          useValue: {
+            catalog: vi.fn(async () => [
+              {
+                name: 'no-path',
+                description: '',
+                source: 'bundled',
+                invocation: { modelInvocable: true, userInvocable: true },
+              },
+            ]),
+            source: vi.fn(),
+          } satisfies SkillTransport,
+        },
+        { provide: AGENT_SKILL_PREVIEW_OPENER, useValue: vi.fn() },
+      ],
+    });
+    const fixture = mount({ text: 'run /no-path and /nope' });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(element(fixture).querySelector('[data-slot="chip"]')).not.toBeNull();
+    });
+    expect(element(fixture).querySelector('button')).toBeNull();
+    expect(chips(fixture).every((chip) => chip.tagName === 'SPAN')).toBe(true);
+    fixture.destroy();
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [DcfChatReferenceTextComponent],
+      providers: [
+        {
+          provide: NgxMediaService,
+          useValue: {
+            isDarkModeSignal: dark,
+            toggleClass: (host: ElementRef<HTMLElement>, name: string, value: boolean) =>
+              host.nativeElement.classList.toggle(name, value),
+          },
+        },
+      ],
+    });
+    const withoutTokens = mount({ text: 'run /review-pr' });
+    expect(element(withoutTokens).querySelector('button')).toBeNull();
+    expect(chips(withoutTokens)[0].tagName).toBe('SPAN');
+    expect(chips(withoutTokens)[0].textContent).toContain('/review-pr');
+    withoutTokens.destroy();
   });
 
   it('renders plain text as a single run with no chip', () => {

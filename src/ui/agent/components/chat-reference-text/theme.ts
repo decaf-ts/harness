@@ -20,6 +20,8 @@ import type { ReferenceTokenKind } from './reference-tokens';
  * @property {string} run - Plain text run classes.
  * @property {string} chip - Chip surface classes (inline layout, palette surface, border and
  * monospace type).
+ * @property {string} chipAction - Extra interactive chip classes for the skill chip button
+ * (pointer cursor and focus outline).
  * @property {string} label - Chip label classes (single-line ellipsis).
  * @property {Readonly<Record<ReferenceTokenKind, string>>} chips - Accent class of each reference
  * kind; a new member of {@link ReferenceTokenKind} must be added here.
@@ -30,6 +32,7 @@ export interface IChatReferenceTextTheme {
   readonly root: string;
   readonly run: string;
   readonly chip: string;
+  readonly chipAction: string;
   readonly label: string;
   readonly chips: Readonly<Record<ReferenceTokenKind, string>>;
 }
@@ -46,6 +49,8 @@ export const chatReferenceTextTheme = {
   root: 'dcf-chat-reference-text whitespace-pre-wrap break-words',
   run: 'whitespace-pre-wrap',
   chip: 'inline-flex items-center gap-1 mx-0.5 max-w-80 overflow-hidden rounded-md border bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 font-mono text-xs text-[var(--dcf-harness-fg)]',
+  chipAction:
+    'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   label: 'overflow-hidden text-ellipsis whitespace-nowrap',
   chips: {
     file: 'border-[var(--dcf-harness-color-success)]',

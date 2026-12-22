@@ -2045,10 +2045,29 @@
       "enabled": "Enabled",
       "disabled": "Disabled"
     },
+    "skills": {
+      "catalogDescriptionMaxLength": {
+        "label": "Catalog description limit",
+        "description": "Maximum characters of a skill description shown in the model catalog (3 to 2000)."
+      },
+      "excludedSkills": {
+        "label": "Excluded skills",
+        "description": "Comma-separated skill names hidden from the catalog, the skill tool and /name."
+      },
+      "customRoots": {
+        "label": "Custom skill roots",
+        "description": "Comma-separated absolute folders scanned for skills."
+      },
+      "watch": {
+        "label": "Watch skill folders",
+        "description": "Reload skills when a skill file changes."
+      }
+    },
     "menu": {
       "appearance": "Appearance",
       "workspace": "Workspace",
       "branding": "Branding",
+      "skills": "Skills",
       "providers": "Providers"
     },
     "workspace": {

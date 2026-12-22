@@ -42,7 +42,7 @@ import {
   DECAF_MENU_CONFIG,
   mergeTheme,
 } from '@decaf-ts/for-angular';
-import { HarnessPreferencesService } from '@harness/ui';
+import { HarnessPreferencesService, rightPanelRequest } from '@harness/ui';
 import type { IDecafMenuConfig, IDcfMenuItem } from '@decaf-ts/for-angular';
 import { IonSplitPane } from '@ionic/angular';
 import { NavigationCancel, NavigationEnd, NavigationError, Router } from '@angular/router';
@@ -95,7 +95,8 @@ const PERSIST_DEBOUNCE_MS = 250;
  * `harness.shell-layout.v1`.
  *
  * The header carries the footer toggle and the right sidebar toggle (the drawer at 768px and
- * below) in its `slot="end"` projection. When a page left part replaces the route menu
+ * below) in its `slot="end"` projection. The shell also opens the closed right region — or the
+ * narrow drawer — whenever an external `requestRightPanelEntry` request arrives. When a page left part replaces the route menu
  * (`menuHeader`), the expanded header renders the logo row (icon-only 24 px logo unless the
  * logo config sets `iconSize`, collapse/pin button at the row end) above its own-line actions
  * row (`app-shell-menu-actions`, icons or list mode) and the page-left header; the 48px rail
@@ -405,6 +406,8 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   protected readonly narrow = signal(false);
   /** Whether the narrow right-sidebar drawer is open. */
   protected readonly mobileInspectorOpen = signal(false);
+  /** Token of the last external right-panel request this shell already opened for. */
+  private lastPanelRequest = 0;
   private readonly shellSize = signal({
     width: typeof innerWidth === 'number' ? innerWidth : 1280,
     height: typeof innerHeight === 'number' ? innerHeight : 800,
@@ -550,6 +553,18 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
       const source = this.model() as ShellModel | string | undefined;
       const id = this.modelId();
       untracked(() => void this.resolveShell(source, id));
+    });
+
+    // An external right-panel request (requestRightPanelEntry) opens the right region on a
+    // wide viewport and the drawer at the narrow breakpoint, once per new request token.
+    effect(() => {
+      const request = rightPanelRequest();
+      if (!request || request.token === this.lastPanelRequest) return;
+      this.lastPanelRequest = request.token;
+      untracked(() => {
+        if (this.narrow()) this.mobileInspectorOpen.set(true);
+        else this.rightVisibility.set(true);
+      });
     });
 
     // Library gap: DcfIMenuComponent auto-expands an unpinned collapsed rail on mouseenter

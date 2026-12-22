@@ -24,6 +24,8 @@ import { HarnessError } from "@decaf-ts/harness/shared";
 import type {
   BrandingTarget,
   LlmProviderDescriptor,
+  SkillCatalogEntry,
+  SkillSourceView,
 } from "@decaf-ts/harness/shared";
 import { asError } from "../utils/errors";
 import { chatMessageBody } from "../transport/chat-message-body";
@@ -1864,6 +1866,29 @@ export class HarnessApiClient {
   /** List the merged skill catalog. */
   async skills(): Promise<HarnessSkillSummary[]> {
     return this.request<HarnessSkillSummary[]>("GET", "/skills");
+  }
+
+  /**
+   * @description List the merged skill catalog (skill transport contract)
+   * @summary Implements `SkillTransport.catalog` so this client can be bound to
+   * `AGENT_SKILL_TRANSPORT` through `useExisting`.
+   * @return {Promise<SkillCatalogEntry[]>} catalog entries with their invocation policy.
+   */
+  async catalog(): Promise<SkillCatalogEntry[]> {
+    return this.request<SkillCatalogEntry[]>("GET", "/skills");
+  }
+
+  /**
+   * @description Read one skill's bounded raw `SKILL.md` source
+   * @summary Implements `SkillTransport.source`; calls `GET /skills/:name/source`.
+   * @param {string} name - Kebab-case skill name.
+   * @return {Promise<SkillSourceView>} bounded raw source view.
+   */
+  async source(name: string): Promise<SkillSourceView> {
+    return this.request<SkillSourceView>(
+      "GET",
+      `/skills/${encodeURIComponent(name)}/source`,
+    );
   }
 
   /**

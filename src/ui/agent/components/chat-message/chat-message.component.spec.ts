@@ -422,6 +422,30 @@ describe('DcfChatMessageComponent', () => {
     ]);
   });
 
+  it('[C34] renders a /name reference in a user message content as a skill chip and leaves assistant text plain', () => {
+    const user = mount({ role: 'user', content: '/review-pr now' });
+    const host = element(user);
+    expect(host.querySelector('[data-slot="text"] ngx-decaf-chat-reference-text')).not.toBeNull();
+    expect(
+      host.querySelector('[data-slot="chip"][data-reference-kind="skill"]')?.textContent
+    ).toContain('/review-pr');
+    user.destroy();
+
+    const files = mount({ role: 'user', content: 'look at @README.md and @src/agent/' });
+    const kinds = Array.from(
+      element(files).querySelectorAll('[data-slot="chip"]')
+    ).map((chip) => chip.getAttribute('data-reference-kind'));
+    expect(kinds).toEqual(['file', 'folder']);
+    files.destroy();
+
+    const assistant = mount({ role: 'assistant', content: '/review-pr now' });
+    expect(element(assistant).querySelector('ngx-decaf-chat-reference-text')).toBeNull();
+    expect(element(assistant).querySelector('[data-slot="text"]')?.textContent?.trim()).toBe(
+      '/review-pr now'
+    );
+    assistant.destroy();
+  });
+
   it('exposes the upstream inputs and outputs and the IDecafComponent members as signals', () => {
     const component = mount().componentInstance as unknown as Record<string, unknown>;
     for (const name of [

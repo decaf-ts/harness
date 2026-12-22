@@ -346,11 +346,12 @@ export class DcfChatMessageComponent implements IDecafComponent {
   }
 
   /**
-   * @description Whether a text part contains file/folder/skill references
-   * @summary Only user-authored text renders inline reference chips; assistant
-   * text is left as prose so a model that quotes `@path` is not mistaken for a
-   * real workspace reference.
-   * @param {string} text The message part text.
+   * @description Whether user-authored text contains file/folder/skill references
+   * @summary Only user-authored text renders inline reference chips — both for structured
+   * text parts and for the plain `content` fallback of a message without parts; assistant
+   * text is left as prose so a model that quotes `@path` is not mistaken for a real
+   * workspace reference.
+   * @param {string} text The message text.
    * @returns {boolean} `true` when the user text carries at least one reference.
    */
   hasReferences(text: string): boolean {

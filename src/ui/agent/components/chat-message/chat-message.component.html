@@ -53,6 +53,10 @@
       @if (!hasParts() && content()) {
         @if (renderMarkdown() && role() !== 'user') {
           <ngx-decaf-chat-markdown [text]="content()" [streaming]="streaming()" [theme]="markdownTheme()" [codeBlockTheme]="codeBlockTheme()" />
+        } @else if (hasReferences(content())) {
+          <p [ngClass]="role() === 'user' && t.textUser ? t.textUser : t.text" data-slot="text">
+            <ngx-decaf-chat-reference-text [text]="content()" />
+          </p>
         } @else {
           <p [ngClass]="role() === 'user' && t.textUser ? t.textUser : t.text" data-slot="text">{{ content() }}</p>
         }

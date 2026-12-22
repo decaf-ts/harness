@@ -5,7 +5,13 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { DcfIMenuComponent, NgxMenuService } from '@decaf-ts/for-angular';
-import { HARNESS_PREFERENCES_API, HarnessPreferencesService } from '@harness/ui';
+import {
+  HARNESS_PREFERENCES_API,
+  HarnessPreferencesService,
+  acknowledgeRightPanelRequest,
+  pendingRightPanelRequest,
+  requestRightPanelEntry,
+} from '@harness/ui';
 import { RootShellComponent } from './root-shell.component';
 import { ShellSlotDirective } from './slot.directive';
 import { SHELL_LAYOUT_PERSIST_NAME, defaultShellLayout, normalizeShellLayout } from './store/shell-layout.store';
@@ -309,6 +315,57 @@ describe('RootShellComponent', () => {
     expect(slot.classList.contains('group/brand')).toBe(true);
     for (const cls of ['opacity-0', 'group-hover/brand:opacity-100', 'focus-visible:opacity-100', 'absolute', 'inset-0', 'cursor-pointer']) {
       expect(pin.classList.contains(cls), cls).toBe(true);
+    }
+  });
+
+  it('[C36] opens the closed right region on a wide viewport when an entry is requested', async () => {
+    const { fixture, el, shell } = create();
+    shell.rightVisibility.set(false);
+    fixture.detectChanges();
+    expect(root(el).dataset['right']).toBe('closed');
+
+    requestRightPanelEntry('skill.source', { name: 'review-pr' });
+    try {
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root(el).dataset['right']).toBe('open');
+      });
+      expect(shell.rightVisibility()).toBe(true);
+    } finally {
+      const stale = pendingRightPanelRequest();
+      if (stale) acknowledgeRightPanelRequest(stale.token);
+    }
+  });
+
+  it('[C36] opens the narrow drawer at 768 px and below when an entry is requested', async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) =>
+      ({
+        matches: query.replace(/\s+/g, '') === '(max-width:768px)',
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }) as MediaQueryList) as typeof window.matchMedia;
+    try {
+      const { fixture, el } = create();
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(root(el).dataset['drawer']).toBe('closed');
+
+      requestRightPanelEntry('skill.source', { name: 'review-pr' });
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root(el).dataset['drawer']).toBe('open');
+      });
+    } finally {
+      const stale = pendingRightPanelRequest();
+      if (stale) acknowledgeRightPanelRequest(stale.token);
+      window.matchMedia = originalMatchMedia;
     }
   });
 

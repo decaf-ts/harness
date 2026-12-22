@@ -15,12 +15,18 @@ import {
   HARNESS_UI_API_TOKEN,
   HARNESS_WORKSPACE_API,
   ThemePaletteService,
+  requestRightPanelEntry,
 } from '@harness/ui';
 import { provideGenui } from '@harness/gen-ui';
 import { SLOT_REGISTRY } from '@harness/slots';
 import { SHELL_SLOTS } from './components/shell/slot.directive';
 import { PageSlotsService } from './services/page-slots.service';
-import { AGENT_CHAT_TRANSPORT, AgentChatService } from '@harness/agent';
+import {
+  AGENT_CHAT_TRANSPORT,
+  AGENT_SKILL_PREVIEW_OPENER,
+  AGENT_SKILL_TRANSPORT,
+  AgentChatService,
+} from '@harness/agent';
 import { AppRoutes } from './AppRoutes';
 import { IonicRouteStrategy } from '@ionic/angular';
 import { harnessApiBaseInterceptor } from './services/harness-api-base.interceptor';
@@ -61,6 +67,11 @@ export const appConfig: ApplicationConfig = {
     { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
     { provide: HARNESS_PREFERENCES_API, useExisting: HarnessApiClient },
     { provide: AGENT_CHAT_TRANSPORT, useExisting: HarnessAgentChatTransport },
+    { provide: AGENT_SKILL_TRANSPORT, useExisting: HarnessApiClient },
+    {
+      provide: AGENT_SKILL_PREVIEW_OPENER,
+      useValue: (name: string) => requestRightPanelEntry('skill.source', { name }),
+    },
     AgentChatService,
   ],
 };

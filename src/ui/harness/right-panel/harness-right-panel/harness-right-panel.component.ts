@@ -4,10 +4,14 @@
  * @summary Mounted as the single `shell.right` entry of `WorkspacePageModel`. Renders a tab
  * strip with the open tabs, a close button per tab and a `+` button that opens a launcher tab;
  * the launcher lists the panel plugins registered in `rightPanelEntries()` as "Open" cards and
- * opens the chosen plugin in a tab. Every open plugin tab stays mounted and inactive panels are
- * hidden, so plugin state (for example the browser session) survives tab switches. Tabs follow
- * the WAI-ARIA tabs pattern: `tablist`/`tab`/`tabpanel`, roving `tabindex`, ArrowLeft/ArrowRight
- * wrap, Home/End jump and Enter/Space activation.
+ * opens the chosen plugin in a tab (entries with `showInLauncher: false` are never listed, only
+ * opened through `requestRightPanelEntry`). Every open plugin tab stays mounted and inactive
+ * panels are hidden, so plugin state (for example the browser session) survives tab switches.
+ * A pending external request (`pendingRightPanelRequest`) opens or activates the requested
+ * entry's tab, forwards its `data` as component inputs and is acknowledged once; a request
+ * issued before this panel mounted is served on mount, while a remounted panel does not re-serve
+ * an old one. Tabs follow the WAI-ARIA tabs pattern: `tablist`/`tab`/`tabpanel`, roving
+ * `tabindex`, ArrowLeft/ArrowRight wrap, Home/End jump and Enter/Space activation.
  * @class HarnessRightPanelComponent
  * @memberOf module:ui/harness/right-panel/harness-right-panel/harness-right-panel.component
  */
@@ -16,6 +20,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   signal,
 } from "@angular/core";
@@ -31,8 +36,12 @@ import {
 } from "@decaf-ts/for-angular";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../api/harness-api.service";
 import { WorkspaceService } from "../../workspaces/workspace.service";
-import { rightPanelEntries } from "./right-panel.registry";
-import type { RightPanelEntry } from "./right-panel.registry";
+import {
+  acknowledgeRightPanelRequest,
+  pendingRightPanelRequest,
+  rightPanelEntries,
+} from "./right-panel.registry";
+import type { RightPanelEntry, RightPanelRequest } from "./right-panel.registry";
 import { harnessRightPanelTheme } from "./theme";
 import type { IHarnessRightPanelTheme } from "./theme";
 
@@ -40,6 +49,8 @@ import type { IHarnessRightPanelTheme } from "./theme";
 interface RightPanelTab {
   readonly id: string;
   readonly entryId: string | null;
+  /** Per-tab inputs supplied by an external request, merged over the entry's static data. */
+  readonly data?: Readonly<Record<string, unknown>>;
 }
 
 @Dynamic()
@@ -83,9 +94,9 @@ export class HarnessRightPanelComponent {
   protected readonly filteredEntries = computed<readonly RightPanelEntry[]>(
     () => {
       const query = this.filter().trim().toLowerCase();
-      const entries = this.entries();
-      if (!query) return entries;
-      return entries.filter((entry) => {
+      const listed = this.entries().filter((entry) => entry.showInLauncher !== false);
+      if (!query) return listed;
+      return listed.filter((entry) => {
         const label = this.translate.instant(entry.labelKey).toLowerCase();
         const description = this.translate
           .instant(entry.descriptionKey)
@@ -97,6 +108,13 @@ export class HarnessRightPanelComponent {
 
   constructor() {
     this.handleAddTab();
+    effect(() => {
+      const request = pendingRightPanelRequest();
+      if (!request) return;
+      const entry = this.entries().find((candidate) => candidate.id === request.id);
+      if (!entry) return;
+      this.handleServeRequest(request, entry);
+    });
   }
 
   /** Element id of a tab button. */
@@ -116,11 +134,18 @@ export class HarnessRightPanelComponent {
   }
 
   /**
-   * Inputs forwarded to the mounted component of an entry: its static `data` merged with the
-   * host context inputs named in `hostInputs` (`sessionId`, `apiBaseUrl`, `apiToken`).
+   * Inputs forwarded to the mounted component of an entry: its static `data`, the tab's request
+   * `data`, and the host context inputs named in `hostInputs` (`sessionId`, `apiBaseUrl`,
+   * `apiToken`).
    */
-  protected inputsFor(entry: RightPanelEntry): Record<string, unknown> {
-    const inputs: Record<string, unknown> = { ...(entry.data ?? {}) };
+  protected inputsFor(
+    entry: RightPanelEntry,
+    tab?: RightPanelTab
+  ): Record<string, unknown> {
+    const inputs: Record<string, unknown> = {
+      ...(entry.data ?? {}),
+      ...(tab?.data ?? {}),
+    };
     if (!entry.hostInputs?.length) return inputs;
     const context: Record<string, unknown> = {
       sessionId: this.page.activeSessionId() ?? undefined,
@@ -171,13 +196,22 @@ export class HarnessRightPanelComponent {
   }
 
   /**
-   * Opens a panel entry from the launcher: activates the existing tab of that entry and closes
-   * the launcher tab, or turns the launcher tab into the entry tab.
+   * Opens a panel entry from the launcher or an external request: activates the existing tab of
+   * that entry (updating its request data when supplied) and closes the launcher tab, or turns
+   * the launcher tab into the entry tab.
    */
-  protected handleOpenEntry(entry: RightPanelEntry): void {
+  protected handleOpenEntry(
+    entry: RightPanelEntry,
+    data?: Readonly<Record<string, unknown>>
+  ): void {
     const activeId = this.activeId();
     const existing = this.tabs().find((tab) => tab.entryId === entry.id);
     if (existing) {
+      if (data !== undefined) {
+        this.tabs.update((tabs) =>
+          tabs.map((tab) => (tab.id === existing.id ? { ...tab, data } : tab))
+        );
+      }
       this.activeId.set(existing.id);
       if (activeId !== null && activeId !== existing.id)
         this.handleClose(activeId);
@@ -188,16 +222,25 @@ export class HarnessRightPanelComponent {
     if (active && active.entryId === null) {
       this.tabs.update((tabs) =>
         tabs.map((tab) =>
-          tab.id === active.id ? { ...tab, entryId: entry.id } : tab
+          tab.id === active.id ? { ...tab, entryId: entry.id, data } : tab
         )
       );
       this.scrollActiveIntoView();
       return;
     }
-    const tab: RightPanelTab = { id: this.nextTabId(), entryId: entry.id };
+    const tab: RightPanelTab = { id: this.nextTabId(), entryId: entry.id, data };
     this.tabs.update((tabs) => [...tabs, tab]);
     this.activeId.set(tab.id);
     this.scrollActiveIntoView();
+  }
+
+  /** Serves one pending external request once: opens or activates its entry and acknowledges it. */
+  private handleServeRequest(
+    request: RightPanelRequest,
+    entry: RightPanelEntry
+  ): void {
+    this.handleOpenEntry(entry, request.data);
+    acknowledgeRightPanelRequest(request.token);
   }
 
   /** Closes a tab and activates a neighbour when the closed tab was active. */

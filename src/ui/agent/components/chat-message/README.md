@@ -55,8 +55,11 @@ in `theme.ts`; every presentation class is a palette utility with its `dark:` pa
 - `code` parts delegate syntax highlighting and copy behavior to the code-block component.
 
 When `parts` contains an attachment, the standalone `attachments` list is suppressed to avoid
-duplicate files. When parts are absent, non-empty `content` is shown as a single paragraph. A
-cyclic tool payload falls back to its string representation instead of throwing.
+duplicate files. When parts are absent, non-empty `content` is shown as a single paragraph; a
+user-role content that carries references (`@path`, `@folder/`, `/skill`) renders through
+`ngx-decaf-chat-reference-text` instead, so file, folder and skill chips show there too, while
+assistant text stays plain. A cyclic tool payload falls back to its string representation
+instead of throwing.
 
 ## Behavior contracts
 
