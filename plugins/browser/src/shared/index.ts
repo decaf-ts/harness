@@ -9,3 +9,4 @@ export * from "./permissions.js";
 export * from "./protocol.js";
 export * from "./settings.js";
 export * from "./url-policy.js";
+export * from "./view-source.js";

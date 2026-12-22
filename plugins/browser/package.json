@@ -70,6 +70,7 @@
     "@decaf-ts/integrations": "^1.8.0",
     "@decaf-ts/ui-decorators": "^1.8.0",
     "@nestjs/common": "^12.5.1",
+    "playwright-core": "1.65.0",
     "reflect-metadata": "^0.2.2"
   },
   "devDependencies": {

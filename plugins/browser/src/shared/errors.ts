@@ -3,6 +3,7 @@
  * @description Error hierarchy of the browser plugin.
  */
 import { BaseError, InternalError, NotFoundError } from "@decaf-ts/db-decorators";
+import type { IBrowserNoChromeInfo } from "./protocol.js";
 
 /**
  * @description Base error for browser plugin failures.
@@ -22,13 +23,17 @@ export class BrowserError extends InternalError {
 /**
  * @description Raised when a browser settings patch or request is malformed.
  * @param {string | Error | unknown} msg - failure message or cause.
+ * @param {string} [field] - name of the failing field, when one field is at fault.
  * @class BrowserValidationError
  * @extends BrowserError
  * @category Plugins
  */
 export class BrowserValidationError extends BrowserError {
-  constructor(msg: string | Error | unknown) {
+  readonly field: string | undefined;
+
+  constructor(msg: string | Error | unknown, field?: string) {
     super(msg, "BrowserValidationError", 422);
+    this.field = field;
   }
 }
 
@@ -72,6 +77,35 @@ export class BrowserNotFoundError extends NotFoundError {
 export class BrowserDisabledError extends BrowserError {
   constructor(msg: string | Error | unknown) {
     super(msg, "BrowserDisabledError", 403);
+  }
+}
+
+/**
+ * @description Raised when an owned view is opened while the view limit is reached.
+ * @param {string | Error | unknown} msg - failure message or cause.
+ * @class BrowserBusyError
+ * @extends BrowserError
+ * @category Plugins
+ */
+export class BrowserBusyError extends BrowserError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "BrowserBusyError", 409);
+  }
+}
+
+/**
+ * @description Raised when no Chrome executable passes the discovery.
+ * @param {IBrowserNoChromeInfo} info - payload telling the user what was searched and how to install one.
+ * @class BrowserNoChromeError
+ * @extends BrowserError
+ * @category Plugins
+ */
+export class BrowserNoChromeError extends BrowserError {
+  readonly info: IBrowserNoChromeInfo;
+
+  constructor(info: IBrowserNoChromeInfo) {
+    super("No Chrome, Chromium or Edge was found on the server", "BrowserNoChromeError", 503);
+    this.info = info;
   }
 }
 

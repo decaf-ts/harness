@@ -151,11 +151,126 @@ export interface IBrowserPermAskEndEvent {
   readonly id: number;
 }
 
+/** Result of checking one Chrome candidate during discovery. */
+export type BrowserCandidateOutcome = "unset" | "missing" | "not-executable" | "launch-failed" | "ok";
+
+/** Family of places the discovery found (or looked for) a browser in. */
+export type BrowserChromeSource =
+  | "exec-path"
+  | "externals"
+  | "configured"
+  | "env"
+  | "system"
+  | "playwright-cache"
+  | "none";
+
+/** One candidate checked by the Chrome discovery, in discovery order. */
+export interface IBrowserSearchedCandidate {
+  readonly source: BrowserChromeSource;
+  /** Path that was checked, or the name of the key that is not set. */
+  readonly candidate: string;
+  readonly outcome: BrowserCandidateOutcome;
+}
+
+/** The build the in-app installer downloads for this platform. */
+export interface IBrowserInstallDownload {
+  readonly browser: string;
+  readonly version: string;
+  readonly url: string;
+  /** Largest size, in bytes, the install may reach on disk. */
+  readonly maxBytes: number;
+}
+
+/** Structured, secret-free payload of the no-chrome state. */
+export interface IBrowserNoChromeInfo {
+  readonly state: "no-chrome";
+  readonly platform: string;
+  readonly arch: string;
+  readonly searched: readonly IBrowserSearchedCandidate[];
+  readonly install: {
+    /** Manual commands of the platform, unverified suggestions included. */
+    readonly commands: readonly string[];
+    readonly note: string;
+    /** Absent when the platform has no downloadable build. */
+    readonly download?: IBrowserInstallDownload;
+  };
+}
+
+/** State of the in-app browser install job. */
+export type BrowserInstallState =
+  | "idle"
+  | "downloading"
+  | "extracting"
+  | "verifying"
+  | "installing-deps"
+  | "ready"
+  | "failed";
+
+/** Failure code of the in-app browser install job. */
+export type BrowserInstallFailureCode =
+  | "install-failed"
+  | "install-verify-failed"
+  | "install-timeout"
+  | "install-too-large"
+  | "unsupported-platform";
+
+/** Outcome of the Linux system-libraries step. */
+export type BrowserInstallDepsStatus = "running" | "installed" | "declined" | "unavailable" | "failed";
+
+/** Linux system-libraries step of the install job. */
+export interface IBrowserInstallDeps {
+  readonly status: BrowserInstallDepsStatus;
+  /** Exact command the server runs through the system permission dialog. */
+  readonly command?: string;
+  /** Command the user can run in a terminal instead. */
+  readonly manualCommand?: string;
+}
+
+/** Install job snapshot, also the payload of the `install` SSE event. */
+export interface IBrowserInstallEvent {
+  readonly t: "install";
+  readonly state: BrowserInstallState;
+  /** Download progress between 0 and 1, best effort. */
+  readonly progress?: number;
+  readonly error?: string;
+  readonly code?: BrowserInstallFailureCode;
+  readonly deps?: IBrowserInstallDeps;
+}
+
+/** Handlers a panel passes to an install feed. */
+export interface IBrowserInstallFeedHandlers {
+  /** Called for every install state change, the current one included. */
+  onEvent(event: IBrowserInstallEvent): void;
+  /** Called when a request or the stream fails. */
+  onError?(message: string): void;
+}
+
+/** Transport of the in-app browser install used by the panel. */
+export interface IBrowserInstallFeed {
+  /** Asks the server to start the install, then follows its progress. */
+  start(handlers: IBrowserInstallFeedHandlers): void;
+  /** Asks the server to cancel the running install. */
+  cancel(): void;
+  /** Stops following the install without cancelling it. */
+  close(): void;
+}
+
 /** Stream error event. */
 export interface IBrowserErrorEvent {
   readonly t: "error";
   readonly code: string;
   readonly message?: string;
+  /** Present when `code` is `no-chrome`. */
+  readonly noChrome?: IBrowserNoChromeInfo;
+}
+
+/** Last event of a view stream: the view ended with this close code. */
+export interface IBrowserCloseEvent {
+  readonly t: "close";
+  readonly code: number;
+  readonly reason?: string;
+  /** Present when the view closed because no browser was found. */
+  readonly noChrome?: IBrowserNoChromeInfo;
 }
 
 /** Any server event pushed to the panel. */
