@@ -196,7 +196,9 @@ The browser keeps its create-folder row, and the host's own chooser is offered w
     disabled.
 27. WHEN the user activates create THEN the component SHALL call `createFolder(listedPath,
     trimmedName)` once, clear the name input, and list the returned path (or the listed path
-    when the source returns `''`).
+    when the source returns `''`). WHEN the answer arrives after the user went to another folder THEN
+    the list SHALL stay where the user is. (Amended 2026-12-21 in review round 2: accepted by the
+    orchestrator, reversible, pending the owner's confirmation.)
 28. IF `createFolder` fails THEN the list SHALL show its message with `role="alert"` and keep the
     typed name.
 29. WHERE `pickPath` is given the component SHALL render a host-chooser button (translated

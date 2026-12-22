@@ -323,8 +323,8 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
   /**
    * @description Create a folder in the listed one and list it.
    * @summary The typed name survives a failure. An answer that arrives after the list closed is
-   * dropped, and one that arrives after the user asked for another folder does not move the list; the
-   * folder exists all the same.
+   * dropped, and one that arrives after the user asked for another folder does not move the list (it only
+   * refreshes the parent when the user is back there); the folder exists all the same.
    * @returns {void}
    * @method
    */
@@ -345,8 +345,12 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
         next: (created) => {
           this.creating.set(false);
           if (session !== this.session) return;
-          this.folderName.set("");
-          if (listing !== this.listing) return;
+          if (this.folderName().trim() === name) this.folderName.set("");
+          if (listing !== this.listing) {
+            // The user moved on; back in the parent, its rows may predate the new folder.
+            if (this.requestedPath() === parent) this.list(parent);
+            return;
+          }
           const startDir = this.startDir()?.trim();
           // A symlinked `startDir` answers its real path, outside the limit: use the joined one.
           const outside =
@@ -415,7 +419,9 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
 
   /**
    * @description Empty the text of the kit input whose clear button was clicked.
-   * @summary Runs before the kit drops its own value, so {@link syncText} finds the text empty.
+   * @summary Runs before the kit drops its own value, so {@link syncText} finds the text empty. The
+   * kit then removes the button, so its input takes the focus: with the focus nowhere, Escape would
+   * close the dialog instead of the list.
    * @param {Event} event - the click, in the capture phase.
    * @returns {void}
    * @method
@@ -425,6 +431,7 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
     if (!button) return;
     const list = this.listRef()?.nativeElement;
     (list?.contains(button) ? this.folderName : this.value).set("");
+    button.closest("ngx-decaf-input")?.querySelector("input")?.focus();
   };
 
   /**

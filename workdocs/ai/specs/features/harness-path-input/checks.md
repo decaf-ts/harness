@@ -88,7 +88,7 @@ Proof: run unit | ✓ [C16]
 **C39** - Focus is never lost: after a listing replaces or disables the focused control it is inside the list, and after the list closes by a choice or Escape it is on the browse button
 Proof: run unit | ✓ [C39]
 
-**C40** - Inside an open `DcfHarnessModalComponent`, with focus in the list or in another field of the modal, the first Escape closes only the list and the second closes the modal (AC 16)
+**C40** - Inside an open `DcfHarnessModalComponent`, with focus in the list or in another field of the modal, the first Escape closes only the list and the second closes the modal, also right after the clear button of the field (AC 16)
 Proof: run unit | ✓ [C40]
 
 ### S3 - Choosing a folder or a file
@@ -125,7 +125,7 @@ Proof: run unit | ✓ [C25]
 **C26** - The create button is disabled for a blank name and while a create is pending (AC 26)
 Proof: run unit | ✓ [C26]
 
-**C27** - Create calls `createFolder(listedPath, trimmedName)` once, clears the name and lists the returned path, or the listed path when the source returns `''`; an answer that arrives after the user went to another folder does not move the list (AC 27)
+**C27** - Create calls `createFolder(listedPath, trimmedName)` once, clears the name and lists the returned path, or the listed path when the source returns `''`; an answer that arrives after the user went to another folder does not move the list nor erase a name typed since, and refreshes the parent when the user is back there (AC 27)
 Proof: run unit | ✓ [C27]
 
 **C28** - A failed create shows its message in `role="alert"` and keeps the typed name (AC 28)
@@ -200,6 +200,6 @@ Proof: walk - run the live scenario of `IMPLEMENTER-PROMPT.md` on the probe page
 
 - **Settled mid-build:** AC 4 in file mode, 2026-12-21, relayed by the orchestrator - owner, asked whether reopening with a file already chosen should open the list in that file's folder: "sim, na pasta dele"
 - **Dispatched:** none
-- **Boundary:** C1-C9, C30, C36-C38, C44 closed at `7434242`; C10-C16, C39, C40 at `28b3019`; C17-C24 at `124b732`; C25-C29, C41, C42 at `ed68bb7`; C31-C35, C43, C45 at `7558bef`; C46 and the late answer of C27 at `fe0cb7f`
+- **Boundary:** C1-C9, C30, C36-C38, C44 closed at `7434242`; C10-C16, C39, C40 at `28b3019`; C17-C24 at `124b732`; C25-C29, C41, C42 at `ed68bb7`; C31-C35, C43, C45 at `7558bef`; C46 and the late answer of C27 at `fe0cb7f`; the clear button of C40 and the rest of C27 at the fix of review round 2
 - **Abandoned:** none
 - **Walked:** C11 and C43 on the probe page (`evidence/probe`, script `evidence/scenario.js`), Chromium, 2026-12-21: the five steps of the live scenario, from the browse button of each field and from the modal

@@ -55,7 +55,9 @@ readonly createFolder = (path: string, name: string) => this.api.workspacePicker
   returns it to the browse button, unless the user holds it outside the component.
 - Names render as given (`normal-case`), never capitalized.
 - A router navigation, or taking the field off the page, does not change the value (see Gotchas).
-- A create answer that arrives after the user went to another folder does not move the list.
+- A create answer that arrives after the user went to another folder does not move the list; back in the
+  parent folder, it refreshes the rows.
+- The clear button leaves the focus on its input, so Escape still closes the list before the modal.
 
 ## Gotchas
 
