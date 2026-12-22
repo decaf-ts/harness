@@ -129,6 +129,6 @@ Proof: run unit | ✓ C7 AGENTS module map lists src/ui and every plugins direct
 
 - **Settled mid-build:** none
 - **Dispatched:** none
-- **Boundary:** C1, C3-C8 at `29504db` (C5-C7 behaviour from `fb57154`); C9-C16 at `29504db`; C17, C18 at `fb57154`; C20-C22 at `77c20d6`; C2, C19, C23 in the last commit
+- **Boundary:** C1, C3-C8 at `29504db` (C5-C7 behaviour from `fb57154`); C9-C16 at `29504db`; C17, C18 at `fb57154`; C20-C22 at `77c20d6`; C2, C19, C23 at `89d8f52`
 - **Abandoned:** none
 - **Walked:** C19 - isolated API and client, workspace > right panel > Terminal card > `echo plugin-ui-ok`, then `/settings/terminal`; wide and 390 px, light and dark; the 8 AFTER screenshots are pixel-identical to the BEFORE ones (`evidence/after-live-scenario.txt`)

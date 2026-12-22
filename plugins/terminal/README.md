@@ -135,7 +135,8 @@ Live and replayable events are appended to the session log with
 (`ngx-decaf-terminal`), a terminal panel over the `/terminal/pty` routes. Its inputs
 are `sessionId` (PTY owner), `apiBaseUrl`, `apiToken` and `transport`. The harness
 client compiles it from source; until the ng-packagr build exists, the published
-`./ui` subpath carries the shared models and types, without the component.
+`./ui` subpath carries the shared models and types only: the component, the client and
+the transport helpers below are not importable from the installed package yet.
 
 ### Replace the transport
 

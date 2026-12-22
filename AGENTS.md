@@ -220,8 +220,8 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
   workspaces/  workspaces page and files inspector contributions
 tests/         unit and integration suites (tests/unit, tests/integration);
-               Angular unit specs are *.spec.ts beside their source in src/frontend/src
-               and plugins/*/src/ui
+               Angular unit specs are *.spec.ts beside their source in src/frontend/src,
+               src/ui and plugins/*/src/ui
 workdocs/      evidence, reports, screenshot comparisons (not published)
 ```
 

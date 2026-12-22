@@ -58,7 +58,7 @@ required: the 26 moved frontend tests and the 4 `terminal-panel*` tests (C13, C1
 
 ## Implementation
 
-Four slices, five commits on `spec/terminal-plugin-owned-ui`; nothing pushed.
+Four slices, five commits and one follow-up (documents and `proofs.md`) on `spec/terminal-plugin-owned-ui`; nothing pushed.
 
 | Commit | Slice | What changed |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ Four slices, five commits on `spec/terminal-plugin-owned-ui`; nothing pushed.
 | `fb57154` | 1 | root shims deleted; `TerminalEnvironment` in `backend/config.ts`; `TERMINAL_DEFAULTS` feeds the model and the environment; PTY frames and `TerminalPtyTransport` declared once in `shared/contracts.ts`; dependencies split by layer in the manifest and the lock file; `./bundle` maps to `backend/bundle` |
 | `29504db` | 2 | `src/ui/terminal` moved to `plugins/terminal/src/ui`; client configs, Tailwind, runner and `peer-dedup` point at it; `@harness/terminal` alias deleted; structure test and entry spec |
 | `77c20d6` | 3 | `TERMINAL_PTY_TRANSPORT`, `provideTerminalPtyTransport`, precedence in `requireTransport`, three precedence tests |
-| last commit | 4 | `AGENTS.md`, `PARITY.md`, two skills, plugin documents, C2 and C23, AFTER evidence, this report |
+| `89d8f52` | 4 | `AGENTS.md`, `PARITY.md`, two skills, plugin documents, C2 and C23, AFTER evidence, this report |
 
 What got simpler: 13 shim files gone, one home instead of two for the UI and for the PTY frames, one literal instead of
 two for the defaults, one alias less in five configs. `TerminalPtyProcessStatus` is now `TerminalPtyStatus`.
@@ -102,6 +102,11 @@ For the modal task: its two "follows the dark palette" tests fail in the unfilte
 `npm run test:frontend -- '../../ui/harness/modal/**/*.spec.ts'` (the form `angular.json` uses), and pass with
 `'../ui/harness/modal/**/*.spec.ts'` (the form its `checks.md` uses) and when the section spec runs alone. The cause was
 not investigated; a leak between spec files is only a guess.
+
+`check_proofs.py` (`proofs.md`): 42 pass, 1 fail. The fail is the exit code of `Run fe`, explained above; every check row
+passes. In the run before it, `terminal-approval-timeout.test.ts` (C18) failed once: `Run server` took 49 s instead of 8 s
+with other tasks working in the checkout. The error text was not kept, so load is only the likely cause. The suite passed
+in every other run: after slices 1, 2 and 4, twice alone afterwards, and in the final proof run.
 
 Pin before and after:
 
@@ -150,7 +155,7 @@ Keyboard walk, status, computed colours, box and the open request are in `eviden
 - DECISION FLAGGED FOR REVIEW: the `AGENTS.md` test-tree rule names `src/ui/` too vs only `plugins/*/src/ui` — the rule said specs live only under `src/frontend/src`, but `src/ui` already holds many.
 - DECISION FLAGGED FOR REVIEW: `TERMINAL_DEFAULTS` is not exported from `./shared` or the package root vs exporting it — no consumer needs it, and the table constants beside it are not exported either.
 - C5 also compares the lock file entry with the manifest, because it was edited by hand. No install was run.
-- The advisor tool of the harness, a reviewer model, was consulted once before slice 1. It wrote nothing.
+- The advisor tool of the harness, a reviewer model, was consulted before slice 1 and after slice 4. It wrote nothing.
 - Kit findings worth a ticket: none.
 
 ### Documented symbols
