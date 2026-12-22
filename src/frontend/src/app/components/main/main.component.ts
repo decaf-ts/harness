@@ -50,7 +50,10 @@ import {
 } from "@decaf-ts/harness/shared";
 import { asError } from "../../utils/errors";
 import { withinLimit } from "../settings-menu/settings-menu.component";
-import type { SettingsRefresh } from "../settings-menu/settings-menu.component";
+import type {
+  SettingsRefresh,
+  SettingsToggle,
+} from "../settings-menu/settings-menu.component";
 import type { PluginSettingsEntry } from "../../pages/settings/plugin-settings.registry";
 import type { IMainTheme } from "./main.theme";
 import { mainTheme } from "./main.theme";
@@ -75,6 +78,9 @@ const SAVING_BUTTONS = { submit: { icon: "loader-2" } };
 
 /** Page name holding the settings sections with a save in progress, by section key. */
 const SAVING = "settings-saving";
+
+/** Page name holding the plugins with a toggle in progress, by plugin name. */
+const TOGGLING = "settings-toggling";
 
 /** Structural view of the renderer session owned by the library renderer directive. */
 interface RendererSessionHost {
@@ -153,12 +159,6 @@ export class MainComponent {
   readonly plugin = input<HarnessPluginStatus | string | undefined>();
 
   readonly page = input<string>("settings");
-
-  /** Sequence guard for asynchronous plugin toggles. */
-  private toggleSeq = 0;
-
-  /** Whether a plugin toggle request is in flight. */
-  private togglePending = false;
 
   /** Last form-level save error message, or `null` when none is shown. */
   protected readonly submitError = signal<string | null>(null);
@@ -288,6 +288,14 @@ export class MainComponent {
     }
   );
 
+  /** Result of the last plugin toggle, reading the page store by page key. */
+  private readonly resolvedToggle = computed<SettingsToggle | undefined>(() => {
+    const key = this.model();
+    return typeof key === "string"
+      ? this.pageService.select<SettingsToggle>(key, "toggled")()
+      : undefined;
+  });
+
   /**
    * Model handed to the renderer, with its `enabled` field reflecting the installed plugin
    * status when the model declares that field. The status is read untracked: a new instance makes the
@@ -313,11 +321,6 @@ export class MainComponent {
 
   constructor() {
     effect(() => {
-      this.resolvedPlugin();
-      this.toggleSeq++;
-      this.togglePending = false;
-    });
-    effect(() => {
       this.resolvedModel();
       this.clearServerFieldError();
       this.submitError.set(null);
@@ -326,13 +329,23 @@ export class MainComponent {
       const refresh = this.resolvedRefresh();
       if (refresh) untracked(() => this.refreshFields(refresh));
     });
+    effect(() => {
+      const toggle = this.resolvedToggle();
+      if (toggle)
+        untracked(() => {
+          if (this.resolvedModel() === toggle.model)
+            this.setFieldValue("enabled", toggle.enabled);
+        });
+    });
     // After every render: the form is mounted later than the state it has to show, and the library
     // releases its submit gate when a submit completes.
     afterEveryRender({ write: () => this.gateSubmit() });
   }
 
   /**
-   * Routes renderer events: only a change of the model's `enabled` field toggles the plugin.
+   * Routes renderer events: only a change of the model's `enabled` field toggles the plugin. A
+   * plugin accepts one toggle at a time: another click is ignored, and the switch shows the
+   * resulting status when the toggle ends.
    * @param {unknown} event - Event bubbled through the renderer's `listenEvent` output.
    * @returns {void}
    */
@@ -348,11 +361,10 @@ export class MainComponent {
     )?.target;
     if (target?.name !== "enabled") return;
     const plugin = this.resolvedPlugin();
-    if (!plugin || this.togglePending) return;
+    if (!plugin || this.pageService.select<boolean>(TOGGLING, plugin.name)())
+      return;
     const next = payload.value === true || String(payload.value) === "true";
-    const seq = ++this.toggleSeq;
-    this.togglePending = true;
-    void this.applyPluginEnabled(plugin, next, seq);
+    void this.applyPluginEnabled(plugin, next);
   }
 
   /**
@@ -504,30 +516,29 @@ export class MainComponent {
   }
 
   /**
-   * Calls the toggle endpoint, then republishes the status and shows it in the `enabled` field; a
-   * failure moves only that field back. The other fields keep what the user typed.
+   * Calls the toggle endpoint and shows the resulting status in the `enabled` field; a failure moves
+   * only that field back. The other fields keep what the user typed.
    */
   private async applyPluginEnabled(
     plugin: HarnessPluginStatus,
-    enabled: boolean,
-    seq: number
+    enabled: boolean
   ): Promise<void> {
+    const section = this.resolvedSection();
+    this.pageService.set(TOGGLING, { [plugin.name]: true });
+    let status = plugin;
     try {
-      const result = await this.api.setPluginEnabled(plugin.name, enabled);
-      const statuses = await this.api
-        .pluginStatuses()
-        .catch((): HarnessPluginStatus[] => []);
-      if (seq !== this.toggleSeq) return;
-      const refreshed = statuses.find(
-        (status) => status.name === plugin.name
-      ) ??
-        statuses.find((status) => status.id === plugin.id) ?? {
+      const result = await withinLimit(
+        this.api.setPluginEnabled(plugin.name, enabled)
+      );
+      const statuses = await withinLimit(this.api.pluginStatuses()).catch(
+        (): HarnessPluginStatus[] => []
+      );
+      status = statuses.find(({ name }) => name === plugin.name) ??
+        statuses.find(({ id }) => id === plugin.id) ?? {
           ...plugin,
           ...(result ?? {}),
           enabled,
         };
-      this.republishPlugin(refreshed);
-      this.setFieldValue("enabled", refreshed.enabled);
       void getNgxToast().success(
         this.translate.instant(
           enabled ? "main.pluginEnabledToast" : "main.pluginDisabledToast",
@@ -535,19 +546,36 @@ export class MainComponent {
         )
       );
     } catch (error) {
-      if (seq !== this.toggleSeq) return;
       void getNgxToast().error(
         `${this.translate.instant("main.pluginToggleError")} ${asError(error).message}`
       );
-      this.setFieldValue("enabled", plugin.enabled);
     } finally {
-      if (seq === this.toggleSeq) this.togglePending = false;
+      this.pageService.clear(TOGGLING, plugin.name);
     }
+    this.publishToggle(section, status);
   }
 
-  /** Publishes the refreshed plugin status back through the page store when `plugin` is a key. */
-  private republishPlugin(plugin: HarnessPluginStatus): void {
+  /**
+   * Shows the status a toggle ended with. The user may have left the section and returned: the form
+   * on screen gets the status, a section still loading is loaded again because it may have read the
+   * status before the toggle landed, and another section is left alone.
+   */
+  private publishToggle(
+    section: string | undefined,
+    plugin: HarnessPluginStatus
+  ): void {
     const key = this.plugin();
-    if (typeof key === "string") this.pageService.set(key, { plugin });
+    if (typeof key !== "string") {
+      this.setFieldValue("enabled", plugin.enabled);
+      return;
+    }
+    if (this.resolvedSection() !== section) return;
+    const model = this.resolvedModel();
+    if (!model) {
+      void this.resolvedReload()?.({});
+      return;
+    }
+    const toggled: SettingsToggle = { model, enabled: plugin.enabled };
+    this.pageService.set(key, { plugin, toggled });
   }
 }

@@ -43,6 +43,7 @@ const MAIN_PROPS = [
   'component',
   'componentInputs',
   'refreshed',
+  'toggled',
 ] as const;
 
 /** Values written into a mounted settings form after a save. */
@@ -77,6 +78,14 @@ export function withinLimit<T>(request: Promise<T>): Promise<T> {
     );
   });
   return Promise.race([request, limit]).finally(() => clearTimeout(timer));
+}
+
+/** Result of a plugin toggle, shown by the switch of a mounted settings form. */
+export interface SettingsToggle {
+  /** Model of the form on screen when the toggle ended. */
+  readonly model: Model;
+  /** Resulting plugin status. */
+  readonly enabled: boolean;
 }
 
 /** Page name used to publish the settings model. */
@@ -205,15 +214,13 @@ export class SettingsMenuComponent {
       this.pageService.set(PAGE, { state: 'notFound' });
       return;
     }
-    // Published while loading too: a save that ends now must restart this load, which may have read
-    // the settings before the save landed.
-    if (entry.save) {
-      this.pageService.set(PAGE, {
-        section: entry.key,
-        save: entry.save,
-        reload: (saved: Record<string, unknown>) => this.refreshModel(entry, saved),
-      });
-    }
+    // Published while loading too: a save or a plugin toggle that ends now must restart this load,
+    // which may have read the settings or the plugin status before it landed.
+    this.pageService.set(PAGE, {
+      section: entry.key,
+      save: entry.save,
+      reload: (saved: Record<string, unknown>) => this.refreshModel(entry, saved),
+    });
     try {
       const [values, statuses] = await Promise.all([
         entry.load ? entry.load(this.api) : Promise.resolve({ id: entry.key }),
@@ -228,7 +235,6 @@ export class SettingsMenuComponent {
           componentInputs: values,
           title: pluginTitle(entry),
           plugin,
-          reload: () => this.loadMain(key),
         });
         return;
       }
