@@ -241,6 +241,7 @@ required: C34, with the existing `files-open.test.ts`, `files-plugin-v2.test.ts`
 - planner: not available
 - implementer (backend lane): not available
 - implementer (client lane): not available
+- implementer (U8): not available
 
 ## Implementation: backend lane (K0, A1, A2, A3, A4)
 
@@ -447,3 +448,57 @@ Typecheck and lint gates: `npx tsc -p tsconfig.json --noEmit`, `npx tsc -p plugi
 - `plugins/files/src/ui/index.ts`: entry exports; `HarnessWorkspaceFilesTab`: public inputs/outputs and theme.
 
 **check_proofs:** `python3 /home/demerson/development/saaskit/utils/ai/skills/spec-lean/scripts/check_proofs.py workspace-files-tab-parity` ran at HEAD after the client lane commits: 20 pass, 33 fail. The failures are the U1-U7 `run fe` proofs whose command in `checks.md` uses `../../plugins/...` (resolves no tests; the explicit `../../../plugins/...` run above passes 38 tests), the U8 checks (C35-C38, C40-C41, C43, live walk C42) left for the later run by dispatch, and the shared dirty tree of neighbour lanes.
+
+
+## Implementation: U8 (host contract, lifecycle checks, live walk and docs)
+
+Implemented by the client implementer on branch `spec/terminal-plugin-owned-ui`, in place. Commits:
+
+| Slice | Commit | Subject |
+| --- | --- | --- |
+| U8 | `35ee4937` | `DECAF-895 feat(files): U8 host contract, lifecycle checks and docs` |
+| U8 live fixes | `80016db6` | `DECAF-895 fix(files): fill files tab host and position context menu` |
+
+### Built
+
+- **Right panel host contract:** `RightPanelEntry` gained optional `shortcut` and the host context now supplies `workspaceId`, `workspacePath`, `defaultEditor`, `sessionId`, `apiBaseUrl` and `apiToken` only for names listed in `hostInputs`. `files-panel.registration.ts` registers `files.panel` with `shortcut: "Mod+P"`; the panel listens on the document while mounted, prevents the browser print dialog for Ctrl+P/Meta+P without Shift/Alt and calls the existing `requestRightPanelEntry(id, { focusRequest })` request signal (no second signal). The root shell already opens the region or narrow drawer from that signal. `DcfHarnessWorkspaceFilesTab` keeps one tab (reuses the open one) and receives a new `focusRequest` each press.
+- **Chat receiver:** `DcfHarnessComposerInsertService` (`src/ui/harness/workspaces/composer-insert.service.ts`, exported from `@harness/ui`) is the root signal bridge (`request` has `{ id, text }`, `insert(text)` and `addReference(path)` -> `@path `). `app.config.ts` provides `WORKSPACE_FILES_CHAT` with `useExisting` of the service. `HarnessWorkspaceChatComponent` watches the request signal and calls `composer.insertAtCursor` once per request; the chat template, session strip and `workspace.service.ts` are untouched.
+- **Lifecycle, hidden, switch and disabled plugin:** added C37 (width 0 holds no stream and keeps state; showing again opens one stream and relists root + expanded), C38 (workspace switch aborts running requests and watcher, clears expanded/search/file and ignores late answers; `null` shows the pick-a-workspace line and sends no requests; destroy closes the stream and revokes object URLs) and C40 (watch 404 while list 200 marks the plugin disabled, drops search/reveal/add-to-chat/download/save-as, stops reconnect, and keeps tree expansion and file view working). The dead duplicate `return` in the watch-failure branch was removed.
+- **Docs:** updated `plugins/files/AGENTS.md`, `plugins/files/README.md`, the component README, `src/ui/harness/README.md`, the right-panel README, the root `AGENTS.md` module map and rules, and `PARITY.md` files section; added state entries AD-060..AD-065 in `workdocs/ai/specs/STATE.md`; corrected `checks.md` `Run fe` to `../../../plugins/files/src/ui/**/*.spec.ts`.
+- **Live walk fixes:** the component host was inline/zero height inside the right-panel tabpanel, so the tree body rendered with height 0; fixed in `harness-workspace-files-tab.component.scss` (`:host { width: 100%; height: 100%; min-height: 0 }`). The context menu's `menuPanel` carried `fixed` with `left/top` applied to the `ngx-decaf-dropdown` host instead of the fixed box, placing the menu below the viewport; fixed by giving `menu-host` the fixed positioning and `menuStyle()` and removing `fixed` from the inner panel. C21 now asserts the fixed wrapper carries the clamped coordinates.
+
+### Live walk C42
+
+Scratch copy `/tmp/claude-1000/s/495706334736/scratchpad/files-live.0CqZwL` (`git archive HEAD` at `80016db6`, linked `node_modules`, built root + files + open-with), own free ports `46311` (API) and `46312` (Angular dev server), isolated `HARNESS__HOME`/`PERSISTENCE__ROOT`, mock LLM (`HARNESS__LLM__PROVIDER=mock`), temporary git-less workspace, `PLUGINS__ENABLED__*` files + open-with (restarted without files for the disabled phase). Scripts `evidence/live-enabled.cjs` and `evidence/live-disabled.cjs`; results `evidence/live-enabled-results.json` and `evidence/live-disabled-results.json`; both reported `FAILURES []`.
+
+All eight steps held:
+
+1. `/workspace/<id>` -> right panel Files card -> root rows `assets, docs, empty, node_modules, src, app.log, README.md` (folders first, no dot-files).
+2. Creating `src/live-new.ts` in expanded `src` appeared in 278 ms; creating `docs/new-in-docs.md` in collapsed `docs` left rows unchanged.
+3. Search `app` gave 2 results (`src/app.ts`, `app.log`); settings disabled `node_modules`; closing gave 5 results including `node_modules/pkg/app-helper.js`; Escape restored the tree.
+4. At 320 px opening `src/app.ts` hid the tree and the toggle brought it back; at 640 px the tree sat beside the file; the 320 px file view hides the tree in fill mode.
+5. File menu items in order: Open, Show in folder, Open in Visual Studio Code, Copy path, Add to chat, Download, Save as...; Show in folder 201, Open in Visual Studio Code 201, Copy path copied `/tmp/.../workspace/src/app.ts` and showed `Path copied`, Add to chat changed `hello world` to `hello @src/app.ts world`, Download suggested `app.ts`.
+6. Switching to the Terminal tab and back kept the search text `live`, file `src/live-new.ts` and preserved search results after closing the file (at 320 px fill mode).
+7. Closing the region and pressing Ctrl+P: `defaultPrevented: true`, region open, one Files tab active, search input focused; at 390 px the drawer opened (`data-drawer=open`) with the same state.
+8. Restarting the server without the files plugin: tree and file view loaded (`files/list`/`files/read` 200), only `files/changes` 404; search control, Show in folder, Add to chat, Download and Save as... absent; Open, Open in Visual Studio Code and Copy path remained.
+
+Screenshots (`evidence/after-*.png`, 60 files): tree, tree-expanded, search, search-node-modules, settings, file menu, folder menu, file view, file-view-tree-toggle, empty folder, search-empty, error file view, Ctrl+P, and disabled-plugin tree/menu/file view; light and dark; right region at 320 px and 640 px; page at 390 px drawer (including disabled phase). No dsh screenshot exists; appearance was checked against the cited CSS values and visually reviewed in the captured images.
+
+### Proofs and gates
+
+`PATH="$PWD/node_modules/.bin:$PATH" python3 /home/demerson/development/saaskit/utils/ai/skills/spec-lean/scripts/check_proofs.py workspace-files-tab-parity` at HEAD `80016db6`: **51 pass, 0 fail** (`proofs.md`). The tree was dirty only from neighbour lanes' uncommitted files. The local `PATH` prefix is required because `/bin/sh -c npx tsc` otherwise picks a global TypeScript 5.8.3 and rejects `ignoreDeprecations: "6.0"`; with the local `tsc` 6.0.3 all five Build commands pass. `Run unit` 18 suites / 81 tests; `Run integration` 9 suites; `Run fe` 5 files / 42 tests; `Run host` 6 files / 55 tests; `Run standards` 8 suites / 47 tests; `Run structure` `STRUCTURE OK`.
+
+### Flagged decisions
+
+- `requestRightPanelEntry` was reused as the single request signal for Mod+P, with `RightPanelEntry.shortcut` selecting the entry; no second signal was added.
+- `DcfHarnessComposerInsertService` implements `addReference(path)` so `WORKSPACE_FILES_CHAT` is wired with `useExisting` from `app.config.ts`.
+- The disabled-plugin rule hides Save as... together with Download/Show in folder/Add to chat and the search control, matching C40 and AC 38; Open, Open in app and Copy path remain.
+- `checks.md` C42 now marks the walk done; `checks.md` `Run fe` path was corrected to `../../../plugins/...` and `proofs.md` records the 51-pass run.
+
+### Documented symbols
+
+- `src/ui/harness/workspaces/composer-insert.service.ts`: `ComposerInsertRequest`, `DcfHarnessComposerInsertService.request`, `.insert(text)`, `.addReference(path)`.
+- `src/ui/harness/right-panel/harness-right-panel/right-panel.registry.ts`: `RightPanelEntry.shortcut`, extended `hostInputs` contract.
+- `src/ui/harness/right-panel/harness-right-panel/harness-right-panel.component.ts`: `inputsFor` workspace context, `handleModP`.
+- `plugins/files/src/ui/components/harness-workspace-files-tab/*`: host-fill scss, fixed menu wrapper, AD-060..AD-065 state entries.
+- `workdocs/ai/specs/STATE.md`: AD-060 (search route), AD-061 (changes stream), AD-062 (download route), AD-063 (per-file open routes), AD-064 (search preferences key), AD-065 (host-agnostic UI and tokens).

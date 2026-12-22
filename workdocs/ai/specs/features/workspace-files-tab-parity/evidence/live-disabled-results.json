@@ -1,0 +1,90 @@
+{
+  "disabled.light.tree": {
+    "ok": true,
+    "detail": {
+      "rows": [
+        "assets",
+        "docs",
+        "empty",
+        "node_modules",
+        "src",
+        "app.log",
+        "README.md"
+      ]
+    }
+  },
+  "disabled.light.fileMenu": {
+    "ok": true,
+    "detail": {
+      "fileMenu": [
+        "workspace-files-menu-open",
+        "workspace-files-menu-open-in",
+        "workspace-files-menu-copy-path"
+      ]
+    }
+  },
+  "disabled.light.fileView": {
+    "ok": true,
+    "detail": {
+      "fileText": "Toggle file tree\nsrc/app.ts\nexport const app = \"live workspace app\";"
+    }
+  },
+  "disabled.light.folderMenu": {
+    "ok": true,
+    "detail": {
+      "folderMenu": [
+        "workspace-files-menu-copy-path"
+      ]
+    }
+  },
+  "disabled.light.failedRoutes": [
+    "404 GET /workspaces/workspace-7b75a4d8-9312-4cb2-b46d-119a44e263b4/files/changes"
+  ],
+  "disabled.narrow.light": {
+    "drawer": "open"
+  },
+  "disabled.dark.tree": {
+    "ok": true,
+    "detail": {
+      "rows": [
+        "assets",
+        "docs",
+        "empty",
+        "node_modules",
+        "src",
+        "app.log",
+        "README.md"
+      ]
+    }
+  },
+  "disabled.dark.fileMenu": {
+    "ok": true,
+    "detail": {
+      "fileMenu": [
+        "workspace-files-menu-open",
+        "workspace-files-menu-open-in",
+        "workspace-files-menu-copy-path"
+      ]
+    }
+  },
+  "disabled.dark.fileView": {
+    "ok": true,
+    "detail": {
+      "fileText": "Toggle file tree\nsrc/app.ts\nexport const app = \"live workspace app\";"
+    }
+  },
+  "disabled.dark.folderMenu": {
+    "ok": true,
+    "detail": {
+      "folderMenu": [
+        "workspace-files-menu-copy-path"
+      ]
+    }
+  },
+  "disabled.dark.failedRoutes": [
+    "404 GET /workspaces/workspace-7b75a4d8-9312-4cb2-b46d-119a44e263b4/files/changes"
+  ],
+  "disabled.narrow.dark": {
+    "drawer": "open"
+  }
+}

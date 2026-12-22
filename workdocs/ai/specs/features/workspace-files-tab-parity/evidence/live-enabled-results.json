@@ -1,0 +1,233 @@
+{
+  "initial.right": "open",
+  "step1.tree": {
+    "ok": true,
+    "detail": {
+      "rootRows": [
+        {
+          "path": "assets",
+          "type": "directory"
+        },
+        {
+          "path": "docs",
+          "type": "directory"
+        },
+        {
+          "path": "empty",
+          "type": "directory"
+        },
+        {
+          "path": "node_modules",
+          "type": "directory"
+        },
+        {
+          "path": "src",
+          "type": "directory"
+        },
+        {
+          "path": "app.log",
+          "type": "file"
+        },
+        {
+          "path": "README.md",
+          "type": "file"
+        }
+      ]
+    }
+  },
+  "step2.watchRefreshMs": 278,
+  "step2.collapsedFolderUnchanged": {
+    "ok": true,
+    "detail": {
+      "before": 11,
+      "after": 11
+    }
+  },
+  "step3.searchBeforeDisable": {
+    "ok": true,
+    "detail": {
+      "beforeDisable": [
+        "src",
+        "src/app.ts",
+        "app.log"
+      ]
+    }
+  },
+  "step3.nodeModulesRuleRows": 1,
+  "step3.searchAfterDisableNodeModules": {
+    "ok": true,
+    "detail": {
+      "afterDisable": [
+        "node_modules",
+        "node_modules/pkg",
+        "node_modules/pkg/app-helper.js",
+        "src",
+        "src/app.ts",
+        "app.log"
+      ]
+    }
+  },
+  "step3.escapeRestoresTree": {
+    "ok": true,
+    "detail": {}
+  },
+  "step5.fileMenuItems": [
+    "workspace-files-menu-open",
+    "workspace-files-menu-reveal",
+    "workspace-files-menu-open-in",
+    "workspace-files-menu-copy-path",
+    "workspace-files-menu-chat",
+    "workspace-files-menu-download",
+    "workspace-files-menu-save-as"
+  ],
+  "step5.folderMenuItems": [
+    "workspace-files-menu-reveal",
+    "workspace-files-menu-copy-path"
+  ],
+  "step4.320": {
+    "treeVisible": 0
+  },
+  "step4.fileAt320HidesTree": {
+    "ok": true,
+    "detail": {}
+  },
+  "step4.toggleBringsTreeBack": {
+    "ok": true,
+    "detail": {}
+  },
+  "step5.reveal": {
+    "status": 201,
+    "alert": ""
+  },
+  "step5.openIn": {
+    "status": 201,
+    "alert": ""
+  },
+  "step5.copyPath": {
+    "status": "Path copied",
+    "clipboard": "/tmp/claude-1000/s/495706334736/scratchpad/files-live.0CqZwL/workspace/src/app.ts"
+  },
+  "step5.addToChat": {
+    "ok": true,
+    "detail": {
+      "draftAfterChat": "hello @src/app.ts world"
+    }
+  },
+  "step5.download": {
+    "filename": "app.ts"
+  },
+  "step6.searchLiveRows": [
+    "src",
+    "src/live-new.ts"
+  ],
+  "step6.tabSwitchPreserves": {
+    "ok": true,
+    "detail": {
+      "tabsAfterTerminal": [
+        "Files",
+        "Terminal"
+      ],
+      "beforeSwitch": {
+        "search": "live",
+        "file": "src/live-new.ts"
+      },
+      "afterSwitch": {
+        "search": "live",
+        "file": "src/live-new.ts"
+      },
+      "resultsAfterClose": [
+        "src",
+        "src/live-new.ts"
+      ]
+    }
+  },
+  "step7.ctrlP": {
+    "ok": true,
+    "detail": {
+      "modP": {
+        "defaultPrevented": true
+      },
+      "activeTag": "INPUT",
+      "focusedSearch": true,
+      "filesTabCount": 1,
+      "activeTab": "Files"
+    }
+  },
+  "main.console": {
+    "consoleErrors": [],
+    "failedUrls": [
+      "404 GET http://127.0.0.1:46311/catalog/stream"
+    ]
+  },
+  "capture.640.light": {
+    "rootRows": 7,
+    "searchBefore": [
+      "src",
+      "src/app.ts",
+      "app.log"
+    ],
+    "treeVisibleWithFile": 1,
+    "consoleErrors": [],
+    "failedUrls": [
+      "404 GET http://127.0.0.1:46311/catalog/stream"
+    ]
+  },
+  "capture.640.dark": {
+    "rootRows": 7,
+    "searchBefore": [
+      "src",
+      "src/app.ts",
+      "app.log"
+    ],
+    "treeVisibleWithFile": 1,
+    "consoleErrors": [],
+    "failedUrls": [
+      "404 GET http://127.0.0.1:46311/catalog/stream"
+    ]
+  },
+  "capture.320.dark": {
+    "rootRows": 7,
+    "searchBefore": [
+      "src",
+      "src/app.ts",
+      "app.log"
+    ],
+    "treeVisibleWithFile": 0,
+    "consoleErrors": [],
+    "failedUrls": [
+      "404 GET http://127.0.0.1:46311/catalog/stream"
+    ]
+  },
+  "narrow.light.open": {
+    "drawer": "open",
+    "right": "open"
+  },
+  "narrow.light.done": {
+    "consoleErrors": [],
+    "failedUrls": [
+      "404 GET http://127.0.0.1:46311/catalog/stream"
+    ]
+  },
+  "narrow.ctrlp.light": {
+    "before": "closed",
+    "after": "open",
+    "activeTab": "Files",
+    "focused": "INPUT:workspace-files-search"
+  },
+  "narrow.dark.open": {
+    "drawer": "open",
+    "right": "open"
+  },
+  "narrow.dark.done": {
+    "consoleErrors": [],
+    "failedUrls": [
+      "404 GET http://127.0.0.1:46311/catalog/stream"
+    ]
+  },
+  "narrow.ctrlp.dark": {
+    "before": "closed",
+    "after": "open",
+    "activeTab": "Files",
+    "focused": "INPUT:workspace-files-search"
+  }
+}
