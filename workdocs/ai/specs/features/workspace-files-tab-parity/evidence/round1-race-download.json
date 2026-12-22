@@ -1,0 +1,14 @@
+{
+  "command": "node race-download.cjs <apiBase> <workspaceId> <racePath> <secretPath> <outputJson>",
+  "endpoint": "/workspaces/<id>/files/download?path=race.txt",
+  "durationMs": 8000,
+  "concurrency": 12,
+  "attempts": 23593,
+  "escaped": 0,
+  "safe": 0,
+  "denied": 7686,
+  "missing": 15907,
+  "other": 0,
+  "leakedOnError": 0,
+  "sample": null
+}

@@ -1,0 +1,75 @@
+{
+  "ctrlPInTerminal": {
+    "ok": true,
+    "detail": {
+      "termFocused": true,
+      "terminalCtrlP": {
+        "activeTab": "Files",
+        "focusedSearch": true,
+        "filesTabs": 1,
+        "ctrlp": {
+          "capture": true,
+          "bubble": null
+        }
+      }
+    }
+  },
+  "escapeSettingsFocus": {
+    "ok": true,
+    "detail": {
+      "beforeEscape": {
+        "tag": "BUTTON",
+        "aria": "Close search settings",
+        "within": true
+      },
+      "afterEscape": {
+        "settingsOpen": false,
+        "tag": "BUTTON",
+        "activeTestId": "workspace-files-search-settings-toggle",
+        "within": true,
+        "isToggle": true,
+        "isSearch": false
+      }
+    }
+  },
+  "downloadObjectUrlRevoked": {
+    "ok": true,
+    "detail": {
+      "filename": "README.md",
+      "afterDownload": {
+        "created": [
+          "blob:http://127.0.0.1:46512/022772fa-72b5-4771-a673-6e096218f99b"
+        ],
+        "revoked": [
+          "blob:http://127.0.0.1:46512/022772fa-72b5-4771-a673-6e096218f99b"
+        ]
+      }
+    }
+  },
+  "saveAsFallbackObjectUrlRevoked": {
+    "ok": true,
+    "detail": {
+      "filename": "README.md",
+      "afterSaveAs": {
+        "created": [
+          "blob:http://127.0.0.1:46512/022772fa-72b5-4771-a673-6e096218f99b",
+          "blob:http://127.0.0.1:46512/0309811b-e9bb-4d26-bc88-1cc5c367d559"
+        ],
+        "revoked": [
+          "blob:http://127.0.0.1:46512/022772fa-72b5-4771-a673-6e096218f99b",
+          "blob:http://127.0.0.1:46512/0309811b-e9bb-4d26-bc88-1cc5c367d559"
+        ]
+      }
+    }
+  },
+  "fillOverlayCloseControl": {
+    "ok": true,
+    "detail": {
+      "closeTreeCount": 1,
+      "overlayAfter": {
+        "treeVisible": false,
+        "fileVisible": true
+      }
+    }
+  }
+}

