@@ -72,6 +72,20 @@ describe('HarnessWorkspaceChatComponent message ids', () => {
     expect(page.rollbackToMessage).toHaveBeenCalledWith('session-1', 'user-2');
   });
 
+  it('forks a stopped live reply, which the server never stored, at the message that opened its turn', () => {
+    const stopped = message('assistant', 'run-2');
+    messages.set([
+      message('user', 'client-1', 'user-1'),
+      message('assistant', 'run-1', 'event-3'),
+      message('user', 'client-2', 'user-2'),
+      stopped,
+    ]);
+
+    component.handleFork(stopped);
+
+    expect(page.forkFromMessage).toHaveBeenCalledWith('session-1', 'user-2');
+  });
+
   it('sends the message ids of a reopened session', () => {
     const reply = message('assistant', 'session-1:3');
     messages.set([message('user', 'user-1'), reply, message('user', 'user-2')]);
