@@ -445,3 +445,5 @@ Typecheck and lint gates: `npx tsc -p tsconfig.json --noEmit`, `npx tsc -p plugi
 - `plugins/files/src/ui/helpers/search-preferences.ts`: storage key, `readWorkspaceSearchPreferences`, `writeWorkspaceSearchPreferences`.
 - `plugins/files/src/ui/transport/*`: `WORKSPACE_FILES_TRANSPORT`, `provideWorkspaceFilesTransport`, `WORKSPACE_FILES_CHAT`, `WorkspaceFilesChat`, `DcfHarnessWorkspaceFilesService`.
 - `plugins/files/src/ui/index.ts`: entry exports; `HarnessWorkspaceFilesTab`: public inputs/outputs and theme.
+
+**check_proofs:** `python3 /home/demerson/development/saaskit/utils/ai/skills/spec-lean/scripts/check_proofs.py workspace-files-tab-parity` ran at HEAD after the client lane commits: 20 pass, 33 fail. The failures are the U1-U7 `run fe` proofs whose command in `checks.md` uses `../../plugins/...` (resolves no tests; the explicit `../../../plugins/...` run above passes 38 tests), the U8 checks (C35-C38, C40-C41, C43, live walk C42) left for the later run by dispatch, and the shared dirty tree of neighbour lanes.

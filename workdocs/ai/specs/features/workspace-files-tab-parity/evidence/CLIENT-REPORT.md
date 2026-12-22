@@ -70,3 +70,5 @@ None. U8 live walk (C42) and screenshots are left for the later run; the compone
 - Checks `Run fe` relative path `../../plugins/...` resolves no tests in this checkout; working explicit invocation uses `../../../plugins/...`.
 
 STATUS: DONE
+
+**check_proofs:** `python3 /home/demerson/development/saaskit/utils/ai/skills/spec-lean/scripts/check_proofs.py workspace-files-tab-parity` ran at HEAD after the client lane commits: 20 pass, 33 fail. The failures are the U1-U7 `run fe` proofs whose command in `checks.md` uses `../../plugins/...` (resolves no tests; the explicit `../../../plugins/...` run above passes 38 tests), the U8 checks (C35-C38, C40-C41, C43, live walk C42) left for the later run by dispatch, and the shared dirty tree of neighbour lanes.
