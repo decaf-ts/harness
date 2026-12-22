@@ -181,6 +181,7 @@ required: the existing `task-routing-commands.test.ts` and `command-dispatcher-s
 - planner: not available
 - implementer (API lane): not available
 - implementer (client lane): not available
+- implementer (client lane, S6): not available
 
 ## Implementation — API lane
 
@@ -210,4 +211,52 @@ report with reference map, proof output, deviations, flagged decisions and docum
   download with bearer token, catalog stream), i18n keys.
 - S5: popup select, feedback dialog, claim chip, workspace-chat dispatch kinds and Send routing,
   command transcript rows with linked-event presentations, `/model` mirroring and `/export` download.
-- Remaining: S6 (live scenario, dsh comparison, docs, `Walked:` line).
+- Remaining: S6 (live scenario, dsh comparison, docs, `Walked:` line) - closed in `## Implementation — S6` below.
+
+## Implementation — S6 (live, docs)
+
+S6 is committed on `spec/terminal-plugin-owned-ui`. The full live evidence is in
+`evidence/live-commands-{main,keyboard,shots}.json` and the screenshots in `evidence/`.
+
+- **Docs.** `PARITY.md` moves `command/*` and `feedback/*` out of the dropped row, adds
+  `feedback/message-feedback` to the dropped row, and maps `interaction/commands`,
+  `client/ui-commands`, `client/ui-input-trigger`, `goal/command-goal`, `compaction/command-compact`,
+  `feedback/command-feedback`, `client/ui-message-feedback`, `session-query/session-log-export`,
+  `interaction/permission-presets`, `client/ui-permission-presets` and `client/ui-model-selection`.
+  `README.md` and `workdocs/5-HowToUse.md` replace the old "Slash commands" paragraph with the
+  command menu, skills rows and host-command precedence (`e5b863dd`). `AGENTS.md` module map notes
+  the command plane (`78356ee3`). `DESIGN.md` is unchanged: no token or menu rule changed.
+  `checks.md` `**Walked:**` is filled; `STATE.md` AD-044 (en/pt aliases) and AD-045
+  (`harness-session-<id>.zip`) are present and match the implementation.
+- **Live scenario (C15, C49).** Scratch copy of HEAD, `build-scripts --dev`, mock LLM on
+  `127.0.0.1:4871`, `ng serve` on `127.0.0.1:4872`, fresh `HARNESS__HOME`/`PERSISTENCE__ROOT`,
+  one registered workspace. All nine steps of `IMPLEMENTER-PROMPT.md` hold, wide 1440x900 and
+  390x844, light and dark, including the keyboard-only steps 1, 2 and 6 (focus never on `body`).
+  C15 accessibility snapshot matches the dsh structure: `listbox`, `Add` and `Commands` section
+  texts, option names/descriptions in snapshot order, followed by the `Skills` section added by
+  skills-parity W (`genui` is its one user-invocable skill in this scratch home). Deviation
+  flagged: the listbox accessible name is the existing localized "Slash commands" instead of the
+  snapshot's "Trigger suggestions"; i18n `en.json`/`pt.json` were dirty from a neighbour task, so
+  the label key was not changed.
+- **`/export`.** With `fflate` (present in the scratch `node_modules`): choosing Export downloads
+  `harness-session-<id>.zip` holding `session.jsonl` (15 lines = 15 events). Without `fflate`
+  (second scratch copy with a `node_modules` shadow without `fflate`): `GET /sessions/:id/export`
+  answers 501 `SessionExportUnavailableError` and `/export` shows the install toast; screenshot
+  `evidence/after-export-missing-fflate-wide-light.png`.
+- **Live finding fixed (`8fbc672`).** The composer's hidden attachment trigger was still visible
+  next to the `+` button: `className="hidden"` was appended to the component's inner
+  `inline-flex` root and lost to it. The input now sits in a `hidden` wrapper (and the workspace
+  spec asserts the wrapper class); all 32 after screenshots were retaken on the fixed build.
+- **Screenshots (uncommitted).** AFTER: `evidence/after-{menu,fuzzy,empty-query,popup,chip,dialog,transcript-row,error-toast}-{wide,390}-{light,dark}.png`
+  plus `after-export-missing-fflate-wide-light.png`. BEFORE (base revision `c4c5f21e`, built
+  in its own scratch copy): `evidence/before-{menu,composer}-{wide,390}-{light,dark}.png` show the
+  workspace chat with `/` typed and the composer row with the attach button and no command menu or
+  `+` button. The other states (fuzzy query, empty query, popup, chip, dialog, transcript row,
+  error toast) did not exist at the base revision and have no BEFORE.
+- **Quality checklist.** states/feedback: empty query, popup no-results, error toast, refused
+  compact, feedback toast verified live; accessibility: listbox/option roles, `aria-selected`,
+  `aria-activedescendant`, focus kept in textarea, dialog search autofocus, keyboard walk verified
+  live; contrast/light/dark: token pairs and `.dcf-palette-dark` verified in screenshots; reduced
+  motion: no new animations; kit findings: none new (the attachment trigger wrapper is a local
+  layout fix, not a kit defect). The composer `+` button and the skill rows from W were also
+  covered by the live menu walk.
