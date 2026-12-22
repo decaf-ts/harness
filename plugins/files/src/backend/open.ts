@@ -26,6 +26,17 @@ export type FileOpenLauncher = (
   args: readonly string[]
 ) => Promise<void>;
 
+/**
+ * @description Tell whether a resolved path stays inside a root directory
+ * @summary Compares `target` with `root` through `path.relative`: the root
+ * itself and any descendant are inside; a `..` segment or a different absolute
+ * volume is outside. Used by the lexical and post-open realpath checks.
+ * @param {string} root - resolved root directory.
+ * @param {string} target - resolved path to test.
+ * @returns {boolean} `true` when `target` is `root` or below it.
+ * @function insideRoot
+ * @memberOf module:harness-files/backend/open
+ */
 export function insideRoot(root: string, target: string): boolean {
   const confined = relative(root, target);
   return (

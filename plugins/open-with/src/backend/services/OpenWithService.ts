@@ -422,14 +422,17 @@ export class OpenWithService extends Service {
    * {@link validateLaunchPathBody}, resolves the workspace folder, confines the
    * path: the workspace root and the entry's realpath must agree on the root
    * (a symlink leaving the workspace answers 403), a missing entry or unknown
-   * workspace answers 404. The launch spec substitutes the file's absolute path
-   * for `%f`/`%F`/`%u`/`%U` and spawns the application with the workspace root
+   * workspace answers 404. After application discovery the canonical root and
+   * target are re-resolved and compared with the first resolution right before
+   * the launch spec is built, so an entry or kind swapped in between answers
+   * 403. The launch spec substitutes the file's absolute path for
+   * `%f`/`%F`/`%u`/`%U` and spawns the application with the workspace root
    * as working directory. The reply carries only ids and the application name.
    * @param {unknown} request - raw request body (`{ workspaceId, appId, path }` only).
    * @param {string} [remoteAddress] - peer socket address of the caller.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<OpenWithLaunchResponse>} `{ opened: true, appId, appName }`.
-   * @throws {OpenWithForbiddenError} (403) for a non-loopback peer or an escaping path.
+   * @throws {OpenWithForbiddenError} (403) for a non-loopback peer, an escaping path or a target that changed before launch.
    * @throws {OpenWithValidationError} (400) for an invalid body, path or unknown app.
    * @throws {OpenWithNotFoundError} (404) for an unknown workspace or missing entry.
    * @throws {OpenWithLaunchError} (502) when the launch fails.
