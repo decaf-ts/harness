@@ -30,6 +30,7 @@ describe('HarnessWorkspaceChatComponent message ids', () => {
   const page = {
     activeSessionId: signal('session-1'),
     pendingApproval: signal(null),
+    init: vi.fn(() => Promise.resolve()),
     forkFromMessage: vi.fn(),
     rollbackToMessage: vi.fn(),
   };
@@ -97,6 +98,12 @@ describe('HarnessWorkspaceChatComponent message ids', () => {
 
     expect(page.forkFromMessage).toHaveBeenCalledWith('session-1', 'session-1:3');
     expect(page.rollbackToMessage).toHaveBeenCalledWith('session-1', 'session-1:3');
+  });
+
+  it('starts the workspace page data load even when the sidebar host is not mounted', () => {
+    (component as unknown as HarnessWorkspaceChatComponent).ngOnInit();
+
+    expect(page.init).toHaveBeenCalledTimes(1);
   });
 });
 
