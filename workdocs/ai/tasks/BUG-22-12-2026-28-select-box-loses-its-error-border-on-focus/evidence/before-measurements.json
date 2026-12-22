@@ -1,0 +1,78 @@
+{
+  "wide-light": {
+    "rest": {
+      "comboClasses": "w-full rounded-lg border appearance-none px-4 py-2.5 text-sm shadow-theme-xs placeholder:text-gray-500 focus:outline-hidden focus:ring-3 dark:text-white/90 dark:placeholder:text-white/50 min-h-9 cursor-pointer rounded-[0.625rem] border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 bg-transparent relative flex min-h-(--dcf-control-height) py-0! items-center justify-between gap-2 pr-10 text-left forced-colors:border-[ButtonText] forced-colors:text-[ButtonText] border-error-500 focus:border-error-300 focus:ring-error-500/20 dark:text-error-400 dark:border-error-500 dark:focus:border-error-800 pr-[4.5rem]",
+      "boxClasses": "relative z-20 w-full cursor-pointer min-h-9 rounded-[0.625rem] border border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300",
+      "boxBorder": "rgb(157, 0, 6)",
+      "boxBorderWidth": "1px",
+      "comboBorder": "rgba(0, 0, 0, 0)",
+      "comboBorderWidth": "1px"
+    },
+    "focused": {
+      "comboClasses": "w-full rounded-lg border appearance-none px-4 py-2.5 text-sm shadow-theme-xs placeholder:text-gray-500 focus:outline-hidden focus:ring-3 dark:text-white/90 dark:placeholder:text-white/50 min-h-9 cursor-pointer rounded-[0.625rem] border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 bg-transparent relative flex min-h-(--dcf-control-height) py-0! items-center justify-between gap-2 pr-10 text-left forced-colors:border-[ButtonText] forced-colors:text-[ButtonText] border-error-500 focus:border-error-300 focus:ring-error-500/20 dark:text-error-400 dark:border-error-500 dark:focus:border-error-800 pr-[4.5rem]",
+      "boxClasses": "relative z-20 w-full cursor-pointer min-h-9 rounded-[0.625rem] border border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300",
+      "boxBorder": "oklch(0.64 0 0)",
+      "boxBorderWidth": "1px",
+      "comboBorder": "rgba(0, 0, 0, 0)",
+      "comboBorderWidth": "1px"
+    },
+    "errors": []
+  },
+  "wide-dark": {
+    "rest": {
+      "comboClasses": "w-full rounded-lg border appearance-none px-4 py-2.5 text-sm shadow-theme-xs placeholder:text-gray-500 focus:outline-hidden focus:ring-3 dark:text-white/90 dark:placeholder:text-white/50 min-h-9 cursor-pointer rounded-[0.625rem] border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 bg-transparent relative flex min-h-(--dcf-control-height) py-0! items-center justify-between gap-2 pr-10 text-left forced-colors:border-[ButtonText] forced-colors:text-[ButtonText] border-error-500 focus:border-error-300 focus:ring-error-500/20 dark:text-error-400 dark:border-error-500 dark:focus:border-error-800 pr-[4.5rem]",
+      "boxClasses": "relative z-20 w-full cursor-pointer min-h-9 rounded-[0.625rem] border border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dcf-palette-dark",
+      "boxBorder": "rgb(251, 73, 52)",
+      "boxBorderWidth": "1px",
+      "comboBorder": "rgba(0, 0, 0, 0)",
+      "comboBorderWidth": "1px"
+    },
+    "focused": {
+      "comboClasses": "w-full rounded-lg border appearance-none px-4 py-2.5 text-sm shadow-theme-xs placeholder:text-gray-500 focus:outline-hidden focus:ring-3 dark:text-white/90 dark:placeholder:text-white/50 min-h-9 cursor-pointer rounded-[0.625rem] border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 bg-transparent relative flex min-h-(--dcf-control-height) py-0! items-center justify-between gap-2 pr-10 text-left forced-colors:border-[ButtonText] forced-colors:text-[ButtonText] border-error-500 focus:border-error-300 focus:ring-error-500/20 dark:text-error-400 dark:border-error-500 dark:focus:border-error-800 pr-[4.5rem]",
+      "boxClasses": "relative z-20 w-full cursor-pointer min-h-9 rounded-[0.625rem] border border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dcf-palette-dark",
+      "boxBorder": "oklch(0.62 0.002 250)",
+      "boxBorderWidth": "1px",
+      "comboBorder": "rgba(0, 0, 0, 0)",
+      "comboBorderWidth": "1px"
+    },
+    "errors": []
+  },
+  "narrow390-light": {
+    "rest": {
+      "comboClasses": "w-full rounded-lg border appearance-none px-4 py-2.5 text-sm shadow-theme-xs placeholder:text-gray-500 focus:outline-hidden focus:ring-3 dark:text-white/90 dark:placeholder:text-white/50 min-h-9 cursor-pointer rounded-[0.625rem] border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 bg-transparent relative flex min-h-(--dcf-control-height) py-0! items-center justify-between gap-2 pr-10 text-left forced-colors:border-[ButtonText] forced-colors:text-[ButtonText] border-error-500 focus:border-error-300 focus:ring-error-500/20 dark:text-error-400 dark:border-error-500 dark:focus:border-error-800 pr-[4.5rem]",
+      "boxClasses": "relative z-20 w-full cursor-pointer min-h-9 rounded-[0.625rem] border border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300",
+      "boxBorder": "rgb(157, 0, 6)",
+      "boxBorderWidth": "1px",
+      "comboBorder": "rgba(0, 0, 0, 0)",
+      "comboBorderWidth": "1px"
+    },
+    "focused": {
+      "comboClasses": "w-full rounded-lg border appearance-none px-4 py-2.5 text-sm shadow-theme-xs placeholder:text-gray-500 focus:outline-hidden focus:ring-3 dark:text-white/90 dark:placeholder:text-white/50 min-h-9 cursor-pointer rounded-[0.625rem] border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 bg-transparent relative flex min-h-(--dcf-control-height) py-0! items-center justify-between gap-2 pr-10 text-left forced-colors:border-[ButtonText] forced-colors:text-[ButtonText] border-error-500 focus:border-error-300 focus:ring-error-500/20 dark:text-error-400 dark:border-error-500 dark:focus:border-error-800 pr-[4.5rem]",
+      "boxClasses": "relative z-20 w-full cursor-pointer min-h-9 rounded-[0.625rem] border border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300",
+      "boxBorder": "oklch(0.64 0 0)",
+      "boxBorderWidth": "1px",
+      "comboBorder": "rgba(0, 0, 0, 0)",
+      "comboBorderWidth": "1px"
+    },
+    "errors": []
+  },
+  "narrow390-dark": {
+    "rest": {
+      "comboClasses": "w-full rounded-lg border appearance-none px-4 py-2.5 text-sm shadow-theme-xs placeholder:text-gray-500 focus:outline-hidden focus:ring-3 dark:text-white/90 dark:placeholder:text-white/50 min-h-9 cursor-pointer rounded-[0.625rem] border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 bg-transparent relative flex min-h-(--dcf-control-height) py-0! items-center justify-between gap-2 pr-10 text-left forced-colors:border-[ButtonText] forced-colors:text-[ButtonText] border-error-500 focus:border-error-300 focus:ring-error-500/20 dark:text-error-400 dark:border-error-500 dark:focus:border-error-800 pr-[4.5rem]",
+      "boxClasses": "relative z-20 w-full cursor-pointer min-h-9 rounded-[0.625rem] border border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dcf-palette-dark",
+      "boxBorder": "rgb(251, 73, 52)",
+      "boxBorderWidth": "1px",
+      "comboBorder": "rgba(0, 0, 0, 0)",
+      "comboBorderWidth": "1px"
+    },
+    "focused": {
+      "comboClasses": "w-full rounded-lg border appearance-none px-4 py-2.5 text-sm shadow-theme-xs placeholder:text-gray-500 focus:outline-hidden focus:ring-3 dark:text-white/90 dark:placeholder:text-white/50 min-h-9 cursor-pointer rounded-[0.625rem] border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 bg-transparent relative flex min-h-(--dcf-control-height) py-0! items-center justify-between gap-2 pr-10 text-left forced-colors:border-[ButtonText] forced-colors:text-[ButtonText] border-error-500 focus:border-error-300 focus:ring-error-500/20 dark:text-error-400 dark:border-error-500 dark:focus:border-error-800 pr-[4.5rem]",
+      "boxClasses": "relative z-20 w-full cursor-pointer min-h-9 rounded-[0.625rem] border border-gray-300 bg-white px-2 py-1.5 font-[inherit] text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300 dcf-palette-dark",
+      "boxBorder": "oklch(0.62 0.002 250)",
+      "boxBorderWidth": "1px",
+      "comboBorder": "rgba(0, 0, 0, 0)",
+      "comboBorderWidth": "1px"
+    },
+    "errors": []
+  }
+}
