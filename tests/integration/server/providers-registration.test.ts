@@ -73,9 +73,9 @@ describe("the built server runs only the providers the user registered", () => {
     });
   const turns = () => fake.seen.filter((entry) => entry.url.endsWith("/chat/completions"));
   /** Sends a message and returns the request the provider received for it. */
-  const turn = async (body: Record<string, unknown> = {}) => {
+  const turn = async (body: Record<string, unknown> = {}, session?: string) => {
     const before = turns().length;
-    const answer = await send(await newSession(), body);
+    const answer = await send(session ?? (await newSession()), body);
     expect(answer.status).toBe(201);
     return (await waitFor(async () => turns(), (list) => list.length > before, 20000))[before];
   };
@@ -91,7 +91,7 @@ describe("the built server runs only the providers the user registered", () => {
     id,
     label: id,
     baseUrl: fake.url,
-    models: ["alpha", "beta"],
+    models: ["alpha", { id: "beta", name: "Beta", contextWindow: 32000 }],
     apiKey: `key-of-${id}`,
     ...more,
   });
@@ -222,9 +222,18 @@ describe("the built server runs only the providers the user registered", () => {
 
     it("[C10] runs a turn on a saved row with its key, after a restart", async () => {
       await restart();
-      expect(await turn({ provider: "openai", model: "beta" })).toMatchObject({
+      const session = await newSession();
+      expect(await turn({ provider: "openai", model: "beta" }, session)).toMatchObject({
         auth: "Bearer key-of-openai",
         body: { model: "beta" },
+      });
+      const events = await waitFor(
+        () => server!.ask<Array<Record<string, any>>>("events", { sessionId: session }),
+        (list) => list.some((event) => event.type === "turn/end"),
+        20000
+      );
+      expect(events.find((event) => event.type === "request/context")?.payload).toMatchObject({
+        contextWindow: 32000,
       });
       expect(await server!.ask("outbound")).toEqual([]);
     });

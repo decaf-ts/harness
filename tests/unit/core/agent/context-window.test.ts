@@ -95,7 +95,7 @@ describe("the context window follows the provider and the model", () => {
 
   it("[C29-compaction] compacts by the window of the provider of the session", async () => {
     const compaction = new BasicCompactionService();
-    compaction.initialize({ sessions, meter }, { thresholdOccupancy: 0.5, keepRecentMessages: 1 });
+    compaction.initialize({ sessions, meter }, { thresholdOccupancy: 0.01, keepRecentMessages: 1 });
     try {
       const small = await compaction.evaluate(await session("small", "small"));
       const large = await compaction.evaluate(await session("large", "large"));
