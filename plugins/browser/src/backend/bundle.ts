@@ -3,18 +3,30 @@
  * @description Registration of the browser plugin in the harness.
  */
 import "reflect-metadata";
-import { type Context, Service } from "@decaf-ts/core";
+import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { BROWSER_PLUGIN_ID } from "../shared/constants.js";
 import { BrowserSettings } from "../shared/models/BrowserSettings.js";
+import type { IBrowserSettings } from "../shared/settings.js";
+import type { IChromeProbe } from "./browser/chrome-probe.js";
+import type { IBrowserDriver } from "./browser/driver.js";
+import type { IBrowserLaunchConfig } from "./browser/manager.js";
 import { type IBrowserConfig, resolveBrowserConfig } from "./config.js";
 import { BrowserController } from "./http/BrowserController.js";
-import { BrowserSettingsService } from "./services/BrowserSettingsService.js";
+import { BrowserRecallService, type IBrowserSessionHistory } from "./services/BrowserRecallService.js";
+import { BrowserRuntimeService } from "./services/BrowserRuntimeService.js";
+import { BrowserSettingsService, type IBrowserSettingsStore } from "./services/BrowserSettingsService.js";
 import { ChromeResolverService } from "./services/ChromeResolverService.js";
+import { BrowserToolSessions } from "./tools/browser-tool.js";
+import { type IBrowserToolRegistries, registerBrowserTools } from "./tools/register.js";
+
+/** Channel the harness announces an archived session on. */
+export const SESSION_ARCHIVED_CHANNEL = "workspace/session-archived";
 
 /** Part of the harness bundle context the browser plugin uses. */
-export interface IBrowserBundleContext {
-  readonly context: Context<any>;
+export interface IBrowserBundleContext extends Omit<IBrowserToolRegistries, "bus"> {
+  readonly bus: { register(event: string, mode: any, handler: any, ...args: any[]): () => void };
+  readonly sessions: IBrowserSessionHistory;
   registerModel(model: unknown, options?: { always?: boolean }): () => void;
   registerController?(controller: unknown): () => void;
   effect(disposer: () => void | Promise<void>, options?: { label?: string; group?: string }): void;
@@ -27,25 +39,105 @@ export interface IBrowserBundle {
   register(ctx: IBrowserBundleContext): Promise<void>;
 }
 
-const log = Logging.for("HarnessBrowserPlugin");
-
-/** Gives the services the configuration of this activation. */
-function configureServices(config: IBrowserConfig): { settings: BrowserSettingsService; chrome: ChromeResolverService } {
-  const settings = Service.get<BrowserSettingsService>("harness-browser-settings");
-  const chrome = Service.get<ChromeResolverService>("harness-browser-chrome");
-  settings.configure({ dataDir: config.dataDir });
-  chrome.configure({ config, settings: () => settings.get() });
-  return { settings, chrome };
+/** Collaborators a test replaces; an activation by the loader uses the host's. */
+export interface IBrowserActivationOptions {
+  readonly config?: IBrowserConfig;
+  readonly settingsStore?: IBrowserSettingsStore;
+  readonly driver?: IBrowserDriver;
+  readonly probe?: IChromeProbe;
 }
 
-void BrowserSettingsService;
-void ChromeResolverService;
+const log = Logging.for("HarnessBrowserPlugin");
+
+/** Launch settings of an agent browser, from the settings as they are now. */
+function agentLaunchConfig(settings: IBrowserSettings, chrome: ChromeResolverService): IBrowserLaunchConfig {
+  return {
+    executablePath: async () => (await chrome.require()).path,
+    onLaunchFailed: () => chrome.invalidate(),
+    headless: settings.headless,
+    noSandbox: settings.noSandbox,
+    viewport: { width: settings.viewportWidth, height: settings.viewportHeight },
+    maxContextDeltas: settings.maxContextDeltas,
+  };
+}
+
+// The class of a service must be loaded for its key to resolve.
+void [BrowserSettingsService, ChromeResolverService, BrowserRuntimeService, BrowserRecallService];
+
+/**
+ * @description Start the browser plugin.
+ * @summary Configures the services, adds the routes, and adds the tools with their prompt section
+ * while the browser is enabled in the settings. Everything it adds is removed through `ctx.effect`.
+ * @param {IBrowserBundleContext} ctx - harness bundle context.
+ * @param {IBrowserActivationOptions} [options] - collaborators replaced by tests.
+ * @function activateBrowser
+ */
+export async function activateBrowser(
+  ctx: IBrowserBundleContext,
+  options: IBrowserActivationOptions = {}
+): Promise<void> {
+  const config = options.config ?? resolveBrowserConfig();
+  const settings = Service.get<BrowserSettingsService>("harness-browser-settings");
+  const chrome = Service.get<ChromeResolverService>("harness-browser-chrome");
+  const runtime = Service.get<BrowserRuntimeService>("harness-browser-runtime");
+  const recall = Service.get<BrowserRecallService>("harness-browser-recall");
+
+  settings.configure({ dataDir: config.dataDir, ...(options.settingsStore ? { store: options.settingsStore } : {}) });
+  chrome.configure({ config, settings: () => settings.get(), ...(options.probe ? { probe: options.probe } : {}) });
+  runtime.configure({
+    launchConfig: () => agentLaunchConfig(settings.snapshot(), chrome),
+    ...(options.driver ? { driver: options.driver } : {}),
+  });
+  recall.configure(ctx.sessions);
+  ctx.effect(() => runtime.dispose(), { label: "agent browsers" });
+
+  const calls = new BrowserToolSessions();
+  let removeTools: (() => void) | undefined;
+  const addTools = (): void => {
+    removeTools ??= registerBrowserTools(
+      ctx,
+      {
+        runtime,
+        settings: () => settings.get(),
+        snapshot: () => settings.snapshot(),
+        dataDir: config.dataDir,
+        recall: (sessionId, input) => recall.recall(sessionId, input),
+      },
+      calls
+    );
+  };
+  ctx.effect(() => removeTools?.(), { label: "browser tools" });
+
+  const { enabled } = await settings.get(ctx.context);
+  if (enabled) addTools();
+  ctx.effect(
+    settings.onChange((next, previous) => {
+      // Turned off, the tools stay and answer that the browser is disabled.
+      if (next.enabled) addTools();
+      if (next.chromePath !== previous.chromePath || next.noSandbox !== previous.noSandbox) chrome.invalidate();
+      if (next.headless !== previous.headless) void runtime.restartAll();
+    })
+  );
+  ctx.effect(
+    ctx.bus.register(
+      SESSION_ARCHIVED_CHANNEL,
+      "parallel",
+      ({ sessionId }: { sessionId: string }) => {
+        calls.forget(sessionId);
+        // Closing a browser takes seconds; archiving the session does not wait for it.
+        void runtime.cleanupSession(sessionId);
+      },
+      ctx.context
+    )
+  );
+  if (ctx.registerController) ctx.effect(ctx.registerController(BrowserController));
+  log.info("Registered browser harness bundle", { enabled });
+}
 
 /**
  * @description Browser harness bundle.
  * @summary The settings model stays registered while the plugin is trusted, so the saved row
- * survives a disable. Everything else belongs to one activation and is undone through
- * `ctx.effect`.
+ * survives a disable. Everything else belongs to one activation.
  * @const browserBundle
  * @type {IBrowserBundle}
  * @category Plugins
@@ -57,15 +149,7 @@ export const browserBundle: IBrowserBundle = {
   },
   async register(ctx) {
     ctx.effect(ctx.registerModel(BrowserSettings));
-    const { settings, chrome } = configureServices(resolveBrowserConfig());
-    const current = await settings.get(ctx.context);
-    ctx.effect(
-      settings.onChange((next, previous) => {
-        if (next.chromePath !== previous.chromePath || next.noSandbox !== previous.noSandbox) chrome.invalidate();
-      })
-    );
-    if (ctx.registerController) ctx.effect(ctx.registerController(BrowserController));
-    log.info("Registered browser harness bundle", { enabled: current.enabled });
+    await activateBrowser(ctx);
   },
 };
 

@@ -7,6 +7,7 @@ import { Body, Controller, Get, Put, Res } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { DEFAULT_BROWSER_SETTINGS } from "../../shared/settings.js";
+import type { BrowserRuntimeService } from "../services/BrowserRuntimeService.js";
 import type { BrowserSettingsService } from "../services/BrowserSettingsService.js";
 import type { ChromeResolverService } from "../services/ChromeResolverService.js";
 
@@ -17,6 +18,7 @@ export interface IBrowserHttpResponse {
 }
 
 const settingsService = (): BrowserSettingsService => Service.get<BrowserSettingsService>("harness-browser-settings");
+const runtimeService = (): BrowserRuntimeService => Service.get<BrowserRuntimeService>("harness-browser-runtime");
 const chromeService = (): ChromeResolverService => Service.get<ChromeResolverService>("harness-browser-chrome");
 
 /** Writes a failure as JSON with its status and the detail the client can act on. */
@@ -26,7 +28,8 @@ function writeError(response: IBrowserHttpResponse, error: unknown): void {
   response.status(status).json({
     statusCode: status,
     error: failure.name ?? "BrowserError",
-    message: failure.message ?? String(error),
+    // The decaf errors lead their message with the name and the code, which the body already has.
+    message: (failure.message ?? String(error)).replace(/^\[[^\]]*\]\[\d+\]\s*/, ""),
     ...(failure.field === undefined ? {} : { field: failure.field }),
     ...(failure.reason === undefined ? {} : { reason: failure.reason }),
   });
@@ -79,7 +82,7 @@ export class BrowserController {
   @Get("chrome/status")
   async chromeStatus(@Res() response: IBrowserHttpResponse): Promise<void> {
     await this.answer(response, async () => {
-      const activeSessions = 0;
+      const { activeSessions } = runtimeService();
       if (!(await settingsService().get(this.context)).enabled) {
         return { state: "disabled", chrome: { source: "none" }, activeSessions };
       }

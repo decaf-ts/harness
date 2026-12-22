@@ -1,6 +1,9 @@
 import { getPageDom } from "../dom-utils.js";
 import { operationError, throwIfBrowserAborted, type BrowserOperation } from "../runtime.js";
 
+/** Longest side of a captured image, in CSS pixels. */
+const MAX_CLIP = 4096;
+
 export const browserViewElements: BrowserOperation = {
   id: "browser_view_elements",
   description:
@@ -34,8 +37,8 @@ export const browserViewElements: BrowserOperation = {
           const base64 = await domService.captureClip({
             x: Math.max(0, rect.x - padding),
             y: Math.max(0, rect.y - padding),
-            width: rect.width + padding * 2,
-            height: rect.height + padding * 2,
+            width: Math.min(rect.width + padding * 2, MAX_CLIP),
+            height: Math.min(rect.height + padding * 2, MAX_CLIP),
           });
           textParts.push(`view:${id} <${node.nodeName.toLowerCase()}>: captured`);
           attachments.push({

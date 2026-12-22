@@ -6,5 +6,7 @@ export * from "./bundle.js";
 export * from "./config.js";
 export * from "./http/BrowserController.js";
 export * from "./platform.js";
+export * from "./services/BrowserRecallService.js";
+export * from "./services/BrowserRuntimeService.js";
 export * from "./services/BrowserSettingsService.js";
 export * from "./services/ChromeResolverService.js";

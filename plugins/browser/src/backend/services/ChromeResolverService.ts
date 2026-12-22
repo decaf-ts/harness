@@ -7,11 +7,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { type MaybeContextualArg, Service, service } from "@decaf-ts/core";
 import { BrowserNoChromeError } from "../../shared/errors.js";
-import type {
-  BrowserChromeSource,
-  IBrowserNoChromeInfo,
-  IBrowserSearchedCandidate,
-} from "../../shared/protocol.js";
+import type { BrowserChromeSource, IBrowserNoChromeInfo, IBrowserSearchedCandidate } from "../../shared/protocol.js";
 import type { IBrowserSettings } from "../../shared/settings.js";
 import { ChromeProbe, type IChromeProbe } from "../browser/chrome-probe.js";
 import { PlaywrightDriver } from "../browser/playwright-driver.js";

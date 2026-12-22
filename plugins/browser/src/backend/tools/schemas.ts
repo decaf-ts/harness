@@ -54,7 +54,10 @@ function schema(parameters: Record<string, IParameter>): IBrowserToolParameters 
     properties: Object.fromEntries(
       Object.entries(parameters).map(([name, parameter]) => {
         const { type, description, items } = parameter;
-        return [name, { type, description, ...(items ? { items } : {}), ...(parameter.enum ? { enum: parameter.enum } : {}) }];
+        return [
+          name,
+          { type, description, ...(items ? { items } : {}), ...(parameter.enum ? { enum: parameter.enum } : {}) },
+        ];
       })
     ),
     required: Object.keys(parameters).filter((name) => parameters[name]?.required === true),
@@ -179,7 +182,8 @@ export const PARAMETER_SCHEMAS: Readonly<Record<BrowserToolId | typeof BROWSER_R
     mode: {
       type: "string",
       enum: ["bundles", "records"],
-      description: "bundles (default) lists archived page visits; records lists the structured extractions of the session.",
+      description:
+        "bundles (default) lists archived page visits; records lists the structured extractions of the session.",
     },
     bundleId: { type: "string", description: "Read one archived page visit's observation sources." },
     observationId: {

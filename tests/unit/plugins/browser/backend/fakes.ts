@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type {
   DriverHandler,
   IBrowserDriver,
@@ -76,8 +78,10 @@ export class FakePage extends Emitter implements IDriverPage {
     this.closed = true;
     this.emit("close");
   }
-  async evaluate(_fn: unknown): Promise<any> {
-    return undefined;
+  async evaluate(_fn: unknown, mode?: unknown): Promise<any> {
+    if (mode !== "capture") return undefined;
+    const state = { url: this.address, fields: [], scrolls: [], window: { x: 0, y: 0 }, omitted: 0 };
+    return { state, failed: 0, restored: 0 };
   }
   /** The main frame moves to an address. */
   land(url: string): void {
@@ -147,6 +151,47 @@ export class FakeDriver implements IBrowserDriver {
     this.browsers.push(browser);
     return browser;
   }
+}
+
+/**
+ * Replies of a real Chrome to the snapshot commands on a small shop page, recorded before and
+ * after its status text changed from "idle" to "sold".
+ */
+export function shopPage(): { answer: Reply; changed: boolean } {
+  const { before, after } = JSON.parse(readFileSync(join(__dirname, "fixtures/shop-page.json"), "utf8"));
+  const page = {
+    changed: false,
+    answer(method: string, params?: Record<string, unknown>): unknown {
+      const state = page.changed ? after : before;
+      switch (method) {
+        case "DOMSnapshot.captureSnapshot":
+          return structuredClone(state.snapshot);
+        case "DOM.getDocument":
+          return structuredClone(state.document);
+        case "Page.getLayoutMetrics":
+          return before.metrics;
+        case "Accessibility.getFullAXTree":
+          return structuredClone(before.ax);
+        case "Target.getTargets":
+          return { targetInfos: [] };
+        case "Page.captureScreenshot":
+          return { data: Buffer.from("jpeg").toString("base64") };
+        case "DOM.getNodeForLocation": {
+          const hit = state.hits.find(([x, y]: number[]) => x === params?.["x"] && y === params?.["y"]);
+          return hit ? { backendNodeId: hit[2] } : new Error("no node");
+        }
+        case "DOM.getBoxModel":
+          return { model: { border: [8, 100, 88, 100, 88, 160, 8, 160], content: [8, 100, 88, 100, 88, 160, 8, 160] } };
+        case "DOM.resolveNode":
+          return { object: { objectId: `object-${params?.["backendNodeId"]}` } };
+        case "Runtime.callFunctionOn":
+          return { result: { value: [] } };
+        default:
+          return undefined;
+      }
+    },
+  };
+  return page;
 }
 
 /** Launch settings used by the tests. */
