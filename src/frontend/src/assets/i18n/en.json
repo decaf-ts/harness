@@ -68,6 +68,71 @@
     }
   },
   "harness": {
+    "commands": {
+      "add": "Add files or run commands",
+      "popup": {
+        "aria": "/{command} options",
+        "search": "Search…",
+        "searchAria": "Filter options",
+        "empty": "No options",
+        "noResults": "No matching options"
+      },
+      "section": {
+        "add": "Add",
+        "commands": "Commands"
+      },
+      "label": {
+        "file": "File",
+        "goal": "Goal",
+        "plan": "Plan",
+        "feedback": "Feedback",
+        "compact": "Compact",
+        "permission": "Permission",
+        "model": "Model",
+        "export": "Export"
+      },
+      "description": {
+        "goal": "Set or view the goal for a long-running task",
+        "plan": "Enter or leave plan mode",
+        "feedback": "Record feedback about this session",
+        "compact": "Compact older conversation history",
+        "permission": "Switch the permission preset (sandbox mode + approval policy)",
+        "model": "Select the model for this conversation",
+        "export": "Download this Session log as a ZIP archive"
+      },
+      "unknown": "Unknown command: /{name}",
+      "attachmentsUnsupported": "This command does not accept attachments.",
+      "claim": {
+        "remove": "Remove command {command}"
+      },
+      "feedback": {
+        "title": "Submit feedback",
+        "categories": "Feedback category",
+        "detail": "Feedback details",
+        "hint": "Add details to help us improve. Your submission will include the current conversation log.",
+        "category": {
+          "task-result": "Task result",
+          "instruction-following": "Instruction understanding and following",
+          "product-interaction": "Product features and interaction",
+          "service-stability": "Stability and speed",
+          "resource-cost": "Resource usage and cost",
+          "security-privacy-permission": "Security, privacy, and permissions",
+          "other": "Other"
+        },
+        "submit": "Submit",
+        "submitting": "Submitting…",
+        "recorded": "Thanks for your feedback",
+        "failed": "Could not save feedback"
+      },
+      "row": {
+        "compacted": "Compacted {count} history items (~{tokens} tokens)",
+        "status": {
+          "running": "Running",
+          "success": "Done",
+          "error": "Failed"
+        }
+      }
+    },
     "modal": {
       "close": "Close",
       "expand": "Expand to full screen",
@@ -2350,6 +2415,10 @@
   },
   "component": {
     "agent": {
+      "slash_commands": {
+        "label": "Slash commands",
+        "empty": "No matching commands"
+      },
       "message": {
         "copy_user": "Copy message",
         "copy_assistant": "Copy message as markdown",

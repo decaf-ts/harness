@@ -39,9 +39,17 @@ export interface IHarnessWorkspaceChatTheme {
   readonly errorTitle: string;
   readonly errorMessage: string;
   readonly errorRetry: string;
+  readonly commandRow: string;
+  readonly commandHeader: string;
+  readonly commandName: string;
+  readonly commandInput: string;
+  readonly commandStatus: string;
+  readonly commandText: string;
+  readonly commandError: string;
   readonly empty: string;
   readonly composer: string;
   readonly composerCard: string;
+  readonly composerPlus: string;
   readonly selectors: string;
   readonly endSelectors: string;
   readonly footer: string;
@@ -82,9 +90,21 @@ export const harnessWorkspaceChatTheme = {
     'm-0 w-full whitespace-pre-wrap break-words rounded-[8px] bg-[var(--dcf-harness-color-bg-elevated)] px-3 py-2 font-mono text-xs leading-5 text-[var(--dcf-harness-fg)]',
   errorRetry:
     'inline-flex h-7 w-fit items-center gap-1.5 rounded-lg bg-transparent px-2.5 text-xs leading-none text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] forced-colors:border-[ButtonText]',
+  commandRow:
+    'flex w-full min-w-0 flex-col gap-1 rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-3 py-2',
+  commandHeader: 'flex min-w-0 flex-wrap items-center gap-2 text-xs leading-4',
+  commandName: 'shrink-0 whitespace-nowrap font-mono text-xs font-semibold text-[var(--dcf-harness-fg)]',
+  commandInput: 'min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--dcf-harness-fg-muted)]',
+  commandStatus: 'ml-auto shrink-0 whitespace-nowrap text-[11px] text-[var(--dcf-harness-fg-muted)]',
+  commandText:
+    'm-0 whitespace-pre-wrap break-words text-xs leading-[1.55] text-[var(--dcf-harness-fg)]',
+  commandError:
+    'm-0 whitespace-pre-wrap break-words text-xs leading-[1.55] text-[var(--dcf-harness-color-text-danger)]',
   empty: 'flex min-w-0 flex-1 items-center justify-center px-4 py-6 text-center',
   composer: '@container flex w-full shrink-0 flex-col items-center gap-2 px-4 pb-1 pt-2',
   composerCard: 'mx-auto w-full min-w-0 max-w-[768px]',
+  composerPlus:
+    'inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-transparent text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-color-brand-logo)]/20 disabled:cursor-not-allowed disabled:opacity-50 forced-colors:forced-color-adjust-auto',
   selectors: 'flex min-w-0 items-center gap-0.5',
   endSelectors: 'flex min-w-0 items-center justify-end gap-1.5',
   footer:
@@ -169,6 +189,7 @@ export const harnessWorkspaceMessageTheme: Partial<IChatMessageTheme> = {
     assistant: '',
     system: '',
     error: '',
+    command: '',
     pending: '',
     active: '',
   },

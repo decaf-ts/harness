@@ -406,7 +406,7 @@ describe('DcfChatComposerComponent', () => {
     ]) {
       expect(isSignal(component[member as keyof typeof component])).toBe(true);
     }
-    for (const member of ['send', 'stop', 'valueChange', 'slashQuery'] as const)
+    for (const member of ['send', 'stop', 'valueChange', 'slashQuery', 'slashNavigate', 'slashPick', 'slashDismiss'] as const)
       expect(typeof component[member].subscribe).toBe('function');
     expect(isSignal(component.elementClass)).toBe(true);
     expect(isSignal(component.locale)).toBe(true);
@@ -509,6 +509,55 @@ describe('DcfChatComposerComponent', () => {
     expect(actionButton(fixture, 'send')?.className).toContain('focus-visible:ring-3');
     expect(chatComposerTheme.root).toContain('focus-within:ring-[var(--dcf-harness-alias-border-focus)]');
     expect(chatComposerTheme.send).toContain('focus-visible:ring-[var(--dcf-harness-alias-border-focus)]');
+  });
+
+  it('exposes the slash-menu inputs and outputs and keeps their defaults', () => {
+    const component = mount().componentInstance;
+    expect(isSignal(component.slashMenuOpen)).toBe(true);
+    expect(component.slashMenuOpen()).toBe(false);
+    expect(component.slashMenuId()).toBeNull();
+    expect(component.slashActiveDescendant()).toBeNull();
+    for (const member of ['slashNavigate', 'slashPick', 'slashDismiss'] as const)
+      expect(typeof component[member].subscribe).toBe('function');
+  });
+
+  it('routes slash-menu keys while the menu is open without submitting', () => {
+    const fixture = mount({ value: '/co', slashMenuOpen: true });
+    const moves: number[] = [];
+    let picks = 0;
+    let dismissals = 0;
+    let sent = 0;
+    fixture.componentInstance.slashNavigate.subscribe((value) => moves.push(value));
+    fixture.componentInstance.slashPick.subscribe(() => picks++);
+    fixture.componentInstance.slashDismiss.subscribe(() => dismissals++);
+    fixture.componentInstance.send.subscribe(() => sent++);
+
+    const down = keydown(fixture, { key: 'ArrowDown' });
+    const up = keydown(fixture, { key: 'ArrowUp' });
+    const enter = keydown(fixture, { key: 'Enter' });
+    const tab = keydown(fixture, { key: 'Tab' });
+    const shiftTab = keydown(fixture, { key: 'Tab', shiftKey: true });
+    const escape = keydown(fixture, { key: 'Escape' });
+
+    expect(moves).toEqual([1, -1]);
+    expect(picks).toBe(2);
+    expect(dismissals).toBe(2);
+    expect(sent).toBe(0);
+    for (const event of [down, up, enter, tab, shiftTab, escape])
+      expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('writes aria-controls, aria-expanded and aria-activedescendant on the textarea while the menu is open', () => {
+    const fixture = mount({ slashMenuOpen: true, slashMenuId: 'menu-list', slashActiveDescendant: 'menu-list-option-1' });
+    const textarea = textareaOf(fixture);
+    expect(textarea.getAttribute('aria-controls')).toBe('menu-list');
+    expect(textarea.getAttribute('aria-expanded')).toBe('true');
+    expect(textarea.getAttribute('aria-activedescendant')).toBe('menu-list-option-1');
+    fixture.componentRef.setInput('slashMenuOpen', false);
+    fixture.detectChanges();
+    expect(textarea.getAttribute('aria-controls')).toBeNull();
+    expect(textarea.getAttribute('aria-expanded')).toBeNull();
+    expect(textarea.getAttribute('aria-activedescendant')).toBeNull();
   });
 
   describe('@path integration', () => {

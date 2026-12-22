@@ -271,6 +271,8 @@ export class DcfChatMessageComponent implements IDecafComponent {
         return 'bot';
       case 'system':
         return 'info';
+      case 'command':
+        return 'terminal';
       default:
         return 'x';
     }

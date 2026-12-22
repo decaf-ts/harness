@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -86,6 +87,18 @@ export class DcfChatComposerComponent implements IDecafComponent {
   readonly atPick = output<void>();
   /** Emits when the host should dismiss the `@path` picker. */
   readonly atDismiss = output<void>();
+  /** Whether the host opened a slash-command menu over this composer; keys route to it. */
+  readonly slashMenuOpen = input(false);
+  /** DOM id of the open slash-command listbox (`aria-controls` while open). */
+  readonly slashMenuId = input<string | null>(null);
+  /** DOM id of the highlighted slash-command option (`aria-activedescendant`). */
+  readonly slashActiveDescendant = input<string | null>(null);
+  /** Emits `1`/`-1` when the host should move the slash-command highlight. */
+  readonly slashNavigate = output<number>();
+  /** Emits when the host should accept the highlighted slash-command row. */
+  readonly slashPick = output<void>();
+  /** Emits when the host should close the slash-command menu. */
+  readonly slashDismiss = output<void>();
 
   readonly theme = input<Partial<IChatComposerTheme>>();
   protected readonly resolvedTheme = computed<IChatComposerTheme>(() =>
@@ -120,6 +133,13 @@ export class DcfChatComposerComponent implements IDecafComponent {
       const dark = this.enableDarkMode() && this.mediaService.isDarkModeSignal();
       untracked(() => this.mediaService.toggleClass(this.elementRef, AngularEngineKeys.DARK_PALETTE_CLASS, dark));
     });
+    effect(() => {
+      this.slashMenuOpen();
+      this.slashMenuId();
+      this.slashActiveDescendant();
+      untracked(() => this.syncSlashMenuAttributes());
+    });
+    afterNextRender(() => this.syncSlashMenuAttributes());
   }
 
   onInput(event: Event): void {
@@ -137,6 +157,34 @@ export class DcfChatComposerComponent implements IDecafComponent {
   }
 
   onKeydown(event: KeyboardEvent): void {
+    if (this.slashMenuOpen() && !event.isComposing) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        this.slashNavigate.emit(1);
+        return;
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        this.slashNavigate.emit(-1);
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.slashDismiss.emit();
+        return;
+      }
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        if (event.shiftKey) this.slashDismiss.emit();
+        else this.slashPick.emit();
+        return;
+      }
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        this.slashPick.emit();
+        return;
+      }
+    }
     if (this.atFileEnabled() && this.atToken && !event.isComposing) {
       if (event.key === 'ArrowDown') {
         event.preventDefault();
@@ -284,6 +332,27 @@ export class DcfChatComposerComponent implements IDecafComponent {
 
   private textareaElement(): HTMLTextAreaElement | null {
     return this.elementRef.nativeElement.querySelector<HTMLTextAreaElement>('ngx-decaf-text-area textarea');
+  }
+
+  /**
+   * @description Mirror the slash-menu combobox attributes onto the native textarea
+   * @summary Focus stays in the textarea while the menu is open, so the textarea
+   * carries `aria-controls`, `aria-expanded` and `aria-activedescendant`; none
+   * of them stays when the menu closes.
+   * @return {void}
+   */
+  private syncSlashMenuAttributes(): void {
+    const textarea = this.textareaElement();
+    if (!textarea) return;
+    const open = this.slashMenuOpen();
+    const controls = open ? this.slashMenuId() : null;
+    const active = open ? this.slashActiveDescendant() : null;
+    if (controls) textarea.setAttribute('aria-controls', controls);
+    else textarea.removeAttribute('aria-controls');
+    if (open) textarea.setAttribute('aria-expanded', 'true');
+    else textarea.removeAttribute('aria-expanded');
+    if (active) textarea.setAttribute('aria-activedescendant', active);
+    else textarea.removeAttribute('aria-activedescendant');
   }
 
   private updateAtQuery(text: string, caret: number): void {

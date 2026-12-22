@@ -23,6 +23,10 @@ import { firstValueFrom } from "rxjs";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import type {
   BrandingTarget,
+  CommandDescriptor,
+  CommandExecution,
+  CommandSubmitAttachment,
+  FeedbackCategory,
   LlmProviderDescriptor,
   SkillCatalogEntry,
   SkillSourceView,
@@ -306,19 +310,14 @@ export interface HarnessSessionHistoryPage {
   cursor: number;
 }
 
-/** One plugin-contributed slash command as returned by `GET /commands`. */
-export interface HarnessCommandDescriptor {
-  id: string;
-  pluginId?: string;
-  label: string;
-  title: string;
-  description?: string;
-  category?: string;
-  icon?: string;
-  shortcut?: string;
-  handler?: string;
-  enabled: boolean;
-  available: boolean;
+/**
+ * One command catalogue row: the door-2 descriptor returned by
+ * `GET /sessions/:id/commands` and `GET /commands`, plus the optional palette
+ * fields only the global catalogue carries.
+ */
+export interface HarnessCommandDescriptor extends CommandDescriptor {
+  label?: string;
+  title?: string;
 }
 
 /** Result of dispatching a plugin slash command. */
@@ -1719,6 +1718,146 @@ export class HarnessApiClient {
       `/commands/${encodeURIComponent(id)}/dispatch`,
       body,
     );
+  }
+
+  /**
+   * @description Read the effective slash-command catalogue of one session
+   * @summary Sorted by `name`, without handler metadata or commands of a
+   * disabled plugin; an unknown session answers 404.
+   * @param {string} sessionId - the conversation session id.
+   * @return {Promise<CommandDescriptor[]>} the session catalogue.
+   * @method
+   */
+  async listSessionCommands(sessionId: string): Promise<CommandDescriptor[]> {
+    return this.request<CommandDescriptor[]>(
+      "GET",
+      `/sessions/${encodeURIComponent(sessionId)}/commands`,
+    );
+  }
+
+  /**
+   * @description Execute one typed slash-command line in a session
+   * @summary Posts the `{ line, attachments? }` body, which settles handler
+   * errors with HTTP 200 and answers `{ commandId, result }`.
+   * @param {string} sessionId - the conversation session id.
+   * @param {{ line: string; attachments?: readonly CommandSubmitAttachment[] }} body - line and attachment ids.
+   * @return {Promise<CommandExecution>} the settled command execution.
+   * @method
+   */
+  async dispatchSessionCommand(
+    sessionId: string,
+    body: { line: string; attachments?: readonly CommandSubmitAttachment[] },
+  ): Promise<CommandExecution> {
+    return this.request<CommandExecution>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/commands`,
+      body,
+    );
+  }
+
+  /**
+   * @description Record one dialog feedback remark for a session
+   * @summary Posts `{ category?, description? }` to the feedback route; every
+   * field is optional.
+   * @param {string} sessionId - the conversation session id.
+   * @param {{ category?: FeedbackCategory; description?: string }} feedback - feedback payload.
+   * @return {Promise<{ seq: number }>} the appended event sequence.
+   * @method
+   */
+  async recordSessionFeedback(
+    sessionId: string,
+    feedback: { category?: FeedbackCategory; description?: string },
+  ): Promise<{ seq: number }> {
+    return this.request<{ seq: number }>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/feedback`,
+      feedback,
+    );
+  }
+
+  /**
+   * @description Fetch the session archive with the client's bearer token
+   * @summary A plain link carries no token, so the archive is fetched through
+   * `fetch` with `Authorization: Bearer` and read as a Blob; the file name
+   * comes from the `Content-Disposition` response header.
+   * @param {string} sessionId - the session to export.
+   * @return {Promise<{ filename: string; blob: Blob; contentType: string }>} the archive and its server file name.
+   * @method
+   */
+  async downloadSessionExport(
+    sessionId: string,
+  ): Promise<{ filename: string; blob: Blob; contentType: string }> {
+    const url = `${this.baseUrl}/sessions/${encodeURIComponent(sessionId)}/export`;
+    const headers: Record<string, string> = { Accept: "application/zip" };
+    const token = resolveHarnessApiToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    let response: Response;
+    try {
+      response = await fetch(url, { headers, cache: "no-store" });
+    } catch (error) {
+      throw this.mapError(error, "Failed to download the session export");
+    }
+    if (!response.ok) {
+      throw new HarnessError(
+        `Session export failed: HTTP ${response.status}`,
+        "HarnessExportError",
+        response.status || 500,
+      );
+    }
+    const disposition = response.headers?.get("content-disposition") ?? "";
+    const match = /filename="?([^";]+)"?/i.exec(disposition);
+    const filename =
+      match && match[1].trim().length > 0
+        ? match[1].trim()
+        : `harness-session-${sessionId}.zip`;
+    const contentType =
+      response.headers?.get("content-type") ?? "application/zip";
+    return { filename, blob: await response.blob(), contentType };
+  }
+
+  /**
+   * @description Open the live plugin catalog SSE stream
+   * @summary Consumes `GET /catalog/stream` with the client's bearer token and
+   * emits each `plugin.catalog` frame to the handler.
+   * @param {{ onFrame?: (frame: HarnessSseFrame) => void; onError?: (error: unknown) => void; onClose?: () => void }} handlers - frame callbacks.
+   * @return {HarnessEventStream} stream controller and readiness promise.
+   * @method
+   */
+  startCatalogStream(handlers: {
+    onFrame?: (frame: HarnessSseFrame) => void;
+    onError?: (error: unknown) => void;
+    onClose?: () => void;
+  }): HarnessEventStream {
+    const controller = new AbortController();
+    const url = `${this.baseUrl}/catalog/stream`;
+    let settle: { resolve: () => void; reject: (error: unknown) => void } | null =
+      null;
+    const ready = new Promise<void>((resolve, reject) => {
+      settle = {
+        resolve: () => {
+          if (!settle) return;
+          settle = null;
+          resolve();
+        },
+        reject: (error) => {
+          if (!settle) return;
+          settle = null;
+          reject(error);
+        },
+      };
+    });
+    void this.consumeStream(
+      url,
+      controller,
+      {
+        onFrame: (frame) => handlers.onFrame?.(frame),
+        onError: (error) => handlers.onError?.(error),
+        onClose: handlers.onClose,
+      },
+      () => settle?.resolve(),
+      (error) => settle?.reject(error),
+    );
+    return { controller, ready };
   }
 
   /** Read a session's durable event history. */

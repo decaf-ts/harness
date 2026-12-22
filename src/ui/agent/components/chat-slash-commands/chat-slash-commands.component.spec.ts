@@ -8,7 +8,10 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { vi } from 'vitest';
 import type { AgentChatSlashCommand } from '../../types';
+import { BUILTIN_COMMAND_DEFINITION_IDS } from '@decaf-ts/harness/shared';
+import type { CommandDescriptor } from '@decaf-ts/harness/shared';
 import { DcfChatSlashCommandsComponent } from './chat-slash-commands.component';
+import { buildCommandMenuRows } from './command-menu';
 import { chatSlashCommandsTheme } from './theme';
 import { hasUtility } from '../../../harness/testing/app-css';
 
@@ -94,6 +97,11 @@ describe('DcfChatSlashCommandsComponent', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
       component: { agent: { slash_commands: { label: 'Slash commands', empty: 'No matching commands' } } },
+      harness: {
+        commands: {
+          section: { add: 'Add', commands: 'Commands' },
+        },
+      },
     });
     translate.setDefaultLang('en');
     translate.use('en');
@@ -104,17 +112,100 @@ describe('DcfChatSlashCommandsComponent', () => {
     document.head.querySelector('[data-slash-commands-core-css]')?.remove();
   });
 
-  it('renders every command with its slash name and description', () => {
+  it('renders every command with its title, glyph and description', () => {
     const fixture = mount({ commands: COMMANDS });
     const listbox = listboxOf(fixture);
     expect(listbox.getAttribute('role')).toBe('listbox');
     expect(listbox.getAttribute('aria-label')).toBe('Slash commands');
     const options = optionsOf(fixture);
     expect(options).toHaveLength(3);
-    expect(options[0].textContent).toContain('/summarise');
+    expect(options[0].textContent).toContain('summarise');
     expect(options[0].textContent).toContain('Summarise the conversation');
+    expect(options[0].querySelector('[data-slot="glyph"]')?.getAttribute('data-glyph')).toBe('terminal');
     expect(options[0].getAttribute('role')).toBe('option');
     expect(options[0].getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('C12 empty query shows the Add and Commands sections in dsh order', () => {
+    const EN: Record<string, string> = {
+      'harness.commands.label.file': 'File',
+      'harness.commands.label.goal': 'Goal',
+      'harness.commands.label.plan': 'Plan',
+      'harness.commands.label.feedback': 'Feedback',
+      'harness.commands.label.compact': 'Compact',
+      'harness.commands.label.permission': 'Permission',
+      'harness.commands.label.model': 'Model',
+      'harness.commands.label.export': 'Export',
+      'harness.commands.description.goal': 'Set or view the goal for a long-running task',
+      'harness.commands.description.plan': 'Enter or leave plan mode',
+      'harness.commands.description.feedback': 'Record feedback about this session',
+      'harness.commands.description.compact': 'Compact older conversation history',
+      'harness.commands.description.permission':
+        'Switch the permission preset (sandbox mode + approval policy)',
+      'harness.commands.description.model': 'Select the model for this conversation',
+      'harness.commands.description.export': 'Download this Session log as a ZIP archive',
+    };
+    const descriptor = (name: string): CommandDescriptor => {
+      const definitionId = (BUILTIN_COMMAND_DEFINITION_IDS as Record<string, string>)[name];
+      return { id: definitionId ?? name, name, definitionId, enabled: true, available: true };
+    };
+    const rows = buildCommandMenuRows(
+      ['goal', 'plan', 'feedback', 'compact', 'permission', 'model', 'export'].map(descriptor),
+      (key) => EN[key] ?? key
+    );
+    const fixture = mount({ commands: rows });
+    const headings = Array.from(element(fixture).querySelectorAll('[data-testid="chat-slash-section"]')).map(
+      (heading) => heading.textContent?.trim()
+    );
+    expect(headings).toEqual(['Add', 'Commands']);
+    const options = optionsOf(fixture);
+    expect(options.map((option) => option.getAttribute('data-command'))).toEqual([
+      'file',
+      'goal',
+      'plan',
+      'feedback',
+      'compact',
+      'permission',
+      'model',
+      'export',
+    ]);
+    expect(options[0].textContent?.trim()).toBe('File');
+    expect(options[0].querySelector('[data-slot="glyph"]')?.getAttribute('data-glyph')).toBe('paperclip');
+    expect(options[1].textContent).toContain('Goal');
+    expect(options[1].textContent).toContain('Set or view the goal for a long-running task');
+    expect(options[1].querySelector('[data-slot="glyph"]')?.getAttribute('data-glyph')).toBe('target');
+    expect(options[1].querySelector('[data-slot="alias"]')).toBeNull();
+    expect(options[4].querySelector('[data-slot="alias"]')).toBeNull();
+  });
+
+  it('C14 menu keys move accept and close with aria-activedescendant', () => {
+    const fixture = mount({ commands: COMMANDS });
+    const selected: AgentChatSlashCommand[] = [];
+    let closed = 0;
+    fixture.componentInstance.select.subscribe((command) => selected.push(command));
+    fixture.componentInstance.close.subscribe(() => closed++);
+    const listbox = listboxOf(fixture);
+    expect(listbox.getAttribute('aria-activedescendant')).toBe(fixture.componentInstance.optionId(0));
+    press(fixture, 'ArrowDown');
+    expect(listbox.getAttribute('aria-activedescendant')).toBe(fixture.componentInstance.optionId(1));
+    press(fixture, 'ArrowUp');
+    press(fixture, 'ArrowUp');
+    expect(fixture.componentInstance.activeIndex()).toBe(2);
+    press(fixture, 'Tab');
+    expect(selected).toEqual([COMMANDS[2]]);
+    expect(closed).toBe(1);
+    selected.length = 0;
+    closed = 0;
+    press(fixture, 'Home');
+    press(fixture, 'Enter');
+    expect(selected).toEqual([COMMANDS[0]]);
+    expect(closed).toBe(1);
+    closed = 0;
+    const shiftTabEvent = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+    listbox.dispatchEvent(shiftTabEvent);
+    fixture.detectChanges();
+    expect(shiftTabEvent.defaultPrevented).toBe(true);
+    expect(closed).toBe(1);
   });
 
   it('renders the plugin owner and the stable per-command test id', () => {
@@ -290,17 +381,32 @@ describe('DcfChatSlashCommandsComponent', () => {
   });
 
   it('renders every theme slot and every union key with its fallback', () => {
-    const themedCommands: AgentChatSlashCommand[] = [...COMMANDS, { name: 'dummy.echo', pluginId: 'dummy' }];
+    const themedCommands: AgentChatSlashCommand[] = [
+      {
+        name: 'summarise',
+        title: 'Summarise',
+        alias: '/summarise',
+        glyph: 'terminal',
+        section: 'add',
+        description: 'Summarise the conversation',
+      },
+      { name: 'dummy.echo', title: 'dummy.echo', section: 'commands', pluginId: 'dummy' },
+    ];
     const fixture = mount({ commands: themedCommands });
     for (const slot of [
       'root',
       'list',
-      'emptyList',
+      'sectionTitle',
       'option',
       'optionActive',
+      'glyph',
+      'rowText',
+      'titleRow',
       'name',
+      'alias',
       'description',
       'plugin',
+      'emptyList',
       'empty',
       'emptyState',
     ] as const) {

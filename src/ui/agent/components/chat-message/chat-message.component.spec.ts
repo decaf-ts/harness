@@ -207,6 +207,7 @@ describe('DcfChatMessageComponent', () => {
       assistant: 'bot',
       system: 'info',
       error: 'x',
+      command: 'terminal',
     };
 
     for (const role of Object.keys(expected) as AgentChatRole[]) {

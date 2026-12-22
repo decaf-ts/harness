@@ -13,12 +13,13 @@
  * both the default transport and scripted storybook transports can implement
  * {@link AgentChatTransport} against the same contract.
  */
+import type { BuiltinCommandName } from '@decaf-ts/harness/shared';
 import type { GraphRunEventEnvelope } from '@decaf-ts/as-graph/shared';
 import type { ChatTransport, UIMessage } from 'ai';
 import type { Observable } from 'rxjs';
 
 /** Role a {@link AgentChatMessageView} plays in the transcript. */
-export type AgentChatRole = 'user' | 'assistant' | 'system' | 'error';
+export type AgentChatRole = 'user' | 'assistant' | 'system' | 'error' | 'command';
 
 /** Visibility mode of message chrome: always shown, hover/focus revealed, or never shown. */
 export type AgentChatVisibilityMode = 'hover' | 'always' | 'never';
@@ -137,6 +138,12 @@ export interface AgentChatAttachmentRejection {
   reason: AgentChatAttachmentRejectionReason;
 }
 
+/** Dispatch kind of one slash-command menu row. */
+export type AgentChatCommandKind = 'popupSelect' | 'action' | 'leadingInput' | 'execute';
+
+/** Section a slash-command menu row belongs to on an empty query. */
+export type AgentChatCommandSection = 'add' | 'commands';
+
 /** A slash command offered by the composer's slash-command popover. */
 export interface AgentChatSlashCommand {
   /** Command name without the leading slash (e.g. `summarize`). */
@@ -151,6 +158,24 @@ export interface AgentChatSlashCommand {
   pluginId?: string;
   /** True for host built-in commands handled without a plugin dispatch. */
   builtin?: boolean;
+  /** Localized row title; defaults to the registered name. */
+  title?: string;
+  /** `/name` alias shown when the localized title differs from the registered name. */
+  alias?: string | null;
+  /** Icon sprite glyph name rendered at the start of the row. */
+  glyph?: string;
+  /** Section of the empty-query menu the row belongs to. */
+  section?: AgentChatCommandSection;
+  /** How accepting the row dispatches. */
+  kind?: AgentChatCommandKind;
+  /** Stable first-party definition identity, when the command declares one. */
+  definitionId?: string;
+  /** Placeholder of the row's free-form input, when it accepts one. */
+  hint?: string;
+  /** Whether the command accepts composer attachments. */
+  attachments?: boolean;
+  /** First-party capability face selected by identity, when recognized. */
+  capability?: BuiltinCommandName | 'file';
 }
 
 /** A model offered by the composer's model selector. */
@@ -341,9 +366,41 @@ export interface AgentChatCodePart extends AgentChatMessagePartBase {
   title?: string;
 }
 
+/** Data payload of one durable slash-command row carried as a `data-command` part. */
+export interface AgentChatCommandData {
+  /** Pairing id shared by the command's `command/run` and `command/done` events. */
+  readonly commandId?: string;
+  /** Lowercase command token without the leading slash. */
+  readonly name: string;
+  /** Exact input after the command name, when recorded. */
+  readonly rawInput?: string;
+  /** Settlement status of the command row. */
+  readonly status: 'running' | 'success' | 'error';
+  /** Settlement text supplied by the handler, when any. */
+  readonly text?: string;
+  /** Linked domain event named by a successful result's `sourceEventSeq`. */
+  readonly linked?: { readonly type: string; readonly payload: Record<string, any> };
+}
+
+/** Command row part of a slash-command transcript message. */
+export interface AgentChatCommandPart extends AgentChatMessagePartBase {
+  /** Discriminator. */
+  kind: 'command';
+  /** Lowercase command token without the leading slash. */
+  name: string;
+  /** Exact input after the command name, when recorded. */
+  rawInput?: string;
+  /** Settlement status of the command row. */
+  status: 'running' | 'success' | 'error';
+  /** Settlement text supplied by the handler, when any. */
+  text?: string;
+  /** Linked domain event named by a successful result's `sourceEventSeq`. */
+  linked?: { readonly type: string; readonly payload: Record<string, any> };
+}
+
 /** A nested part rendered inside a chat message. */
 export type AgentChatMessagePart =
-  AgentChatTextPart | AgentChatAttachmentPart | AgentChatToolPart | AgentChatReasoningPart | AgentChatCodePart;
+  AgentChatTextPart | AgentChatAttachmentPart | AgentChatToolPart | AgentChatReasoningPart | AgentChatCodePart | AgentChatCommandPart;
 
 /** Transcript download payload emitted by the conversation container. */
 export interface AgentChatTranscriptDownload {
@@ -490,6 +547,8 @@ export interface AgentChatUIMessageData extends Record<string, unknown> {
     payload?: unknown;
     toolName?: string;
   };
+  /** Durable slash-command row projected from `command/run` and `command/done`. */
+  command: AgentChatCommandData;
 }
 
 /**

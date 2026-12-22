@@ -23,6 +23,7 @@ import { SHELL_SLOTS } from './components/shell/slot.directive';
 import { PageSlotsService } from './services/page-slots.service';
 import {
   AGENT_CHAT_TRANSPORT,
+  AGENT_COMMAND_TRANSPORT,
   AGENT_SKILL_PREVIEW_OPENER,
   AGENT_SKILL_TRANSPORT,
   AgentChatService,
@@ -32,6 +33,7 @@ import { IonicRouteStrategy } from '@ionic/angular';
 import { harnessApiBaseInterceptor } from './services/harness-api-base.interceptor';
 import { resolveHarnessApiBase, resolveHarnessApiToken } from './services/harness-api.client';
 import { HarnessAgentChatTransport } from './transport/harness-agent-chat.transport';
+import { HarnessAgentCommandTransport } from './transport/harness-agent-command.transport';
 import { HarnessApiClient } from './services/harness-api.client';
 
 export const AppName = 'Harness';
@@ -67,6 +69,7 @@ export const appConfig: ApplicationConfig = {
     { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
     { provide: HARNESS_PREFERENCES_API, useExisting: HarnessApiClient },
     { provide: AGENT_CHAT_TRANSPORT, useExisting: HarnessAgentChatTransport },
+    { provide: AGENT_COMMAND_TRANSPORT, useExisting: HarnessAgentCommandTransport },
     { provide: AGENT_SKILL_TRANSPORT, useExisting: HarnessApiClient },
     {
       provide: AGENT_SKILL_PREVIEW_OPENER,

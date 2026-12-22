@@ -168,6 +168,7 @@ export const chatMessageTheme = {
     assistant: '',
     system: '',
     error: '',
+    command: '',
     pending: '',
     active: '',
   },

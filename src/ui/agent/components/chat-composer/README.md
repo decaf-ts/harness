@@ -77,3 +77,21 @@ The spec checks the signal contract, both projected slots and the default slot, 
 | `placeholder` | `string` | `component.agent.composer.promptPlaceholder` | Translation key; the value always goes through the translate pipe (a non-key renders as given). |
 
 `[chatComposerTop]` projects content into the `<form>` card before the label and textarea (the workspace chat puts the attachment pill row there). The default theme's `root` slot no longer carries background utilities; the fill moved to the `background` record and the default `'none'` is transparent (do not regress: C38 pins every other default slot byte for byte). Optional `sendGlyph` / `stopGlyph` theme slots replace the sprite glyph with a CSS mask.
+
+## Slash-menu combobox contract
+
+| Input | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `slashMenuOpen` | `boolean` | `false` | Host opened a slash-command menu over the composer; keys route to it while focus stays in the textarea. |
+| `slashMenuId` | `string \| null` | `null` | DOM id of the menu listbox, written to the textarea `aria-controls`. |
+| `slashActiveDescendant` | `string \| null` | `null` | DOM id of the highlighted option, written to `aria-activedescendant`. |
+
+| Output | Type | Purpose |
+| --- | --- | --- |
+| `slashNavigate` | `number` | `1`/`-1` when ArrowDown/ArrowUp should move the highlight. |
+| `slashPick` | `void` | Enter and Tab accept the highlighted row. |
+| `slashDismiss` | `void` | Escape and Shift+Tab close the menu. |
+
+While `slashMenuOpen` is true the textarea carries `aria-controls`, `aria-expanded="true"` and
+`aria-activedescendant`; all three are removed when the menu closes. The defaults keep `DcfAgentChatComponent`
+and `DcfAgentComposerShellComponent` unchanged (`DcfAgentChatComponent` still inserts the chosen command).

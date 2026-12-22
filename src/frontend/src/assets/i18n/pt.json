@@ -68,6 +68,71 @@
     }
   },
   "harness": {
+    "commands": {
+      "add": "Adicionar arquivos ou executar comandos",
+      "popup": {
+        "aria": "/{command} opções",
+        "search": "Pesquisar…",
+        "searchAria": "Filtrar opções",
+        "empty": "Sem opções",
+        "noResults": "Nenhuma opção correspondente"
+      },
+      "section": {
+        "add": "Adicionar",
+        "commands": "Comandos"
+      },
+      "label": {
+        "file": "Arquivo",
+        "goal": "Objetivo",
+        "plan": "Plano",
+        "feedback": "Feedback",
+        "compact": "Compacto",
+        "permission": "Permissão",
+        "model": "Modelo",
+        "export": "Exportar"
+      },
+      "description": {
+        "goal": "Definir ou visualizar a meta de uma tarefa de longa duração",
+        "plan": "Entrar ou sair do modo de plano",
+        "feedback": "Registrar feedback sobre esta sessão",
+        "compact": "Compactar o histórico de conversa mais antigo",
+        "permission": "Alternar a predefinição de permissão (modo sandbox + política de aprovação)",
+        "model": "Selecionar o modelo desta conversa",
+        "export": "Baixar este log de sessão como um arquivo ZIP"
+      },
+      "unknown": "Comando desconhecido: /{name}",
+      "attachmentsUnsupported": "Este comando não aceita anexos.",
+      "claim": {
+        "remove": "Remover comando {command}"
+      },
+      "feedback": {
+        "title": "Enviar feedback",
+        "categories": "Categoria do feedback",
+        "detail": "Detalhes do feedback",
+        "hint": "Adicione detalhes para ajudar a melhorar. O envio incluirá o log da conversa atual.",
+        "category": {
+          "task-result": "Resultado da tarefa",
+          "instruction-following": "Compreensão e seguimento de instruções",
+          "product-interaction": "Recursos e interação do produto",
+          "service-stability": "Estabilidade e velocidade",
+          "resource-cost": "Uso de recursos e custo",
+          "security-privacy-permission": "Segurança, privacidade e permissões",
+          "other": "Outro"
+        },
+        "submit": "Enviar",
+        "submitting": "Enviando…",
+        "recorded": "Obrigado pelo seu feedback",
+        "failed": "Não foi possível salvar o feedback"
+      },
+      "row": {
+        "compacted": "Compactou {count} itens do histórico (~{tokens} tokens)",
+        "status": {
+          "running": "Executando",
+          "success": "Concluído",
+          "error": "Falhou"
+        }
+      }
+    },
     "modal": {
       "close": "Fechar",
       "expand": "Expandir para tela cheia",
@@ -2255,6 +2320,10 @@
   },
   "component": {
     "agent": {
+      "slash_commands": {
+        "label": "Comandos de barra",
+        "empty": "Nenhum comando correspondente"
+      },
       "message": {
         "copy_user": "Copiar mensagem",
         "copy_assistant": "Copiar mensagem como markdown",

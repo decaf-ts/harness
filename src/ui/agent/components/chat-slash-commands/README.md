@@ -1,6 +1,10 @@
 # `DcfChatSlashCommandsComponent`
 
-Filterable slash-command list used by the chat composer. It matches command names and aliases, supports arrow-key navigation, Home/End, Enter and Escape, and emits the selected command followed by `close`.
+Slash-command menu used by the chat composer and the workspace chat. It renders the dsh command menu:
+on an empty query an **Add** section (File, Goal, Plan, Feedback) followed by a **Commands** section
+(Compact, Permission, Model, Export) and any plugin rows sorted by name; a typed query drops the
+headings and ranks prefix matches first, then contiguous substrings, then ordered case-insensitive
+subsequences.
 
 ## Import
 
@@ -12,38 +16,50 @@ import { DcfChatSlashCommandsComponent } from '@decaf-ts/for-angular/agent';
 
 | Member | Type | Default | Purpose |
 | --- | --- | --- | --- |
-| `commands` | `AgentChatSlashCommand[]` | `[]` | Commands, optional descriptions, aliases, `id`, `pluginId` and `builtin`. |
-| `query` | `string` | `''` | Filters by a name or alias prefix, ignoring an optional leading slash. |
-| `open` | `boolean` | `true` | Controls whether the popover is rendered. |
+| `commands` | `AgentChatSlashCommand[]` | `[]` | Menu rows in display order. Optional `title`, `glyph`, `section`, `kind`, `alias`, `hint`, `attachments`, `capability` and `definitionId` enrich the row face; plain `{ name, description }` rows keep the legacy shape. |
+| `query` | `string` | `''` | Filters by fuzzy subsequence over name, title and alias, ignoring an optional leading slash. |
+| `open` | `boolean` | `true` | Controls whether the menu is rendered. |
 | `ariaLabel` | `string` | `''` | Optional accessible name override for the list. |
 | `className` | `string` | `''` | Appended to root theme classes. |
-| `uid` | `string` | generated | Per-instance component identifier. |
-| `locale` | `string` model | `''` | Shared locale state. |
-| `refreshing` | `boolean` model | `false` | Shared refreshing state. |
-| `enableDarkMode` | `boolean` | `true` | Follows the media service dark palette when enabled. |
-| `select` | `AgentChatSlashCommand` output | — | Emits the chosen command. |
-| `close` | `void` output | — | Requests that the composer close the popover. |
+| `uid` | `string` | generated | Per-instance component identifier; the listbox id is `${uid}-listbox`. |
+| `locale`, `refreshing`, `enableDarkMode` | shared component inputs | — | Shared runtime and palette contract. |
+| `select` | `AgentChatSlashCommand` output | — | Emits the chosen row. |
+| `close` | `void` output | — | Requests that the host close the menu. |
+
+## Row face and sections
+
+A first-party row is recognized by its `definitionId` (`harness.command.<name>`); the pure
+`command-menu.ts` module builds its localized title, description, glyph (`paperclip`, `target`,
+`clipboard-list`, `send`, `arrows-minimize`, `shield`, `cpu`, `download`), section and dispatch kind
+(`popupSelect`, `action`, `leadingInput`, `execute`). The client-only File row opens the Add section
+with no description. A row shows `/name` as its alias when the localized title differs from the
+registered name. Plugin rows close the Commands section, sorted by name.
 
 ## Keyboard and accessibility
 
-The list keeps DOM focus and exposes the active option with `aria-activedescendant`. Arrow keys wrap,
-Home/End jump to boundaries, Enter selects, and Escape requests closure. Each option is an unstyled
-library `ngx-decaf-button`; its inner native button carries the upstream `role="option"`,
-`aria-selected`, option id, `data-command-index`, `data-command` and `tabindex` through
-`HarnessInnerAriaDirective`, and the command identity lives on the option text. The empty-results
-message uses the library empty-state component. The command list does not render when `open` is
-false.
+Focus stays in the host textarea (combobox pattern); the host forwards `ArrowDown`/`ArrowUp`
+(`navigate`), `Enter`/`Tab` (`pickActive`) and `Escape`/`Shift+Tab` (`dismiss`) to this component.
+The listbox exposes `aria-activedescendant` naming the highlighted option; each option row is an
+unstyled `ngx-decaf-button` whose inner button carries `role="option"`, `aria-selected`, the option
+id, `data-command-index` and `data-command` through `HarnessInnerAriaDirective`. The standalone
+`onKeydown` handles the same keys when focus sits on the list itself. The empty state renders
+`No matching commands` through `component.agent.slash_commands.empty`.
 
-A command carrying `pluginId` renders that id as an owner badge (`data-slot="plugin"`, `data-plugin`
-on the badge, the id also in `title`). Name and description spans carry `data-slot="name"` and
-`data-slot="description"`. Every option host carries `data-testid="chat-slash-command-<name>"` and
-the list `data-testid="chat-slash-commands"`; the empty state carries `data-testid="chat-slash-empty"`.
-The option theme slots keep focus outlines, target size, palette colors and forced-colors behavior.
+## Testids and translation keys
 
-## Translation keys
-
-The English and Portuguese catalogs define `component.agent.slash_commands.label` and `component.agent.slash_commands.empty`.
+`chat-slash-commands` (listbox), `chat-slash-command-<name>` (option host), `chat-slash-section`
+(`data-section="add"|"commands"`), `chat-slash-empty`. Keys: `component.agent.slash_commands.label`,
+`component.agent.slash_commands.empty`, `harness.commands.section.add`, `harness.commands.section.commands`.
 
 ## Theme
 
-`chatSlashCommandsTheme` in `theme.ts` owns list, active and inactive option, text, empty-state and root classes. The SCSS file contains only the host display rule.
+`chatSlashCommandsTheme` in `theme.ts` owns list, section heading, row text/glyph/alias/description/plugin,
+active and inactive option, empty state and root classes. The menu geometry follows DESIGN.md: 6 px
+row radius, the MenuSurface popover shadow token and light/dark token pairs. The SCSS file contains
+only the host display rule.
+
+## Spec
+
+```bash
+npm run test:frontend -- '../ui/agent/components/chat-slash-commands/*.spec.ts'
+```
