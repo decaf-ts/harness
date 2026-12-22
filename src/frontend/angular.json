@@ -173,7 +173,8 @@
             "tsConfig": "tsconfig.spec.json",
             "include": [
               "**/*.spec.ts",
-              "../../../plugins/terminal/src/ui/**/*.spec.ts"
+              "../../../plugins/terminal/src/ui/**/*.spec.ts",
+              "../../ui/harness/modal/**/*.spec.ts"
             ],
             "runnerConfig": "src/vitest.config.ts",
             "setupFiles": [
