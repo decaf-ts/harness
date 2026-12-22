@@ -4,7 +4,7 @@
 
 ## Playbook: small-fix
 
-Route: bug (`workdocs/ai/artifacts/BUG-21-12-2026-25-agent-chat-transport-integration-test-fa.md`). One file changed so far; no one-way door.
+Route: bug (`workdocs/ai/artifacts/BUG-21-12-2026-25-agent-chat-transport-integration-test-fa.md`). Three files changed, counting BUG-22-12-2026-02; no one-way door.
 
 ## Decision
 
@@ -16,23 +16,24 @@ Two independent causes.
    loads a second copy through the frontend path, so `inject()` does not see the test's injector.
    Without the flag there is no NG0203. The layer is `jest.decaf-resolver.cjs`, which already pins
    other packages for the same reason. One obvious shape, no proposals.
-2. **STEP 4 (hidden behind NG0203): open, needs the owner.** The step expects 0 terminals when the
-   stream is cut; the transport delivers one `WORKFLOW_FAILED`. `d3282a9b` moved `finish()` after
-   `consume()` in `streamClosed`; the conversation-body-parity `REPORT.md` (R3-3) records that change
-   and its `REVIEW.md` passed it in the browser. The `onTerminal` contract in `src/ui/agent/types.ts`
-   includes `FAILED`, and in `AgentChatLegacyChatTransportAdapter` only `onTerminal`, an abort or a
-   rejected send closes the chat stream. By reading (not run), returning to 0 terminals would leave
-   the chat running after a cut. The test looks outdated, but the dispatch forbids weakening an
-   assertion, so it was not changed.
+2. **STEP 4 (hidden behind NG0203): the test was outdated, updated.** It expected 0 terminals when
+   the stream is cut; the transport delivers one `WORKFLOW_FAILED` since `d3282a9b`, which the
+   conversation-body-parity review (R3-3) passed. Proven by running the real chat service against
+   a cut stream (`evidence/cut-stream-probe.txt`): with the single terminal, `running()` is false
+   after 62 ms; with 0 terminals it is still true after 8 s, both with the order used before
+   `d3282a9b` and with the failure sent only through `onEvent`.
 
 DECISION FLAGGED FOR REVIEW: pin `@angular/*` in `jest.decaf-resolver.cjs`, outside the files the dispatch named vs a workaround inside the test - the resolver owns the cause; importing Angular in the test through `src/frontend/node_modules` was tried and does not resolve.
 
-DECISION FLAGGED FOR REVIEW: STEP 4 left failing vs replacing "0 terminals" with "exactly 1 terminal, of type `WORKFLOW_FAILED`" (recommended) or reverting `d3282a9b` in the transport - the owner must allow the assertion to change.
+DECISION FLAGGED FOR REVIEW (taken by the orchestrator, for the owner to confirm): STEP 4 now expects exactly 1 terminal, of type `WORKFLOW_FAILED` vs returning the transport to 0 terminals - with 0 terminals the chat stays running after a cut.
+
+DECISION FLAGGED FOR REVIEW: BUG-22-12-2026-02 fixed in the test vs setting 3080 in `environment.ts` - 3080 is the documented default (README, `bootstrap.ts`, `DEFAULT_API_BASE`); `environment.ts` is generated per machine by `prebuild`, so a manual edit there would be overwritten.
 
 ## Files to change
 
 - jest.decaf-resolver.cjs
-- tests/integration/frontend/harness-agent-chat-transport.test.ts (only if the owner approves the STEP 4 change)
+- tests/integration/frontend/harness-agent-chat-transport.test.ts
+- tests/integration/frontend/harness-api-base.interceptor.test.ts (BUG-22-12-2026-02)
 
 ## Baseline gates
 
@@ -52,10 +53,15 @@ required: the existing `tests/integration/frontend/harness-agent-chat-transport.
 
 - `49b244e5f580ac3c3500c3fce06775e42c643f6f`: `@angular/*` resolves from the harness root in every jest run; header comment updated.
 - Before (`evidence/before.txt`): `Tests: 6 failed, 6 total`, all NG0203.
-- After, with and without the flag (`evidence/after-*.txt`): `Tests: 1 failed, 5 passed, 6 total`; the
-  failure is STEP 4, `Expected no terminal is invented for a closed stream to be 0 and received 1`.
-- Area suites after: 3 failed, 411 passed, with and without the flag: STEP 4 and the two unrelated failures.
-- eslint on the resolver: exit 0. `npx tsc -p tsconfig.json --noEmit`: exit 0. The full suite was not run.
+- After the resolver fix alone (`evidence/after-*symlinks.txt`, `after-plain.txt`): 5 of 6 pass; STEP 4 failed with
+  `Expected no terminal is invented for a closed stream to be 0 and received 1`.
+- `34771834`: STEP 4 expects exactly 1 terminal, of type `WORKFLOW_FAILED`; its other assertions are unchanged.
+- `be0e6a8e` (BUG-22-12-2026-02): the interceptor suite mocks the generated environment, so it reaches the
+  3080 default it names. No assertion changed.
+- Final (`evidence/after-round-2.txt`): `tests/integration/frontend`, 17 passed, 17 total, with and
+  without `--preserve-symlinks`. eslint on the changed files and `npx tsc -p tsconfig.json --noEmit`: exit 0.
+- Unit and structure suites ran after the resolver fix, not again after the two test edits. Their one failure
+  is `BUG-22-12-2026-03`, left alone because TICKET-13 is editing that area. The full suite was not run.
 
 ## Tokens
 

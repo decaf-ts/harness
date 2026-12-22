@@ -1,0 +1,18 @@
+    ✓ ships a non-trivial at.file dictionary in English (3 ms)
+    ✓ has every English at.file key in Portuguese, and no extra Portuguese-only keys (1 ms)
+    ✓ translates every at.file string into Portuguese instead of leaking English
+    ✓ keeps no empty or placeholder-less values (1 ms)
+    ✓ preserves the {name} interpolation token in both locales
+    ✓ ships the plugin configuration section copy in both locales (1 ms)
+    ✓ keeps the decorated plugin model labels translatable in both locales (2 ms)
+    ✓ prefixes root-relative /files routes with the resolved harness API base (4 ms)
+    ✓ trims trailing slashes from the configured base (1 ms)
+    ✓ leaves non-files requests untouched
+    ✓ falls back to the default harness API base when unset (1 ms)
+    ✓ STEP 1 - send opens the stream first, enqueues the message, and folds a completed turn into standard envelopes (79 ms)
+    ✓ STEP 2 - replay reads the durable session log and re-streams it as run envelopes with a terminal (7 ms)
+    ✓ STEP 3 - Stop calls the server cancel endpoint before settling the local terminal (161 ms)
+    ✓ STEP 4 - a stream closed before the terminal surfaces a harness BaseError through onError (44 ms)
+    ✓ STEP 5 - a REST failure rejects send with a harness BaseError and never folds a terminal (62 ms)
+    ✓ STEP 6 - a rejected SSE connection surfaces through onError and rejects send with the harness error hierarchy (38 ms)
+Tests:       17 passed, 17 total

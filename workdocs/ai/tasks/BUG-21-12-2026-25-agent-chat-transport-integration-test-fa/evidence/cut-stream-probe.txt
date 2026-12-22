@@ -1,0 +1,88 @@
+Probe: the real AgentChatService, adapter, transport and loopback server; the stream is cut after turn/start.
+Each variant waits up to 8 s for running() to become false.
+
+    RESULTS {
+     "current": {
+      "wasRunning": true,
+      "runningAfter": false,
+      "ms": 62,
+      "status": "ready",
+      "error": "[EventStreamClosedError][502] The harness event stream closed before the turn completed",
+      "messages": 2
+     },
+     "finish-first (0 terminals)": {
+      "wasRunning": true,
+      "runningAfter": true,
+      "ms": 8012,
+      "status": "submitted",
+      "error": "cut",
+      "messages": 2
+     },
+     "event-only (0 terminals)": {
+      "wasRunning": true,
+      "runningAfter": true,
+      "ms": 8000,
+      "status": "streaming",
+      "error": "[EventStreamClosedError][502] The harness event stream closed before the turn completed",
+      "messages": 2
+     }
+    }
+
+      at Object.<anonymous> (../../../../../tmp/claude-1000/s/495706334736/scratchpad/probe/cut-stream.test.ts:26:24)
+
+PASS ../../../../../tmp/claude-1000/s/495706334736/scratchpad/probe/cut-stream.test.ts (17.921 s)
+
+--- probe source
+import "reflect-metadata";
+import "@angular/compiler";
+import "zone.js";
+import { NgZone, PendingTasks, createEnvironmentInjector, ɵEffectScheduler, ɵChangeDetectionScheduler } from "@angular/core";
+import { provideHttpClient, withFetch, withNoXsrfProtection, ɵREQUESTS_CONTRIBUTE_TO_STABILITY as STAB } from "@angular/common/http";
+import { HarnessApiClient } from "<repo>/src/frontend/src/app/services/harness-api.client";
+import { HarnessAgentChatTransport } from "<repo>/src/frontend/src/app/transport/harness-agent-chat.transport";
+import { AgentChatService } from "<repo>/src/ui/agent/services/AgentChatService";
+import { AGENT_CHAT_TRANSPORT } from "<repo>/src/ui/agent/tokens/agent-chat.tokens";
+import { HarnessLoopbackServer, delay } from "<repo>/tests/integration/frontend/harness-loopback-server";
+
+/** Pre-d3282a9b order: finish() first, so neither the event nor the terminal is delivered. */
+class FinishFirst extends HarnessAgentChatTransport {}
+(FinishFirst.prototype as any).streamClosed = function (runId: string, active: any) {
+  if (active.terminal || active.controller.signal.aborted) { this.finish(runId, active); return; }
+  this.finish(runId, active);
+  this.consume(active, { envelopes: [active.folder.failureEnvelope("cut")], terminal: null });
+  active.handlers.onError(new Error("cut"));
+};
+/** The failure envelope reaches onEvent, onTerminal is never called. */
+class EventOnly extends HarnessAgentChatTransport {
+  override send(request: any, handlers: any) { return super.send(request, { ...handlers, onTerminal: () => undefined }); }
+}
+
+const results: Record<string, unknown> = {};
+afterAll(() => console.log("RESULTS " + JSON.stringify(results, null, 1)));
+
+test.each([["current", HarnessAgentChatTransport], ["finish-first (0 terminals)", FinishFirst], ["event-only (0 terminals)", EventOnly]] as const)("%s", async (name, Transport) => {
+  const server = await new HarnessLoopbackServer().start();
+  server.behavior = { sessionExists: false, frames: [{ channel: "turn/start", data: { turnId: "t", sessionId: "s" } }], closeStreamAfterFrames: true } as any;
+  (globalThis as any).HARNESS_API_BASE_URL = server.baseUrl;
+  const injector = createEnvironmentInjector([
+    { provide: NgZone, useValue: new NgZone({ enableLongStackTrace: false }) },
+    { provide: STAB, useValue: false },
+    { provide: PendingTasks, useValue: { add: () => () => undefined, run: (fn: any) => void fn() } },
+    { provide: ɵEffectScheduler, useValue: { add() {}, schedule() {}, flush() {}, remove() {} } },
+    { provide: ɵChangeDetectionScheduler, useValue: { notify() {}, runningTick: false } },
+    provideHttpClient(withFetch(), withNoXsrfProtection()),
+    HarnessApiClient,
+    { provide: Transport, useClass: Transport },
+    { provide: AGENT_CHAT_TRANSPORT, useExisting: Transport },
+    AgentChatService,
+  ] as any, null as any);
+  const service = injector.get(AgentChatService);
+  service.configure({ sessionId: "s", userId: "u" });
+  const started = Date.now();
+  await service.send("hello");
+  const wasRunning = service.running();
+  while (service.running() && Date.now() - started < 8000) await delay(20);
+  results[name] = { wasRunning, runningAfter: service.running(), ms: Date.now() - started, status: (service as any).chat.status, error: service.error(), messages: service.messages().length };
+  injector.destroy();
+  await server.stop();
+}, 20000);
