@@ -593,6 +593,8 @@ export const baseBundle: HarnessBundle = {
       workspaceRoot,
       allowedCommands: settings.tools.shell.allowedCommands,
     };
+    // A running job keeps the process alive: end them when the server closes.
+    ctx.effect(() => jobs.dispose());
     ctx.effect(
       tools.register(new JobCreateTool(jobs, jobToolsConfig), ctx.context)
     );

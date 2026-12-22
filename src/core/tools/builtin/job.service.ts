@@ -269,7 +269,10 @@ export class HarnessJobService extends Service {
 
   async dispose(): Promise<void> {
     if (!this.modulePromise) return;
-    const { registry } = await this.modulePromise;
+    const pending = this.modulePromise;
+    // A later boot in the same process gets a fresh registry.
+    this.modulePromise = undefined;
+    const { registry } = await pending;
     await registry.dispose?.();
   }
 }
