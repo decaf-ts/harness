@@ -242,6 +242,38 @@ Tests  77 passed (77)
 - `DECISION FLAGGED FOR REVIEW: AC 27 "list the returned path" holds only while the user is still where the folder was created vs always listing it` - a late answer would pull the user out of the folder they chose.
 - `DECISION FLAGGED FOR REVIEW: a late create failure still shows its message after the user moved vs dropping it` - otherwise the user would believe the folder exists.
 
+### Fix round 2
+
+Review finding: in a modal, Escape right after the clear button of the field closed the whole modal. The
+kit removes the button while it has the focus, the focus falls to `body`, and the key no longer comes from
+the dialog.
+
+| Commit | Content |
+| --- | --- |
+| `b61a95e` | failing tests: C40 after the clear button, and two late-answer cases of C27 |
+| `08386d5` | the fixes, README, AC 27 and the checks |
+
+- `handleClear()` puts the focus on the input it cleared.
+- A late create answer clears the name only when it is still the one that was sent, and lists the parent
+  again when the user is back there.
+- AC 27 now says what C27 proves. The orchestrator accepted it, reversible, pending the owner's
+  confirmation.
+
+```
+× [C40] closes the list before the modal after the clear button of the field
+   → expected <body>…(1)</body> to be <input type="text" …(10)></input> // Object.is equality
+Tests  3 failed | 77 passed (80)
+--- after the fix
+Tests  80 passed (80)
+```
+
+- Proofs: `check_proofs.py` 55 pass, 0 fail, in a clean copy of `08386d5`. In the shared checkout they
+  cannot pass now: `b9358be` (task of the files plugin) moved the files tab and left
+  `src/ui/harness/public-api.ts` pointing to the old path, so nothing that imports `@harness/ui` compiles.
+  Rerun them there when that task lands.
+- Live, on a build of the same copy: `review-round1-clear-escape.js` gives `list: 0, dialog: 1` with no
+  clear, mouse and keyboard; `scenario.js` gives the same results as round 1, with no console error.
+
 ### Documented symbols
 
 `DcfHarnessPathInputComponent` and its members; `IHarnessPathInputTheme`, `harnessPathInputTheme`,
