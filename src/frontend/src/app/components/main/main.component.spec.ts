@@ -147,9 +147,25 @@ describe('settings form save', () => {
     expect(field('ignoreFiles')).toBe(input);
 
     api['setPluginEnabled'].mockRejectedValue(new Error('toggle refused'));
-    root().querySelector<HTMLElement>('[data-name="enabled"] input')!.click();
+    root().querySelector<HTMLElement>('input[name="enabled"]')!.click();
     await until(() => expect(failure).toHaveBeenCalledTimes(1));
     await until(() => expect(field('ignoreFiles')?.value).toBe('saved'));
+  });
+
+  it('keeps the submitted values in the form a toggle rebuilds when the refresh failed', async () => {
+    api['pluginStatuses'].mockResolvedValue([{ name: '@decaf-ts/harness-files', id: 'files', enabled: true }]);
+    const input = await open('files', 'ignoreFiles', 'dist');
+    api['filesSettings'].mockResolvedValueOnce(files(['dist'])).mockRejectedValue(new Error('refresh refused'));
+
+    type(input, 'build');
+    submit();
+    await until(() => expect(success).toHaveBeenCalledTimes(1));
+    expect(field('ignoreFiles')).toBe(input);
+
+    api['setPluginEnabled'].mockRejectedValue(new Error('toggle refused'));
+    root().querySelector<HTMLElement>('input[name="enabled"]')!.click();
+    await until(() => expect(field('ignoreFiles')).not.toBe(input));
+    await until(() => expect(field('ignoreFiles')?.value).toBe('build'));
   });
 
   it('keeps the form and what the user typed when the save fails', async () => {

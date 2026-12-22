@@ -7,7 +7,8 @@
  * or not. It is also the producer of the content rendered by `main`: on each settings navigation it
  * clears {@link PageService}, publishes the loading state, resolves the selected entry (default
  * `memory`) and publishes the model instance, the component-backed section, or the not-found or
- * error state with its retry closure.
+ * error state with its retry closure. The published `reload` refreshes the values of the model in
+ * place after a save, so the form stays mounted.
  * @class SettingsMenuComponent
  * @memberOf module:app/components/settings-menu
  */
@@ -17,6 +18,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import type { IDcfMenuItem } from '@decaf-ts/for-angular';
 import { Dynamic } from '@decaf-ts/for-angular';
+import type { Model } from '@decaf-ts/decorator-validation';
 import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
 import { pluginIcon } from '@decaf-ts/harness/shared';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
@@ -196,7 +198,7 @@ export class SettingsMenuComponent {
         title: pluginTitle(entry),
         plugin,
         save: entry.save,
-        reload: () => this.loadMain(key),
+        reload: () => this.refreshModel(entry, model, seq),
       });
     } catch (error) {
       if (seq !== this.mainSeq) return;
@@ -206,5 +208,25 @@ export class SettingsMenuComponent {
         retry: () => this.loadMain(key),
       });
     }
+  }
+
+  /**
+   * Re-reads the settings into the published model after a save, without publishing anything: a new
+   * model or plugin reference makes the renderer destroy and rebuild the form.
+   * @param {PluginSettingsEntry} entry - Section whose settings are read.
+   * @param {Model} model - Published model instance, updated in place.
+   * @param {number} seq - Sequence of the load that published the model.
+   * @returns {Promise<Record<string, unknown> | undefined>} The values read, or `undefined` when the
+   * section has no loader or is no longer the one shown. Rejects when the read fails.
+   */
+  private async refreshModel(
+    entry: PluginSettingsEntry,
+    model: Model,
+    seq: number
+  ): Promise<Record<string, unknown> | undefined> {
+    const values = await entry.load?.(this.api);
+    if (!values || seq !== this.mainSeq) return undefined;
+    Object.assign(model, values);
+    return values;
   }
 }

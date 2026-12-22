@@ -48,8 +48,10 @@ import { asError } from "../../utils/errors";
 import type { IMainTheme } from "./main.theme";
 import { mainTheme } from "./main.theme";
 
-/** Minimal FormControl contract used to attach server validation errors to a row. */
-interface ServerErrorControl {
+/** Minimal FormControl contract used to refresh a row and attach server validation errors to it. */
+interface SettingsFieldControl {
+  value: unknown;
+  setValue(value: unknown): void;
   errors: Record<string, unknown> | null;
   setErrors(
     errors: Record<string, unknown> | null,
@@ -242,15 +244,20 @@ export class MainComponent {
       : undefined;
   });
 
-  /** Reloads the model from the server after a save, reading the page store by page key. */
-  private readonly resolvedReload = computed<(() => Promise<void>) | undefined>(
-    () => {
-      const key = this.model();
-      return typeof key === "string"
-        ? this.pageService.select<() => Promise<void>>(key, "reload")()
-        : undefined;
-    }
-  );
+  /**
+   * Refreshes the published model in place after a save and returns the values read, reading the
+   * page store by page key.
+   */
+  private readonly resolvedReload = computed<
+    (() => Promise<Record<string, unknown> | undefined>) | undefined
+  >(() => {
+    const key = this.model();
+    return typeof key === "string"
+      ? this.pageService.select<
+          () => Promise<Record<string, unknown> | undefined>
+        >(key, "reload")()
+      : undefined;
+  });
 
   /**
    * Model handed to the renderer, with its `enabled` field reflecting the installed plugin
@@ -312,31 +319,71 @@ export class MainComponent {
     void this.applyPluginEnabled(plugin, next, seq);
   }
 
-  /** Saves the submitted form values through the page's save function and reloads the model. */
+  /**
+   * Saves the submitted form values through the page's save function, then refreshes the values of
+   * the mounted form. A failed save keeps the form and what the user typed.
+   */
   private async handleSubmit(values: Record<string, unknown>): Promise<void> {
     const save = this.resolvedSave();
     if (!save) return;
+    const model = this.resolvedModel();
+    const reload = this.resolvedReload();
+    const submitted = this.fieldValues(Object.keys(model ?? {}));
     this.clearServerFieldError();
     this.submitError.set(null);
     try {
       await save(this.api, values, this.preferences);
-      const reload = this.resolvedReload();
-      if (reload) await reload();
-      this.modelRevision.update((value) => value + 1);
-      void getNgxToast().success(
-        this.translate.instant("main.settingsSavedToast")
-      );
     } catch (error) {
       const message = formatValidationError(error);
-      const field = validationFieldForMessage(message);
-      if (field && this.setServerFieldError(field, message)) {
-        this.submitError.set(null);
-      } else {
-        this.submitError.set(message);
+      // The user may have moved to another section meanwhile: its form does not own this error.
+      if (this.resolvedModel() === model) {
+        const field = validationFieldForMessage(message);
+        if (!field || !this.setServerFieldError(field, message))
+          this.submitError.set(message);
       }
       void getNgxToast().error(
         `${this.translate.instant("main.settingsSaveError")} ${message}`
       );
+      return;
+    }
+    // The settings are saved: when the refresh fails, the form and the model it is rebuilt from after
+    // a plugin toggle keep the submitted values.
+    if (model) Object.assign(model, Object.fromEntries(submitted));
+    const fresh = await reload?.().catch(() => undefined);
+    if (fresh && this.resolvedModel() === model)
+      this.refreshFields(fresh, submitted);
+    void getNgxToast().success(
+      this.translate.instant("main.settingsSavedToast")
+    );
+  }
+
+  /** Current control values of the given fields; fields without a control are left out. */
+  private fieldValues(fields: string[]): Map<string, unknown> {
+    const values = new Map<string, unknown>();
+    for (const field of fields) {
+      const control = this.fieldControl(field);
+      if (control) values.set(field, control.value);
+    }
+    return values;
+  }
+
+  /**
+   * Writes the refreshed values into the mounted form.
+   * @param {Record<string, unknown>} fresh - Values read from the server after the save.
+   * @param {Map<string, unknown>} submitted - Control values at submit time: a field changed since
+   * then keeps what the user typed.
+   * @returns {void}
+   */
+  private refreshFields(
+    fresh: Record<string, unknown>,
+    submitted: Map<string, unknown>
+  ): void {
+    for (const [field, value] of submitted) {
+      // `enabled` follows the plugin status, not the settings document.
+      if (field === "enabled" || !(field in fresh)) continue;
+      const control = this.fieldControl(field);
+      if (control && control.value === value && value !== fresh[field])
+        control.setValue(fresh[field]);
     }
   }
 
@@ -350,13 +397,13 @@ export class MainComponent {
   }
 
   /** Form control of one rendered settings field, or `null` while the form is unavailable. */
-  private fieldControl(field: string): ServerErrorControl | null {
+  private fieldControl(field: string): SettingsFieldControl | null {
     const host = this.renderer() as unknown as RendererSessionHost | undefined;
     const group = host?.ownedSession?.formGroup;
     const control =
       group && typeof group.get === "function" ? group.get(field) : null;
-    return control && typeof (control as ServerErrorControl).setErrors === "function"
-      ? (control as ServerErrorControl)
+    return control && typeof (control as SettingsFieldControl).setErrors === "function"
+      ? (control as SettingsFieldControl)
       : null;
   }
 
