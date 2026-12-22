@@ -1,0 +1,108 @@
+# jest tests/unit/frontend, before (ae72a0e)
+  ● batch B2 standards and native elements › keeps every base 11ac144 data-testid hook (count never decreases per folder)
+
+    expect(received).toBeGreaterThanOrEqual(expected)
+
+    Expected: >= 56
+    Received:    41
+
+      122 |         return total + (read(file).match(/data-testid/g)?.length ?? 0);
+      123 |       }, 0);
+    > 124 |       expect(currentCount).toBeGreaterThanOrEqual(baseCount);
+          |                            ^
+      125 |     }
+      126 |   });
+      127 |
+
+      at Object.<anonymous> (tests/unit/frontend/harness-ui/b2-standards.test.ts:124:28)
+  ● batch B2 standards and native elements › keeps every base 11ac144 data-testid hook (count never decreases per folder)
+
+    expect(received).toBeGreaterThanOrEqual(expected)
+
+
+Test Suites: 1 failed, 33 passed, 34 total
+Tests:       1 failed, 354 passed, 355 total
+Snapshots:   0 total
+Time:        2.993 s
+Ran all test suites matching tests/unit/frontend.
+
+# after (243cd3a)
+
+Test Suites: 34 passed, 34 total
+Tests:       355 passed, 355 total
+Snapshots:   0 total
+Time:        3.571 s
+Ran all test suites matching tests/unit/frontend.
+
+# ng test harness-client --watch=false (no product or spec change in this task)
+ ✓  harness-client  src/app/components/shell/bottom/bottom.component.spec.ts > ShellBottomComponent > renders the visible class set by default 34ms
+ ✓  harness-client  src/app/components/shell/bottom/bottom.component.spec.ts > ShellBottomComponent > hides through the visibility model and through layoutHidden 5ms
+ ✓  harness-client  src/app/components/shell/bottom/bottom.component.spec.ts > ShellBottomComponent > applies minWidth to the region 3ms
+ ✓  harness-client  src/app/components/shell/absolute/absolute.component.spec.ts > ShellAbsoluteComponent > renders the visible class set by default 35ms
+ ✓  harness-client  src/app/components/shell/absolute/absolute.component.spec.ts > ShellAbsoluteComponent > hides through the visibility model and through layoutHidden 6ms
+ ✓  harness-client  src/app/components/shell/top/top.component.spec.ts > ShellTopComponent > renders the visible class set by default 37ms
+ ✓  harness-client  src/app/components/shell/top/top.component.spec.ts > ShellTopComponent > hides through the visibility model and through layoutHidden 7ms
+ ✓  harness-client  src/app/components/shell/main/main.component.spec.ts > ShellMainComponent > renders the visible class set by default 44ms
+ ✓  harness-client  src/app/components/shell/main/main.component.spec.ts > ShellMainComponent > hides through the visibility model and through layoutHidden 7ms
+ ✓  harness-client  src/app/components/shell/main/main.component.spec.ts > ShellMainComponent > applies minWidth to the region 4ms
+ ✓  harness-client  src/app/components/shell/resize-handle/resize-handle.component.spec.ts > ShellResizeHandleComponent > exposes separator semantics per edge 46ms
+ ✓  harness-client  src/app/components/shell/resize-handle/resize-handle.component.spec.ts > ShellResizeHandleComponent > grows toward the center for each edge and emits one commit per key 10ms
+ ✓  harness-client  src/app/components/shell/resize-handle/resize-handle.component.spec.ts > ShellResizeHandleComponent > clamps to min and max 4ms
+ ✓  harness-client  src/app/components/shell/resize-handle/resize-handle.component.spec.ts > ShellResizeHandleComponent > resizes both axes from the corner by keyboard and pointer 5ms
+ ✓  harness-client  src/app/components/shell/footer/footer.component.spec.ts > ShellFooterComponent > renders the visible class set and hides through visibility or availability 51ms
+ ✓  harness-client  src/app/components/shell/footer/footer.component.spec.ts > ShellFooterComponent > renders the separator only while resizable 8ms
+ ✓  harness-client  src/app/components/shell/footer/footer.component.spec.ts > ShellFooterComponent > resizes by keyboard within the bounds 7ms
+ ✓  harness-client  src/app/components/shell/footer/footer.component.spec.ts > ShellFooterComponent > resizes by pointer drag, clamped to maxHeight 5ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C3 opens the PTY session for the resolved owner with the bearer token 116ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C4 shows the starting status and keeps the input read-only while opening 21ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C5 applies the snapshot screen with CRLF lines and enables input 34ms
+ ✓  harness-client  src/app/components/shell/region-menu/region-menu.component.spec.ts > ShellRegionMenuComponent > opens a named menu with the position, expand and detach entries 111ms
+ ✓  harness-client  src/app/components/shell/region-menu/region-menu.component.spec.ts > ShellRegionMenuComponent > moves to a position and closes 33ms
+ ✓  harness-client  src/app/components/shell/region-menu/region-menu.component.spec.ts > ShellRegionMenuComponent > toggles expand, and detaches to floating then docks back 34ms
+ ✓  harness-client  src/app/components/shell/region-menu/region-menu.component.spec.ts > ShellRegionMenuComponent > closes on Escape and returns focus to the trigger 16ms
+ ✓  harness-client  src/app/components/shell/right/right.component.spec.ts > ShellRightComponent > renders the class set of each docked position and its resize edge 117ms
+ ✓  harness-client  src/app/components/shell/right/right.component.spec.ts > ShellRightComponent > floats: drags by the bar and moves by keyboard on the grip, clamped to the viewport 23ms
+ ✓  harness-client  src/app/components/shell/right/right.component.spec.ts > ShellRightComponent > hides through visibility and availability, and shows the drawer at narrow widths 30ms
+ ✓  harness-client  src/app/components/shell/right/right.component.spec.ts > ShellRightComponent > resizes the floating window by its edges and corner, clamped to the minimum and the viewport 19ms
+ ✓  harness-client  src/app/components/shell/right/right.component.spec.ts > ShellRightComponent > expands and collapses with its expand button; resize is off while expanded 27ms
+ ✓  harness-client  src/app/components/shell/right/right.component.spec.ts > ShellRightComponent > resizes width by keyboard when docked right 23ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C6 open failures show an alert and a read-only terminal 259ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C7 data events send raw input without submit and poll immediately 16ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C8 resize events send cols and rows while running 34ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C9 polls sequentially and resets on a changed sequence or status 730ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C10 poll failures mark disconnected and stop polling 65ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C11 reconnect restores the snapshot or stays disconnected 118ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C12 exited snapshots stop polling and show the exit code 92ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C13 new terminal closes the current session and opens a fresh one 36ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C14 destroy clears the timer ignores late responses and closes once 43ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C15 unavailable xterm keeps the shell chrome and shows the emulator status 10ms
+ ✓  harness-client  src/app/components/main/main.component.spec.ts > settings form save > keeps the form mounted without the spinner and shows the values the server returns 340ms
+ ✓  harness-client  src/app/components/main/main.component.spec.ts > settings form save > keeps a form whose enabled field follows the plugin status, also after a failed toggle 191ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C16 the emulator and toolbar keep accessible names and keyboard exit 717ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > uses the app-wide transport when no input is given 5ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > prefers the transport input over the app-wide transport 5ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > keeps the transport resolved at open when the input changes 5ms
+ ✓  harness-client  src/app/components/main/main.component.spec.ts > settings form save > keeps the submitted values in the form a toggle rebuilds when the refresh failed 179ms
+ ✓  harness-client  src/app/components/main/main.component.spec.ts > settings form save > keeps the form and what the user typed when the save fails 121ms
+ ✓  harness-client  src/app/components/main/main.component.spec.ts > settings form save > keeps the saved form when the refresh after the save fails 121ms
+ ✓  harness-client  src/app/components/main/main.component.spec.ts > settings form save > keeps what the user types while the refresh is pending 182ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > projects every slot into its region component 176ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > opens and closes right with the header toggle; no close button inside it 67ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > expand hides the center column and collapse restores it 66ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > toggles expand on Ctrl+Shift+] and ignores editable targets 47ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > renders the header when enabled 41ms
+ ✓  harness-client  src/app/components/main/main.component.spec.ts > settings form save > shows only the new section when it changes during the refresh 230ms
+ ✓  harness-client  src/app/components/main/main.component.spec.ts > settings form save > leaves the new section alone when it changes while the save is pending 181ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > re-docks right through its position model 34ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > keeps the center minWidth track 29ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > hides the footer by default and toggles it from the header 37ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > renders the library imenu next to the content column inside ion-split-pane 31ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > hides regions through the shell visibility models 27ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > rehydrates the persisted layout 28ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > normalizes a partial snapshot over the defaults 2ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > writes layout changes back to the store after the debounce 28ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > renders the header actions on their own row below the logo row and above the page-left header 28ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > reveals the collapsed rail pin only on hover or keyboard focus inside the logo slot 22ms
+ ✓  harness-client  src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > keeps the collapsed rail collapsed on hover and keyboard focus 30ms
+ Test Files  22 passed (22)
+      Tests  146 passed (146)
