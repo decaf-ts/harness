@@ -1,0 +1,46 @@
+# URL policy of an owned view, real Chrome, fake harness port
+# Run from a scratch copy of 78eb9bd after 'npm run build' of plugins/browser: node probe/policy.mjs
+/redirect | requests reaching the harness port: [] | errors: ["url-blocked:harness"] | last url: chrome-error://chromewebdata/
+/meta | requests reaching the harness port: [] | errors: ["url-blocked:harness"] | last url: chrome-error://chromewebdata/
+/iframe | requests reaching the harness port: ["/iframe"] | errors: [] | last url: http://127.0.0.1:SITE/iframe
+/popform | requests reaching the harness port: ["/popform?"] | errors: ["url-blocked:harness"] | last url: http://127.0.0.1:SITE/popform
+/popframe | requests reaching the harness port: ["/popframe"] | errors: [] | last url: http://127.0.0.1:SITE/popframe
+
+## Script (probe/policy.mjs)
+import http from "node:http";
+import { ScreencastRegistry } from "../plugins/browser/dist/backend/screencast/registry.js";
+import { BrowserManager } from "../plugins/browser/dist/backend/browser/manager.js";
+import { PlaywrightDriver } from "../plugins/browser/dist/backend/browser/playwright-driver.js";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const hits = [];
+const harness = http.createServer((q, s) => { hits.push(q.url); s.setHeader("content-type", "text/html"); s.end("<title>HARNESS</title>secret"); });
+await new Promise((r) => harness.listen(0, "127.0.0.1", r));
+const H = harness.address().port;
+const site = http.createServer((q, s) => {
+  const to = (p) => `http://127.0.0.1:${H}/${p}`;
+  s.setHeader("content-type", "text/html");
+  if (q.url === "/redirect") { s.writeHead(302, { location: to("redirect") }); return s.end(); }
+  if (q.url === "/meta") return s.end(`<script>setTimeout(()=>location.href=${JSON.stringify(to("meta"))},200)</script>`);
+  if (q.url === "/iframe") return s.end(`<iframe src="${to("iframe")}"></iframe>`);
+  if (q.url === "/popform") return s.end(`<form id=f target=_blank action="${to("popform")}"></form><script>f.submit()</script>`);
+  if (q.url === "/popframe") return s.end(`<iframe srcdoc="<script>window.open('${to("popframe")}')</script>"></iframe>`);
+  s.end("<title>site</title>ok");
+});
+await new Promise((r) => site.listen(0, "127.0.0.1", r));
+const base = `http://127.0.0.1:${site.address().port}`;
+const reg = new ScreencastRegistry({
+  runtime: { peek: () => undefined, isBusy: () => false, subscribe: () => () => {} },
+  requireChrome: async () => {},
+  createManager: () => new BrowserManager({ executablePath: async () => "/opt/google/chrome/chrome", headless: true, noSandbox: false, viewport: { width: 800, height: 600 }, maxContextDeltas: 5, denyDownloads: true }, new PlaywrightDriver()),
+  sessionExists: async () => true, headless: () => true, allowedLoopback: "", maxViews: 4, graceMs: 100,
+});
+for (const path of ["/redirect", "/meta", "/iframe", "/popform", "/popframe"]) {
+  const events = []; hits.length = 0;
+  reg.attach("v", { send: (e) => (events.push(e), true), close: () => {} }, { harnessPort: H });
+  await reg.open("v", { t: "open", url: base + path, w: 800, h: 600, dpr: 1 }).catch((e) => events.push({ t: "throw", message: e.message }));
+  await sleep(2500);
+  const urls = events.filter((e) => e.t === "state").map((e) => e.url.replace(String(H), "HARNESS"));
+  console.log(path, "| requests reaching the harness port:", JSON.stringify(hits), "| errors:", JSON.stringify(events.filter((e) => e.t === "error").map((e) => `${e.code}:${e.message}`)), "| last url:", urls.at(-1)?.replace(/:\d+\//, ":SITE/"));
+  await reg.close("v");
+}
+await reg.dispose(); harness.close(); site.close(); process.exit(0);

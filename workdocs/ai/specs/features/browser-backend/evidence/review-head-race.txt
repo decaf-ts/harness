@@ -1,0 +1,56 @@
+# Lifecycle races, fake collaborators
+# Run from a scratch copy of 78eb9bd after 'npm run build' of plugins/browser: node probe/race.mjs
+view dispose during open: browsers launched=1 cleaned=0 views=0
+view close during open: browsers launched=1 cleaned=0 views=0
+install dispose during start: started=true installerRuns=1 aborted=false state=downloading
+install cancel during start: cancel answered=idle installerRuns=1 state=downloading
+
+## Script (probe/race.mjs)
+import { ScreencastRegistry } from "../plugins/browser/dist/backend/screencast/registry.js";
+import { BrowserInstallService } from "../plugins/browser/dist/backend/services/BrowserInstallService.js";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 1. views: plugin disabled (dispose) while an owned view waits for the browser discovery
+for (const how of ["dispose", "close"]) {
+  const m = { launched: 0, cleaned: 0 };
+  let release; const gate = new Promise((r) => (release = r));
+  const reg = new ScreencastRegistry({
+    runtime: { peek: () => undefined, isBusy: () => false, subscribe: () => () => {} },
+    requireChrome: () => gate,
+    createManager: () => ({
+      newTab: async () => { m.launched++; return { id: "tab0", page: { on() {}, off() {} }, cdpSession: { send: async () => ({}), on() {}, off() {} } }; },
+      closeTab: async () => {}, cleanup: async () => { m.cleaned++; },
+    }),
+    sessionExists: async () => true, headless: () => true, allowedLoopback: "", maxViews: 4, graceMs: 30000,
+  });
+  reg.attach("v1", { send: () => true, close: () => {} });
+  const open = reg.open("v1", { t: "open", url: "", w: 800, h: 600, dpr: 1 });
+  await sleep(20);
+  if (how === "dispose") await reg.dispose(); else await reg.close("v1");
+  release(); await open; await sleep(50);
+  console.log(`view ${how} during open: browsers launched=${m.launched} cleaned=${m.cleaned} views=${reg.snapshot().length}`);
+}
+
+// 2. install: plugin disabled while POST install is still looking for a browser
+const svc = new BrowserInstallService();
+const s = { started: 0, aborted: false };
+let release; const gate = new Promise((r) => (release = r));
+svc.configure({
+  config: { externalsDir: new URL("./ext", import.meta.url).pathname, installTimeoutMs: 60000, installMaxBytes: 1e9 },
+  chrome: { resolve: () => gate.then(() => ({})), invalidate() {} },
+  probe: {}, privilege: {}, cli: "x", platform: "linux", arch: "x64",
+  installer: { install: ({ signal }) => new Promise((_, rej) => { s.started++; signal.addEventListener("abort", () => { s.aborted = true; rej(signal.reason); }); }) },
+});
+const p = svc.start();
+await sleep(20);
+await svc.dispose();
+release(); const r = await p; await sleep(100);
+console.log(`install dispose during start: started=${r.started} installerRuns=${s.started} aborted=${s.aborted} state=${svc.current.state}`);
+// 2b. DELETE during the same window
+s.started = 0;
+let rel2; const gate2 = new Promise((r) => (rel2 = r));
+svc.configure({ ...svc.options, chrome: { resolve: () => gate2.then(() => ({})), invalidate() {} } });
+const p2 = svc.start(); await sleep(20);
+const c = await svc.cancel(); rel2(); await p2; await sleep(100);
+console.log(`install cancel during start: cancel answered=${c.state} installerRuns=${s.started} state=${svc.current.state}`);
+process.exit(0);

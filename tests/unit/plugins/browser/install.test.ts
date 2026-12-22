@@ -188,6 +188,80 @@ describe("install job", () => {
     expect(existsSync(directory)).toBe(true);
   });
 
+  it.each(["dispose", "cancel"] as const)("[C53] downloads nothing after a %s during the search", async (how) => {
+    let found: () => void = () => undefined;
+    const searching = new Promise<object>((resolve) => (found = () => resolve({})));
+    const { service, installer, directory } = setup({ chrome: { resolve: () => searching, invalidate: jest.fn() } });
+    const start = service.start();
+    const shared = service.start();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await service[how]();
+    found();
+    expect([(await start).started, (await shared).started]).toEqual([false, false]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(service.current).toEqual({ t: "install", state: "idle" });
+    expect([installer.runs.length, existsSync(directory)]).toEqual([0, false]);
+  });
+
+  it.each(["dispose", "cancel"] as const)(
+    "[C53] asks for no permission after a %s before the root step",
+    async (how) => {
+      let read: () => void = () => undefined;
+      const osRelease = jest.fn(() => new Promise<undefined>((resolve) => (read = () => resolve(undefined))));
+      const { service, installer, privileged, directory, begin } = setup({
+        osRelease,
+        checkVersion: async () => ({ output: MISSING }),
+      });
+      await begin();
+      await installer.finish();
+      await eventually(() => expect(osRelease).toHaveBeenCalled());
+      const ending = service[how]();
+      read();
+      await ending;
+      expect(privileged).toHaveLength(0);
+      expect(service.current).toMatchObject({ state: "ready", deps: { status: "declined" } });
+      expect(existsSync(directory)).toBe(true);
+    }
+  );
+
+  it.each(["dispose", "cancel"] as const)(
+    "[C53] starts no download after a %s while the folder is prepared",
+    async (how) => {
+      const { service, installer } = setup();
+      await service.start();
+      await service[how]();
+      expect(installer.runs.filter((run) => !run.signal.aborted)).toEqual([]);
+    }
+  );
+
+  it("[C55] keeps a complete earlier build when a new install is cancelled or fails", async () => {
+    const { service, installer, directory, begin, ended } = setup({ checkVersion: async () => ({ output: MISSING }) });
+    const executable = await writeBuild(directory);
+    await begin();
+    await service.cancel();
+    expect(service.current.state).toBe("idle");
+    expect(existsSync(executable)).toBe(true);
+    // What the new install left unfinished goes.
+    expect(await readdir(directory)).toEqual(["chromium-1254"]);
+
+    await begin();
+    await eventually(() => expect(installer.runs).toHaveLength(2));
+    installer.fail(new BrowserInstallError("install-failed", "offline"));
+    await ended();
+    expect(service.current).toMatchObject({ state: "failed", code: "install-failed" });
+    expect(existsSync(executable)).toBe(true);
+  });
+
+  it("[C54] removes an earlier build that does not pass its check", async () => {
+    const { service, installer, directory, begin, ended } = setup({ checkVersion: async () => ({ output: "crash" }) });
+    await writeBuild(directory);
+    await begin();
+    await installer.finish();
+    await ended();
+    expect(service.current).toMatchObject({ state: "failed", code: "install-verify-failed" });
+    expect(existsSync(directory)).toBe(false);
+  });
+
   it("[C54] reports why it failed and removes the partial files", async () => {
     const failed = async (world: ReturnType<typeof setup>, code: string) => {
       await world.ended();

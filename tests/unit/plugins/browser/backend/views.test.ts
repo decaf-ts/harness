@@ -61,7 +61,7 @@ function setup(options: { answer?: Reply } & Partial<IScreencastRegistryOptions>
   const registry = new ScreencastRegistry({
     runtime,
     requireChrome: async () => undefined,
-    createManager: () => new BrowserManager({ ...launchConfig, denyDownloads: true }, own),
+    createManager: () => new BrowserManager({ ...launchConfig, denyDownloads: true, blockPopups: true }, own),
     sessionExists: async (id) => sessions.has(id),
     headless: () => settings.headless,
     allowedLoopback: "",
@@ -851,6 +851,16 @@ describe("a page of its own", () => {
     expect(viewer.of("error").at(-1)).toMatchObject({ code: "url-blocked", message: "harness" });
     expect(await request("r3", `http://127.0.0.1:${HARNESS_PORT}/`, "child")).toBe(false);
 
+    expect(own.launches[0]!.blockPopups).toBe(true);
+    cdp.emit("Page.windowOpen", { url: "http://window.test/" });
+    await eventually(() =>
+      expect(page.goto).toHaveBeenLastCalledWith("http://window.test/", { waitUntil: "domcontentloaded" })
+    );
+    cdp.emit("Page.windowOpen", { url: `http://127.0.0.1:${HARNESS_PORT}/window` });
+    await eventually(() => expect(viewer.of("error")).toHaveLength(2));
+    expect(page.goto).toHaveBeenLastCalledWith("http://window.test/", { waitUntil: "domcontentloaded" });
+
+    // A window that opens all the same is closed.
     const popup = own.browsers[0]!.open();
     popup.land("http://popup.test/");
     page.emit("popup", popup);

@@ -1,0 +1,44 @@
+# Live scenario, review head, part A. lib/esm built in a scratch copy of 78eb9bd. The genui PluginLoadError lines are expected: that plugin was not built in the copy.
+Error: [PluginLoadError][500] Plugin "@decaf-ts/harness-genui" entry "./lib/esm/index.js" cannot be resolved: Cannot find module './lib/esm/index.js'
+ at PluginLoaderService.pluginValidationError (file:///tmp/claude-1000/s/495706334736/scratchpad/revA.FAE1a6/lib/esm/plugins/PluginLoaderService.js:1278:16)
+LISTENING
+token=
+== GET /browser/settings -> 200
+{"settings":{"enabled":true,"headless":true,"noSandbox":false,"approvalMode":"mutating","viewportWidth":1280,"viewportHeight":900,"toolTimeoutMs":120000,"maxWaitSeconds":300,"scriptMaxLines":100,"scriptMaxBytes":8192,"maxContextDeltas":8},"defaults":{"enabled":true,"headless":true,"noSandbox":false,
+== GET /browser/chrome/status -> 200
+{"state":"ready","chrome":{"source":"system","path":"/usr/bin/google-chrome","version":"158.0.8127.36"},"activeSessions":0}
+== GET /browser/chrome/install -> 200
+event: install
+data: {"t":"install","state":"idle"}
+
+
+== DELETE /browser/chrome/install -> 200
+{"t":"install","state":"idle"}
+== GET /browser/view/r1/stream -> 200 (stream sends nothing before a command; the body line below is left over from the previous request)
+{"t":"install","state":"idle"}
+== POST install foreign Origin -> 403
+{"statusCode":403,"message":"Forbidden Origin header","error":"Forbidden"}
+== open -> 200
+{"ok":true}
+== nav to harness -> 423
+{"statusCode":423,"error":"BrowserUrlBlockedError","message":"The address is not allowed in the browser view","reason":"harness"}
+      2 event: error
+      3 event: frame
+      5 event: state
+      1 event: tabs
+Error: [PluginLoadError][500] Plugin "@decaf-ts/harness-genui" entry "./lib/esm/index.js" cannot be resolved: Cannot find module './lib/esm/index.js'
+ at PluginLoaderService.pluginValidationError (file:///tmp/claude-1000/s/495706334736/scratchpad/revA.FAE1a6/lib/esm/plugins/PluginLoaderService.js:1278:16)
+LISTENING
+token=set
+== GET /browser/settings -> 401
+{"statusCode":401,"message":"A valid bearer token is required for harness REST routes","error":"Unauthorized"}
+== GET /browser/chrome/status -> 401
+{"statusCode":401,"message":"A valid bearer token is required for harness REST routes","error":"Unauthorized"}
+== GET /browser/chrome/install -> 401
+{"statusCode":401,"message":"A valid bearer token is required for harness REST routes","error":"Unauthorized"}
+== DELETE /browser/chrome/install -> 401
+{"statusCode":401,"message":"A valid bearer token is required for harness REST routes","error":"Unauthorized"}
+== GET /browser/view/r1/stream -> 401
+{"statusCode":401,"message":"A valid bearer token is required for harness REST routes","error":"Unauthorized"}
+== POST install foreign Origin -> 403
+{"statusCode":403,"message":"Forbidden Origin header","error":"Forbidden"}

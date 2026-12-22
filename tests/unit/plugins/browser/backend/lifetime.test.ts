@@ -1,0 +1,239 @@
+import "reflect-metadata";
+import { BrowserManager } from "../../../../../plugins/browser/src/backend/browser/manager";
+import {
+  type IScreencastRegistryOptions,
+  ScreencastRegistry,
+} from "../../../../../plugins/browser/src/backend/screencast/registry";
+import { resolveBrowserConfig } from "../../../../../plugins/browser/src/backend/config";
+import { BrowserRuntimeService } from "../../../../../plugins/browser/src/backend/services/BrowserRuntimeService";
+import { ChromeResolverService } from "../../../../../plugins/browser/src/backend/services/ChromeResolverService";
+import { eventually, FakeDriver, launchConfig, type Reply } from "./fakes";
+
+const OPEN = { t: "open", url: "", w: 800, h: 600, dpr: 1 } as const;
+
+/** A wait the test ends. */
+function gate() {
+  let open: () => void = () => undefined;
+  const opened = new Promise<void>((resolve) => (open = resolve));
+  return { open, wait: () => opened };
+}
+
+/** Gives what is already running the time to go on. */
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
+
+/** One view of a registry over pretended browsers. */
+function world(options: { answer?: Reply } & Partial<IScreencastRegistryOptions> = {}) {
+  const { answer, ...over } = options;
+  const agent = new FakeDriver(answer);
+  const own = new FakeDriver(answer);
+  const runtime = new BrowserRuntimeService();
+  runtime.configure({ driver: agent, launchConfig: () => launchConfig });
+  const registry = new ScreencastRegistry({
+    runtime,
+    requireChrome: async () => undefined,
+    createManager: () => new BrowserManager({ ...launchConfig, denyDownloads: true }, own),
+    sessionExists: async () => true,
+    headless: () => true,
+    allowedLoopback: "",
+    maxViews: 4,
+    graceMs: 30_000,
+    resolveHost: async () => ["93.184.216.34"],
+    ...over,
+  });
+  const sink = { send: () => true, close: () => undefined };
+  const attach = (sessionId?: string): void => registry.attach("v1", sink, sessionId ? { sessionId } : {});
+  const ends = {
+    "plugin disabled": () => registry.dispose(),
+    "view closed": () => registry.close("v1"),
+    "viewer gone": async () => registry.detach("v1", sink),
+  };
+  return { registry, runtime, agent, own, attach, ends };
+}
+
+const ENDS = ["plugin disabled", "view closed", "viewer gone"] as const;
+/** Handlers a manager keeps for the views that follow it. */
+const followers = (manager: BrowserManager): number =>
+  (manager as unknown as { changeListeners: Set<unknown> }).changeListeners.size;
+
+describe("a view that ends while it is opening", () => {
+  it.each(["plugin disabled", "view closed"] as const)(
+    "[C44] starts no browser when the %s during the discovery",
+    async (end) => {
+      const discovery = gate();
+      const { registry, own, attach, ends } = world({ requireChrome: discovery.wait });
+      attach();
+      const opening = registry.open("v1", OPEN);
+      await settle();
+      await ends[end]();
+      discovery.open();
+      await opening;
+      expect(own.launches).toHaveLength(0);
+      expect(registry.snapshot()).toEqual([]);
+    }
+  );
+
+  it.each(ENDS)("[C44] starts no browser when the %s during the session check", async (end) => {
+    const session = gate();
+    const { registry, own, attach, ends } = world({ sessionExists: () => session.wait().then(() => true) });
+    attach("s1");
+    const opening = registry.open("v1", OPEN);
+    await settle();
+    await ends[end]();
+    session.open();
+    await opening;
+    await settle();
+    expect(own.launches).toHaveLength(0);
+  });
+
+  it("[C44] starts no browser when it is closed while the executable is looked for", async () => {
+    const executable = gate();
+    const driver = new FakeDriver();
+    const manager = new BrowserManager(
+      { ...launchConfig, executablePath: () => executable.wait().then(() => "/chrome") },
+      driver
+    );
+    const tab = manager.newTab().catch((error: Error) => error.message);
+    const closing = manager.cleanup();
+    executable.open();
+    await closing;
+    expect(await tab).toContain("closing");
+    expect(driver.launches).toHaveLength(0);
+  });
+
+  it.each(ENDS)("[C44] leaves the agent's browser alone when the %s during the session check", async (end) => {
+    const session = gate();
+    const { registry, runtime, attach, ends } = world({ sessionExists: () => session.wait().then(() => true) });
+    const manager = runtime.getManager("s1");
+    await manager.newTab();
+    attach("s1");
+    const opening = registry.open("v1", OPEN);
+    await settle();
+    await ends[end]();
+    session.open();
+    await opening;
+    expect(followers(manager)).toBe(0);
+    expect(manager.listTabs()).toHaveLength(1);
+    await runtime.dispose();
+  });
+
+  it.each(ENDS)("[C44] releases its session on the agent's page when the %s while binding", async (end) => {
+    const frameTree = gate();
+    const { registry, runtime, agent, attach, ends } = world({
+      answer: (method) =>
+        method === "Page.getFrameTree"
+          ? frameTree.wait().then(() => ({ frameTree: { frame: { id: "main" } } }))
+          : undefined,
+    });
+    const manager = runtime.getManager("s1");
+    await manager.newTab();
+    attach("s1");
+    const opening = registry.open("v1", OPEN);
+    const page = agent.browsers[0]!.pages[0]!;
+    await eventually(() => expect(page.sessions[1]?.of("Page.getFrameTree")).toHaveLength(1));
+    const cdp = page.sessions[1]!;
+    await ends[end]();
+    frameTree.open();
+    await opening;
+    await settle();
+    expect(cdp.detached).toBe(true);
+    expect([followers(manager), page.count("domcontentloaded"), cdp.count("Runtime.bindingCalled")]).toEqual([0, 0, 0]);
+    // Nothing is asked of a page the view already left.
+    expect(cdp.of("Fetch.enable")).toEqual([]);
+    expect(page.isClosed()).toBe(false);
+    await runtime.dispose();
+  });
+
+  it("[C44] closes its own page, and not the first page of the browser that came after", async () => {
+    const stopping = gate();
+    let slow = true;
+    const { registry, own } = world({
+      answer: (method) => (method === "Page.stopScreencast" && slow ? stopping.wait().then(() => ({})) : undefined),
+    });
+    slow = false;
+    const sink = { send: () => true, close: () => undefined };
+    for (const id of ["a", "b"]) {
+      registry.attach(id, sink);
+      await registry.open(id, OPEN);
+    }
+    slow = true;
+    const first = registry.close("a");
+    slow = false;
+    await registry.close("b");
+    registry.attach("c", sink);
+    await registry.open("c", OPEN);
+    const page = own.browsers[1]!.pages[0]!;
+    stopping.open();
+    await first;
+    await settle();
+    expect(page.isClosed()).toBe(false);
+    expect(own.browsers[1]!.connected).toBe(true);
+    await registry.dispose();
+  });
+});
+
+describe("an agent browser whose session ends", () => {
+  it("[C11] does not come back from a restart", async () => {
+    const closing = gate();
+    const driver = new FakeDriver();
+    const runtime = new BrowserRuntimeService();
+    runtime.configure({ driver, launchConfig: () => launchConfig });
+    await runtime.getManager("s1").newTab("http://one.test/");
+    const [browser] = driver.browsers;
+    browser!.close.mockImplementation(async () => {
+      await closing.wait();
+      browser!.connected = false;
+    });
+    const restarting = runtime.restartAll();
+    await settle();
+    const archived = runtime.cleanupSession("s1");
+    await settle();
+    closing.open();
+    await Promise.all([restarting, archived]);
+    expect(driver.launches).toHaveLength(1);
+    expect(runtime.activeSessions).toBe(0);
+  });
+
+  it("[C11] aborts what was waiting for it, and starts afresh for a later call", async () => {
+    const driver = new FakeDriver();
+    const runtime = new BrowserRuntimeService();
+    runtime.configure({ driver, launchConfig: () => launchConfig });
+    const before = runtime.lifetime("s1");
+    await runtime.cleanupSession("s1");
+    expect(before.aborted).toBe(true);
+    const after = runtime.lifetime("s1");
+    expect(after.aborted).toBe(false);
+    await runtime.dispose();
+    expect(after.aborted).toBe(true);
+    expect(runtime.lifetime("s1").aborted).toBe(true);
+  });
+});
+
+describe("the discovery of a stopped plugin", () => {
+  it("[C44] launches no further candidate", async () => {
+    const first = gate();
+    const probed: string[] = [];
+    const chrome = new ChromeResolverService();
+    chrome.configure({
+      platform: "linux",
+      arch: "x64",
+      env: {},
+      homedir: "/home/u",
+      config: { ...resolveBrowserConfig({}, "/home/u"), executablePath: "/first" },
+      settings: async () => ({ noSandbox: false }),
+      fs: { list: () => [], exists: () => false },
+      probe: {
+        probe: async (path) => {
+          probed.push(path);
+          await first.wait();
+          return { outcome: "launch-failed" };
+        },
+      },
+    });
+    const search = chrome.require().catch((error: Error) => error.message);
+    await eventually(() => expect(probed).toEqual(["/first"]));
+    chrome.dispose();
+    first.open();
+    expect(await search).toContain("stopped");
+    expect(probed).toEqual(["/first"]);
+  });
+});

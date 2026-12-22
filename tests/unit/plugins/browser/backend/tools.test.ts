@@ -210,6 +210,15 @@ describe("browser tools", () => {
     expect(busy).toEqual([true, false]);
   });
 
+  it("[C11] opens no browser for a call whose session ended while it was starting", async () => {
+    const { runtime, driver, tools } = harness();
+    const call = tools.get("browser_start")!.execute({ url: SHOP }, { sessionId: "s1" });
+    await runtime.cleanupSession("s1");
+    expect((await call).isError).toBe(true);
+    expect(driver.launches).toHaveLength(0);
+    expect(runtime.activeSessions).toBe(0);
+  });
+
   it("[C13] asks for a new start on the call after the browser was closed", async () => {
     const { run, driver, runtime } = harness();
     await runtime.getManager("s1").newTab();

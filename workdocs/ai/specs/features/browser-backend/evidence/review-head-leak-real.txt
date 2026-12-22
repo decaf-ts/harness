@@ -1,0 +1,30 @@
+# Browser process left running, real Chrome
+# Run from a scratch copy of 78eb9bd after 'npm run build' of plugins/browser: node probe/leak-real.mjs
+panel closed (stream detach) while opening: views=0 browser still running=true chrome child processes=2
+plugin disabled (dispose) while opening: views=0 browser still running=true chrome child processes=2
+
+## Script (probe/leak-real.mjs)
+import { execSync } from "node:child_process";
+import { ScreencastRegistry } from "../plugins/browser/dist/backend/screencast/registry.js";
+import { BrowserManager } from "../plugins/browser/dist/backend/browser/manager.js";
+import { PlaywrightDriver } from "../plugins/browser/dist/backend/browser/playwright-driver.js";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const children = () => { try { return execSync(`pgrep -P ${process.pid} -f remote-debugging-pipe`).toString().trim().split("\n").length; } catch { return 0; } };
+for (const how of ["panel closed (stream detach) while opening", "plugin disabled (dispose) while opening"]) {
+  let manager;
+  const reg = new ScreencastRegistry({
+    runtime: { peek: () => undefined, isBusy: () => false, subscribe: () => () => {} },
+    requireChrome: () => sleep(200),
+    createManager: () => (manager = new BrowserManager({ executablePath: async () => "/opt/google/chrome/chrome", headless: true, noSandbox: false, viewport: { width: 800, height: 600 }, maxContextDeltas: 5 }, new PlaywrightDriver())),
+    sessionExists: async () => { await sleep(100); return true; }, headless: () => true, allowedLoopback: "", maxViews: 4, graceMs: 100,
+  });
+  const sink = { send: () => true, close: () => {} };
+  reg.attach("v", sink, how.startsWith("panel") ? { sessionId: "s1" } : {});
+  const open = reg.open("v", { t: "open", url: "", w: 800, h: 600, dpr: 1 });
+  await sleep(30);
+  if (how.startsWith("panel")) reg.detach("v", sink); else await reg.dispose();
+  await open; await sleep(4000);
+  console.log(`${how}: views=${reg.snapshot().length} browser still running=${manager?.isStarted()} chrome child processes=${children()}`);
+  await manager?.cleanup();
+}
+process.exit(0);
