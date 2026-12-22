@@ -73,6 +73,16 @@
       "expand": "Expandir para tela cheia",
       "collapse": "Sair da tela cheia"
     },
+    "pathInput": {
+      "browse": "Procurar pastas",
+      "loading": "Carregando a pasta...",
+      "empty": "Esta pasta está vazia.",
+      "up": "Subir uma pasta",
+      "useFolder": "Usar esta pasta",
+      "newFolder": "Nome da nova pasta",
+      "createFolder": "Criar pasta",
+      "chooseOnDisk": "Escolher no disco"
+    },
     "openWith": {
       "open": "Abrir",
       "main": {
@@ -2028,12 +2038,41 @@
     "blockedScheme": "Bloqueado: apenas links http/https são suportados",
     "blockedLoopback": "Bloqueado: endereços locais ou internos não são permitidos no navegador",
     "blockedHarness": "Bloqueado: a porta do servidor do harness não é alcançável pelo navegador",
-    "screencastNoChrome": "Sem Chrome no servidor. Instale-o em Configurações > Navegador > Instalar Chrome.",
+    "screencastNoChrome": "Nenhum Chrome, Chromium ou Edge foi encontrado no servidor.",
     "screencastLaunchFailed": "O navegador do servidor falhou ao iniciar.",
     "screencastClosed": "O navegador foi fechado.",
     "connectionLost": "A conexão com o navegador do servidor foi perdida.",
     "reconnecting": "Reconectando ao navegador do servidor…",
     "retry": "Tentar novamente",
+    "install": {
+      "title": "Este servidor não tem navegador",
+      "description": "O servidor precisa de um para mostrar páginas aqui.",
+      "confirm": "{browser} {version} de {host}, usando até {size} do disco do servidor.",
+      "unavailable": "Não há navegador para baixar neste sistema. Instale um manualmente:",
+      "download": "Baixar navegador",
+      "checkAgain": "Verificar de novo",
+      "state": {
+        "downloading": "Baixando o navegador…",
+        "extracting": "Descompactando o navegador…",
+        "verifying": "Verificando o navegador…",
+        "installingDeps": "Instalando bibliotecas do sistema…"
+      },
+      "librariesRunning": "O servidor está pedindo permissão para executar este comando. Confirme na janela aberta na tela do servidor.",
+      "librariesManual": "O navegador foi baixado, mas precisa de bibliotecas do sistema que estão faltando. Execute este comando no servidor e verifique de novo.",
+      "failure": {
+        "failed": "O download não terminou. Verifique a conexão do servidor e tente novamente.",
+        "verify": "O navegador baixado não iniciou e foi removido. Tente novamente.",
+        "timeout": "O download demorou demais e foi interrompido. Tente novamente.",
+        "tooLarge": "O navegador é maior do que o servidor permite. Aumente BROWSER__INSTALL_MAX_BYTES ou instale manualmente.",
+        "unsupported": "Não há navegador para baixar neste sistema. Instale um manualmente.",
+        "request": "O servidor não respondeu. Tente novamente."
+      },
+      "advanced": "Instalar manualmente",
+      "commandsHint": "Execute um destes comandos no servidor:",
+      "pathHint": "Se já houver um navegador instalado, defina BROWSER__EXECUTABLE_PATH com o caminho dele e reinicie o servidor.",
+      "copy": "Copiar comando",
+      "copied": "Comando copiado"
+    },
     "selectOptions": "Opções",
     "dialogOk": "OK",
     "dialogCancel": "Cancelar",

@@ -73,6 +73,16 @@
       "expand": "Expand to full screen",
       "collapse": "Exit full screen"
     },
+    "pathInput": {
+      "browse": "Browse folders",
+      "loading": "Loading the folder...",
+      "empty": "This folder is empty.",
+      "up": "Go up one folder",
+      "useFolder": "Use this folder",
+      "newFolder": "New folder name",
+      "createFolder": "Create folder",
+      "chooseOnDisk": "Choose on disk"
+    },
     "openWith": {
       "open": "Open",
       "main": {
@@ -2123,12 +2133,41 @@
     "blockedScheme": "Blocked: only http/https links are supported",
     "blockedLoopback": "Blocked: local or internal addresses are not allowed in the browser",
     "blockedHarness": "Blocked: the harness server port is not reachable from the browser",
-    "screencastNoChrome": "No Chrome on the server. Install it in Settings > Browser > Install Chrome.",
+    "screencastNoChrome": "No Chrome, Chromium or Edge was found on the server.",
     "screencastLaunchFailed": "The server browser failed to start.",
     "screencastClosed": "The browser was closed.",
     "connectionLost": "The connection to the server browser was lost.",
     "reconnecting": "Reconnecting to the server browser…",
     "retry": "Retry",
+    "install": {
+      "title": "This server has no browser",
+      "description": "The server needs one to show pages here.",
+      "confirm": "{browser} {version} from {host}, using up to {size} on the server's disk.",
+      "unavailable": "There is no browser to download for this system. Install one by hand:",
+      "download": "Download browser",
+      "checkAgain": "Check again",
+      "state": {
+        "downloading": "Downloading the browser…",
+        "extracting": "Unpacking the browser…",
+        "verifying": "Checking the browser…",
+        "installingDeps": "Installing system libraries…"
+      },
+      "librariesRunning": "The server is asking for permission to run this command. Confirm it in the dialog on the server's screen.",
+      "librariesManual": "The browser was downloaded, but it needs system libraries that are missing. Run this command on the server, then check again.",
+      "failure": {
+        "failed": "The download did not finish. Check the server's connection and try again.",
+        "verify": "The downloaded browser did not start, so it was removed. Try again.",
+        "timeout": "The download took too long and was stopped. Try again.",
+        "tooLarge": "The browser is larger than the server allows. Raise BROWSER__INSTALL_MAX_BYTES or install it by hand.",
+        "unsupported": "There is no browser to download for this system. Install one by hand.",
+        "request": "The server did not answer. Try again."
+      },
+      "advanced": "Install it by hand",
+      "commandsHint": "Run one of these commands on the server:",
+      "pathHint": "If a browser is already installed, set BROWSER__EXECUTABLE_PATH to its path and restart the server.",
+      "copy": "Copy command",
+      "copied": "Command copied"
+    },
     "selectOptions": "Options",
     "dialogOk": "OK",
     "dialogCancel": "Cancel",
