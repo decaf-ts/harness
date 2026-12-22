@@ -528,8 +528,11 @@ export class SessionsController {
   /**
    * @description Enqueue a user message
    * @param {string} id - the session id.
-   * @param {Object} body - the user input (`content`, `message`, or `input`) and optional attachment metadata.
+   * @param {Object} body - the user input (`content`, `message`, or `input`), optional attachment
+   * metadata, and optional `provider`, `model` and `reasoningEffort` of the turn.
    * @return {Promise<EnqueuedMessage>} the enqueue receipt.
+   * @throws {HarnessError} `400` for a missing input, a non-string choice, an unknown or
+   * unconfigured provider, an unknown model or effort, or no configured provider at all.
    * @method
    * @memberOf SessionsController
    */
