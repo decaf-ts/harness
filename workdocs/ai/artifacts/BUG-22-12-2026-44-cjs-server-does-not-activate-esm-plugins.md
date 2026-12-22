@@ -19,3 +19,11 @@ Run `bin/server.cjs` on a normal checkout after a build with those plugins enabl
 `node_modules` of the copy may be the whole cause.
 
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/`.
+
+## Confirmed (2026-12-22)
+
+Reproduced on the normal checkout after a full build, so the linked `node_modules` is not the cause. Started with
+`bin/server.cjs`, the browser, git and open-with plugins fail with `Cannot find module` on the module-cache copy of
+`dist/index.js`, required from `node_modules/@decaf-ts/integrations/lib/cjs/loader/ObjectLoader.cjs`. Started with
+`bin/harness.cjs web`, the same build reported no failed plugin. git and open-with are on by default, so this start
+loses them.

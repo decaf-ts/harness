@@ -7,7 +7,7 @@ date: 2026-12-22
 # TICKET: `@decaf-ts/integrations` pty lacks a real terminal and live output
 
 Found on 2026-12-22 while implementing the SERVER lane of the `terminal-parity` spec
-(`workdocs/ai/specs/features/terminal-parity/plan.md`, Landing "What `@decaf-ts/integrations`
+(`workdocs/ai/specs/.history/terminal-parity/plan.md`, Landing "What `@decaf-ts/integrations`
 lacks").
 
 ## What is missing

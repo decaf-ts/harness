@@ -18,3 +18,8 @@ date: 2026-12-21
 ## Next step
 
 Publish or link the `for-nest` version that has these APIs. Widen the `for-angular` peer range to Ionic 9.
+
+## Checked again (2026-12-22)
+
+Item 1 no longer fails: the installed `for-nest` 1.2.0 declares `invokeRuntimeController` and `buildModelController`, and
+`npx tsc -p tsconfig.json --noEmit` passes. Item 2 (`npm ci`, ERESOLVE) is what is left.

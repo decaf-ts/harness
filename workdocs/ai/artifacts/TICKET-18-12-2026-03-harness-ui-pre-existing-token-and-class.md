@@ -9,7 +9,7 @@ date: 2026-12-18
 ## Context
 
 Found while planning the `harness-ui-tokens-and-elements` spec
-(`workdocs/ai/specs/features/harness-ui-tokens-and-elements/`, base commit `11ac144` after
+(`workdocs/ai/specs/.history/harness-ui-tokens-and-elements/`, base commit `11ac144` after
 `f8b6c20`, 2026-12-18). The spec maps the user-suggestion tokens into
 `src/ui/harness/styles/variables.css`, fixes native elements, converts the 110 component folders
 to the decaf standards (S3, `evidence/STANDARDS.md`) and runs the accessibility audit (S4); the
@@ -77,3 +77,8 @@ check against `nodes`/`postcss`.
 **The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the
 same change that completes it; in a team-mode session the orchestrator's closing commit does it,
 after the reviewer approves.**
+
+## Checked again (2026-12-22)
+
+Item 1 is partly done: a search of the sources finds 6 `--dcf-alias-*` names used without a declaration, down from 12.
+The other items were not checked again.

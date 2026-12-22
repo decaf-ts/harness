@@ -9,7 +9,7 @@
  * for-angular variable names with `var(--dcf-harness-<slug>)` references.
  *
  * The name mapping (for-angular name -> harness token) lives in
- * workdocs/ai/specs/features/harness-ui-tokens-and-elements/evidence/TOKEN-MAP.md;
+ * workdocs/ai/specs/.history/harness-ui-tokens-and-elements/evidence/TOKEN-MAP.md;
  * `src/ui/harness/styles/README.md` explains the layering. `--dcf-window-zoom` is
  * an external runtime variable set by the desktop shell, kept with a fallback.
  */
