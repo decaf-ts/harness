@@ -770,7 +770,8 @@ describe("TerminalComponent", () => {
     pendingOpen.resolve(snapshot({ lines: ["late open"], screen: "late open" }));
     await vi.advanceTimersByTimeAsync(0);
     expect(secondReset).not.toHaveBeenCalled();
-    expect(pendingTransport.close).not.toHaveBeenCalled();
+    expect(pendingTransport.close).toHaveBeenCalledTimes(1);
+    expect(pendingTransport.close).toHaveBeenCalledWith("session-1", "pty-1");
     expect(pendingTransport.open).toHaveBeenCalledTimes(1);
     expect(pendingTransport.reconnect).not.toHaveBeenCalled();
   });
@@ -896,5 +897,80 @@ describe("TerminalComponent", () => {
     for (const method of Object.values(late)) {
       expect(method).not.toHaveBeenCalled();
     }
+  });
+
+  it("closes a session that opens after destroy through the app-wide transport", async () => {
+    const appWide = makeTransport();
+    const open = deferred<TerminalPtySnapshotFrame>();
+    appWide.open.mockReturnValue(open.promise);
+    const { fixture } = mount({ sessionId: "session-1" }, [
+      provideFakeTransport(appWide),
+    ]);
+    destroyFixture(fixture);
+    expect(appWide.close).not.toHaveBeenCalled();
+    open.resolve(snapshot());
+    await settle(fixture);
+    expect(appWide.close).toHaveBeenCalledTimes(1);
+    expect(appWide.close).toHaveBeenCalledWith("session-1", "pty-1");
+  });
+
+  it("closes a session that opens after destroy through the default client", async () => {
+    const open = deferred<Response>();
+    const calls = installFetch((url) =>
+      url.includes("/close") ? fakeResponse(stateFrame()) : open.promise
+    );
+    const { fixture } = mount({
+      sessionId: "session-1",
+      apiBaseUrl: "http://127.0.0.1:3999",
+      apiToken: "tok-123",
+    });
+    destroyFixture(fixture);
+    open.resolve(fakeResponse(snapshot()));
+    await settle(fixture);
+    expect(calls.map((call) => call.url)).toEqual([
+      "http://127.0.0.1:3999/terminal/pty/sessions?owner=session-1",
+      "http://127.0.0.1:3999/terminal/pty/sessions/pty-1/close?owner=session-1",
+    ]);
+    expect(headersOf(calls[1])["Authorization"]).toBe("Bearer tok-123");
+  });
+
+  it("closes a session whose open was replaced by a newer one and keeps the newer", async () => {
+    const transport = makeTransport();
+    const stale = deferred<TerminalPtySnapshotFrame>();
+    transport.open.mockReturnValueOnce(stale.promise).mockResolvedValueOnce(
+      snapshot({
+        info: {
+          sessionId: "pty-2",
+          type: "shell",
+          status: { kind: "running", state: "running" },
+        },
+      })
+    );
+    const { fixture, el } = mount({ sessionId: "session-1", transport });
+    // The UI refuses New terminal while loading, so the second open is started directly.
+    void (
+      fixture.componentInstance as unknown as { openSession(): Promise<void> }
+    ).openSession();
+    await settle(fixture);
+    stale.resolve(snapshot());
+    await settle(fixture);
+    expect(transport.close.mock.calls).toEqual([["session-1", "pty-1"]]);
+    expect(statusText(el)).toBe("Connected");
+    destroyFixture(fixture);
+    expect(transport.close.mock.calls).toEqual([
+      ["session-1", "pty-1"],
+      ["session-1", "pty-2"],
+    ]);
+  });
+
+  it("closes nothing when an open fails after destroy", async () => {
+    const transport = makeTransport();
+    const open = deferred<TerminalPtySnapshotFrame>();
+    transport.open.mockReturnValue(open.promise);
+    const { fixture } = mount({ sessionId: "session-1", transport });
+    destroyFixture(fixture);
+    open.reject(new HarnessTerminalClientError("open failed"));
+    await settle(fixture);
+    expect(transport.close).not.toHaveBeenCalled();
   });
 });
