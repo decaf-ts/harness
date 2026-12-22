@@ -1,0 +1,60 @@
+start                              sessions [] shells []
+  request /terminal/pty/sessions?owner=default | Authorization true
+terminal open                      sessions [ 'pty-1-dd6037a8:running' ] shells [ 'bash 3440099' ]
+reload 1, before reopening         sessions [ 'pty-1-dd6037a8:running' ] shells [ 'bash 3440099' ]
+  request /terminal/pty/sessions?owner=default | Authorization true
+reload 1, terminal open            sessions [ 'pty-1-dd6037a8:running', 'pty-2-16f2af1c:running' ] shells [ 'bash 3440099', 'bash 3441462' ]
+reload 2, before reopening         sessions [ 'pty-1-dd6037a8:running', 'pty-2-16f2af1c:running' ] shells [ 'bash 3440099', 'bash 3441462' ]
+  request /terminal/pty/sessions?owner=default | Authorization true
+reload 2, terminal open            sessions [
+  'pty-1-dd6037a8:running',
+  'pty-2-16f2af1c:running',
+  'pty-3-42d7927a:running'
+] shells [ 'bash 3440099', 'bash 3441462', 'bash 3442450' ]
+reload 3, before reopening         sessions [
+  'pty-1-dd6037a8:running',
+  'pty-2-16f2af1c:running',
+  'pty-3-42d7927a:running'
+] shells [ 'bash 3440099', 'bash 3441462', 'bash 3442450' ]
+  request /terminal/pty/sessions?owner=default | Authorization true
+reload 3, terminal open            sessions [
+  'pty-1-dd6037a8:running',
+  'pty-2-16f2af1c:running',
+  'pty-3-42d7927a:running',
+  'pty-4-f9d6b16c:running'
+] shells [ 'bash 3440099', 'bash 3441462', 'bash 3442450', 'bash 3443656' ]
+after reload the terminal shows [ 'bash-5.2$ echo plugin-ui-ok', 'bash-5.2$ plugin-ui-ok' ]
+left for another address           sessions [
+  'pty-1-dd6037a8:running',
+  'pty-2-16f2af1c:running',
+  'pty-3-42d7927a:running',
+  'pty-4-f9d6b16c:running'
+] shells [ 'bash 3440099', 'bash 3441462', 'bash 3442450', 'bash 3443656' ]
+  request /terminal/pty/sessions?owner=default | Authorization true
+back, terminal open                sessions [
+  'pty-1-dd6037a8:running',
+  'pty-2-16f2af1c:running',
+  'pty-3-42d7927a:running',
+  'pty-4-f9d6b16c:running',
+  'pty-5-41692a69:running'
+] shells [
+  'bash 3440099',
+  'bash 3441462',
+  'bash 3442450',
+  'bash 3443656',
+  'bash 3445484'
+]
+after back the terminal shows [ 'bash-5.2$ echo plugin-ui-ok', 'bash-5.2$ plugin-ui-ok' ]
+browser tab closed                 sessions [
+  'pty-1-dd6037a8:running',
+  'pty-2-16f2af1c:running',
+  'pty-3-42d7927a:running',
+  'pty-4-f9d6b16c:running',
+  'pty-5-41692a69:running'
+] shells [
+  'bash 3440099',
+  'bash 3441462',
+  'bash 3442450',
+  'bash 3443656',
+  'bash 3445484'
+]

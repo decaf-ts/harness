@@ -1,0 +1,18 @@
+start                              sessions [] shells []
+  request /terminal/pty/sessions?owner=default | Authorization true
+terminal open                      sessions ["pty-7-5badcfc3:running"] shells ["bash 3477135"]
+reload 1, before reopening         sessions [] shells []
+  request /terminal/pty/sessions?owner=default | Authorization true
+reload 1, terminal open            sessions ["pty-8-8d875c64:running"] shells ["bash 3479074"]
+reload 2, before reopening         sessions [] shells []
+  request /terminal/pty/sessions?owner=default | Authorization true
+reload 2, terminal open            sessions ["pty-9-85a1f0a7:running"] shells ["bash 3480861"]
+reload 3, before reopening         sessions [] shells []
+  request /terminal/pty/sessions?owner=default | Authorization true
+reload 3, terminal open            sessions ["pty-10-757442ee:running"] shells ["bash 3482666"]
+after reload the terminal shows [ 'bash-5.2$ echo plugin-ui-ok', 'bash-5.2$ plugin-ui-ok' ]
+left for another address           sessions [] shells []
+  request /terminal/pty/sessions?owner=default | Authorization true
+back, terminal open                sessions ["pty-11-5f884c88:running"] shells ["bash 3486016"]
+after back the terminal shows [ 'bash-5.2$ echo plugin-ui-ok', 'bash-5.2$ plugin-ui-ok' ]
+browser tab closed                 sessions [] shells []

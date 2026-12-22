@@ -1,0 +1,17 @@
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C13 new terminal closes the current session and opens a fresh one
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C14 destroy clears the timer ignores late responses and closes once
+AssertionError: expected [] to deeply equal [ [ 'session-1', 'pty-1' ] ]
+AssertionError: expected 'Connected' to contain 'Starting terminal'
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > closes a session that opens after destroy through the app-wide transport
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > closes a session that opens after destroy through the default client
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > closes a session whose open was replaced by a newer one and keeps the newer
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > closes nothing when an open fails after destroy
+ ×  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > closes the session once when the page is left, also when it is destroyed later
+ ×  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > closes through the default client with a request that survives the page
+ ×  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > opens a new session when the page returns from the back/forward cache
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > closes nothing when the page is left while the session is opening
+AssertionError: expected [] to deeply equal [ [ 'session-1', 'pty-1' ] ]
+AssertionError: expected [] to deeply equal [ Array(1) ]
+AssertionError: expected 'Connected' to contain 'Starting terminal'
+ Test Files  1 failed | 3 passed (4)
+      Tests  3 failed | 35 passed (38)

@@ -1,0 +1,6 @@
+before: sessions [] shells []
+  request /terminal/pty/sessions?owner=default
+status while open is in flight: Starting terminal… | New terminal button present: 0
+opening: sessions [ 'pty-12-c394611f:running' ] shells [ 'bash 3489594' ]
+page reloaded, open response never received
+after: sessions [ 'pty-12-c394611f:running' ] shells [ 'bash 3489594' ]
