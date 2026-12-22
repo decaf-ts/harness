@@ -19,6 +19,10 @@ import { DEFAULT_BROWSER_SETTINGS } from "../settings.js";
 @table(BROWSER_SETTINGS_TABLE)
 @model()
 export class BrowserSettings extends Model {
+  /** Text the plugin catalogue shows for the model. */
+  static readonly description =
+    "Persisted browser plugin settings: launch, viewport, approval, time and output limits.";
+
   constructor(data?: ModelArg<BrowserSettings>) {
     super(data);
     const defaults = DEFAULT_BROWSER_SETTINGS as unknown as Record<string, unknown>;

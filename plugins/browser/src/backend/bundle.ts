@@ -187,7 +187,8 @@ export async function activateBrowser(
         // Closing a browser takes seconds; archiving the session does not wait for it.
         void runtime.cleanupSession(sessionId);
       },
-      ctx.context
+      ctx.context,
+      { description: "Closes the browser of an archived session." }
     )
   );
   if (ctx.registerController) ctx.effect(ctx.registerController(BrowserController));
