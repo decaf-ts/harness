@@ -77,6 +77,8 @@ import {
   type ToolPostExecutionContext,
 } from "../../core/tools/pipeline";
 import { SpillPolicy } from "../../core/tools/SpillPolicy";
+import { SubprocessService } from "../../core/tools/SubprocessService";
+import { scrubSensitivePatterns } from "../../core/llm/redaction";
 import { SpillStore } from "../../core/tools/SpillStore";
 import { ToolResultPruner } from "../../core/tools/ToolResultPruner";
 import { registerMcpBundle } from "../../core/tools/McpToolBridge";
@@ -443,6 +445,38 @@ export const baseBundle: HarnessBundle = {
     ctx.effect(() => {
       void sandbox.dispose();
     });
+
+    const { ProcessManager } = await import("@decaf-ts/integrations");
+    const processes = new ProcessManager();
+    const subprocess = new SubprocessService({
+      runner: processes,
+      timeoutMs: 600_000,
+      maxOutputBytes: 2 * 1024 * 1024,
+      sandbox,
+    });
+    if (ctx.services) {
+      ctx.effect(
+        ctx.services.provide("harness-subprocess", subprocess, {
+          description:
+            "Runs sandboxed subprocesses for plugins on behalf of tools and hooks.",
+        })
+      );
+      ctx.effect(
+        ctx.services.provide(
+          "harness-redaction",
+          {
+            scrub(text: string): string {
+              return scrubSensitivePatterns(text);
+            },
+          },
+          {
+            description:
+              "Scrubs credential patterns from plugin-supplied text before it is logged or persisted.",
+          }
+        )
+      );
+    }
+    ctx.effect(() => processes.dispose());
 
     ctx.effect(registerBuiltinTools(tools, { webFetch: false }, ctx.context));
 
