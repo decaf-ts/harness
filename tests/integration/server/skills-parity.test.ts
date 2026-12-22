@@ -857,7 +857,7 @@ describe("harness server integration: skills parity", () => {
     await resetSkills();
     await saveSkills({
       catalogDescriptionMaxLength: 500,
-      excludedSkills: ["review-pr"],
+      excludedSkills: ["review-pr", "excluded-save"],
       customRoots: [],
       watch: true,
     });
@@ -896,7 +896,22 @@ describe("harness server integration: skills parity", () => {
       expect(
         history.filter((event) => event.type === "developer/message")
       ).toHaveLength(0);
+
+      const saved = await postJson<Record<string, any>>(
+        `${baseUrl}/skills/excluded-save`,
+        {
+          content:
+            "---\nname: excluded-save\ndescription: Saved while excluded\n---\n\nEXCLUDED SAVE BODY\n",
+          layer: "user",
+        }
+      );
+      expect(saved.status).toBe(201);
+      expect(saved.body.content).toContain("EXCLUDED SAVE BODY");
     } finally {
+      rmSync(join(homeRoot, ".decaf-harness", "skills", "excluded-save"), {
+        recursive: true,
+        force: true,
+      });
       await resetSkills();
     }
   });
