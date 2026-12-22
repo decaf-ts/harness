@@ -1,0 +1,1631 @@
+
+> @decaf-ts/harness@0.5.0 test:frontend
+> node bin/vite-runner.mjs ../../ui/harness/providers/harness-providers.page.spec.ts src/app/pages/settings/providers-settings.component.spec.ts src/app/components/main/main.component.spec.ts
+
+vite-runner: harness-client, 66.4 GB free, 8 worker(s)
+Using Vitest configuration file: /home/demerson/development/pdm/harness/src/frontend/src/vitest.config.ts
+❯ Building...
+✔ Building...
+Initial chunk files                                     | Names                                                |  Raw size
+chunk-X7HRWJP4.js                                       | -                                                    |   3.01 MB | 
+styles.css                                              | styles                                               | 586.96 kB | 
+chunk-RXB4LBHK.js                                       | -                                                    | 374.48 kB | 
+spec-harness-providers.page.js                          | spec-harness-providers.page                          | 200.31 kB | 
+polyfills.js                                            | polyfills                                            |  89.92 kB | 
+spec-app-components-main-main.component.js              | spec-app-components-main-main.component              |  75.14 kB | 
+spec-app-pages-settings-providers-settings.component.js | spec-app-pages-settings-providers-settings.component |   6.63 kB | 
+chunk-22KG2LA7.js                                       | -                                                    |   6.24 kB | 
+setup-test-setup.js                                     | setup-test-setup                                     |   1.41 kB | 
+init-testbed.js                                         | init-testbed                                         |   1.38 kB | 
+vitest-mock-patch.js                                    | vitest-mock-patch                                    | 974 bytes | 
+
+                                                        | Initial total                                        |   4.35 MB
+
+Application bundle generation complete. [14.484 seconds] - 2026-12-22T03:27:23.508Z
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/home/demerson/development/pdm/harness/src/frontend[39m
+
+Warning: A vi.mock("@decaf-ts/harness-browser/ui") call in "/home/demerson/development/pdm/harness/src/frontend/src/app/pages/settings/providers-settings.component.spec.ts" is not at the top level of the module. Although it appears nested, it will be hoisted and executed before any tests run. Move it to the top level to reflect its actual execution order. This will become an error in a future version.
+See: https://vitest.dev/guide/mocking/modules#how-it-works
+Warning: A vi.mock("@decaf-ts/harness-browser/ui") call in "/home/demerson/development/pdm/harness/src/frontend/src/app/components/main/main.component.spec.ts" is not at the top level of the module. Although it appears nested, it will be hoisted and executed before any tests run. Move it to the top level to reflect its actual execution order. This will become an error in a future version.
+See: https://vitest.dev/guide/mocking/modules#how-it-works
+[90mstdout[2m | src/app/pages/settings/providers-settings.component.spec.ts
+[22m[39mdecaf's angular rendering engine loaded
+
+[90mstdout[2m | src/app/components/main/main.component.spec.ts
+[22m[39mdecaf's angular rendering engine loaded
+
+[90mstdout[2m | ../ui/harness/providers/harness-providers.page.spec.ts
+[22m[39mdecaf's angular rendering engine loaded
+
+[90mstderr[2m | src/app/pages/settings/providers-settings.component.spec.ts[2m > [22m[2mProvidersSettingsComponent[2m > [22m[2msends one save at a time with a pending state and keeps the fields editable
+[22m[39mRuntimeError: NG0303: Can't set value of the 'editableProviderIds' input on the 'ProvidersSettingsComponent2' component. Make sure that the 'editableProviderIds' property is declared as an input using the input() or model() function or the @Input() decorator.
+    at reportUnknownPropertyError (file:///home/demerson/development/pdm/harness/node_modules/@angular/core/fesm2022/_debug_node-chunk.mjs:2848:11)
+    at ComponentRef.setInput (file:///home/demerson/development/pdm/harness/node_modules/@angular/core/fesm2022/_debug_node-chunk.mjs:8911:7)
+    at mount (/home/demerson/development/pdm/harness/src/frontend/src/app/pages/settings/providers-settings.component.spec.ts:82:26)
+    at /home/demerson/development/pdm/harness/src/frontend/src/app/pages/settings/providers-settings.component.spec.ts:123:5
+    at Generator.next (<anonymous>)
+    at /home/demerson/development/pdm/harness/src/frontend/chunk-22KG2LA7.js:119:61
+    at new ZoneAwarePromise (/home/demerson/development/pdm/harness/node_modules/zone.js/fesm2015/zone.js:2701:25)
+    at Module.__async (/home/demerson/development/pdm/harness/src/frontend/chunk-22KG2LA7.js:103:10)
+    at /home/demerson/development/pdm/harness/src/frontend/src/app/pages/settings/providers-settings.component.spec.ts:120:96
+    at file:///home/demerson/development/pdm/harness/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11 {
+  code: 303
+}
+
+[90mstderr[2m | src/app/pages/settings/providers-settings.component.spec.ts[2m > [22m[2mProvidersSettingsComponent[2m > [22m[2mreleases the pending state and reports the error when the save fails
+[22m[39mRuntimeError: NG0303: Can't set value of the 'editableProviderIds' input on the 'ProvidersSettingsComponent2' component. Make sure that the 'editableProviderIds' property is declared as an input using the input() or model() function or the @Input() decorator.
+    at reportUnknownPropertyError (file:///home/demerson/development/pdm/harness/node_modules/@angular/core/fesm2022/_debug_node-chunk.mjs:2848:11)
+    at ComponentRef.setInput (file:///home/demerson/development/pdm/harness/node_modules/@angular/core/fesm2022/_debug_node-chunk.mjs:8911:7)
+    at mount (/home/demerson/development/pdm/harness/src/frontend/src/app/pages/settings/providers-settings.component.spec.ts:82:26)
+    at /home/demerson/development/pdm/harness/src/frontend/src/app/pages/settings/providers-settings.component.spec.ts:147:5
+    at Generator.next (<anonymous>)
+    at /home/demerson/development/pdm/harness/src/frontend/chunk-22KG2LA7.js:119:61
+    at new ZoneAwarePromise (/home/demerson/development/pdm/harness/node_modules/zone.js/fesm2015/zone.js:2701:25)
+    at Module.__async (/home/demerson/development/pdm/harness/src/frontend/chunk-22KG2LA7.js:103:10)
+    at /home/demerson/development/pdm/harness/src/frontend/src/app/pages/settings/providers-settings.component.spec.ts:145:89
+    at file:///home/demerson/development/pdm/harness/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11 {
+  code: 303
+}
+
+[90mstderr[2m | src/app/pages/settings/providers-settings.component.spec.ts[2m > [22m[2mProvidersSettingsComponent[2m > [22m[2mreleases the pending state when the save passes the 30 s limit
+[22m[39mRuntimeError: NG0303: Can't set value of the 'editableProviderIds' input on the 'ProvidersSettingsComponent2' component. Make sure that the 'editableProviderIds' property is declared as an input using the input() or model() function or the @Input() decorator.
+    at reportUnknownPropertyError (file:///home/demerson/development/pdm/harness/node_modules/@angular/core/fesm2022/_debug_node-chunk.mjs:2848:11)
+    at ComponentRef.setInput (file:///home/demerson/development/pdm/harness/node_modules/@angular/core/fesm2022/_debug_node-chunk.mjs:8911:7)
+    at mount (/home/demerson/development/pdm/harness/src/frontend/src/app/pages/settings/providers-settings.component.spec.ts:82:26)
+    at /home/demerson/development/pdm/harness/src/frontend/src/app/pages/settings/providers-settings.component.spec.ts:159:5
+    at Generator.next (<anonymous>)
+    at /home/demerson/development/pdm/harness/src/frontend/chunk-22KG2LA7.js:119:61
+    at new ZoneAwarePromise (/home/demerson/development/pdm/harness/node_modules/zone.js/fesm2015/zone.js:2701:25)
+    at Module.__async (/home/demerson/development/pdm/harness/src/frontend/chunk-22KG2LA7.js:103:10)
+    at /home/demerson/development/pdm/harness/src/frontend/src/app/pages/settings/providers-settings.component.spec.ts:157:83
+    at file:///home/demerson/development/pdm/harness/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11 {
+  code: 303
+}
+
+ [31m×[39m [30m[45m harness-client [49m[39m src/app/pages/settings/providers-settings.component.spec.ts[2m > [22mProvidersSettingsComponent[2m > [22mrenders a built-in provider settings form read-only without calling the API[32m 41[2mms[22m[39m
+[31m   → NG0303: Can't set value of the 'editableProviderIds' input on the 'ProvidersSettingsComponent2' component. Make sure that the 'editableProviderIds' property is declared as an input using the input() or model() function or the @Input() decorator.[39m
+ [31m×[39m [30m[45m harness-client [49m[39m src/app/pages/settings/providers-settings.component.spec.ts[2m > [22mProvidersSettingsComponent[2m > [22msends one save at a time with a pending state and keeps the fields editable[32m 7[2mms[22m[39m
+[31m   → NG0303: Can't set value of the 'editableProviderIds' input on the 'ProvidersSettingsComponent2' component. Make sure that the 'editableProviderIds' property is declared as an input using the input() or model() function or the @Input() decorator.[39m
+ [31m×[39m [30m[45m harness-client [49m[39m src/app/pages/settings/providers-settings.component.spec.ts[2m > [22mProvidersSettingsComponent[2m > [22mreleases the pending state and reports the error when the save fails[32m 5[2mms[22m[39m
+[31m   → NG0303: Can't set value of the 'editableProviderIds' input on the 'ProvidersSettingsComponent2' component. Make sure that the 'editableProviderIds' property is declared as an input using the input() or model() function or the @Input() decorator.[39m
+ [31m×[39m [30m[45m harness-client [49m[39m src/app/pages/settings/providers-settings.component.spec.ts[2m > [22mProvidersSettingsComponent[2m > [22mreleases the pending state when the save passes the 30 s limit[32m 5[2mms[22m[39m
+[31m   → NG0303: Can't set value of the 'editableProviderIds' input on the 'ProvidersSettingsComponent2' component. Make sure that the 'editableProviderIds' property is declared as an input using the input() or model() function or the @Input() decorator.[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mrenders the merged llmProviders + byKind.modelProvider catalog sorted by order[32m 116[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mincludes explicit modelProviders input and merges it by id[32m 48[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22msorts providers with equal order by label[32m 34[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mrenders the empty state when no providers are registered[32m 5[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mkeeps a form whose enabled field follows the plugin status, also after a failed toggle
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mrenders settings fields from settings.fields with the right controls[32m 61[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mmasks secret settings and never exposes a stored/default value[32m 45[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mrenders the secret placeholder from i18n and ignores a provider-supplied placeholder[32m 33[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mkeeps the form mounted without the spinner and shows the values the server returns[32m 277[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mkeeps the form and the unsaved text when the plugin is switched off and on
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22memits only entered secret values and the current setting values[32m 50[2mms[22m[39m
+ [31m×[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mrenders non-editable provider settings read-only with a note and no save action[32m 9[2mms[22m[39m
+[31m   → NG0303: Can't set value of the 'settingsEditableIds' input on the 'HarnessProvidersPage2' component. Make sure that the 'settingsEditableIds' property is declared as an input using the input() or model() function or the @Input() decorator.[39m
+ [31m×[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mdisables Save with a loader while settingsSaving and keeps the fields editable[32m 3[2mms[22m[39m
+[31m   → NG0303: Can't set value of the 'settingsEditableIds' input on the 'HarnessProvidersPage2' component. Make sure that the 'settingsEditableIds' property is declared as an input using the input() or model() function or the @Input() decorator.[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mrenders the budget chip, scope pill and per-provider meters only when a budget is present[32m 78[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mkeeps a form whose enabled field follows the plugin status, also after a failed toggle[32m 177[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mrenders the project scope and tiers the budget chip tone by state[32m 33[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mcomputes the provider spend percentage, clamps it, derives it without a ratio and returns null when unmeasured[32m 34[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mnarrows the model catalog by provider and by tag and shows the empty row[32m 61[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mmoves only the switch back when the toggle fails
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mplugin toggle[2m > [22mkeeps the form and the unsaved text when the plugin is switched off and on[32m 168[2mms[22m[39m
+ [31m×[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mhides Import config and Add provider while provider management is off[32m 32[2mms[22m[39m
+[31m   → expected <ngx-decaf-button …(4)>…(1)</ngx-decaf-button> to be null[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22memits importConfig when the import-config button is clicked[32m 33[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mrenders catalog-only providers as Catalog · not configured and never Connected[32m 37[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mshows the resulting status on the form returned to while the toggle was pending: succeeds
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mshows the resulting status on the form returned to while the toggle was pending: succeeds
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mplugin toggle[2m > [22mmoves only the switch back when the toggle fails[32m 116[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mreports configured, disabled and catalog-only providers with distinct health states[32m 44[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22muses the User-configured providers heading and empty hint in the manager[32m 38[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mshows the resulting status on the form returned to while the toggle was pending: succeeds
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mshows the resulting status on the form returned to while the toggle was pending: fails
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mshows the resulting status on the form returned to while the toggle was pending: fails
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mplugin toggle[2m > [22mshows the resulting status on the form returned to while the toggle was pending: succeeds[32m 227[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mshows the resulting status on the form returned to while the toggle was pending: fails
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mdoes not show the status read before the toggle when the section is still loading
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22maccessibility (SAA-4664)[2m > [22mhas no WCAG A/AA axe violations in the empty state[32m 93[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22maccessibility (SAA-4664)[2m > [22mhas no WCAG A/AA axe violations in the catalog-only state[33m 393[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mdoes not show the status read before the toggle when the section is still loading
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mplugin toggle[2m > [22mshows the resulting status on the form returned to while the toggle was pending: fails[32m 225[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mdoes not show the status read before the toggle when the section is still loading
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mleaves another section alone when the toggle ends
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mleaves another section alone when the toggle ends
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mplugin toggle[2m > [22mdoes not show the status read before the toggle when the section is still loading[32m 169[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mmoves the switch back when the toggle never answers
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mplugin toggle[2m > [22mleaves another section alone when the toggle ends[32m 168[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mplugin toggle[2m > [22m[2mshows the plugin status, not the settings document, when the section opens
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mplugin toggle[2m > [22mmoves the switch back when the toggle never answers[32m 62[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mplugin toggle[2m > [22mshows the plugin status, not the settings document, when the section opens[32m 58[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mkeeps the form and what the user typed when the save fails[32m 115[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mkeeps the saved form when the refresh after the save fails[32m 117[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mkeeps what the user types while the refresh is pending[32m 166[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mshows only the new section when it changes during the refresh
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mleaves the new section alone when it changes while the save is pending
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mshows only the new section when it changes during the refresh[32m 219[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mrefreshes the section the user left and returned to while the save was pending
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mleaves the new section alone when it changes while the save is pending[32m 173[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mdoes not show the values read before the save when the section is still loading
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mrefreshes the section the user left and returned to while the save was pending[32m 227[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mkeeps the saved values on the returned form when the refresh fails
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mdoes not show the values read before the save when the section is still loading[32m 171[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mmoves a switch of the returned form to the saved value
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mkeeps the saved values on the returned form when the refresh fails[32m 223[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mmoves a switch of the returned form to the saved value
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mmoves a switch of the returned form to the saved value
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mmoves a switch of the returned form to the saved value[32m 272[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mone save at a time[2m > [22mnever puts an older value back when the refresh of a first save arrives late[32m 137[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mone save at a time[2m > [22m[2mholds across leaving and returning, while another section saves
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mone save at a time[2m > [22mignores a second submit until the save and its refresh end, then sends what was typed[32m 220[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mone save at a time[2m > [22mholds across leaving and returning, while another section saves[32m 230[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mone save at a time[2m > [22mreleases when the save fails[32m 113[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mone save at a time[2m > [22mreleases when the refresh fails[32m 114[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mone save at a time[2m > [22mreleases a save that never answers and keeps what was typed[32m 64[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mpages kept by the router outlet[2m > [22m[2mloads a section once per navigation
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mone save at a time[2m > [22mdrops the answer of a refresh that arrives after the limit and after a second save[32m 116[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mpages kept by the router outlet[2m > [22m[2mnever replaces the form with the values of an older load
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mpages kept by the router outlet[2m > [22mloads a section once per navigation[32m 177[2mms[22m[39m
+[90mstderr[2m | src/app/components/main/main.component.spec.ts[2m > [22m[2msettings form save[2m > [22m[2mpages kept by the router outlet[2m > [22m[2mkeeps the settings menu when the page left behind is destroyed
+[22m[39m
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mpages kept by the router outlet[2m > [22mnever replaces the form with the values of an older load[32m 179[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mpages kept by the router outlet[2m > [22mkeeps the settings menu when the page left behind is destroyed[32m 123[2mms[22m[39m
+ [31m×[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mproviders settings[2m > [22mrenders a built-in provider settings form read-only and hides the dead management buttons[32m 60[2mms[22m[39m
+[31m   → expected null not to be null[39m
+ [31m×[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mproviders settings[2m > [22msaves a user-managed provider once at a time and releases the pending state[33m 1062[2mms[22m[39m
+[31m   → expected null not to be null[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mfocus of Update[2m > [22mreturns to Update when it had it[32m 116[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mfocus of Update[2m > [22mstays on a field focused meanwhile[32m 115[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 9 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mrenders non-editable provider settings read-only with a note and no save action
+[31m[1mError[22m: NG0303: Can't set value of the 'settingsEditableIds' input on the 'HarnessProvidersPage2' component. Make sure that the 'settingsEditableIds' property is declared as an input using the input() or model() function or the @Input() decorator.[39m
+[90m [2m❯[22m reportUnknownPropertyError ../../../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/src/render3/instructions/element_validation.ts:[2m228:10[22m[39m
+[90m [2m❯[22m reportUnknownPropertyError ../../../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/src/render3/component_ref.ts:[2m586:6[22m[39m
+[36m [2m❯[22m mount ../ui/harness/providers/harness-providers.page.spec.ts:[2m27:26[22m[39m
+    [90m 25|[39m   [35mconst[39m fixture [33m=[39m [33mTestBed[39m[33m.[39m[34mcreateComponent[39m([33mHarnessProvidersPage[39m)[33m;[39m
+    [90m 26|[39m   [35mfor[39m ([35mconst[39m [key[33m,[39m value] [35mof[39m [33mObject[39m[33m.[39m[34mentries[39m(inputs)) {
+    [90m 27|[39m     fixture[33m.[39mcomponentRef[33m.[39m[34msetInput[39m(key[33m,[39m value)[33m;[39m
+    [90m   |[39m                          [31m^[39m
+    [90m 28|[39m   }
+    [90m 29|[39m   fixture[33m.[39m[34mdetectChanges[39m()[33m;[39m
+[90m [2m❯[22m ../ui/harness/providers/harness-providers.page.spec.ts:[2m321:21[22m[39m
+[90m [2m❯[22m new ZoneAwarePromise ../../node_modules/zone.js/fesm2015/zone.js:[2m2701:25[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ code: 303 }[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mdisables Save with a loader while settingsSaving and keeps the fields editable
+[31m[1mError[22m: NG0303: Can't set value of the 'settingsEditableIds' input on the 'HarnessProvidersPage2' component. Make sure that the 'settingsEditableIds' property is declared as an input using the input() or model() function or the @Input() decorator.[39m
+[90m [2m❯[22m reportUnknownPropertyError ../../../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/src/render3/instructions/element_validation.ts:[2m228:10[22m[39m
+[90m [2m❯[22m reportUnknownPropertyError ../../../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/src/render3/component_ref.ts:[2m586:6[22m[39m
+[36m [2m❯[22m mount ../ui/harness/providers/harness-providers.page.spec.ts:[2m27:26[22m[39m
+    [90m 25|[39m   [35mconst[39m fixture [33m=[39m [33mTestBed[39m[33m.[39m[34mcreateComponent[39m([33mHarnessProvidersPage[39m)[33m;[39m
+    [90m 26|[39m   [35mfor[39m ([35mconst[39m [key[33m,[39m value] [35mof[39m [33mObject[39m[33m.[39m[34mentries[39m(inputs)) {
+    [90m 27|[39m     fixture[33m.[39mcomponentRef[33m.[39m[34msetInput[39m(key[33m,[39m value)[33m;[39m
+    [90m   |[39m                          [31m^[39m
+    [90m 28|[39m   }
+    [90m 29|[39m   fixture[33m.[39m[34mdetectChanges[39m()[33m;[39m
+[90m [2m❯[22m ../ui/harness/providers/harness-providers.page.spec.ts:[2m335:21[22m[39m
+[90m [2m❯[22m new ZoneAwarePromise ../../node_modules/zone.js/fesm2015/zone.js:[2m2701:25[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ code: 303 }[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[45m harness-client [49m[39m ../ui/harness/providers/harness-providers.page.spec.ts[2m > [22mHarnessProvidersPage[2m > [22mhides Import config and Add provider while provider management is off
+[31m[1mAssertionError[22m: expected <ngx-decaf-button …(4)>…(1)</ngx-decaf-button> to be null[39m
+
+- Expected:
+null
+
++ Received:
+<ngx-decaf-button
+  _ngcontent-a-c3940085291=""
+  _nghost-a-c3269677930=""
+  data-testid="providers-import"
+  type="button"
+>
+  <div
+    _ngcontent-a-c3269677930=""
+  >
+    <!--container-->
+    <!--container-->
+    <button
+      _ngcontent-a-c3269677930=""
+      class="bg-primary-50 border border-gray-200 cursor-pointer dark:bg-primary-500/[0.12] dark:border-gray-700 dark:focus-visible:outline-primary-400 dark:hover:bg-primary-500/20 dark:text-primary-400 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 focus-visible:outline-solid font-[inherit] font-semibold hover:bg-primary-100 min-h-9 px-3 rounded-[0.625rem] text-primary-700 text-sm"
+      type="button"
+    >
+      <!--container-->
+      <!--container-->
+       Import config 
+      <!--ng-container-->
+      <!--container-->
+      <!--container-->
+    </button>
+    <!--container-->
+  </div>
+</ngx-decaf-button>
+
+[36m [2m❯[22m ../ui/harness/providers/harness-providers.page.spec.ts:[2m559:77[22m[39m
+    [90m557|[39m     [35mconst[39m fixture [33m=[39m [34mmount[39m({ catalog[33m:[39m [33mBUDGET_CATALOG[39m })[33m;[39m
+    [90m558|[39m
+    [90m559|[39m     expect(root(fixture).querySelector('[data-testid="providers-import…
+    [90m   |[39m                                                                             [31m^[39m
+    [90m560|[39m     expect(root(fixture).querySelector('[data-testid="providers-add"]'…
+    [90m561|[39m   })[33m;[39m
+[90m [2m❯[22m new ZoneAwarePromise ../../node_modules/zone.js/fesm2015/zone.js:[2m2701:25[22m[39m
+[90m [2m❯[22m new ZoneAwarePromise ../../node_modules/zone.js/fesm2015/zone.js:[2m2701:25[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mproviders settings[2m > [22mrenders a built-in provider settings form read-only and hides the dead management buttons
+[31m[1mAssertionError[22m: expected null not to be null[39m
+[36m [2m❯[22m src/app/components/main/main.component.spec.ts:[2m705:75[22m[39m
+    [90m703|[39m       [35mawait[39m [34mopenProviders[39m()[33m;[39m
+    [90m704|[39m
+    [90m705|[39m       expect(root().querySelector('[data-slot="settings-readonly"]')).…
+    [90m   |[39m                                                                           [31m^[39m
+    [90m706|[39m       expect(providerForm().querySelector<HTMLInputElement>('[name="ba…
+    [90m707|[39m       [34mexpect[39m([34mproviderSave[39m())[33m.[39m[34mtoBeNull[39m()[33m;[39m
+[90m [2m❯[22m fulfilled chunk-22KG2LA7.js:[2m106:24[22m[39m
+[90m [2m❯[22m _ZoneDelegate.invoke ../../node_modules/zone.js/fesm2015/zone.js:[2m398:28[22m[39m
+[90m [2m❯[22m ZoneImpl.run ../../node_modules/zone.js/fesm2015/zone.js:[2m113:43[22m[39m
+[90m [2m❯[22m ../../node_modules/zone.js/fesm2015/zone.js:[2m2537:40[22m[39m
+[90m [2m❯[22m _ZoneDelegate.invokeTask ../../node_modules/zone.js/fesm2015/zone.js:[2m431:33[22m[39m
+[90m [2m❯[22m ZoneImpl.runTask ../../node_modules/zone.js/fesm2015/zone.js:[2m161:47[22m[39m
+[90m [2m❯[22m drainMicroTaskQueue ../../node_modules/zone.js/fesm2015/zone.js:[2m612:35[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[45m harness-client [49m[39m src/app/components/main/main.component.spec.ts[2m > [22msettings form save[2m > [22mproviders settings[2m > [22msaves a user-managed provider once at a time and releases the pending state
+[31m[1mAssertionError[22m: expected null not to be null[39m
+[36m [2m❯[22m src/app/components/main/main.component.spec.ts:[2m722:52[22m[39m
+    [90m720|[39m       api[[32m'saveProviderSettings'[39m][33m.[39m[34mmockReturnValue[39m(pending[33m.[39mpromise)[33m;[39m
+    [90m721|[39m       [35mawait[39m [34mopenProviders[39m()[33m;[39m
+    [90m722|[39m       [35mawait[39m [34muntil[39m(() [33m=>[39m [34mexpect[39m([34mproviderSave[39m())[33m.[39mnot[33m.[39m[34mtoBeNull[39m())[33m;[39m
+    [90m   |[39m                                                    [31m^[39m
+    [90m723|[39m
+    [90m724|[39m       [34msubmitProviderForm[39m([32m'https://example.test/v1'[39m)[33m;[39m
+[90m [2m❯[22m src/app/components/main/main.component.spec.ts:[2m98:7[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[45m harness-client [49m[39m src/app/pages/settings/providers-settings.component.spec.ts[2m > [22mProvidersSettingsComponent[2m > [22mrenders a built-in provider settings form read-only without calling the API
+[31m[1mError[22m: NG0303: Can't set value of the 'editableProviderIds' input on the 'ProvidersSettingsComponent2' component. Make sure that the 'editableProviderIds' property is declared as an input using the input() or model() function or the @Input() decorator.[39m
+[90m [2m❯[22m reportUnknownPropertyError ../../../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/src/render3/instructions/element_validation.ts:[2m228:10[22m[39m
+[90m [2m❯[22m reportUnknownPropertyError ../../../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/src/render3/component_ref.ts:[2m586:6[22m[39m
+[36m [2m❯[22m mount src/app/pages/settings/providers-settings.component.spec.ts:[2m82:26[22m[39m
+    [90m 80|[39m     fixture [33m=[39m [33mTestBed[39m[33m.[39m[34mcreateComponent[39m([33mProvidersSettingsComponent[39m)[33m;[39m
+    [90m 81|[39m     fixture[33m.[39mcomponentRef[33m.[39m[34msetInput[39m([32m'modelProviders'[39m[33m,[39m [[34mprovider[39m(id)])[33m;[39m
+    [90m 82|[39m     fixture.componentRef.setInput('editableProviderIds', editableProvi…
+    [90m   |[39m                          [31m^[39m
+    [90m 83|[39m     fixture[33m.[39m[34mdetectChanges[39m()[33m;[39m
+    [90m 84|[39m     [35mreturn[39m fixture[33m;[39m
+[90m [2m❯[22m src/app/pages/settings/providers-settings.component.spec.ts:[2m111:5[22m[39m
+[90m [2m❯[22m new ZoneAwarePromise ../../node_modules/zone.js/fesm2015/zone.js:[2m2701:25[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ code: 303 }[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[45m harness-client [49m[39m src/app/pages/settings/providers-settings.component.spec.ts[2m > [22mProvidersSettingsComponent[2m > [22msends one save at a time with a pending state and keeps the fields editable
+[31m[1mError[22m: NG0303: Can't set value of the 'editableProviderIds' input on the 'ProvidersSettingsComponent2' component. Make sure that the 'editableProviderIds' property is declared as an input using the input() or model() function or the @Input() decorator.[39m
+[90m [2m❯[22m reportUnknownPropertyError ../../../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/src/render3/instructions/element_validation.ts:[2m228:10[22m[39m
+[90m [2m❯[22m reportUnknownPropertyError ../../../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/src/render3/component_ref.ts:[2m586:6[22m[39m
+[36m [2m❯[22m mount src/app/pages/settings/providers-settings.component.spec.ts:[2m82:26[22m[39m
+    [90m 80|[39m     fixture [33m=[39m [33mTestBed[39m[33m.[39m[34mcreateComponent[39m([33mProvidersSettingsComponent[39m)[33m;[39m
+    [90m 81|[39m     fixture[33m.[39mcomponentRef[33m.[39m[34msetInput[39m([32m'modelProviders'[39m[33m,[39m [[34mprovider[39m(id)])[33m;[39m
+    [90m 82|[39m     fixture.componentRef.setInput('editableProviderIds', editableProvi…
+    [90m   |[39m                          [31m^[39m
+    [90m 83|[39m     fixture[33m.[39m[34mdetectChanges[39m()[33m;[39m
+    [90m 84|[39m     [35mreturn[39m fixture[33m;[39m
+[90m [2m❯[22m src/app/pages/settings/providers-settings.component.spec.ts:[2m123:5[22m[39m
+[90m [2m❯[22m chunk-22KG2LA7.js:[2m119:61[22m[39m
+[90m [2m❯[22m new ZoneAwarePromise ../../node_modules/zone.js/fesm2015/zone.js:[2m2701:25[22m[39m
+[90m [2m❯[22m Module.__async chunk-22KG2LA7.js:[2m103:10[22m[39m
+[90m [2m❯[22m src/app/pages/settings/providers-settings.component.spec.ts:[2m120:96[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ code: 303 }[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[45m harness-client [49m[39m src/app/pages/settings/providers-settings.component.spec.ts[2m > [22mProvidersSettingsComponent[2m > [22mreleases the pending state and reports the error when the save fails
+[31m[1mError[22m: NG0303: Can't set value of the 'editableProviderIds' input on the 'ProvidersSettingsComponent2' component. Make sure that the 'editableProviderIds' property is declared as an input using the input() or model() function or the @Input() decorator.[39m
+[90m [2m❯[22m reportUnknownPropertyError ../../../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/src/render3/instructions/element_validation.ts:[2m228:10[22m[39m
+[90m [2m❯[22m reportUnknownPropertyError ../../../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/src/render3/component_ref.ts:[2m586:6[22m[39m
+[36m [2m❯[22m mount src/app/pages/settings/providers-settings.component.spec.ts:[2m82:26[22m[39m
+    [90m 80|[39m     fixture [33m=[39m [33mTestBed[39m[33m.[39m[34mcreateComponent[39m([33mProvidersSettingsComponent[39m)[33m;[39m
+    [90m 81|[39m     fixture[33m.[39mcomponentRef[33m.[39m[34msetInput[39m([32m'modelProviders'[39m[33m,[39m [[34mprovider[39m(id)])[33m;[39m
+    [90m 82|[39m     fixture.componentRef.setInput('editableProviderIds', editableProvi…
+    [90m   |[39m                          [31m^[39m
+    [90m 83|[39m     fixture[33m.[39m[34mdetectChanges[39m()[33m;[39m
+    [90m 84|[39m     [35mreturn[39m fixture[33m;[39m
+[90m [2m❯[22m src/app/pages/settings/providers-settings.component.spec.ts:[2m147:5[22m[39m
+[90m [2m❯[22m chunk-22KG2LA7.js:[2m119:61[22m[39m
+[90m [2m❯[22m new ZoneAwarePromise ../../node_modules/zone.js/fesm2015/zone.js:[2m2701:25[22m[39m
+[90m [2m❯[22m Module.__async chunk-22KG2LA7.js:[2m103:10[22m[39m
+[90m [2m❯[22m src/app/pages/settings/providers-settings.component.spec.ts:[2m145:89[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ code: 303 }[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m [30m[45m harness-client [49m[39m src/app/pages/settings/providers-settings.component.spec.ts[2m > [22mProvidersSettingsComponent[2m > [22mreleases the pending state when the save passes the 30 s limit
+[31m[1mError[22m: NG0303: Can't set value of the 'editableProviderIds' input on the 'ProvidersSettingsComponent2' component. Make sure that the 'editableProviderIds' property is declared as an input using the input() or model() function or the @Input() decorator.[39m
+[90m [2m❯[22m reportUnknownPropertyError ../../../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/src/render3/instructions/element_validation.ts:[2m228:10[22m[39m
+[90m [2m❯[22m reportUnknownPropertyError ../../../k8-fastbuild-ST-fdfa778d11ba/bin/packages/core/src/render3/component_ref.ts:[2m586:6[22m[39m
+[36m [2m❯[22m mount src/app/pages/settings/providers-settings.component.spec.ts:[2m82:26[22m[39m
+    [90m 80|[39m     fixture [33m=[39m [33mTestBed[39m[33m.[39m[34mcreateComponent[39m([33mProvidersSettingsComponent[39m)[33m;[39m
+    [90m 81|[39m     fixture[33m.[39mcomponentRef[33m.[39m[34msetInput[39m([32m'modelProviders'[39m[33m,[39m [[34mprovider[39m(id)])[33m;[39m
+    [90m 82|[39m     fixture.componentRef.setInput('editableProviderIds', editableProvi…
+    [90m   |[39m                          [31m^[39m
+    [90m 83|[39m     fixture[33m.[39m[34mdetectChanges[39m()[33m;[39m
+    [90m 84|[39m     [35mreturn[39m fixture[33m;[39m
+[90m [2m❯[22m src/app/pages/settings/providers-settings.component.spec.ts:[2m159:5[22m[39m
+[90m [2m❯[22m chunk-22KG2LA7.js:[2m119:61[22m[39m
+[90m [2m❯[22m new ZoneAwarePromise ../../node_modules/zone.js/fesm2015/zone.js:[2m2701:25[22m[39m
+[90m [2m❯[22m Module.__async chunk-22KG2LA7.js:[2m103:10[22m[39m
+[90m [2m❯[22m src/app/pages/settings/providers-settings.component.spec.ts:[2m157:83[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ code: 303 }[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m3 failed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[31m9 failed[39m[22m[2m | [22m[1m[32m49 passed[39m[22m[90m (58)[39m
+[2m   Start at [22m 00:27:23
+[2m   Duration [22m 9.90s[2m (transform 6.14s, setup 581ms, import 9.37s, tests 7.50s, environment 852ms)[22m
+
+
+vite-runner memory (8 workers): min: 0.7 GB, avg: 2.7 GB, max: 4.4 GB
