@@ -28,7 +28,7 @@ import type { LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from 
 import { filter } from 'rxjs';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import type { TerminalInteractionSnapshot } from '@decaf-ts/for-angular/terminal';
-import { mergeActionTranscript, sessionTranscript } from './harness-session-transcript';
+import { mergeActionTranscript, nextUserMessageId, sessionTranscript } from './harness-session-transcript';
 import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
@@ -739,20 +739,27 @@ export class WorkspaceService {
   }
 
   /**
-   * Roll back the session before a later user message through the rewind plugin.
-   * @summary Calls `POST /sessions/:id/rewind`, refreshes the sessions list, puts the returned
-   * child in the tab of the archived source and opens it as active (mirroring `?sessionId=` in the
-   * route), so the conversation continues in the same tab.
+   * Roll back the session to one of its messages through the rewind plugin.
+   * @summary Reads the session log and retracts the first user message stored after `messageId`: the
+   * log may hold turns that this screen does not show (a failed turn that was retried, a turn sent
+   * from another tab). Then calls `POST /sessions/:id/rewind`, refreshes the sessions list, puts the
+   * returned child in the tab of the archived source and opens it as active (mirroring `?sessionId=`
+   * in the route), so the conversation continues in the same tab.
    * @param {string} sessionId - source session id.
-   * @param {string} retractedUserMessageId - durable id of the user message to retract.
+   * @param {string} messageId - durable id of the last message to keep.
    * @return {Promise<string | null>} the child session id, or `null` on failure.
    */
   async rollbackToMessage(
     sessionId: string,
-    retractedUserMessageId: string
+    messageId: string
   ): Promise<string | null> {
-    if (!sessionId || !retractedUserMessageId) return null;
+    if (!sessionId || !messageId) return null;
     try {
+      const retractedUserMessageId = nextUserMessageId(await this.api.history(sessionId), messageId);
+      if (!retractedUserMessageId) {
+        this.chat.error.set(this.translate.instant('harness.workspace.chat.error.rollback_unavailable'));
+        return null;
+      }
       const result = await this.api.rewindSession(sessionId, { retractedUserMessageId });
       const childId = result?.childSessionId;
       if (!childId) return null;

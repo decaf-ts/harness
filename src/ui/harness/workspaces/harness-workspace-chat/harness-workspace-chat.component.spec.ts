@@ -71,7 +71,7 @@ describe('HarnessWorkspaceChatComponent message ids', () => {
     component.handleRollback(first);
 
     expect(page.forkFromMessage).toHaveBeenCalledWith('session-1', 'event-20');
-    expect(page.rollbackToMessage).toHaveBeenCalledWith('session-1', 'user-2');
+    expect(page.rollbackToMessage).toHaveBeenCalledWith('session-1', 'event-3');
   });
 
   it('forks a stopped live reply, which the server never stored, at the message that opened its turn', () => {
@@ -96,7 +96,7 @@ describe('HarnessWorkspaceChatComponent message ids', () => {
     component.handleRollback(reply);
 
     expect(page.forkFromMessage).toHaveBeenCalledWith('session-1', 'session-1:3');
-    expect(page.rollbackToMessage).toHaveBeenCalledWith('session-1', 'user-2');
+    expect(page.rollbackToMessage).toHaveBeenCalledWith('session-1', 'session-1:3');
   });
 });
 

@@ -237,20 +237,16 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
 
   /** Transcript messages. */
   protected readonly messages = this.chat.messages;
-  /** Map of each assistant message id to the durable id of the next user message after it. */
-  protected readonly rollbackTargets = computed<Map<string, string>>(() => {
+  /** Ids of the assistant messages that a later user message follows, so there is something to roll back. */
+  protected readonly rollbackTargets = computed<Set<string>>(() => {
     const messages = this.messages();
-    const targets = new Map<string, string>();
-    for (let index = 0; index < messages.length; index += 1) {
-      if (messages[index].role !== "assistant") continue;
-      for (let next = index + 1; next < messages.length; next += 1) {
-        if (messages[next].role === "user") {
-          targets.set(messages[index].id, messages[next].durableId ?? messages[next].id);
-          break;
-        }
-      }
-    }
-    return targets;
+    const lastUser = messages.map((message) => message.role).lastIndexOf("user");
+    return new Set(
+      messages
+        .slice(0, Math.max(lastUser, 0))
+        .filter((message) => message.role === "assistant")
+        .map((message) => message.id)
+    );
   });
   /** Turn activity keyed by the user message that opened each turn. */
   protected readonly turnByMessage = computed(() => {
@@ -502,17 +498,17 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   }
 
   /**
-   * @description Roll back the conversation to the next user message after an assistant message
-   * @summary Delegates to {@link WorkspaceService.rollbackToMessage}; the rewind plugin forks
-   * before that user message and the returned child opens as the active session.
+   * @description Roll back the conversation to an assistant message
+   * @summary Delegates to {@link WorkspaceService.rollbackToMessage}, which retracts the first user
+   * message after it in the session log; the returned child opens as the active session. The
+   * message is named as in {@link handleFork}.
    * @param {AgentChatMessageView} message Assistant transcript entry.
    * @return {void}
    */
   protected handleRollback(message: AgentChatMessageView): void {
-    const nextUserId = this.rollbackTargets().get(message.id);
     const sessionId = this.page.activeSessionId() ?? this.chat.sessionId;
-    if (!nextUserId || !sessionId) return;
-    void this.page.rollbackToMessage(sessionId, nextUserId);
+    if (!this.rollbackTargets().has(message.id) || !sessionId) return;
+    void this.page.rollbackToMessage(sessionId, this.durableIdOf(message));
   }
 
   /**
@@ -527,11 +523,11 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   protected handleFork(message: AgentChatMessageView): void {
     const sessionId = this.page.activeSessionId() ?? this.chat.sessionId;
     if (!sessionId) return;
-    void this.page.forkFromMessage(sessionId, this.forkTargetOf(message));
+    void this.page.forkFromMessage(sessionId, this.durableIdOf(message));
   }
 
-  /** Id the server knows for forking at an assistant message; see {@link handleFork}. */
-  private forkTargetOf(message: AgentChatMessageView): string {
+  /** Id that names an assistant message in the session log; see {@link handleFork}. */
+  private durableIdOf(message: AgentChatMessageView): string {
     if (message.durableId) return message.durableId;
     const messages = this.messages();
     const index = messages.findIndex((candidate) => candidate.id === message.id);

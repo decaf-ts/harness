@@ -128,6 +128,30 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
 }
 
 /**
+ * @description Find the user message that follows a message in the session log
+ * @summary Durable events only, so turns that the current screen does not show count too.
+ * @param {HarnessSessionEvent[]} events - durable events in ascending `seq`.
+ * @param {string} messageId - durable id of a message: its event id, or the `payload.id` of a user message.
+ * @return {string | undefined} the durable id of the next user message, or `undefined` when the log
+ * does not hold `messageId` or nothing follows it.
+ * @function nextUserMessageId
+ * @category Client
+ */
+export function nextUserMessageId(
+  events: HarnessSessionEvent[],
+  messageId: string
+): string | undefined {
+  const index = events.findIndex(
+    (event) =>
+      event.id === messageId ||
+      (event.type === "user/message" && event.payload?.["id"] === messageId)
+  );
+  if (index < 0) return undefined;
+  const next = events.slice(index + 1).find((event) => event.type === "user/message");
+  return next ? next.payload?.["id"] || next.id : undefined;
+}
+
+/**
  * @description Append durable GenUI action turns to an existing live transcript
  * @summary Preserves the current messages (and their live block components) so part ids
  * and per-block action provenance stay stable across the action turn end, and appends only

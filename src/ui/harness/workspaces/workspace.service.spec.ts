@@ -40,7 +40,10 @@ describe('WorkspaceService fork and rewind', () => {
       row('source', 'Conversation'),
       row('child', 'Conversation'),
     ]);
-    api.history.mockReset().mockResolvedValue([]);
+    api.history.mockReset().mockResolvedValue([
+      { id: 'source:3', sessionId: 'source', seq: 3, type: 'assistant/message', payload: {}, ts: 3 },
+      { id: 'source:5', sessionId: 'source', seq: 5, type: 'user/message', payload: { id: 'user-2' }, ts: 5 },
+    ]);
     api.branch.mockReset().mockResolvedValue({ branch: null });
     api.terminalInteractions.mockReset().mockResolvedValue([]);
     api.forkSession.mockReset().mockResolvedValue({ sessionId: 'child' });
@@ -73,7 +76,7 @@ describe('WorkspaceService fork and rewind', () => {
   });
 
   it('continues a rewind in the tab of its source', async () => {
-    await expect(service.rollbackToMessage('source', 'message')).resolves.toBe('child');
+    await expect(service.rollbackToMessage('source', 'source:3')).resolves.toBe('child');
 
     expect(service.activeSessionId()).toBe('child');
     expect(service.openTabs()).toEqual([TABS[0], { sessionId: 'child', title: 'Conversation' }, TABS[2]]);
@@ -82,7 +85,7 @@ describe('WorkspaceService fork and rewind', () => {
 
   it('keeps the tabs and the session when the rewind fails', async () => {
     api.rewindSession.mockRejectedValue(new Error('no boundary'));
-    await expect(service.rollbackToMessage('source', 'message')).resolves.toBeNull();
+    await expect(service.rollbackToMessage('source', 'source:3')).resolves.toBeNull();
 
     expect(service.activeSessionId()).toBe('source');
     expect(service.openTabs()).toEqual(TABS);
