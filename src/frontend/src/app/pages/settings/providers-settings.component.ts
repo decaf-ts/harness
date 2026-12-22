@@ -1,10 +1,11 @@
 /**
  * @module app/pages/settings/providers-settings.component
  * @description Host of the providers settings section for the settings page.
- * @summary Renders the presentational `HarnessProvidersPage` and handles its outputs: a settings
- * save calls `PUT /providers/:id/settings`, then re-reads the provider catalogue and shows a
- * success or error toast. The settings page mounts the provider catalogue in read-only mode
- * (`providerManagement` false), so the management outputs are not reachable here.
+ * @summary Renders the presentational `HarnessProvidersPage` and handles its `settingsSave`
+ * output: a save calls `PUT /providers/:id/settings`, then re-reads the provider catalogue and
+ * shows a success or error toast. The other page outputs (`addProvider`, `importConfig` and the
+ * provider-management events) are not handled here; the settings page mounts the catalogue with
+ * `providerManagement` false, so those events have no subscriber.
  * @class ProvidersSettingsComponent
  * @memberOf module:app/pages/settings/providers-settings.component
  */
