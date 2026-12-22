@@ -117,6 +117,41 @@ describe("session slash-command routes over the real harness (Nest e2e)", () => 
     delete process.env.HARNESS__HOME;
   });
 
+  it("C1 a command line runs the handler without a model turn", async () => {
+    const sessionId = await createSession("Goal line");
+
+    const response = await send<CommandExecutionView>(
+      "POST",
+      `${baseUrl}/sessions/${encodeURIComponent(sessionId)}/commands`,
+      { line: "/goal ship it" }
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.result.kind).toBe("success");
+    expect(response.body.result.text).toContain("Goal created");
+    expect(response.body.result.text).toContain("Objective: ship it");
+
+    const events = await readEvents(sessionId);
+    const run = events.find((event) => event.type === "command/run");
+    const done = events.find((event) => event.type === "command/done");
+    expect(run?.payload).toMatchObject({
+      name: "goal",
+      definitionId: "harness.command.goal",
+      rawInput: " ship it",
+    });
+    expect(done?.payload).toMatchObject({
+      commandId: run?.payload.commandId,
+      result: { kind: "success" },
+    });
+    expect(events.find((event) => event.type === "goal/change")).toBeDefined();
+    const modelTurns = events.filter((event) =>
+      ["user/message", "turn/start", "step/start", "assistant/message"].includes(
+        event.type
+      )
+    );
+    expect(modelTurns).toHaveLength(0);
+  });
+
   it("C2 an invalid line returns 400 and appends nothing", async () => {
     const sessionId = await createSession("Invalid command lines");
     const before = await readEvents(sessionId);

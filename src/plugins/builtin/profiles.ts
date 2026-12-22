@@ -5,6 +5,7 @@ import { baseBundle } from "./base.bundle";
 import { providerBundle } from "./provider.bundle";
 import { aiBundle } from "./ai.bundle";
 import { webAppBundle } from "./web-app.bundle";
+import { commandsBundle } from "./commands.bundle";
 
 /**
  * @description Bundles shipped inside the harness package
@@ -64,6 +65,7 @@ export const BUILTIN_BUNDLES: Record<string, HarnessBundle> = {
   [providerBundle.name]: providerBundle,
   [aiBundle.name]: aiBundle,
   [webAppBundle.name]: webAppBundle,
+  [commandsBundle.name]: commandsBundle,
   [sdkAppBundle.name]: sdkAppBundle,
   [acpAppBundle.name]: acpAppBundle,
   [hostAppBundle.name]: hostAppBundle,
@@ -79,6 +81,7 @@ export const BUILTIN_BUNDLE_ORDER: readonly string[] = [
   providerBundle.name,
   aiBundle.name,
   webAppBundle.name,
+  commandsBundle.name,
   sdkAppBundle.name,
   acpAppBundle.name,
   hostAppBundle.name,
@@ -105,6 +108,7 @@ export const BUILTIN_PROFILES: Record<string, HarnessProfile> = {
       providerBundle.name,
       aiBundle.name,
       webAppBundle.name,
+      commandsBundle.name,
       hostAppBundle.name,
     ],
   },
@@ -115,6 +119,7 @@ export const BUILTIN_PROFILES: Record<string, HarnessProfile> = {
       providerBundle.name,
       aiBundle.name,
       webAppBundle.name,
+      commandsBundle.name,
       hostAppBundle.name,
     ],
   },
