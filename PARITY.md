@@ -338,22 +338,32 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   `decaf.plugin = { apiVersion: 2, id: "terminal", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `tools`, `services`, `controllers`,
   `events`. Layout is `shared/` (persisted `TerminalInteraction`, decorated
-  `TerminalSettings`, contracts, config, errors), `backend/` (interaction,
-  question, approval and surface services, tool, controller, bundle) and `ui/`
-  (client-facing model re-exports). Root files are thin re-export shims.
+  `TerminalSettings`, bundle contracts, PTY frames and `TerminalPtyTransport`,
+  defaults, errors), `backend/` (interaction, question, approval, surface and PTY
+  services, tool, controller, server config, bundle) and `ui/` (the Angular
+  terminal, its transport and the client model exports). `src/index.ts` is the only
+  root file: there are no re-export shims, and `./bundle` maps to `backend/bundle`.
+  `dependencies` holds only what `shared/` imports; backend-only and ui-only
+  packages, `@xterm/xterm` and `@xterm/addon-fit` included, are optional peers.
 - Contribution: the `@panel({ id: "terminal.settings", slot: "sidebar", … })`
   decorator on `TerminalSettings` replaces manual UI registration and the loader
-  v2 entry scan publishes it to the server contribution catalog; it mirrors the
-  read-only environment config. The persisted model, question tool and provider
+  v2 entry scan publishes it to the server contribution catalog; it is read-only and
+  starts from `TERMINAL_DEFAULTS`, the constant the server environment accumulates. The persisted model, question tool and provider
   seat, approval handler, controller and SSE surface remain imperative
   registrations in the `terminalBundle` escape hatch.
 - Workspace right panel: app registration `terminal-panel.registration.ts` registers
   `TerminalComponent` as `terminal.panel` (`order: 30`, host inputs `sessionId`,
-  `apiBaseUrl`, `apiToken`; component in `src/ui/terminal`, exported
-  from `@harness/terminal`), mounting the `@decaf-ts/for-angular/terminal` emulator against the plugin's
+  `apiBaseUrl`, `apiToken`; component in `plugins/terminal/src/ui/components/terminal`,
+  imported as `@decaf-ts/harness-terminal/ui`), mounting the `@decaf-ts/for-angular/terminal` emulator against the plugin's
   `/terminal/pty/sessions` routes (open, 700 ms reconnect-snapshot polling resetting on
   sequence/status changes, raw input with `submit: false`, resize, close on destroy). Root
-  `package.json` declares `@xterm/xterm` and `@xterm/addon-fit`.
+  `package.json` declares `@xterm/xterm` and `@xterm/addon-fit`, the peers the plugin asks for.
+- Terminal transport: the component resolves it once, when it opens, in this order: the
+  `transport` input, the app-wide `TERMINAL_PTY_TRANSPORT` bound by
+  `provideTerminalPtyTransport(Class)`, then `TerminalPtyClient` over the routes above.
+- UI build: the plugin `tsc` build excludes `src/ui`; the client compiles it from source through
+  its TypeScript paths, and the package `./ui` subpath serves the `shared` build until the
+  ng-packagr build exists.
 - Activation posture: allowlist-only, like every plugin — a discovered plugin
   activates at boot only when its package name is in `plugins.enabled`
   (`PLUGINS__ENABLED__0`, …) or an operator enables it via

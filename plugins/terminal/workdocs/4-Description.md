@@ -18,9 +18,9 @@ a capability-surface port only; this package implements that surface.
 | Interactive terminal front-door surface | `TerminalSurfaceService` (`harness-terminal-surface`) + `TerminalController` (`/terminal/interactions`) expose pending questions and approvals and accept answers/decisions. Approval-kind answers and cancellations require a verified human credential or single-use nonce (`401` on loopback without one) and record a server-derived actor; question-kind answers/cancels remain unauthenticated. Durable `terminal/question`, `terminal/approval`, `terminal/answer`, and `terminal/decision` events ride the existing session event stream (and therefore SSE). |
 | Preset/patch and plugin admission invariants | Kept at the decaf layer instead of ported code: allowlist-gated activation (`PluginLoaderService`), reversible bundle effects, and the seat guard above. |
 
-The reusable web components for the surface live in `for-angular` under a
-dedicated export, not in this package. The backend contract below is the
-consumer contract.
+The reusable web components for questions and approvals live in `for-angular`
+under a dedicated export; the terminal panel lives in this package (see
+[Terminal UI](#terminal-ui)). The backend contract below is the consumer contract.
 
 ## Activation (allowlist-gated)
 
@@ -100,6 +100,48 @@ Live and replayable events are appended to the session log with
 `type` values `terminal/question`, `terminal/approval`, `terminal/answer`, and
 `terminal/decision`; each payload carries `{ "interaction": <snapshot> }`.
 
+## Terminal UI
+
+`@decaf-ts/harness-terminal/ui` (source in `src/ui`) exports `TerminalComponent`
+(`ngx-decaf-terminal`), a terminal panel over the `/terminal/pty` routes. Its inputs
+are `sessionId` (PTY owner), `apiBaseUrl`, `apiToken` and `transport`. The harness
+client compiles it from source; until the ng-packagr build exists, the published
+`./ui` subpath carries the shared models and types, without the component.
+
+### Replace the transport
+
+An app with its own PTY backend implements `TerminalPtyTransport` and provides it
+for every terminal:
+
+```typescript
+import { Injectable } from "@angular/core";
+import { bootstrapApplication } from "@angular/platform-browser";
+import {
+  provideTerminalPtyTransport,
+  type TerminalPtyAckFrame,
+  type TerminalPtySnapshotFrame,
+  type TerminalPtyStateFrame,
+  type TerminalPtyTransport,
+} from "@decaf-ts/harness-terminal/ui";
+
+@Injectable()
+export class MyPtyTransport implements TerminalPtyTransport {
+  open(owner: string): Promise<TerminalPtySnapshotFrame> { /* ... */ }
+  reconnect(owner: string, id: string): Promise<TerminalPtySnapshotFrame> { /* ... */ }
+  input(owner: string, id: string, data: string): Promise<TerminalPtyAckFrame> { /* ... */ }
+  resize(owner: string, id: string, cols: number, rows: number): Promise<TerminalPtyStateFrame> { /* ... */ }
+  close(owner: string, id: string): Promise<TerminalPtyStateFrame> { /* ... */ }
+}
+
+bootstrapApplication(App, {
+  providers: [provideTerminalPtyTransport(MyPtyTransport)],
+});
+```
+
+For one terminal only, pass an instance: `<ngx-decaf-terminal [transport]="pty" />`.
+The terminal chooses once, when it opens: the `transport` input, then the app-wide
+class, then the default HTTP client (`TerminalPtyClient`).
+
 ## Build
 
 ```bash
@@ -109,7 +151,7 @@ npm run build:plugins   # from harness/
 The package is an npm workspace member under `harness/plugins/*`. Its
 `package.json` declares the v2 `decaf.plugin` manifest
 (`apiVersion: 2`, `id: "terminal"`, `entry: "./lib/esm/index.js"`); the command
-above compiles `src/` into that ESM entrypoint. At boot the harness
+above compiles `src/shared` and `src/backend` into that ESM entrypoint. At boot the harness
 `PluginLoaderService` imports the entry, scans it for the decorated
 `terminal.settings` contribution and the `terminal` bundle, and registers them
 after the built-in profile bundles — but only when the package name is

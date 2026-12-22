@@ -51,12 +51,12 @@ plugins/<id>/
       index.ts
       <name>.controller.ts
     ui/               client entry (./ui): components/<name>/, transport/, helpers/; never imports backend/
-      index.ts
+      public-api.ts     (or index.ts)
     index.ts          re-exports shared + backend
   theme/<id>.css      CSS-only theming (optional)
   assets/             images, fonts, locale files
   skills/             skills shipped with the plugin
-  tests/unit/         *.test.ts only (no .spec.ts, no tests under src/)
+  tests/unit/         *.test.ts only; Angular specs (*.spec.ts) stay beside their source in src/ui
 ```
 
 Rules from `plugins/dummy/AGENTS.md`:
@@ -92,7 +92,13 @@ Rules from `plugins/dummy/AGENTS.md`:
   manifest/dependency metadata.
 - v1 `bundles` list is still supported as an escape hatch.
 - The package `exports` should expose `.`, `./shared`, `./backend`, `./ui`
-  (see `plugins/terminal/package.json`) so each side imports only its part.
+  (see `plugins/terminal/package.json`) so each side imports only its part. With
+  an Angular `src/ui`, the plugin `tsconfig.json` excludes that folder and `./ui`
+  serves the `shared` build until the ng-packagr build exists; the client compiles
+  the component from source (wiring in `harness-ui-components`).
+- `dependencies` holds only what `src/shared` imports. Packages used only by
+  `src/backend` or only by `src/ui` are optional `peerDependencies`.
+- No root shims: `src/index.ts` is the only file at the root of `src/`.
 - Entry path differs between packages (`./dist/index.js` in `browser`, `creator`,
   and `dummy`; `./lib/esm/index.js` in most others): follow the build output of
   the package.
@@ -199,13 +205,12 @@ consumer must be wired explicitly.
    APIs (microphone, canvas, ...). The component lives in the plugin,
    `plugins/<id>/src/ui/components/<name>/`, exported from the plugin `ui` entry
    and imported by the client as `@decaf-ts/harness-<id>/ui` (see
-   `harness-ui-components`; reference: `plugins/browser/src/ui`, whose
-   `browser-panel.component.ts` still sits at the entry root and lacks a README:
-   copy its wiring, not those two gaps). In
+   `harness-ui-components`; reference: `plugins/terminal/src/ui`, imported as
+   `@decaf-ts/harness-terminal/ui`; `plugins/browser/src/ui` predates that layout). In
    the merged shell there is no generic `PluginUiModuleLoader` or
    `contribution-renderer`: a custom component must be statically imported and
    registered by the client (for example in the right-panel registry, as
-   `browser-panel.registration.ts` does) so `@Dynamic()` metadata also survives
+   `terminal-panel.registration.ts` does) so `@Dynamic()` metadata also survives
    tree-shaking.
 
 Ordering: `order` (server catalog sorts by `order`, then `id`) and client

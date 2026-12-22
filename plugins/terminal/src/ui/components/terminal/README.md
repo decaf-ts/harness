@@ -1,4 +1,37 @@
 # Terminal
 
-Terminal panel over the harness terminal plugin PTY routes, exported from `@decaf-ts/harness-terminal/ui`.
-Inputs: `sessionId` (PTY owner), `apiBaseUrl`, `apiToken`. The host supplies all three.
+`TerminalComponent` (`ngx-decaf-terminal`): terminal panel over one persistent PTY session, exported
+from `@decaf-ts/harness-terminal/ui`.
+
+## Inputs
+
+| Input | Type | Default | Use |
+| --- | --- | --- | --- |
+| `sessionId` | `string \| undefined` | `undefined` | PTY owner, trimmed; `default` when absent or blank |
+| `apiBaseUrl` | `string` | `""` | harness API base URL of the default client |
+| `apiToken` | `string \| undefined` | `undefined` | bearer token of the default client; no `Authorization` header when absent |
+| `transport` | `TerminalPtyTransport \| undefined` | `undefined` | transport of this terminal only |
+
+There are no outputs.
+
+## Transport precedence
+
+The transport is chosen once, when the terminal opens; a later change of an input has no effect.
+
+1. the `transport` input;
+2. the app-wide class bound by `provideTerminalPtyTransport(Class)` (`TERMINAL_PTY_TRANSPORT`);
+3. `TerminalPtyClient`, with `apiBaseUrl` and `apiToken`.
+
+`terminal.component.spec.ts` pins it: "uses the app-wide transport when no input is given", "prefers
+the transport input over the app-wide transport", "keeps the transport resolved at open when the
+input changes" and, for the default client, "C3 opens the PTY session for the resolved owner with the
+bearer token".
+
+## Behaviour
+
+It opens a session when it mounts, polls the screen every 700 ms, forwards input and resize, offers
+Reconnect and New terminal when the session needs the user, and closes the session once on destroy.
+
+```bash
+npm run test:frontend -- '../../../plugins/terminal/src/ui/**/*.spec.ts'
+```

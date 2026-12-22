@@ -5,7 +5,8 @@
  * package manifest and the client build wiring.
  */
 import "reflect-metadata";
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import * as ts from "typescript";
@@ -64,6 +65,15 @@ const UI_ALLOWED =
   /^(@decaf-ts\/harness\/shared|@harness\/[^/]+|@angular\/.+|@ngx-translate\/core|@decaf-ts\/for-angular(\/.+)?)$/;
 const SHARED_FORBIDDEN = /^(node:|@nestjs\/|@angular\/|@decaf-ts\/logging(\/|$))/;
 const XTERM = ["@xterm/addon-fit", "@xterm/xterm"];
+
+const DOCUMENTS = {
+  "AGENTS.md": "plugins/terminal/src/ui",
+  "PARITY.md": "plugins/terminal/src/ui",
+  "workdocs/ai/skills/harness-ui-components/SKILL.md": "plugins/terminal/src/ui",
+  "workdocs/ai/skills/harness-plugin/SKILL.md": "plugins/terminal/src/ui",
+  "plugins/terminal/AGENTS.md": "`src/ui/`",
+  "plugins/terminal/README.md": "source in `src/ui`",
+};
 
 /** One import found in a plugin source file. */
 interface SourceImport {
@@ -153,6 +163,29 @@ function json(path: string): Record<string, any> {
 describe("terminal plugin structure", () => {
   it("the plugin source tree is exactly the target tree", () => {
     expect(sourceTree()).toEqual([...TREE].sort());
+  });
+
+  it("nothing is left in src/ui/terminal and no live file references it", () => {
+    expect(existsSync(join(ROOT, "src/ui/terminal"))).toBe(false);
+    const search = spawnSync(
+      "git",
+      [
+        "grep",
+        "--untracked",
+        "-nE",
+        "@harness/terminal|ui/terminal",
+        "--",
+        ".",
+        ...["analisys", "artifacts", "reports", "specs"].map(
+          (folder) => `:(exclude)workdocs/ai/${folder}`
+        ),
+        `:(exclude)${relative(ROOT, __filename)}`,
+      ],
+      { cwd: ROOT, encoding: "utf8" }
+    );
+    expect(search.stdout).toBe("");
+    // `git grep` exits 1 when it ran and found nothing; any other status is a failed search.
+    expect(search.status).toBe(1);
   });
 
   it("ui imports only shared, core aliases, Angular and for-angular", () => {
@@ -282,5 +315,16 @@ describe("terminal plugin structure", () => {
       resolve(FRONTEND, "src", path)
     );
     expect(scanned).toContain(join(SRC, "ui"));
+  });
+
+  it("the documents describe the plugin-owned terminal ui", () => {
+    for (const [document, folder] of Object.entries(DOCUMENTS)) {
+      const text = readFileSync(join(ROOT, document), "utf8");
+      expect({
+        document,
+        folder: text.includes(folder),
+        import: text.includes("@decaf-ts/harness-terminal/ui"),
+      }).toEqual({ document, folder: true, import: true });
+    }
   });
 });

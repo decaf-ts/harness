@@ -1,0 +1,35 @@
+== red: component without the token
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+AssertionError: expected "vi.fn()" to be called with arguments: [ 'session-1', 'pty-1', 'l', false ]
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ ×  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > keeps the transport resolved at open when the input changes
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > prefers the transport input over the app-wide transport
+ ×  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > uses the app-wide transport when no input is given
+ ✓  harness-client  ../../plugins/terminal/src/ui/public-api.spec.ts > @decaf-ts/harness-terminal/ui > exports the component, the transport API, the client and the settings models
+ Test Files  1 failed | 3 passed (4)
+      Tests  2 failed | 28 passed (30)
+== mutation: token before input
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > keeps the transport resolved at open when the input changes
+ ×  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > prefers the transport input over the app-wide transport
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > uses the app-wide transport when no input is given
+ ✓  harness-client  ../../plugins/terminal/src/ui/public-api.spec.ts > @decaf-ts/harness-terminal/ui > exports the component, the transport API, the client and the settings models
+ Test Files  1 failed | 3 passed (4)
+      Tests  1 failed | 29 passed (30)
+== mutation: transport resolved on every call
+AssertionError: expected "vi.fn()" to be called with arguments: [ 'session-1', 'pty-1', 'l', false ]
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ ×  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > keeps the transport resolved at open when the input changes
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > prefers the transport input over the app-wide transport
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > uses the app-wide transport when no input is given
+ ✓  harness-client  ../../plugins/terminal/src/ui/public-api.spec.ts > @decaf-ts/harness-terminal/ui > exports the component, the transport API, the client and the settings models
+ Test Files  1 failed | 3 passed (4)
+      Tests  1 failed | 29 passed (30)
+== green
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > keeps the transport resolved at open when the input changes
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > prefers the transport input over the app-wide transport
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > uses the app-wide transport when no input is given
+ ✓  harness-client  ../../plugins/terminal/src/ui/public-api.spec.ts > @decaf-ts/harness-terminal/ui > exports the component, the transport API, the client and the settings models
+ Test Files  4 passed (4)
+      Tests  30 passed (30)

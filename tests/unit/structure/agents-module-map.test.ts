@@ -8,7 +8,7 @@ const LLM_SERVICES = [
   "OpenAiLlmService",
   "MockLlmService",
 ];
-const UI_AREAS = ["harness/", "gen-ui/", "slots/", "agent/", "files/", "terminal/"];
+const UI_AREAS = ["harness/", "gen-ui/", "slots/", "agent/", "files/"];
 
 /**
  * Read a repository-relative file as UTF-8.

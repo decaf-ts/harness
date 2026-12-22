@@ -8,19 +8,24 @@ SAA-2194): nothing here imports or reads it at runtime.
 ## Layout (v2, `shared`-first)
 
 - `src/shared/` — the persisted `TerminalInteraction` model, the
-  `@panel`-decorated read-only `TerminalSettings` model, pure interaction
-  contracts, the `TerminalEnvironment` config, and the error hierarchy.
-  Imported by both the backend and the client.
-- `src/backend/` — the interaction, question, approval, and surface services;
-  the `ask_user_question` tool; the `/terminal/interactions` controller; and
-  `terminalBundle` for the imperative seams. Node-only.
-- `src/ui/` — the client-facing entry; re-exports the shared decorated models
-  so the client contribution plane can resolve `terminal.settings` by manifest
-  id without importing backend services.
-- Root-level `bundle.ts`, `config.ts`, `contracts.ts`, `errors.ts`,
-  `interactions.ts`, `models/`, `services/`, `tools/`, and `http/` are thin
-  re-export shims kept for existing deep-import consumers; new code imports
-  the `shared/`/`backend/` roots directly.
+  `@panel`-decorated read-only `TerminalSettings` model, the bundle contracts, the
+  PTY frames and the `TerminalPtyTransport` interface, `TERMINAL_DEFAULTS`, and
+  the error hierarchy. Imported by both the backend and the client; no Node, Nest,
+  Angular or logging import.
+- `src/backend/` — the interaction, question, approval, surface and PTY services;
+  the `ask_user_question` tool; the `/terminal/interactions` and `/terminal/pty`
+  controller; the `TerminalEnvironment` config; and `terminalBundle` for the
+  imperative seams. Node-only.
+- `src/ui/` — the Angular client entry (`public-api.ts`), imported as
+  `@decaf-ts/harness-terminal/ui`: `components/terminal/` (`TerminalComponent`,
+  `ngx-decaf-terminal`), `transport/` (`TERMINAL_PTY_TRANSPORT`,
+  `provideTerminalPtyTransport` and the default `TerminalPtyClient`), `helpers/`
+  (session fold) and `testing/` (xterm stub). It also re-exports the shared
+  decorated models. It imports `../shared`, `@decaf-ts/harness/shared`, the core
+  `@harness/*` entries, Angular, `@ngx-translate/core` and
+  `@decaf-ts/for-angular`; never `../backend`, another plugin or `src/frontend`.
+- `src/index.ts` is the only root file. There are no re-export shims: import from
+  `shared/` or `backend/`, or from the package subpaths.
 - `@decaf-ts/for-angular/terminal` (for-angular subpath export, compiled into
   the client build) — `TerminalSurfaceComponent` (`ngx-decaf-terminal-surface`:
   pending interactions and decisions), `TerminalQuestionComponent`
@@ -38,12 +43,22 @@ SAA-2194): nothing here imports or reads it at runtime.
 - The `@panel({ id: "terminal.settings", slot: "sidebar", … })` decorator on
   `TerminalSettings` is the plugin's client contribution; the loader v2 entry
   scan publishes it to the server catalog and the client plane renders it from
-  the shared model decoration. The settings model mirrors
-  `TerminalEnvironment.terminal` read-only.
+  the shared model decoration. The settings model is read-only and starts from
+  `TERMINAL_DEFAULTS`, the same constant `TerminalEnvironment` accumulates; a
+  `TERMINAL__*` override applies on the server only.
 - The imperative registrations (persisted model, question tool and provider
   seat, approval handler, controller, SSE) stay in the `terminalBundle` escape
   hatch because they are not model metadata; each is pushed through
   `ctx.effect` so disable unwinds it.
+
+## Build
+
+- The plugin `tsc` build compiles `src/shared` and `src/backend` and excludes
+  `src/ui`. The harness client compiles `src/ui` from source through its
+  TypeScript paths, and the package `./ui` subpath serves the `shared` build until
+  the ng-packagr build exists (`TICKET-22-12-2026-01`).
+- `dependencies` holds only what `src/shared` imports; everything used only by
+  `src/backend` or `src/ui`, and the two `@xterm/*` packages, is an optional peer.
 
 ## Invariants
 
@@ -67,6 +82,8 @@ SAA-2194): nothing here imports or reads it at runtime.
 - The question-provider seat is exclusive. A private symbol marks the host
   provider; an unverified incumbent produces an alert, never a silent
   replacement.
+- `TerminalComponent` resolves its transport once, when it opens: the `transport`
+  input, then `TERMINAL_PTY_TRANSPORT`, then `TerminalPtyClient`.
 - The plugin is allowlist-gated. Registration alone must never activate it.
 
 ## Boundaries
@@ -82,6 +99,12 @@ load the real `PluginLoaderService` over this package's real `package.json` +
 `lib/esm/index.js`, boot a real harness server with the plugin allowlisted, and
 exercise the question and approval round-trips through `/terminal/interactions`.
 Build the plugin (`npm run build:plugins`) before boot.
+
+The Angular specs are the exception: they sit beside their source in `src/ui`
+and run with `npm run test:frontend`.
+`tests/unit/structure/terminal-plugin-structure.test.ts` guards the exact source
+tree, the import rules of each layer, the manifest and the client wiring; a new
+file under `src/` is added to its list in the same change.
 
 ## Panel/slot model and SDK location
 

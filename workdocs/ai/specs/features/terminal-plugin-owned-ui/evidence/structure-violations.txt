@@ -1,0 +1,48 @@
+--- C1: extra file src/ui/extra.ts
+    ✕ the plugin source tree is exactly the target tree (5 ms)
+Tests:       1 failed, 6 passed, 7 total
+--- C3: ui imports backend/
+    ✕ ui imports only shared, core aliases, Angular and for-angular (10 ms)
+Tests:       1 failed, 6 passed, 7 total
+--- C3: ui imports another plugin
+    ✕ ui imports only shared, core aliases, Angular and for-angular (9 ms)
+    ✕ dependencies hold only what shared imports and the rest are optional peers (7 ms)
+Tests:       2 failed, 5 passed, 7 total
+--- C3: ui imports src/frontend
+    ✕ ui imports only shared, core aliases, Angular and for-angular (9 ms)
+    ✕ dependencies hold only what shared imports and the rest are optional peers (6 ms)
+Tests:       2 failed, 5 passed, 7 total
+--- C4: shared imports node:path
+    ✕ shared imports no Node, Nest, Angular, logging, ui or backend module (4 ms)
+Tests:       1 failed, 6 passed, 7 total
+--- C4: shared imports backend/
+    ✕ shared imports no Node, Nest, Angular, logging, ui or backend module (4 ms)
+Tests:       1 failed, 6 passed, 7 total
+--- C5: @nestjs/common peer is not optional
+    ✕ dependencies hold only what shared imports and the rest are optional peers (7 ms)
+Tests:       1 failed, 6 passed, 7 total
+--- C6: ./ui points at lib/*/ui/index
+    ✕ every package export maps to a source file the plugin compiles (10 ms)
+Tests:       1 failed, 6 passed, 7 total
+--- C7: settings default differs
+    ✕ the settings model and the environment share the same defaults (3 ms)
+Tests:       1 failed, 6 passed, 7 total
+--- C8: spec config maps ./ui elsewhere
+    ✕ the frontend configs and Tailwind point at the plugin ui entry (3 ms)
+Tests:       1 failed, 6 passed, 7 total
+--- C8: tailwind does not scan the plugin ui
+    ✕ the frontend configs and Tailwind point at the plugin ui entry (2 ms)
+Tests:       1 failed, 6 passed, 7 total
+--- restored
+Tests:       7 passed, 7 total
+--- C2: a live file names the old alias
+    ✕ nothing is left in src/ui/terminal and no live file references it (240 ms)
+Tests:       1 failed, 8 passed, 9 total
+--- C2: src/ui/terminal comes back
+    ✕ nothing is left in src/ui/terminal and no live file references it (1 ms)
+Tests:       1 failed, 8 passed, 9 total
+--- C23: PARITY.md does not name the import
+    ✕ the documents describe the plugin-owned terminal ui (2 ms)
+Tests:       1 failed, 8 passed, 9 total
+--- restored
+Tests:       9 passed, 9 total

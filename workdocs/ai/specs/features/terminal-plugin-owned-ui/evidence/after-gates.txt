@@ -1,0 +1,95 @@
+$ npx tsc -p tsconfig.json --noEmit
+exit 0 (3s)
+$ npx tsc -p plugins/terminal/tsconfig.json --noEmit
+exit 0 (1s)
+$ cd src/frontend && npx tsc -p tsconfig.app.json --noEmit --rootDir ../..
+exit 0 (3s)
+$ cd src/frontend && npx tsc -p tsconfig.spec.json --noEmit --rootDir ../..
+exit 0 (3s)
+$ cd src/frontend && npx tsc -p src/app/plugins/tsconfig.browser-app.json --noEmit --rootDir ../..
+exit 0 (4s)
+$ npx eslint plugins/terminal tests/unit/structure tests/unit/plugins
+exit 0 (2s)
+$ npm --prefix plugins/terminal run build && NODE_OPTIONS='--experimental-vm-modules --preserve-symlinks' npx jest tests/integration/terminal tests/integration/server/terminal-plugin-v2.test.ts tests/integration/server/terminal-plugin-boot.test.ts tests/integration/server/terminal-controller-validation.test.ts tests/integration/server/terminal-approval-timeout.test.ts tests/integration/server/plugin-ui-module.test.ts
+exit 0 (8s)
+PASS tests/integration/terminal/pty-tool.test.ts
+PASS tests/integration/terminal/persistent-bash-shell.test.ts
+PASS tests/integration/terminal/persistent-bash.test.ts
+PASS tests/integration/terminal/terminal-pty-contract.test.ts
+PASS tests/integration/server/terminal-controller-validation.test.ts
+PASS tests/integration/server/terminal-approval-timeout.test.ts
+PASS tests/integration/server/terminal-plugin-v2.test.ts
+PASS tests/integration/server/terminal-plugin-boot.test.ts
+PASS tests/integration/terminal/persistent-bash-recovery.test.ts
+PASS tests/integration/server/plugin-ui-module.test.ts
+Test Suites: 10 passed, 10 total
+Tests:       22 passed, 22 total
+$ NODE_OPTIONS=--experimental-vm-modules npx jest tests/unit/structure tests/unit/plugins/terminal tests/unit/plugins/plugin-ui-exports.test.ts tests/unit/plugins/model-decoration-metadata.test.ts tests/unit/plugins/with-ai-dependency-edge.test.ts
+exit 0 (3s)
+PASS tests/unit/structure/agents-module-map.test.ts
+PASS tests/unit/structure/integration-setup.test.ts
+PASS tests/unit/structure/frontend-tooling-config.test.ts
+PASS tests/unit/plugins/model-decoration-metadata.test.ts
+PASS tests/unit/plugins/plugin-ui-exports.test.ts
+PASS tests/unit/plugins/with-ai-dependency-edge.test.ts
+PASS tests/unit/structure/src-boundaries.structure.test.ts
+PASS tests/unit/plugins/terminal/terminal-interaction-service.test.ts
+PASS tests/unit/plugins/terminal/terminal-questions-service.test.ts
+PASS tests/unit/plugins/terminal/ask-user-question-tool.test.ts
+PASS tests/unit/plugins/terminal/terminal-approval-service.test.ts
+PASS tests/unit/structure/terminal-plugin-structure.test.ts
+PASS tests/unit/structure/import-boundaries.test.ts
+Test Suites: 13 passed, 13 total
+Tests:       91 passed, 91 total
+$ cd src/frontend && npx ng test harness-client --watch=false --list-tests
+exit 0 (1s)
+  ../../plugins/terminal/src/ui/public-api.spec.ts
+  ../../plugins/terminal/src/ui/helpers/terminal-session.spec.ts
+  ../../plugins/terminal/src/ui/transport/terminal-pty.client.spec.ts
+  src/app/plugins/terminal-panel.catalogs.spec.ts
+  src/app/plugins/terminal-panel.registration.spec.ts
+  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts
+$ npm run test:frontend
+exit 1 (17s)
+spec-app-plugins-terminal-panel.registration.js                    | spec-app-plugins-terminal-panel.registration                    |   6.27 kB | 
+spec-app-plugins-terminal-panel.catalogs.js                        | spec-app-plugins-terminal-panel.catalogs                        |   2.70 kB | 
+ ✓  harness-client  ../../plugins/terminal/src/ui/helpers/terminal-session.spec.ts > terminal-session helpers > resolves the trimmed session id or the default owner 1ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/helpers/terminal-session.spec.ts > terminal-session helpers > normalizes snapshot lines with CRLF 0ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/helpers/terminal-session.spec.ts > terminal-session helpers > starts in the loading state with no session and read-only input 1ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/helpers/terminal-session.spec.ts > terminal-session helpers > derives running, exited and failed statuses and exit codes 0ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/helpers/terminal-session.spec.ts > terminal-session helpers > applies running and exited snapshots 1ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/helpers/terminal-session.spec.ts > terminal-session helpers > applies state frames and keeps the last sequence 0ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/helpers/terminal-session.spec.ts > terminal-session helpers > marks disconnected while keeping the last sequence and session 0ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/helpers/terminal-session.spec.ts > terminal-session helpers > resets only when sequence, status or exit code changes 0ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/transport/terminal-pty.client.spec.ts > TerminalPtyClient > targets the owner-scoped PTY routes and attaches the bearer token 2ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/transport/terminal-pty.client.spec.ts > TerminalPtyClient > omits the Authorization header without a configured token and encodes the owner 0ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/transport/terminal-pty.client.spec.ts > TerminalPtyClient > maps HTTP failures to HarnessTerminalHttpError with the status code 1ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/transport/terminal-pty.client.spec.ts > TerminalPtyClient > maps network rejections and invalid responses to HarnessTerminalClientError 4ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/public-api.spec.ts > @decaf-ts/harness-terminal/ui > exports the component, the transport API, the client and the settings models 1ms
+ ✓  harness-client  src/app/plugins/terminal-panel.catalogs.spec.ts > workspace terminal catalogues and dependency contract > C17 every terminal panel string is translated in en and pt 4ms
+ ✓  harness-client  src/app/plugins/terminal-panel.catalogs.spec.ts > workspace terminal catalogues and dependency contract > C18 declares xterm dependencies and resolves the terminal emulator 1ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C3 opens the PTY session for the resolved owner with the bearer token 80ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C4 shows the starting status and keeps the input read-only while opening 12ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C5 applies the snapshot screen with CRLF lines and enables input 28ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C6 open failures show an alert and a read-only terminal 471ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C7 data events send raw input without submit and poll immediately 7ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C8 resize events send cols and rows while running 17ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C9 polls sequentially and resets on a changed sequence or status 71ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C10 poll failures mark disconnected and stop polling 58ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C11 reconnect restores the snapshot or stays disconnected 98ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C12 exited snapshots stop polling and show the exit code 74ms
+ ✓  harness-client  src/app/plugins/terminal-panel.registration.spec.ts > workspace terminal registration > C1 the terminal card mounts the terminal panel with the emulator 104ms
+ ✓  harness-client  src/app/plugins/terminal-panel.registration.spec.ts > workspace terminal registration > C2 registers terminal.panel and drops the stub.terminal placeholder 2ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C13 new terminal closes the current session and opens a fresh one 38ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C14 destroy clears the timer ignores late responses and closes once 39ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C15 unavailable xterm keeps the shell chrome and shows the emulator status 5ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > C16 the emulator and toolbar keep accessible names and keyboard exit 709ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > uses the app-wide transport when no input is given 4ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > prefers the transport input over the app-wide transport 3ms
+ ✓  harness-client  ../../plugins/terminal/src/ui/components/terminal/terminal.component.spec.ts > TerminalComponent > keeps the transport resolved at open when the input changes 4ms
+ ×  harness-client  ../ui/harness/modal/harness-modal-section/harness-modal-section.component.spec.ts > DcfHarnessModalSectionComponent > exposes the IDecafComponent surface and follows the dark palette 7ms
+ ×  harness-client  ../ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > open, close and layering > [C31] exposes the IDecafComponent surface and follows the dark palette 11ms
+ Test Files  2 failed | 19 passed (21)
+      Tests  2 failed | 132 passed (134)
+$ cd src/frontend && npx ng build harness-client --output-path /tmp/claude-1000/s/495706334736/scratchpad/out4
+exit 0 (13s)

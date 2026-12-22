@@ -18,7 +18,7 @@ component only when a task asks (the migration of `src/ui/harness` is planned in
 | The component | Folder | Import |
 |:--|:--|:--|
 | Belongs to a plugin's capability (board, projects, workspaces, terminal, ...) | `plugins/<id>/src/ui/components/<name>/` | `@decaf-ts/harness-<id>/ui` |
-| Product core, no plugin owns it, used across the product | `src/ui/<entry>/` (today: agent, files, gen-ui, slots; `terminal` until it moves to `plugins/terminal`) | `@harness/<entry>` |
+| Product core, no plugin owns it, used across the product | `src/ui/<entry>/` (today: agent, files, gen-ui, slots) | `@harness/<entry>` |
 | Product core screen or panel, until the core migration lands | `src/ui/harness/<area>/<name>/` | `@harness/ui` |
 
 Plugin tree (`plugins/<id>/src/`):
@@ -42,14 +42,25 @@ ui/         Angular only
 - Core `src/ui` never imports a plugin.
 - A new `src/ui` root entry needs the owner's word.
 
-Wiring a plugin `ui/` into the app today (see the `browser` plugin, the reference):
-add `"@decaf-ts/harness-<id>/ui": ["../../plugins/<id>/src/ui/index.ts"]` to the
-`paths` and the plugin `src/ui/**/*.ts` and `src/shared/**/*.ts` globs to the
-`include` (specs excluded) of `src/frontend/src/app/plugins/tsconfig.browser-app.json`
-(the Angular build config), plus a type shim like
-`src/frontend/src/app/plugins/browser-ui.d.ts` mapped in `src/frontend/tsconfig.json`
-for the plain `tsc` gate. The ng-packagr build of plugin `ui/` entries is part of
-the planned migration, not available yet.
+Wiring a plugin `ui/` into the app today (reference: `plugins/terminal/src/ui`,
+imported as `@decaf-ts/harness-terminal/ui`; its layout is guarded by
+`tests/unit/structure/terminal-plugin-structure.test.ts`). The app compiles the
+source, with no type shim:
+
+| File | Add |
+|:--|:--|
+| `src/frontend/tsconfig.json`, `src/frontend/tsconfig.spec.json`, `src/frontend/src/app/plugins/tsconfig.browser-app.json` (the Angular build) | `"@decaf-ts/harness-<id>/ui": ["../../plugins/<id>/src/ui/public-api.ts"]` in `paths` (each file has its own list) |
+| `src/frontend/src/app/plugins/tsconfig.browser-app.json` | the plugin `src/ui/**/*.ts` and `src/shared/**/*.ts` globs in `include`, `src/ui/**/*.spec.ts` in `exclude` |
+| `src/frontend/tsconfig.spec.json` | the plugin `src/ui/**/*.spec.ts` glob in `include` (typecheck) |
+| `src/frontend/angular.json`, `test` options | `../../../plugins/<id>/src/ui/**/*.spec.ts` in `include`, or the runner never lists the specs |
+| `src/frontend/src/tailwind.css` | `@source "../../../plugins/<id>/src/ui/**/*.{html,ts}";` |
+| `plugins/<id>/tsconfig.json` | `src/ui` in `exclude`: the plugin `tsc` build cannot compile the Angular entry |
+| `plugins/<id>/package.json` | Angular, `@decaf-ts/for-angular` and other ui-only packages as optional peers |
+
+`browser` still uses the older wiring: an `index.ts` entry and the type shim
+`src/frontend/src/app/plugins/browser-ui.d.ts`. Do not copy it. The ng-packagr
+build of plugin `ui/` entries is not available yet; until then the package `./ui`
+subpath serves the `shared` build, without the component.
 
 ## What stays outside the component folders
 

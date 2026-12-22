@@ -190,7 +190,6 @@ src/ui/        harness-owned Angular components consumed through the @harness/* 
   slots/       slot contribution components
   agent/       agent chat, composer, sidebar, header and settings drawer components
   files/       workspace file browser and preview components
-  terminal/    PTY terminal panel (`@harness/terminal`)
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
   audit/       append-only activity trail from core events, read controllers, page and rail badge
   board/       board page, columns and local board source
@@ -217,11 +216,12 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   session-auto-resume/ interrupted-turn recovery, resume/ask/off policy, crash-loop protection and recovery endpoints
   studio-agents/ Studio Agents screen: agent library and editor surface
   studio-workflows/ Studio Workflows screen: single mixed-block workflow canvas
-  terminal/    dsh-tui capability port: user questions, approvals, web surface
+  terminal/    dsh-tui capability port: user questions, approvals, web surface, PTY sessions and the terminal panel UI (`plugins/terminal/src/ui`, `@decaf-ts/harness-terminal/ui`)
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
   workspaces/  workspaces page and files inspector contributions
 tests/         unit and integration suites (tests/unit, tests/integration);
                Angular unit specs are *.spec.ts beside their source in src/frontend/src
+               and plugins/*/src/ui
 workdocs/      evidence, reports, screenshot comparisons (not published)
 ```
 
@@ -241,9 +241,9 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
   `src/core/AGENTS.md`.
 - Test tree: `tests/unit` / `tests/integration` for TypeScript suites with
   `.test.ts` suffixes; Angular unit specs are `*.spec.ts` beside the tested file
-  under `src/frontend/src/`, frontend integration tests live in
+  under `src/frontend/src/`, `src/ui/` and `plugins/*/src/ui/`, frontend integration tests live in
   `tests/integration/frontend/`. Only Angular code gets a spec beside it: any
-  script or module under `src/`, `bin/` or `plugins/` is tested from `tests/`
+  other script or module under `src/`, `bin/` or `plugins/` is tested from `tests/`
   with a `.test.ts` — never by a `*.spec.ts` placed next to it.
 
 ## Frontend (`src/frontend`, rebuild in progress)
@@ -296,20 +296,21 @@ Hard rules (from the library contract):
   task asks (skill `harness-ui-components`).
 - **Harness, gen-ui, slots, agent and files components live in `src/ui`, not in
   `@decaf-ts/for-angular`.** The sources under `src/ui/harness`, `src/ui/gen-ui`,
-  `src/ui/slots`, `src/ui/agent`, `src/ui/files` and `src/ui/terminal` are the only copy of those
+  `src/ui/slots`, `src/ui/agent` and `src/ui/files` are the only copy of those
   components for this repository (the owner moved them out of the library).
   Import them through the `tsconfig` aliases `@harness/ui`
   (`src/ui/harness/public-api.ts`), `@harness/gen-ui`, `@harness/slots`,
-  `@harness/agent`, `@harness/files` (`src/ui/files/public-api.ts`) and
-  `@harness/terminal` (`src/ui/terminal/public-api.ts`), never
+  `@harness/agent` and `@harness/files` (`src/ui/files/public-api.ts`), never
   from `@decaf-ts/for-angular/harness-ui`, `.../gen-ui`, `.../slots`, `.../agent`
   or `.../files`:
   those library entries resolve through the `node_modules` symlink to the old
   `angular-lib` build and are stale. Look for a ready component in `src/ui/*`
   first, and change it there; a change made only in the library has to be
   rebuilt and copied back by hand, which is the work this rule avoids. Other
-  library entries (for example `terminal`) stay in `@decaf-ts/for-angular`
-  until the owner moves them.
+  library entries (for example the `terminal` emulator) stay in
+  `@decaf-ts/for-angular` until the owner moves them. The terminal panel is not a
+  core component: it lives in `plugins/terminal/src/ui`, imported as
+  `@decaf-ts/harness-terminal/ui`.
 - New frontend components extend or compose library components; a library
   template copied into the app is re-synced by hand and must say so in its JSDoc.
 
