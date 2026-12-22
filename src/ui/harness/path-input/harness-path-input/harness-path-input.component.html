@@ -5,6 +5,7 @@
   <div [ngClass]="theme.inputRow">
     <div [ngClass]="theme.inputCell">
       <ngx-decaf-input
+        #field
         [for]="inputId()"
         [name]="inputId()"
         type="text"
@@ -15,7 +16,7 @@
         [error]="error()"
         [ariaDescribedBy]="ariaDescribedBy()"
         [disabled]="disabled()"
-        (valueChange)="handleValueChange($event)"
+        (valueChange)="handleValueChange(field)"
       ></ngx-decaf-input>
     </div>
     <ngx-decaf-button
@@ -154,20 +155,21 @@
       }
       @if (createFolder()) {
         <div [ngClass]="theme.createRow">
-          <ngx-decaf-label
-            [for]="folderNameId()"
-            [label]="'harness.pathInput.newFolder' | translate"
-            className="sr-only"
-          ></ngx-decaf-label>
           <div [ngClass]="theme.inputCell">
+            <ngx-decaf-label
+              [for]="folderNameId()"
+              [label]="'harness.pathInput.newFolder' | translate"
+              className="sr-only"
+            ></ngx-decaf-label>
             <ngx-decaf-input
+              #nameField
               [for]="folderNameId()"
               [name]="folderNameId()"
               type="text"
               data-testid="path-input-folder-name"
               [placeholder]="'harness.pathInput.newFolder' | translate"
               [value]="folderName()"
-              (valueChange)="handleFolderNameChange($event)"
+              (valueChange)="handleFolderNameChange(nameField)"
             ></ngx-decaf-input>
           </div>
           <ngx-decaf-button

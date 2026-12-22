@@ -31,7 +31,9 @@ import {
   NgxMediaService,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
+import type { WritableSignal } from "@angular/core";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { Router } from "@angular/router";
 import type { Observable, Subscription } from "rxjs";
 import { harnessErrorMessage } from "../../api/errors";
 import {
@@ -103,6 +105,7 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
   private readonly mediaService = inject(NgxMediaService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router, { optional: true });
   private readonly listRef = viewChild<ElementRef<HTMLElement>>("list");
   private readonly browseRef = viewChild<
     DcfButtonComponent,
@@ -238,22 +241,22 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
 
   /**
    * @description Store the text of the path input.
-   * @param {unknown} value - new value of the kit input; its clear button sends `undefined`.
+   * @param {DcfInputFieldComponent} field - the kit input whose value changed.
    * @returns {void}
    * @method
    */
-  handleValueChange(value: unknown): void {
-    this.value.set((value ?? "").toString());
+  handleValueChange(field: DcfInputFieldComponent): void {
+    this.syncText(field, this.value);
   }
 
   /**
    * @description Store the text of the folder-name input.
-   * @param {unknown} value - new value of the kit input; its clear button sends `undefined`.
+   * @param {DcfInputFieldComponent} field - the kit input whose value changed.
    * @returns {void}
    * @method
    */
-  handleFolderNameChange(value: unknown): void {
-    this.folderName.set((value ?? "").toString());
+  handleFolderNameChange(field: DcfInputFieldComponent): void {
+    this.syncText(field, this.folderName);
   }
 
   /**
@@ -406,6 +409,26 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
     event.preventDefault();
     this.closeList(host);
   };
+
+  /**
+   * @description Copy the text of a kit input to its signal.
+   * @summary The kit input sets its value to `undefined` in two cases: its clear button, which empties
+   * the signal, and the start of any router navigation, which must not lose the text of a field that
+   * stays on screen, so the kit input gets it back.
+   * @param {DcfInputFieldComponent} field - the kit input whose value changed.
+   * @param {WritableSignal<string>} text - signal that holds its text.
+   * @returns {void}
+   * @method
+   */
+  private syncText(
+    field: DcfInputFieldComponent,
+    text: WritableSignal<string>
+  ): void {
+    const value = field.value();
+    if (value === undefined && this.router?.currentNavigation())
+      field.value.set(text());
+    else text.set((value ?? "").toString());
+  }
 
   /**
    * @description Value a path gives in the current pick mode.

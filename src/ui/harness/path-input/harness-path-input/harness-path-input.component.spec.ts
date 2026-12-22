@@ -8,7 +8,7 @@ import type { Mock } from 'vitest';
 import { Component, ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of, Subject, throwError } from 'rxjs';
 import type { Observable } from 'rxjs';
@@ -144,6 +144,18 @@ describe('DcfHarnessPathInputComponent', () => {
       expect(component.value()).toBe('');
       expect(emitted).toEqual(['/srv', '']);
       expect(inputOf(fixture).value).toBe('');
+    });
+
+    it('[C45] keeps the value when a navigation makes the kit input drop its own', async () => {
+      const { fixture, component, emitted } = mount({ value: '/srv', createFolder: () => of('') });
+      browse(fixture);
+      type(fixture, 'new', 'path-input-folder-name');
+      await TestBed.inject(Router).navigateByUrl('/?tab=1');
+      fixture.detectChanges();
+      expect(component.value()).toBe('/srv');
+      expect(emitted).toEqual([]);
+      expect(inputOf(fixture).value).toBe('/srv');
+      expect(inputOf(fixture, 'path-input-folder-name').value).toBe('new');
     });
 
     it('[C2] forwards the field inputs to the label and the input, and labels the browse button', () => {
@@ -794,6 +806,53 @@ describe('DcfHarnessPathInputComponent', () => {
       type(fixture, 'new', 'path-input-folder-name');
       click(fixture, 'path-input-create');
       expect(list).toHaveBeenLastCalledWith('/root/new');
+    });
+  });
+
+  describe('S5 theme contract', () => {
+    it('[C31] uses only harness tokens or light and dark pairs for colours', () => {
+      const colour =
+        /^(bg|text|border|ring|outline|shadow|fill|stroke|from|via|to|divide|decoration|caret|accent|placeholder)-(\[.+\]|\(.+\)|white|black|(?:[a-z]+-)*[a-z]+-\d{2,3})(?:\/.+)?$/;
+      let checked = 0;
+      for (const slot of Object.values(theme)) {
+        const tokens = slot.split(' ');
+        for (const token of tokens.filter((value) => !value.includes('dark:'))) {
+          const [, utility, value] = colour.exec(token.replace(/^(?:[a-z-]+:)+/, '')) ?? [];
+          // `text-[0.8125rem]` is a size.
+          if (!utility || /^\[[\d.]+rem\]$/.test(value)) continue;
+          checked++;
+          const paired = tokens.some((other) => other.startsWith('dark:') && other.includes(`${utility}-`));
+          expect(value.includes('var(--dcf-harness-') || paired, token).toBe(true);
+        }
+      }
+      expect(checked).toBeGreaterThan(3);
+    });
+
+    it('renders every theme slot', () => {
+      const { fixture } = mount({ value: '/srv/a', startDir: '/srv', createFolder: () => throwError(() => new Error('no')) });
+      browse(fixture);
+      type(fixture, 'new', 'path-input-folder-name');
+      click(fixture, 'path-input-create');
+      const rendered = new Set<string>();
+      const collect = (): void => {
+        const elements = Array.from(rootOf(fixture).querySelectorAll('*'));
+        for (const [slot, classes] of Object.entries(theme))
+          if (elements.some((element) => classes.split(' ').every((token) => element.classList.contains(token))))
+            rendered.add(slot);
+      };
+      collect();
+      listEntries.mockReturnValue(of({ path: '/srv', entries: [] }));
+      click(fixture, 'path-input-up');
+      collect();
+      expect(Object.keys(theme).filter((slot) => !rendered.has(slot))).toEqual([]);
+    });
+
+    it('references only ids that exist', () => {
+      const { fixture } = mount({ label: 'Folder', createFolder: () => of('') });
+      browse(fixture);
+      for (const attribute of ['for', 'aria-controls', 'aria-labelledby'])
+        for (const element of Array.from(rootOf(fixture).querySelectorAll(`[${attribute}]`)))
+          expect(document.getElementById(element.getAttribute(attribute)!), attribute).toBeTruthy();
     });
   });
 });

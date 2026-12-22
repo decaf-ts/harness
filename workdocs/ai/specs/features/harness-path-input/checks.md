@@ -5,7 +5,7 @@ Run unit: NO_COLOR=1 npm run test:frontend -- '../ui/harness/path-input/**/*.spe
 Run regression: NO_COLOR=1 npm run test:frontend -- '../ui/harness/workspaces/harness-new-workspace-dialog/*.spec.ts'
 Plan: workdocs/ai/specs/features/harness-path-input/plan.md
 
-44 checks in 5 slices · 2 one-way doors · 0 open, of which 0 block
+45 checks in 5 slices · 2 one-way doors · 0 open, of which 0 block
 
 Test titles start with the check id: `it('[C1] ...')`. C1 to C31 are criteria 1 to 31 of the plan.
 
@@ -54,6 +54,9 @@ Proof: run unit | ✓ [C38]
 
 **C44** - A failed listing keeps the last good path and rows, and "use this folder" and create stay disabled until a listing succeeds
 Proof: run unit | ✓ [C44]
+
+**C45** - A router navigation that starts while the field is on screen, the first one of the application included, leaves the value, the shown text and the typed folder name unchanged and emits nothing (AC 1, found in the live walk)
+Proof: run unit | ✓ [C45]
 
 ### S2 - Navigating folders
 
@@ -185,7 +188,7 @@ Proof: walk - run the live scenario of `IMPLEMENTER-PROMPT.md` on the probe page
 - idempotency: C26
 - authorization: existing - the source owns access (`src/core/workspace/WorkspaceDirectoryPicker.ts`, `assertAllowedPath`); the `startDir` fence is a UI limit
 - concurrency: C9, C37
-- data lifecycle: C37, C38
+- data lifecycle: C37, C38, C45
 - dependency failure: C7, C28, C29
 - state transitions: C5, C16, C39, C40
 - observability: n/a - no logging requirement for a presentational component
