@@ -1,0 +1,190 @@
+{
+ "wide-light": [
+  {
+   "id": "routing-retry",
+   "checked": true,
+   "input": [
+    20,
+    24
+   ],
+   "wrapper": [
+    20,
+    20
+   ],
+   "knobShift": "matrix(1, 0, 0, 1, 20, 0)",
+   "insideRow": true,
+   "pageOverflow": false
+  },
+  {
+   "id": "routing-escalate",
+   "checked": false,
+   "input": [
+    20,
+    24
+   ],
+   "wrapper": [
+    20,
+    20
+   ],
+   "knobShift": "none",
+   "insideRow": true,
+   "pageOverflow": false
+  },
+  {
+   "id": "routing-fallback-on-cap",
+   "checked": true,
+   "input": [
+    20,
+    24
+   ],
+   "wrapper": [
+    20,
+    20
+   ],
+   "knobShift": "matrix(1, 0, 0, 1, 20, 0)",
+   "insideRow": true,
+   "pageOverflow": false
+  }
+ ],
+ "wide-dark": [
+  {
+   "id": "routing-retry",
+   "checked": true,
+   "input": [
+    20,
+    24
+   ],
+   "wrapper": [
+    20,
+    20
+   ],
+   "knobShift": "matrix(1, 0, 0, 1, 20, 0)",
+   "insideRow": true,
+   "pageOverflow": false
+  },
+  {
+   "id": "routing-escalate",
+   "checked": false,
+   "input": [
+    20,
+    24
+   ],
+   "wrapper": [
+    20,
+    20
+   ],
+   "knobShift": "none",
+   "insideRow": true,
+   "pageOverflow": false
+  },
+  {
+   "id": "routing-fallback-on-cap",
+   "checked": true,
+   "input": [
+    20,
+    24
+   ],
+   "wrapper": [
+    20,
+    20
+   ],
+   "knobShift": "matrix(1, 0, 0, 1, 20, 0)",
+   "insideRow": true,
+   "pageOverflow": false
+  }
+ ],
+ "narrow390-light": [
+  {
+   "id": "routing-retry",
+   "checked": true,
+   "input": [
+    20,
+    24
+   ],
+   "wrapper": [
+    20,
+    20
+   ],
+   "knobShift": "matrix(1, 0, 0, 1, 20, 0)",
+   "insideRow": true,
+   "pageOverflow": false
+  },
+  {
+   "id": "routing-escalate",
+   "checked": false,
+   "input": [
+    20,
+    24
+   ],
+   "wrapper": [
+    20,
+    20
+   ],
+   "knobShift": "none",
+   "insideRow": true,
+   "pageOverflow": false
+  },
+  {
+   "id": "routing-fallback-on-cap",
+   "checked": true,
+   "input": [
+    20,
+    24
+   ],
+   "wrapper": [
+    20,
+    20
+   ],
+   "knobShift": "matrix(1, 0, 0, 1, 20, 0)",
+   "insideRow": true,
+   "pageOverflow": false
+  }
+ ],
+ "narrow390-dark": [
+  {
+   "id": "routing-retry",
+   "checked": true,
+   "input": [
+    20,
+    24
+   ],
+   "wrapper": [
+    20,
+    20
+   ],
+   "knobShift": "matrix(1, 0, 0, 1, 20, 0)",
+   "insideRow": true,
+   "pageOverflow": false
+  },
+  {
+   "id": "routing-escalate",
+   "checked": false,
+   "input": [
+    20,
+    24
+   ],
+   "wrapper": [
+    20,
+    20
+   ],
+   "knobShift": "none",
+   "insideRow": true,
+   "pageOverflow": false
+  },
+  {
+   "id": "routing-fallback-on-cap",
+   "checked": true,
+   "input": [
+    20,
+    24
+   ],
+   "wrapper": [
+    20,
+    20
+   ],
+   "knobShift": "matrix(1, 0, 0, 1, 20, 0)",
+   "insideRow": true,
+   "pageOverflow": false
+  }
+ ]
+}
