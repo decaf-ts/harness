@@ -1,0 +1,226 @@
+{
+ "wide-light": {
+  "card-default": {
+   "tag": "section",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "card-info": {
+   "tag": "section",
+   "top": "oklch(0.24 0 0)",
+   "left": "oklch(0.24 0 0)",
+   "leftWidth": "1px"
+  },
+  "card-success": {
+   "tag": "section",
+   "top": "rgb(22, 163, 74)",
+   "left": "rgb(22, 163, 74)",
+   "leftWidth": "1px"
+  },
+  "card-warning": {
+   "tag": "section",
+   "top": "rgb(194, 65, 45)",
+   "left": "rgb(194, 65, 45)",
+   "leftWidth": "1px"
+  },
+  "card-danger": {
+   "tag": "section",
+   "top": "rgb(157, 0, 6)",
+   "left": "rgb(157, 0, 6)",
+   "leftWidth": "1px"
+  },
+  "recovery": {
+   "tag": "section",
+   "top": "oklch(0.777886 0.0842804 31.5085)",
+   "left": "rgb(194, 65, 45)",
+   "leftWidth": "3px"
+  },
+  "palette-plain": {
+   "tag": "button",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "palette-primary": {
+   "tag": "button",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0.24 0 0)",
+   "leftWidth": "3px"
+  },
+  "palette-success": {
+   "tag": "button",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "rgb(22, 163, 74)",
+   "leftWidth": "3px"
+  }
+ },
+ "wide-dark": {
+  "card-default": {
+   "tag": "section",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "card-info": {
+   "tag": "section",
+   "top": "oklch(0.929998 0.00141494 250)",
+   "left": "oklch(0.929998 0.00141494 250)",
+   "leftWidth": "1px"
+  },
+  "card-success": {
+   "tag": "section",
+   "top": "oklch(0.860238 0.127435 151.703)",
+   "left": "oklch(0.860238 0.127435 151.703)",
+   "leftWidth": "1px"
+  },
+  "card-warning": {
+   "tag": "section",
+   "top": "oklch(0.772208 0.125561 34.0128)",
+   "left": "oklch(0.772208 0.125561 34.0128)",
+   "leftWidth": "1px"
+  },
+  "card-danger": {
+   "tag": "section",
+   "top": "oklch(0.761784 0.152289 30.392)",
+   "left": "oklch(0.761784 0.152289 30.392)",
+   "leftWidth": "1px"
+  },
+  "recovery": {
+   "tag": "section",
+   "top": "oklab(0.674585 0.148667 0.100326 / 0.4)",
+   "left": "oklch(0.772208 0.125561 34.0128)",
+   "leftWidth": "3px"
+  },
+  "palette-plain": {
+   "tag": "button",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "palette-primary": {
+   "tag": "button",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(0.929998 0.00141494 250)",
+   "leftWidth": "3px"
+  },
+  "palette-success": {
+   "tag": "button",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(0.860238 0.127435 151.703)",
+   "leftWidth": "3px"
+  }
+ },
+ "narrow390-light": {
+  "card-default": {
+   "tag": "section",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "card-info": {
+   "tag": "section",
+   "top": "oklch(0.24 0 0)",
+   "left": "oklch(0.24 0 0)",
+   "leftWidth": "1px"
+  },
+  "card-success": {
+   "tag": "section",
+   "top": "rgb(22, 163, 74)",
+   "left": "rgb(22, 163, 74)",
+   "leftWidth": "1px"
+  },
+  "card-warning": {
+   "tag": "section",
+   "top": "rgb(194, 65, 45)",
+   "left": "rgb(194, 65, 45)",
+   "leftWidth": "1px"
+  },
+  "card-danger": {
+   "tag": "section",
+   "top": "rgb(157, 0, 6)",
+   "left": "rgb(157, 0, 6)",
+   "leftWidth": "1px"
+  },
+  "recovery": {
+   "tag": "section",
+   "top": "oklch(0.777886 0.0842804 31.5085)",
+   "left": "rgb(194, 65, 45)",
+   "leftWidth": "3px"
+  },
+  "palette-plain": {
+   "tag": "button",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "palette-primary": {
+   "tag": "button",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0.24 0 0)",
+   "leftWidth": "3px"
+  },
+  "palette-success": {
+   "tag": "button",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "rgb(22, 163, 74)",
+   "leftWidth": "3px"
+  }
+ },
+ "narrow390-dark": {
+  "card-default": {
+   "tag": "section",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "card-info": {
+   "tag": "section",
+   "top": "oklch(0.929998 0.00141494 250)",
+   "left": "oklch(0.929998 0.00141494 250)",
+   "leftWidth": "1px"
+  },
+  "card-success": {
+   "tag": "section",
+   "top": "oklch(0.860238 0.127435 151.703)",
+   "left": "oklch(0.860238 0.127435 151.703)",
+   "leftWidth": "1px"
+  },
+  "card-warning": {
+   "tag": "section",
+   "top": "oklch(0.772208 0.125561 34.0128)",
+   "left": "oklch(0.772208 0.125561 34.0128)",
+   "leftWidth": "1px"
+  },
+  "card-danger": {
+   "tag": "section",
+   "top": "oklch(0.761784 0.152289 30.392)",
+   "left": "oklch(0.761784 0.152289 30.392)",
+   "leftWidth": "1px"
+  },
+  "recovery": {
+   "tag": "section",
+   "top": "oklab(0.674585 0.148667 0.100326 / 0.4)",
+   "left": "oklch(0.772208 0.125561 34.0128)",
+   "leftWidth": "3px"
+  },
+  "palette-plain": {
+   "tag": "button",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "palette-primary": {
+   "tag": "button",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(0.929998 0.00141494 250)",
+   "leftWidth": "3px"
+  },
+  "palette-success": {
+   "tag": "button",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(0.860238 0.127435 151.703)",
+   "leftWidth": "3px"
+  }
+ }
+}

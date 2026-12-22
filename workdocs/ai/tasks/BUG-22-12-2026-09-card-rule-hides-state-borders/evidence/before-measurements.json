@@ -1,0 +1,226 @@
+{
+ "wide-light": {
+  "card-default": {
+   "tag": "section",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "card-info": {
+   "tag": "section",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "card-success": {
+   "tag": "section",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "card-warning": {
+   "tag": "section",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "card-danger": {
+   "tag": "section",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "recovery": {
+   "tag": "section",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "3px"
+  },
+  "palette-plain": {
+   "tag": "button",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "palette-primary": {
+   "tag": "button",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "3px"
+  },
+  "palette-success": {
+   "tag": "button",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "3px"
+  }
+ },
+ "wide-dark": {
+  "card-default": {
+   "tag": "section",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "card-info": {
+   "tag": "section",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "card-success": {
+   "tag": "section",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "card-warning": {
+   "tag": "section",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "card-danger": {
+   "tag": "section",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "recovery": {
+   "tag": "section",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "3px"
+  },
+  "palette-plain": {
+   "tag": "button",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "palette-primary": {
+   "tag": "button",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "3px"
+  },
+  "palette-success": {
+   "tag": "button",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "3px"
+  }
+ },
+ "narrow390-light": {
+  "card-default": {
+   "tag": "section",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "card-info": {
+   "tag": "section",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "card-success": {
+   "tag": "section",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "card-warning": {
+   "tag": "section",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "card-danger": {
+   "tag": "section",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "recovery": {
+   "tag": "section",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "3px"
+  },
+  "palette-plain": {
+   "tag": "button",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "1px"
+  },
+  "palette-primary": {
+   "tag": "button",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "3px"
+  },
+  "palette-success": {
+   "tag": "button",
+   "top": "oklch(0 0 0 / 0.08)",
+   "left": "oklch(0 0 0 / 0.08)",
+   "leftWidth": "3px"
+  }
+ },
+ "narrow390-dark": {
+  "card-default": {
+   "tag": "section",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "card-info": {
+   "tag": "section",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "card-success": {
+   "tag": "section",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "card-warning": {
+   "tag": "section",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "card-danger": {
+   "tag": "section",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "recovery": {
+   "tag": "section",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "3px"
+  },
+  "palette-plain": {
+   "tag": "button",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "1px"
+  },
+  "palette-primary": {
+   "tag": "button",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "3px"
+  },
+  "palette-success": {
+   "tag": "button",
+   "top": "oklch(1 0 0 / 0.07)",
+   "left": "oklch(1 0 0 / 0.07)",
+   "leftWidth": "3px"
+  }
+ }
+}
