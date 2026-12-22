@@ -107,3 +107,104 @@ The screenshots `before-*.png` and `after-*.png` are in `evidence/`, not committ
 ## Tokens
 
 - planner and implementer: not available
+
+## Review
+
+Reviewer: clean context, head of the task `863f268`, run on a scratch copy; API from the main checkout `lib/` build
+(these commits do not touch `src/server` or `src/core`; uncommitted files there belong to other tasks).
+
+### Proofs
+
+- Frontend specs 63 passed; transport test 7 passed; `tsc` root exit 0; app `tsc` 0 non-TS6059 errors; ESLint exit 0.
+- Red on `5a00530` (4 specs and STEP 7 fail) and on `7d21241` (stopped fork spec fails); green at the head.
+- `repro.cjs` and `stopped-failed.cjs`: all correct (`evidence/review-head-repro.txt`, `review-head-stopped-failed.txt`).
+- Hostile runs correct: four rollbacks in a row, same text three times, tool turn (two steps), stop in step 2,
+  stop and resend of the same text, queued message, two idle tabs forking (`evidence/review-head-hostile.txt`).
+- Fix matches `## Decision`: ids from `session/event` frames, message id unchanged, optional type fields only.
+- Scripts: the "critical" hits of `pr_analyzer` are all in files of other tasks inside the range; none in these commits.
+  No sensitive data in the diff. Documentation is current; no doc fix.
+
+### Refusing finding
+
+**Major. Live "Roll back to here" cuts at the wrong message when the server log holds a turn the screen does not.**
+`rollbackTargets` (`harness-workspace-chat.component.ts`) takes the next user message **on screen** and sends its
+durable id; the next user message **in the log** can be an earlier one. The base answered 409 here, so the change
+newly reaches it. Two ordinary paths (`evidence/review-head-rollback-vs-reload.txt`):
+
+1. One tab: `f1`, a failed turn, **Retry**, `f3`, then roll back on the `f1` reply.
+   - Command: `node evidence/review-head-hostile.cjs retryCompare` (stub `review-head-stub.cjs`).
+   - Output (live): child `["f1","Reply: f1","fail f","<503 error>"]`, id seq 21.
+   - Required (same click after a reload): child `["f1","Reply: f1"]`, id seq 13.
+2. Two tabs: A sends `a1`, B sends `b2`, A sends `a4`; A rolls back on the `a1` reply.
+   - Command: `node evidence/review-head-hostile.cjs staleTabCompare`.
+   - Output (live): child `["a1","Reply: a1","b2","Reply: b2"]`, id of `a4`.
+   - Required (after a reload): child `["a1","Reply: a1"]`, id of `b2`.
+
+Client-only direction: at click time, read the session events and retract the first `user/message` after the
+reply's durable event; no change in `src/server` or `src/core`. Add a regression for both paths.
+(The committed `retryCompare` runs only the reloaded pass, `for (const reload of [true])`; the live pass is the second
+block of the evidence file.)
+
+### Notes
+
+- Flagged decision 1 (fork of a stopped reply copies up to that turn): sound, verified live.
+- Flagged decision 2 (user id only from a stored message with the same text): sound; in the busy two-tab case it
+  fails with a visible 409 and does not take the other tab's id.
+- Flagged decision 3 (three agent specs added to the runner): sound.
+- Filed, present before this fix: `BUG-22-12-2026-23-second-tab-shows-another-tabs-reply.md`.
+- Implementer token report: `not available` (stated).
+
+DECISION FLAGGED FOR REVIEW: verdict written in this section as `REVIEWER-PROMPT.md` asks vs only in the reviewer
+message, since the reviewer role limits writes to evidence and documentation.
+
+Reviewer tokens: not available.
+
+CHANGES REQUESTED
+
+## Fix round 1
+
+**Finding (Major):** a live roll back cut at the wrong message when the session log holds a turn that the screen does not
+show. The cause: `rollbackTargets` sent the id of the next user message **on screen**.
+
+**Revised decision:** Roll back now names the *reply to keep*, as Fork does, and `WorkspaceService.rollbackToMessage`
+reads the session log at click time (`GET /sessions/:id/events`, already used by the client) and retracts the first
+`user/message` stored after it (`nextUserMessageId`, `harness-session-transcript.ts`). The screen only decides whether
+the button is enabled. No change in `src/server` or `src/core`.
+
+**Does Fork have the same weakness? No.** It sends the id of the reply itself, never of a neighbour, and the server cuts
+at the end of that turn. For a stopped reply it sends the stored id of the user message that opened the turn. The live
+comparison below covers both cases.
+
+| Commit | Content |
+| --- | --- |
+| `866808d` | failing specs: Retry, another tab, stopped reply, reply unknown to the log |
+| `baf5152` | fix, specs, chat README |
+| `989137d` | message for a reply that the log does not hold (en, pt) |
+
+Before (`866808d`): 4 failed, 66 passed. After (`baf5152`): 70 passed (chat component, `workspace.service`, agent
+service, adapter and chunk specs). ESLint on the changed files: exit 0. Frontend app typecheck: 0 non-TS6059 errors.
+
+**Live** (`evidence/round1-compare.cjs`, output in `.txt`; each case once live and once after a reload):
+
+```
+SAME: failed turn + Retry, roll back on the f1 reply            ["f1","Reply: f1"], retracts seq 13
+SAME: turn from another tab, roll back on the a1 reply          ["a1","Reply: a1"], retracts seq 13
+SAME: failed turn + Retry, fork the f1 reply
+SAME: failed turn + Retry, fork the last reply
+SAME: turn from another tab, fork the a1 reply
+SAME: turn from another tab, fork the last reply
+stopped reply + turn from another tab, roll back on it / fork it: ["s1","Reply: s1","slow s"]
+```
+
+The reviewer's other roll back scenarios were run again: `evidence/round1-hostile.txt`.
+
+The client was served from a scratch copy of `baf5152` plus the `en.json` of `989137d`, because the branch head did not
+compile at that moment: `b9358be` (another task) moved `harness-workspace-files-tab` and `public-api.ts` still pointed
+to the old folder. The API ran from the main checkout.
+
+DECISION FLAGGED FOR REVIEW: a roll back on a reply that the log does not hold shows an error and does nothing vs falling back to the next user message on screen — the fallback is the guess that caused this finding.
+
+Documented symbols of this round: `nextUserMessageId`, `WorkspaceService.rollbackToMessage`,
+`HarnessWorkspaceChatComponent.rollbackTargets`, `handleRollback`, `durableIdOf`.
+
+Tokens of this round: not available.

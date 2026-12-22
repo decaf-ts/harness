@@ -1,0 +1,15 @@
+## staleTabCompare
+LIVE tab A before: session=464152-1 ["a1","Reply: a1","a4","Reply: a4"]
+  rewind 200 id=user-1797906473394-o13jpbys -> seq 23 user/message "a4"
+LIVE tab A after roll back on the a1 reply: session=bd0c1199 ["a1","Reply: a1","b2","Reply: b2"]
+RELOADED tab A before: session=479437-1 ["a1","Reply: a1","b2","Reply: b2","a4","Reply: a4"]
+  rewind 200 id=user-1797906486738-djs40tnc -> seq 13 user/message "b2"
+RELOADED tab A after roll back on the a1 reply: session=02186798 ["a1","Reply: a1"]
+## retryCompare
+LIVE before: session=503419-1 ["f1","Reply: f1","fail f","[ConnectionError][503] LLM request failed with status 400: {\"error\":{\"message\":\"stub failure\"}}","f3","Reply: f3"]
+  rewind 200 id=user-1797906511716-7e8yo2te -> seq 21 user/message "fail f"
+LIVE after roll back on the f1 reply: session=9c6e3c81 ["f1","Reply: f1","fail f","[ConnectionError][503] LLM request failed with status 400: {\"error\":{\"message\":\"stub failure\"}}"]
+## retryCompare
+RELOADED before: session=564377-1 ["f1","Reply: f1","fail f","[ConnectionError][503] LLM request failed with status 400: {\"error\":{\"message\":\"stub failure\"}}","fail f","[ConnectionError][503] LLM request failed with status 400: {\"error\":{\"message\":\"stub failure\"}}","f3","Reply: f3"]
+  rewind 200 id=user-1797906568639-kw8yn4cy -> seq 13 user/message "fail f"
+RELOADED after roll back on the f1 reply: session=1f3fc628 ["f1","Reply: f1"]

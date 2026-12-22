@@ -1,0 +1,34 @@
+  rewind 200 id=user-1797907401124-3xp07yc1 -> seq 13 user/message "fail f"
+  live     failed turn + Retry, roll back on the f1 reply: ["f1","Reply: f1"]
+  rewind 200 id=user-1797907418971-kkt8o1f1 -> seq 13 user/message "fail f"
+  reloaded failed turn + Retry, roll back on the f1 reply: ["f1","Reply: f1"]
+SAME: failed turn + Retry, roll back on the f1 reply
+  rewind 200 id=user-1797907446180-s83dw4wv -> seq 13 user/message "b2"
+  live     turn from another tab, roll back on the a1 reply: ["a1","Reply: a1"]
+  rewind 200 id=user-1797907460658-zjclrmql -> seq 13 user/message "b2"
+  reloaded turn from another tab, roll back on the a1 reply: ["a1","Reply: a1"]
+SAME: turn from another tab, roll back on the a1 reply
+  fork 200 id=agent-chat-1797907475247-1:7 -> seq 7 assistant/message [{"type":"text","text":"Reply: f1"}]
+  live     failed turn + Retry, fork the f1 reply: ["f1","Reply: f1"]
+  fork 200 id=agent-chat-1797907493203-1:7 -> seq 7 assistant/message [{"type":"text","text":"Reply: f1"}]
+  reloaded failed turn + Retry, fork the f1 reply: ["f1","Reply: f1"]
+SAME: failed turn + Retry, fork the f1 reply
+  fork 200 id=agent-chat-1797907516378-1:33 -> seq 33 assistant/message [{"type":"text","text":"Reply: f3"}]
+  live     failed turn + Retry, fork the last reply: ["f1","Reply: f1","fail f","[ConnectionError][503] LLM request failed with status 400: {\"error\":{\"message\":\"stub failure\"}}","fail f","[ConnectionError][503] LLM request failed with status 400: {\"error\":{\"message\":\"stub failure\"}}","f3","Reply: f3"]
+  fork 200 id=agent-chat-1797907534233-1:33 -> seq 33 assistant/message [{"type":"text","text":"Reply: f3"}]
+  reloaded failed turn + Retry, fork the last reply: ["f1","Reply: f1","fail f","[ConnectionError][503] LLM request failed with status 400: {\"error\":{\"message\":\"stub failure\"}}","fail f","[ConnectionError][503] LLM request failed with status 400: {\"error\":{\"message\":\"stub failure\"}}","f3","Reply: f3"]
+SAME: failed turn + Retry, fork the last reply
+  fork 200 id=agent-chat-1797907557473-1:7 -> seq 7 assistant/message [{"type":"text","text":"Reply: a1"}]
+  live     turn from another tab, fork the a1 reply: ["a1","Reply: a1"]
+  fork 200 id=agent-chat-1797907571861-1:7 -> seq 7 assistant/message [{"type":"text","text":"Reply: a1"}]
+  reloaded turn from another tab, fork the a1 reply: ["a1","Reply: a1"]
+SAME: turn from another tab, fork the a1 reply
+  fork 200 id=agent-chat-1797907592132-1:27 -> seq 27 assistant/message [{"type":"text","text":"Reply: a4"}]
+  live     turn from another tab, fork the last reply: ["a1","Reply: a1","b2","Reply: b2","a4","Reply: a4"]
+  fork 200 id=agent-chat-1797907606816-1:27 -> seq 27 assistant/message [{"type":"text","text":"Reply: a4"}]
+  reloaded turn from another tab, fork the last reply: ["a1","Reply: a1","b2","Reply: b2","a4","Reply: a4"]
+SAME: turn from another tab, fork the last reply
+  rewind 200 id=user-1797907637658-z0wur31e -> seq 22 user/message "o2"
+  live     stopped reply + turn from another tab, roll back on it (expected s1, slow s): ["s1","Reply: s1","slow s"]
+  fork 200 id=user-1797907649451-yz93falm -> seq 13 user/message "slow s"
+  live     stopped reply + turn from another tab, fork it (expected s1, slow s): ["s1","Reply: s1","slow s"]

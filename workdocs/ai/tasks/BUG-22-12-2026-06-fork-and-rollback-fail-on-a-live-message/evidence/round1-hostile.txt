@@ -1,0 +1,32 @@
+## twoRollbacks
+  rewind 200 id=user-1797907711781-1sa3w6qt -> seq 33 user/message "r4"
+after first rollback: session=09a49169 ["r1","Reply: r1","r2","Reply: r2","r3","Reply: r3"]
+  rewind 200 id=user-1797907718920-zj645qhd -> seq 44 user/message "r6"
+second rollback (drop r6): session=59d06d37 ["r1","Reply: r1","r2","Reply: r2","r3","Reply: r3","r5","Reply: r5"]
+  rewind 200 id=user-1797907709742-sk89v4e1 -> seq 23 user/message "r3"
+third, immediately: session=65b4d056 ["r1","Reply: r1","r2","Reply: r2"]
+  rewind 200 id=user-1797907707724-wd39bega -> seq 13 user/message "r2"
+fourth, immediately: session=d92bc166 ["r1","Reply: r1"]
+## sameText
+  rewind 200 id=user-1797907734675-my1j4usq -> seq 13 user/message "same"
+same: rollback to first reply: session=93363f8a ["same","Reply: same"]
+  fork 200 id=agent-chat-1797907742468-1:17 -> seq 17 assistant/message [{"type":"text","text":"Reply: same"}]
+same: fork second reply: session=e02c9aa4 ["same","Reply: same","same","Reply: same"]
+## toolTurn
+  fork 200 id=agent-chat-1797907754316-1:25 -> seq 25 assistant/message [{"type":"text","text":"Reply: tool two"}]
+tool turn fork: session=ee2addbb ["t1","Reply: t1","tool two","calling","Reply: tool two"]
+  rewind 200 id=user-1797907767598-s1nv6wdz -> seq 32 user/message "t4"
+rollback after tool turn: session=b1ba17c9 ["t1","Reply: t1","tool two","calling","Reply: tool two"]
+## stopResend
+  rewind 200 id=user-1797907781479-iv609hj7 -> seq 22 user/message "slow k"
+stop+resend same text: rollback to stopped reply: session=48ee9a3e ["k1","Reply: k1","slow k"]
+## queued
+after queue flush: session=800001-1 ["q1","Reply: q1","slow q","word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word","q3","Reply: q3"]
+  rewind 200 id=user-1797907814680-4ctrr15c -> seq 23 user/message "q3"
+rollback slow q reply (retract queued q3): session=b2011204 ["q1","Reply: q1","slow q","word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"]
+  fork 200 id=rewind-9a827b6feffebfa14be2ea27b2011204:17 -> seq 17 assistant/message [{"type":"text","text":"word word word word word word word w
+fork on child: session=6a15f5ae ["q1","Reply: q1","slow q","word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"]
+## busyBack
+tab B: session=828341-1 ["w1","Reply: w1","mine","word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"]
+  rewind 200 id=user-1797907835242-2u00on9l -> seq 13 user/message "slow other"
+tab B rollback w1: session=36efafb6 ["w1","Reply: w1"]

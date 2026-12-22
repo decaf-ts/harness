@@ -1,0 +1,15 @@
+  cancel 201 request {} response {"sessionId":"agent-chat-1797905749017-1","cancelled":true}
+  cancel 201 request {} response {"sessionId":"agent-chat-1797905749017-1","cancelled":false}
+live transcript: ["one","Reply: one","slow two","word word word","fail three","[ConnectionError][503] LLM request failed with status 400: {\"error\":{\"message\":\"stub failure\"}}","four","Reply: four","Context window","0 / 1M tokens (0%)"]
+  rewind 200 request {"retractedUserMessageId":"user-1797905752838-aef5n8bn"} response {"newSessionId":"rewind-868240aae1677ac293dd1d3ca2e04672","sourceArchived":true}
+/^Roll back to here$/: OK, expected the prefix before "slow two": ["one","Reply: one","Context window","0 / 1M tokens (0%)"]
+  cancel 201 request {} response {"sessionId":"agent-chat-1797905765538-1","cancelled":true}
+  cancel 201 request {} response {"sessionId":"agent-chat-1797905765538-1","cancelled":false}
+live transcript: ["one","Reply: one","slow two","word word word","fail three","[ConnectionError][503] LLM request failed with status 400: {\"error\":{\"message\":\"stub failure\"}}","four","Reply: four","Context window","0 / 1M tokens (0%)"]
+  fork 200 request {"messageId":"user-1797905769379-80hb67b7"} response {"sessionId":"84f43309-43f3-4b73-81af-51228667eb3d","sourceSessionId":"agent-chat-1797905765538-1","boundarySeq":18}
+/^Fork$/: OK, expected the stopped turn, up to "slow two": ["one","Reply: one","slow two","Context window","0 / 1M tokens (0%)"]
+  cancel 201 request {} response {"sessionId":"agent-chat-1797905782074-1","cancelled":true}
+  cancel 201 request {} response {"sessionId":"agent-chat-1797905782074-1","cancelled":false}
+live transcript: ["one","Reply: one","slow two","word word word","fail three","[ConnectionError][503] LLM request failed with status 400: {\"error\":{\"message\":\"stub failure\"}}","four","Reply: four","Context window","0 / 1M tokens (0%)"]
+  fork 200 request {"messageId":"agent-chat-1797905782074-1:34"} response {"sessionId":"fea02161-e677-496a-ac74-0808e3e7e443","sourceSessionId":"agent-chat-1797905782074-1","boundarySeq":36}
+/^Fork$/: OK, expected everything up to "four": ["one","Reply: one","slow two","fail three","[ConnectionError][503] LLM request failed with status 400: {\"error\":{\"message\":\"stub failure\"}}","four","Reply: four","Context window","0 / 1M tokens (0%)"]

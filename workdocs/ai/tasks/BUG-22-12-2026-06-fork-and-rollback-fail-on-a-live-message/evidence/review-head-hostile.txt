@@ -1,0 +1,66 @@
+## twoRollbacks
+  rewind 200 id=user-1797905825491-y5o8dbkf -> seq 33 user/message "r4"
+after first rollback: session=16703df3 ["r1","Reply: r1","r2","Reply: r2","r3","Reply: r3"]
+  ERR locator.click: Timeout 30000ms exceeded.
+  - waiting for locator('[data-testid="workspace-chat"]').getByRole('button', { name: /^Roll back to here$/ }).last()
+## sameText
+  rewind 200 id=user-1797905869749-z4er5pp6 -> seq 13 user/message "same"
+same: rollback to first reply: session=fe5f4248 ["same","Reply: same"]
+  fork 200 id=agent-chat-1797905877790-1:17 -> seq 17 assistant/message [{"type":"text","text":"Reply: same"}]
+same: fork second reply: session=c707d0e9 ["same","Reply: same","same","Reply: same"]
+## toolTurn
+  fork 200 id=agent-chat-1797905890186-1:25 -> seq 25 assistant/message [{"type":"text","text":"Reply: tool two"}]
+tool turn fork: session=971b1b52 ["t1","Reply: t1","tool two","calling","Reply: tool two"]
+  rewind 200 id=user-1797905903640-zhreg4x4 -> seq 32 user/message "t4"
+rollback after tool turn: session=094a8529 ["t1","Reply: t1","tool two","calling","Reply: tool two"]
+## toolStop
+  fork 200 id=agent-chat-1797905909625-1:17 -> seq 17 assistant/message [{"type":"text","text":"calling "},{"type":"tool-call","id":
+fork stopped multi-step: session=a74006f1 ["s1","Reply: s1","slow tool x","calling"]
+## stopResend
+  rewind 200 id=user-1797905933136-y5rh0o21 -> seq 22 user/message "slow k"
+stop+resend same text: rollback to stopped reply: session=00c78610 ["k1","Reply: k1","slow k"]
+## stopImmediate
+immediate stop: session=952527-1 ["i1","Reply: i1","slow i"]
+  fork 200 id=agent-chat-1797905952527-1:7 -> seq 7 assistant/message [{"type":"text","text":"Reply: i1"}]
+fork last after immediate stop: session=8e174327 ["i1","Reply: i1"]
+## retry
+  rewind 200 id=user-1797905972082-benigxmu -> seq 21 user/message "fail f"
+after retry rollback to f1: session=8a57390f ["f1","Reply: f1","fail f","[ConnectionError][503] LLM request failed with status 400: {\"error\":{\"message\":\"stub failure\"}}"]
+## twoTabs
+tab B opened: session=984796-1 ["a1","Reply: a1","a2","Reply: a2"]
+tab A (stale): session=984796-1 ["a1","Reply: a1","a2","Reply: a2"]
+  fork 200 id=agent-chat-1797905984796-1:17 -> seq 17 assistant/message [{"type":"text","text":"Reply: a2"}]
+tab A fork last: session=3eaaed20 ["a1","Reply: a1","a2","Reply: a2"]
+  fork 200 id=agent-chat-1797905984796-1:27 -> seq 27 assistant/message [{"type":"text","text":"Reply: b3"}]
+tab B fork last live: session=e1969174 ["a1","Reply: a1","a2","Reply: a2","b3","Reply: b3"]
+## twoTabsBack
+  rewind 200 id=user-1797906013690-gi2s9u1q -> seq 23 user/message "b3"
+tab B rollback to b2 reply: session=adab8648 ["a1","Reply: a1","b2","Reply: b2"]
+  rewind 200 id=user-1797906015697-m5v96og3 -> seq 33 user/message "a4"
+tab A (source archived) rollback a1: session=7d3149cd ["a1","Reply: a1","b2","Reply: b2","b3","Reply: b3"]
+## twoTabsBusy
+tab A: session=024627-1 ["w1","Reply: w1","slow same","word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"]
+tab B: session=024627-1 ["w1","Reply: w1","slow same","word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"]
+  fork 200 id=agent-chat-1797906024627-1:17 -> seq 17 assistant/message [{"type":"text","text":"word word word word word word word w
+tab B fork last: session=708d3100 ["w1","Reply: w1","slow same","word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"]
+  fork 200 id=agent-chat-1797906024627-1:17 -> seq 17 assistant/message [{"type":"text","text":"word word word word word word word w
+tab A fork: session=f45fb15d ["w1","Reply: w1","slow same","word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"]
+## twoRollbacks
+  rewind 200 id=user-1797906196498-12hvmb5a -> seq 33 user/message "r4"
+after first rollback: session=64a26378 ["r1","Reply: r1","r2","Reply: r2","r3","Reply: r3"]
+  rewind 200 id=user-1797906203902-gk7r69fb -> seq 44 user/message "r6"
+second rollback (drop r6): session=0b01b6e2 ["r1","Reply: r1","r2","Reply: r2","r3","Reply: r3","r5","Reply: r5"]
+  rewind 200 id=user-1797906194479-sqsy24qa -> seq 23 user/message "r3"
+third, immediately: session=54a755c1 ["r1","Reply: r1","r2","Reply: r2"]
+  rewind 200 id=user-1797906192432-oupbpr6b -> seq 13 user/message "r2"
+fourth, immediately: session=2b61e467 ["r1","Reply: r1"]
+## busyBack
+tab B: session=215796-1 ["w1","Reply: w1","mine","word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"]
+  rewind 409 id=rXQhRaOs5uOhFaU3 -> NOT IN LOG
+tab B rollback w1: session=215796-1 ["w1","Reply: w1","mine","word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"] ALERT [HarnessHttpError][409] Harness REST POST /sessions/agent-chat-1797906215796-1/rewind failed: [SessionForkUnavailableError][409] Session "agent-chat-1797906215796-1" has no completed turn before message "rXQhRaOs5uOhFaU3" (HTTP 409)
+## queued
+after queue flush: session=258640-1 ["q1","Reply: q1","slow q","word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word","q3","Reply: q3"]
+  rewind 200 id=user-1797906273346-wct4tz5o -> seq 23 user/message "q3"
+rollback slow q reply (retract queued q3): session=ce5602ca ["q1","Reply: q1","slow q","word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"]
+  fork 200 id=rewind-e5d6c00a4264748f71f2b5f9ce5602ca:17 -> seq 17 assistant/message [{"type":"text","text":"word word word word word word word w
+fork on child: session=b3304e4b ["q1","Reply: q1","slow q","word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"]
