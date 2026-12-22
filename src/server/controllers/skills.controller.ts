@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { Body, Controller, Get, Param, Post } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { HarnessError } from "../../shared/errors";
+import type { SkillSourceView } from "../../shared/skills";
 import { SKILL_FILE_MAX_BYTES } from "../../core/skills/SkillFsProvider";
 import {
   isWritableSkillLayer,
@@ -31,6 +32,18 @@ export class SkillsController {
   @Get()
   list(): Promise<SkillSummary[]> {
     return this.skills.catalog(this.context);
+  }
+
+  /**
+   * @description Read one listed skill's raw source for the preview
+   * @param {string} name - the kebab-case skill name.
+   * @return {Promise<SkillSourceView>} the bounded raw source text.
+   * @method
+   * @memberOf SkillsController
+   */
+  @Get(":name/source")
+  source(@Param("name") name: string): Promise<SkillSourceView> {
+    return this.skills.source(name, this.context);
   }
 
   /**

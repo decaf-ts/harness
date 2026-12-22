@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { open, readFile, stat } from "node:fs/promises";
 import {
   ModelService,
   Service,
@@ -6,14 +7,34 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { asHarnessError } from "../../shared/errors";
-import { SkillRegistryService } from "../../core/skills/SkillRegistryService";
+import { asHarnessError, HarnessError } from "../../shared/errors";
+import { isSkillName, type SkillSourceView } from "../../shared/skills";
+import { SKILL_FILE_MAX_BYTES } from "../../core/skills/SkillFsProvider";
+import {
+  SkillError,
+  SkillRegistryService,
+} from "../../core/skills/SkillRegistryService";
 import type {
   SkillContent,
   SkillLayer,
   SkillSummary,
 } from "../../core/skills/SkillRegistryService";
 import { SkillRecord } from "../models/SkillRecord";
+
+function decodeBounded(buffer: Buffer, truncated: boolean): string {
+  return new TextDecoder("utf-8").decode(buffer, { stream: truncated });
+}
+
+function boundText(text: string): { content: string; truncated: boolean } {
+  const buffer = Buffer.from(text, "utf8");
+  if (buffer.length <= SKILL_FILE_MAX_BYTES) {
+    return { content: text, truncated: false };
+  }
+  return {
+    content: decodeBounded(buffer.subarray(0, SKILL_FILE_MAX_BYTES), true),
+    truncated: true,
+  };
+}
 
 /**
  * @description Server-side skills facade
@@ -95,6 +116,95 @@ export class SkillsApiService extends Service {
     await this.sync(await this.skills.catalog(...args), log, ...args);
     log.info(`Saved harness skill "${name}" to the ${layer} layer`);
     return reloaded;
+  }
+
+  /**
+   * @description Read one listed skill's raw source for the preview
+   * @summary Validates the kebab-case name (400 on an invalid name), resolves
+   * the winning provider through the registry (404 when unknown or excluded),
+   * and returns at most 256 KiB of the path that provider listed. A skill
+   * without a listed path returns the loaded content without `path`. Content
+   * over the limit is cut on a UTF-8 character boundary with `truncated: true`.
+   * @param {string} name - the kebab-case skill name.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<SkillSourceView>} the bounded raw source.
+   * @throws {HarnessError} `ValidationError` (400) when the name is not kebab-case.
+   * @throws {SkillError} `SKILL_NOT_FOUND` (404) when the skill is unknown, excluded or its listed file is unreadable.
+   * @method
+   * @memberOf SkillsApiService
+   */
+  async source(
+    name: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SkillSourceView> {
+    const { log } = (await this.logCtx(args, "source", true)).for(this.source);
+    if (!isSkillName(name)) {
+      throw new HarnessError(
+        `Invalid skill name "${String(name)}"; expected kebab-case`,
+        "ValidationError",
+        400
+      );
+    }
+    const skill = await this.skills.load(name, ...args);
+    if (skill.path) {
+      let info;
+      try {
+        info = await stat(skill.path);
+      } catch {
+        throw new SkillError(
+          `Skill "${name}" source is unavailable`,
+          "SKILL_NOT_FOUND",
+          404
+        );
+      }
+      if (!info.isFile()) {
+        throw new SkillError(
+          `Skill "${name}" source is unavailable`,
+          "SKILL_NOT_FOUND",
+          404
+        );
+      }
+      const truncated = info.size > SKILL_FILE_MAX_BYTES;
+      let content: string;
+      try {
+        if (!truncated) {
+          content = await readFile(skill.path, "utf8");
+        } else {
+          const handle = await open(skill.path, "r");
+          try {
+            const buffer = Buffer.alloc(SKILL_FILE_MAX_BYTES);
+            const { bytesRead } = await handle.read(
+              buffer,
+              0,
+              SKILL_FILE_MAX_BYTES,
+              0
+            );
+            content = decodeBounded(buffer.subarray(0, bytesRead), true);
+          } finally {
+            await handle.close();
+          }
+        }
+      } catch (error: unknown) {
+        throw new SkillError(
+          `Skill "${name}" source is unavailable: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+          "SKILL_NOT_FOUND",
+          404
+        );
+      }
+      log.info(`Read harness skill source "${name}"`, {
+        truncated,
+        path: skill.path,
+      });
+      return { name: skill.name, path: skill.path, content, truncated };
+    }
+    const bounded = boundText(skill.content);
+    log.info(`Read harness skill source "${name}"`, {
+      truncated: bounded.truncated,
+      path: undefined,
+    });
+    return { name: skill.name, ...bounded };
   }
 
   private repo(): ModelService<SkillRecord> {

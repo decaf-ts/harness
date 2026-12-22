@@ -47,6 +47,18 @@ function writeSkill(
 
 
 
+
+interface SkillsServiceLike {
+  snapshot(...args: any[]): Promise<{
+    skills: Array<{ name: string; source: string; path?: string }>;
+    complete: boolean;
+  }>;
+  catalog(...args: any[]): Promise<
+    Array<{ name: string; source: string; path?: string }>
+  >;
+  registerProvider(provider: any): () => void;
+}
+
 interface PublisherLike {
   digestFor(sessionId: string): string | undefined;
 }
@@ -394,4 +406,214 @@ describe("harness server integration: skills parity", () => {
     await resetSkills();
   });
 
+
+  it("[C24] GET /skills/:name/source returns raw text and cuts a provider-listed 300 KiB file to 256 KiB of valid UTF-8", async () => {
+    await resetSkills();
+    const source = await request<Record<string, any>>(
+      `${baseUrl}/skills/review-pr/source`
+    );
+    expect(source.status).toBe(200);
+    expect(source.body.name).toBe("review-pr");
+    expect(source.body.truncated).toBe(false);
+    expect(source.body.content).toContain("---");
+    expect(source.body.content).toContain("name: review-pr");
+    expect(source.body.content).toContain("Follow the PR review checklist.");
+
+    const providerDir = join(dataRoot, "provider-big-skill");
+    mkdirSync(providerDir, { recursive: true });
+    const bigPath = join(providerDir, "SKILL.md");
+    const body = "a" + "é".repeat(200 * 1024);
+    writeFileSync(bigPath, body, "utf8");
+    const skills = await service<SkillsServiceLike>("harness-skills");
+    const dispose = skills.registerProvider({
+      name: "unbounded-test-provider",
+      discover: async () => ({
+        skills: [
+          {
+            name: "provider-big",
+            description: "Listed without a size limit",
+            source: "custom",
+            path: bigPath,
+            rank: 1,
+          },
+        ],
+        complete: true,
+      }),
+      load: async (name: string) =>
+        name === "provider-big"
+          ? {
+              name,
+              description: "Listed without a size limit",
+              source: "custom",
+              path: bigPath,
+              content: body,
+              invocation: { modelInvocable: true, userInvocable: true },
+            }
+          : undefined,
+    });
+    try {
+      const cut = await request<Record<string, any>>(
+        `${baseUrl}/skills/provider-big/source`
+      );
+      expect(cut.status).toBe(200);
+      expect(cut.body.truncated).toBe(true);
+      expect(cut.body.path).toBe(bigPath);
+      expect(Buffer.byteLength(cut.body.content, "utf8")).toBeLessThanOrEqual(
+        256 * 1024
+      );
+      expect(cut.body.content).not.toContain("\uFFFD");
+      expect(cut.body.content.endsWith("é")).toBe(true);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("[C25] source endpoint rejects invalid names with 400 and unknown or excluded names with 404", async () => {
+    await resetSkills();
+    const bad = await request<Record<string, any>>(
+      `${baseUrl}/skills/Bad_Name/source`
+    );
+    expect(bad.status).toBe(400);
+
+    const unknown = await request<Record<string, any>>(
+      `${baseUrl}/skills/unknown-skill/source`
+    );
+    expect(unknown.status).toBe(404);
+
+    const traversal = await request<Record<string, any>>(
+      `${baseUrl}/skills/${encodeURIComponent("../etc/passwd")}/source`
+    );
+    expect(traversal.status).toBe(400);
+    expect(traversal.text).not.toContain("root:");
+
+    await saveSkills({
+      catalogDescriptionMaxLength: 500,
+      excludedSkills: ["review"],
+      customRoots: [],
+      watch: true,
+    });
+    try {
+      const excluded = await request<Record<string, any>>(
+        `${baseUrl}/skills/review/source`
+      );
+      expect(excluded.status).toBe(404);
+    } finally {
+      await resetSkills();
+    }
+  });
+
+  it("[C26] foreign Host and Origin requests are refused and GET responses carry no CORS header", async () => {
+    const { request: httpRequest } = await import("node:http");
+    const { boundPort } = await import("./server-support");
+    const loopbackHost = `127.0.0.1:${boundPort(server)}`;
+    const raw = (
+      path: string,
+      options: {
+        method?: string;
+        headers?: Record<string, string>;
+        body?: string;
+      } = {}
+    ): Promise<{ status: number; headers: Record<string, any>; text: string }> =>
+      new Promise((resolve, reject) => {
+        const outgoing = httpRequest(
+          `${baseUrl}${path}`,
+          { method: options.method ?? "GET", headers: options.headers },
+          (response) => {
+            const chunks: Buffer[] = [];
+            response.on("data", (chunk: Buffer) => chunks.push(chunk));
+            response.on("end", () =>
+              resolve({
+                status: response.statusCode ?? 0,
+                headers: response.headers as Record<string, any>,
+                text: Buffer.concat(chunks).toString("utf8"),
+              })
+            );
+          }
+        );
+        outgoing.on("error", reject);
+        if (options.body) outgoing.write(options.body);
+        outgoing.end();
+      });
+
+    expect(
+      (
+        await raw("/skills", {
+          headers: { host: "evil.example:1234" },
+        })
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await raw("/skills/review-pr/source", {
+          headers: { host: "evil.example:1234" },
+        })
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await raw("/settings", {
+          method: "PUT",
+          headers: {
+            host: "evil.example:1234",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ values: { skills: {} } }),
+        })
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await raw("/settings", {
+          method: "PUT",
+          headers: {
+            host: loopbackHost,
+            origin: "https://evil.example",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ values: { skills: {} } }),
+        })
+      ).status
+    ).toBe(403);
+
+    const foreignOriginSkills = await raw("/skills", {
+      headers: { host: loopbackHost, origin: "https://evil.example" },
+    });
+    expect(foreignOriginSkills.status).toBe(200);
+    expect(
+      foreignOriginSkills.headers["access-control-allow-origin"]
+    ).toBeUndefined();
+
+    const foreignOriginSource = await raw("/skills/review-pr/source", {
+      headers: { host: loopbackHost, origin: "https://evil.example" },
+    });
+    expect(foreignOriginSource.status).toBe(200);
+    expect(
+      foreignOriginSource.headers["access-control-allow-origin"]
+    ).toBeUndefined();
+  });
+
+  it("[C28] GET /skills carries invocation for every skill", async () => {
+    await resetSkills();
+    const catalog = await request<Array<Record<string, any>>>(
+      `${baseUrl}/skills`
+    );
+    expect(catalog.status).toBe(200);
+    expect(catalog.body.length).toBeGreaterThan(0);
+    for (const entry of catalog.body) {
+      expect(entry.invocation).toEqual({
+        modelInvocable: expect.any(Boolean),
+        userInvocable: expect.any(Boolean),
+      });
+    }
+    const onlyUser = catalog.body.find((entry) => entry.name === "only-user");
+    expect(onlyUser?.invocation).toEqual({
+      modelInvocable: false,
+      userInvocable: true,
+    });
+    const onlyModel = catalog.body.find((entry) => entry.name === "only-model");
+    expect(onlyModel?.invocation).toEqual({
+      modelInvocable: true,
+      userInvocable: false,
+    });
+  });
 });
