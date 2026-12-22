@@ -199,7 +199,7 @@ export class CommandRegistry {
   /**
    * @description List registered handlers with their owning plugin
    * @param {string} [pluginId] - only handlers owned by this plugin.
-   * @return {Array<object>} sorted entries, each `{ id, pluginId? }`.
+   * @return {Array<object>} sorted entries, each `{ id, pluginId?, recordInput?, timeoutMs? }`.
    */
   entries(pluginId?: string): CommandEntrySummary[] {
     return [...this.handlers.values()]
