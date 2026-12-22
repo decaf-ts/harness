@@ -297,6 +297,34 @@ describe('HarnessCommandPaletteComponent', () => {
     }
   });
 
+  it('keeps the focus a chosen command moved to its own target', async () => {
+    const opener = document.createElement('button');
+    const target = document.createElement('input');
+    document.body.append(opener, target);
+    const fixture = mount({ commands: COMMANDS });
+    opener.focus();
+    let selected = false;
+    fixture.componentInstance.commandSelected.subscribe(() => {
+      selected = true;
+      target.focus();
+    });
+
+    try {
+      await openPalette(fixture);
+      press(searchInput(fixture), 'Enter');
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+
+      expect(selected).toBe(true);
+      expect(document.activeElement).toBe(target);
+    } finally {
+      fixture.destroy();
+      opener.remove();
+      target.remove();
+    }
+  });
+
   it('shows every command for an empty query', async () => {
     const fixture = mount({ commands: COMMANDS });
     await openPalette(fixture);

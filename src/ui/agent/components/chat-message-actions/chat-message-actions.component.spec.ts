@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ElementRef, isSignal, signal } from '@angular/core';
+import { Component, ElementRef, isSignal, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { vi } from 'vitest';
 import { of } from 'rxjs';
@@ -14,6 +14,8 @@ import type {
   AgentChatMessageVoteChange,
   AgentChatVote,
 } from '../../types';
+import { DcfHarnessModalComponent } from '../../../harness/modal/harness-modal/harness-modal.component';
+import { resetModalLayers } from '../../../harness/modal/harness-modal/modal-layer-stack';
 import { DcfChatMessageActionsComponent } from './chat-message-actions.component';
 import { chatMessageActionsTheme } from './theme';
 
@@ -56,6 +58,23 @@ function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfChatMe
   }
   fixture.detectChanges();
   return fixture;
+}
+
+@Component({
+  standalone: true,
+  imports: [DcfHarnessModalComponent, DcfChatMessageActionsComponent],
+  template: `
+    <ngx-decaf-harness-modal [open]="open()" title="Title" (closeEvent)="closed.update((n) => n + 1)">
+      <ngx-decaf-chat-message-actions role="user" [messageActions]="actions" />
+    </ngx-decaf-harness-modal>
+  `,
+})
+class ModalMessageActionsHostComponent {
+  readonly open = signal(true);
+  readonly closed = signal(0);
+  readonly actions: AgentChatMessageAction[] = [
+    { id: 'rewind', label: 'Retract this message', data: { action: 'retract', roles: ['user'] } },
+  ];
 }
 
 function element(fixture: ComponentFixture<DcfChatMessageActionsComponent>): HTMLElement {
@@ -584,6 +603,58 @@ describe('DcfChatMessageActionsComponent', () => {
       expect(fixture.componentInstance.menuOpen()).toBe(false);
       expect(menuItems(fixture)).toHaveLength(0);
       expect(document.activeElement).toBe(trigger);
+    });
+
+    it('consumes Escape so document handlers do not see it', () => {
+      const fixture = mount({ role: 'user', messageActions: [retract] });
+      const trigger = moreButton(fixture)!;
+      trigger.click();
+      fixture.detectChanges();
+      trigger.focus();
+      const documentListener = vi.fn();
+      document.addEventListener('keydown', documentListener);
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      try {
+        trigger.dispatchEvent(event);
+      } finally {
+        document.removeEventListener('keydown', documentListener);
+      }
+      fixture.detectChanges();
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(documentListener).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.menuOpen()).toBe(false);
+    });
+
+    it('keeps an enclosing modal open when Escape closes the menu', () => {
+      resetModalLayers();
+      const showPopover = vi.fn();
+      (HTMLElement.prototype as unknown as { showPopover: () => void }).showPopover = showPopover;
+      const rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+      const fixture = TestBed.createComponent(ModalMessageActionsHostComponent);
+      document.body.appendChild(fixture.nativeElement);
+      fixture.detectChanges();
+      try {
+        const trigger = fixture.nativeElement.querySelector("button[data-action='more']") as HTMLButtonElement;
+        expect(trigger).not.toBeNull();
+        trigger.click();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector("[data-testid='chat-message-actions-menu']")).not.toBeNull();
+
+        trigger.focus();
+        trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector("[data-testid='chat-message-actions-menu']")).toBeNull();
+        expect(fixture.componentInstance.closed()).toBe(0);
+        expect(fixture.nativeElement.querySelector("[data-testid='modal-dialog']")).not.toBeNull();
+      } finally {
+        fixture.destroy();
+        fixture.nativeElement.remove();
+        delete (HTMLElement.prototype as unknown as { showPopover?: () => void }).showPopover;
+        rects.mockRestore();
+        resetModalLayers();
+      }
     });
   });
 });
