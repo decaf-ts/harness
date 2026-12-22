@@ -453,12 +453,12 @@ select,
 
 // The box is the only border left, so it shows the state of the select inside it. A multi-select is
 // box and trigger in one element, and the card rule above paints its border.
-[class~="min-h-9"][class~="border"][role="combobox"][class*="border-error"],
+[class~="min-h-9"][class~="border"][role="combobox"][class*="border-error"]:not([class~="min-h-9"][class~="border"] *),
 [class~="min-h-9"][class~="border"]:has([role="combobox"][class*="border-error"]) {
   border-color: var(--dcf-harness-color-danger);
 }
 
-[class~="min-h-9"][class~="border"][role="combobox"][class*="border-success"],
+[class~="min-h-9"][class~="border"][role="combobox"][class*="border-success"]:not([class~="min-h-9"][class~="border"] *),
 [class~="min-h-9"][class~="border"]:has([role="combobox"][class*="border-success"]) {
   border-color: var(--dcf-harness-color-success);
 }
