@@ -39,6 +39,8 @@ contract as well.
 (`shell/harness-breadcrumb/`) follow the same contract.
 `HarnessRailComponent` (`shell/harness-rail/`) and `HarnessShellComponent`
 (`shell/harness-shell/`) follow the same contract.
+`DcfHarnessModalComponent` (`modal/harness-modal/`), the shared dialog frame, and
+`DcfHarnessModalSectionComponent` (`modal/harness-modal-section/`) follow the same contract.
 The remaining screens keep **inline component styles** (deliberate, upstream
 parity — upstream styling is not ported beyond the shared `_tokens.scss`) until their own
 specs convert them.
@@ -50,7 +52,7 @@ The screens resolve user-visible strings through `DcfTranslatePipe` /
 `harness.*` leaf keys in `src/lib/i18n/data/{en,pt}.json` — the **1065** upstream keys plus
 one library-owned key, `harness.evals.loading` (the eval screens' loading status line).
 
-The **145** keys below are owned by the consuming harness app, which must merge them into
+The **148** keys below are owned by the consuming harness app, which must merge them into
 its translation resources (same `provideDecafI18nLoader` resources shape the running app
 uses). The **19** keys ending in `.` are dynamic prefixes: the consumer supplies every
 suffix the app can produce (e.g. `harness.board.status.` + the board status value), so no
@@ -183,6 +185,9 @@ harness.integrations.sync.twoWay
 harness.integrations.testConnection
 harness.integrations.title
 harness.memory.skills.blocker.
+harness.modal.close
+harness.modal.collapse
+harness.modal.expand
 harness.nav.audit
 harness.nav.board
 harness.nav.evals

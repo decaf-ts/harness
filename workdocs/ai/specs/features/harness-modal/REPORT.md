@@ -86,7 +86,7 @@ S1, S2 and S3 are built, plus the i18n part of S4. Still open: the `tsconfig.spe
 **Files:** the 16 files of `src/ui/harness/modal/`, two lines in `src/ui/harness/public-api.ts`, the
 two catalogues, this folder's `checks.md` and `REPORT.md`, and
 `workdocs/ai/artifacts/TICKET-22-12-2026-02-harness-modal-resize-has-no-keyboard-way.md`.
-`src/ui/harness/README.md` was not changed: it lists ported screens, and the modal has its own README.
+`src/ui/harness/README.md` names both components and lists the three new consumer-supplied keys.
 
 ### Proofs
 
@@ -119,6 +119,9 @@ Regression (C35): 18 passed in the planner's baseline; after:
       Tests  18 passed (18)
 ```
 
+The interim run, the regression and both `tsc` commands were repeated at `75a4076`, after the terminal
+move (`29504db`) landed: same results.
+
 ### Live scenario
 
 Chromium through `playwright-cli`, probe page, script in `evidence/scenario.js`. Every step holds:
@@ -133,7 +136,8 @@ Chromium through `playwright-cli`, probe page, script in `evidence/scenario.js`.
 | Escape, Escape | 1 dialog, then 0, focus back on the opener |
 | long text body | dialog 16 to 784 of 800 px, body scrolls and is a Tab stop |
 
-The only console errors were four 404 responses; which files they were was not looked into.
+The console errors were 404 responses for `/projects` (the analog dialog loads its catalog on open and
+the probe page has no backend) and `favicon.ico`.
 
 ### Deviations and difficulties
 
@@ -149,7 +153,7 @@ The only console errors were four 404 responses; which files they were was not l
 ### Flagged decisions
 
 - `DECISION FLAGGED FOR REVIEW: slot presence is read from the root nodes of a never-attached view of each slot template vs marker directives or the fallback content of ng-content` - public Angular API, no caller import, and it follows a caller `@if` at runtime, which fallback content does not.
-- `DECISION FLAGGED FOR REVIEW: the icon buttons use a native title tooltip vs ngx-decaf-tooltip` - the directive forces `role="button"` on its host (`TICKET-21-12-2026-15`), which would nest two buttons. The native tooltip does not show on keyboard focus.
+- `DECISION FLAGGED FOR REVIEW: the icon buttons use a native title tooltip vs ngx-decaf-tooltip` - the directive forces `role="button"` on its host (`TICKET-21-12-2026-15`), which would nest two buttons. The directive is already used that way in `src/ui/harness/open-with/` (`limit: 0`), so the two differ now. The native tooltip does not show on keyboard focus.
 - `DECISION FLAGGED FOR REVIEW: returning from fullscreen restores the dragged size vs the preset` - AC 24 only says fullscreen ignores it; closing discards it (AC 11).
 - `DECISION FLAGGED FOR REVIEW: when a lower modal closes first, the one above inherits its return target vs focusing the opener at once` - focus would leave the modal still open on top.
 - `DECISION FLAGGED FOR REVIEW: the width values (max-w-sm, lg, 2xl, 4xl, 6xl, full) and the 320x200 minimum vs other steps of the scale` - the plan leaves the values open.
