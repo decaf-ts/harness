@@ -19,6 +19,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from "@angular/core";
 import type { Type } from "@angular/core";
@@ -27,6 +28,7 @@ import {
   DcfButtonComponent,
   DcfCardComponent,
   DcfCardTitleComponent,
+  DcfCheckboxComponent,
   DcfContainerComponent,
   DcfRendererComponent,
   DcfSpinnerComponent,
@@ -45,6 +47,7 @@ import {
   validationFieldForMessage,
 } from "@decaf-ts/harness/shared";
 import { asError } from "../../utils/errors";
+import type { SettingsRefresh } from "../settings-menu/settings-menu.component";
 import type { IMainTheme } from "./main.theme";
 import { mainTheme } from "./main.theme";
 
@@ -63,6 +66,7 @@ interface SettingsFieldControl {
 /** Structural view of the renderer session owned by the library renderer directive. */
 interface RendererSessionHost {
   ownedSession?: {
+    componentRefs?: ReadonlyArray<{ instance: unknown }>;
     formGroup?: {
       get?(path: string): unknown;
     };
@@ -244,20 +248,27 @@ export class MainComponent {
       : undefined;
   });
 
-  /**
-   * Refreshes the published model in place after a save and returns the values read, reading the
-   * page store by page key.
-   */
+  /** Refreshes the published section after a save, reading the page store by page key. */
   private readonly resolvedReload = computed<
-    (() => Promise<Record<string, unknown> | undefined>) | undefined
+    ((saved: Record<string, unknown>) => Promise<void>) | undefined
   >(() => {
     const key = this.model();
     return typeof key === "string"
       ? this.pageService.select<
-          () => Promise<Record<string, unknown> | undefined>
+          (saved: Record<string, unknown>) => Promise<void>
         >(key, "reload")()
       : undefined;
   });
+
+  /** Last refresh published after a save, reading the page store by page key. */
+  private readonly resolvedRefresh = computed<SettingsRefresh | undefined>(
+    () => {
+      const key = this.model();
+      return typeof key === "string"
+        ? this.pageService.select<SettingsRefresh>(key, "refreshed")()
+        : undefined;
+    }
+  );
 
   /**
    * Model handed to the renderer, with its `enabled` field reflecting the installed plugin
@@ -293,6 +304,10 @@ export class MainComponent {
       this.clearServerFieldError();
       this.submitError.set(null);
     });
+    effect(() => {
+      const refresh = this.resolvedRefresh();
+      if (refresh) untracked(() => this.refreshFields(refresh));
+    });
   }
 
   /**
@@ -327,7 +342,6 @@ export class MainComponent {
     const save = this.resolvedSave();
     if (!save) return;
     const model = this.resolvedModel();
-    const reload = this.resolvedReload();
     const submitted = this.fieldValues(Object.keys(model ?? {}));
     this.clearServerFieldError();
     this.submitError.set(null);
@@ -346,44 +360,53 @@ export class MainComponent {
       );
       return;
     }
-    // The settings are saved: when the refresh fails, the form and the model it is rebuilt from after
-    // a plugin toggle keep the submitted values.
-    if (model) Object.assign(model, Object.fromEntries(submitted));
-    const fresh = await reload?.().catch(() => undefined);
-    if (fresh && this.resolvedModel() === model)
-      this.refreshFields(fresh, submitted);
+    // From here on, a control that differs from the model was edited after the submit.
+    if (model) Object.assign(model, submitted);
+    // Read after the save: the user may have left the section and returned to a newer form of it.
+    // The save function identifies the section on screen; another section is left alone.
+    if (this.resolvedSave() === save) await this.resolvedReload()?.(submitted);
     void getNgxToast().success(
       this.translate.instant("main.settingsSavedToast")
     );
   }
 
   /** Current control values of the given fields; fields without a control are left out. */
-  private fieldValues(fields: string[]): Map<string, unknown> {
-    const values = new Map<string, unknown>();
+  private fieldValues(fields: string[]): Record<string, unknown> {
+    const values: Record<string, unknown> = {};
     for (const field of fields) {
       const control = this.fieldControl(field);
-      if (control) values.set(field, control.value);
+      if (control) values[field] = control.value;
     }
     return values;
   }
 
   /**
-   * Writes the refreshed values into the mounted form.
-   * @param {Record<string, unknown>} fresh - Values read from the server after the save.
-   * @param {Map<string, unknown>} submitted - Control values at submit time: a field changed since
-   * then keeps what the user typed.
+   * Writes the values read after a save into the mounted form. A field the user edited meanwhile
+   * keeps what was typed, and `enabled` follows the plugin status, not the settings document.
+   * @param {SettingsRefresh} refresh - Refresh published for the model on screen.
    * @returns {void}
    */
-  private refreshFields(
-    fresh: Record<string, unknown>,
-    submitted: Map<string, unknown>
-  ): void {
-    for (const [field, value] of submitted) {
-      // `enabled` follows the plugin status, not the settings document.
-      if (field === "enabled" || !(field in fresh)) continue;
+  private refreshFields({ model, previous, values }: SettingsRefresh): void {
+    if (this.resolvedModel() !== model) return;
+    for (const [field, value] of Object.entries(values)) {
+      if (field === "enabled") continue;
       const control = this.fieldControl(field);
-      if (control && control.value === value && value !== fresh[field])
-        control.setValue(fresh[field]);
+      // Compared as text: a rendered control may hold "" or "5" for an absent or numeric value.
+      if (control && String(control.value ?? "") === String(previous[field] ?? ""))
+        this.setFieldValue(field, value);
+    }
+  }
+
+  /** Writes a value into a rendered field: its form control and the component that draws it. */
+  private setFieldValue(field: string, value: unknown): void {
+    const control = this.fieldControl(field);
+    if (!control || control.value === value) return;
+    control.setValue(value);
+    // The library switch draws itself from its own `value` and ignores the control.
+    const host = this.renderer() as unknown as RendererSessionHost | undefined;
+    for (const { instance } of host?.ownedSession?.componentRefs ?? []) {
+      if (instance instanceof DcfCheckboxComponent && instance.name() === field)
+        instance.value.set(value as never);
     }
   }
 

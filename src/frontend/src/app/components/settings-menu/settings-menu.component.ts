@@ -41,7 +41,18 @@ const MAIN_PROPS = [
   'retry',
   'component',
   'componentInputs',
+  'refreshed',
 ] as const;
+
+/** Values written into a mounted settings form after a save. */
+export interface SettingsRefresh {
+  /** Model of the refreshed form. */
+  readonly model: Model;
+  /** Values of the model before the refresh: a control that differs was edited by the user. */
+  readonly previous: Readonly<Record<string, unknown>>;
+  /** Values read after the save. */
+  readonly values: Readonly<Record<string, unknown>>;
+}
 
 /** Page name used to publish the settings model. */
 const PAGE = 'settings';
@@ -169,6 +180,11 @@ export class SettingsMenuComponent {
       this.pageService.set(PAGE, { state: 'notFound' });
       return;
     }
+    // Published while loading too: a save that ends now must restart this load, which may have read
+    // the settings before the save landed.
+    if (entry.save) {
+      this.pageService.set(PAGE, { save: entry.save, reload: (saved: Record<string, unknown>) => this.refreshModel(entry, saved) });
+    }
     try {
       const [values, statuses] = await Promise.all([
         entry.load ? entry.load(this.api) : Promise.resolve({ id: entry.key }),
@@ -197,8 +213,6 @@ export class SettingsMenuComponent {
         model,
         title: pluginTitle(entry),
         plugin,
-        save: entry.save,
-        reload: () => this.refreshModel(entry, model, seq),
       });
     } catch (error) {
       if (seq !== this.mainSeq) return;
@@ -211,22 +225,25 @@ export class SettingsMenuComponent {
   }
 
   /**
-   * Re-reads the settings into the published model after a save, without publishing anything: a new
-   * model or plugin reference makes the renderer destroy and rebuild the form.
+   * Refreshes the published section after a save. The model is updated in place, because a new
+   * model or plugin reference makes the renderer destroy and rebuild the form, and `refreshed` tells
+   * `main` which values to write into the mounted form. A section still loading is loaded again.
    * @param {PluginSettingsEntry} entry - Section whose settings are read.
-   * @param {Model} model - Published model instance, updated in place.
-   * @param {number} seq - Sequence of the load that published the model.
-   * @returns {Promise<Record<string, unknown> | undefined>} The values read, or `undefined` when the
-   * section has no loader or is no longer the one shown. Rejects when the read fails.
+   * @param {Record<string, unknown>} saved - Values just saved, used when the read fails.
+   * @returns {Promise<void>} Resolves when the refresh is published or the section was left.
    */
   private async refreshModel(
     entry: PluginSettingsEntry,
-    model: Model,
-    seq: number
-  ): Promise<Record<string, unknown> | undefined> {
-    const values = await entry.load?.(this.api);
-    if (!values || seq !== this.mainSeq) return undefined;
+    saved: Record<string, unknown>
+  ): Promise<void> {
+    const model = this.pageService.select<Model>(PAGE, 'model')();
+    if (!model) return this.loadMain(entry.key);
+    const seq = this.mainSeq;
+    const read = await entry.load?.(this.api).catch(() => undefined);
+    if (seq !== this.mainSeq) return;
+    const values = { ...saved, ...read };
+    const previous = { ...model } as Record<string, unknown>;
     Object.assign(model, values);
-    return values;
+    this.pageService.set(PAGE, { refreshed: { model, previous, values } satisfies SettingsRefresh });
   }
 }
