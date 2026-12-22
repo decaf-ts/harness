@@ -78,4 +78,46 @@ export async function pretendHost(externalsDir: string, launching: string[] = []
   return host;
 }
 
+/** One event read from a stream. */
+export interface ReceivedEvent {
+  event: string;
+  data: Record<string, any>;
+}
+
+/** Reads the events of a plugin stream until it is closed. */
+export async function openStream(url: string) {
+  const abort = new AbortController();
+  const response = await fetch(url, { signal: abort.signal });
+  const events: ReceivedEvent[] = [];
+  let ended = false;
+  void (async () => {
+    let buffer = "";
+    const decoder = new TextDecoder();
+    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+      buffer += decoder.decode(chunk, { stream: true });
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop()!;
+      for (const block of blocks) {
+        const field = (name: string) => new RegExp(`^${name}: (.*)$`, "m").exec(block)?.[1];
+        if (field("event")) events.push({ event: field("event")!, data: JSON.parse(field("data")!) });
+      }
+    }
+    ended = true;
+  })().catch(() => (ended = true));
+  const until = async (
+    name: string,
+    accept: (data: Record<string, any>) => boolean = () => true
+  ): Promise<Record<string, any>> => {
+    const deadline = Date.now() + 10_000;
+    for (;;) {
+      const found = events.find((entry) => entry.event === name && accept(entry.data));
+      if (found) return found.data;
+      if (Date.now() > deadline)
+        throw new Error(`No "${name}" event among: ${events.map((entry) => entry.event).join()}`);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  };
+  return { response, events, until, close: () => abort.abort(), ended: () => ended };
+}
+
 export { libService };
