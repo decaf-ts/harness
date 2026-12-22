@@ -8,6 +8,8 @@
     "skipLibCheck": true,
     "noImplicitReturns": false,
     "baseUrl": "./",
+    // The program also compiles src/shared, src/ui and plugins/*/src, so its root is the repository.
+    "rootDir": "../..",
     "outDir": "../../dist/out-tsc",
     "forceConsistentCasingInFileNames": true,
     "strict": true,
