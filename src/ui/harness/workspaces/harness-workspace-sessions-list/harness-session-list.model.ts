@@ -3,7 +3,7 @@
  * @description Pure derivation helpers of the harness workspace sessions list.
  * @summary Turns the workspace and session API snapshots into display rows and
  * workspace groups, filters them by a local title/workspace query, splits pinned
- * rows and applies the 5-row collapse. Timestamps and time buckets follow the
+ * rows, nests forked sessions below their source and applies the 5-row collapse. Timestamps and time buckets follow the
  * reference engine page thresholds (60 s / 1 h / 24 h / 30 d / 365 d floors).
  */
 import type { SessionSummary, WorkspaceView } from '../../api/types';
@@ -42,6 +42,12 @@ export interface IHarnessSessionRow {
   status: SessionRowStatus;
   running: boolean;
   waiting: boolean;
+  /** Fork nesting level inside its list; `0` for a top-level row. */
+  depth: number;
+  /** Whether the session was forked from another one; a rewind child is not. */
+  forked: boolean;
+  /** Source session of a forked row. */
+  parentSessionId?: string;
 }
 
 /** One workspace section (scoped mode) or group (all-workspaces mode). */
@@ -171,6 +177,7 @@ export function workspaceLabel(workspace: Pick<WorkspaceView, 'title' | 'path' |
  * @description Build a display row from a session summary.
  * @summary Empty titles become blank rows (localized `New Session`, no time,
  * excluded from search and the 5-row count). Missing timestamps stay `NaN`.
+ * Rows start at depth 0; {@link nestForkedRows} places the forked ones.
  * @param {IHarnessSessionListSession} session - session summary.
  * @param {Object} [context] - workspace, status and pin/archive context.
  * @return {IHarnessSessionRow} display row.
@@ -202,6 +209,11 @@ export function buildSessionRow(
     status,
     running: status === 'running',
     waiting: status === 'waiting',
+    depth: 0,
+    forked: session.origin === 'fork',
+    ...(session.origin === 'fork' && session.parentSessionId
+      ? { parentSessionId: session.parentSessionId }
+      : {}),
   };
 }
 
@@ -266,14 +278,45 @@ export function partitionPinned(rows: readonly IHarnessSessionRow[]): {
 }
 
 /**
+ * @description Place each forked row directly below the row it was forked from.
+ * @summary Recursive: a fork of a fork nests one level deeper, and sibling forks
+ * keep the incoming order. A forked row whose source is not in `rows` stays at
+ * the top level, so no row is ever lost.
+ * @param {readonly IHarnessSessionRow[]} rows - ordered rows of one list.
+ * @return {IHarnessSessionRow[]} the same rows in display order with their `depth`.
+ * @function nestForkedRows
+ */
+export function nestForkedRows(rows: readonly IHarnessSessionRow[]): IHarnessSessionRow[] {
+  const ids = new Set(rows.map((row) => row.sessionId));
+  const placed = new Set<string>();
+  const nested: IHarnessSessionRow[] = [];
+  const place = (row: IHarnessSessionRow, depth: number): void => {
+    if (placed.has(row.sessionId)) return;
+    placed.add(row.sessionId);
+    nested.push({ ...row, depth });
+    for (const child of rows) {
+      if (child.parentSessionId === row.sessionId) place(child, depth + 1);
+    }
+  };
+  for (const row of rows) {
+    if (!row.parentSessionId || !ids.has(row.parentSessionId)) place(row, 0);
+  }
+  // Only rows of a circular lineage are still missing here.
+  for (const row of rows) place(row, 0);
+  return nested;
+}
+
+/**
  * @description Apply the 5-row collapse to a group's rows.
  * @summary Blank rows always render and do not count toward the limit. When
- * collapsed, only the first `limit` ordinary rows show; `hiddenCount` is the
- * overflow. When expanded every row shows and `canToggle` stays true while the
- * ordinary count exceeds the limit so the control can collapse back.
+ * collapsed, only the first `limit` ordinary top-level rows show; `hiddenCount`
+ * is the number of hidden rows. A nested fork follows its top-level row: it does
+ * not count toward the limit and is shown or hidden with it. When expanded every
+ * row shows and `canToggle` stays true while the ordinary top-level count exceeds
+ * the limit so the control can collapse back.
  * @param {readonly IHarnessSessionRow[]} rows - group rows.
  * @param {boolean} collapsed - whether the group is collapsed.
- * @param {number} [limit] - ordinary row limit, defaults to 5.
+ * @param {number} [limit] - ordinary top-level row limit, defaults to 5.
  * @return {ICollapsedRowsResult} visible rows and overflow information.
  * @function collapseSessionRows
  */
@@ -283,21 +326,19 @@ export function collapseSessionRows(
   limit: number = COLLAPSED_SESSION_LIMIT
 ): ICollapsedRowsResult {
   const list = rows.slice();
-  const ordinary = list.filter((row) => !row.blank).length;
+  const ordinary = list.filter((row) => !row.blank && row.depth === 0).length;
   if (!collapsed) return { visible: list, hiddenCount: 0, canToggle: ordinary > limit };
   const visible: IHarnessSessionRow[] = [];
   let shown = 0;
+  let rootVisible = false;
   for (const row of list) {
-    if (row.blank) {
-      visible.push(row);
-      continue;
+    if (row.depth === 0) {
+      rootVisible = row.blank || shown < limit;
+      if (rootVisible && !row.blank) shown += 1;
     }
-    if (shown < limit) {
-      visible.push(row);
-      shown += 1;
-    }
+    if (rootVisible || row.blank) visible.push(row);
   }
-  return { visible, hiddenCount: ordinary - shown, canToggle: ordinary > limit };
+  return { visible, hiddenCount: list.length - visible.length, canToggle: ordinary > limit };
 }
 
 function statusOf(state: unknown): SessionRowStatus {
@@ -310,6 +351,11 @@ function collectArchivedIds(input: IDeriveGroupsInput): Set<string> {
   const archived = new Set<string>();
   for (const id of input.archivedSessionIds ?? []) {
     if (id) archived.add(id);
+  }
+  // A rewind archives its source on the session itself; the workspace activity
+  // only reports archived sessions attached to it, which a rewind child is not.
+  for (const session of input.sessions ?? []) {
+    if (session.status === 'archived') archived.add(session.sessionId);
   }
   for (const workspace of input.workspaces) {
     for (const id of workspace.activity?.archivedSessionIds ?? []) {
@@ -358,9 +404,9 @@ function buildGroup(
     path: workspace?.path ?? '',
     ungrouped: workspace === null && options.workspaceId === null,
     workspace,
-    rows: ordered,
-    pinnedRows: partitioned.pinned,
-    unpinnedRows: partitioned.rest,
+    rows: nestForkedRows(ordered),
+    pinnedRows: nestForkedRows(partitioned.pinned),
+    unpinnedRows: nestForkedRows(partitioned.rest),
   };
 }
 
@@ -378,8 +424,9 @@ function statusMapFor(workspace: WorkspaceView | null): Map<string, SessionRowSt
  * workspace's sessions (`workspace.sessionIds` union matching `workspaceId`),
  * with pinned rows split out. Without it, returns one group per host workspace
  * in host order plus a trailing ungrouped bucket for sessions not claimed by
- * any workspace. Archived sessions are hidden everywhere; workspace activity
- * maps `running`/`waiting` states onto row status.
+ * any workspace. Archived sessions are hidden everywhere, so the child of a
+ * rewind takes the place of its source; forked sessions nest below their source
+ * in each list. Workspace activity maps `running`/`waiting` states onto row status.
  * @param {IDeriveGroupsInput} input - workspaces, sessions and view options.
  * @return {IHarnessSessionGroup[]} derived groups.
  * @function deriveGroups

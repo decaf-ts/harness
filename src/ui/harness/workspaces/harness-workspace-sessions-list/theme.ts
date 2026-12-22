@@ -106,6 +106,7 @@ export interface IHarnessWorkspaceSessionsListTheme {
   readonly sessionRow: string;
   readonly sessionRowSelected: string;
   readonly sessionStatusSlot: string;
+  readonly forkIcon: string;
   readonly statusDot: string;
   readonly statusDotWarning: string;
   readonly statusSpinner: string;
@@ -184,6 +185,7 @@ export const harnessWorkspaceSessionsListTheme = {
   sessionRowSelected:
     'flex h-8 w-full cursor-pointer items-center rounded-lg bg-[var(--dcf-harness-interactive-active)] px-2 text-left text-sm leading-5 text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   sessionStatusSlot: 'flex h-5 w-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
+  forkIcon: 'flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
   statusDot: 'inline-block size-1.5 rounded-full bg-current',
   statusDotWarning: 'text-[var(--dcf-harness-color-warning)]',
   statusSpinner:

@@ -74,6 +74,14 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
   (collapsible, starts open, empty text `pinned.empty`) then Sessões (collapsible, starts open,
   5 ordinary rows with overflow `sessions.expand` / `sessions.collapse`, blank rows always shown
   and not counted). The search button is disabled when the scope has no sessions.
+- **Forks and rewinds** (`nestForkedRows`): a session with `origin: "fork"` renders directly below
+  the row of its `parentSessionId`, indented by its level (`rowIndent`, 16 px per level, capped at
+  4), with one `git-branch` icon and the hidden label `session.forked`; `data-depth` and
+  `aria-level` carry the level. Forks nest recursively and per list (Fixadas and Sessões
+  separately); a fork whose source is not in the list stays at the top level and keeps the icon.
+  Nested rows do not count toward the 5-row limit: they show or hide with their top-level row.
+  A session with `origin: "rewind"` is an ordinary top-level row that takes the place of its
+  source, because sessions with `status: "archived"` are hidden.
 - **All-workspaces mode**: host workspace order, foldable group headers (folder/chevron hover
   swap), no Pinned section (reference parity), 5-row collapse per group, ungrouped bucket
   trails, new-session button per workspace group, first group hosts search/refresh/4th button.

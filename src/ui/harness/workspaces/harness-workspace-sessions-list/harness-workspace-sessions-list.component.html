@@ -436,6 +436,7 @@
           >
             <span [class]="theme.searchResultHeading">
               <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
+              <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
               <span [class]="theme.searchResultTitle">{{ row.title }}</span>
             </span>
             @if (row.workspaceTitle) {
@@ -465,6 +466,19 @@
   </span>
 </ng-template>
 
+<ng-template #forkMark let-row>
+  @if (row.forked) {
+    <span
+      [class]="theme.forkIcon"
+      [attr.title]="'harness.sessionsList.session.forked' | translate"
+      data-testid="sessions-list-fork-icon"
+    >
+      <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
+      <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.session.forked' | translate }}</span>
+    </span>
+  }
+</ng-template>
+
 <ng-template #sessionRow let-row>
   <ngx-decaf-button
     type="button"
@@ -473,12 +487,16 @@
     [className]="row.sessionId === activeSessionId() ? theme.sessionRowSelected : theme.sessionRow"
     [harnessInnerAria]="{
       role: 'listitem',
+      'aria-level': row.depth + 1,
       'aria-current': row.sessionId === activeSessionId() ? 'true' : null,
     }"
+    [ngStyle]="{ 'padding-inline-start': rowIndent(row) + 'px' }"
+    [attr.data-depth]="row.depth"
     [attr.data-testid]="'sessions-list-session-' + row.sessionId"
     (clickEvent)="handleSelectSession(row)"
   >
     <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
+    <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
     <span [class]="theme.sessionTitle">{{
       row.blank ? ('harness.sessionsList.session.new' | translate) : row.title
     }}</span>

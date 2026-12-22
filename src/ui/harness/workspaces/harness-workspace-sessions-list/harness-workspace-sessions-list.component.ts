@@ -66,6 +66,12 @@ import type { IHarnessWorkspaceSessionsListTheme } from "./theme";
 
 const UNGROUPED_KEY = "ungrouped";
 
+/** Indentation of one fork level, in pixels. */
+const FORK_INDENT_PX = 16;
+
+/** Deepest indented fork level; deeper forks align with it so titles stay readable. */
+const MAX_FORK_INDENT_LEVEL = 4;
+
 /** One workspace choice offered by the scoped header selector. */
 export interface IHarnessWorkspaceOption {
   workspaceId: string;
@@ -452,6 +458,18 @@ export class HarnessWorkspaceSessionsList implements IDecafComponent {
     return this.translate.instant(`harness.sessionsList.time.${value.bucket}`, {
       n: value.count,
     });
+  }
+
+  /**
+   * @description Left indentation of a session row.
+   * @summary Grows with the fork level and stops at level 4, so a long chain of
+   * forks still leaves room for the title in the narrow sidebar.
+   * @param {IHarnessSessionRow} row - the rendered row.
+   * @return {number} indentation in pixels; `0` for a top-level row.
+   * @method
+   */
+  rowIndent(row: IHarnessSessionRow): number {
+    return Math.min(row.depth, MAX_FORK_INDENT_LEVEL) * FORK_INDENT_PX;
   }
 
   /**

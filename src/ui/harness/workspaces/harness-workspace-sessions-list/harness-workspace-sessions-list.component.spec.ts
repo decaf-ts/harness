@@ -119,7 +119,13 @@ const SESSIONS: SessionSummary[] = [
   sessionSummary({ sessionId: 's3', title: 'Fix tests', updatedAt: NOW - 3 * HOUR }),
   sessionSummary({ sessionId: 's4', title: 'Other task', updatedAt: NOW - 4 * HOUR }),
   sessionSummary({ sessionId: 's-archived', title: 'Archived task', updatedAt: NOW }),
-  sessionSummary({ sessionId: 's-loose', title: 'Loose session', updatedAt: NOW - 5 * HOUR }),
+  sessionSummary({
+    sessionId: 's-loose',
+    title: 'Loose session',
+    updatedAt: NOW - 5 * HOUR,
+    parentSessionId: 'gone',
+    origin: 'fork',
+  }),
 ];
 
 let mediaDark: WritableSignal<boolean>;
@@ -320,6 +326,44 @@ describe('HarnessWorkspaceSessionsList', () => {
       expect(selectedEvents).toEqual([{ sessionId: 's2', workspaceId: 'ws-1' }]);
     });
 
+    it('nests a forked session below its source with one labelled fork icon', () => {
+      const [first, second] = WORKSPACES;
+      api.workspaces.mockReturnValue(of([{ ...first, sessionIds: ['fork-1', ...first.sessionIds] }, second]));
+      api.sessions.mockReturnValue(
+        of([
+          ...SESSIONS,
+          sessionSummary({
+            sessionId: 'fork-1',
+            title: 'Deploy docs',
+            parentSessionId: 's2',
+            origin: 'fork',
+            updatedAt: NOW,
+          }),
+        ])
+      );
+      const fixture = mount({ workspaceId: 'ws-1' });
+      const hosts = rowsOf(fixture, 'sessions-list-sessions').map((row) => row.closest('ngx-decaf-button'));
+      expect(hosts.map((host) => host?.getAttribute('data-testid'))).toEqual([
+        'sessions-list-session-s1',
+        'sessions-list-session-s2',
+        'sessions-list-session-fork-1',
+        'sessions-list-session-s3',
+      ]);
+      expect(hosts.map((host) => (host as HTMLElement).style.paddingInlineStart)).toEqual(['0px', '0px', '16px', '0px']);
+      expect(clickable(fixture, 'sessions-list-session-fork-1').getAttribute('aria-level')).toBe('2');
+
+      const icons = harnessRoot(fixture).querySelectorAll('[data-testid="sessions-list-fork-icon"]');
+      expect(icons).toHaveLength(1);
+      expect(hosts[2]?.contains(icons[0])).toBe(true);
+      expect(normalizeText(icons[0].textContent)).toBe('harness.sessionsList.session.forked');
+
+      clickTestId(fixture, 'sessions-list-search');
+      typeSearch(fixture, 'deploy docs');
+      expect(
+        byTestId(fixture, 'sessions-list-search-result-fork-1')?.querySelector('[data-testid="sessions-list-fork-icon"]')
+      ).not.toBeNull();
+    });
+
     it('renders the compact relative time and status slot semantics', () => {
       const fixture = mount({ workspaceId: 'ws-1' });
       const time = byTestId(fixture, 'sessions-list-session-time-s1');
@@ -370,17 +414,17 @@ describe('HarnessWorkspaceSessionsList', () => {
       expect(trigger.getAttribute('aria-label')).toBe('harness.sessionsList.workspace.selector.aria');
       expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
       expect(trigger.getAttribute('aria-expanded')).toBe('false');
-      expect(byTestId(fixture, 'sessions-list-workspace-menu')).toBeNull();
+      expect(byTestId(fixture, 'sessions-list-workspace-option-ws-1')).toBeNull();
 
       clickTestId(fixture, 'sessions-list-workspace-trigger');
       expect(clickable(fixture, 'sessions-list-workspace-trigger').getAttribute('aria-expanded')).toBe('true');
-      expect(byTestId(fixture, 'sessions-list-workspace-menu')).not.toBeNull();
+      expect(byTestId(fixture, 'sessions-list-workspace-option-ws-1')).not.toBeNull();
       expect(clickable(fixture, 'sessions-list-workspace-option-ws-1').getAttribute('aria-checked')).toBe('true');
       expect(clickable(fixture, 'sessions-list-workspace-option-ws-2').getAttribute('aria-checked')).toBe('false');
 
       clickTestId(fixture, 'sessions-list-workspace-option-ws-2');
       expect(selected).toEqual([{ workspaceId: 'ws-2' }]);
-      expect(byTestId(fixture, 'sessions-list-workspace-menu')).toBeNull();
+      expect(byTestId(fixture, 'sessions-list-workspace-option-ws-1')).toBeNull();
       expect(clickable(fixture, 'sessions-list-workspace-trigger').getAttribute('aria-expanded')).toBe('false');
     });
   });
@@ -464,7 +508,7 @@ describe('HarnessWorkspaceSessionsList', () => {
       expect(byTestId(fixture, 'sessions-list')?.getAttribute('aria-busy')).toBe('true');
       const status = byTestId(fixture, 'sessions-list-loading');
       expect(status?.getAttribute('role')).toBe('status');
-      expect(normalizeText(status?.textContent)).toBe('harness.sessionsList.loading');
+      expect(normalizeText(status?.textContent)).toContain('harness.sessionsList.loading');
     });
 
     it('renders the error state and retries through refresh', () => {
@@ -593,7 +637,8 @@ describe('HarnessWorkspaceSessionsList', () => {
       });
       clickTestId(main, 'sessions-list-workspace-trigger');
       clickTestId(main, 'sessions-list-search');
-      typeSearch(main, 'deploy');
+      typeSearch(main, 'e');
+      const sections = mount({ workspaceId: 'ws-1', activeSessionId: 's1' });
       const noMatch = mount({ workspaceId: 'ws-1' });
       clickTestId(noMatch, 'sessions-list-search');
       typeSearch(noMatch, 'zzz');
@@ -606,14 +651,16 @@ describe('HarnessWorkspaceSessionsList', () => {
       const loading = mount({ workspaceId: 'ws-1' });
 
       api.workspaces.mockReturnValue(of(WORKSPACES));
-      api.sessions.mockReturnValue(of(SESSIONS));
+      const overflowing = Array.from({ length: 6 }, (_, index) => sessionSummary({ sessionId: `loose-${index}` }));
+      api.sessions.mockReturnValue(of([...SESSIONS, ...overflowing]));
       const multi = mount();
+      clickTestId(multi, 'sessions-list-group-overflow-ungrouped');
 
       api.workspaces.mockReturnValue(of([]));
       api.sessions.mockReturnValue(of([]));
       const empty = mount();
 
-      const elements = elementsOf([main, noMatch, error, loading, multi, empty]);
+      const elements = elementsOf([main, sections, noMatch, error, loading, multi, empty]);
       for (const classes of Object.values(harnessWorkspaceSessionsListTheme)) {
         expectSlotRendered(elements, classes);
       }

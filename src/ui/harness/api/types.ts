@@ -1506,7 +1506,8 @@ export interface AgenticSessionEvent {
  * @description One persisted harness session as listed by `GET /sessions`.
  * @summary Lightweight projection used to populate the workspace session
  * surface; the log itself is read separately through
- * `GET /sessions/:id/events`.
+ * `GET /sessions/:id/events`. A child session names its source in
+ * `parentSessionId` and how it was created in `origin` (`"fork"`, `"rewind"`).
  * @interface SessionSummary
  * @category Harness UI
  * @memberOf module:for-angular/harness-ui/api
@@ -1518,6 +1519,8 @@ export interface SessionSummary {
   status?: string;
   createdAt: number | string;
   updatedAt: number | string;
+  parentSessionId?: string;
+  origin?: string;
 }
 
 /**

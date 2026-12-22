@@ -3,7 +3,8 @@
  * @summary Unit coverage for the pure sessions list model: relative-time
  * thresholds and invalid timestamps, query sanitization, 5-row collapse with
  * blank rows, pinned partition, grouping/order modes, workspace membership,
- * archived hiding, activity status mapping and local search.
+ * archived hiding, fork nesting and rewind continuation, activity status
+ * mapping and local search.
  */
 import { describe, expect, it } from 'vitest';
 import type { SessionSummary, WorkspaceView } from '../../api/types';
@@ -21,7 +22,7 @@ import {
   timestampOf,
   workspaceLabel,
 } from './harness-session-list.model';
-import type { IHarnessSessionListSession } from './harness-session-list.model';
+import type { IHarnessSessionListSession, IHarnessSessionRow } from './harness-session-list.model';
 
 const NOW = 1_800_000_000_000;
 const DAY = 86_400_000;
@@ -274,6 +275,73 @@ describe('harness-session-list.model', () => {
       expect(group.workspaceId).toBe('missing');
       expect(group.title).toBe('missing');
       expect(group.rows).toEqual([]);
+    });
+  });
+
+  describe('fork nesting', () => {
+    const fork = (id: string, parentSessionId: string, updatedAt = NOW): IHarnessSessionListSession =>
+      session(id, { parentSessionId, origin: 'fork', workspaceId: 'ws', updatedAt });
+    const root = (id: string, updatedAt: number): IHarnessSessionListSession =>
+      session(id, { workspaceId: 'ws', updatedAt });
+    const shape = (rows: readonly IHarnessSessionRow[]): [string, number, boolean][] =>
+      rows.map((row) => [row.sessionId, row.depth, row.forked]);
+    const derive = (sessions: IHarnessSessionListSession[], pinnedSessionIds: string[] = []) =>
+      deriveGroups({ workspaces: [workspace('ws')], sessions, workspaceId: 'ws', pinnedSessionIds })[0];
+
+    it('lists every fork once, directly below its source, recursively', () => {
+      const group = derive([
+        fork('grandchild', 'child-a'),
+        fork('child-b', 'old', NOW - 3000),
+        fork('child-a', 'old', NOW - 2000),
+        root('new', NOW - 4000),
+        root('old', NOW - 5000),
+      ]);
+      const expected = [
+        ['new', 0, false],
+        ['old', 0, false],
+        ['child-a', 1, true],
+        ['grandchild', 2, true],
+        ['child-b', 1, true],
+      ];
+      expect(shape(group.rows)).toEqual(expected);
+      expect(shape(group.unpinnedRows)).toEqual(expected);
+    });
+
+    it('keeps a fork whose source is not listed at the top level', () => {
+      expect(shape(derive([fork('orphan', 'gone'), root('a', NOW - 1000)]).rows)).toEqual([
+        ['orphan', 0, true],
+        ['a', 0, false],
+      ]);
+    });
+
+    it('nests inside each section when only the source is pinned', () => {
+      const group = derive([root('source', NOW - 1000), fork('child', 'source')], ['source']);
+      expect(shape(group.pinnedRows)).toEqual([['source', 0, false]]);
+      expect(shape(group.unpinnedRows)).toEqual([['child', 0, true]]);
+    });
+
+    it('does not lose rows whose lineage is circular', () => {
+      const rows = derive([fork('a', 'b'), fork('b', 'a'), fork('self', 'self')]).rows;
+      expect(rows.map((row) => row.sessionId).sort()).toEqual(['a', 'b', 'self']);
+    });
+
+    it('shows only the last child of a chain of rewinds, as an ordinary top-level row', () => {
+      const rewound = { origin: 'rewind', workspaceId: 'ws' };
+      const group = derive([
+        session('source', { workspaceId: 'ws', status: 'archived' }),
+        session('first', { ...rewound, parentSessionId: 'source', status: 'archived' }),
+        session('second', { ...rewound, parentSessionId: 'first', status: 'active' }),
+      ]);
+      expect(shape(group.rows)).toEqual([['second', 0, false]]);
+    });
+
+    it('keeps a fork next to its source when the group collapses', () => {
+      const roots = Array.from({ length: 7 }, (_, index) => root(`s${index}`, NOW - index * 1000));
+      const rows = derive([...roots, fork('child-shown', 's4'), fork('child-hidden', 's5')]).unpinnedRows;
+      const result = collapseSessionRows(rows, true);
+      expect(result.visible.map((row) => row.sessionId)).toEqual(['s0', 's1', 's2', 's3', 's4', 'child-shown']);
+      expect(result.hiddenCount).toBe(3);
+      expect(result.canToggle).toBe(true);
     });
   });
 
