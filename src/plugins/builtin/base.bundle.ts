@@ -20,6 +20,7 @@ import {
   registerSessionTitleEventType,
 } from "../../core/session/titles";
 import { SkillFsProvider } from "../../core/skills/SkillFsProvider";
+import { SkillInvocationService } from "../../core/skills/SkillInvocationService";
 import {
   FsEditTool,
   FsListTool,
@@ -608,6 +609,21 @@ export const baseBundle: HarnessBundle = {
     if (ctx.skillCatalog) {
       ctx.effect(ctx.skillCatalog.initialize(ctx.context));
     }
+
+    const skillInvocation = new SkillInvocationService();
+    ctx.effect(
+      skillInvocation.initialize(
+        {
+          bus: ctx.bus,
+          sessions: ctx.sessions,
+          skills: ctx.skills,
+          ...(ctx.commands
+            ? { isHostCommand: (name: string) => ctx.commands!.has(name) }
+            : {}),
+        },
+        ctx.context
+      )
+    );
 
     const sourceRoot = resolveHarnessSourceRoot();
     ctx.effect(

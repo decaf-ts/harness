@@ -69,10 +69,24 @@ async function service<T>(key: string): Promise<T> {
   return Service.get<T>(key);
 }
 
+interface CapturedRequest {
+  messages?: Array<{ role?: string; content?: unknown }>;
+}
+
+interface EventBusLike {
+  register: (
+    event: string,
+    mode: string,
+    handler: (payload: any) => any
+  ) => () => void;
+}
+
 describe("harness server integration: skills parity", () => {
   let server: HarnessServer;
   let baseUrl = "";
   let api: SessionsApiLike;
+  let captured: CapturedRequest[] = [];
+  let disposeObserver: (() => void) | undefined;
 
   async function bootServer(): Promise<void> {
     server = await bootHarness({
@@ -173,9 +187,15 @@ describe("harness server integration: skills parity", () => {
     );
 
     await bootServer();
+    const bus = await service<EventBusLike>("harness-event-bus");
+    disposeObserver = bus.register("agent/request", "serial", (payload) => {
+      captured.push(JSON.parse(JSON.stringify(payload)));
+      return payload;
+    });
   });
 
   afterAll(async () => {
+    disposeObserver?.();
     await server?.close();
   });
 
@@ -727,5 +747,157 @@ describe("harness server integration: skills parity", () => {
       "ONLY MODEL BODY"
     );
     await resetSkills();
+  });
+
+  it("[C12] /review-pr now sends the literal text plus one durable user-role skill_content block that stays on later turns", async () => {
+    await resetSkills();
+    const sessionId = await createSession("slash invocation");
+    captured = [];
+    await sendAndWait(sessionId, "/review-pr now");
+    const history = await eventsOf(sessionId);
+    const userEvents = history.filter((event) => event.type === "user/message");
+    expect(userEvents).toHaveLength(1);
+    const developerEvents = history.filter(
+      (event) => event.type === "developer/message"
+    );
+    expect(developerEvents).toHaveLength(1);
+    expect(developerEvents[0].payload.source).toEqual({
+      kind: "skill",
+      name: "review-pr",
+    });
+    expect(developerEvents[0].payload.message.role).toBe("user");
+    expect(developerEvents[0].payload.message.content).toContain(
+      '<skill_content name="review-pr">'
+    );
+    expect(developerEvents[0].payload.message.content).toContain(
+      "Follow the PR review checklist."
+    );
+
+    const firstRequest = captured[captured.length - 1];
+    const texts = (firstRequest.messages ?? []).map((message) => {
+      const content = message.content;
+      if (typeof content === "string") return content;
+      if (Array.isArray(content)) {
+        return content
+          .map((block: any) =>
+            typeof block === "string" ? block : String(block?.text ?? "")
+          )
+          .join("\n");
+      }
+      return "";
+    });
+    const userIndex = texts.findIndex(
+      (text) =>
+        text.includes("/review-pr now") &&
+        !text.includes('<skill_content name="review-pr">')
+    );
+    const skillIndex = texts.findIndex((text) =>
+      text.includes('<skill_content name="review-pr">')
+    );
+    expect(userIndex).toBeGreaterThanOrEqual(0);
+    expect(skillIndex).toBeGreaterThan(userIndex);
+
+    captured = [];
+    await sendAndWait(sessionId, "later turn");
+    const laterRequest = captured[captured.length - 1];
+    const laterTexts = (laterRequest.messages ?? []).map((message) => {
+      const content = message.content;
+      if (typeof content === "string") return content;
+      if (Array.isArray(content)) {
+        return content
+          .map((block: any) =>
+            typeof block === "string" ? block : String(block?.text ?? "")
+          )
+          .join("\n");
+      }
+      return "";
+    });
+    expect(
+      laterTexts.some((text) =>
+        text.includes('<skill_content name="review-pr">')
+      )
+    ).toBe(true);
+    expect(await catalogEvents(sessionId)).toHaveLength(1);
+  });
+
+  it("[C14] /nope, an excluded name and a user-invocable false skill each send plain text with no injection", async () => {
+    await resetSkills();
+    const sessionId = await createSession("no injection");
+    captured = [];
+    await sendAndWait(sessionId, "/nope please");
+    await sendAndWait(sessionId, "/only-model please");
+    await saveSkills({
+      catalogDescriptionMaxLength: 500,
+      excludedSkills: ["review"],
+      customRoots: [],
+      watch: true,
+    });
+    try {
+      await sendAndWait(sessionId, "/review please");
+    } finally {
+      await saveSkills({
+        catalogDescriptionMaxLength: 500,
+        excludedSkills: [],
+        customRoots: [],
+        watch: true,
+      });
+    }
+    const history = await eventsOf(sessionId);
+    expect(
+      history.filter((event) => event.type === "developer/message")
+    ).toHaveLength(0);
+    for (const request of captured) {
+      expect(JSON.stringify(request.messages ?? [])).not.toContain(
+        '<skill_content name='
+      );
+    }
+  });
+
+  it("[C5] an excluded name is absent from the catalog and GET /skills, the skill tool returns unknown, and /name injects nothing", async () => {
+    await resetSkills();
+    await saveSkills({
+      catalogDescriptionMaxLength: 500,
+      excludedSkills: ["review-pr"],
+      customRoots: [],
+      watch: true,
+    });
+    try {
+      const httpCatalog = await request<Array<Record<string, any>>>(
+        `${baseUrl}/skills`
+      );
+      expect(httpCatalog.body.some((entry) => entry.name === "review-pr")).toBe(
+        false
+      );
+      const skills = await service<SkillsServiceLike>("harness-skills");
+      const snapshot = await skills.snapshot();
+      expect(
+        snapshot.skills.some((entry) => entry.name === "review-pr")
+      ).toBe(false);
+
+      const sessionId = await createSession("excluded slash");
+      const tools = await service<{
+        execute: (
+          sessionId: string,
+          batch: Array<{ id: string; name: string; args: Record<string, any> }>
+        ) => Promise<Array<{ isError: boolean; content: string }>>;
+      }>("harness-tools");
+      const results = await tools.execute(sessionId, [
+        {
+          id: "excluded-call",
+          name: "skill",
+          args: { name: "review-pr" },
+        },
+      ]);
+      expect(results[0]?.isError).toBe(true);
+      expect(results[0]?.content).toMatch(/unknown/i);
+
+      await sendAndWait(sessionId, "/review-pr now");
+      const history = await eventsOf(sessionId);
+      expect(
+        history.filter((event) => event.type === "developer/message")
+      ).toHaveLength(0);
+    } finally {
+      await resetSkills();
+    }
   });
 });
