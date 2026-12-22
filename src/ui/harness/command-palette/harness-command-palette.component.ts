@@ -119,6 +119,10 @@ export class HarnessCommandPaletteComponent implements IDecafComponent {
   readonly query = signal("");
   /** Index of the keyboard-active option within the filtered list. */
   readonly activeIndex = signal(0);
+  /** Element focused when the palette opened; receives focus again when it closes. */
+  private lastTrigger: HTMLElement | null = null;
+  /** Whether the previous effect pass saw the palette open. */
+  private wasOpen = false;
 
   /** Id of the listbox controlling the search input, derived from {@link uid}. */
   readonly listId = computed(() => `${this.uid()}-list`);
@@ -165,12 +169,28 @@ export class HarnessCommandPaletteComponent implements IDecafComponent {
         return;
       }
       if (this.open()) {
+        if (!this.wasOpen) {
+          const active = document.activeElement;
+          if (
+            active instanceof HTMLElement &&
+            !this.host.nativeElement.contains(active)
+          ) {
+            this.lastTrigger = active;
+          }
+        }
+        this.wasOpen = true;
         this.activeIndex.set(0);
         const input = this.searchInput()?.nativeElement.querySelector("input");
         input?.focus();
         input?.select();
       } else {
         this.query.set("");
+        if (this.wasOpen) {
+          this.wasOpen = false;
+          const trigger = this.lastTrigger;
+          this.lastTrigger = null;
+          trigger?.focus();
+        }
       }
     });
     effect(() => {
@@ -288,7 +308,8 @@ export class HarnessCommandPaletteComponent implements IDecafComponent {
   }
 
   /**
-   * @description Closes the palette and emits `dismissed` when it was open.
+   * @description Closes the palette and emits `dismissed` when it was open. Focus returns to
+   * the element that was focused when the palette opened.
    * @returns {void}
    */
   close(): void {

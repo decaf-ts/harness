@@ -27,7 +27,7 @@
   }
 
   @if (visibleMessageActions().length) {
-    <div [ngClass]="t.overflow" data-testid="chat-message-actions-overflow">
+    <div [ngClass]="t.overflow" data-testid="chat-message-actions-overflow" (keydown.escape)="closeMenu()">
       <ngx-decaf-button
         #moreButton
         type="button"
@@ -45,7 +45,7 @@
 
       @if (menuOpen()) {
         <div [ngClass]="t.backdrop" aria-hidden="true" data-testid="chat-message-actions-backdrop" (click)="closeMenu()"></div>
-        <div [ngClass]="t.menu" role="menu" tabindex="-1" data-testid="chat-message-actions-menu" [attr.aria-label]="'component.agent.messageActions.more' | translate" (keydown.escape)="closeMenu()">
+        <div [ngClass]="t.menu" role="menu" tabindex="-1" data-testid="chat-message-actions-menu" [attr.aria-label]="'component.agent.messageActions.more' | translate">
           @for (action of visibleMessageActions(); track action.id) {
             <ngx-decaf-button
               type="button"
