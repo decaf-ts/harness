@@ -139,6 +139,23 @@ describe('WorkspaceService fork and rewind', () => {
     await vi.waitFor(() => expect(service.approvalMode()).toBe('agent'), { timeout: 4000 });
   });
 
+  it('stops polling the terminal plugin once it answers 404', async () => {
+    api.terminalInteractions.mockRejectedValue({ code: 404 });
+    TestBed.tick();
+    await vi.waitFor(() => expect(api.sessionApprovals.mock.calls.length).toBeGreaterThan(1), { timeout: 4000 });
+    expect(api.terminalInteractions).toHaveBeenCalledTimes(1);
+    // The next conversation asks again: the plugin may have been turned on.
+    service.activeSessionId.set('child');
+    TestBed.tick();
+    await vi.waitFor(() => expect(api.terminalInteractions).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps polling the terminal plugin after any other failure', async () => {
+    api.terminalInteractions.mockRejectedValue({ code: 500 });
+    TestBed.tick();
+    await vi.waitFor(() => expect(api.terminalInteractions.mock.calls.length).toBeGreaterThan(1), { timeout: 4000 });
+  });
+
   it('shows and answers the approval a tool is waiting for', async () => {
     api.sessionApprovals.mockResolvedValue([{ id: 'a1', tool: 'shell', args: {}, createdAt: 1 }]);
     TestBed.tick();

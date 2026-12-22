@@ -272,6 +272,8 @@ export class WorkspaceService {
   /** Mode write in flight; a message waits for it. */
   private permissionWrite: Promise<void> | null = null;
   private permissionSeq = 0;
+  /** Session whose terminal surface answered 404: the plugin is off, so it is not polled. */
+  private terminalOffFor: string | null = null;
   /** Session whose mode the composer shows. */
   private permissionOf: string | null = null;
   /** Session whose mode could not be read yet; the poll reads it again. */
@@ -440,6 +442,8 @@ export class WorkspaceService {
     effect(() => {
       const sessionId = this.activeSessionId();
       untracked(() => {
+        // Every conversation opened asks once: the plugin may have been turned on.
+        this.terminalOffFor = null;
         this.pendingApprovals.set([]);
         this.approvalRefreshSeq += 1;
         if (sessionId) void this.refreshPendingApprovals();
@@ -504,6 +508,17 @@ export class WorkspaceService {
     }
   }
 
+  /** Interactions of the terminal plugin; a 404 ends the polling of this conversation. */
+  private async terminalApprovals(sessionId: string): Promise<TerminalInteractionSnapshot[]> {
+    if (this.terminalOffFor === sessionId) return [];
+    try {
+      return await this.api.terminalInteractions(sessionId, { quiet: true });
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code === 404) this.terminalOffFor = sessionId;
+      return [];
+    }
+  }
+
   /**
    * Reload the pending approval interactions of the active session.
    * @summary Requests the terminal interactions quietly; a disabled terminal plugin (404), a
@@ -519,7 +534,7 @@ export class WorkspaceService {
     // Two sources: the approval broker, and the terminal plugin when it is on.
     const [requests, interactions] = await Promise.all([
       this.api.sessionApprovals(sessionId).catch(() => []),
-      this.api.terminalInteractions(sessionId, { quiet: true }).catch(() => []),
+      this.terminalApprovals(sessionId),
     ]);
     if (seq !== this.approvalRefreshSeq || this.activeSessionId() !== sessionId) return;
     const broker = (Array.isArray(requests) ? requests : []).map(
