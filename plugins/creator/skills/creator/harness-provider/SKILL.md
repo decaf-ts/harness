@@ -63,7 +63,7 @@ import { llmProvider } from "@decaf-ts/harness";
 // A published plugin imports the host's exported base class instead.
 import {
   BaseLlmService,
-  DeepSeekHttpClient,
+  ChatCompletionsClient,
   resolveLlmConfig,
   type LlmServiceConfig,
 } from "../../../../src/core/llm/LlmService.js";
@@ -118,7 +118,7 @@ export class NotesLlmService extends BaseLlmService {
   }
 
   protected createClient(config: LlmServiceConfig) {
-    return new DeepSeekHttpClient(config); // OpenAI-compatible transport
+    return new ChatCompletionsClient(config); // OpenAI-compatible transport
   }
 }
 ```

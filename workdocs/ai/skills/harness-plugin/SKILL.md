@@ -24,7 +24,8 @@ a new one.
 | Keep a list of records | one `@table` model, one row per record | [persistence](./references/persistence.md) |
 | Share data between server, screen or plugins | one model or type in the owner's `src/shared` | [feature-end-to-end](./references/feature-end-to-end.md) |
 | Draw a screen, panel, menu or dialog | often nothing: reuse or wrap | skill `harness-ui-components` |
-| Draw a settings form | a decorated model, no component | [persistence](./references/persistence.md), Choices |
+| Draw a settings form | a decorated model, no component | skill `harness-ui-components`, `references/screen-from-model.md` |
+| Draw a settings screen with parts that work together | a layout, in `src/ui/layout/` of the plugin | skill `harness-ui-components`, `references/screen-with-layout.md` |
 | Bring a feature from another application | the same behaviour in our structure | [porting](./references/porting.md) |
 
 **A feature with data and a screen needs both skills, this one and `harness-ui-components`.** Load the

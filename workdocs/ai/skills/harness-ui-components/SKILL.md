@@ -19,6 +19,8 @@ component only when a task asks (the migration of `src/ui/harness` is planned in
 |:--|:--|
 | Write any component | [which-component](./references/which-component.md): what we already have, when to wrap, when a new one is allowed |
 | Add a menu, a selector, a confirmation or a large panel | [menus-and-dialogs](./references/menus-and-dialogs.md) |
+| Build the settings screen of a plugin with one form | [screen-from-model](./references/screen-from-model.md): the entry points at the model |
+| Build one with parts that work together, such as a form and its list | [screen-with-layout](./references/screen-with-layout.md) |
 | Load or save data | [transport](./references/transport.md) |
 | Show or edit something the server keeps | skill `harness-plugin`, `references/feature-end-to-end.md`: the model is the one in `src/shared`, never another one here |
 | Style | `decaf-angular-styling`, and Styling below |
@@ -126,17 +128,17 @@ File and folder names:
 Owner rule, 2026-12-22. The path already says where you are: the repository is the harness and the
 folder says which plugin. A component folder and every file in it (`.component.ts`, `.html`, `.scss`,
 `.spec.ts`, `theme.ts`, `README.md`) never repeat `harness` or the plugin name. Inside a plugin a
-component is named only by what it is: `card`, `list`, `item`, `page`, `settings`, `manager`.
+component is named only by what it is: `card`, `list`, `item`, `settings`, `models`.
 
-Class names do not change with it: they keep the full `DcfHarness<Name><Type>` form, plugin or domain
-included (Naming below).
+Class names do not change with it: a class is its path written out. `Dcf` is our prefix, then the repository
+(`Harness`), the plugin as its folder is named (`Providers`, not `Provider`), what it is (`List`) and the type
+(`Component`).
 
 | File | Class |
 |:--|:--|
-| `plugins/providers/src/ui/components/settings/settings.component.ts` | `DcfHarnessProvidersSettingsComponent` |
-| `plugins/providers/src/ui/components/page/page.component.ts` | `DcfHarnessProvidersPage` |
-| `plugins/providers/src/ui/components/manager/manager.component.ts` | `DcfHarnessProviderManagerComponent` |
-| `plugins/workspaces/src/ui/components/card/card.component.ts` | `DcfHarnessWorkspaceCardComponent` |
+| `plugins/providers/src/ui/components/list/list.component.ts` | `DcfHarnessProvidersListComponent` |
+| `plugins/providers/src/ui/components/models/models.component.ts` | `DcfHarnessProvidersModelsComponent` |
+| `plugins/settings/src/ui/components/card/card.component.ts` | `DcfHarnessSettingsCardComponent` |
 
 - Applies to everything created from now on. Existing folders and files are renamed gradually, not as a task of its
   own. Existing paths cited in the harness skills predate the rule: read them, do not copy their names.
@@ -153,8 +155,7 @@ Owner rule, 2026-12-21. Applies to every class created from now on under
 - Suffix by Angular type: `Component`, `Directive`, `Service`, `Pipe`, `Guard`.
   A screen built as a component in `src/ui` is still a `Component`
   (`DcfHarnessBoardPageComponent`, not `HarnessBoardPage`); the `Page` suffix
-  belongs to routed pages in `src/frontend` (`decaf-angular-pages`). Exception named by the owner:
-  `DcfHarnessProvidersPage`.
+  belongs to routed pages in `src/frontend` (`decaf-angular-pages`).
 - The selector is the kebab name without `Dcf` (`ngx-decaf-harness-board-page`). File names follow
   File and folder names above.
 - Interfaces, types and theme constants take no `Dcf`: `I<Name>Theme`,
@@ -175,6 +176,10 @@ are public API, and the rename is planned as its own task. Existing names on
   (they flip under `.dcf-palette-dark`), or Tailwind palette tokens with the
   `dark:` pair. Never `prefers-color-scheme`.
 - New classes and hooks use the `dcf-` prefix. Library components before native elements.
+- **A library component is changed only through variables.** Our `.css` and `.scss` files never restyle an input,
+  select, checkbox, button, card, menu or `ion-*` element: set the variable it reads, in
+  `src/ui/harness/styles/variables.css` or `tokens.css`. When no variable serves, the change belongs in the library.
+  Rules about how something looks are only for components of ours.
 
 ## Before reporting done
 
