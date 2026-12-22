@@ -158,6 +158,12 @@ export type PresetDecisionKind = "allow" | "ask" | "deny";
  * A named permission preset.
  */
 export interface PermissionPresetSpec {
+  /**
+   * Calls that run without a prompt under `ask`: `edits` the file edit tools,
+   * `all` every guarded tool except plugin changes and, without an OS sandbox,
+   * commands.
+   */
+  allow?: "edits" | "all";
   name: string;
   sandbox: SandboxMode;
   approval: ApprovalPolicy;
@@ -214,3 +220,14 @@ export interface PresetGateTarget {
  * Preset name used when a session selects custom permissions.
  */
 export const CUSTOM_PRESET = "custom";
+
+/** The approval modes of the composer, narrowest first. */
+export const PERMISSION_MODE_PRESETS = {
+  agent: "ask",
+  edits: "workspace-write",
+  auto: "auto",
+  full: "danger-full-access",
+} as const;
+
+/** One approval mode of the composer. */
+export type PermissionMode = keyof typeof PERMISSION_MODE_PRESETS;

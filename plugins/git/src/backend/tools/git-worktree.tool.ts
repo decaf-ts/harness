@@ -59,10 +59,18 @@ function sandboxPolicyFor(
       service.isConfigured() &&
       typeof service.resolve === "function"
     ) {
-      return service.resolve({
-        sessionId: context.sessionId,
-        workspaceRoot: context.workspaceRoot,
-      }) as SandboxPolicy;
+      try {
+        return service.resolve({
+          sessionId: context.sessionId,
+          workspaceRoot: context.workspaceRoot,
+        }) as SandboxPolicy;
+      } catch {
+        // A policy that cannot be resolved never allows a write.
+        return {
+          mode: "read-only",
+          workspaceRoot: context.workspaceRoot,
+        } as SandboxPolicy;
+      }
     }
   } catch {
     // No configured sandbox: the tool keeps its workspace-confinement checks.

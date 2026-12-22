@@ -13,6 +13,7 @@ import {
   TOOL_POST_EXECUTE_EVENT,
   TOOL_PRE_EXECUTE_EVENT,
   type ToolApprovalHandler,
+  type ToolApprovalPolicy,
   type ToolDeadline,
   type ToolGuardMode,
   type ToolPipelineContext,
@@ -140,6 +141,8 @@ export interface ToolRegistryConfig {
   guardMode: ToolGuardMode;
   workspaceRoot: string;
   approvalHandler?: ToolApprovalHandler;
+  /** Per-session verdict asked before the guard mode applies. */
+  approvalPolicy?: ToolApprovalPolicy;
   maxConcurrent: number;
 }
 
@@ -718,7 +721,11 @@ export class ToolRegistry extends Service {
     this.guardDisposer = this.bus.register(
       TOOL_PRE_EXECUTE_EVENT,
       "bail",
-      createGuardListener(this.config.guardMode, this.config.approvalHandler)
+      createGuardListener(
+        this.config.guardMode,
+        this.config.approvalHandler,
+        this.config.approvalPolicy
+      )
     );
   }
 

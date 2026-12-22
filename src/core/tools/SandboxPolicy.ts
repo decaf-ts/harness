@@ -672,6 +672,16 @@ export class SandboxPolicyService extends Service {
   }
 
   /**
+   * @description Whether a registered runner confines commands at OS level
+   * @return {boolean} `false` while only the logical policy applies.
+   * @method isEnforced
+   * @memberOf SandboxPolicyService
+   */
+  isEnforced(): boolean {
+    return this.registeredProviders.size > 0;
+  }
+
+  /**
    * @description Returns a copy of the configured sandbox policy defaults
    * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
    * @return {Readonly<SandboxPolicyConfig>} current default policy settings.

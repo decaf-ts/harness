@@ -4,6 +4,7 @@ import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
   APPROVAL_ACCESS_SERVICE_KEY,
   APPROVAL_TOKEN_HEADER,
+  approvalAccessConfigured,
   resolveApprovalAccessConfig,
   verifyApprovalAccess,
   type ApprovalAccessGrant,
@@ -44,6 +45,30 @@ export interface ApprovalSession {
 export class ApprovalAccessService extends Service {
   private readonly nonces = new Map<string, NonceRecord>();
   private readonly maxNonces = 1024;
+  private bootToken?: string;
+
+  /**
+   * @description Create the approval token of this process, when none is configured
+   * @summary Held in memory only (never in the environment, which child
+   * processes inherit). The caller shows it to the person who started the server.
+   * @return {string | undefined} the token, or `undefined` when a credential is
+   * configured.
+   * @method
+   */
+  issueBootToken(): string | undefined {
+    if (approvalAccessConfigured(resolveApprovalAccessConfig(process.env))) {
+      return undefined;
+    }
+    this.bootToken ??= randomBytes(24).toString("base64url");
+    return this.bootToken;
+  }
+
+  private config() {
+    const config = resolveApprovalAccessConfig(process.env);
+    return this.bootToken && !approvalAccessConfigured(config)
+      ? { ...config, approvalToken: this.bootToken }
+      : config;
+  }
 
   /**
    * @description Verifies a human approval credential from request headers
@@ -86,7 +111,7 @@ export class ApprovalAccessService extends Service {
     ...args: MaybeContextualArg<any>[]
   ): ApprovalSession {
     const { log } = this.logCtx(withHarnessContext(args), this.issueSession);
-    const config = resolveApprovalAccessConfig(process.env);
+    const config = this.config();
     const decision = verifyApprovalAccess(headers, { config });
     if (!decision.allowed) {
       log.warn("Rejected an approval session request", {
@@ -131,7 +156,7 @@ export class ApprovalAccessService extends Service {
   }
 
   private decide(headers?: ApprovalAccessHeaders) {
-    const config = resolveApprovalAccessConfig(process.env);
+    const config = this.config();
     return verifyApprovalAccess(headers, {
       config,
       consumeNonce: (token) => this.consume(token),

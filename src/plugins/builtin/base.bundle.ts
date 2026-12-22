@@ -855,6 +855,22 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       "harness-permissions"
     );
     ctx.effect(registerInteractionEventTypes());
+    // One default for the sandbox and the presets; selections are stored by the
+    // adapter of the session log.
+    await permissionPresets.initialize(
+      {
+        alias: ctx.sessions.adapterAlias,
+        defaultPreset: resolveSandboxMode(),
+      },
+      ctx.context
+    );
+    tools.configure(
+      { approvalPolicy: (payload) => permissionPresets.authorize(payload) },
+      ctx.context
+    );
+    ctx.effect(() =>
+      tools.configure({ approvalPolicy: undefined }, ctx.context)
+    );
     ctx.effect(
       tools.register(new PermissionPresetTool(permissionPresets), ctx.context)
     );

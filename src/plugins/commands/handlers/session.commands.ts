@@ -65,6 +65,9 @@ export interface PermissionCommandDependencies {
   permissionPresets: {
     readonly names: readonly string[];
     current(sessionId: string, ...args: any[]): Promise<string>;
+    /** Whether widening is left to the approval mode selector. */
+    humanWidening?: boolean;
+    widens?(sessionId: string, preset: string): Promise<boolean>;
     select(sessionId: string, preset: string, ...args: any[]): Promise<unknown>;
   };
   context?: unknown;
@@ -104,6 +107,15 @@ export function createPermissionCommandHandler(
       return {
         kind: "error",
         text: `unknown preset "${input}" (available: ${names.join(", ")})`,
+      };
+    }
+    if (
+      deps.permissionPresets.humanWidening &&
+      (await deps.permissionPresets.widens?.(sessionId, input))
+    ) {
+      return {
+        kind: "error",
+        text: `preset ${input} is wider than the current one: choose it in the approval mode selector`,
       };
     }
     await deps.permissionPresets.select(sessionId, input, ...args);

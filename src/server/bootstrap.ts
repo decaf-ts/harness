@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { APPROVAL_ACCESS_SERVICE_KEY } from "@decaf-ts/harness-plugin-sdk/shared";
+import type { ApprovalAccessService } from "./auth/approval-access";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import "../core/events/EventBus";
 import "../core/registry/HarnessRegistry";
@@ -2393,6 +2395,15 @@ export async function bootstrapHarnessServer(
     defaultModel: defaultModels,
     async listen(): Promise<HarnessServer> {
       await app.listen(port, host);
+      const approvalToken = Service.get<ApprovalAccessService>(
+        APPROVAL_ACCESS_SERVICE_KEY
+      ).issueBootToken();
+      // Written to the terminal, not to the logger, which may persist it.
+      if (approvalToken) {
+        process.stderr.write(
+          `Approval token of this run (paste it in the page when asked): ${approvalToken}\n`
+        );
+      }
       log.info(`Harness server listening on http://${host}:${port}`, {
         profile: profile.name,
       });

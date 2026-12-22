@@ -170,6 +170,8 @@ function statusLine(session: PtySessionViewLike): string {
  * is configured.
  */
 export class PtyTool extends Tool {
+  /** Sandbox mode each open terminal was confined with. */
+  private readonly modes = new Map<string, string>();
   readonly name = "pty";
   readonly description =
     "Open and control a persistent interactive terminal session. State survives across calls: open a program once, then write input, read scrollback, or fetch the current screen after reconnecting. Use bash_persistent when you only need shell commands.";
@@ -229,7 +231,7 @@ export class PtyTool extends Tool {
       case "open":
         return this.open(args, context, owner);
       case "write":
-        return this.write(args, owner);
+        return this.write(args, owner, context);
       case "read":
         return this.read(args, owner);
       case "screen":
@@ -340,6 +342,7 @@ export class PtyTool extends Tool {
       ...(typeof args.cols === "number" ? { cols: args.cols } : {}),
       ...(context.signal ? { signal: context.signal } : {}),
     });
+    if (policy) this.modes.set(session.sessionId, policy.mode);
     return {
       content: `opened pty session ${session.sessionId} (${session.type}) in ${cwd}\n${session.motd ?? ""}`.trimEnd(),
       meta: {
@@ -354,9 +357,22 @@ export class PtyTool extends Tool {
 
   private async write(
     args: Record<string, any>,
-    owner: string
+    owner: string,
+    context: ToolExecutionContext
   ): Promise<ToolOutput> {
     const sessionId = requireSessionId(args);
+    const spawned = this.modes.get(sessionId);
+    const current = resolveConfiguredSandbox(this.sandbox)?.resolve({
+      sessionId: context.sessionId,
+      workspaceRoot: context.workspaceRoot || this.workspaceRoot,
+    }).mode;
+    if (spawned && current && spawned !== current) {
+      await this.pty.kill(owner, sessionId, "pty sandbox mode changed");
+      this.modes.delete(sessionId);
+      throw new HarnessError(
+        `pty session ${sessionId} was closed: the sandbox mode changed; open a new one`
+      );
+    }
     const data = args.data;
     if (typeof data !== "string") {
       throw new HarnessError("pty write requires a string data field");

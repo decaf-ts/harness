@@ -52,12 +52,27 @@ export const DEFAULT_PERMISSION_PRESETS: Record<string, PermissionPresetSpec> = 
     description:
       "Inspect files and run read-only tools; mutating tools are denied.",
   },
+  ask: {
+    name: "Ask before changes",
+    sandbox: "workspace-write",
+    approval: "ask",
+    description: "Every change inside the workspace requires approval.",
+  },
   "workspace-write": {
+    allow: "edits",
     name: "Workspace write",
     sandbox: "workspace-write",
     approval: "ask",
     description:
       "Write inside the workspace; wider actions require approval.",
+  },
+  auto: {
+    name: "Auto",
+    sandbox: "workspace-write",
+    approval: "ask",
+    allow: "all",
+    description:
+      "Act inside the workspace without prompts when the sandbox confines commands.",
   },
   "danger-full-access": {
     name: "Full access",
@@ -80,6 +95,29 @@ export const DEFAULT_PERMISSION_PRESET_CONFIG: Required<
   presets: DEFAULT_PERMISSION_PRESETS,
   defaultPreset: "workspace-write",
 };
+
+const FILE_EDIT_TOOLS: ReadonlySet<string> = new Set([
+  "fs_write",
+  "fs_edit",
+  "str_replace",
+  "apply_patch",
+]);
+
+const COMMAND_TOOLS: ReadonlySet<string> = new Set([
+  "shell",
+  "bash_persistent",
+  "pty",
+  "job_create",
+  "terminal_create",
+  "terminal_send",
+]);
+
+/** How wide one preset is; a higher number allows more without asking. */
+function rankOf(spec: PermissionPresetSpec): number {
+  if (spec.sandbox === "read-only") return 0;
+  if (spec.sandbox === "danger-full-access") return 4;
+  return spec.allow === "all" ? 3 : spec.allow === "edits" ? 2 : 1;
+}
 
 const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
   "fs_read",
@@ -140,6 +178,13 @@ export class PermissionPresetService extends Service {
   private ownsAdapter = false;
   private persistence?: ModelService<PermissionSelection>;
   private initializing?: Promise<void>;
+  private adapterRequested = false;
+
+  /**
+   * Whether only a verified human may widen a preset outside a tool approval.
+   * The web surface sets it, so a command line cannot widen its own session.
+   */
+  humanWidening = false;
 
   constructor() {
     super();
@@ -153,6 +198,7 @@ export class PermissionPresetService extends Service {
       this.initialize
     );
     this.config = { ...this.config, ...config };
+    this.adapterRequested = config.adapter !== undefined;
     this.validateCatalog();
     this.releasePersistence();
     log.info("Initializing harness permission preset service", {
@@ -262,6 +308,123 @@ export class PermissionPresetService extends Service {
     return selection.preset;
   }
 
+  /**
+   * @description Replace the preset of sessions that never selected one
+   * @param {string} preset - a preset of the catalog.
+   * @return {void}
+   * @throws {PermissionPresetError} for an unknown preset.
+   */
+  setDefaultPreset(preset: string): void {
+    this.resolve(preset);
+    this.config = { ...this.config, defaultPreset: preset };
+  }
+
+  /**
+   * @description The preset the server applies to one session
+   * @summary A session without a selection takes its parent's, then the default.
+   * A subagent or team child is never wider than its parent; a fork or rewind
+   * child may select its own.
+   * @param {string} sessionId - session to resolve.
+   * @return {Promise<{preset: string, selected: boolean}>} the preset, and
+   * whether a selection in the lineage (rather than the default) produced it.
+   */
+  async effective(
+    sessionId: string,
+    depth = 0
+  ): Promise<{ preset: string; selected: boolean }> {
+    const stored = await this.selection(sessionId);
+    const own = stored.updatedAt ? stored.preset : undefined;
+    const session = await this.sessions
+      .getSession(sessionId)
+      .catch(() => undefined);
+    const parentId = session?.parentSessionId;
+    if (!parentId || depth > 16) {
+      return { preset: own ?? this.defaultPreset, selected: !!own };
+    }
+    const parent = await this.effective(parentId, depth + 1);
+    const detached = session.origin === "fork" || session.origin === "rewind";
+    const keepOwn =
+      own &&
+      (detached ||
+        rankOf(this.resolve(own)) < rankOf(this.resolve(parent.preset)));
+    return keepOwn ? { preset: own, selected: true } : parent;
+  }
+
+  /**
+   * @description Put the sandbox of a session in the state its preset asks for
+   * @summary The sandbox override lives in memory, so this runs before every
+   * tool call: a selection survives a restart and reaches child sessions.
+   * @param {string} sessionId - session to apply.
+   * @return {Promise<string>} the effective preset.
+   */
+  async apply(sessionId: string): Promise<string> {
+    const { preset, selected } = await this.effective(sessionId);
+    if (selected) this.applySandbox(sessionId, this.resolve(preset));
+    return preset;
+  }
+
+  /**
+   * @description Whether a preset allows more than the session has now
+   * @param {string} sessionId - session to compare with.
+   * @param {string} preset - preset about to be selected.
+   * @return {Promise<boolean>} `true` when selecting it widens the session.
+   */
+  async widens(sessionId: string, preset: string): Promise<boolean> {
+    const current = (await this.effective(sessionId)).preset;
+    return rankOf(this.resolve(preset)) > rankOf(this.resolve(current));
+  }
+
+  /**
+   * @description The verdict of the session's preset on one tool call
+   * @param {object} payload - session, tool name and arguments.
+   * @return {Promise<"allow" | "ask" | undefined>} `allow` skips the prompt,
+   * `ask` forces one (the model widening its own preset), `undefined` leaves
+   * the tool's own approval rule.
+   */
+  async authorize(payload: {
+    sessionId?: string;
+    tool: { name: string };
+    call: { args?: unknown };
+  }): Promise<"allow" | "ask" | undefined> {
+    if (!payload.sessionId) return undefined;
+    const { preset, selected } = await this.effective(payload.sessionId);
+    const spec = this.resolve(preset);
+    if (selected) this.applySandbox(payload.sessionId, spec);
+    const name = payload.tool.name;
+    if (name === "permission_preset") {
+      const args = (payload.call.args ?? {}) as Record<string, unknown>;
+      const target = this.presets[String(args["preset"])];
+      return args["action"] === "set" && target && rankOf(target) > rankOf(spec)
+        ? "ask"
+        : undefined;
+    }
+    // A deployment default nobody chose only sets the sandbox, except the
+    // workspace edits of the web surface.
+    if (!selected && (!this.humanWidening || spec.approval === "never")) {
+      return undefined;
+    }
+    if (spec.approval === "never") return "allow";
+    if (spec.allow === "edits" && FILE_EDIT_TOOLS.has(name)) return "allow";
+    if (spec.allow !== "all" || name === "harness_plugins") return undefined;
+    return COMMAND_TOOLS.has(name) && !this.sandboxEnforced()
+      ? undefined
+      : "allow";
+  }
+
+  /**
+   * @description Whether an OS sandbox confines commands on this machine
+   * @return {boolean} `false` when only the logical policy is available.
+   */
+  sandboxEnforced(): boolean {
+    try {
+      return Service.get<SandboxPolicyService>(
+        "harness-sandbox-policy"
+      ).isEnforced();
+    } catch {
+      return false;
+    }
+  }
+
   async select(
     sessionId: string,
     preset: string,
@@ -299,12 +462,19 @@ export class PermissionPresetService extends Service {
       );
     }
     this.applySandbox(sessionId, spec);
-    await this.sessions.append(
-      sessionId,
-      PERMISSION_PRESET_EVENT,
-      { preset, sandbox: spec.sandbox, approval: spec.approval },
-      ...args
+    // A conversation not started yet has no log; appending would create it.
+    const started = await this.sessions.getSession(sessionId).then(
+      () => true,
+      () => false
     );
+    if (started) {
+      await this.sessions.append(
+        sessionId,
+        PERMISSION_PRESET_EVENT,
+        { preset, sandbox: spec.sandbox, approval: spec.approval },
+        ...args
+      );
+    }
     const snapshot: PermissionSelectionSnapshot = {
       sessionId: row.sessionId,
       preset: row.preset,
@@ -459,7 +629,7 @@ export class PermissionPresetService extends Service {
     } catch {
       adapter = undefined;
     }
-    if (adapter && adapter.flavour !== config.adapter) {
+    if (adapter && this.adapterRequested && adapter.flavour !== config.adapter) {
       throw new PermissionPresetError(
         `Adapter alias "${config.alias}" is already bound to flavour "${adapter.flavour}", not "${config.adapter}"`
       );

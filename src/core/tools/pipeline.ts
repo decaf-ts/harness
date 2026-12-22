@@ -172,6 +172,15 @@ export type ToolApprovalHandler = (
 ) => ToolApprovalAnswer | Promise<ToolApprovalAnswer>;
 
 /**
+ * @description Per-session verdict consulted before the guard mode
+ * @typedef ToolApprovalPolicy
+ * @category Tools
+ */
+export type ToolApprovalPolicy = (
+  payload: ToolPipelineContext
+) => Promise<"allow" | "ask" | undefined>;
+
+/**
  * @description Narrow an unknown value to a guard mode
  * @param {unknown} value - the value to inspect.
  * @returns {boolean} true when the value is `auto`, `ask`, or `never`.
@@ -196,25 +205,48 @@ export function isToolGuardMode(value: unknown): value is ToolGuardMode {
  * registry, so the user is prompted once.
  * @param {ToolGuardMode} mode - the approval policy to enforce.
  * @param {ToolApprovalHandler} [approvalHandler] - required for `ask` mode.
+ * @param {ToolApprovalPolicy} [approvalPolicy] - per-session verdict, asked for
+ * every call: `ask` forces a prompt even under `auto`, `allow` skips the prompt
+ * under `ask` and leaves the call to the later listeners. A throwing policy
+ * denies the call.
  * @returns {EventHandler<ToolPipelineContext>} an async bail handler.
  * @function createGuardListener
  * @category Tools
  */
 export function createGuardListener(
   mode: ToolGuardMode,
-  approvalHandler?: ToolApprovalHandler
+  approvalHandler?: ToolApprovalHandler,
+  approvalPolicy?: ToolApprovalPolicy
 ): EventHandler<ToolPipelineContext> {
   return async (payload) => {
+    let verdict: "allow" | "ask" | undefined;
+    try {
+      verdict = await approvalPolicy?.(payload);
+    } catch (error: unknown) {
+      const reason = error instanceof Error ? error.message : String(error);
+      return {
+        ...payload,
+        decision: {
+          kind: "deny",
+          reason: `approval unavailable: ${reason}`,
+          code: "APPROVAL_UNAVAILABLE",
+        },
+      };
+    }
     const needsApproval =
-      typeof payload.tool.requiresApprovalFor === "function"
+      verdict === "ask"
+        ? true
+        : typeof payload.tool.requiresApprovalFor === "function"
         ? payload.tool.requiresApprovalFor(
             payload.call.args ?? {},
             payload.context
           )
         : payload.tool.requiresApproval === true;
     if (!needsApproval) return;
+    // No decision: a later listener (read-only, hooks) may still deny.
+    if (verdict === "allow" && mode === "ask") return;
 
-    if (mode === "auto") {
+    if (mode === "auto" && verdict !== "ask") {
       return {
         ...payload,
         decision: { kind: "allow", reason: "guard mode auto" },

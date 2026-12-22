@@ -15,6 +15,7 @@ import {
 } from "@nestjs/common";
 import type { MessageEvent } from "@nestjs/common";
 import { DecafRequestContext, Service } from "@decaf-ts/for-nest";
+import { Service as CoreService } from "@decaf-ts/core";
 import { Observable } from "rxjs";
 import type { Session, SessionEvent } from "../../shared/session/models";
 import { HarnessError } from "../../shared/errors";
@@ -49,6 +50,21 @@ import type {
 import { isFeedbackCategory } from "../../shared/commands/types";
 import { recordFeedback } from "../../core/session/feedback";
 import type { SessionLogService } from "../../core/session/SessionLogService";
+import type { PermissionPresetService } from "../../core/interaction/PermissionPresetService";
+import {
+  PERMISSION_MODE_PRESETS,
+  type PermissionMode,
+} from "../../core/interaction/types";
+import type { ApprovalBrokerService } from "../../core/tools/ApprovalBrokerService";
+import {
+  APPROVAL_ACCESS_SERVICE_KEY,
+  type ApprovalAccessHeaders,
+} from "@decaf-ts/harness-plugin-sdk/shared";
+import type { ApprovalAccessService } from "../auth/approval-access";
+
+function permissionService(): PermissionPresetService {
+  return CoreService.get<PermissionPresetService>("harness-permissions");
+}
 
 interface StatusWriter {
   status(code: number): unknown;
@@ -190,6 +206,86 @@ export class SessionsController {
     @Body() body: { settings?: Record<string, any> | null } = {}
   ): Promise<Session> {
     return this.sessions.setSettings(id, body?.settings, this.context);
+  }
+
+  /**
+   * @description Read the approval mode the server applies to a session
+   * @summary Also answers for a conversation not started yet.
+   * @param {string} id - the session id.
+   * @return {Promise<object>} `{ mode, preset, enforced }`; `enforced` is
+   * `false` when no OS sandbox confines commands.
+   */
+  @Get(":id/permission")
+  async permission(@Param("id") id: string) {
+    const presets = permissionService();
+    const preset = await presets.apply(id);
+    const mode =
+      Object.entries(PERMISSION_MODE_PRESETS).find(
+        ([, name]) => name === preset
+      )?.[0] ?? "read-only";
+    return { mode, preset, enforced: presets.sandboxEnforced() };
+  }
+
+  /**
+   * @description Choose the approval mode of a session
+   * @summary Narrowing is free; widening requires the human approval
+   * credential, as an approval answer does.
+   * @param {string} id - the session id.
+   * @param {object} body - `{ mode: "agent" | "edits" | "auto" | "full" }`.
+   * @param {ApprovalAccessHeaders} [headers] - human credential or nonce.
+   * @return {Promise<object>} the mode now applied, as `GET` returns it.
+   * @throws {HarnessError} `400` for an unknown mode, `401` when widening
+   * without a valid credential.
+   */
+  @Post(":id/permission")
+  @HttpCode(200)
+  async selectPermission(
+    @Param("id") id: string,
+    @Body() body: { mode?: string } = {},
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    const mode = body?.mode as PermissionMode;
+    if (!Object.prototype.hasOwnProperty.call(PERMISSION_MODE_PRESETS, mode)) {
+      throw new HarnessError(
+        "mode must be one of agent, edits, auto or full",
+        "ValidationError",
+        400
+      );
+    }
+    const presets = permissionService();
+    const preset = PERMISSION_MODE_PRESETS[mode];
+    if (await presets.widens(id, preset)) {
+      CoreService.get<ApprovalAccessService>(APPROVAL_ACCESS_SERVICE_KEY).verify(
+        headers ?? {}
+      );
+    }
+    await presets.select(id, preset);
+    return this.permission(id);
+  }
+
+  /**
+   * @description Pending tool approvals of a session and of its children
+   * @param {string} id - the session id.
+   * @return {Promise<ApprovalRequest[]>} pending requests, oldest first.
+   */
+  @Get(":id/approvals")
+  async approvals(@Param("id") id: string) {
+    const pending = CoreService.get<ApprovalBrokerService>(
+      "harness-approval-broker"
+    ).pending();
+    const shown = await Promise.all(
+      pending.map(async (request) => {
+        let current = request.sessionId;
+        for (let depth = 0; current && depth <= 16; depth += 1) {
+          if (current === id) return true;
+          current = (
+            await this.sessionLog?.getSession(current).catch(() => undefined)
+          )?.parentSessionId;
+        }
+        return false;
+      })
+    );
+    return pending.filter((_, index) => shown[index]);
   }
 
   /**
