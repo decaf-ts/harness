@@ -143,9 +143,6 @@ export class MainComponent {
   /** Whether a plugin toggle request is in flight. */
   private togglePending = false;
 
-  /** Bumped to rebuild the rendered model instance from the current plugin status. */
-  private readonly modelRevision = signal(0);
-
   /** Last form-level save error message, or `null` when none is shown. */
   protected readonly submitError = signal<string | null>(null);
 
@@ -272,13 +269,13 @@ export class MainComponent {
 
   /**
    * Model handed to the renderer, with its `enabled` field reflecting the installed plugin
-   * status when the model declares that field.
+   * status when the model declares that field. The status is read untracked: a new instance makes the
+   * renderer rebuild the form, so a later toggle writes only the `enabled` field.
    */
   protected readonly renderModel = computed<Model | undefined>(() => {
-    this.modelRevision();
     const model = this.resolvedModel();
     if (!model) return undefined;
-    const plugin = this.resolvedPlugin();
+    const plugin = untracked(this.resolvedPlugin);
     if (!plugin || !("enabled" in model)) return model;
     const ModelCtor = model.constructor as new () => Model;
     return Object.assign(
@@ -452,7 +449,10 @@ export class MainComponent {
     control.setErrors(Object.keys(next).length > 0 ? next : null);
   }
 
-  /** Calls the toggle endpoint, refreshes and republishes the status, and rolls back on failure. */
+  /**
+   * Calls the toggle endpoint, then republishes the status and shows it in the `enabled` field; a
+   * failure moves only that field back. The other fields keep what the user typed.
+   */
   private async applyPluginEnabled(
     plugin: HarnessPluginStatus,
     enabled: boolean,
@@ -473,6 +473,7 @@ export class MainComponent {
           enabled,
         };
       this.republishPlugin(refreshed);
+      this.setFieldValue("enabled", refreshed.enabled);
       void getNgxToast().success(
         this.translate.instant(
           enabled ? "main.pluginEnabledToast" : "main.pluginDisabledToast",
@@ -484,7 +485,7 @@ export class MainComponent {
       void getNgxToast().error(
         `${this.translate.instant("main.pluginToggleError")} ${asError(error).message}`
       );
-      this.modelRevision.update((value) => value + 1);
+      this.setFieldValue("enabled", plugin.enabled);
     } finally {
       if (seq === this.toggleSeq) this.togglePending = false;
     }

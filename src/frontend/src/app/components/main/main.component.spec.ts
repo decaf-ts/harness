@@ -155,7 +155,8 @@ describe('settings form save', () => {
   describe('plugin toggle', () => {
     const status = (enabled: boolean) => ({ name: '@decaf-ts/harness-files', id: 'files', enabled });
     const toggle = (): HTMLInputElement => root().querySelector<HTMLInputElement>('input[name="enabled"]')!;
-    const track = (): string => toggle().nextElementSibling!.className;
+    // Sorted: a class binding that changes back appends its classes in another order.
+    const track = (): string => [...toggle().nextElementSibling!.classList].sort().join(' ');
 
     beforeEach(() => api['pluginStatuses'].mockResolvedValue([status(true)]));
 
@@ -175,7 +176,7 @@ describe('settings form save', () => {
         expect(field('ignoreFiles')).toBe(input);
         expect(input.value).toBe('unsaved');
         expect(toggle().checked).toBe(enabled);
-        expect(track() === on).toBe(enabled);
+        await until(() => expect(track() === on).toBe(enabled));
       }
       expect(api['setPluginEnabled']).toHaveBeenCalledTimes(2);
     });
@@ -188,7 +189,7 @@ describe('settings form save', () => {
       toggle().click();
       await until(() => expect(failure).toHaveBeenCalledTimes(1));
       await until(() => expect(toggle().checked).toBe(true));
-      expect(track()).toBe(on);
+      await until(() => expect(track()).toBe(on));
       expect(field('ignoreFiles')).toBe(input);
       expect(input.value).toBe('unsaved');
       expect(api['setPluginEnabled']).toHaveBeenCalledTimes(1);
