@@ -29,8 +29,27 @@ export class Terminal {
     this.textarea = textarea;
   }
 
-  write(data: string): void {
+  /** Kept so a test can finish a replay by hand. */
+  written: Array<() => void> = [];
+  holdWrites = false;
+
+  write(data: string, done?: () => void): void {
     this.writes.push(data);
+    if (!done) return;
+    if (this.holdWrites) this.written.push(done);
+    else done();
+  }
+
+  registerLinkProvider(): { dispose(): void } {
+    return { dispose: () => undefined };
+  }
+
+  hasSelection(): boolean {
+    return false;
+  }
+
+  getSelection(): string {
+    return "";
   }
 
   reset(): void {

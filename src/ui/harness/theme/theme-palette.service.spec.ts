@@ -1,6 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { THEME_PALETTES } from "./theme-palettes";
+import { THEME_PALETTES } from "@decaf-ts/harness/shared";
 import {
   PALETTE_ATTRIBUTE,
   PALETTE_STORAGE_KEY,

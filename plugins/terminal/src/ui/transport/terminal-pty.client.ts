@@ -1,30 +1,38 @@
 /**
  * @module harness-terminal/ui/transport/terminal-pty.client
- * @description Fetch client for the harness terminal plugin PTY REST surface.
- * @summary Implements {@link TerminalPtyTransport} over the existing `/terminal/pty/*` routes:
- * opens a session, polls reconnect snapshots, writes raw input with `submit: false`, resizes the
- * grid and closes the session. Every request carries the `owner` query parameter and, when
- * configured, the `Authorization: Bearer <token>` header. Failures surface as
- * {@link HarnessError} subclasses so the panel can show them without raw `Error` values.
+ * @description Fetch client of the live terminal routes.
+ * @summary Implements {@link TerminalPtyTransport} over `/terminal/live/:client`, `/terminal/status`
+ * and `/terminal/settings`. Every request carries the `Authorization: Bearer <token>` header when a
+ * token is configured. Failures surface as {@link HarnessError} subclasses that keep the HTTP status
+ * in `code`.
  */
 import { HarnessError } from "@decaf-ts/harness/shared";
+import { readSseStream } from "@harness/ui";
+import type { TerminalPtyTransport } from "../../shared/contracts";
 import type {
-  TerminalPtyAckFrame,
-  TerminalPtySnapshotFrame,
-  TerminalPtyStateFrame,
-  TerminalPtyTransport,
-} from "../../shared/contracts";
+  TerminalAttachRequest,
+  TerminalInfo,
+  TerminalPinScope,
+  TerminalResizeResult,
+  TerminalSettingsData,
+  TerminalSettingsPatch,
+  TerminalSkipWaitResult,
+  TerminalStatus,
+  TerminalStreamEvent,
+  TerminalStreamOptions,
+  TerminalWatchRequest,
+} from "../../shared/live";
 
 /** Optional overrides for {@link TerminalPtyClient}. */
 export interface TerminalPtyClientOptions {
   /** Bearer token; no `Authorization` header when absent. */
   token?: string;
-  /** Fetch implementation; defaults to the global `fetch`. */
+  /** Fetch implementation of the commands; defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
 }
 
 /**
- * @description HTTP failure returned by a PTY route
+ * @description HTTP failure returned by a terminal route
  * @summary Carries the HTTP status code as `code` and keeps the method and path in the message.
  * @class HarnessTerminalHttpError
  * @extends HarnessError
@@ -36,7 +44,7 @@ export class HarnessTerminalHttpError extends HarnessError {
 }
 
 /**
- * @description Client-side failure while calling a PTY route
+ * @description Client-side failure while calling a terminal route
  * @summary Covers network rejections and unusable responses; carries status `500`.
  * @class HarnessTerminalClientError
  * @extends HarnessError
@@ -47,14 +55,40 @@ export class HarnessTerminalClientError extends HarnessError {
   }
 }
 
-function errorMessageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+const NUMERIC_SETTINGS = ["questionTimeoutMs", "approvalTimeoutMs", "fontSize"] as const;
+const TEXT_SETTINGS = ["shell", "shellArgs", "fontFamily"] as const;
+const BOOLEAN_SETTINGS = ["enabled", "questionsEnabled", "approvalEnabled", "agentTools"] as const;
+
+/**
+ * @description Builds the settings patch from the values of the settings form
+ * @summary The form gives text for every input. Fields the form does not show are never sent, nor
+ * those still equal to what was loaded, so a page left open does not undo another page's save.
+ * @param {Record<string, unknown>} values - submitted form values.
+ * @param {Partial<TerminalSettingsData>} [loaded] - settings the form was filled with.
+ * @returns {TerminalSettingsPatch} the typed patch.
+ */
+export function terminalSettingsFromValues(
+  values: Record<string, unknown>,
+  loaded: Partial<TerminalSettingsData> = {}
+): TerminalSettingsPatch {
+  const patch: Record<string, unknown> = {};
+  for (const key of NUMERIC_SETTINGS) {
+    if (values[key] !== undefined && values[key] !== "") patch[key] = Number(values[key]);
+  }
+  for (const key of TEXT_SETTINGS) {
+    if (key in values) patch[key] = String(values[key] ?? "");
+  }
+  for (const key of BOOLEAN_SETTINGS) {
+    if (key in values) patch[key] = values[key] === true || values[key] === "true";
+  }
+  for (const [key, value] of Object.entries(patch)) {
+    if (loaded[key as keyof TerminalSettingsData] === value) delete patch[key];
+  }
+  return patch as TerminalSettingsPatch;
 }
 
 /**
  * @description Fetch implementation of {@link TerminalPtyTransport}
- * @summary Builds owner-scoped `/terminal/pty/sessions` URLs against the configured API base and
- * maps HTTP and network failures to harness errors.
  * @class TerminalPtyClient
  * @implements TerminalPtyTransport
  */
@@ -69,8 +103,7 @@ export class TerminalPtyClient implements TerminalPtyTransport {
    */
   constructor(baseUrl: string, options: TerminalPtyClientOptions = {}) {
     this.baseUrl = baseUrl.replace(/\/+$/, "");
-    const token = options.token;
-    this.token = token && token.length > 0 ? token : undefined;
+    this.token = options.token || undefined;
     this.fetchImpl =
       options.fetchImpl ??
       ((input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
@@ -78,187 +111,130 @@ export class TerminalPtyClient implements TerminalPtyTransport {
   }
 
   /**
-   * @description Open a new PTY session
-   * @param {string} owner - PTY owner.
-   * @param {Record<string, unknown>} [request] - Optional spawn request; sent as `{}` by default.
-   * @return {Promise<TerminalPtySnapshotFrame>} Initial snapshot frame.
-   * @throws {HarnessTerminalHttpError} When the route answers a non-2xx status.
-   * @throws {HarnessTerminalClientError} On network or response shape failure.
+   * @description Holds the event stream of one page open
+   * @param {string} client - page client id.
+   * @param {TerminalStreamOptions} options - callbacks and abort signal.
+   * @returns {Promise<void>} resolves when the stream ends, also after a failure.
    */
-  async open(
-    owner: string,
-    request?: Record<string, unknown>
-  ): Promise<TerminalPtySnapshotFrame> {
-    const frame = await this.request<TerminalPtySnapshotFrame>(
-      "POST",
-      "/terminal/pty/sessions",
-      owner,
-      request ?? {}
-    );
-    return this.expectType(frame, "snapshot", "POST /terminal/pty/sessions");
-  }
-
-  /**
-   * @description Read the current session snapshot
-   * @param {string} owner - PTY owner.
-   * @param {string} id - PTY session id.
-   * @return {Promise<TerminalPtySnapshotFrame>} Reconnect snapshot frame.
-   * @throws {HarnessTerminalHttpError} When the route answers a non-2xx status.
-   * @throws {HarnessTerminalClientError} On network or response shape failure.
-   */
-  async reconnect(
-    owner: string,
-    id: string
-  ): Promise<TerminalPtySnapshotFrame> {
-    const path = `/terminal/pty/sessions/${encodeURIComponent(id)}`;
-    const frame = await this.request<TerminalPtySnapshotFrame>(
-      "GET",
-      path,
-      owner
-    );
-    return this.expectType(frame, "snapshot", `GET ${path}`);
-  }
-
-  /**
-   * @description Write raw input to a session
-   * @param {string} owner - PTY owner.
-   * @param {string} id - PTY session id.
-   * @param {string} data - Raw input bytes from the emulator.
-   * @param {boolean} [submit] - Whether to append a newline; defaults to `false`.
-   * @return {Promise<TerminalPtyAckFrame>} Acknowledgement frame.
-   * @throws {HarnessTerminalHttpError} When the route answers a non-2xx status.
-   * @throws {HarnessTerminalClientError} On network or response shape failure.
-   */
-  async input(
-    owner: string,
-    id: string,
-    data: string,
-    submit = false
-  ): Promise<TerminalPtyAckFrame> {
-    const path = `/terminal/pty/sessions/${encodeURIComponent(id)}/input`;
-    const frame = await this.request<TerminalPtyAckFrame>("POST", path, owner, {
-      data,
-      submit,
+  stream(client: string, options: TerminalStreamOptions): Promise<void> {
+    return readSseStream(`${this.baseUrl}${this.live(client)}`, {
+      signal: options.signal,
+      headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
+      onOpen: options.onOpen,
+      onError: options.onError,
+      onClose: options.onClose,
+      onFrame: ({ event, data }) =>
+        options.onEvent({ type: event, ...data } as unknown as TerminalStreamEvent),
     });
-    return this.expectType(frame, "ack", `POST ${path}`);
   }
 
-  /**
-   * @description Resize a session's screen grid
-   * @param {string} owner - PTY owner.
-   * @param {string} id - PTY session id.
-   * @param {number} cols - Integer column count.
-   * @param {number} rows - Integer row count.
-   * @return {Promise<TerminalPtyStateFrame>} State frame after the resize.
-   * @throws {HarnessTerminalHttpError} When the route answers a non-2xx status.
-   * @throws {HarnessTerminalClientError} On network or response shape failure.
-   */
-  async resize(
-    owner: string,
+  /** @see TerminalPtyTransport.attach */
+  attach(client: string, request: TerminalAttachRequest): Promise<TerminalInfo> {
+    return this.request("POST", `${this.live(client)}/attach`, request);
+  }
+
+  /** @see TerminalPtyTransport.liveInput */
+  async liveInput(client: string, id: string, data: string): Promise<void> {
+    await this.request("POST", `${this.live(client)}/input`, { id, data });
+  }
+
+  /** @see TerminalPtyTransport.liveResize */
+  liveResize(
+    client: string,
     id: string,
     cols: number,
     rows: number
-  ): Promise<TerminalPtyStateFrame> {
-    const path = `/terminal/pty/sessions/${encodeURIComponent(id)}/resize`;
-    const frame = await this.request<TerminalPtyStateFrame>(
-      "POST",
-      path,
-      owner,
-      { cols, rows }
-    );
-    return this.expectType(frame, "state", `POST ${path}`);
+  ): Promise<TerminalResizeResult> {
+    return this.request("POST", `${this.live(client)}/resize`, { id, cols, rows });
+  }
+
+  /** @see TerminalPtyTransport.livePark */
+  async livePark(client: string, id: string): Promise<void> {
+    await this.request("POST", `${this.live(client)}/park`, { id });
   }
 
   /**
-   * @description Close a session and terminate its process
-   * @summary The request is sent with `keepalive`, so it completes even when the page is being left.
-   * @param {string} owner - PTY owner.
-   * @param {string} id - PTY session id.
-   * @return {Promise<TerminalPtyStateFrame>} Exited state frame.
-   * @throws {HarnessTerminalHttpError} When the route answers a non-2xx status.
-   * @throws {HarnessTerminalClientError} On network or response shape failure.
+   * @description Closes one terminal
+   * @summary Sent with `keepalive`, so it completes when the page is being left.
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @returns {Promise<void>} resolves once closed.
    */
-  async close(owner: string, id: string): Promise<TerminalPtyStateFrame> {
-    const path = `/terminal/pty/sessions/${encodeURIComponent(id)}/close`;
-    const frame = await this.request<TerminalPtyStateFrame>(
-      "POST",
-      path,
-      owner,
-      {},
-      true
-    );
-    return this.expectType(frame, "state", `POST ${path}`);
+  async liveClose(client: string, id: string): Promise<void> {
+    await this.request("POST", `${this.live(client)}/close`, { id }, true);
+  }
+
+  /** @see TerminalPtyTransport.watch */
+  async watch(client: string, request: TerminalWatchRequest): Promise<void> {
+    await this.request("POST", `${this.live(client)}/watch`, request);
+  }
+
+  /** @see TerminalPtyTransport.skipWait */
+  skipWait(client: string, id: string): Promise<TerminalSkipWaitResult> {
+    return this.request("POST", `${this.live(client)}/skip-wait`, { id });
+  }
+
+  /** @see TerminalPtyTransport.pin */
+  pin(client: string, id: string, scope: TerminalPinScope | null): Promise<TerminalInfo> {
+    return this.request("POST", `${this.live(client)}/pin`, { id, scope });
+  }
+
+  /** @see TerminalPtyTransport.status */
+  status(): Promise<TerminalStatus> {
+    return this.request("GET", "/terminal/status");
+  }
+
+  /** @see TerminalPtyTransport.getSettings */
+  getSettings(): Promise<TerminalSettingsData> {
+    return this.request("GET", "/terminal/settings");
+  }
+
+  /** @see TerminalPtyTransport.saveSettings */
+  saveSettings(patch: TerminalSettingsPatch): Promise<TerminalSettingsData> {
+    return this.request("PUT", "/terminal/settings", patch);
+  }
+
+  private live(client: string): string {
+    return `/terminal/live/${encodeURIComponent(client)}`;
   }
 
   private async request<T>(
-    method: "GET" | "POST",
+    method: "GET" | "POST" | "PUT",
     path: string,
-    owner: string,
-    body?: Record<string, unknown>,
+    body?: object,
     keepalive = false
   ): Promise<T> {
-    const url = `${this.baseUrl}${path}?owner=${encodeURIComponent(owner)}`;
     const headers: Record<string, string> = { Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (this.token) headers["Authorization"] = `Bearer ${this.token}`;
     let response: Response;
+    let payload: unknown;
     try {
-      response = await this.fetchImpl(url, {
+      response = await this.fetchImpl(`${this.baseUrl}${path}`, {
         method,
         headers,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
         ...(keepalive ? { keepalive } : {}),
       });
+      payload = await response.json().catch(() => undefined);
     } catch (error) {
       throw new HarnessTerminalClientError(
-        `Terminal request ${method} ${path} failed: network error: ${errorMessageOf(error)}`
+        `Terminal request ${method} ${path} failed: ${error instanceof Error ? error.message : String(error)}`
       );
     }
     if (!response.ok) {
-      const detail = await this.responseErrorDetail(response);
+      const { error, message } = (payload ?? {}) as { error?: unknown; message?: unknown };
+      const detail = [message, error].find((part) => typeof part === "string" && part.trim());
       throw new HarnessTerminalHttpError(
         `Terminal request ${method} ${path} failed with HTTP ${response.status}${detail ? `: ${detail}` : ""}`,
         response.status
       );
     }
-    let payload: unknown;
-    try {
-      payload = await response.json();
-    } catch (error) {
-      throw new HarnessTerminalClientError(
-        `Terminal request ${method} ${path} returned an unreadable response: ${errorMessageOf(error)}`
-      );
-    }
-    if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+    if (payload === null || typeof payload !== "object") {
       throw new HarnessTerminalClientError(
         `Terminal request ${method} ${path} returned an unexpected response`
       );
     }
     return payload as T;
-  }
-
-  private async responseErrorDetail(response: Response): Promise<string> {
-    try {
-      const payload = (await response.json()) as { error?: unknown };
-      if (payload && typeof payload.error === "string" && payload.error.trim()) {
-        return payload.error.trim();
-      }
-    } catch {
-      // A non-JSON error body carries no extra detail.
-    }
-    return "";
-  }
-
-  private expectType<T extends { type?: unknown }>(
-    frame: T,
-    expected: string,
-    route: string
-  ): T {
-    if (frame.type !== expected) {
-      throw new HarnessTerminalClientError(
-        `Terminal request ${route} returned "${String(frame.type)}" instead of "${expected}"`
-      );
-    }
-    return frame;
   }
 }

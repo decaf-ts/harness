@@ -1,4 +1,16 @@
 import type { Context } from "@decaf-ts/core";
+import type {
+  TerminalAttachRequest,
+  TerminalInfo,
+  TerminalPinScope,
+  TerminalResizeResult,
+  TerminalSettingsData,
+  TerminalSettingsPatch,
+  TerminalSkipWaitResult,
+  TerminalStatus,
+  TerminalStreamOptions,
+  TerminalWatchRequest,
+} from "./live";
 
 /**
  * @description Minimal event-bus surface used by the terminal plugin
@@ -18,6 +30,19 @@ export interface TerminalEventBus {
    * @returns {Promise<C>} the payload after listeners ran.
    */
   dispatch<C>(event: string, payload: C, ...args: any[]): Promise<C>;
+  /**
+   * @param {string} event - channel name.
+   * @param {"emit" | "serial" | "parallel" | "waterfall" | "bail"} mode - dispatch mode of the channel.
+   * @param {(...args: any[]) => unknown} handler - listener to register.
+   * @param {...any} args - optional contextual arguments.
+   * @returns {function(): void} disposer that removes the listener.
+   */
+  register?(
+    event: string,
+    mode: "emit" | "serial" | "parallel" | "waterfall" | "bail",
+    handler: (...args: any[]) => unknown,
+    ...args: any[]
+  ): () => void;
 }
 
 /**
@@ -248,63 +273,110 @@ export interface TerminalPtyAckFrame {
 
 /**
  * @description Transport the terminal panel drives a PTY session through
- * @summary Implement it to give the terminal another backend; the default implementation calls the
- * `/terminal/pty/sessions` routes.
+ * @summary Implement it to give the terminal another backend. The live methods drive the
+ * `/terminal/live/:client` routes (one event stream per page plus ordered commands).
  * @interface TerminalPtyTransport
  * @category Plugins
  * @memberOf module:harness-terminal
  */
 export interface TerminalPtyTransport {
   /**
-   * Open a new persistent PTY session for one owner.
-   * @param {string} owner - PTY owner resolved from the host session id.
-   * @param {object} [request] - Optional spawn request body; sent as `{}` when absent.
-   * @returns {Promise<TerminalPtySnapshotFrame>} Initial snapshot frame.
+   * @description Open one event stream for a page client
+   * @summary Holds `GET /terminal/live/:client` open and dispatches every parsed event to
+   * `options.onEvent` until `options.signal` aborts or the stream closes.
+   * @param {string} client - page client id.
+   * @param {TerminalStreamOptions} options - callbacks and abort signal.
+   * @returns {Promise<void>} resolves when the stream ends.
    */
-  open(
-    owner: string,
-    request?: Record<string, unknown>
-  ): Promise<TerminalPtySnapshotFrame>;
+  stream(client: string, options: TerminalStreamOptions): Promise<void>;
   /**
-   * Read the current rendered screen of a session.
-   * @param {string} owner - PTY owner.
-   * @param {string} id - Backend PTY session id.
-   * @returns {Promise<TerminalPtySnapshotFrame>} Current snapshot frame.
+   * @description Attach one terminal tab to its shell
+   * @param {string} client - page client id.
+   * @param {TerminalAttachRequest} request - terminal id, scope and optional size.
+   * @returns {Promise<TerminalInfo>} the attached terminal.
    */
-  reconnect(owner: string, id: string): Promise<TerminalPtySnapshotFrame>;
+  attach(
+    client: string,
+    request: TerminalAttachRequest
+  ): Promise<TerminalInfo>;
   /**
-   * Write raw input to a session.
-   * @param {string} owner - PTY owner.
-   * @param {string} id - Backend PTY session id.
-   * @param {string} data - Raw bytes from the emulator data event.
-   * @param {boolean} [submit] - Whether the backend appends a newline; defaults to `false`.
-   * @returns {Promise<TerminalPtyAckFrame>} Acknowledgement frame.
+   * @description Write raw input to one terminal
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @param {string} data - raw input bytes.
+   * @returns {Promise<void>} resolves once accepted.
    */
-  input(
-    owner: string,
-    id: string,
-    data: string,
-    submit?: boolean
-  ): Promise<TerminalPtyAckFrame>;
+  liveInput(client: string, id: string, data: string): Promise<void>;
   /**
-   * Resize the PTY screen grid.
-   * @param {string} owner - PTY owner.
-   * @param {string} id - Backend PTY session id.
-   * @param {number} cols - Integer column count.
-   * @param {number} rows - Integer row count.
-   * @returns {Promise<TerminalPtyStateFrame>} State frame after the resize.
+   * @description Resize one terminal's process terminal
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @param {number} cols - requested columns.
+   * @param {number} rows - requested rows.
+   * @returns {Promise<TerminalResizeResult>} dimensions applied after clamping.
    */
-  resize(
-    owner: string,
+  liveResize(
+    client: string,
     id: string,
     cols: number,
     rows: number
-  ): Promise<TerminalPtyStateFrame>;
+  ): Promise<TerminalResizeResult>;
   /**
-   * Close a session and terminate its process.
-   * @param {string} owner - PTY owner.
-   * @param {string} id - Backend PTY session id.
-   * @returns {Promise<TerminalPtyStateFrame>} Exited state frame.
+   * @description Park one terminal so its process stays alive without a client
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @returns {Promise<void>} resolves once parked.
    */
-  close(owner: string, id: string): Promise<TerminalPtyStateFrame>;
+  livePark(client: string, id: string): Promise<void>;
+  /**
+   * @description Close one terminal and kill its process
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @returns {Promise<void>} resolves once closed, also when already gone.
+   */
+  liveClose(client: string, id: string): Promise<void>;
+  /**
+   * @description Tell the server which workspace or session the page shows
+   * @param {string} client - page client id.
+   * @param {TerminalWatchRequest} request - watched scope.
+   * @returns {Promise<void>} resolves once the scope is stored; a `list` event follows.
+   */
+  watch(client: string, request: TerminalWatchRequest): Promise<void>;
+  /**
+   * @description End the active agent waits of one terminal
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @returns {Promise<TerminalSkipWaitResult>} number of waits skipped.
+   */
+  skipWait(client: string, id: string): Promise<TerminalSkipWaitResult>;
+  /**
+   * @description Pin or unpin one terminal
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @param {TerminalPinScope | null} scope - pin scope, or `null` to unpin.
+   * @returns {Promise<TerminalInfo>} the terminal after the change.
+   */
+  pin(
+    client: string,
+    id: string,
+    scope: TerminalPinScope | null
+  ): Promise<TerminalInfo>;
+  /**
+   * @description Read the backend availability and resolved shell
+   * @returns {Promise<TerminalStatus>} status of the native terminal backend.
+   */
+  status(): Promise<TerminalStatus>;
+  /**
+   * @description Read the persisted terminal settings
+   * @returns {Promise<TerminalSettingsData>} current settings.
+   */
+  getSettings(): Promise<TerminalSettingsData>;
+  /**
+   * @description Save a settings patch
+   * @param {TerminalSettingsPatch} patch - fields to change.
+   * @returns {Promise<TerminalSettingsData>} settings after the change.
+   */
+  saveSettings(
+    patch: TerminalSettingsPatch
+  ): Promise<TerminalSettingsData>;
 }

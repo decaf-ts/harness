@@ -33,6 +33,21 @@ export interface TerminalEnvironmentShape {
       /** Whether the `/terminal/interactions` controller is registered. */
       enabled: boolean;
     };
+    /** Live terminal surface limits and defaults. */
+    live: {
+      /** Maximum concurrent user terminals per session; agent ones do not count. */
+      maxPerSession: number;
+      /** Milliseconds a lost page's terminals stay alive before closing. */
+      graceMs: number;
+      /** Maximum raw transcript bytes kept per terminal for replay. */
+      transcriptBytes: number;
+      /** Terminal grid column bounds and default. */
+      cols: { default: number; min: number; max: number };
+      /** Terminal grid row bounds and default. */
+      rows: { default: number; min: number; max: number };
+      /** Terminal font size bounds and default. */
+      fontSize: { default: number; min: number; max: number };
+    };
   };
 }
 

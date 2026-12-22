@@ -7,8 +7,8 @@
 import { DOCUMENT } from "@angular/common";
 import { Injectable, inject, signal } from "@angular/core";
 import type { Signal } from "@angular/core";
-import { DEFAULT_PALETTE_ID, THEME_PALETTES } from "./theme-palettes";
-import type { IThemePalette, IThemePreset } from "./theme-palettes";
+import { DEFAULT_PALETTE_ID, THEME_PALETTES } from "@decaf-ts/harness/shared";
+import type { IThemePalette, IThemePreset } from "@decaf-ts/harness/shared";
 
 export const PALETTE_STORAGE_KEY = "dcf-harness-palette";
 export const PALETTE_ATTRIBUTE = "data-dcf-palette";

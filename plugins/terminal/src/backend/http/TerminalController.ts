@@ -7,7 +7,10 @@ import {
   Headers,
   Param,
   Post,
+  Put,
   Query,
+  Req,
+  Res,
 } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
@@ -21,10 +24,23 @@ import { TerminalSurfaceService } from "../services/TerminalSurfaceService";
 import { TerminalPtyService } from "../pty/TerminalPtyService";
 import type { TerminalPtySpawnRequest } from "../pty/types";
 import type {
+  TerminalAttachRequest,
+  TerminalSettingsData,
+  TerminalSettingsPatch,
+  TerminalStatus,
+  TerminalWatchRequest,
+} from "../../shared/live";
+import type {
   TerminalApprovalAuthorization,
   TerminalInteractionSnapshot,
   TerminalInteractionSubmission,
 } from "../../shared/interactions";
+import {
+  TerminalLiveService,
+  TerminalSseWriter,
+  type TerminalSseResponse,
+} from "../services/TerminalLiveService";
+import { TerminalSettingsService } from "../services/TerminalSettingsService";
 
 interface ApprovalAccessServiceLike {
   verify(headers?: ApprovalAccessHeaders): ApprovalAccessGrant;
@@ -36,6 +52,56 @@ function surface(): TerminalSurfaceService {
 
 function pty(): TerminalPtyService {
   return Service.get<TerminalPtyService>("harness-terminal-pty");
+}
+
+function live(): TerminalLiveService {
+  return Service.get<TerminalLiveService>("harness-terminal-live");
+}
+
+function terminalSettings(): TerminalSettingsService {
+  return Service.get<TerminalSettingsService>("harness-terminal-settings");
+}
+
+interface StreamRequest {
+  method?: string;
+  headers?: { origin?: string; host?: string };
+}
+
+/**
+ * Whether a browser of another origin asked. The server's host guard checks the
+ * `Origin` of writing methods only, so the stream checks its own: the request's
+ * host, or an origin the CORS middleware already allowed.
+ */
+function isForeignOrigin(
+  request: StreamRequest,
+  response: TerminalSseResponse
+): boolean {
+  const origin = request?.headers?.origin;
+  if (!origin) return false;
+  if (response.getHeader?.("access-control-allow-origin") === origin) {
+    return false;
+  }
+  try {
+    return new URL(origin).host !== request.headers?.host?.toLowerCase();
+  } catch {
+    return true;
+  }
+}
+
+function refuse(
+  response: TerminalSseResponse,
+  status: number,
+  message: string
+): void {
+  response.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+  });
+  response.write(JSON.stringify({ statusCode: status, message }));
+  response.end();
+}
+
+interface LiveHttpResponse {
+  status(code: number): { json(value: unknown): void };
 }
 
 /**
@@ -230,6 +296,223 @@ export class TerminalController {
     const authorization =
       current.kind === "approval" ? verifyApproval(headers) : undefined;
     return surface().cancel(id, body?.reason, authorization, this.context);
+  }
+
+  /**
+   * @description Open the multiplexed event stream of one page client
+   * @summary Sends `ready`, the current settings when loaded, a replay of every
+   * terminal already attached to this client and list updates, then follows live
+   * output until the client disconnects or the plugin stops. A foreign `Origin`
+   * answers `403`, as on the writing routes. A second stream of one client id replaces the first:
+   * the id is made per page and cannot be guessed, and every route asks the same token.
+   * @param {string} client - page client id.
+   * @param {object} request - raw request; a HEAD request ends without a stream.
+   * @param {TerminalSseResponse} response - raw response receiving the stream.
+   * @returns {void}
+   */
+  @Get("live/:client")
+  liveStream(
+    @Param("client") client: string,
+    @Req() request: StreamRequest,
+    @Res() response: TerminalSseResponse
+  ): void {
+    if (request?.method === "HEAD") {
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.end();
+      return;
+    }
+    if (isForeignOrigin(request, response)) {
+      return refuse(response, 403, "Forbidden Origin header");
+    }
+    const writer = new TerminalSseWriter(response);
+    live().connect(client, writer, this.context);
+  }
+
+  /**
+   * @description Attach one terminal tab, starting or reusing its shell
+   * @param {string} client - page client id.
+   * @param {TerminalAttachRequest} body - terminal id, scope and optional size.
+   * @param {LiveHttpResponse} response - response receiving `200 TerminalInfo`.
+   * @returns {Promise<void>} resolves once the terminal attached.
+   */
+  @Post("live/:client/attach")
+  async attach(
+    @Param("client") client: string,
+    @Body() body: TerminalAttachRequest,
+    @Res() response: LiveHttpResponse
+  ): Promise<void> {
+    response
+      .status(200)
+      .json(await live().attach(client, body, this.context));
+  }
+
+  /**
+   * @description Write raw input to one terminal
+   * @param {string} client - page client id.
+   * @param {object} body - `{ id, data }`.
+   * @param {LiveHttpResponse} response - response receiving `200 { ok: true }`.
+   * @returns {Promise<void>} resolves once accepted.
+   */
+  @Post("live/:client/input")
+  async liveInput(
+    @Param("client") client: string,
+    @Body() body: { id?: string; data?: string },
+    @Res() response: LiveHttpResponse
+  ): Promise<void> {
+    await live().input(
+      client,
+      body?.id as string,
+      body?.data as string,
+      this.context
+    );
+    response.status(200).json({ ok: true });
+  }
+
+  /**
+   * @description Resize one terminal
+   * @param {string} client - page client id.
+   * @param {object} body - `{ id, cols, rows }`.
+   * @param {LiveHttpResponse} response - response receiving `200 { cols, rows }`.
+   * @returns {Promise<void>} resolves once resized.
+   */
+  @Post("live/:client/resize")
+  async liveResize(
+    @Param("client") client: string,
+    @Body() body: { id?: string; cols?: number; rows?: number },
+    @Res() response: LiveHttpResponse
+  ): Promise<void> {
+    const result = await live().resize(
+      client,
+      body?.id as string,
+      body?.cols as number,
+      body?.rows as number,
+      this.context
+    );
+    response.status(200).json(result);
+  }
+
+  /**
+   * @description Park one terminal so its process stays alive without a client
+   * @param {string} client - page client id.
+   * @param {object} body - `{ id }`.
+   * @param {LiveHttpResponse} response - response receiving `200 { ok: true }`.
+   * @returns {void}
+   */
+  @Post("live/:client/park")
+  livePark(
+    @Param("client") client: string,
+    @Body() body: { id?: string },
+    @Res() response: LiveHttpResponse
+  ): void {
+    live().park(client, body?.id as string, this.context);
+    response.status(200).json({ ok: true });
+  }
+
+  /**
+   * @description Close one terminal and kill its process
+   * @param {string} client - page client id.
+   * @param {object} body - `{ id }`.
+   * @param {LiveHttpResponse} response - response receiving `200 { ok: true }`.
+   * @returns {Promise<void>} resolves once closed.
+   */
+  @Post("live/:client/close")
+  async liveClose(
+    @Param("client") client: string,
+    @Body() body: { id?: string },
+    @Res() response: LiveHttpResponse
+  ): Promise<void> {
+    await live().close(client, body?.id as string, this.context);
+    response.status(200).json({ ok: true });
+  }
+
+  /**
+   * @description Store the workspace or session the page shows
+   * @param {string} client - page client id.
+   * @param {TerminalWatchRequest} body - watched scope.
+   * @param {LiveHttpResponse} response - response receiving `200 { ok: true }`.
+   * @returns {void}
+   */
+  @Post("live/:client/watch")
+  liveWatch(
+    @Param("client") client: string,
+    @Body() body: TerminalWatchRequest,
+    @Res() response: LiveHttpResponse
+  ): void {
+    live().watch(client, body ?? {}, this.context);
+    response.status(200).json({ ok: true });
+  }
+
+  /**
+   * @description End the active agent waits of one terminal
+   * @param {string} client - page client id.
+   * @param {object} body - `{ id }`.
+   * @param {LiveHttpResponse} response - response receiving `200 { skipped }`.
+   * @returns {void}
+   */
+  @Post("live/:client/skip-wait")
+  liveSkipWait(
+    @Param("client") client: string,
+    @Body() body: { id?: string },
+    @Res() response: LiveHttpResponse
+  ): void {
+    response
+      .status(200)
+      .json(live().skipWait(client, body?.id as string, this.context));
+  }
+
+  /**
+   * @description Pin or unpin one terminal
+   * @param {string} client - page client id.
+   * @param {object} body - `{ id, scope }`.
+   * @param {LiveHttpResponse} response - response receiving `200 TerminalInfo`.
+   * @returns {void}
+   */
+  @Post("live/:client/pin")
+  livePin(
+    @Param("client") client: string,
+    @Body() body: { id?: string; scope?: "workspace" | "global" | null },
+    @Res() response: LiveHttpResponse
+  ): void {
+    response
+      .status(200)
+      .json(
+        live().pin(
+          client,
+          body?.id as string,
+          body?.scope as "workspace" | "global" | null,
+          this.context
+        )
+      );
+  }
+
+  /**
+   * @description Report native terminal availability, shell and repair command
+   * @returns {Promise<TerminalStatus>} backend status.
+   */
+  @Get("status")
+  terminalStatus(): Promise<TerminalStatus> {
+    return live().status(this.context);
+  }
+
+  /**
+   * @description Read the persisted terminal settings
+   * @returns {Promise<TerminalSettingsData>} the current settings.
+   */
+  @Get("settings")
+  getSettings(): Promise<TerminalSettingsData> {
+    return terminalSettings().get(this.context);
+  }
+
+  /**
+   * @description Save a terminal settings patch
+   * @param {TerminalSettingsPatch} body - fields to change.
+   * @returns {Promise<TerminalSettingsData>} settings after the change.
+   */
+  @Put("settings")
+  updateSettings(
+    @Body() body: TerminalSettingsPatch
+  ): Promise<TerminalSettingsData> {
+    return terminalSettings().update(body, this.context);
   }
 
   /**

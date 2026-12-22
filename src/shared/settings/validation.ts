@@ -17,6 +17,7 @@ const VALIDATION_FIELD_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ["sidebarCollapse", "sidebarCollapse"],
   ["sidebarActions", "sidebarActions"],
   ["defaultEditor", "defaultEditor"],
+  ["terminalTheme", "terminalTheme"],
   ["catalogDescriptionMaxLength", "catalogDescriptionMaxLength"],
   ["excludedSkills", "excludedSkills"],
   ["customRoots", "customRoots"],

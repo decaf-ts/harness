@@ -24,14 +24,23 @@ const TREE = [
   "backend/config.ts",
   "backend/http/TerminalController.ts",
   "backend/index.ts",
+  "backend/pty/NodePtyBackend.ts",
   "backend/pty/TerminalPtyService.ts",
+  "backend/pty/environment.ts",
   "backend/pty/index.ts",
+  "backend/pty/node-pty.d.ts",
+  "backend/pty/reap.ts",
+  "backend/pty/shell.ts",
+  "backend/pty/transcript.ts",
   "backend/pty/types.ts",
   "backend/services/TerminalApprovalService.ts",
   "backend/services/TerminalInteractionService.ts",
+  "backend/services/TerminalLiveService.ts",
   "backend/services/TerminalQuestionsService.ts",
+  "backend/services/TerminalSettingsService.ts",
   "backend/services/TerminalSurfaceService.ts",
   "backend/tools/ask-user-question.tool.ts",
+  "backend/tools/terminal.tools.ts",
   "backend/tools/types.ts",
   "index.ts",
   "shared/constants/defaults.ts",
@@ -41,6 +50,7 @@ const TREE = [
   "shared/errors.ts",
   "shared/index.ts",
   "shared/interactions.ts",
+  "shared/live.ts",
   "shared/models/TerminalInteraction.ts",
   "shared/models/TerminalSettings.ts",
   "ui/README.md",
@@ -50,12 +60,26 @@ const TREE = [
   "ui/components/terminal/terminal.component.spec.ts",
   "ui/components/terminal/terminal.component.ts",
   "ui/components/terminal/theme.ts",
-  "ui/helpers/terminal-session.spec.ts",
-  "ui/helpers/terminal-session.ts",
+  "ui/helpers/emulator-access.spec.ts",
+  "ui/helpers/emulator-access.ts",
+  "ui/helpers/terminal-colors.spec.ts",
+  "ui/helpers/terminal-colors.ts",
+  "ui/helpers/terminal-font.spec.ts",
+  "ui/helpers/terminal-font.ts",
+  "ui/helpers/terminal-keys.spec.ts",
+  "ui/helpers/terminal-keys.ts",
+  "ui/helpers/terminal-links.spec.ts",
+  "ui/helpers/terminal-links.ts",
   "ui/ng-package.json",
+  "ui/panel/terminal-panel.service.spec.ts",
+  "ui/panel/terminal-panel.service.ts",
+  "ui/panel/terminal-tabs.ts",
   "ui/public-api.spec.ts",
   "ui/public-api.ts",
+  "ui/shell.ts",
   "ui/testing/xterm.stub.ts",
+  "ui/transport/terminal-live.connection.spec.ts",
+  "ui/transport/terminal-live.connection.ts",
   "ui/transport/terminal-pty.client.spec.ts",
   "ui/transport/terminal-pty.client.ts",
   "ui/transport/terminal-pty.transport.ts",
@@ -227,6 +251,8 @@ describe("terminal plugin structure", () => {
     expect(locked.dependencies).toEqual(manifest.dependencies);
     expect(locked.peerDependencies).toEqual(manifest.peerDependencies);
     expect(locked.peerDependenciesMeta).toEqual(manifest.peerDependenciesMeta);
+    expect(manifest.peerDependencies["node-pty"]).toBe("^1.1.0");
+    expect(manifest.peerDependenciesMeta["node-pty"]).toEqual({ optional: true });
   });
 
   it("every package export maps to a source file the plugin compiles", () => {
@@ -266,13 +292,23 @@ describe("terminal plugin structure", () => {
       questions: { enabled: true, timeoutMs: 300_000 },
       approval: { enabled: true, timeoutMs: 300_000 },
       surface: { enabled: true },
+      live: {
+        maxPerSession: 3,
+        graceMs: 30_000,
+        transcriptBytes: 1 << 20,
+        cols: { default: 80, min: 2, max: 1024 },
+        rows: { default: 24, min: 2, max: 1024 },
+        fontSize: { default: 12, min: 10, max: 20 },
+      },
     });
     const environment = () => {
-      const { questions, approval, surface } = TerminalEnvironment.terminal;
+      const { questions, approval, surface, live } =
+        TerminalEnvironment.terminal;
       return {
         questions: { enabled: questions.enabled, timeoutMs: questions.timeoutMs },
         approval: { enabled: approval.enabled, timeoutMs: approval.timeoutMs },
         surface: { enabled: surface.enabled },
+        live,
       };
     };
     expect(environment()).toEqual(TERMINAL_DEFAULTS);
@@ -282,14 +318,30 @@ describe("terminal plugin structure", () => {
         questions: { enabled: model.questionsEnabled, timeoutMs: model.questionTimeoutMs },
         approval: { enabled: model.approvalEnabled, timeoutMs: model.approvalTimeoutMs },
         surface: { enabled: model.surfaceEnabled },
+        agentTools: model.agentTools,
+        shell: model.shell,
+        shellArgs: model.shellArgs,
+        fontFamily: model.fontFamily,
+        fontSize: model.fontSize,
       };
     };
-    expect(settings()).toEqual(TERMINAL_DEFAULTS);
+    expect(settings()).toEqual({
+      questions: TERMINAL_DEFAULTS.questions,
+      approval: TERMINAL_DEFAULTS.approval,
+      surface: TERMINAL_DEFAULTS.surface,
+      agentTools: false,
+      shell: "",
+      shellArgs: "",
+      fontFamily: "",
+      fontSize: TERMINAL_DEFAULTS.live.fontSize.default,
+    });
 
     process.env.TERMINAL__APPROVAL__TIMEOUT_MS = "80";
     try {
       expect(environment().approval.timeoutMs).toBe(80);
-      expect(settings()).toEqual(TERMINAL_DEFAULTS);
+      expect(settings().questions).toEqual(TERMINAL_DEFAULTS.questions);
+      expect(settings().approval).toEqual(TERMINAL_DEFAULTS.approval);
+      expect(settings().fontSize).toBe(TERMINAL_DEFAULTS.live.fontSize.default);
       expect(TERMINAL_DEFAULTS.approval.timeoutMs).toBe(300_000);
     } finally {
       delete process.env.TERMINAL__APPROVAL__TIMEOUT_MS;

@@ -12,15 +12,22 @@ SAA-2194): nothing here imports or reads it at runtime.
   PTY frames and the `TerminalPtyTransport` interface, `TERMINAL_DEFAULTS`, and
   the error hierarchy. Imported by both the backend and the client; no Node, Nest,
   Angular or logging import.
-- `src/backend/` — the interaction, question, approval, surface and PTY services;
-  the `ask_user_question` tool; the `/terminal/interactions` and `/terminal/pty`
-  controller; the `TerminalEnvironment` config; and `terminalBundle` for the
-  imperative seams. Node-only.
+- `src/backend/` — the interaction, question, approval, surface, live and settings
+  services; the real-terminal `NodePtyBackend` (shell resolution, environment scrub and
+  optional `node-pty` loader) behind the `@decaf-ts/integrations` `PtyBackend`; the
+  `ask_user_question` and eight `terminal_*` agent tools; the `/terminal/interactions`,
+  `/terminal/pty` and `/terminal/live/:client` controller; the `TerminalEnvironment`
+  config; and `terminalBundle` for the imperative seams. Node-only. The live service is
+  in-memory by tab id (limit, park, 30 s grace, 1 MiB transcript replay, slow-reader
+  back-pressure, waits, pins); `TerminalSettings` is a persisted `@table` row applied
+  live and broadcast as `settings` events. `node-pty` is an optional peer loaded only by a
+  literal dynamic import; a missing module degrades `status`/attach to `503` with
+  `npm install node-pty@^1.1.0`, or `npm rebuild node-pty` when it is there and does not load.
 - `src/ui/` — the Angular client entry (`public-api.ts`), imported as
   `@decaf-ts/harness-terminal/ui`: `components/terminal/` (`TerminalComponent`,
   `ngx-decaf-terminal`), `transport/` (`TERMINAL_PTY_TRANSPORT`,
-  `provideTerminalPtyTransport` and the default `TerminalPtyClient`), `helpers/`
-  (session fold) and `testing/` (xterm stub). It also re-exports the shared
+  `provideTerminalPtyTransport`, the default `TerminalPtyClient` and the page's one
+  `TerminalLiveConnection`), `helpers/` (colours, font, keys, links and the emulator access) and `testing/` (xterm stub). It also re-exports the shared
   decorated models. It imports `../shared`, `@decaf-ts/harness/shared`, the core
   `@harness/*` entries, Angular, `@ngx-translate/core` and
   `@decaf-ts/for-angular`; never `../backend`, another plugin or `src/frontend`.
@@ -84,6 +91,15 @@ SAA-2194): nothing here imports or reads it at runtime.
   replacement.
 - `TerminalComponent` resolves its transport once, when it opens: the `transport`
   input, then `TERMINAL_PTY_TRANSPORT`, then `TerminalPtyClient`.
+- No route starts or restarts an agent terminal's process; only `terminal_create` starts one. The
+  user may type in one and close it.
+- An agent shell carries no secret of the server (`isSecretVariable`), a user shell none of the
+  harness's own or the model providers' keys, and a close ends the
+  shell's whole session, never anything outside it.
+- One event stream per page: tabs never open their own. A view that leaves parks its terminal; only
+  `closeTerminal(id)` (the closed tab) kills it. Typed input and output are never logged.
+- A tab is keyed by its terminal id; a pinned terminal in another session's panel by
+  `<id>@<panel>`, since the panel keeps one guest tab per key. Closing any tab ends its terminal.
 - The plugin is allowlist-gated. Registration alone must never activate it.
 
 ## Boundaries

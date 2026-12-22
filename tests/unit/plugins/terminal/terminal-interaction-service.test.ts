@@ -138,6 +138,38 @@ describe("TerminalInteractionService (real RAM adapter + real SessionLogService)
     expect(read.status).toBe("cancelled");
   });
 
+  it.each(["the wait times out", "the user decides"])(
+    "rejects the wait when the decision cannot be recorded as %s",
+    async (path) => {
+      const session = await openSession(context.sessions, "append failure");
+      const created = await service.create({
+        sessionId: session.sessionId,
+        kind: "approval",
+        payload: { toolName: "shell" },
+      });
+      const append = jest
+        .spyOn(context.sessions, "append")
+        .mockRejectedValue(new TerminalError("log is full"));
+      try {
+        const waiting = captureRejection(
+          service.wait(created.id, {
+            timeoutMs: path === "the wait times out" ? 20 : 0,
+          })
+        );
+        if (path === "the user decides") {
+          await nextTick();
+          await captureRejection(
+            service.submit(created.id, { answer: { approved: true } })
+          );
+        }
+        expect(await waiting).toBeInstanceOf(TerminalRequestCancelledError);
+      } finally {
+        append.mockRestore();
+      }
+    },
+    5000
+  );
+
   it("rejects when the wait signal is already aborted and cancels the row", async () => {
     const session = await openSession(context.sessions, "pre-aborted");
     const created = await service.create({

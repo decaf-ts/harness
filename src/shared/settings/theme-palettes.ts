@@ -1,7 +1,8 @@
 /**
- * @module ui/harness/theme/theme-palettes
- * @description Colour palette catalog of the harness client.
- * @summary Every preset ships a dark and a light palette. The `harness` preset is the default and
+ * @module shared/settings/theme-palettes
+ * @description Colour palette catalog of the application theme and of the terminal theme.
+ * @summary Shared so the server checks a terminal theme name against the list the client offers.
+ * Every preset ships a dark and a light palette. The `harness` preset is the default and
  * applies no overrides: its values only feed the picker swatch.
  */
 

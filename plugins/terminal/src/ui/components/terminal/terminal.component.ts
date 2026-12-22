@@ -1,65 +1,103 @@
 /**
  * @module harness-terminal/ui/components/terminal/terminal.component
- * @description terminal panel panel.
- * @summary Mounts the for-angular `TerminalEmulatorComponent` and drives one persistent PTY
- * session through its transport (the `transport` input, then {@link TERMINAL_PTY_TRANSPORT}, then
- * {@link TerminalPtyClient}): opens a session on mount with the owner resolved from
- * the `sessionId` input, applies reconnect snapshots through `reset` with CRLF lines, forwards
- * emulator input and resize events, polls the session every 700 ms sequentially, surfaces failures
- * in a notice with a `role="alert"` and Reconnect or New terminal (the status line is screen-reader
- * only while healthy), and closes the session once on destroy. A session whose open response arrives
- * after destroy, or after a newer open, is closed as soon as it arrives. Leaving or reloading the page
- * closes the session too, and a page restored from the back/forward cache opens a new one.
+ * @description One terminal tab of the right panel.
+ * @summary Draws one live terminal through the for-angular `TerminalEmulatorComponent`. The shell
+ * runs on the server; the tab attaches while its session is on screen, parks the terminal when the
+ * session leaves or the view is unmounted, and draws what the server kept before the live output.
+ * A terminal of the agent takes typing but is never started here. A user terminal names its panel tab after its shell.
+ * All tabs share one {@link TerminalLiveConnection}. Colours and font follow the settings.
+ * Shift+Escape moves the focus from the terminal to the tab of the panel.
  * @class TerminalComponent
  * @memberOf module:harness-terminal/ui/components/terminal/terminal.component
  */
 import { CommonModule } from "@angular/common";
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
-  HostListener,
+  ElementRef,
+  Injector,
   OnDestroy,
-  OnInit,
   computed,
+  effect,
   inject,
   input,
+  runInInjectionContext,
   signal,
+  untracked,
   viewChild,
 } from "@angular/core";
-import { TranslatePipe, TranslateService } from "@ngx-translate/core";
+import { TranslatePipe } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
   DcfIconComponent,
   Dynamic,
+  NgxMediaService,
 } from "@decaf-ts/for-angular";
 import { TerminalEmulatorComponent } from "@decaf-ts/for-angular/terminal";
 import type {
   TerminalEmulatorDataEvent,
   TerminalEmulatorResizeEvent,
-  TerminalEmulatorSnapshot,
 } from "@decaf-ts/for-angular/terminal";
-import { TerminalPtyClient } from "../../transport/terminal-pty.client";
+import {
+  DEFAULT_PALETTE_ID,
+  TERMINAL_THEME_APP,
+} from "@decaf-ts/harness/shared";
+import {
+  HarnessPreferencesService,
+  ThemePaletteService,
+  WorkspaceService,
+} from "@harness/ui";
 import { TERMINAL_PTY_TRANSPORT } from "../../transport/terminal-pty.transport";
 import {
-  DEFAULT_PTY_OWNER,
-  TERMINAL_POLL_INTERVAL_MS,
-  applySnapshot,
-  createTerminalSessionState,
-  markDisconnected,
-  resolveOwner,
-  shouldResetEmulator,
-  snapshotScreen,
-} from "../../helpers/terminal-session";
-import type {
-  TerminalSessionState,
-  TerminalSessionStatus,
-} from "../../helpers/terminal-session";
-import type {
-  TerminalPtySnapshotFrame,
-  TerminalPtyTransport,
-} from "../../../shared/contracts";
+  TerminalLiveConnection,
+  TerminalViewListener,
+  terminalConnectionFor,
+} from "../../transport/terminal-live.connection";
+import { drawReplay, whenEmulatorReady } from "../../helpers/emulator-access";
+import type { EmulatorAccess } from "../../helpers/emulator-access";
+import { terminalColors } from "../../helpers/terminal-colors";
+import { clampFontSize, terminalFontFamily } from "../../helpers/terminal-font";
+import type { TerminalPtyTransport } from "../../../shared/contracts";
+import {
+  isAgentTerminal,
+  isAliasKey,
+  isRestoredTerminal,
+  nameTerminalTab,
+  terminalIdOf,
+} from "../../panel/terminal-tabs";
 import { terminalTheme } from "./theme";
 import type { ITerminalTheme } from "./theme";
+
+/** What the tab has to say besides the terminal itself. */
+type TerminalPhase =
+  | "starting"
+  | "running"
+  | "exited"
+  | "failed"
+  | "limit"
+  | "gone"
+  | "shell"
+  | "unavailable";
+
+/** Scrollback rows of the emulator. */
+const SCROLLBACK = 5000;
+/** Pause after the last zoom step before the size is saved. */
+const ZOOM_SAVE_MS = 500;
+/** Characters kept for a tab whose emulator does not exist yet. */
+const BACKLOG_LIMIT = 1 << 20;
+/** Longest wait pattern shown in the notice. */
+const NEEDLE_LENGTH = 80;
+
+/** Reads a host service; one whose own dependencies are absent reads as absent. */
+function optional<T>(read: () => T): T | null {
+  const injector = inject(Injector);
+  try {
+    return runInInjectionContext(injector, read);
+  } catch {
+    return null;
+  }
+}
 
 @Dynamic()
 @Component({
@@ -76,15 +114,23 @@ import type { ITerminalTheme } from "./theme";
   styleUrl: "./terminal.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TerminalComponent implements OnInit, OnDestroy {
+export class TerminalComponent implements AfterViewInit, OnDestroy {
   /** Tailwind class slots of the component. */
   readonly theme: ITerminalTheme = terminalTheme;
-  /** Host session id passed by the host; resolves the PTY owner. */
+  /** Session of the tab; a draft has none until its first message. */
   readonly sessionId = input<string | undefined>(undefined);
+  /** Workspace whose folder the shell starts in. */
+  readonly workspaceId = input<string | undefined>(undefined);
   /** Harness API base URL passed by the host. */
   readonly apiBaseUrl = input<string>("");
   /** Bearer token passed by the host; no `Authorization` header when absent. */
   readonly apiToken = input<string | undefined>(undefined);
+  /** Terminal id of the tab, or its alias in another session's panel; without it the tab mints one and keeps it in its saved state. */
+  readonly instanceKey = input<string | undefined>(undefined);
+  /** What the tab saved before a reload. */
+  readonly savedState = input<unknown>(undefined);
+  /** Keeps a state with the tab. */
+  readonly saveState = input<((state: unknown) => void) | undefined>(undefined);
   /**
    * PTY transport of this terminal. It wins over the app-wide `TERMINAL_PTY_TRANSPORT`; without
    * either, the terminal uses {@link TerminalPtyClient} with `apiBaseUrl` and `apiToken`. It is read
@@ -92,298 +138,401 @@ export class TerminalComponent implements OnInit, OnDestroy {
    */
   readonly transport = input<TerminalPtyTransport | undefined>(undefined);
 
-  private readonly translate = inject(TranslateService);
-  private readonly appTransport = inject(TERMINAL_PTY_TRANSPORT, {
-    optional: true,
-  });
-  private readonly emulator = viewChild(TerminalEmulatorComponent);
-
-  /** Current PTY session state rendered by the toolbar and alert. */
-  protected readonly state = signal<TerminalSessionState>(
-    createTerminalSessionState()
+  private readonly appTransport = inject(TERMINAL_PTY_TRANSPORT, { optional: true });
+  private readonly media = inject(NgxMediaService);
+  private readonly palettes = inject(ThemePaletteService, { optional: true });
+  private readonly workspaces = optional(() => inject(WorkspaceService, { optional: true }));
+  private readonly preferences = optional(() =>
+    inject(HarnessPreferencesService, { optional: true })
   );
-  /** Whether the emulator reported xterm unavailable. */
+  private readonly emulator = viewChild(TerminalEmulatorComponent);
+  private readonly screen = viewChild.required<ElementRef<HTMLElement>>("screen");
+
+  protected readonly scrollback = SCROLLBACK;
+  /** The emulator is created only once its box has a size. */
+  protected readonly sized = signal(false);
+  protected readonly phase = signal<TerminalPhase>("starting");
+  protected readonly detail = signal("");
+  protected readonly command = signal("");
+  protected readonly exitCode = signal<number | null>(null);
+  protected readonly connection = signal<TerminalLiveConnection | null>(null);
+  /** Address of the program link under the pointer. */
+  protected readonly address = signal<string | null>(null);
+  private readonly access = signal<EmulatorAccess | null>(null);
+  private readonly started = signal(false);
+  private readonly zoomed = signal<number | null>(null);
+  private readonly id = signal("");
+
+  /** Whether xterm could not be loaded. */
   protected readonly emulatorUnavailable = computed(
     () => this.emulator()?.unavailable() ?? false
   );
-  /** Emulator writable flag: follows the session frame and turns off when xterm is unavailable. */
+  /** Stream trouble, which wins over the state of the program. */
+  protected readonly link = computed(() => {
+    const state = this.connection()?.state();
+    return state === "reconnecting" || state === "failed" ? state : null;
+  });
+  protected readonly statusKey = computed(() => {
+    const link = this.link();
+    if (link === "failed") {
+      return "harness.workspace.rightPanel.terminal.disconnected";
+    }
+    const phase = link ?? this.phase();
+    const key = phase === "running" ? "connected" : phase === "shell" ? "shellNotFound" : phase;
+    return `harness.workspace.rightPanel.terminal.${key}`;
+  });
+  protected readonly errorText = computed(() => {
+    if (this.link() !== "failed") return this.detail();
+    return this.connection()?.error() ?? "";
+  });
+  /** The wait of the agent on this terminal, shortened. */
+  protected readonly waiting = computed(() => {
+    const id = this.id();
+    const info = this.connection()?.terminals().find((terminal) => terminal.id === id);
+    const needle = info?.waiting?.needle;
+    return needle === undefined ? null : needle.slice(0, NEEDLE_LENGTH);
+  });
+  /** Whether the notice offers New terminal (after an exit) or Retry. */
+  protected readonly action = computed<"new" | "retry" | null>(() => {
+    if (this.link() === "failed") return "retry";
+    if (this.link() || ["starting", "running"].includes(this.phase())) return null;
+    if (this.phase() === "gone" || (this.agent() && this.phase() === "exited")) return null;
+    return this.phase() === "exited" ? "new" : "retry";
+  });
+  protected readonly noticeShown = computed(
+    () =>
+      this.link() !== null ||
+      this.waiting() !== null ||
+      this.errorText() !== "" ||
+      !["starting", "running"].includes(this.phase())
+  );
+  /** Prefix of the error: a running terminal with an error lost its input. */
+  protected readonly alertKey = computed(() =>
+    this.phase() === "running"
+      ? "harness.workspace.rightPanel.terminal.disconnected"
+      : this.statusKey()
+  );
   protected readonly writable = computed(
-    () => this.state().writable && !this.emulatorUnavailable()
+    () => this.phase() === "running" && !this.emulatorUnavailable()
   );
-  /** Whether the session needs a user action; only then the notice and its buttons show. */
-  protected readonly needsRecovery = computed(() =>
-    ["disconnected", "exited", "failed"].includes(this.state().status)
+  protected readonly fontSize = computed(() =>
+    clampFontSize(this.zoomed() ?? this.connection()?.settings()?.fontSize)
   );
-  /** Whether the connection was lost and Reconnect is offered. */
-  protected readonly isDisconnected = computed(
-    () => this.state().status === "disconnected"
-  );
-  /** Translation key of the current status line. */
-  protected readonly statusKey = computed<string>(() =>
-    this.keyForStatus(this.state().status)
-  );
-  /** Translation key of the failure alert prefix. */
-  protected readonly alertKey = computed<string>(() =>
-    this.state().status === "failed"
-      ? "harness.workspace.rightPanel.terminal.failed"
-      : "harness.workspace.rightPanel.terminal.disconnected"
-  );
-  /** Exit code text shown for an exited session; a dash when the code is unknown. */
-  protected readonly exitCodeText = computed<string>(() =>
-    this.state().exitCode === null ? "-" : String(this.state().exitCode)
+  protected readonly fontFamily = computed(() =>
+    terminalFontFamily(
+      this.connection()?.settings()?.fontFamily ?? "",
+      this.sized() ? this.token("--dcf-harness-font-mono") : ""
+    )
   );
 
-  private owner = DEFAULT_PTY_OWNER;
-  private client: TerminalPtyTransport | undefined;
+  private readonly onScreen = computed(() => {
+    const page = this.workspaces;
+    if (!page) return true;
+    const own = this.sessionId();
+    // A tab of a draft has no session: it shows while no conversation is open.
+    const session = own
+      ? own === (page.activeSessionId() ?? page.draftSessionId?.())
+      : !page.activeSessionId();
+    return (
+      session &&
+      (this.workspaceId() ?? undefined) === (page.activeWorkspaceId() ?? undefined)
+    );
+  });
+
+  /** An agent's terminal takes typing, but is never started or restarted here. */
+  private readonly agent = signal(false);
+
+  /** Output received before the emulator exists. */
+  private backlog = "";
+  private retained = false;
+  /** A tab the user just opened takes the focus once its program runs. */
+  private wantsFocus = false;
+  private muted = false;
   private destroyed = false;
-  private pollTimer: ReturnType<typeof setTimeout> | undefined;
-  private pollInFlight = false;
-  private openSeq = 0;
-  private reconnectInFlight = false;
-  private readonly closedSessionIds = new Set<string>();
+  private attachSeq = 0;
+  private unsubscribe: (() => void) | undefined;
+  private stopWaiting: (() => void) | undefined;
+  private observer: ResizeObserver | undefined;
+  private zoomTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /**
-   * @description Opens one PTY session for the resolved owner.
-   * @returns {void}
-   */
-  ngOnInit(): void {
-    this.owner = resolveOwner(this.sessionId());
-    this.requireTransport();
-    void this.openSession();
+  private readonly view: TerminalViewListener = {
+    replay: (data) => this.handleReplay(data),
+    data: (data) => {
+      const terminal = this.access()?.terminal;
+      if (terminal) terminal.write(data);
+      else this.backlog = (this.backlog + data).slice(-BACKLOG_LIMIT);
+    },
+    exit: (code) => {
+      this.exitCode.set(code);
+      this.phase.set("exited");
+    },
+    reconnected: () => {
+      if (this.retained && !this.over()) void this.attach();
+    },
+    inputFailed: (error) => this.detail.set(error instanceof Error ? error.message : String(error)),
+  };
+
+  constructor() {
+    // Attach while on screen, park when the session or workspace leaves.
+    effect(() => {
+      if (!this.started()) return;
+      const shown = this.onScreen();
+      const sessionId = this.sessionId();
+      untracked(() => this.follow(shown, sessionId));
+    });
+    effect(() => {
+      const emulator = this.emulator();
+      untracked(() => this.prepare(emulator));
+    });
+    effect(() => {
+      const access = this.access();
+      const theme = this.preferences?.workspace()?.terminalTheme ?? TERMINAL_THEME_APP;
+      const preset = this.palettes?.preset() ?? DEFAULT_PALETTE_ID;
+      const dark = this.media.isDarkModeSignal();
+      // After the emulator put the dark class on itself, so the tokens read the right mode.
+      if (access) {
+        queueMicrotask(() =>
+          access.colors(
+            terminalColors({ theme, preset, dark, read: (name) => this.token(name) })
+          )
+        );
+      }
+    });
   }
 
   /**
-   * @description Clears the poll timer, ignores in-flight responses and closes the open session once;
-   * a session still opening is closed when its response arrives.
+   * @description Takes the tab's terminal id, joins the page's connection and measures the box
+   * @returns {void}
+   */
+  ngAfterViewInit(): void {
+    const saved = (this.savedState() as { id?: string } | undefined)?.id;
+    // Without a key of its own the tab is the one terminal of its session, so a tab closed and
+    // opened again finds the same shell and leaves none behind. A draft has no session to share.
+    const owner = this.sessionId();
+    const key = this.instanceKey();
+    const id =
+      (key === undefined ? undefined : terminalIdOf(key)) ??
+      saved ??
+      (owner ? `tab.${owner}` : (globalThis.crypto?.randomUUID?.() ??
+        `terminal-${Math.random().toString(36).slice(2)}`));
+    // Only a tab the person opened takes the focus: not one brought back, shared or of the agent.
+    this.wantsFocus =
+      saved === undefined && !isRestoredTerminal(id) && !isAliasKey(key) && !isAgentTerminal(id);
+    this.agent.set(isAgentTerminal(id));
+    const connection = terminalConnectionFor(
+      this.transport() ?? this.appTransport,
+      this.apiBaseUrl(),
+      this.apiToken()
+    );
+    this.unsubscribe = connection.subscribe(id, this.view);
+    // Signals are written after this change detection pass.
+    queueMicrotask(() => {
+      if (this.destroyed) return;
+      if (saved !== id) this.saveState()?.({ id });
+      this.id.set(id);
+      this.connection.set(connection);
+      this.measure();
+      this.started.set(true);
+    });
+    if (typeof ResizeObserver !== "undefined") {
+      this.observer = new ResizeObserver(() => this.measure());
+      this.observer.observe(this.screen().nativeElement);
+    }
+  }
+
+  /**
+   * @description Leaves the terminal running: the view only stops showing it
+   * @summary A closed tab kills its terminal through `closeTerminal`, before the view is destroyed.
    * @returns {void}
    */
   ngOnDestroy(): void {
     this.destroyed = true;
-    this.openSeq += 1;
-    this.clearPollTimer();
-    const sessionId = this.state().sessionId;
-    if (sessionId) this.closeOnce(sessionId);
+    this.unsubscribe?.();
+    this.stopWaiting?.();
+    this.observer?.disconnect();
+    clearTimeout(this.zoomTimer);
+    if (this.retained) this.connection()?.release(this.id());
   }
 
-  /**
-   * @description Closes the session when the page is reloaded, left or closed, because Angular does not
-   * destroy the component then. A session still opening has no known id yet and is not closed.
-   * @returns {void}
-   */
-  @HostListener("window:pagehide")
-  protected handlePageHide(): void {
-    const sessionId = this.state().sessionId;
-    if (sessionId) this.closeOnce(sessionId);
-  }
-
-  /**
-   * @description Opens a new session when the page returns from the back/forward cache, because its old
-   * one was closed when the page was left.
-   * @param {PageTransitionEvent} event - Page event; `persisted` is `false` on a normal load.
-   * @returns {void}
-   */
-  @HostListener("window:pageshow", ["$event"])
-  protected handlePageShow(event: PageTransitionEvent): void {
-    if (event.persisted) this.handleNewTerminal();
-  }
-
-  /**
-   * @description Forwards raw emulator input to the running PTY and triggers an immediate reconnect poll.
-   * @param {TerminalEmulatorDataEvent} event - Emulator data event; `data` is sent unchanged.
-   * @returns {void}
-   */
+  /** Sends typed input; the emulator's answers to old questions of a replay are dropped. */
   protected handleData(event: TerminalEmulatorDataEvent): void {
-    if (this.destroyed) return;
-    const state = this.state();
-    if (
-      !state.sessionId ||
-      state.status !== "connected" ||
-      this.emulatorUnavailable()
-    )
-      return;
-    const sessionId = state.sessionId;
-    const seq = this.openSeq;
-    void this.requireTransport()
-      .input(this.owner, sessionId, event.data, false)
-      .catch((error: unknown) => {
-        if (this.destroyed || seq !== this.openSeq) return;
-        this.clearPollTimer();
-        this.state.set(markDisconnected(this.state(), this.errorText(error)));
-      });
-    if (!this.pollInFlight) {
-      this.clearPollTimer();
-      void this.pollSnapshot();
-    }
+    if (this.muted || !this.writable()) return;
+    this.detail.set("");
+    this.connection()?.input(this.id(), event.data);
   }
 
-  /**
-   * @description Forwards a fitted emulator grid size to a running PTY session.
-   * @param {TerminalEmulatorResizeEvent} event - Grid size emitted by the emulator.
-   * @returns {void}
-   */
+  /** Sends the fitted grid of the emulator to the program. */
   protected handleResize(event: TerminalEmulatorResizeEvent): void {
-    if (this.destroyed) return;
-    const state = this.state();
-    if (!state.sessionId || state.status !== "connected") return;
-    const sessionId = state.sessionId;
-    const seq = this.openSeq;
-    void this.requireTransport()
-      .resize(this.owner, sessionId, event.cols, event.rows)
-      .catch((error: unknown) => {
-        if (this.destroyed || seq !== this.openSeq) return;
-        this.clearPollTimer();
-        this.state.set(markDisconnected(this.state(), this.errorText(error)));
-      });
+    if (this.phase() !== "running") return;
+    this.connection()?.resize(this.id(), event.cols, event.rows);
   }
 
-  /**
-   * @description Reconnects a disconnected terminal by reading its current snapshot and restarting polling.
-   * @returns {void}
-   */
-  protected handleReconnect(): void {
-    if (this.destroyed || this.reconnectInFlight) return;
-    const state = this.state();
-    const sessionId = state.sessionId;
-    if (state.status !== "disconnected" || !sessionId) return;
-    const seq = this.openSeq;
-    this.reconnectInFlight = true;
-    void (async () => {
-      try {
-        const frame = await this.requireTransport().reconnect(
-          this.owner,
-          sessionId
-        );
-        if (this.destroyed || seq !== this.openSeq) return;
-        this.applyPolledFrame(frame);
-      } catch (error: unknown) {
-        if (this.destroyed || seq !== this.openSeq) return;
-        this.state.set(markDisconnected(this.state(), this.errorText(error)));
-      } finally {
-        this.reconnectInFlight = false;
+  /** Ctrl or Cmd with the wheel changes the font size. */
+  protected handleWheel(event: WheelEvent): void {
+    if ((!event.ctrlKey && !event.metaKey) || !event.deltaY) return;
+    event.preventDefault();
+    this.zoom(event.deltaY < 0 ? 1 : -1);
+  }
+
+  /** Connects again, or starts a fresh shell after an exit or a failure. */
+  protected handleRetry(): void {
+    this.connection()?.retry();
+    void this.attach();
+  }
+
+  /** Ends the agent's wait on this terminal. */
+  protected handleSkipWait(): void {
+    this.connection()?.skipWait(this.id());
+  }
+
+  /** Copies the repair command of missing terminal support. */
+  protected handleCopyCommand(): void {
+    void navigator.clipboard?.writeText(this.command());
+  }
+
+  private follow(shown: boolean, sessionId: string | undefined): void {
+    const connection = this.connection();
+    if (!connection) return;
+    if (!shown) {
+      if (this.retained) {
+        connection.release(this.id());
+        // The answer of an attach still on its way is not for this view any more.
+        this.attachSeq++;
+        this.wantsFocus = false;
       }
-    })();
-  }
-
-  /**
-   * @description Closes the current session (best effort), clears the emulator and opens a fresh session for the same owner.
-   * @returns {void}
-   */
-  protected handleNewTerminal(): void {
-    if (this.destroyed || this.state().status === "loading") return;
-    const previousId = this.state().sessionId;
-    this.openSeq += 1;
-    this.clearPollTimer();
-    this.state.set(createTerminalSessionState());
-    this.emulator()?.reset();
-    if (previousId) this.closeOnce(previousId);
-    void this.openSession();
-  }
-
-  private keyForStatus(status: TerminalSessionStatus): string {
-    return `harness.workspace.rightPanel.terminal.${status === "loading" ? "starting" : status}`;
-  }
-
-  private errorText(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
-
-  private requireTransport(): TerminalPtyTransport {
-    if (!this.client) {
-      const base = (this.apiBaseUrl() ?? "").trim();
-      this.client =
-        this.transport() ??
-        this.appTransport ??
-        new TerminalPtyClient(base, { token: this.apiToken() });
-    }
-    return this.client as TerminalPtyTransport;
-  }
-
-  private async openSession(): Promise<void> {
-    const seq = ++this.openSeq;
-    this.clearPollTimer();
-    this.state.set(createTerminalSessionState());
-    try {
-      const frame = await this.requireTransport().open(this.owner, {});
-      if (this.destroyed || seq !== this.openSeq) {
-        // Nobody else knows this session: without a close its shell stays alive on the server.
-        this.closeOnce(frame.info.sessionId);
-        return;
-      }
-      this.applySnapshotFrame(frame);
-    } catch (error: unknown) {
-      if (this.destroyed || seq !== this.openSeq) return;
-      this.clearPollTimer();
-      this.state.set({
-        ...createTerminalSessionState(),
-        status: "failed",
-        error: this.errorText(error),
-      });
-    }
-  }
-
-  private applySnapshotFrame(frame: TerminalPtySnapshotFrame): void {
-    const next = applySnapshot(this.state(), frame);
-    this.state.set(next);
-    this.resetEmulator(frame);
-    if (next.status === "connected") this.schedulePoll();
-    else this.clearPollTimer();
-  }
-
-  private applyPolledFrame(frame: TerminalPtySnapshotFrame): void {
-    if (!shouldResetEmulator(this.state(), frame)) {
-      if (this.state().status === "connected") this.schedulePoll();
+      this.retained = false;
       return;
     }
-    this.applySnapshotFrame(frame);
+    if (!this.retained) connection.retain(this.id());
+    this.retained = true;
+    connection.watch({ workspaceId: this.workspaceId(), sessionId });
+    // A visible tab waits for its emulator, so the shell starts with the right size.
+    if (!this.over() && (!this.sized() || this.access())) void this.attach();
   }
 
-  private resetEmulator(frame: TerminalPtySnapshotFrame): void {
-    const snapshot = { screen: snapshotScreen(frame.lines) } as TerminalEmulatorSnapshot;
-    this.emulator()?.reset(snapshot);
+  private prepare(emulator: TerminalEmulatorComponent | undefined): void {
+    if (!emulator || this.stopWaiting) return;
+    const hooks = {
+      zoom: (step: number) => this.zoom(step),
+      leave: () => this.leave(),
+      hover: (address: string | null) => this.address.set(address),
+    };
+    this.stopWaiting = whenEmulatorReady(emulator, hooks, (access) => {
+      if (this.destroyed) return;
+      this.access.set(access);
+      if (this.backlog) this.handleReplay(this.backlog);
+      this.backlog = "";
+      if (this.retained && !this.over()) void this.attach();
+    });
   }
 
-  private schedulePoll(): void {
-    this.clearPollTimer();
-    if (this.destroyed || this.state().status !== "connected") return;
-    this.pollTimer = setTimeout(() => {
-      this.pollTimer = undefined;
-      void this.pollSnapshot();
-    }, TERMINAL_POLL_INTERVAL_MS);
+  /** Whether the program ended or is gone, so nothing attaches on its own. */
+  private over(): boolean {
+    return this.phase() === "exited" || this.phase() === "gone";
   }
 
-  private clearPollTimer(): void {
-    if (this.pollTimer === undefined) return;
-    clearTimeout(this.pollTimer);
-    this.pollTimer = undefined;
+  /** Moves the focus to the tab of the panel that holds the terminal. */
+  private leave(): void {
+    const node = this.screen().nativeElement;
+    const label = node.closest('[role="tabpanel"]')?.getAttribute("aria-labelledby");
+    const tab = label ? node.ownerDocument.getElementById(label) : null;
+    if (tab) tab.focus();
+    else (node.ownerDocument.activeElement as HTMLElement | null)?.blur();
   }
 
-  private async pollSnapshot(): Promise<void> {
-    if (this.destroyed || this.pollInFlight) return;
-    const state = this.state();
-    const sessionId = state.sessionId;
-    if (state.status !== "connected" || !sessionId) return;
-    const seq = this.openSeq;
-    this.pollInFlight = true;
+  private measure(): void {
+    const node = this.screen().nativeElement;
+    if (node.clientWidth > 0 && node.clientHeight > 0) this.sized.set(true);
+  }
+
+  private token(name: string): string {
+    const node = this.screen().nativeElement;
+    return getComputedStyle(node.firstElementChild ?? node).getPropertyValue(name).trim();
+  }
+
+  private handleReplay(data: string): void {
+    const terminal = this.access()?.terminal;
+    if (!terminal) {
+      this.backlog = data.slice(-BACKLOG_LIMIT);
+      return;
+    }
+    this.muted = data.length > 0;
+    drawReplay(terminal, data, () => (this.muted = false));
+  }
+
+  private async attach(): Promise<void> {
+    const connection = this.connection();
+    if (!connection) return;
+    const seq = ++this.attachSeq;
+    const terminal = this.access()?.terminal;
+    this.phase.set("starting");
+    this.detail.set("");
     try {
-      const frame = await this.requireTransport().reconnect(
-        this.owner,
-        sessionId
-      );
-      if (this.destroyed || seq !== this.openSeq) return;
-      this.applyPolledFrame(frame);
-    } catch (error: unknown) {
-      if (this.destroyed || seq !== this.openSeq) return;
-      this.clearPollTimer();
-      this.state.set(markDisconnected(this.state(), this.errorText(error)));
-    } finally {
-      this.pollInFlight = false;
+      // A pinned or agent terminal of elsewhere is joined as it runs: sending this tab's folder
+      // would ask the server to restart it.
+      const known = connection.terminals().find((entry) => entry.id === this.id());
+      const foreign =
+        isAliasKey(this.instanceKey()) ||
+        (!!known &&
+          (known.pinned !== null || known.kind === "agent") &&
+          (known.sessionId !== (this.sessionId() ?? null) ||
+            known.workspaceId !== (this.workspaceId() ?? null)));
+      const info = await connection.attach({
+        id: this.id(),
+        ...(foreign ? {} : { workspaceId: this.workspaceId(), sessionId: this.sessionId() }),
+        ...(terminal ? { cols: terminal.cols, rows: terminal.rows } : {}),
+      });
+      if (this.destroyed || seq !== this.attachSeq) return;
+      this.agent.set(info.kind === "agent");
+      this.exitCode.set(info.exitCode);
+      this.phase.set(info.state === "exited" ? "exited" : "running");
+      const key = this.instanceKey();
+      if (key !== undefined && !isAliasKey(key) && info.kind === "user") nameTerminalTab(info);
+      if (terminal && (terminal.cols !== info.cols || terminal.rows !== info.rows)) {
+        connection.resize(this.id(), terminal.cols, terminal.rows);
+      }
+      if (terminal && this.wantsFocus && this.phase() === "running") {
+        this.wantsFocus = false;
+        terminal.focus();
+      }
+    } catch (error) {
+      if (this.destroyed || seq !== this.attachSeq) return;
+      await this.explain(connection, error);
     }
   }
 
-  private closeOnce(sessionId: string): void {
-    const client = this.client;
-    if (!client || this.closedSessionIds.has(sessionId)) return;
-    this.closedSessionIds.add(sessionId);
-    void client.close(this.owner, sessionId).catch(() => undefined);
+  private async explain(connection: TerminalLiveConnection, error: unknown): Promise<void> {
+    const code = (error as { code?: number } | undefined)?.code;
+    this.detail.set(error instanceof Error ? error.message : String(error ?? ""));
+    // 409 is also a terminal closed while it started; only the limit says so.
+    if (code === 409) {
+      return this.phase.set(/terminal limit/i.test(this.detail()) ? "limit" : "failed");
+    }
+    if (code === 404 && (this.agent() || this.id().startsWith("agent-"))) {
+      this.detail.set("");
+      return this.phase.set("gone");
+    }
+    if (code === 422) return this.phase.set("shell");
+    if (code !== 503) return this.phase.set("failed");
+    const status = await connection.transport.status().catch(() => undefined);
+    if (status?.cause) this.detail.set(status.cause);
+    this.command.set(status?.command ?? "");
+    this.phase.set("unavailable");
+  }
+
+  private zoom(step: number): void {
+    const size = clampFontSize(this.fontSize() + step);
+    this.zoomed.set(size);
+    clearTimeout(this.zoomTimer);
+    this.zoomTimer = setTimeout(() => {
+      const connection = this.connection();
+      void connection?.transport
+        .saveSettings({ fontSize: size })
+        .then((settings) => {
+          connection.settings.set(settings);
+          this.zoomed.set(null);
+        })
+        .catch(() => undefined);
+    }, ZOOM_SAVE_MS);
   }
 }

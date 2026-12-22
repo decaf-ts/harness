@@ -10,6 +10,9 @@ const TERMINAL_SINGLETONS = [
   "harness-terminal-questions",
   "harness-terminal-approvals",
   "harness-terminal-surface",
+  "harness-terminal-live",
+  "harness-terminal-settings",
+  "harness-terminal-pty",
 ] as const;
 
 /**

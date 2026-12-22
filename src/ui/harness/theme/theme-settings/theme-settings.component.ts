@@ -17,7 +17,7 @@ import {
   DcfIconComponent,
   Dynamic,
 } from "@decaf-ts/for-angular";
-import { THEME_PALETTES } from "../theme-palettes";
+import { THEME_PALETTES } from "@decaf-ts/harness/shared";
 import { ThemeModeService } from "../theme-mode.service";
 import type { ThemeMode } from "../theme-mode.service";
 import { ThemePaletteService } from "../theme-palette.service";

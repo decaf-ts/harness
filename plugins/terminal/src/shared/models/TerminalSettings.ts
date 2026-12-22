@@ -31,6 +31,10 @@ export const TERMINAL_SETTINGS_ID = "terminal";
 @uimodel("ngx-decaf-crud-form", { class: "dcfh-terminal-settings-model" })
 @model()
 export class TerminalSettings extends Model {
+  /** Shown in the plugin catalogue. */
+  static readonly description =
+    "Terminal settings of the harness.";
+
   constructor(data?: ModelArg<TerminalSettings>) {
     super(data);
   }
@@ -43,38 +47,86 @@ export class TerminalSettings extends Model {
   })
   id: string = TERMINAL_SETTINGS_ID;
 
+  /** Whether the terminal plugin is enabled; drives the switch of the settings page. */
   @prop()
   @uielement("ngx-decaf-checkbox", {
-    label: "Questions enabled",
+    label: "settings.terminal.enabled.label",
+    switcher: true,
+  })
+  enabled: boolean = true;
+
+  @prop()
+  @uielement("ngx-decaf-checkbox", {
+    label: "settings.terminal.questionsEnabled.label",
     switcher: true,
   })
   questionsEnabled: boolean = TERMINAL_DEFAULTS.questions.enabled;
 
   @prop()
   @uielement("ngx-decaf-crud-field", {
-    label: "Question timeout (ms)",
+    label: "settings.terminal.questionTimeoutMs.label",
     type: "number",
   })
   questionTimeoutMs: number = TERMINAL_DEFAULTS.questions.timeoutMs;
 
   @prop()
   @uielement("ngx-decaf-checkbox", {
-    label: "Approval enabled",
+    label: "settings.terminal.approvalEnabled.label",
     switcher: true,
   })
   approvalEnabled: boolean = TERMINAL_DEFAULTS.approval.enabled;
 
   @prop()
   @uielement("ngx-decaf-crud-field", {
-    label: "Approval timeout (ms)",
+    label: "settings.terminal.approvalTimeoutMs.label",
     type: "number",
   })
   approvalTimeoutMs: number = TERMINAL_DEFAULTS.approval.timeoutMs;
 
+  /**
+   * Surface switch kept in the stored row; it has no form control because turning
+   * the surface off would remove the settings route that renders this form.
+   */
+  @prop()
+  surfaceEnabled: boolean = TERMINAL_DEFAULTS.surface.enabled;
+
+  /** Whether the eight agent terminal tools are registered. */
   @prop()
   @uielement("ngx-decaf-checkbox", {
-    label: "Surface enabled",
+    label: "settings.terminal.agentTools.label",
     switcher: true,
   })
-  surfaceEnabled: boolean = TERMINAL_DEFAULTS.surface.enabled;
+  agentTools: boolean = false;
+
+  /** Shell executable for terminals opened after the change; empty uses the platform default. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "settings.terminal.shell.label",
+    type: "string",
+  })
+  shell: string = "";
+
+  /** Shell arguments string for terminals opened after the change; empty uses the login flag. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "settings.terminal.shellArgs.label",
+    type: "string",
+  })
+  shellArgs: string = "";
+
+  /** Font family for open terminals; empty uses the application code font. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "settings.terminal.fontFamily.label",
+    type: "string",
+  })
+  fontFamily: string = "";
+
+  /** Font size in pixels for open terminals; 10 to 20, default 12. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "settings.terminal.fontSize.label",
+    type: "number",
+  })
+  fontSize: number = TERMINAL_DEFAULTS.live.fontSize.default;
 }

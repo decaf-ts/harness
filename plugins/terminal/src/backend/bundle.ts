@@ -7,6 +7,7 @@ import type {
   TerminalHarnessBundle,
 } from "../shared/contracts";
 import { TerminalInteraction } from "../shared/models/TerminalInteraction";
+import { TerminalSettings } from "../shared/models/TerminalSettings";
 import { TerminalInteractionService } from "./services/TerminalInteractionService";
 import {
   TERMINAL_QUESTION_PROVIDER_ID,
@@ -19,12 +20,17 @@ import { TerminalSurfaceService } from "./services/TerminalSurfaceService";
 import { AskUserQuestionTool } from "./tools/ask-user-question.tool";
 import { TerminalController } from "./http/TerminalController";
 import { TerminalPtyService } from "./pty/TerminalPtyService";
+import { TerminalLiveService } from "./services/TerminalLiveService";
+import { TerminalSettingsService } from "./services/TerminalSettingsService";
+import { createTerminalTools } from "./tools/terminal.tools";
 
 void TerminalInteractionService;
 void TerminalQuestionsService;
 void TerminalApprovalService;
 void TerminalSurfaceService;
 void TerminalPtyService;
+void TerminalLiveService;
+void TerminalSettingsService;
 
 const log = Logging.for("HarnessTerminalPlugin");
 
@@ -52,7 +58,7 @@ const log = Logging.for("HarnessTerminalPlugin");
  */
 export const terminalBundle: TerminalHarnessBundle = {
   name: "terminal",
-  register(ctx: TerminalBundleContext): void {
+  async register(ctx: TerminalBundleContext): Promise<void> {
     const settings = TerminalEnvironment.terminal;
     const interactions = Service.get<TerminalInteractionService>(
       "harness-terminal-interactions"
@@ -66,23 +72,21 @@ export const terminalBundle: TerminalHarnessBundle = {
     const surface = Service.get<TerminalSurfaceService>(
       "harness-terminal-surface"
     );
-    void surface;
-
-    interactions.configure(
-      {
-        questionTimeoutMs: settings.questions.timeoutMs,
-        approvalTimeoutMs: settings.approval.timeoutMs,
-      }
+    const storedSettings = Service.get<TerminalSettingsService>(
+      "harness-terminal-settings"
     );
-    approvals.configure({
-      enabled: settings.approval.enabled,
-      timeoutMs: settings.approval.timeoutMs,
-    });
+    void surface;
+    void interactions;
+    void approvals;
 
     ctx.effect(ctx.registerModel(TerminalInteraction));
+    ctx.effect(ctx.registerModel(TerminalSettings));
+
+    const stored = await storedSettings.get(ctx.context);
+    storedSettings.applyLive(stored, ctx.context);
 
     let seatAction = "disabled";
-    if (settings.questions.enabled) {
+    if (stored.questionsEnabled && settings.questions.enabled) {
       ctx.effect(
         ctx.tools.register(new AskUserQuestionTool(questions), ctx.context)
       );
@@ -123,6 +127,58 @@ export const terminalBundle: TerminalHarnessBundle = {
     ctx.effect(() => {
       void pty.dispose();
     });
+    const live = Service.get<TerminalLiveService>("harness-terminal-live");
+    let agentToolsDisposer: (() => void) | undefined;
+    const syncAgentTools = (enabled: boolean): void => {
+      if (enabled) {
+        if (!agentToolsDisposer) {
+          const disposers = createTerminalTools(live).map((tool) =>
+            ctx.tools.register(tool, ctx.context)
+          );
+          agentToolsDisposer = () => {
+            for (const dispose of disposers) {
+              try {
+                dispose();
+              } catch {
+                // The registry may already be unwound.
+              }
+            }
+          };
+        }
+      } else if (agentToolsDisposer) {
+        const dispose = agentToolsDisposer;
+        agentToolsDisposer = undefined;
+        dispose();
+        void live.closeAgentTerminals("agent tools disabled");
+      }
+    };
+    syncAgentTools(stored.agentTools);
+    ctx.effect(() => {
+      agentToolsDisposer?.();
+      agentToolsDisposer = undefined;
+    });
+    ctx.effect(
+      storedSettings.onChange((next) => {
+        syncAgentTools(next.agentTools);
+      })
+    );
+    ctx.effect(() => {
+      void live.dispose();
+    });
+    if (typeof ctx.bus.register === "function") {
+      ctx.effect(
+        ctx.bus.register(
+          "workspace/session-archived",
+          "parallel",
+          (payload: { sessionId?: unknown }) => {
+            if (typeof payload?.sessionId !== "string") return;
+            void live.closeSessionTerminals(payload.sessionId);
+          },
+          ctx.context,
+          { description: "Closes the live terminals of an archived session." }
+        )
+      );
+    }
     if (ctx.enableSse) {
       ctx.effect(ctx.enableSse());
     }

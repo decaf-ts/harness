@@ -2,7 +2,7 @@
  * @module app/models/WorkspacePreferencesSettings
  * @description Form model of the Workspace settings page.
  * @summary Decorated form rendered by the settings page: the default provider
- * and model selector, the default editor select, the collapsed sidebar mode,
+ * and model selector, the default editor select, the terminal theme, the collapsed sidebar mode,
  * the sidebar actions display mode and the work folder. The provider/model and
  * discovered-editor options come from module-level catalogues filled by the
  * registry load step before the model is constructed.
@@ -16,6 +16,7 @@ import type {
   SidebarCollapseMode,
   WorkspacePreferences,
 } from "@decaf-ts/harness/shared";
+import { THEME_PALETTES, TERMINAL_THEME_APP } from "@decaf-ts/harness/shared";
 
 /** One provider/model select option. */
 export interface ProviderModelOption {
@@ -103,6 +104,7 @@ export function workspacePreferencesFromValues(
       typeof editor === "string" && editor.trim().length > 0
         ? editor
         : null,
+    terminalTheme: String(values["terminalTheme"] || TERMINAL_THEME_APP),
   };
 }
 
@@ -201,6 +203,28 @@ export class WorkspacePreferencesSettings extends Model {
     options: () => getEditorOptions(),
   })
   defaultEditor: string = "";
+
+  /** Colours of the terminals: the application theme or one of the palettes. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "settings.workspace.terminalTheme.label",
+    type: "select",
+    helperText: "settings.workspace.terminalTheme.description",
+    required: true,
+    startEmpty: false,
+    options: [
+      {
+        value: TERMINAL_THEME_APP,
+        text: "settings.workspace.terminalTheme.options.app",
+      },
+      // The renderer translates every option, so the palette names are in the catalogues too.
+      ...THEME_PALETTES.map(({ id }) => ({
+        value: id,
+        text: `settings.workspace.terminalTheme.options.${id}`,
+      })),
+    ],
+  })
+  terminalTheme: string = TERMINAL_THEME_APP;
 
   /** How the sidebar renders while collapsed. */
   @prop()

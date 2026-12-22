@@ -246,7 +246,7 @@ export class TerminalInteractionService extends Service {
       entry.signal = options.signal;
       entry.abortListener = () => {
         void this.cancel(id, "request aborted", undefined, ...args).catch(
-          () => undefined
+          (error) => this.abandon(id, error, ...args)
         );
       };
       options.signal.addEventListener("abort", entry.abortListener, {
@@ -261,7 +261,7 @@ export class TerminalInteractionService extends Service {
     if (timeoutMs > 0) {
       entry.timer = setTimeout(() => {
         void this.cancel(id, "interaction timed out", undefined, ...args).catch(
-          () => undefined
+          (error) => this.abandon(id, error, ...args)
         );
       }, timeoutMs);
       entry.timer.unref?.();
@@ -388,11 +388,7 @@ export class TerminalInteractionService extends Service {
     }
     row.updatedAt = Date.now();
     const updated = await this.repo().update(row, ...args);
-    await this.appendEvent(
-      row.kind === "approval" ? "terminal/decision" : "terminal/answer",
-      updated,
-      ...args
-    );
+    await this.recordSettlement(updated, ...args);
     this.settle(updated);
     log.info(`Settled terminal ${row.kind} interaction "${id}"`, {
       status,
@@ -448,11 +444,7 @@ export class TerminalInteractionService extends Service {
     row.answer = { cancelled: true };
     row.updatedAt = Date.now();
     const updated = await this.repo().update(row, ...args);
-    await this.appendEvent(
-      row.kind === "approval" ? "terminal/decision" : "terminal/answer",
-      updated,
-      ...args
-    );
+    await this.recordSettlement(updated, ...args);
     this.settle(updated);
     log.info(`Cancelled terminal ${row.kind} interaction "${id}"`, { reason });
     return toTerminalInteractionSnapshot(updated);
@@ -510,6 +502,46 @@ export class TerminalInteractionService extends Service {
       entry.abortListener = undefined;
     }
     this.pending.delete(entry.row.id);
+  }
+
+  /**
+   * Appends the settlement event of an already updated row. When that fails the
+   * row is no longer pending, so nothing else would wake the waiter.
+   */
+  private async recordSettlement(
+    row: TerminalInteraction,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    try {
+      await this.appendEvent(
+        row.kind === "approval" ? "terminal/decision" : "terminal/answer",
+        row,
+        ...args
+      );
+    } catch (error) {
+      this.abandon(row.id, error, ...args);
+      throw error;
+    }
+  }
+
+  /**
+   * Rejects the waiter of an interaction that could not be settled: the caller
+   * gets a {@link TerminalRequestCancelledError}, a denial for approvals.
+   */
+  private abandon(
+    id: string,
+    error: unknown,
+    ...args: MaybeContextualArg<any>
+  ): void {
+    const { log } = this.logCtx(withTerminalContext(args), this.abandon);
+    log.error(
+      `Failed to settle terminal interaction "${id}": ${error instanceof Error ? error.message : String(error)}`
+    );
+    this.pending.get(id)?.reject(
+      new TerminalRequestCancelledError(
+        `Terminal interaction "${id}" could not be settled`
+      )
+    );
   }
 
   private async appendEvent(

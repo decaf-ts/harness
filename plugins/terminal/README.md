@@ -88,6 +88,9 @@ Config is read with `Environment.accumulate` under `TERMINAL__...`:
 | `TERMINAL__APPROVAL__ENABLED` | `true` | Mount the interactive approval answerer. |
 | `TERMINAL__APPROVAL__TIMEOUT_MS` | `300000` | Approval auto-cancel deadline (fails closed). |
 | `TERMINAL__SURFACE__ENABLED` | `true` | Mount the `/terminal` HTTP surface. |
+| `TERMINAL__LIVE__MAX_PER_SESSION` | `3` | Maximum live user terminals per session (agent ones do not count). |
+| `TERMINAL__LIVE__GRACE_MS` | `30000` | Reconnect grace before a lost page's terminals close. |
+| `TERMINAL__LIVE__TRANSCRIPT_BYTES` | `1048576` | Raw transcript kept per terminal for replay. |
 
 ## HTTP contract
 
@@ -129,14 +132,92 @@ Live and replayable events are appended to the session log with
 `type` values `terminal/question`, `terminal/approval`, `terminal/answer`, and
 `terminal/decision`; each payload carries `{ "interaction": <snapshot> }`.
 
+### Live terminal routes, settings and agent tools
+
+`node-pty` (`^1.1.0`) is an optional peer loaded by a literal dynamic import. When it cannot load
+the plugin still registers: `GET /terminal/status` returns `{ available: false, cause, command }`
+(`npm install node-pty@^1.1.0` for a missing package, `npm rebuild node-pty` for one that does not
+load) and `attach` answers `503`. The older `/terminal/pty/sessions` routes stay
+on the pipes.
+
+- `GET /terminal/live/:client` — SSE stream (`ready`, `replay`, `data`, `exit`, `list`,
+  `settings`) for one page.
+- `POST /terminal/live/:client/{attach,input,resize,park,close,watch,skip-wait,pin}` — attach
+  starts or reuses the shell by tab id (limit `409` `terminal-limit`, missing shell `422` with its
+  name, unavailable `503`, unknown workspace `404`); input is serialized raw bytes (`409` after
+  exit); resize clamps to `2..1024`; park keeps the process alive; close kills at once; watch sets
+  the workspace/session list scope; skip-wait ends agent waits; pin sets `workspace`, `global` or
+  `null`.
+- `GET /terminal/status`, `GET /terminal/settings`, `PUT /terminal/settings` — native backend
+  availability, and the persisted `TerminalSettings` row (`shell`, `shellArgs`, `fontFamily`,
+  `fontSize` 10..20, `agentTools`, question/approval fields applied live; the surface switch is
+  stored but not rendered in the form).
+- Agent tools `terminal_create`, `terminal_list`, `terminal_send`, `terminal_read`,
+  `terminal_wait_for`, `terminal_resize`, `terminal_signal`, `terminal_close` exist only while
+  `agentTools` is on; turning it off closes agent terminals. `terminal_create` and
+  `terminal_send` require approval and `terminal_create` is confined by the sandbox policy or
+  refuses with `SANDBOX_UNAVAILABLE`. Terminals of the agent and ended terminals do not count
+  against the per-session limit; archived sessions and plugin disposal close their terminals.
+
+### What a shell does not receive
+
+A terminal of the **user** starts from the server's environment without the harness's own
+variables (`HARNESS_*`, `GROUP__NAME`, `ENCRYPTION_KEY`), without every variable the configuration
+names as a credential (`HARNESS__PROVIDERS__ENV_CREDENTIALS`, the key variable of each model
+provider and the ones a provider declares, read at each start of a shell) and without any variable
+whose value equals one of those secrets. The user's own tokens stay, so `gh` or `npm` work as in
+any terminal.
+
+A terminal of the **agent** also loses every variable named `*_API_KEY`, `*_TOKEN`, `*_SECRET`,
+`*PASSWORD*`, `*_CREDENTIALS` or a connection string, any URL that carries a password, and their
+values under other names. The user's own startup files still set what they set.
+
+This is not an isolation boundary. A shell runs as the server's user, so it can still read what that
+user can read, the server's own process environment included. A secret that reaches the server
+only through its encrypted store, under no variable, is not compared by value.
+
+### Who can start what, and what closing ends
+
+- Attaching to an agent terminal never starts or restarts a process: an ended one shows its
+  transcript and its end, and one that is gone answers `404`. The user can type in it, and closing
+  its tab ends it; the agent's next call then says the user closed it.
+- Attaching from another workspace or session, or to a pinned terminal, joins the running one in its
+  own folder. Only the same tab of the same session restarts an unpinned terminal in a new folder.
+- A terminal's id and its place under the limit are taken before the shell starts; a close, an
+  archive, the agent switch or a plugin stop that arrives during the start ends it.
+- A page client has one event stream; a second one with its id replaces the first. The id is made
+  per page load from random bytes, so another person cannot name it, and every route asks the same
+  token; a foreign `Origin` answers `403`.
+- The program is paused only while every page showing it is behind. A page whose stream moves nothing for
+  10 s, or has more than 4 MB of output waiting, is dropped and gets the replay when it returns.
+- Closing waits shortly after the hangup and then kills what is left in the shell's session, so
+  `nohup` and `trap '' HUP` children end. A process that made its own session (`setsid`, a daemon)
+  is out of reach.
+
+Not covered: Windows and macOS. No child is ended beyond the shell's own process group without
+`/proc` (macOS), and on Windows none beyond what the pseudo console ends; the Windows
+resize-before-first-output guard and the macOS `spawn-helper` permission repair are absent.
+Agent terminals have no limit.
+
 ## Terminal UI
 
 `@decaf-ts/harness-terminal/ui` (source in `src/ui`) exports `TerminalComponent`
-(`ngx-decaf-terminal`), a terminal panel over the `/terminal/pty` routes. Its inputs
-are `sessionId` (PTY owner), `apiBaseUrl`, `apiToken` and `transport`. The harness
+(`ngx-decaf-terminal`), one terminal tab over the `/terminal/live` routes. Its main inputs
+are `sessionId`, `workspaceId`, `apiBaseUrl`, `apiToken` and `transport`; the
+[component README](src/ui/components/terminal/README.md) lists them and the behaviour. The harness
 client compiles it from source; until the ng-packagr build exists, the published
 `./ui` subpath carries the shared models and types only: the component, the client and
 the transport helpers below are not importable from the installed package yet.
+
+### Right panel tabs
+
+The application spreads `TERMINAL_PANEL_HOOKS` into its `terminal.panel` entry and builds
+`DcfHarnessTerminalPanelService` at start. Each pick of the Terminal card opens a tab for a new
+shell, named after it and numbered from the second on; the card is off at the server's limit (three by default). Closing a tab ends
+the shell; leaving the session or workspace only parks it, and a reload brings back the running
+ones the server still holds. A terminal of the agent gets a tab that follows the server's list; the
+user can type in it and closing it ends it. The tab menu pins a terminal to its workspace or
+everywhere; elsewhere its tab carries a pin mark and the conversation it comes from.
 
 ### Replace the transport
 
@@ -144,25 +225,11 @@ An app with its own PTY backend implements `TerminalPtyTransport` and provides i
 for every terminal:
 
 ```typescript
-import { Injectable } from "@angular/core";
 import { bootstrapApplication } from "@angular/platform-browser";
-import {
-  provideTerminalPtyTransport,
-  type TerminalPtyAckFrame,
-  type TerminalPtySnapshotFrame,
-  type TerminalPtyStateFrame,
-  type TerminalPtyTransport,
-} from "@decaf-ts/harness-terminal/ui";
+import { provideTerminalPtyTransport } from "@decaf-ts/harness-terminal/ui";
 
-@Injectable()
-export class MyPtyTransport implements TerminalPtyTransport {
-  open(owner: string): Promise<TerminalPtySnapshotFrame> { /* ... */ }
-  reconnect(owner: string, id: string): Promise<TerminalPtySnapshotFrame> { /* ... */ }
-  input(owner: string, id: string, data: string): Promise<TerminalPtyAckFrame> { /* ... */ }
-  resize(owner: string, id: string, cols: number, rows: number): Promise<TerminalPtyStateFrame> { /* ... */ }
-  close(owner: string, id: string): Promise<TerminalPtyStateFrame> { /* ... */ }
-}
-
+// MyPtyTransport implements TerminalPtyTransport: stream, attach, liveInput, liveResize,
+// livePark, liveClose, watch, skipWait, pin, status, getSettings and saveSettings.
 bootstrapApplication(App, {
   providers: [provideTerminalPtyTransport(MyPtyTransport)],
 });

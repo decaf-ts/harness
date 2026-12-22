@@ -1,9 +1,9 @@
 /**
  * @module harness-terminal/ui/components/terminal/theme
  * @description Tailwind class map of the terminal panel.
- * @summary Utility-first class slots of the terminal status line, recovery notice, alert and emulator
- * wrapper. Every colour utility uses the harness tokens; labels never wrap and the New terminal /
- * Reconnect controls stay at a 28px target height.
+ * @summary Utility-first class slots of the terminal status line, recovery notice, repair command, alert
+ * and emulator wrapper. Every colour utility uses the harness tokens; labels never wrap and the notice
+ * buttons stay at a 28px target height.
  */
 export interface ITerminalTheme {
   /** Root column filling the right-panel tab content. */
@@ -16,7 +16,9 @@ export interface ITerminalTheme {
   readonly status: string;
   /** Action button group. */
   readonly actions: string;
-  /** Unstyled button class for New terminal and Reconnect. */
+  /** Repair command of missing terminal support. */
+  readonly command: string;
+  /** Unstyled button class of the notice actions. */
   readonly button: string;
   /** Transport failure alert. */
   readonly alert: string;
@@ -30,10 +32,12 @@ export const terminalTheme = {
   notice:
     "flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--dcf-harness-color-border)] px-3 py-1.5",
   status: "m-0 truncate text-xs font-medium text-[var(--dcf-harness-fg-muted)]",
-  actions: "flex shrink-0 items-center gap-1.5",
+  actions: "flex min-w-0 flex-wrap items-center gap-1.5",
+  command:
+    "min-w-0 break-all rounded-md bg-[var(--dcf-harness-interactive-hover)] px-2 py-1 font-mono text-xs",
   button:
     "inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-2.5 text-xs font-medium text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] disabled:cursor-not-allowed disabled:opacity-50",
   alert:
-    "m-0 min-w-0 flex-1 break-words rounded-md border border-[var(--dcf-harness-color-text-danger)] px-2.5 py-1.5 text-xs text-[var(--dcf-harness-color-text-danger)]",
+    "m-0 min-w-0 basis-full break-words rounded-md border border-[var(--dcf-harness-color-text-danger)] px-2.5 py-1.5 text-xs text-[var(--dcf-harness-color-text-danger)]",
   screen: "min-h-0 flex-1 overflow-hidden p-2",
 } as const satisfies ITerminalTheme;

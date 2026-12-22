@@ -1,1058 +1,275 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Terminal as StubTerminal } from "../../testing/xterm.stub";
-import type { EnvironmentProviders, Provider } from "@angular/core";
+import { signal } from "@angular/core";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
-import { provideRouter } from "@angular/router";
-import { provideTranslateService, TranslateService } from "@ngx-translate/core";
+import { provideTranslateService } from "@ngx-translate/core";
 import { TerminalEmulatorComponent } from "@decaf-ts/for-angular/terminal";
+import { WorkspaceService } from "@harness/ui";
 import { TerminalComponent } from "./terminal.component";
-import { HarnessTerminalClientError } from "../../transport/terminal-pty.client";
-import { provideTerminalPtyTransport } from "../../transport/terminal-pty.transport";
-import type {
-  TerminalPtySnapshotFrame,
-  TerminalPtyStateFrame,
-  TerminalPtyTransport,
-} from "../../../shared/contracts";
+import {
+  closeTerminal,
+  resetTerminalConnections,
+} from "../../transport/terminal-live.connection";
+import { HarnessTerminalHttpError } from "../../transport/terminal-pty.client";
+import type { TerminalPtyTransport } from "../../../shared/contracts";
+import type { TerminalStreamOptions } from "../../../shared/live";
 
 vi.mock("@xterm/xterm", async () => await import("../../testing/xterm.stub"));
 vi.mock("@xterm/addon-fit", async () => await import("../../testing/xterm.stub"));
 
-const TERMINAL_TRANSLATIONS = {
-  harness: {
-    workspace: {
-      inspector: { title: "Session info" },
-      rightPanel: {
-        newTab: "New tab",
-        tabList: "Right panel tabs",
-        addTab: "Open a new tab",
-        closeTab: "Close {title}",
-        open: "Open",
-        searchLabel: "Search panel plugins",
-        noEntries: "No panels match the search.",
-        noTabs: "No open tabs.",
-        noTabsHint: "Open a tab from the launcher.",
-        inspector: { description: "Session info, model and usage." },
-        browser: {
-          label: "Browser",
-          description: "Browse websites and preview apps.",
-        },
-        files: {
-          label: "Files",
-          description: "Select a file from the navigation.",
-        },
-        terminal: {
-          label: "Terminal",
-          description: "Run commands and view output.",
-          starting: "Starting terminal…",
-          connected: "Connected",
-          disconnected: "Disconnected",
-          exited: "Exited",
-          failed: "Terminal failed",
-          new: "New terminal",
-          reconnect: "Reconnect",
-          emulatorLabel: "Terminal",
-        },
-        review: {
-          label: "Review",
-          description: "Review code changes and diffs.",
-        },
-        sites: {
-          label: "Sites",
-          description: "View sites, deployments, and usage.",
-        },
-        sideConversation: {
-          label: "Side conversation",
-          description: "Continue a conversation in the side pane.",
-        },
-        stub: {
-          title: "Not available yet.",
-          hint: "This panel has no plugin installed.",
-        },
-      },
-    },
-  },
+function fakeTransport() {
+  const fake = {
+    events: undefined as TerminalStreamOptions["onEvent"] | undefined,
+    stream: vi.fn((_client: string, options: TerminalStreamOptions) => {
+      fake.events = options.onEvent;
+      queueMicrotask(() => options.onEvent({ type: "ready", client: "c" }));
+      return new Promise<void>(() => undefined);
+    }),
+    attach: vi.fn(async (_client: string, request: { id: string }) => ({
+      id: request.id,
+      state: "attached",
+      exitCode: null,
+      cols: 80,
+      rows: 24,
+    })),
+    liveInput: vi.fn().mockResolvedValue(undefined),
+    liveResize: vi.fn().mockResolvedValue(undefined),
+    livePark: vi.fn().mockResolvedValue(undefined),
+    liveClose: vi.fn().mockResolvedValue(undefined),
+    watch: vi.fn().mockResolvedValue(undefined),
+    skipWait: vi.fn(),
+    status: vi.fn().mockResolvedValue({ available: false, cause: "no module", command: "npm rebuild node-pty" }),
+    getSettings: vi.fn().mockResolvedValue({ fontSize: 14, fontFamily: "" }),
+    saveSettings: vi.fn(),
+  };
+  return fake;
+}
+
+const page = {
+  activeSessionId: signal<string | null>("s1"),
+  draftSessionId: signal<string | null>(null),
+  activeWorkspaceId: signal<string | null>("w1"),
 };
 
-interface Deferred<T> {
-  promise: Promise<T>;
-  resolve(value: T): void;
-  reject(reason?: unknown): void;
-}
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
-interface FakeTransport {
-  open: ReturnType<typeof vi.fn>;
-  reconnect: ReturnType<typeof vi.fn>;
-  input: ReturnType<typeof vi.fn>;
-  resize: ReturnType<typeof vi.fn>;
-  close: ReturnType<typeof vi.fn>;
-}
-
-function makeTransport(): FakeTransport {
-  return {
-    open: vi.fn().mockResolvedValue(snapshot()),
-    reconnect: vi.fn().mockResolvedValue(snapshot()),
-    input: vi.fn().mockResolvedValue({
-      type: "ack",
-      sessionId: "pty-1",
-      accepted: true,
-    }),
-    resize: vi.fn().mockResolvedValue(stateFrame()),
-    close: vi.fn().mockResolvedValue(stateFrame()),
-  };
-}
-
-function asTransport(transport: FakeTransport): TerminalPtyTransport {
-  return transport as unknown as TerminalPtyTransport;
-}
-
-function snapshot(
-  overrides: Partial<TerminalPtySnapshotFrame> = {}
-): TerminalPtySnapshotFrame {
-  return {
-    type: "snapshot",
-    sequence: 0,
-    screen: "prompt$",
-    lines: ["prompt$"],
-    totalLines: 1,
-    info: {
-      sessionId: "pty-1",
-      type: "shell",
-      status: { kind: "running", state: "running" },
-    },
-    writable: true,
-    ...overrides,
-  };
-}
-
-function exitedSnapshot(
-  exitCode: number | null,
-  sequence = 1
-): TerminalPtySnapshotFrame {
-  return snapshot({
-    sequence,
-    screen: "prompt$\ndone",
-    lines: ["prompt$", "done"],
-    totalLines: 2,
-    info: {
-      sessionId: "pty-1",
-      type: "shell",
-      status: { kind: "exited", state: "exited", exitCode, signal: null },
-    },
-  });
-}
-
-function stateFrame(): TerminalPtyStateFrame {
-  return {
-    type: "state",
-    info: {
-      sessionId: "pty-1",
-      type: "shell",
-      status: { kind: "running", state: "running" },
-    },
-    writable: true,
-  };
-}
-
-function fakeResponse(body: unknown, status = 200): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    headers: { get: () => "application/json" },
-    json: async () => body,
-  } as unknown as Response;
-}
-
-interface RecordedCall {
-  url: string;
-  init?: RequestInit;
-}
-
-function installFetch(
-  handler: (url: string, init?: RequestInit) => Promise<Response> | Response
-): RecordedCall[] {
-  const calls: RecordedCall[] = [];
-  const fetchMock = vi.fn(
-    async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      calls.push({ url, init });
-      return handler(url, init);
-    }
-  );
-  Object.defineProperty(globalThis, "fetch", {
-    value: fetchMock,
-    configurable: true,
-    writable: true,
-  });
-  return calls;
-}
-
-const activeFixtures: ComponentFixture<TerminalComponent>[] = [];
-
-function configureTestBed(
-  extraProviders: (Provider | EnvironmentProviders)[] = []
-): void {
-  TestBed.resetTestingModule();
-  TestBed.configureTestingModule({
-    providers: [
-      provideTranslateService(),
-      provideRouter([]),
-      ...extraProviders,
-    ],
-  });
-  const translate = TestBed.inject(TranslateService);
-  translate.setTranslation("en", TERMINAL_TRANSLATIONS);
-  translate.use("en");
-}
-
-/** Provide an app-wide transport class that forwards every call to the fake. */
-function provideFakeTransport(fake: FakeTransport): EnvironmentProviders {
-  const target = asTransport(fake);
-  class AppWideTransport implements TerminalPtyTransport {
-    readonly open = target.open;
-    readonly reconnect = target.reconnect;
-    readonly input = target.input;
-    readonly resize = target.resize;
-    readonly close = target.close;
-  }
-  return provideTerminalPtyTransport(AppWideTransport);
-}
-
-function mount(
-  inputs: {
-    sessionId?: string;
-    apiBaseUrl?: string;
-    apiToken?: string;
-    transport?: FakeTransport;
-  },
-  extraProviders: (Provider | EnvironmentProviders)[] = []
-): {
-  fixture: ComponentFixture<TerminalComponent>;
-  el: HTMLElement;
-} {
-  configureTestBed(extraProviders);
-  const fixture = TestBed.createComponent(TerminalComponent);
-  if (inputs.transport) {
-    fixture.componentRef.setInput("transport", asTransport(inputs.transport));
-  }
-  if (inputs.sessionId !== undefined) {
-    fixture.componentRef.setInput("sessionId", inputs.sessionId);
-  }
-  if (inputs.apiBaseUrl !== undefined) {
-    fixture.componentRef.setInput("apiBaseUrl", inputs.apiBaseUrl);
-  }
-  if (inputs.apiToken !== undefined) {
-    fixture.componentRef.setInput("apiToken", inputs.apiToken);
-  }
-  activeFixtures.push(fixture);
-  fixture.detectChanges();
-  return { fixture, el: fixture.nativeElement as HTMLElement };
-}
-
-function destroyFixture(fixture: ComponentFixture<TerminalComponent>): void {
-  const index = activeFixtures.indexOf(fixture);
-  if (index >= 0) activeFixtures.splice(index, 1);
-  fixture.destroy();
-}
-
-async function settle(
-  fixture: ComponentFixture<unknown>,
-  rounds = 8
-): Promise<void> {
-  for (let i = 0; i < rounds; i += 1) {
-    await Promise.resolve();
-    fixture.detectChanges();
-  }
-}
-
-function emulatorOf(
-  fixture: ComponentFixture<TerminalComponent>
-): TerminalEmulatorComponent {
-  const debug = fixture.debugElement.query(By.css("ngx-decaf-terminal-emulator"));
-  expect(debug, "terminal emulator mounted").toBeTruthy();
-  return debug.componentInstance as TerminalEmulatorComponent;
-}
-
-function statusText(el: HTMLElement): string {
-  return (
-    el.querySelector('[data-testid="terminal-status"]')?.textContent?.trim() ??
-    ""
-  );
-}
-
-function buttonByTestId(el: HTMLElement, testId: string): HTMLButtonElement {
-  const host = el.querySelector(`[data-testid="${testId}"]`);
-  const button = host?.querySelector("button") ?? host;
-  if (!button) throw new Error(`missing button ${testId}`);
-  return button as HTMLButtonElement;
-}
-
-/** Dispatch a page lifecycle event; `persisted` tells the back/forward cache is involved. */
-function dispatchPage(type: "pagehide" | "pageshow", persisted = false): void {
-  window.dispatchEvent(Object.assign(new Event(type), { persisted }));
-}
-
-function headersOf(call: RecordedCall | undefined): Record<string, string> {
-  return (call?.init?.headers ?? {}) as Record<string, string>;
-}
+let sized = false;
 
 describe("TerminalComponent", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-    for (const fixture of activeFixtures.splice(0)) {
-      try {
-        fixture.destroy();
-      } catch {
-        // already destroyed by the test
-      }
+  beforeEach(() => {
+    sized = false;
+    StubTerminal.instances = [];
+    page.activeSessionId.set("s1");
+    for (const name of ["clientWidth", "clientHeight"]) {
+      Object.defineProperty(HTMLElement.prototype, name, {
+        configurable: true,
+        get: () => (sized ? 400 : 0),
+      });
     }
     TestBed.resetTestingModule();
-    vi.restoreAllMocks();
+    TestBed.configureTestingModule({
+      providers: [provideTranslateService(), { provide: WorkspaceService, useValue: page }],
+    });
   });
 
-  it("C3 opens the PTY session for the resolved owner with the bearer token", async () => {
-    const calls = installFetch((url) => {
-      if (url.includes("/close")) return fakeResponse(stateFrame());
-      return fakeResponse(snapshot());
-    });
-    const first = mount({
-      sessionId: "  session-1  ",
-      apiBaseUrl: "http://127.0.0.1:3999",
-      apiToken: "tok-123",
-    });
-    await vi.waitFor(() => {
-      first.fixture.detectChanges();
-      expect(calls.length).toBeGreaterThan(0);
-    });
-    const openCall = calls.find((call) =>
-      call.url.includes("/terminal/pty/sessions?owner=")
-    );
-    expect(openCall?.url).toBe(
-      "http://127.0.0.1:3999/terminal/pty/sessions?owner=session-1"
-    );
-    expect(openCall?.init?.method).toBe("POST");
-    expect(JSON.parse(String(openCall?.init?.body))).toEqual({});
-    expect(headersOf(openCall)["Authorization"]).toBe("Bearer tok-123");
-    destroyFixture(first.fixture);
-
-    calls.length = 0;
-    const second = mount({
-      sessionId: "   ",
-      apiBaseUrl: "http://127.0.0.1:3999",
-    });
-    await vi.waitFor(() => {
-      second.fixture.detectChanges();
-      expect(calls.length).toBeGreaterThan(0);
-    });
-    const defaultCall = calls.find((call) =>
-      call.url.includes("/terminal/pty/sessions?owner=")
-    );
-    expect(defaultCall?.url).toBe(
-      "http://127.0.0.1:3999/terminal/pty/sessions?owner=default"
-    );
-    expect(headersOf(defaultCall)["Authorization"]).toBeUndefined();
-    destroyFixture(second.fixture);
+  afterEach(() => {
+    resetTerminalConnections();
+    Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
+    Reflect.deleteProperty(HTMLElement.prototype, "clientHeight");
   });
 
-  it("C4 shows the starting status and keeps the input read-only while opening", () => {
-    const transport = makeTransport();
-    const pending = deferred<TerminalPtySnapshotFrame>();
-    transport.open.mockReturnValue(pending.promise);
-    const { fixture, el } = mount({
-      sessionId: "session-1",
-      transport,
-    });
-    expect(statusText(el)).toContain("Starting terminal");
-    const status = el.querySelector('[data-testid="terminal-status"]');
-    expect(status?.getAttribute("role")).toBe("status");
-    expect(emulatorOf(fixture).writable()).toBe(false);
-    expect(el.querySelector("ngx-decaf-button")).toBeNull();
-    pending.resolve(snapshot());
-  });
-
-  it("C5 applies the snapshot screen with CRLF lines and enables input", async () => {
-    const transport = makeTransport();
-    transport.open.mockResolvedValue(
-      snapshot({
-        lines: ["prompt$", "out"],
-        screen: "prompt$\nout",
-      })
-    );
-    const first = mount({ sessionId: "session-1", transport });
-    const emulator = emulatorOf(first.fixture);
-    const resetSpy = vi.spyOn(emulator, "reset");
-    await settle(first.fixture);
-    expect(resetSpy).toHaveBeenCalledWith({ screen: "prompt$\r\nout" });
-    expect(emulator.writable()).toBe(true);
-    expect(statusText(first.el)).toContain("Connected");
-    expect(first.el.querySelector("ngx-decaf-button")).toBeNull();
-    expect(
-      first.el.querySelector('[data-testid="terminal-notice"]')?.className
-    ).toBe("sr-only");
-    destroyFixture(first.fixture);
-
-    const exitedTransport = makeTransport();
-    exitedTransport.open.mockResolvedValue(exitedSnapshot(0));
-    const second = mount({ sessionId: "session-1", transport: exitedTransport });
-    await settle(second.fixture);
-    expect(emulatorOf(second.fixture).writable()).toBe(false);
-    destroyFixture(second.fixture);
-  });
-
-  it("C6 open failures show an alert and a read-only terminal", async () => {
-    for (const status of [401, 404, 500]) {
-      installFetch(() =>
-        fakeResponse({ error: `[TerminalError][${status}] denied` }, status)
-      );
-      const { fixture, el } = mount({
-        sessionId: "session-1",
-        apiBaseUrl: "http://127.0.0.1:3999",
-      });
-      await vi.waitFor(() => {
-        fixture.detectChanges();
-        expect(el.querySelector('[role="alert"]')).not.toBeNull();
-      });
-      const alert = el.querySelector('[role="alert"]');
-      expect(alert?.textContent).toContain(String(status));
-      expect(buttonByTestId(el, "terminal-new")).toBeTruthy();
-      expect(buttonByTestId(el, "terminal-new").disabled).toBe(false);
-      expect(emulatorOf(fixture).writable()).toBe(false);
-      destroyFixture(fixture);
+  function mount(fake: ReturnType<typeof fakeTransport>): ComponentFixture<TerminalComponent> {
+    const fixture = TestBed.createComponent(TerminalComponent);
+    for (const [name, value] of Object.entries({
+      transport: fake as unknown as TerminalPtyTransport,
+      sessionId: "s1",
+      workspaceId: "w1",
+      instanceKey: "t1",
+    })) {
+      fixture.componentRef.setInput(name, value);
     }
+    fixture.detectChanges();
+    return fixture;
+  }
 
-    installFetch(() => Promise.reject(new TypeError("network down")));
-    const { fixture, el } = mount({
-      sessionId: "session-1",
-      apiBaseUrl: "http://127.0.0.1:3999",
-    });
-    await vi.waitFor(() => {
+  const settle = async (fixture: ComponentFixture<unknown>, check: () => void): Promise<void> =>
+    vi.waitFor(() => {
       fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')).not.toBeNull();
+      check();
     });
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
-      "network down"
-    );
-    expect(emulatorOf(fixture).writable()).toBe(false);
-    destroyFixture(fixture);
+
+  it("C8 the tab decides attach park and close", async () => {
+    const fake = fakeTransport();
+    const fixture = mount(fake);
+    // Not in front: no size, attached anyway.
+    await settle(fixture, () => expect(fake.attach).toHaveBeenCalledOnce());
+    expect(fake.attach.mock.calls[0][1]).not.toHaveProperty("cols");
+
+    page.activeSessionId.set("s2");
+    await settle(fixture, () => expect(fake.livePark).toHaveBeenCalledOnce());
+    page.activeSessionId.set("s1");
+    await settle(fixture, () => expect(fake.attach).toHaveBeenCalledTimes(2));
+
+    // Shown: the emulator opens and the size is sent.
+    sized = true;
+    (fixture.componentInstance as unknown as { measure(): void }).measure();
+    await settle(fixture, () => expect(fake.attach).toHaveBeenCalledTimes(3));
+    expect(fake.attach.mock.calls[2][1]).toMatchObject({ id: "t1", cols: 80, rows: 24 });
+
+    const terminal = StubTerminal.instances[0];
+    const emulator = fixture.debugElement.query(By.directive(TerminalEmulatorComponent))
+      .componentInstance as TerminalEmulatorComponent;
+    terminal.holdWrites = true;
+    fake.events?.({ type: "replay", id: "t1", data: "old" });
+    expect(terminal.writes.at(-1)).toBe("\u001bcold");
+    emulator.dataEvent.emit({ data: "\u001b[1;1R", typed: false });
+    expect(fake.liveInput).not.toHaveBeenCalled();
+    terminal.written.shift()?.();
+    emulator.dataEvent.emit({ data: "ls", typed: true });
+    await settle(fixture, () => expect(fake.liveInput).toHaveBeenCalledWith(expect.any(String), "t1", "ls"));
+
+    closeTerminal("t1");
+    fixture.destroy();
+    expect(fake.liveClose).toHaveBeenCalledOnce();
+    expect(fake.livePark).toHaveBeenCalledOnce();
   });
 
-  it("C7 data events send raw input without submit and poll immediately", async () => {
-    vi.useFakeTimers();
-    const transport = makeTransport();
-    transport.open.mockResolvedValue(snapshot());
-    transport.reconnect.mockResolvedValue(snapshot());
-    transport.input.mockResolvedValue({
-      type: "ack",
-      sessionId: "pty-1",
-      accepted: true,
-    });
-    const { fixture } = mount({ sessionId: "session-1", transport });
-    await settle(fixture);
-    const emulator = emulatorOf(fixture);
-
-    emulator.dataEvent.emit({ data: "ls\r", typed: true });
-    await settle(fixture);
-    expect(transport.input).toHaveBeenCalledWith(
-      "session-1",
-      "pty-1",
-      "ls\r",
-      false
+  it("never restarts an ended agent terminal and joins it without its own folder", async () => {
+    const fake = fakeTransport();
+    (fake.attach as ReturnType<typeof vi.fn>).mockImplementation(async (_client: string, request: { id: string }) => ({
+      id: request.id,
+      kind: "agent",
+      state: "exited",
+      exitCode: 0,
+      cols: 80,
+      rows: 24,
+    }));
+    const fixture = mount(fake);
+    await settle(fixture, () =>
+      expect(fixture.nativeElement.querySelector('[data-testid="terminal-status"]')?.textContent).toContain("(0)")
     );
-    expect(transport.reconnect).toHaveBeenCalledTimes(1);
-
-    emulator.dataEvent.emit({ data: "ls\r", typed: false });
-    await settle(fixture);
-    expect(transport.input).toHaveBeenCalledTimes(2);
-    expect(transport.input).toHaveBeenLastCalledWith(
-      "session-1",
-      "pty-1",
-      "ls\r",
-      false
-    );
-    expect(transport.reconnect).toHaveBeenCalledTimes(2);
+    expect(fixture.nativeElement.querySelector('[data-testid="terminal-retry"]')).toBeNull();
+    fake.events?.({
+      type: "list",
+      terminals: [{ id: "t1", kind: "agent", pinned: null, sessionId: "other", workspaceId: "w2" }],
+    } as never);
+    page.activeSessionId.set("s2");
+    fixture.componentRef.setInput("sessionId", "s2");
+    await settle(fixture, () => expect(fake.watch).toHaveBeenCalledTimes(2));
+    await (fixture.componentInstance as unknown as { attach(): Promise<void> }).attach();
+    expect(fake.attach.mock.lastCall?.[1]).toEqual({ id: "t1" });
   });
 
-  it("C8 resize events send cols and rows while running", async () => {
-    vi.useFakeTimers();
-    const transport = makeTransport();
-    transport.open.mockResolvedValue(snapshot());
-    const first = mount({ sessionId: "session-1", transport });
-    await settle(first.fixture);
-    emulatorOf(first.fixture).resizeEvent.emit({ cols: 120, rows: 40 });
-    await settle(first.fixture);
-    expect(transport.resize).toHaveBeenCalledWith(
-      "session-1",
-      "pty-1",
-      120,
-      40
-    );
-    destroyFixture(first.fixture);
-
-    const exitedTransport = makeTransport();
-    exitedTransport.open.mockResolvedValue(exitedSnapshot(0));
-    const second = mount({ sessionId: "session-1", transport: exitedTransport });
-    await settle(second.fixture);
-    emulatorOf(second.fixture).resizeEvent.emit({ cols: 120, rows: 40 });
-    await settle(second.fixture);
-    expect(exitedTransport.resize).not.toHaveBeenCalled();
-    destroyFixture(second.fixture);
-
-    const pendingTransport = makeTransport();
-    pendingTransport.open.mockReturnValue(
-      deferred<TerminalPtySnapshotFrame>().promise
-    );
-    const third = mount({ sessionId: "session-1", transport: pendingTransport });
-    emulatorOf(third.fixture).resizeEvent.emit({ cols: 120, rows: 40 });
-    await settle(third.fixture);
-    expect(pendingTransport.resize).not.toHaveBeenCalled();
+  it("draws what arrived before the emulator existed", async () => {
+    const fake = fakeTransport();
+    const fixture = mount(fake);
+    await settle(fixture, () => expect(fake.attach).toHaveBeenCalledOnce());
+    fake.events?.({ type: "replay", id: "t1", data: "old " });
+    fake.events?.({ type: "data", id: "t1", data: "end" });
+    fake.events?.({ type: "exit", id: "t1", exitCode: 0, signal: null });
+    sized = true;
+    (fixture.componentInstance as unknown as { measure(): void }).measure();
+    await settle(fixture, () => expect(StubTerminal.instances[0]?.writes).toEqual(["\u001bcold end"]));
+    expect(fake.attach).toHaveBeenCalledOnce();
   });
 
-  it("C9 polls sequentially and resets on a changed sequence or status", async () => {
-    vi.useFakeTimers();
-    const transport = makeTransport();
-    transport.open.mockResolvedValue(
-      snapshot({ sequence: 0, lines: ["line0"], screen: "line0" })
-    );
-    const polls = [
-      deferred<TerminalPtySnapshotFrame>(),
-      deferred<TerminalPtySnapshotFrame>(),
-      deferred<TerminalPtySnapshotFrame>(),
-    ];
-    let pollIndex = 0;
-    transport.reconnect.mockImplementation(
-      () => polls[pollIndex++].promise
-    );
-    const { fixture, el } = mount({ sessionId: "session-1", transport });
-    const resetSpy = vi.spyOn(emulatorOf(fixture), "reset");
-    await settle(fixture);
-    expect(resetSpy).toHaveBeenCalledTimes(1);
-    expect(statusText(el)).toContain("Connected");
-
-    await vi.advanceTimersByTimeAsync(700);
-    fixture.detectChanges();
-    expect(transport.reconnect).toHaveBeenCalledTimes(1);
-
-    await vi.advanceTimersByTimeAsync(700);
-    fixture.detectChanges();
-    expect(transport.reconnect).toHaveBeenCalledTimes(1);
-
-    polls[0].resolve(
-      snapshot({ sequence: 0, lines: ["line0"], screen: "line0" })
-    );
-    await vi.advanceTimersByTimeAsync(0);
-    fixture.detectChanges();
-    expect(resetSpy).toHaveBeenCalledTimes(1);
-    expect(statusText(el)).toContain("Connected");
-
-    await vi.advanceTimersByTimeAsync(700);
-    fixture.detectChanges();
-    expect(transport.reconnect).toHaveBeenCalledTimes(2);
-
-    polls[1].resolve(
-      snapshot({ sequence: 1, lines: ["line1"], screen: "line1" })
-    );
-    await vi.advanceTimersByTimeAsync(0);
-    fixture.detectChanges();
-    expect(resetSpy).toHaveBeenCalledTimes(2);
-    expect(resetSpy).toHaveBeenLastCalledWith({ screen: "line1" });
-
-    await vi.advanceTimersByTimeAsync(700);
-    fixture.detectChanges();
-    expect(transport.reconnect).toHaveBeenCalledTimes(3);
-
-    polls[2].resolve(exitedSnapshot(5, 2));
-    await vi.advanceTimersByTimeAsync(0);
-    fixture.detectChanges();
-    expect(resetSpy).toHaveBeenCalledTimes(3);
-    expect(resetSpy).toHaveBeenLastCalledWith({ screen: "prompt$\r\ndone" });
-    expect(emulatorOf(fixture).writable()).toBe(false);
-    expect(statusText(el)).toContain("Exited");
-    expect(statusText(el)).toContain("5");
-
-    await vi.advanceTimersByTimeAsync(1400);
-    fixture.detectChanges();
-    expect(transport.reconnect).toHaveBeenCalledTimes(3);
-  });
-
-  it("C10 poll failures mark disconnected and stop polling", async () => {
-    vi.useFakeTimers();
-    const transport = makeTransport();
-    transport.open.mockResolvedValue(
-      snapshot({ sequence: 0, lines: ["last screen"], screen: "last screen" })
-    );
-    transport.reconnect.mockRejectedValue(
-      new HarnessTerminalClientError("poll failed")
-    );
-    const { fixture, el } = mount({ sessionId: "session-1", transport });
-    const resetSpy = vi.spyOn(emulatorOf(fixture), "reset");
-    await settle(fixture);
-    expect(resetSpy).toHaveBeenCalledTimes(1);
-
-    await vi.advanceTimersByTimeAsync(700);
-    await vi.advanceTimersByTimeAsync(0);
-    fixture.detectChanges();
-    expect(statusText(el)).toContain("Disconnected");
-    const alert = el.querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain("poll failed");
-    expect(buttonByTestId(el, "terminal-reconnect")).toBeTruthy();
-    expect(emulatorOf(fixture).writable()).toBe(false);
-    expect(resetSpy).toHaveBeenCalledTimes(1);
-    expect(el.querySelector("ngx-decaf-terminal-emulator")).not.toBeNull();
-
-    await vi.advanceTimersByTimeAsync(1400);
-    fixture.detectChanges();
-    expect(transport.reconnect).toHaveBeenCalledTimes(1);
-  });
-
-  it("C11 reconnect restores the snapshot or stays disconnected", async () => {
-    vi.useFakeTimers();
-    const transport = makeTransport();
-    transport.open.mockResolvedValue(snapshot());
-    let reconnectCalls = 0;
-    transport.reconnect.mockImplementation(async () => {
-      reconnectCalls += 1;
-      if (reconnectCalls === 1) {
-        throw new HarnessTerminalClientError("poll failed");
-      }
-      return snapshot({ sequence: 2, lines: ["restored"], screen: "restored" });
-    });
-    const first = mount({ sessionId: "session-1", transport });
-    const resetSpy = vi.spyOn(emulatorOf(first.fixture), "reset");
-    await settle(first.fixture);
-    await vi.advanceTimersByTimeAsync(700);
-    await vi.advanceTimersByTimeAsync(0);
-    first.fixture.detectChanges();
-    expect(statusText(first.el)).toContain("Disconnected");
-
-    buttonByTestId(first.el, "terminal-reconnect").click();
-    await vi.advanceTimersByTimeAsync(0);
-    first.fixture.detectChanges();
-    expect(transport.reconnect).toHaveBeenCalledTimes(2);
-    expect(resetSpy).toHaveBeenLastCalledWith({ screen: "restored" });
-    expect(statusText(first.el)).toContain("Connected");
-    await vi.advanceTimersByTimeAsync(700);
-    first.fixture.detectChanges();
-    expect(transport.reconnect).toHaveBeenCalledTimes(3);
-    destroyFixture(first.fixture);
-
-    const failedTransport = makeTransport();
-    failedTransport.open.mockResolvedValue(snapshot());
-    failedTransport.reconnect.mockRejectedValue(
-      new HarnessTerminalClientError("still down")
-    );
-    const second = mount({ sessionId: "session-1", transport: failedTransport });
-    await settle(second.fixture);
-    await vi.advanceTimersByTimeAsync(700);
-    await vi.advanceTimersByTimeAsync(0);
-    second.fixture.detectChanges();
-    buttonByTestId(second.el, "terminal-reconnect").click();
-    await vi.advanceTimersByTimeAsync(0);
-    second.fixture.detectChanges();
-    expect(statusText(second.el)).toContain("Disconnected");
-    expect(second.el.querySelector('[role="alert"]')?.textContent).toContain(
-      "still down"
-    );
-    expect(buttonByTestId(second.el, "terminal-reconnect")).toBeTruthy();
-  });
-
-  it("C12 exited snapshots stop polling and show the exit code", async () => {
-    vi.useFakeTimers();
-    const transport = makeTransport();
-    transport.open.mockResolvedValue(exitedSnapshot(0));
-    const first = mount({ sessionId: "session-1", transport });
-    await settle(first.fixture);
-    expect(statusText(first.el)).toContain("Exited");
-    expect(statusText(first.el)).toContain("0");
-    expect(emulatorOf(first.fixture).writable()).toBe(false);
-    expect(buttonByTestId(first.el, "terminal-new").disabled).toBe(false);
-    await vi.advanceTimersByTimeAsync(1400);
-    expect(transport.reconnect).not.toHaveBeenCalled();
-    destroyFixture(first.fixture);
-
-    const polledTransport = makeTransport();
-    polledTransport.open.mockResolvedValue(snapshot());
-    polledTransport.reconnect.mockResolvedValue(exitedSnapshot(null, 1));
-    const second = mount({ sessionId: "session-1", transport: polledTransport });
-    await settle(second.fixture);
-    await vi.advanceTimersByTimeAsync(700);
-    await vi.advanceTimersByTimeAsync(0);
-    second.fixture.detectChanges();
-    expect(statusText(second.el)).toContain("Exited");
-    expect(statusText(second.el)).toContain("-");
-    expect(emulatorOf(second.fixture).writable()).toBe(false);
-    await vi.advanceTimersByTimeAsync(1400);
-    expect(polledTransport.reconnect).toHaveBeenCalledTimes(1);
-  });
-
-  it("C13 new terminal closes the current session and opens a fresh one", async () => {
-    vi.useFakeTimers();
-    const transport = makeTransport();
-    const secondOpen = deferred<TerminalPtySnapshotFrame>();
-    transport.open
-      .mockResolvedValueOnce(snapshot())
-      .mockImplementationOnce(() => secondOpen.promise);
-    transport.close.mockRejectedValue(
-      new HarnessTerminalClientError("close failed")
-    );
-    transport.reconnect.mockRejectedValue(
-      new HarnessTerminalClientError("poll failed")
-    );
-    const { fixture, el } = mount({ sessionId: "session-1", transport });
-    const resetSpy = vi.spyOn(emulatorOf(fixture), "reset");
-    await settle(fixture);
-    await vi.advanceTimersByTimeAsync(700);
-    fixture.detectChanges();
-    resetSpy.mockClear();
-
-    buttonByTestId(el, "terminal-new").click();
-    await vi.advanceTimersByTimeAsync(0);
-    fixture.detectChanges();
-    expect(transport.close).toHaveBeenCalledWith("session-1", "pty-1");
-    expect(transport.open).toHaveBeenCalledTimes(2);
-    expect(transport.open).toHaveBeenLastCalledWith("session-1", {});
-    expect(statusText(el)).toContain("Starting terminal");
-    expect(resetSpy).toHaveBeenCalledTimes(1);
-    expect(resetSpy.mock.calls[0]).toEqual([]);
-    expect(emulatorOf(fixture).writable()).toBe(false);
-
-    secondOpen.resolve(
-      snapshot({
-        info: {
-          sessionId: "pty-2",
-          type: "shell",
-          status: { kind: "running", state: "running" },
-        },
-        lines: ["fresh"],
-        screen: "fresh",
-      })
-    );
-    await vi.advanceTimersByTimeAsync(0);
-    fixture.detectChanges();
-    expect(statusText(el)).toContain("Connected");
-    expect(resetSpy).toHaveBeenLastCalledWith({ screen: "fresh" });
-  });
-
-  it("C14 destroy clears the timer ignores late responses and closes once", async () => {
-    vi.useFakeTimers();
-    const transport = makeTransport();
-    transport.open.mockResolvedValue(snapshot());
-    const poll = deferred<TerminalPtySnapshotFrame>();
-    transport.reconnect.mockReturnValue(poll.promise);
-    transport.close.mockResolvedValue(stateFrame());
-    const { fixture } = mount({ sessionId: "session-1", transport });
-    const resetSpy = vi.spyOn(emulatorOf(fixture), "reset");
-    await settle(fixture);
-    await vi.advanceTimersByTimeAsync(700);
-    expect(transport.reconnect).toHaveBeenCalledTimes(1);
-
-    destroyFixture(fixture);
-    expect(transport.close).toHaveBeenCalledTimes(1);
-    expect(transport.close).toHaveBeenCalledWith("session-1", "pty-1");
-
-    poll.resolve(snapshot({ sequence: 9, lines: ["late"], screen: "late" }));
-    await vi.advanceTimersByTimeAsync(1400);
-    expect(resetSpy).toHaveBeenCalledTimes(1);
-    expect(transport.reconnect).toHaveBeenCalledTimes(1);
-    expect(transport.close).toHaveBeenCalledTimes(1);
-
-    const pendingTransport = makeTransport();
-    const pendingOpen = deferred<TerminalPtySnapshotFrame>();
-    pendingTransport.open.mockReturnValue(pendingOpen.promise);
-    const second = mount({ sessionId: "session-1", transport: pendingTransport });
-    const secondReset = vi.spyOn(emulatorOf(second.fixture), "reset");
-    destroyFixture(second.fixture);
-    pendingOpen.resolve(snapshot({ lines: ["late open"], screen: "late open" }));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(secondReset).not.toHaveBeenCalled();
-    expect(pendingTransport.close).toHaveBeenCalledTimes(1);
-    expect(pendingTransport.close).toHaveBeenCalledWith("session-1", "pty-1");
-    expect(pendingTransport.open).toHaveBeenCalledTimes(1);
-    expect(pendingTransport.reconnect).not.toHaveBeenCalled();
-  });
-
-  it("C15 unavailable xterm keeps the shell chrome and shows the emulator status", async () => {
-    const transport = makeTransport();
-    transport.open.mockResolvedValue(snapshot());
-    const { fixture, el } = mount({ sessionId: "session-1", transport });
-    await settle(fixture);
-    const emulator = emulatorOf(fixture);
-    emulator.unavailable.set(true);
-    fixture.detectChanges();
-    expect(el.querySelector('[data-testid="terminal"]')).not.toBeNull();
-    expect(el.querySelector('[data-testid="terminal-status"]')).not.toBeNull();
-    expect(el.querySelector("ngx-decaf-button")).toBeNull();
-    const unavailable = el.querySelector(
-      "[data-terminal-emulator-unavailable][role='status']"
-    );
-    expect(unavailable).not.toBeNull();
-    expect(emulator.writable()).toBe(false);
-    emulator.dataEvent.emit({ data: "ignored", typed: true });
-    await settle(fixture);
-    expect(transport.input).not.toHaveBeenCalled();
-  });
-
-  it("C16 the emulator and toolbar keep accessible names and keyboard exit", async () => {
-    const transport = makeTransport();
-    transport.open.mockResolvedValue(snapshot());
-    transport.reconnect.mockRejectedValue(
-      new HarnessTerminalClientError("poll failed")
-    );
-    const { fixture, el } = mount({ sessionId: "session-1", transport });
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      const textarea = (fixture.nativeElement as HTMLElement).querySelector(
-        "textarea.xterm-helper-textarea"
-      );
-      expect(textarea).not.toBeNull();
-    });
-    const textarea = el.querySelector(
-      "textarea.xterm-helper-textarea"
-    ) as HTMLTextAreaElement;
-    expect(textarea.getAttribute("aria-label")).toBe("Terminal");
-    const xterm = StubTerminal.instances.at(-1);
-    expect(xterm?.keyHandler).not.toBeNull();
-    expect(
-      xterm?.keyHandler?.(new KeyboardEvent("keydown", { key: "Tab" }))
-    ).toBe(false);
-    expect(
-      xterm?.keyHandler?.(
-        new KeyboardEvent("keydown", { key: "Tab", shiftKey: true })
+  it("parks on destroy and says how to repair a missing native module", async () => {
+    const fake = fakeTransport();
+    fake.attach.mockRejectedValue(new HarnessTerminalHttpError("unavailable", 503));
+    const fixture = mount(fake);
+    await settle(fixture, () =>
+      expect(fixture.nativeElement.querySelector('[data-testid="terminal-command"]')?.textContent).toContain(
+        "npm rebuild node-pty"
       )
-    ).toBe(false);
-    expect(
-      xterm?.keyHandler?.(new KeyboardEvent("keydown", { key: "a" }))
-    ).toBe(true);
-
-    const status = el.querySelector('[data-testid="terminal-status"]');
-    expect(status?.getAttribute("role")).toBe("status");
-
-    await vi.waitFor(
-      () => {
-        fixture.detectChanges();
-        expect(el.querySelector('[data-testid="terminal-reconnect"]')).not.toBeNull();
-      },
-      { timeout: 2500 }
     );
-    expect(
-      buttonByTestId(el, "terminal-reconnect").getAttribute("aria-label")
-    ).toBe("Reconnect");
-    expect(
-      buttonByTestId(el, "terminal-new").getAttribute("aria-label")
-    ).toBe("New terminal");
+    fixture.destroy();
+    expect(fake.livePark).toHaveBeenCalledOnce();
   });
 
-  it("uses the app-wide transport when no input is given", async () => {
-    const calls = installFetch(() => fakeResponse(snapshot()));
-    const appWide = makeTransport();
-    const { fixture } = mount(
-      { sessionId: "session-1", apiBaseUrl: "http://127.0.0.1:3999" },
-      [provideFakeTransport(appWide)]
-    );
-    await settle(fixture);
-    expect(appWide.open).toHaveBeenCalledTimes(1);
-    expect(appWide.open).toHaveBeenCalledWith("session-1", {});
-    destroyFixture(fixture);
-    expect(appWide.close).toHaveBeenCalledWith("session-1", "pty-1");
-    expect(calls).toEqual([]);
-  });
-
-  it("prefers the transport input over the app-wide transport", async () => {
-    const calls = installFetch(() => fakeResponse(snapshot()));
-    const appWide = makeTransport();
-    const transport = makeTransport();
-    const { fixture } = mount({ sessionId: "session-1", transport }, [
-      provideFakeTransport(appWide),
-    ]);
-    await settle(fixture);
-    expect(transport.open).toHaveBeenCalledTimes(1);
-    destroyFixture(fixture);
-    expect(transport.close).toHaveBeenCalledTimes(1);
-    for (const method of Object.values(appWide)) {
-      expect(method).not.toHaveBeenCalled();
+  async function shown(fake: ReturnType<typeof fakeTransport>, savedState?: unknown) {
+    sized = true;
+    const fixture = TestBed.createComponent(TerminalComponent);
+    for (const [name, value] of Object.entries({
+      transport: fake as unknown as TerminalPtyTransport,
+      sessionId: "s1",
+      workspaceId: "w1",
+      instanceKey: "t1",
+      savedState,
+    })) {
+      fixture.componentRef.setInput(name, value);
     }
-    expect(calls).toEqual([]);
-  });
-
-  it("keeps the transport resolved at open when the input changes", async () => {
-    const appWide = makeTransport();
-    const late = makeTransport();
-    const { fixture, el } = mount({ sessionId: "session-1" }, [
-      provideFakeTransport(appWide),
-    ]);
-    await settle(fixture);
-    fixture.componentRef.setInput("transport", asTransport(late));
     fixture.detectChanges();
-    emulatorOf(fixture).dataEvent.emit({ data: "l", typed: true });
-    await settle(fixture);
-    expect(statusText(el)).toBe("Connected");
-    expect(appWide.input).toHaveBeenCalledWith("session-1", "pty-1", "l", false);
-    destroyFixture(fixture);
-    expect(appWide.close).toHaveBeenCalledTimes(1);
-    for (const method of Object.values(late)) {
-      expect(method).not.toHaveBeenCalled();
-    }
+    await settle(fixture, () => expect(StubTerminal.instances[0]?.keyHandler).toBeTruthy());
+    return { fixture, terminal: StubTerminal.instances[0] };
+  }
+
+  it("Shift+Escape moves the focus to the tab of the panel", async () => {
+    const { fixture, terminal } = await shown(fakeTransport());
+    const tab = document.body.appendChild(document.createElement("button"));
+    tab.id = "tab-of-terminal";
+    const panel = document.body.appendChild(document.createElement("div"));
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", tab.id);
+    panel.appendChild(fixture.nativeElement);
+    const event = new KeyboardEvent("keydown", { key: "Escape", shiftKey: true, cancelable: true });
+    expect(terminal.keyHandler?.(event)).toBe(false);
+    expect(document.activeElement).toBe(tab);
+    tab.remove();
+    panel.remove();
   });
 
-  it("closes a session that opens after destroy through the app-wide transport", async () => {
-    const appWide = makeTransport();
-    const open = deferred<TerminalPtySnapshotFrame>();
-    appWide.open.mockReturnValue(open.promise);
-    const { fixture } = mount({ sessionId: "session-1" }, [
-      provideFakeTransport(appWide),
-    ]);
-    destroyFixture(fixture);
-    expect(appWide.close).not.toHaveBeenCalled();
-    open.resolve(snapshot());
-    await settle(fixture);
-    expect(appWide.close).toHaveBeenCalledTimes(1);
-    expect(appWide.close).toHaveBeenCalledWith("session-1", "pty-1");
-  });
-
-  it("closes a session that opens after destroy through the default client", async () => {
-    const open = deferred<Response>();
-    const calls = installFetch((url) =>
-      url.includes("/close") ? fakeResponse(stateFrame()) : open.promise
+  it("a program's link opens only with Ctrl or Cmd and shows its address", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const { fixture, terminal } = await shown(fakeTransport());
+    const handler = terminal.options["linkHandler"] as {
+      activate(event: object, text: string): void;
+      hover(event: object, text: string): void;
+      leave(): void;
+    };
+    handler.activate({ ctrlKey: false, metaKey: false }, "https://a.test/");
+    handler.activate({ ctrlKey: true, metaKey: false }, "file:///etc/passwd");
+    expect(open).not.toHaveBeenCalled();
+    handler.activate({ ctrlKey: true, metaKey: false }, "https://a.test/");
+    expect(open).toHaveBeenCalledOnce();
+    handler.hover({}, "https://real.test/");
+    await settle(fixture, () =>
+      expect(fixture.nativeElement.querySelector('[title="https://real.test/"]')).not.toBeNull()
     );
-    const { fixture } = mount({
-      sessionId: "session-1",
-      apiBaseUrl: "http://127.0.0.1:3999",
-      apiToken: "tok-123",
-    });
-    destroyFixture(fixture);
-    open.resolve(fakeResponse(snapshot()));
-    await settle(fixture);
-    expect(calls.map((call) => call.url)).toEqual([
-      "http://127.0.0.1:3999/terminal/pty/sessions?owner=session-1",
-      "http://127.0.0.1:3999/terminal/pty/sessions/pty-1/close?owner=session-1",
-    ]);
-    expect(headersOf(calls[1])["Authorization"]).toBe("Bearer tok-123");
+    open.mockRestore();
   });
 
-  it("closes a session whose open was replaced by a newer one and keeps the newer", async () => {
-    const transport = makeTransport();
-    const stale = deferred<TerminalPtySnapshotFrame>();
-    transport.open.mockReturnValueOnce(stale.promise).mockResolvedValueOnce(
-      snapshot({
-        info: {
-          sessionId: "pty-2",
-          type: "shell",
-          status: { kind: "running", state: "running" },
-        },
-      })
-    );
-    const { fixture, el } = mount({ sessionId: "session-1", transport });
-    // The UI refuses New terminal while loading, so the second open is started directly.
-    void (
-      fixture.componentInstance as unknown as { openSession(): Promise<void> }
-    ).openSession();
-    await settle(fixture);
-    stale.resolve(snapshot());
-    await settle(fixture);
-    expect(transport.close.mock.calls).toEqual([["session-1", "pty-1"]]);
-    expect(statusText(el)).toBe("Connected");
-    destroyFixture(fixture);
-    expect(transport.close.mock.calls).toEqual([
-      ["session-1", "pty-1"],
-      ["session-1", "pty-2"],
-    ]);
+  it("takes the focus only when the user opened the tab", async () => {
+    const focus = vi.spyOn(StubTerminal.prototype, "focus");
+    const restored = await shown(fakeTransport(), { id: "t1" });
+    await settle(restored.fixture, () => expect(restored.fixture.nativeElement.textContent).toContain("connected"));
+    expect(focus).not.toHaveBeenCalled();
+    restored.fixture.destroy();
+    resetTerminalConnections();
+    StubTerminal.instances = [];
+    const opened = await shown(fakeTransport());
+    await settle(opened.fixture, () => expect(focus).toHaveBeenCalledOnce());
+    focus.mockRestore();
   });
 
-  it("closes nothing when an open fails after destroy", async () => {
-    const transport = makeTransport();
-    const open = deferred<TerminalPtySnapshotFrame>();
-    transport.open.mockReturnValue(open.promise);
-    const { fixture } = mount({ sessionId: "session-1", transport });
-    destroyFixture(fixture);
-    open.reject(new HarnessTerminalClientError("open failed"));
-    await settle(fixture);
-    expect(transport.close).not.toHaveBeenCalled();
-  });
+  it("offers nothing for an agent terminal that is gone, and no limit for a closed start", async () => {
+    const status = (fixture: ComponentFixture<unknown>) =>
+      fixture.nativeElement.querySelector('[data-testid="terminal-status"]')?.textContent;
+    const gone = fakeTransport();
+    gone.attach.mockRejectedValue(new HarnessTerminalHttpError("terminal not found", 404));
+    const fixture = TestBed.createComponent(TerminalComponent);
+    fixture.componentRef.setInput("transport", gone as unknown as TerminalPtyTransport);
+    fixture.componentRef.setInput("sessionId", "s1");
+    fixture.componentRef.setInput("workspaceId", "w1");
+    fixture.componentRef.setInput("instanceKey", "agent-1");
+    fixture.detectChanges();
+    await settle(fixture, () => expect(status(fixture)).toContain("terminal.gone"));
+    expect(fixture.nativeElement.querySelector('[data-testid="terminal-retry"]')).toBeNull();
+    fixture.destroy();
+    resetTerminalConnections();
 
-  it("closes the session once when the page is left, also when it is destroyed later", async () => {
-    const transport = makeTransport();
-    const { fixture } = mount({ sessionId: "session-1", transport });
-    await settle(fixture);
-    dispatchPage("pagehide");
-    expect(transport.close.mock.calls).toEqual([["session-1", "pty-1"]]);
-    dispatchPage("pagehide");
-    destroyFixture(fixture);
-    dispatchPage("pagehide");
-    expect(transport.close).toHaveBeenCalledTimes(1);
-  });
-
-  it("closes through the default client with a request that survives the page", async () => {
-    const calls = installFetch((url) =>
-      fakeResponse(url.includes("/close") ? stateFrame() : snapshot())
-    );
-    const { fixture } = mount({
-      sessionId: "session-1",
-      apiBaseUrl: "http://127.0.0.1:3999",
-      apiToken: "tok-123",
-    });
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(statusText(fixture.nativeElement)).toBe("Connected");
-    });
-    dispatchPage("pagehide");
-    const closes = calls.filter((call) => call.url.includes("/close"));
-    expect(closes.map((call) => call.url)).toEqual([
-      "http://127.0.0.1:3999/terminal/pty/sessions/pty-1/close?owner=session-1",
-    ]);
-    expect(closes[0].init?.keepalive).toBe(true);
-    expect(headersOf(closes[0])["Authorization"]).toBe("Bearer tok-123");
-  });
-
-  it("opens a new session when the page returns from the back/forward cache", async () => {
-    const transport = makeTransport();
-    const { fixture, el } = mount({ sessionId: "session-1", transport });
-    await settle(fixture);
-    dispatchPage("pageshow");
-    expect(transport.open).toHaveBeenCalledTimes(1);
-
-    const reopened = deferred<TerminalPtySnapshotFrame>();
-    transport.open.mockReturnValueOnce(reopened.promise);
-    dispatchPage("pagehide", true);
-    dispatchPage("pageshow", true);
-    await settle(fixture);
-    expect(statusText(el)).toContain("Starting terminal");
-    expect(emulatorOf(fixture).writable()).toBe(false);
-    reopened.resolve(
-      snapshot({
-        info: {
-          sessionId: "pty-2",
-          type: "shell",
-          status: { kind: "running", state: "running" },
-        },
-      })
-    );
-    await settle(fixture);
-    expect(statusText(el)).toBe("Connected");
-    expect(transport.open).toHaveBeenCalledTimes(2);
-    expect(transport.close.mock.calls).toEqual([["session-1", "pty-1"]]);
-  });
-
-  it("closes nothing when the page is left while the session is opening", async () => {
-    const transport = makeTransport();
-    const open = deferred<TerminalPtySnapshotFrame>();
-    transport.open.mockReturnValue(open.promise);
-    const { fixture, el } = mount({ sessionId: "session-1", transport });
-    dispatchPage("pagehide", true);
-    dispatchPage("pageshow", true);
-    expect(transport.close).not.toHaveBeenCalled();
-    open.resolve(snapshot());
-    await settle(fixture);
-    expect(statusText(el)).toBe("Connected");
-    expect(transport.open).toHaveBeenCalledTimes(1);
+    const closed = fakeTransport();
+    closed.attach.mockRejectedValue(new HarnessTerminalHttpError('"t1" was closed while it started', 409));
+    const second = mount(closed);
+    await settle(second, () => expect(status(second)).toContain("terminal.failed"));
   });
 });

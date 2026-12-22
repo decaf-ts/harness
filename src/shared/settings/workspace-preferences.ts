@@ -8,6 +8,7 @@
  * reads the same defaults, so both sides agree on the stored shape.
  */
 import { HarnessError } from "../errors";
+import { THEME_PALETTES } from "./theme-palettes";
 
 /** Collapsed sidebar presentation modes. */
 export const SIDEBAR_COLLAPSE_MODES = ["icons", "hidden"] as const;
@@ -31,6 +32,8 @@ export interface WorkspacePreferences {
   turnRailThreshold: number;
   /** Server-discovered application id opened by the Workspace "Open with" button, or `null`. */
   defaultEditor: string | null;
+  /** Colours of the terminals: {@link TERMINAL_THEME_APP} or the id of one of the palettes. */
+  terminalTheme: string;
 }
 
 /** Default work folder when the setting is absent or empty. */
@@ -38,6 +41,9 @@ export const DEFAULT_WORK_FOLDER = "workdocs/ai";
 
 /** Default turn count the chat turn rail waits for. */
 export const DEFAULT_TURN_RAIL_THRESHOLD = 5;
+
+/** Terminal theme that follows the application theme. */
+export const TERMINAL_THEME_APP = "app";
 
 /** Pattern a server-discovered application id must match. */
 export const APP_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,127}$/;
@@ -49,6 +55,7 @@ export const DEFAULT_WORKSPACE_PREFERENCES: Readonly<WorkspacePreferences> = {
   workFolder: DEFAULT_WORK_FOLDER,
   turnRailThreshold: DEFAULT_TURN_RAIL_THRESHOLD,
   defaultEditor: null,
+  terminalTheme: TERMINAL_THEME_APP,
 };
 
 function validationError(message: string): HarnessError {
@@ -114,6 +121,19 @@ function normalizeDefaultEditor(value: unknown): string | null {
   return value;
 }
 
+function normalizeTerminalTheme(value: unknown): string {
+  if (value === undefined || value === null || value === "") {
+    return TERMINAL_THEME_APP;
+  }
+  if (
+    value === TERMINAL_THEME_APP ||
+    THEME_PALETTES.some((preset) => preset.id === value)
+  ) {
+    return value as string;
+  }
+  throw validationError("terminalTheme must be app or the id of a palette");
+}
+
 function normalizeMode<T extends string>(
   value: unknown,
   allowed: readonly T[],
@@ -132,7 +152,7 @@ function normalizeMode<T extends string>(
 /**
  * @description Normalise and validate a workspace preferences group
  * @summary Absent groups and omitted fields read as their defaults; invalid
- * modes, work folders or default editor ids reject with a `ValidationError`
+ * modes, work folders, default editor ids or terminal themes reject with a `ValidationError`
  * (400).
  * @param {unknown} input - raw stored or submitted workspace group.
  * @return {WorkspacePreferences} the complete normalised group.
@@ -165,5 +185,6 @@ export function normalizeWorkspacePreferences(
     workFolder: normalizeWorkFolder(record["workFolder"]),
     turnRailThreshold: normalizeTurnRailThreshold(record["turnRailThreshold"]),
     defaultEditor: normalizeDefaultEditor(record["defaultEditor"]),
+    terminalTheme: normalizeTerminalTheme(record["terminalTheme"]),
   };
 }
