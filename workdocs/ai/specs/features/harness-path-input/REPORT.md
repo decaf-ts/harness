@@ -233,7 +233,7 @@ Tests  2 failed | 73 passed (75)
 Tests  77 passed (77)
 ```
 
-- Proofs: `check_proofs.py` 56 pass, 0 fail; unit 125 tests, regression 18 tests. Two earlier runs failed
+- Proofs: `check_proofs.py` 55 pass, 0 fail; unit 125 tests, regression 18 tests. Two earlier runs failed
   on half-done work of other tasks in the shared checkout (a type error in
   `src/ui/agent/components/chat-message/chat-message.component.spec.ts`, then the regression run) and passed
   when repeated.
