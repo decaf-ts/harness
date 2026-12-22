@@ -43,6 +43,9 @@ import { WEBHOOK_SETTINGS_TABLE } from "../constants/tables.js";
 @uimodel("ngx-decaf-crud-form", { class: "dcf-webhook-settings-model" })
 @model()
 export class WebhookSettingsForm extends Model {
+  /** Shown in the plugin catalogue. */
+  static readonly description = "Settings of the webhook ingress.";
+
   constructor(data?: ModelArg<WebhookSettingsForm>) {
     super(data);
   }
