@@ -1,0 +1,12 @@
+# Clean clone (no dist/), tokens-css.test.ts
+## Before
+✕ compiles for-angular primaries, then harness tokens, then mapped overrides in order
+✕ keeps the compiled .bg-primary-500 utility reading var(--dcf-color-primary
+ENOENT: no such file or directory, open '<clone>/dist/client2/browser/styles.css'
+Tests: 2 failed, 37 passed, 39 total
+## After
+ls: cannot access 'dist': No such file or directory
+    ✓ compiles for-angular primaries, then harness tokens, then mapped overrides in order (831 ms)
+    ✓ keeps the compiled .bg-primary-500 utility reading var(--dcf-color-primary (1 ms)
+Tests:       39 passed, 39 total
+Time:        1.708 s
