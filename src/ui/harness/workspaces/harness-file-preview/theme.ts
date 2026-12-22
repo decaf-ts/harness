@@ -13,10 +13,11 @@
  * @summary `"markdown"` renders the lightweight markdown view, `"image"` renders an
  * authenticated blob URL, `"code"` and `"text"` render preformatted content without syntax
  * highlighting.
- * @typedef {("markdown"|"image"|"text"|"code")} HarnessFilePreviewKind
+ * `"lines"` numbers a large text and `"jsonl"` shows one record per line.
+ * @typedef {("markdown"|"image"|"text"|"code"|"lines"|"jsonl")} HarnessFilePreviewKind
  * @category Harness UI
  */
-export type HarnessFilePreviewKind = 'markdown' | 'image' | 'text' | 'code';
+export type HarnessFilePreviewKind = 'markdown' | 'image' | 'text' | 'code' | 'lines' | 'jsonl';
 
 /**
  * @description Tailwind class slots rendered by the harness workspace file preview.
@@ -72,6 +73,17 @@ export interface IHarnessFilePreviewTheme {
   readonly hr: string;
   readonly link: string;
   readonly empty: string;
+  readonly toc: string;
+  readonly tocItem: string;
+  readonly html: string;
+  readonly inlineImage: string;
+  readonly lines: string;
+  readonly line: string;
+  readonly lineNumber: string;
+  readonly lineText: string;
+  readonly invalid: string;
+  readonly summary: string;
+  readonly tree: string;
 }
 
 /**
@@ -106,4 +118,15 @@ export const harnessFilePreviewTheme = {
   hr: 'my-4 border-0 border-t border-[var(--dcf-harness-color-border)]',
   link: 'text-[var(--dcf-harness-fg)] underline underline-offset-2 hover:text-[var(--dcf-harness-fg)]',
   empty: 'm-0 text-xs text-[var(--dcf-harness-fg-muted)]',
+  toc: 'mb-2 rounded-md border border-[var(--dcf-harness-color-border)] px-2 py-1 text-xs',
+  tocItem: 'block w-full cursor-pointer truncate border-0 bg-transparent py-0.5 text-left text-[var(--dcf-harness-fg)] hover:underline',
+  html: '[&_img]:max-w-full [&_a]:underline',
+  inlineImage: 'inline-block max-w-full',
+  lines: 'min-w-0 p-2 font-mono text-[0.78rem] leading-normal [tab-size:2]',
+  line: 'flex min-w-0 gap-3',
+  lineNumber: 'w-12 shrink-0 select-none text-right text-[var(--dcf-harness-fg-muted)]',
+  lineText: 'min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]',
+  invalid: 'min-w-0 flex-1 text-[var(--dcf-harness-color-text-danger)] [overflow-wrap:anywhere]',
+  summary: 'cursor-pointer truncate',
+  tree: 'm-0 list-none ps-4',
 } as const satisfies IHarnessFilePreviewTheme;

@@ -238,6 +238,33 @@ describe('DcfHarnessModalComponent', () => {
       expect(closed()).toBe(0);
     });
 
+    it('[C5] puts an ion-modal above itself and leaves Escape to it until it is dismissed', () => {
+    const { closed } = mount();
+    const dialog = document.body.appendChild(document.createElement('ion-modal'));
+    showPopover.mockClear();
+    dialog.dispatchEvent(new CustomEvent('ionModalWillPresent', { bubbles: true }));
+    expect(dialog.getAttribute('popover')).toBe('manual');
+    expect(showPopover.mock.contexts).toEqual([dialog]);
+    press('Escape');
+    expect(closed()).toBe(0);
+    dialog.dispatchEvent(new CustomEvent('ionModalDidDismiss', { bubbles: true }));
+    press('Escape');
+    expect(closed()).toBe(1);
+    dialog.remove();
+  });
+
+  it('[C3] stays open on Escape when closeOnEscape is off, and the close button still closes', () => {
+      const { fixture, closed } = mount({ closeOnEscape: false });
+      press('Escape');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.open()).toBe(true);
+      expect(closed()).toBe(0);
+      innerButton(fixture, 'modal-close').click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.open()).toBe(false);
+      expect(closed()).toBe(1);
+    });
+
     it('[C5] closes only the modal opened last on each Escape', () => {
       const fixture = render(StackHostComponent);
       // Opened in reverse DOM order, so the order of opening decides and not the order in the page.

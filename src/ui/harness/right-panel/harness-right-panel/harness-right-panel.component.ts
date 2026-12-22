@@ -5,8 +5,12 @@
  * strip with the open tabs, a close button per tab and a `+` button that opens a launcher tab;
  * the launcher lists the panel plugins registered in `rightPanelEntries()` as "Open" cards and
  * opens the chosen plugin in a tab (entries with `showInLauncher: false` are never listed, only
- * opened through `requestRightPanelEntry`). Every open plugin tab stays mounted and inactive
- * panels are hidden, so plugin state (for example the browser session) survives tab switches.
+ * opened through `requestRightPanelEntry`). The panel belongs to the active session: its own
+ * tabs, panes and active tab. Closing the last tab closes the panel, an empty panel the person
+ * opens shows one launcher, the launcher lists the tabs closed lately and a tab's right-click menu
+ * closes one, the others or all of its pane. Every tab stays mounted and the ones of other sessions and
+ * workspaces are hidden, so plugin state (for example the browser session) survives a switch.
+ * The tabs live in `DcfHarnessRightPanelStateService`, in the memory of the page.
  * A pending external request (`pendingRightPanelRequest`) opens or activates the requested
  * entry's tab, forwards its `data` as component inputs and is acknowledged once; a request
  * issued before this panel mounted is served on mount, while a remounted panel does not re-serve
@@ -15,7 +19,7 @@
  * @class HarnessRightPanelComponent
  * @memberOf module:ui/harness/right-panel/harness-right-panel/harness-right-panel.component
  */
-import { CommonModule, DOCUMENT } from "@angular/common";
+import { CommonModule, DOCUMENT, NgComponentOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -24,8 +28,12 @@ import {
   effect,
   inject,
   signal,
+  untracked,
+  ElementRef,
+  viewChildren,
 } from "@angular/core";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
+import { Router } from "@angular/router";
 import {
   DcfButtonComponent,
   DcfCardTitleComponent,
@@ -40,21 +48,64 @@ import { HarnessPreferencesService } from "../../settings/harness-preferences.se
 import { WorkspaceService } from "../../workspaces/workspace.service";
 import {
   acknowledgeRightPanelRequest,
+  clearRightPanelUpdates,
+  registerRightPanelLeaveGuard,
+  pendingRightPanelUpdates,
   pendingRightPanelRequest,
   requestRightPanelEntry,
   rightPanelEntries,
+  rightPanelGuests,
 } from "./right-panel.registry";
-import type { RightPanelEntry, RightPanelRequest } from "./right-panel.registry";
+import type {
+  RightPanelEntry,
+  RightPanelGuest,
+  RightPanelInstance,
+  RightPanelRequest,
+  RightPanelTabAction,
+  RightPanelUpdate,
+} from "./right-panel.registry";
+import { isPluginActive } from "./plugin-activity";
+import { componentFailed, componentOf, requestComponent, retryComponent } from "./lazy-component";
+import { DcfHarnessRightPanelStateService } from "../right-panel-state.service";
+import type { ClosedRightPanelTab, RightPanelTab } from "../right-panel-state.service";
+import { ShellResizeHandleComponent } from "../../shell/harness-resize-handle/resize-handle.component";
+import {
+  MIN_RATIO,
+  activate,
+  addTab,
+  geometry,
+  keepTabs,
+  leafOf,
+  leaves,
+  lowerPane,
+  moveTab,
+  setRatio,
+  zoneAt,
+} from "./split-tree";
+import type { DropZone, PaneLeaf, PaneNode, PaneRect, PaneSplit } from "./split-tree";
 import { harnessRightPanelTheme } from "./theme";
 import type { IHarnessRightPanelTheme } from "./theme";
 
-/** One open tab of the right panel; `entryId` is `null` for a launcher tab. */
-interface RightPanelTab {
-  readonly id: string;
-  readonly entryId: string | null;
-  /** Per-tab inputs supplied by an external request, merged over the entry's static data. */
-  readonly data?: Readonly<Record<string, unknown>>;
+/** What a mounted tab component may offer about closing. */
+interface MountedTab {
+  canClose?: () => boolean | Promise<boolean>;
+  /** Inputs that bring the tab back where it was, for "Recently closed". */
+  reopenData?: () => Readonly<Record<string, unknown>> | undefined;
+  /** Asks without discarding; `discard` applies the yes. */
+  confirmClose?: () => boolean | Promise<boolean>;
+  discard?: () => void;
 }
+
+/** Where the panel was kept before it belonged to the session; removed, not read. */
+const OLD_STORAGE_KEY = "dcf-harness-right-panel-tabs";
+
+/** Height of a pane's tab strip in pixels. */
+const STRIP_PX = 44;
+
+/** Drag data of a tab of the strip. */
+const TAB_DRAG = "application/x-dcf-panel-tab";
+
+const ROOT_PANE: PaneLeaf = { id: "root", tabs: [], active: null };
 
 @Dynamic()
 @Component({
@@ -68,6 +119,7 @@ interface RightPanelTab {
     DcfEmptyStateComponent,
     DcfIconComponent,
     DcfSearchbarComponent,
+    ShellResizeHandleComponent,
   ],
   templateUrl: "./harness-right-panel.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -86,18 +138,55 @@ export class HarnessRightPanelComponent {
   private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE);
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
   private readonly document = inject(DOCUMENT);
+  private readonly router = inject(Router, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
-  private tabSeq = 0;
   private shortcutSeq = 0;
   private readonly onDocumentKeydown = (event: Event): void =>
     this.handleModP(event as KeyboardEvent);
 
   /** Registered panel plugins, sorted by order. */
   protected readonly entries = rightPanelEntries;
-  /** Open tabs, in strip order. */
-  protected readonly tabs = signal<RightPanelTab[]>([]);
+  private readonly store = inject(DcfHarnessRightPanelStateService);
+  /** Open tabs of every session, in strip order. */
+  protected readonly tabs = this.store.tabs;
+  /** Focused tab of each session panel. */
+  private readonly actives = this.store.actives;
   /** Active tab id, or `null` when no tab is open. */
-  protected readonly activeId = signal<string | null>(null);
+  protected readonly activeId = computed(() => this.actives()[this.store.key()] ?? null);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly outlets = viewChildren(NgComponentOutlet);
+  /** Panes and their tabs, per session panel. */
+  private readonly layouts = this.store.layouts;
+  private readonly layout = computed(() => this.layouts()[this.store.key()] ?? ROOT_PANE);
+  private splitSeq = 0;
+  private readonly savers = new Map<string, (state: unknown) => void>();
+  /** Whether a tab of the panel is being dragged. */
+  protected readonly dragging = signal(false);
+  /** Where a dragged tab would land. */
+  protected readonly dropHint = signal<{ leaf: string; zone: DropZone } | null>(null);
+  /** Tabs of the strip: those of other sessions stay mounted but unlisted. */
+  protected readonly listed = computed(() => {
+    const key = this.store.key();
+    return this.tabs().filter((tab) => tab.context?.key === key);
+  });
+  /** Panes and dividers on screen, with unlisted tabs left out. */
+  protected readonly view = computed(() => {
+    const listed = new Set(this.listed().map((tab) => tab.id));
+    return geometry(keepTabs(this.layout(), listed));
+  });
+  /** Tab of each pane that is on screen. */
+  private readonly visibleIds = computed(
+    () => new Set(this.view().panes.map((pane) => pane.leaf.active))
+  );
+  /** Focused tab: the active one, or the last listed when it is not listed. */
+  protected readonly shownId = computed(() => {
+    const listed = this.listed();
+    const id = this.activeId();
+    return listed.some((tab) => tab.id === id) ? id : (listed.at(-1)?.id ?? null);
+  });
+  /** Tab menu on screen: its tab and where it was asked for. */
+  protected readonly menu = signal<{ id: string; x: number; y: number } | null>(null);
+  private readonly menuItems = viewChildren<ElementRef<HTMLButtonElement>>("menuItem");
   /** Launcher filter text. */
   protected readonly filter = signal("");
 
@@ -118,7 +207,19 @@ export class HarnessRightPanelComponent {
   );
 
   constructor() {
-    this.handleAddTab();
+    try {
+      sessionStorage.removeItem(OLD_STORAGE_KEY);
+    } catch {
+      // Storage blocked: there is nothing to remove.
+    }
+    effect(() => {
+      const key = this.store.key();
+      this.page.activeWorkspaceId();
+      this.store.state(key);
+      untracked(() => this.showPanel(key));
+    });
+    const guard = registerRightPanelLeaveGuard((match, workspaceId) => this.mayLeave(match, workspaceId));
+    this.destroyRef.onDestroy(guard);
     // Capture phase so a focused terminal (xterm) or another descendant cannot
     // swallow Mod+P before the panel sees it. Removed with the panel.
     this.document.addEventListener("keydown", this.onDocumentKeydown, {
@@ -130,10 +231,51 @@ export class HarnessRightPanelComponent {
       })
     );
     effect(() => {
+      const pending = pendingRightPanelUpdates();
+      if (!pending.length) return;
+      untracked(() => {
+        clearRightPanelUpdates();
+        for (const update of pending) this.applyUpdate(update);
+      });
+    });
+    effect(() => {
+      // A tab made while the workspaces were loading learns its folder once it is known.
+      const path = this.page.activeWorkspace()?.path;
+      if (path) untracked(() => this.fillPath(path));
+    });
+    effect(() => {
+      const all = rightPanelGuests();
+      this.store.key();
+      untracked(() => this.showGuests(all));
+    });
+    effect(() => {
+      const key = this.store.key();
+      // An entry of a plugin that is off is asked once the plugin list says it is on.
+      const ready = this.entries().filter((entry) => entry.restore && this.isEntryAvailable(entry));
+      untracked(() => this.restoreTabs(key, ready));
+    });
+    effect(() => {
+      // Every tab stays mounted, so a tab asks for its component as soon as it exists.
+      for (const tab of this.tabs()) {
+        const entry = this.entryOf(tab);
+        if (entry) untracked(() => requestComponent(entry));
+      }
+    });
+    effect(() => {
+      // The menu takes the focus when it opens.
+      this.menuItems()
+        .find((item) => !item.nativeElement.disabled)
+        ?.nativeElement.focus();
+    });
+    effect(() => {
       const request = pendingRightPanelRequest();
       if (!request) return;
       const entry = this.entries().find((candidate) => candidate.id === request.id);
       if (!entry) return;
+      if (!this.isEntryAvailable(entry)) {
+        acknowledgeRightPanelRequest(request.token);
+        return;
+      }
       this.handleServeRequest(request, entry);
     });
   }
@@ -154,10 +296,15 @@ export class HarnessRightPanelComponent {
     return this.entries().find((entry) => entry.id === tab.entryId);
   }
 
+  protected readonly componentOf = componentOf;
+  protected readonly componentFailed = componentFailed;
+  protected readonly retryComponent = retryComponent;
+
   /**
    * Inputs forwarded to the mounted component of an entry: its static `data`, the tab's request
    * `data`, and the host context inputs named in `hostInputs` (`sessionId`, `workspaceId`,
-   * `workspacePath`, `defaultEditor`, `apiBaseUrl`, `apiToken`).
+   * `workspacePath`, `defaultEditor`, `apiBaseUrl`, `apiToken`, and per tab `savedState` and
+   * `saveState`, a state kept with the tab while the page lives) and `instanceKey`.
    */
   protected inputsFor(
     entry: RightPanelEntry,
@@ -167,19 +314,34 @@ export class HarnessRightPanelComponent {
       ...(entry.data ?? {}),
       ...(tab?.data ?? {}),
     };
+    const own = tab?.context;
     if (!entry.hostInputs?.length) return inputs;
     const context: Record<string, unknown> = {
-      sessionId: this.page.activeSessionId() ?? undefined,
+      sessionId: own ? own.sessionId : (this.page.activeSessionId() ?? this.page.draftSessionId?.() ?? undefined),
       workspaceId: this.page.activeWorkspaceId() ?? undefined,
       workspacePath: this.page.activeWorkspace()?.path ?? "",
       defaultEditor: this.preferences?.workspace().defaultEditor,
       apiBaseUrl: this.apiBaseUrl,
       apiToken: this.apiToken?.(),
+      ...(own?.workspaceId ? { workspaceId: own.workspaceId, workspacePath: own.workspacePath } : {}),
+      savedState: tab?.state,
+      saveState: tab ? this.saverOf(tab.id) : undefined,
+      instanceKey: tab?.instance?.key,
     };
     for (const name of entry.hostInputs) {
       if (name in context) inputs[name] = context[name];
     }
     return inputs;
+  }
+
+  /** Count or text of the entry on a tab. */
+  protected badgeOf(tab: RightPanelTab): number | string | null | undefined {
+    return this.entryOf(tab)?.badge?.(tab.instance?.key, this.store.contextFor(tab.context));
+  }
+
+  /** Whether the tab is marked as unsaved. */
+  protected isUnsaved(tab: RightPanelTab): boolean {
+    return this.store.isUnsaved(tab);
   }
 
   /** Translation key of the tab label. */
@@ -189,28 +351,185 @@ export class HarnessRightPanelComponent {
 
   /** Icon name of the tab. */
   protected iconOf(tab: RightPanelTab): string {
-    return this.entryOf(tab)?.icon ?? "app-window";
+    return tab.instance?.icon ?? this.entryOf(tab)?.icon ?? "app-window";
+  }
+
+  /** Label of an instance tab, or `""`. */
+  protected ownTitle(tab: RightPanelTab): string {
+    return tab.instance?.title ?? "";
   }
 
   /** Translated accessible name of the tab close button. */
   protected closeLabel(tab: RightPanelTab): string {
     return this.translate.instant("harness.workspace.rightPanel.closeTab", {
-      title: this.translate.instant(this.titleKey(tab)),
+      title: this.ownTitle(tab) || this.translate.instant(this.titleKey(tab)),
     });
+  }
+
+  private saverOf(id: string): (state: unknown) => void {
+    let saver = this.savers.get(id);
+    if (!saver) {
+      saver = (state: unknown): void =>
+        this.tabs.update((tabs) => tabs.map((tab) => (tab.id === id ? { ...tab, state } : tab)));
+      this.savers.set(id, saver);
+    }
+    return saver;
+  }
+
+  /** The tabs of a pane, in strip order: instance tabs (files) first, then the panel tabs. */
+  protected tabsOf(leaf: PaneLeaf): RightPanelTab[] {
+    const byId = new Map(this.tabs().map((tab) => [tab.id, tab]));
+    const tabs = leaf.tabs.flatMap((id) => byId.get(id) ?? []);
+    return [...tabs.filter((tab) => tab.instance), ...tabs.filter((tab) => !tab.instance)];
+  }
+
+  /** Pane holding a tab. */
+  protected leafIdOf(id: string): string | undefined {
+    return this.paneOf(id)?.leaf.id;
+  }
+
+  /** Whether a tab's panel is on screen. */
+  protected isShown(id: string): boolean {
+    return this.visibleIds().has(id);
+  }
+
+  private paneOf(id: string): { leaf: PaneLeaf; rect: PaneRect } | undefined {
+    return this.view().panes.find((pane) => pane.leaf.tabs.includes(id));
+  }
+
+  /** Position of a pane's strip. */
+  protected stripStyle(rect: PaneRect): Record<string, string> {
+    return { left: pct(rect.x), top: pct(rect.y), width: pct(rect.w), height: `${STRIP_PX}px` };
+  }
+
+  /** Position of a tab's panel: its pane below the strip. */
+  protected panelStyle(id: string): Record<string, string> {
+    const rect = this.paneOf(id)?.rect ?? { x: 0, y: 0, w: 1, h: 1 };
+    return {
+      left: pct(rect.x),
+      top: `calc(${pct(rect.y)} + ${STRIP_PX}px)`,
+      width: pct(rect.w),
+      height: `calc(${pct(rect.h)} - ${STRIP_PX}px)`,
+    };
+  }
+
+  /** Box of a divider's resize handle, ending on the split line. */
+  protected dividerStyle(split: PaneSplit, rect: PaneRect): Record<string, string> {
+    return split.dir === "row"
+      ? {
+          left: `calc(${pct(rect.x + rect.w * split.ratio)} - 8px)`,
+          top: pct(rect.y),
+          width: "8px",
+          height: pct(rect.h),
+        }
+      : {
+          left: pct(rect.x),
+          top: `calc(${pct(rect.y + rect.h * split.ratio)} - 8px)`,
+          width: pct(rect.w),
+          height: "8px",
+        };
+  }
+
+  /** Pixel length a split divides, for the resize handle. */
+  protected splitLength(split: PaneSplit, rect: PaneRect): number {
+    const element = this.host.nativeElement;
+    const full = split.dir === "row" ? element.clientWidth : element.clientHeight;
+    return Math.round((full || 1000) * (split.dir === "row" ? rect.w : rect.h));
+  }
+
+  protected readonly minRatio = MIN_RATIO;
+
+  protected handleResize(split: PaneSplit, rect: PaneRect, size: number): void {
+    this.updateLayout((node) => setRatio(node, split.id, size / this.splitLength(split, rect)));
+  }
+
+  protected handleDragStart(event: DragEvent, id: string): void {
+    event.dataTransfer?.setData(TAB_DRAG, id);
+    this.dragging.set(true);
+  }
+
+  /** The drag is over: dropped, cancelled or let go outside the window. */
+  protected handleDragEnd(): void {
+    this.dragging.set(false);
+    this.dropHint.set(null);
+  }
+
+  protected handleDragOver(event: DragEvent, leaf: string | undefined, onStrip = false): void {
+    if (!leaf || !event.dataTransfer?.types.includes(TAB_DRAG)) return;
+    event.preventDefault();
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const zone: DropZone = onStrip
+      ? "center"
+      : zoneAt(event.clientX - box.left, event.clientY - box.top, box);
+    this.dropHint.set({ leaf, zone });
+  }
+
+  protected handleDrop(event: DragEvent): void {
+    const hint = this.dropHint();
+    const id = event.dataTransfer?.getData(TAB_DRAG);
+    this.handleDragEnd();
+    if (!hint || !id) return;
+    event.preventDefault();
+    this.place(id, hint.leaf, hint.zone);
+  }
+
+  /** Highlight of the half (or whole) pane a drop would take. */
+  protected hintStyle(): Record<string, string> {
+    const hint = this.dropHint();
+    const rect = this.view().panes.find((pane) => pane.leaf.id === hint?.leaf)?.rect;
+    if (!hint || !rect) return {};
+    const { zone } = hint;
+    return {
+      left: pct(rect.x + (zone === "right" ? rect.w / 2 : 0)),
+      top: pct(rect.y + (zone === "down" ? rect.h / 2 : 0)),
+      width: pct(zone === "left" || zone === "right" ? rect.w / 2 : rect.w),
+      height: pct(zone === "up" || zone === "down" ? rect.h / 2 : rect.h),
+    };
+  }
+
+  private place(id: string, leaf: string, zone: DropZone): void {
+    this.splitSeq += 1;
+    const fresh = `s${Date.now()}-${this.splitSeq}`;
+    this.updateLayout((node) => moveTab(node, id, leaf, zone, fresh));
+    this.setActive(id);
+  }
+
+  /** Puts a new tab in the pane of the focused one. */
+  private addToFocused(id: string): void {
+    const focused = this.shownId();
+    const pane = (focused && leafOf(this.layout(), focused)) || leaves(this.layout())[0];
+    this.updateLayout((node) => addTab(node, pane.id, id));
+    this.setActive(id);
+  }
+
+  /** Moves a tab to the pane at the right or below, splitting when there is none. */
+  private toSide(id: string, side: "right" | "down"): void {
+    const own = leafOf(this.layout(), id);
+    if (!own) return;
+    const panes = leaves(this.layout());
+    const target = side === "down" ? lowerPane(this.layout()) : panes[panes.indexOf(own) + 1];
+    if (target) this.place(id, target.id, "center");
+    else if (own.tabs.length > 1) this.place(id, own.id, side);
+  }
+
+  /** Using a pane focuses it, so what it opens lands beside it. */
+  protected handlePanelFocus(id: string): void {
+    if (this.activeId() !== id) this.handleActivate(id);
   }
 
   /** Activates a tab. */
   protected handleActivate(id: string): void {
-    this.activeId.set(id);
+    this.setActive(id);
+    this.updateLayout((node) => activate(node, id));
     this.scrollActiveIntoView();
   }
 
   /** Opens a new launcher tab and activates it. */
   protected handleAddTab(): void {
-    const tab: RightPanelTab = { id: this.nextTabId(), entryId: null };
+    const tab: RightPanelTab = { id: this.nextTabId(), entryId: null, context: this.contextOf() };
     this.filter.set("");
+    this.addToFocused(tab.id);
     this.tabs.update((tabs) => [...tabs, tab]);
-    this.activeId.set(tab.id);
     this.scrollActiveIntoView();
   }
 
@@ -226,19 +545,37 @@ export class HarnessRightPanelComponent {
    */
   protected handleOpenEntry(
     entry: RightPanelEntry,
-    data?: Readonly<Record<string, unknown>>
+    data?: Readonly<Record<string, unknown>>,
+    instance?: RightPanelInstance,
+    fromLauncher = false
   ): void {
-    const activeId = this.activeId();
-    const existing = this.tabs().find((tab) => tab.entryId === entry.id);
+    if (!this.isEntryAvailable(entry)) return;
+    const activeId = this.shownId();
+    const context = this.contextOf();
+    // A request without an instance for an entry that opens per tab goes to the one it has.
+    const any = !!entry.newInstance && !instance;
+    let existing = this.listed().find(
+      (tab) => tab.entryId === entry.id && (any || tab.instance?.key === instance?.key)
+    );
+    // A pick in the launcher of such an entry is always a new tab.
+    if (any && (fromLauncher || !existing)) {
+      if (this.unavailableKey(entry)) return;
+      existing = undefined;
+      instance = entry.newInstance!();
+    }
     if (existing) {
       if (data !== undefined) {
+        // A component that is not here yet consumed none of the earlier requests: they add up.
+        const waiting = !componentOf(entry);
         this.tabs.update((tabs) =>
-          tabs.map((tab) => (tab.id === existing.id ? { ...tab, data } : tab))
+          tabs.map((tab) =>
+            tab.id === existing.id ? { ...tab, data: waiting ? { ...tab.data, ...data } : data } : tab
+          )
         );
       }
-      this.activeId.set(existing.id);
-      if (activeId !== null && activeId !== existing.id)
-        this.handleClose(activeId);
+      this.handleActivate(existing.id);
+      const launcher = this.tabs().find((tab) => tab.id === activeId && tab.entryId === null);
+      if (launcher) this.handleClose(launcher.id);
       this.scrollActiveIntoView();
       return;
     }
@@ -246,16 +583,53 @@ export class HarnessRightPanelComponent {
     if (active && active.entryId === null) {
       this.tabs.update((tabs) =>
         tabs.map((tab) =>
-          tab.id === active.id ? { ...tab, entryId: entry.id, data } : tab
+          tab.id === active.id
+            ? { ...tab, entryId: entry.id, data, instance }
+            : tab
         )
       );
+      if (instance?.side) this.toSide(active.id, instance.side);
       this.scrollActiveIntoView();
       return;
     }
-    const tab: RightPanelTab = { id: this.nextTabId(), entryId: entry.id, data };
+    const tab: RightPanelTab = {
+      id: this.nextTabId(),
+      entryId: entry.id,
+      data,
+      instance,
+      context,
+    };
+    this.addToFocused(tab.id);
     this.tabs.update((tabs) => [...tabs, tab]);
-    this.activeId.set(tab.id);
+    if (instance?.side) this.toSide(tab.id, instance.side);
     this.scrollActiveIntoView();
+  }
+
+  /**
+   * Whether an entry may open: entries without a plugin id, or while the active plugin list has
+   * not been read yet, are available; an entry of a plugin that is off is not.
+   */
+  protected isEntryAvailable(entry: RightPanelEntry): boolean {
+    return isPluginActive(entry.pluginId);
+  }
+
+  /** Settings address of an entry of a plugin that is off. */
+  protected settingsHref(entry: RightPanelEntry): string {
+    return `/settings/${encodeURIComponent(entry.settingsKey ?? entry.pluginId ?? "")}`;
+  }
+
+  /** Accessible name of the "Enable to use" control: entry and the settings it opens. */
+  protected enableLabel(entry: RightPanelEntry): string {
+    return this.translate.instant("harness.workspace.rightPanel.enableToUseAria", {
+      entry: this.translate.instant(entry.labelKey),
+    });
+  }
+
+  /** Follows the "Enable to use" link through the router when one is provided. */
+  protected handleEnableLink(event: MouseEvent, entry: RightPanelEntry): void {
+    if (!this.router) return;
+    event.preventDefault();
+    void this.router.navigateByUrl(this.settingsHref(entry));
   }
 
   /** Serves one pending external request once: opens or activates its entry and acknowledges it. */
@@ -263,26 +637,334 @@ export class HarnessRightPanelComponent {
     request: RightPanelRequest,
     entry: RightPanelEntry
   ): void {
-    this.handleOpenEntry(entry, request.data);
+    this.handleOpenEntry(entry, request.data, request.instance);
     acknowledgeRightPanelRequest(request.token);
   }
 
-  /** Closes a tab and activates a neighbour when the closed tab was active. */
+  /**
+   * Closes a tab the person chose. A mounted component with `canClose()` resolving `false` keeps
+   * its tab; a late yes removes only that tab, in its own session.
+   */
   protected handleClose(id: string, event?: Event): void {
     event?.stopPropagation();
-    const tabs = this.tabs();
-    const index = tabs.findIndex((tab) => tab.id === id);
-    if (index < 0) return;
-    const remaining = tabs.filter((tab) => tab.id !== id);
-    this.tabs.set(remaining);
-    if (remaining.length === 0) {
-      this.handleAddTab();
+    void this.close(id);
+  }
+
+  /** One close for the cross and the menu; answers at once when nothing has to be asked. */
+  private close(id: string, mounted = this.instanceOf(id)): void | Promise<void> {
+    const answer = mounted?.canClose?.();
+    if (answer === undefined || answer === true) {
+      this.closeNow(id, mounted);
       return;
     }
-    if (this.activeId() !== id) return;
-    const next = remaining[Math.min(index, remaining.length - 1)];
-    this.activeId.set(next?.id ?? null);
-    this.scrollActiveIntoView();
+    if (answer === false) return;
+    return answer.then((yes) => {
+      if (yes) this.closeNow(id, mounted);
+    });
+  }
+
+  private closeNow(id: string, mounted: MountedTab | undefined): void {
+    const tab = this.tabs().find((candidate) => candidate.id === id);
+    if (!tab) return;
+    if (tab.guest) this.store.dismissed.add(`${tab.entryId}::${tab.instance?.key}`);
+    const reopen = mounted?.reopenData?.();
+    this.store.remember(tab, reopen || tab.data ? { ...tab.data, ...reopen } : undefined);
+    this.store.end(tab);
+    this.removeTab(id);
+  }
+
+  /** Closes several tabs one after the other, so their questions do not pile up. */
+  private async closeEach(ids: readonly string[]): Promise<void> {
+    // Taken before the first closes: after a removal the outlets lag behind the tabs.
+    const mounted = ids.map((id) => [id, this.instanceOf(id)] as const);
+    for (const [id, instance] of mounted) await this.close(id, instance);
+  }
+
+  /** Why no further tab of an entry may open, as a translation key. */
+  protected unavailableKey(entry: RightPanelEntry): string | null | undefined {
+    if (!entry.unavailable) return undefined;
+    return entry.unavailable(
+      this.tabs().flatMap((tab) => (tab.entryId === entry.id && tab.instance ? [tab.instance.key] : []))
+    );
+  }
+
+  /** A card of the launcher was picked. */
+  protected handlePick(entry: RightPanelEntry): void {
+    this.handleOpenEntry(entry, undefined, undefined, true);
+  }
+
+  /** Right click, or the context menu key, on a tab. */
+  protected handleMenu(event: MouseEvent, id: string): void {
+    event.preventDefault();
+    this.menu.set({ id, x: event.clientX, y: event.clientY });
+  }
+
+  /** Plugin entries of the menu's tab. */
+  protected menuActions(): readonly RightPanelTabAction[] {
+    const tab = this.tabs().find((candidate) => candidate.id === this.menu()?.id);
+    if (!tab) return [];
+    return this.entryOf(tab)?.tabActions?.(tab.instance?.key, this.store.contextFor(tab.context)) ?? [];
+  }
+
+  /** Whether the menu's tab is the only one of its pane. */
+  protected menuAlone(): boolean {
+    const id = this.menu()?.id;
+    return (id ? (this.paneOf(id)?.leaf.tabs.length ?? 0) : 0) < 2;
+  }
+
+  protected handleMenuAction(action: RightPanelTabAction): void {
+    this.closeMenu();
+    action.run();
+  }
+
+  /** Close, "Close others" and "Close all" of the pane of the menu's tab. */
+  protected handleMenuClose(which: "one" | "others" | "all"): void {
+    const id = this.menu()?.id;
+    const pane = id ? this.paneOf(id) : undefined;
+    this.menu.set(null);
+    if (!id || !pane) return;
+    const ids = which === "one" ? [id] : pane.leaf.tabs.filter((other) => which === "all" || other !== id);
+    if (which === "others") this.handleActivate(id);
+    void this.closeEach(ids);
+  }
+
+  /** Shuts the menu and gives the focus back to its tab. */
+  protected closeMenu(): void {
+    const id = this.menu()?.id;
+    this.menu.set(null);
+    const tab = this.tabs().find((candidate) => candidate.id === id);
+    if (tab) this.document.getElementById(this.tabDomId(tab))?.focus();
+  }
+
+  /** The focus left the menu: nothing gets it back. */
+  protected handleMenuBlur(event: FocusEvent): void {
+    const menu = event.currentTarget as HTMLElement;
+    if (!menu.contains(event.relatedTarget as Node | null)) this.menu.set(null);
+  }
+
+  /** Arrows, Home and End move in the menu; Escape and Tab close it. */
+  protected handleMenuKeydown(event: KeyboardEvent): void {
+    if (event.key === "Escape" || event.key === "Tab") {
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeMenu();
+      return;
+    }
+    const items = this.menuItems()
+      .map((item) => item.nativeElement)
+      .filter((item) => !item.disabled);
+    const index = items.indexOf(event.target as HTMLButtonElement);
+    const to: Record<string, number> = {
+      ArrowDown: index + 1,
+      ArrowUp: index - 1 + items.length,
+      Home: 0,
+      End: items.length - 1,
+    };
+    if (!(event.key in to) || !items.length) return;
+    event.preventDefault();
+    items[to[event.key] % items.length].focus();
+  }
+
+  /** Puts the guest tabs of every entry in line with what the server lists. */
+  private showGuests(all: Readonly<Record<string, readonly RightPanelGuest[]>>): void {
+    for (const [entryId, instances] of Object.entries(all)) {
+      const listed = new Set(instances.map((guest) => guest.key));
+      const prefix = `${entryId}::`;
+      for (const key of this.store.dismissed) {
+        if (key.startsWith(prefix) && !listed.has(key.slice(prefix.length))) this.store.dismissed.delete(key);
+      }
+      for (const tab of this.tabs()) {
+        if (tab.guest && tab.entryId === entryId && !listed.has(tab.instance!.key)) this.store.remove(tab.id);
+      }
+      for (const { sessionId, ...instance } of instances) {
+        const key = sessionId ?? this.store.key();
+        if (this.store.ended.has(key) || this.store.dismissed.has(prefix + instance.key)) continue;
+        if (this.tabs().some((tab) => tab.entryId === entryId && tab.instance?.key === instance.key)) continue;
+        this.addTo(key, { entryId, instance, guest: true });
+      }
+    }
+  }
+
+  /** Asks each entry, once per session, for the tabs the server still holds. */
+  private restoreTabs(key: string, entries: readonly RightPanelEntry[]): void {
+    if (key.startsWith("draft:")) return;
+    for (const entry of entries) {
+      const asked = `${entry.id}::${key}`;
+      if (this.store.restored.has(asked)) continue;
+      this.store.restored.add(asked);
+      const context = { ...this.contextOf(), key, sessionId: key };
+      entry
+        .restore!(this.store.contextFor(context))
+        .then((found) => {
+          for (const tab of found) {
+            if (this.store.ended.has(key)) return;
+            const open = this.tabs().some(
+              (other) =>
+                other.context?.key === key && other.entryId === entry.id && other.instance?.key === tab.instance?.key
+            );
+            if (!open) this.addTo(key, { entryId: entry.id, instance: tab.instance, data: tab.data }, context);
+          }
+        })
+        // Asked again the next time the session comes on screen.
+        .catch(() => this.store.restored.delete(asked));
+    }
+  }
+
+  /** Adds a tab to a session panel without taking the focus from the tab on screen. */
+  private addTo(
+    key: string,
+    tab: Pick<RightPanelTab, "entryId" | "instance" | "data" | "guest">,
+    context?: RightPanelTab["context"]
+  ): void {
+    const id = this.nextTabId();
+    const own = context ??
+      this.tabs().find((other) => other.context?.key === key)?.context ?? {
+        ...this.contextOf(),
+        key,
+        sessionId: key.startsWith("draft:") ? this.page.draftSessionId?.() ?? undefined : key,
+      };
+    const layout = this.layouts()[key] ?? ROOT_PANE;
+    const pane = leaves(layout)[0];
+    const added = addTab(layout, pane.id, id);
+    this.layouts.update((all) => ({ ...all, [key]: pane.active ? activate(added, pane.active) : added }));
+    if (!this.actives()[key]) this.actives.update((all) => ({ ...all, [key]: id }));
+    this.tabs.update((tabs) => [...tabs, { ...tab, id, context: own }]);
+  }
+
+  private instanceOf(id: string): MountedTab | undefined {
+    const mounted = this.tabs().filter((tab) => {
+      const entry = this.entryOf(tab);
+      return !!entry && !!componentOf(entry);
+    });
+    const index = mounted.findIndex((tab) => tab.id === id);
+    return this.outlets()[index]?.componentInstance as
+      | MountedTab
+      | undefined;
+  }
+
+  /** Whether a tab belongs to the workspace on screen: keys such as file paths repeat across them. */
+  private ofWorkspace(tab: RightPanelTab, workspaceId = this.page.activeWorkspaceId() ?? undefined): boolean {
+    return tab.context?.workspaceId === workspaceId;
+  }
+
+  private applyUpdate(update: RightPanelUpdate): void {
+    const workspaceId = update.workspaceId ?? this.page.activeWorkspaceId() ?? undefined;
+    this.store.mapClosed(update.id, workspaceId, update.map);
+    for (const tab of this.tabs()) {
+      if (tab.entryId !== update.id || !tab.instance || !this.ofWorkspace(tab, workspaceId)) continue;
+      const next = update.map(tab.instance.key);
+      // The file is gone: its tab closes without asking to keep text that has no file.
+      if (next === null) this.dropTab(tab);
+      if (next) {
+        this.tabs.update((tabs) =>
+          tabs.map((other) =>
+            other.id === tab.id
+              ? { ...other, instance: next.instance, data: next.data ?? other.data }
+              : other
+          )
+        );
+      }
+    }
+  }
+
+  private contextOf(): NonNullable<RightPanelTab["context"]> {
+    return {
+      key: this.store.key(),
+      workspaceId: this.page.activeWorkspaceId() ?? undefined,
+      workspacePath: this.page.activeWorkspace()?.path ?? "",
+      sessionId: this.page.activeSessionId() ?? this.page.draftSessionId?.() ?? undefined,
+    };
+  }
+
+  private setActive(id: string | null): void {
+    const key = this.store.key();
+    this.actives.update((all) => ({ ...all, [key]: id }));
+  }
+
+  private updateLayout(change: (node: PaneNode) => PaneNode): void {
+    const key = this.store.key();
+    this.layouts.update((all) => ({ ...all, [key]: change(all[key] ?? ROOT_PANE) }));
+  }
+
+  private fillPath(workspacePath: string): void {
+    const empty = (tab: RightPanelTab): boolean => !!tab.context && !tab.context.workspacePath && this.ofWorkspace(tab);
+    if (!this.tabs().some(empty)) return;
+    this.tabs.update((tabs) =>
+      tabs.map((tab) => (empty(tab) ? { ...tab, context: { ...tab.context!, workspacePath } } : tab))
+    );
+  }
+
+  /** The person opened a panel that has no tab: it shows one "New tab". */
+  private showPanel(key: string): void {
+    this.store.enter(key);
+    if (this.store.state(key)?.open && !this.tabs().some((tab) => tab.context?.key === key)) this.handleAddTab();
+  }
+
+  /** Closing the last tab of a session, in any pane, closes its panel. */
+  private shutIfEmpty(key: string): void {
+    if (!this.tabs().some((tab) => tab.context?.key === key)) this.store.patch(key, { open: false });
+  }
+
+  /** Closed tabs of the session on screen whose entry can open. */
+  protected readonly recentlyClosed = computed(() =>
+    (this.store.closedTabs()[this.store.key()] ?? []).flatMap((tab) => {
+      const entry = this.entries().find((candidate) => candidate.id === tab.entryId);
+      return entry && this.isEntryAvailable(entry) ? [{ tab, entry }] : [];
+    })
+  );
+
+  /** Opens a closed tab again; an entry that opens per tab gets a new one. */
+  protected handleReopen(closed: ClosedRightPanelTab, entry: RightPanelEntry): void {
+    if (entry.newInstance && this.unavailableKey(entry)) return;
+    const key = this.store.key();
+    this.store.forgetClosed(key, closed.id);
+    this.store.patch(key, { open: true });
+    this.handleOpenEntry(entry, closed.data, entry.newInstance ? entry.newInstance() : closed.instance);
+  }
+
+  /**
+   * Asks each mounted tab of the workspace, of every session, whether it may be closed. Nothing is discarded
+   * until every answer is yes.
+   */
+  private async mayLeave(
+    match?: (entryId: string, key?: string) => boolean,
+    workspaceId?: string
+  ): Promise<boolean> {
+    const agreed: Array<{ discard?: () => void }> = [];
+    for (const tab of this.tabs()) {
+      if (!this.ofWorkspace(tab, workspaceId)) continue;
+      if (match && !(tab.entryId && match(tab.entryId, tab.instance?.key))) continue;
+      const mounted = this.instanceOf(tab.id);
+      if (!mounted) continue;
+      const answer = await (mounted.confirmClose ? mounted.confirmClose() : mounted.canClose?.());
+      if (answer === false) return false;
+      agreed.push(mounted);
+    }
+    // Asked about one thing (a file about to be deleted): nothing is thrown away before it happens.
+    if (!match) for (const mounted of agreed) mounted.discard?.();
+    return true;
+  }
+
+  /** Closes a tab whose file is gone, also in a session that is not on screen. */
+  private dropTab(tab: RightPanelTab): void {
+    if (!tab.context?.key || tab.context.key === this.store.key()) {
+      this.removeTab(tab.id);
+      return;
+    }
+    this.store.remove(tab.id);
+    this.savers.delete(tab.id);
+    this.shutIfEmpty(tab.context.key);
+  }
+
+  /** Takes a tab out of its own session, also when another one is on screen. */
+  private removeTab(id: string): void {
+    const key = this.tabs().find((tab) => tab.id === id)?.context?.key;
+    const active = this.activeId() === id;
+    this.store.remove(id);
+    this.savers.delete(id);
+    if (!key) return;
+    this.shutIfEmpty(key);
+    if (active) this.scrollActiveIntoView();
   }
 
   /**
@@ -301,7 +983,7 @@ export class HarnessRightPanelComponent {
     if (event.key.toLowerCase() !== "p" && event.code !== "KeyP") return;
     if (this.hasOpenModal()) return;
     const entry = this.entries().find((candidate) => candidate.shortcut === "Mod+P");
-    if (!entry) return;
+    if (!entry || !this.isEntryAvailable(entry)) return;
     event.preventDefault();
     this.shortcutSeq += 1;
     requestRightPanelEntry(entry.id, { focusRequest: this.shortcutSeq });
@@ -346,7 +1028,8 @@ export class HarnessRightPanelComponent {
 
   /** Roving keyboard navigation across the tabs (ArrowLeft/ArrowRight wrap, Home/End jump). */
   protected handleTabKeydown(event: KeyboardEvent, tab: RightPanelTab): void {
-    const tabs = this.tabs();
+    const pane = this.paneOf(tab.id);
+    const tabs = pane ? this.tabsOf(pane.leaf) : [];
     const index = tabs.findIndex((candidate) => candidate.id === tab.id);
     if (index < 0) return;
     let target: RightPanelTab | undefined;
@@ -368,7 +1051,7 @@ export class HarnessRightPanelComponent {
     }
     if (!target) return;
     event.preventDefault();
-    this.activeId.set(target.id);
+    this.handleActivate(target.id);
     const element = document.getElementById(this.tabDomId(target));
     element?.focus();
     element?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -382,12 +1065,15 @@ export class HarnessRightPanelComponent {
       if (!tab) return;
       document
         .getElementById(this.tabDomId(tab))
-        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     }, 0);
   }
 
   private nextTabId(): string {
-    this.tabSeq += 1;
-    return `tab-${this.tabSeq}`;
+    return this.store.nextId();
   }
+}
+
+function pct(share: number): string {
+  return `${Math.round(share * 10000) / 100}%`;
 }

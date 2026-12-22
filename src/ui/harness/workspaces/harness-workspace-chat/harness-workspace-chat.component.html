@@ -201,7 +201,7 @@
           [title]="popupTitle()"
           [searchPlaceholder]="'harness.commands.popup.search' | translate"
           [searchLabel]="'harness.commands.popup.searchAria' | translate"
-          [emptyLabel]="'harness.commands.popup.empty' | translate"
+          [emptyLabel]="popup.kind === 'client' ? clientPopup().message : ('harness.commands.popup.empty' | translate)"
           [noResultsLabel]="'harness.commands.popup.noResults' | translate"
           (pick)="handlePopupPick($event)"
           (dismiss)="handlePopupDismiss()"
@@ -232,7 +232,7 @@
       [stopLabel]="'harness.workspace.composer.stop'"
       [value]="draft()"
       [running]="running()"
-      [hasAttachments]="attachments().length > 0 || claim() !== null"
+      [hasAttachments]="attachments().length > 0 || claim() !== null || references().length > 0"
       [clearOnSend]="false"
       [labelOutOfFlow]="true"
       [queueWhileRunning]="true"
@@ -260,6 +260,17 @@
           [token]="activeClaim.token"
           [hint]="activeClaim.hint ?? ''"
           (remove)="handleRemoveClaim()"
+        />
+      }
+      @for (chip of references(); track chip.writer) {
+        <ngx-decaf-harness-composer-reference-chip
+          chatComposerTop
+          [label]="chip.reference.label"
+          [rows]="chip.reference.rows"
+          [icon]="chip.reference.icon || 'pointer'"
+          (openEvent)="chip.reference.open?.()"
+          (removeRowEvent)="chip.reference.removeRow($event)"
+          (removeEvent)="handleRemoveReference(chip.writer)"
         />
       }
       @if (attachments().length > 0) {
@@ -326,7 +337,9 @@
           <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon name="folder" [size]="14" /></span>
           <span [class]="theme.footerLabel">{{ workspace.title }}</span>
         </span>
-        @if (page.branch(); as branch) {
+        @if (branchSeat(); as seat) {
+          <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="branchSeatInputs()" />
+        } @else if (page.branch(); as branch) {
           <span
             [class]="theme.footerItem"
             data-testid="workspace-footer-branch"

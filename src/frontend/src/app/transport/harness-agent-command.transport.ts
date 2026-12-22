@@ -7,7 +7,7 @@
  * downloads the session archive with the client's bearer token, and forwards
  * `plugin.catalog` frames to catalogue listeners.
  */
-import { Injectable, inject } from "@angular/core";
+import { Injectable, Injector, inject } from "@angular/core";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import type { CommandDescriptor } from "@decaf-ts/harness/shared";
 import type {
@@ -15,7 +15,11 @@ import type {
   AgentCommandFeedbackInput,
   AgentCommandTransport,
 } from "@harness/agent";
-import { HarnessApiClient } from "../services/harness-api.client";
+import { CustomCommandsClient, WorkspaceService } from "@harness/ui";
+import {
+  HarnessApiClient,
+  resolveHarnessApiToken,
+} from "../services/harness-api.client";
 
 /**
  * @description Harness implementation of the client command transport
@@ -29,6 +33,7 @@ import { HarnessApiClient } from "../services/harness-api.client";
 @Injectable({ providedIn: "root" })
 export class HarnessAgentCommandTransport implements AgentCommandTransport {
   private readonly api = inject(HarnessApiClient);
+  private readonly injector = inject(Injector);
 
   /** Read the session catalogue, or `GET /commands` before the session exists. */
   async list(sessionId?: string): Promise<CommandDescriptor[]> {
@@ -57,6 +62,20 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
       line: request.line,
       ...(attachments.length > 0 ? { attachments } : {}),
     });
+  }
+
+  /** Create the session in the active workspace when missing, then expand a custom command. */
+  async expand(
+    sessionId: string,
+    line: string,
+    commandId?: string
+  ): Promise<{ prompt: string }> {
+    const workspaceId = this.activeWorkspaceId();
+    await this.api.ensureSession(sessionId, line.slice(0, 48), workspaceId);
+    return new CustomCommandsClient(
+      this.api.baseUrl,
+      resolveHarnessApiToken()
+    ).expand(sessionId, line, commandId);
   }
 
   /** Create the session when missing and record dialog feedback. */
@@ -89,9 +108,16 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
     return () => stream.controller.abort();
   }
 
+  private activeWorkspaceId(): string | undefined {
+    return (
+      this.injector.get(WorkspaceService, null)?.activeWorkspaceId() ??
+      undefined
+    );
+  }
+
   /** Map the global `GET /commands` palette rows onto the door-2 wire shape. */
   private async globalCatalogue(): Promise<CommandDescriptor[]> {
-    const rows = await this.api.listCommands();
+    const rows = await this.api.listCommands(this.activeWorkspaceId());
     return rows.map((row) => ({
       id: row.id,
       name: row.name ?? deriveCommandName(row.id),
@@ -103,6 +129,7 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
         : {}),
       ...(row.input !== undefined ? { input: row.input } : {}),
       ...(row.pluginId !== undefined ? { pluginId: row.pluginId } : {}),
+      ...(row.scope !== undefined ? { scope: row.scope } : {}),
       enabled: row.enabled !== false,
       available: row.available !== false,
     }));
@@ -125,7 +152,7 @@ function deriveCommandName(id: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return /^[a-z][a-z0-9-]{0,31}$/.test(derived) ? derived : "command";
+  return /^[a-z][a-z0-9_-]{0,63}$/.test(derived) ? derived : "command";
 }
 
 /** Trigger a browser download for a fetched blob under the server's file name. */

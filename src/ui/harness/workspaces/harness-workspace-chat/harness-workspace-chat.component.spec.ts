@@ -4,7 +4,7 @@
  * id of a live message, and the message id itself for a reopened one. Roll back retracts the first user
  * message that the session log, not the screen, holds after the reply.
  */
-import { ElementRef, computed, signal } from '@angular/core';
+import { Component, ElementRef, computed, input, signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -15,10 +15,12 @@ import { join } from 'node:path';
 import { BUILTIN_COMMAND_DEFINITION_IDS } from '@decaf-ts/harness/shared';
 import type { CommandDescriptor, SkillCatalogEntry } from '@decaf-ts/harness/shared';
 import { WORKSPACE_FILES_CHAT } from '@decaf-ts/harness-files/ui';
-import { AGENT_COMMAND_TRANSPORT, AGENT_SKILL_TRANSPORT, AgentChatService, agentChatMessagesFromUI } from '@harness/agent';
+import { AGENT_COMMAND_TRANSPORT, AGENT_SKILL_TRANSPORT, AgentChatService, DcfHarnessClientCommandsService, agentChatMessagesFromUI } from '@harness/agent';
 import { DcfHarnessCommandDirectoryService } from '@harness/agent';
 import type { AgentChatMessageView } from '@harness/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setActivePlugins } from '../../right-panel/harness-right-panel/plugin-activity';
+import { registerWorkspaceBranchEntry } from '../workspace-branch.registry';
 import { HarnessPreferencesService } from '../../settings/harness-preferences.service';
 import { DcfHarnessComposerInsertService } from '../composer-insert.service';
 import { HARNESS_WORKSPACE_API } from '../workspace-api';
@@ -241,6 +243,18 @@ describe('HarnessWorkspaceChatComponent roll back against the session log', () =
   });
 });
 
+/** Stand-in for the git branch selector of the footer seat. */
+const seatRepo = signal(true);
+@Component({
+  selector: 'ngx-test-branch-seat',
+  standalone: true,
+  template: `@if (seatRepo()) { <span data-testid="test-branch-seat">{{ workspaceId() }}</span> }`,
+})
+class TestBranchSeatComponent {
+  readonly workspaceId = input<string | undefined>(undefined);
+  protected readonly seatRepo = seatRepo;
+}
+
 describe('HarnessWorkspaceChatComponent command plane', () => {
   const EN_JSON = JSON.parse(
     readFileSync(join(process.cwd(), 'src/assets/i18n/en.json'), 'utf8')
@@ -327,6 +341,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     recordFeedback: vi.fn(),
     downloadExport: vi.fn(),
     onCatalogChange: vi.fn(),
+    expand: vi.fn(),
   };
 
   let skillCatalog: SkillCatalogEntry[] = [];
@@ -388,6 +403,8 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     sdkMessages.set([]);
     chat.running.set(false);
     chat.error.set(null);
+    chat.sessionId = 'new-session';
+    chat.configure.mockReset();
     TestBed.configureTestingModule({
       imports: [HarnessWorkspaceChatComponent, TranslateModule.forRoot()],
       providers: [
@@ -524,6 +541,9 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
   });
 
   it('C11 slash at start and the plus button open the same menu', async () => {
+    // one visible `+` in the composer; the attachment input's own stays hidden
+    const plus = Array.from(root().querySelectorAll('[name="plus"]')).filter((icon) => !icon.closest('.hidden'));
+    expect(plus).toHaveLength(1);
     expect(root().querySelector('ngx-decaf-chat-attachment-input')?.parentElement?.classList.contains('hidden')).toBe(true);
     typeInto('hello /');
     await flushAll();
@@ -546,6 +566,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
       'permission',
       'model',
       'export',
+      'context',
     ]);
     pressKey('Escape');
     await flushAll();
@@ -579,7 +600,9 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     pressKey('ArrowUp');
     pressKey('ArrowUp');
     await flushAll();
-    expect(input.getAttribute('aria-activedescendant')).toBe('workspace-command-menu-option-7');
+    expect(input.getAttribute('aria-activedescendant')).toBe('workspace-command-menu-option-8');
+    pressKey('ArrowUp');
+    await flushAll();
     pressKey('Tab');
     await flushAll();
     expect(root().querySelector('[data-testid="chat-slash-commands"]')).toBeNull();
@@ -862,6 +885,143 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     expect(page.queued()).toHaveLength(0);
   });
 
+  it('a custom command sends its expanded prompt as one chat message', async () => {
+    transport.list.mockResolvedValue([
+      ...CATALOGUE,
+      {
+        id: 'custom.review',
+        name: 'review',
+        definitionId: 'harness.command.custom',
+        enabled: true,
+        available: true,
+      },
+    ]);
+    transport.expand.mockResolvedValue({ name: 'review', prompt: 'Run custom command /review.' });
+    await TestBed.inject(DcfHarnessCommandDirectoryService).refresh();
+    typeInto('/review src "a b"');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    expect(transport.expand).toHaveBeenCalledWith('new-session', '/review src "a b"', 'custom.review');
+    expect(transport.execute).not.toHaveBeenCalled();
+    expect(chat.send).toHaveBeenCalledTimes(1);
+    expect((chat.send.mock.calls[0] as unknown[])[0]).toBe('Run custom command /review.');
+    await flushAll();
+    expect(textarea().value).toBe('');
+  });
+
+  it('a picked Global command keeps its id over the Project one of the same name', async () => {
+    transport.list.mockResolvedValue(
+      (['global', 'project'] as const).map((scope) => ({
+        id: scope === 'global' ? 'global:go' : 'project:w1:go',
+        name: 'go',
+        scope,
+        definitionId: 'harness.command.custom',
+        input: { hint: '<path>' },
+        enabled: true,
+        available: true,
+      }))
+    );
+    transport.expand.mockResolvedValue({ name: 'go', prompt: 'expanded' });
+    await TestBed.inject(DcfHarnessCommandDirectoryService).refresh();
+    typeInto('/go');
+    await flushAll();
+    const options = [...root().querySelectorAll<HTMLElement>('[data-testid="chat-slash-command-go"]')];
+    expect(options.map((option) => option.textContent?.includes('Project'))).toEqual([true, false]);
+    options[1].querySelector('button')!.click();
+    // typed at once, before any render: the claim must not wipe it
+    typeInto('src');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    expect(transport.expand).toHaveBeenCalledWith('new-session', '/go src', 'global:go');
+  });
+
+  it('keeps what is typed while a command is in flight and runs the next Enter after it', async () => {
+    transport.list.mockResolvedValue([
+      ...CATALOGUE,
+      { id: 'global:review', name: 'review', definitionId: 'harness.command.custom', enabled: true, available: true },
+    ]);
+    let release!: (value: unknown) => void;
+    transport.expand
+      .mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
+      .mockResolvedValue({ name: 'review', prompt: 'second' });
+    await TestBed.inject(DcfHarnessCommandDirectoryService).refresh();
+    typeInto('/review one');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    expect(textarea().value).toBe('');
+    typeInto('/review two');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    typeInto('later');
+    release({ name: 'review', prompt: 'first' });
+    await flushAll();
+    await flushAll();
+    expect(transport.expand.mock.calls.map((call) => call[1])).toEqual(['/review one', '/review two']);
+    expect(chat.send).toHaveBeenCalledTimes(2);
+    expect(textarea().value).toBe('later');
+  });
+
+  it('a refused custom command toasts why and keeps the draft', async () => {
+    transport.list.mockResolvedValue([
+      ...CATALOGUE,
+      { id: 'custom.other', name: 'other', definitionId: 'harness.command.custom', enabled: true, available: true },
+    ]);
+    transport.expand.mockRejectedValue(
+      Object.assign(new Error('internal'), { detail: { code: 'projectScopeMismatch', params: {} } })
+    );
+    await TestBed.inject(DcfHarnessCommandDirectoryService).refresh();
+    typeInto('/other x');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    expect(toastError).toHaveBeenCalledWith('This command belongs to another project.');
+    expect(textarea().value).toBe('/other x');
+    expect(chat.send).not.toHaveBeenCalled();
+  });
+
+  it('a client command opens its popup, applies a pick and shows a load error', async () => {
+    const onSelect = vi.fn();
+    const options = vi.fn(async () => [{ id: 'fast', label: 'Fast' }]);
+    const dispose = TestBed.inject(DcfHarnessClientCommandsService).register({
+      name: 'speed',
+      ui: { kind: 'popupSelect', options, onSelect },
+    });
+    await flushAll();
+    typeInto('/speed');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    root().querySelector<HTMLElement>('[data-testid="harness-command-popup-option"]')!.click();
+    await flushAll();
+    expect(onSelect).toHaveBeenCalledWith({ id: 'fast', label: 'Fast' }, { sessionId: null });
+    expect(transport.execute).not.toHaveBeenCalled();
+
+    options.mockRejectedValueOnce(new Error('Not available for this model'));
+    typeInto('/speed');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    expect(root().querySelector('[data-testid="harness-command-popup-empty"]')?.textContent).toContain(
+      'Not available for this model'
+    );
+    dispose();
+  });
+
+  it('/context runs in the client and never reaches the server', async () => {
+    typeInto('/context');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    expect(toastError).toHaveBeenCalledWith(lookup('harness.commands.noContext'));
+    expect(transport.execute).not.toHaveBeenCalled();
+    expect(chat.send).not.toHaveBeenCalled();
+    expect(textarea().value).toBe('');
+  });
+
   it('C24 an unknown typed command is never downgraded to a prompt', async () => {
     typeInto('/nope ');
     await flushAll();
@@ -1034,6 +1194,25 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     expect(page.activeSessionId()).toBe('new-session');
   });
 
+  it('a pick made before the first message shows its chip and goes with that message', async () => {
+    chat.configure.mockImplementation(({ sessionId }: { sessionId: string }) => (chat.sessionId = sessionId));
+    await page.selectWorkspace('ws-2');
+    const draft = page.draftSessionId() as string;
+    const store = TestBed.inject(DcfHarnessComposerInsertService);
+    // As the browser panel writes it: under the id it was given.
+    store.writeReference(draft, { label: '1 element', text: 'BLOCK', rows: [], removeRow: () => undefined });
+    await flushAll();
+    expect(root().textContent).toContain('1 element');
+
+    typeInto('look');
+    pressKey('Enter');
+    await flushAll();
+    expect(chat.send).toHaveBeenCalledWith('look\n\nBLOCK', [], [], expect.anything());
+    // The same id, so the panel keeps its page.
+    expect(page.activeSessionId()).toBe(draft);
+    expect(store.readReferences(draft)).toEqual([]);
+  });
+
   it('C42 a command sent during a turn is dispatched not queued', async () => {
     chat.running.set(true);
     fixture.detectChanges();
@@ -1092,6 +1271,19 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     const reopenedCommand = reopened.find((message) => String(message['id']).startsWith('command:'));
     expect(reopenedCommand?.['id']).toBe('command:goal-1');
     expect(sdkMessages().some((message) => message['id'] === reopenedCommand?.['id'])).toBe(true);
+  });
+
+  it('[C88] keeps the chips of an unstarted conversation inside its workspace', () => {
+    const store = new DcfHarnessComposerInsertService();
+    const chip = { label: 'a', text: 'a', rows: [], removeRow: () => undefined };
+    store.draftScope.set('ws');
+    store.writeReference('', chip);
+    store.draftScope.set('ws2');
+    expect(store.readReferences('')).toHaveLength(0);
+    store.draftScope.set('ws');
+    store.adopt('s1');
+    expect(store.readReferences('')).toHaveLength(0);
+    expect(store.readReference('s1')).toBe(chip);
   });
 
   it('C43 a linked compaction event shows its counts and a linked feedback shows its description', async () => {
@@ -1184,5 +1376,106 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     const rows = Array.from(root().querySelectorAll('[data-testid="workspace-command-row"]'));
     expect(rows[1].textContent).toContain('key [REDACTED]');
     expect(rows[1].textContent).not.toContain('Feedback recorded for session');
+  });
+
+  it('C33 the footer shows the branch seat with git on, the label with git off and nothing without a repository', async () => {
+    seatRepo.set(true);
+    const dispose = registerWorkspaceBranchEntry({
+      id: 'test.branch',
+      pluginId: 'git',
+      component: TestBranchSeatComponent,
+      hostInputs: ['workspaceId'],
+    });
+    try {
+      page.workspaces.set([{ workspaceId: 'ws-1', title: 'one', path: '/w' }]);
+      page.branch.set('main');
+      setActivePlugins(['git']);
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="test-branch-seat"]')?.textContent?.trim()).toBe('ws-1');
+      expect(root().querySelector('[data-testid="workspace-footer-branch"]')).toBeNull();
+
+      page.activeSessionId.set('session-running');
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="test-branch-seat"]')).not.toBeNull();
+
+      setActivePlugins(['files']);
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="test-branch-seat"]')).toBeNull();
+      expect(root().querySelector('[data-testid="workspace-footer-branch"]')?.textContent).toContain('main');
+
+      setActivePlugins(['git']);
+      seatRepo.set(false);
+      page.branch.set(null);
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="test-branch-seat"]')).toBeNull();
+      expect(root().querySelector('[data-testid="workspace-footer-branch"]')).toBeNull();
+    } finally {
+      dispose();
+      seatRepo.set(true);
+      setActivePlugins(null);
+      page.branch.set(null);
+      page.workspaces.set([]);
+      page.activeSessionId.set(null);
+    }
+  });
+});
+
+describe('HarnessWorkspaceChatComponent composer reference', () => {
+  const page = {
+    activeSessionId: signal('session-1'),
+    pendingApproval: signal(null),
+    sendMessage: vi.fn(async (_text: string, _attachments: unknown[]) => undefined),
+  };
+  const reference = { label: '1 element', text: 'BLOCK', rows: [], removeRow: () => undefined };
+  let store: DcfHarnessComposerInsertService;
+  let component: HarnessWorkspaceChatComponent;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    page.activeSessionId.set('session-1');
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
+        { provide: HARNESS_WORKSPACE_API, useValue: {} },
+        { provide: HarnessPreferencesService, useValue: {} },
+        { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
+        { provide: WorkspaceService, useValue: page },
+        { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
+        {
+          provide: AgentChatService,
+          useValue: { messages: signal([]), running: signal(false), error: signal(null), sessionId: 'session-1' },
+        },
+      ],
+    });
+    store = TestBed.inject(DcfHarnessComposerInsertService);
+    store.writeReference('session-1', reference);
+    component = TestBed.runInInjectionContext(() => new HarnessWorkspaceChatComponent());
+  });
+
+  it('sends the block after the draft, or alone, and then drops the chip', async () => {
+    await component.handleSend('look at this');
+    expect(page.sendMessage).toHaveBeenLastCalledWith('look at this\n\nBLOCK', []);
+    expect(store.readReference('session-1')).toBeUndefined();
+
+    store.writeReference('session-1', reference);
+    await component.handleSend('');
+    expect(page.sendMessage).toHaveBeenLastCalledWith('BLOCK', []);
+  });
+
+  it('keeps the chip when the send fails', async () => {
+    page.sendMessage.mockRejectedValueOnce(new Error('down'));
+    const shown = vi.spyOn(component as unknown as { showCommandError(text: string): void }, 'showCommandError');
+    shown.mockImplementation(() => undefined);
+    await component.handleSend('look');
+    expect(shown).toHaveBeenCalledWith('down');
+    expect(store.readReference('session-1')).toBe(reference);
+  });
+
+  it('keeps the chip in its own conversation', async () => {
+    page.activeSessionId.set('session-2');
+    await component.handleSend('other');
+    expect(page.sendMessage).toHaveBeenLastCalledWith('other', []);
+    expect(store.readReference('session-1')).toBe(reference);
   });
 });

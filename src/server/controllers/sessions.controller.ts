@@ -473,13 +473,14 @@ export class SessionsController {
   }
 
   /**
-   * @description Cancel the currently running turn of a session
-   * @summary Aborts the running turn's controller; the agent loop records the
-   * cancelled `step/end` and `turn/end`. Returns `cancelled: false` when the
-   * session is idle and `404` when the session does not exist.
+   * @description Cancel a turn of a session
+   * @summary With `messageId`, cancels only the turn of that message (running or
+   * queued); without it, aborts the running turn. The agent loop records the
+   * cancelled `step/end` and `turn/end`. Returns `cancelled: false` when there
+   * is nothing to cancel and `404` when the session does not exist.
    * @param {string} id - the session id.
-   * @param {Object} body - optional `{ reason?: string }`.
-   * @return {Promise<CancelTurnResult>} the session id and whether a turn was aborted.
+   * @param {Object} body - optional `{ reason?: string, messageId?: string }`.
+   * @return {Promise<CancelTurnResult>} the session id and whether a turn was cancelled.
    * @throws {SessionNotFoundError} when the session does not exist.
    * @method
    * @memberOf SessionsController
@@ -487,8 +488,17 @@ export class SessionsController {
   @Post(":id/turns/current/cancel")
   cancelTurn(
     @Param("id") id: string,
-    @Body() body: { reason?: string } = {}
+    @Body() body: { reason?: string; messageId?: string } = {}
   ): Promise<CancelTurnResult> {
-    return this.sessions.cancelTurn(id, body?.reason, this.context);
+    return this.sessions.cancelTurn(
+      id,
+      {
+        reason: body?.reason,
+        ...(typeof body?.messageId === "string"
+          ? { messageId: body.messageId }
+          : {}),
+      },
+      this.context
+    );
   }
 }

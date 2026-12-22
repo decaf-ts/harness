@@ -38,6 +38,7 @@ caller owns the content and the `open` state. Exported from `@harness/ui`. Its c
 | `backdropBlur` | input, `true` | Blur of the page behind the mask. |
 | `shortcutModal` | input | Shortcut scope, written to `data-shortcut-modal`. |
 | `closeLabel`, `expandLabel`, `collapseLabel` | input | Replace the translated button labels, as given. |
+| `closeOnEscape` | input, `true` | Whether Escape closes the modal. `false` keeps it open on Escape (close button and mask click still close). |
 | `closeEvent` | output | Once per user exit (close button, Escape, mask click). Not emitted when the caller sets `open` to `false` or destroys the modal. |
 | `[dcfModalTitleIcon]`, `[dcfModalActions]`, `[dcfModalFooter]` | slot | Plain attributes, nothing to import. |
 | `[data-modal-autofocus]` | attribute | Marks the element focused on open; on a kit host its inner control is focused. |
@@ -50,7 +51,10 @@ caller owns the content and the `open` state. Exported from `@harness/ui`. Its c
   the top layer. Without the Popover API (jsdom) it stays a fixed overlay.
 - `modal-layer-stack.ts` holds the open modals. Only the last one opened reacts to Escape and Tab.
   Destroying an open modal takes it off the stack.
-- Escape is heard on the document, ignored when `defaultPrevented`, and default-prevented when used.
+- An `ion-modal` presented while the modal is open (`presentModalConfirm`) is made a
+  `popover="manual"` too, so it paints above the overlay; Tab and Escape are left to it until
+  `ionModalDidDismiss`.
+- Escape is heard on the document, ignored when `defaultPrevented`, and default-prevented when used. With `[closeOnEscape]="false"` Escape is left alone and the modal stays open.
 - Focus returns to the opener. When a lower modal closes first, the one above inherits its opener.
 - A press that starts in the dialog and ends on the mask (text selection, resize drag) does not close.
 - The body region and the footer row are absent from the DOM when nothing is projected in them. The

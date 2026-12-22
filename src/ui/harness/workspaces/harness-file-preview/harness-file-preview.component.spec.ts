@@ -260,17 +260,16 @@ describe('HarnessFilePreviewComponent', () => {
   });
 
   describe('component contract', () => {
-    it('keeps the selector and exposes the four inputs as signals with no outputs', () => {
+    it('keeps the selector and exposes the inputs as signals and the link and end outputs', () => {
       const component = render({}).componentInstance;
-      for (const name of ['path', 'kind', 'text', 'imageUrl'] as const) {
+      for (const name of ['path', 'kind', 'text', 'imageUrl', 'resolveImage'] as const) {
         expect(isSignal(component[name])).toBe(true);
       }
       const metadata = (
         HarnessFilePreviewComponent as unknown as { ɵcmp: { selectors: string[][]; outputs: Record<string, string> } }
       ).ɵcmp;
       expect(metadata.selectors).toEqual([['ngx-decaf-harness-file-preview']]);
-      // Only the model-change side effects exist; the component declares no event outputs.
-      expect(Object.keys(metadata.outputs).sort()).toEqual(['localeChange', 'refreshingChange']);
+      expect(Object.keys(metadata.outputs).sort()).toEqual(['endReached', 'linkOpened', 'localeChange', 'refreshingChange']);
     });
 
     it('implements IDecafComponent with its signal members and OnPush', () => {

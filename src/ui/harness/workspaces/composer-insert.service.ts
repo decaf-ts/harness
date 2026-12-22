@@ -22,6 +22,31 @@ export interface ComposerInsertRequest {
 }
 
 /**
+ * One reference chip of a conversation's composer: its list is shown over the composer and
+ * {@link ComposerReference.text} goes with the next message.
+ * @interface ComposerReference
+ * @memberOf module:harness-ui/workspaces/composer-insert
+ */
+export interface ComposerReference {
+  /** Chip label, already translated. */
+  readonly label: string;
+  /** Block appended to the sent message. */
+  readonly text: string;
+  /** Rows listed by the chip. */
+  readonly rows: readonly { readonly name: string; readonly code: string; readonly page: string }[];
+  /** Whatever the writer wants to read back; the composer never looks at it. */
+  readonly data?: unknown;
+  /** Asks the writer to drop one row. */
+  removeRow(index: number): void;
+  /** Sprite icon of the chip; the composer's default when absent. */
+  readonly icon?: string;
+  /** Shows what the chip stands for, when the chip is clicked. */
+  open?(): void;
+  /** Tells the writer that the chip left the composer (removed or sent). */
+  remove?(): void;
+}
+
+/**
  * @description Root signal store of composer insertions.
  * @summary `insert(text)` publishes a new request; the chat component applies each request
  * once. `addReference(path)` wraps a workspace-relative path as `@path ` for the files tab
@@ -53,5 +78,87 @@ export class DcfHarnessComposerInsertService {
    */
   addReference(path: string): void {
     this.insert(`@${path} `);
+  }
+
+  private readonly references = signal<
+    ReadonlyMap<string, ReadonlyMap<string, ComposerReference>>
+  >(new Map());
+
+  /**
+   * Workspace of the conversation that has no session yet. Its chips are kept apart per
+   * workspace, so they are never listed in or sent to the unstarted conversation of another.
+   */
+  readonly draftScope = signal("");
+
+  /** Id the unstarted conversation of each workspace will be saved under. */
+  private readonly draftIds = signal<ReadonlyMap<string, string>>(new Map());
+
+  /**
+   * Gives the unstarted conversation of a workspace its id. From then on `""` and that id are one
+   * conversation: a chip written under either is read under both, before the first message and after.
+   * @param {string} workspaceId - Workspace of the conversation.
+   * @param {string} sessionId - Id its first message will use.
+   * @returns {void}
+   */
+  nameDraft(workspaceId: string, sessionId: string): void {
+    this.draftIds.update((current) => new Map(current).set(workspaceId, sessionId));
+  }
+
+  private keyOf(sessionId: string): string {
+    return sessionId || this.draftIds().get(this.draftScope()) || `new:${this.draftScope()}`;
+  }
+
+  /**
+   * Moves the chips of the unstarted conversation to the session just created for it.
+   * @param {string} sessionId - New session.
+   * @returns {void}
+   */
+  adopt(sessionId: string): void {
+    for (const { writer, reference } of this.readReferences("")) {
+      this.writeReference("", null, writer);
+      this.writeReference(sessionId, reference, writer);
+    }
+  }
+
+  /**
+   * One writer's chip of a conversation. Reactive inside a computed.
+   * @param {string} sessionId - Conversation, `""` before its first message.
+   * @param {string} [writer] - Key of the chip; `""` is the browser's pick list.
+   * @returns {ComposerReference | undefined} The chip, if the composer holds one.
+   */
+  readReference(sessionId: string, writer = ""): ComposerReference | undefined {
+    return this.references().get(this.keyOf(sessionId))?.get(writer);
+  }
+
+  /**
+   * Every chip of a conversation, in the order they were added. Reactive inside a computed.
+   * @param {string} sessionId - Conversation, `""` before its first message.
+   * @returns {{ writer: string; reference: ComposerReference }[]} The chips.
+   */
+  readReferences(sessionId: string): { writer: string; reference: ComposerReference }[] {
+    return Array.from(this.references().get(this.keyOf(sessionId)) ?? [], ([writer, reference]) => ({
+      writer,
+      reference,
+    }));
+  }
+
+  /**
+   * Adds, replaces or removes one chip of a conversation; a replaced chip keeps its place.
+   * @param {string} sessionId - Conversation, `""` before its first message.
+   * @param {ComposerReference | null} reference - New chip, or `null` to remove it.
+   * @param {string} [writer] - Key of the chip.
+   * @returns {void}
+   */
+  writeReference(sessionId: string, reference: ComposerReference | null, writer = ""): void {
+    const key = this.keyOf(sessionId);
+    this.references.update((current) => {
+      const next = new Map(current);
+      const chips = new Map(next.get(key));
+      if (reference) chips.set(writer, reference);
+      else chips.delete(writer);
+      if (chips.size) next.set(key, chips);
+      else next.delete(key);
+      return next;
+    });
   }
 }

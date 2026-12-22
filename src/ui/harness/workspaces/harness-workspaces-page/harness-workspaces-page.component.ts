@@ -63,6 +63,7 @@ import {
 import { DcfHarnessNewWorkspaceDialogComponent } from "../harness-new-workspace-dialog/harness-new-workspace-dialog.component";
 import type { IHarnessWorkspacesPageTheme } from "./theme";
 import { harnessWorkspacesPageTheme } from "./theme";
+import { forgetRightPanelSession } from "../../right-panel/harness-right-panel/right-panel.registry";
 
 /**
  * @description Harness workspaces page (`ngx-decaf-harness-workspaces-page`).
@@ -548,6 +549,7 @@ export class HarnessWorkspacesPage implements IDecafComponent {
           this.archivedSessionIds.set(
             mergeArchivedSessionIds(this.archivedSessionIds(), archived)
           );
+          for (const id of archived) forgetRightPanelSession(id);
           this.runArchive(ids, force, index + 1, done);
         },
         error: (error: unknown) => {

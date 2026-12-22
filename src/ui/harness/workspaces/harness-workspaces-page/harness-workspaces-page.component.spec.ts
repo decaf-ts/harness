@@ -35,6 +35,7 @@ import {
 } from '../../testing/harness-ui-testing';
 import type { WorkspaceSessionStateTone } from './theme';
 import { harnessWorkspacesPageTheme } from './theme';
+import { onRightPanelSessionEnd } from '../../right-panel/harness-right-panel/right-panel.registry';
 
 const WORKSPACES = [
   workspaceView({ workspaceId: 'ws-1', title: 'Main workspace' }),
@@ -651,7 +652,9 @@ describe('HarnessWorkspacesPage', () => {
       );
       api.sessions.mockReturnValue(of(SESSIONS.slice(0, 2)));
       api.workspaceFiles.mockReturnValue(of(directoryResult()));
-      api.archiveWorkspaceSession.mockReturnValue(of({ archivedSessionIds: ['s-1'] }));
+      const ended: string[] = [];
+      const dispose = onRightPanelSessionEnd((id) => ended.push(id));
+      api.archiveWorkspaceSession.mockReturnValue(of({ archivedSessionIds: ['s-1', 's-child'] }));
 
       const fixture = mount();
 
@@ -660,6 +663,8 @@ describe('HarnessWorkspacesPage', () => {
       expect(api.archiveWorkspaceSession).toHaveBeenCalledWith('s-1', {
         stopActivity: false,
       });
+      expect(ended).toEqual(['s-1', 's-child']);
+      dispose();
       expect(byTestId(fixture, 'workspace-archived-session-s-1')).not.toBeNull();
       expect(byTestId(fixture, 'workspace-session-s-1')).toBeNull();
       expect(normalizeText(harnessRoot(fixture).querySelector('[data-testid="workspaces-archive-notice"]')?.textContent)).toBe(

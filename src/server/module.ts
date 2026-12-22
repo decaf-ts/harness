@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { homedir } from "node:os";
+import { harnessHomePath } from "../core/config";
 import { Module, type DynamicModule, type Type } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import type { ModelConstructor } from "@decaf-ts/decorator-validation";
@@ -26,6 +28,8 @@ import {
 } from "./controllers/events.controller";
 import { Settings } from "./models/Settings";
 import { SkillRecord } from "./models/SkillRecord";
+import { CustomCommandRecord } from "./models/CustomCommandRecord";
+import { SkillImport } from "./models/SkillImport";
 import { BrandingAsset } from "./models/BrandingAsset";
 import { Attachment } from "../core/attachment/models";
 import { Secret } from "@decaf-ts/integrations/secrets";
@@ -38,6 +42,8 @@ import {
 import { AttachmentController } from "./controllers/attachments.controller";
 import { TaskController } from "./controllers/tasks.controller";
 import { CommandsController } from "./controllers/commands.controller";
+import { CustomCommandsController } from "./controllers/custom-commands.controller";
+import { CustomCommandService } from "./services/CustomCommandService";
 import { ProjectController } from "./controllers/projects.controller";
 import { BoardController } from "./controllers/board.controller";
 import { CredentialsController } from "./controllers/credentials.controller";
@@ -127,6 +133,8 @@ export const HARNESS_SERVER_MODELS = [
   SessionEvent,
   Settings,
   SkillRecord,
+  SkillImport,
+  CustomCommandRecord,
   BrandingAsset,
   Attachment,
   Secret,
@@ -209,6 +217,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     AttachmentController,
     TaskController,
     CommandsController,
+    CustomCommandsController,
     ProjectController,
     BoardController,
     CredentialsController,
@@ -256,7 +265,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
  * InboxProjectionService} and read only through the `/audit` and `/inbox`
  * controllers. Plugin state models (`FilesSettings`, `MemoryEntry`,
  * `TerminalInteraction`, `WorkflowRoleConfiguration`, `WorkflowPreferences`,
- * `WorkflowPotetoMode`) stay off as well: their bundle services own
+ * `WorkflowPotetoMode`, `BrowserSettings`) stay off as well: their bundle services own
  * validation, event append, and merge-on-update behavior, and each has a
  * hand-written HTTP or tool surface. Caller `overrides` are merged on top of
  * the defaults except `Attachment`, which is always forced off.
@@ -273,6 +282,8 @@ export function resolveHarnessControllerExposure(
     SessionEvent: false,
     Settings: false,
     SkillRecord: false,
+    SkillImport: false,
+    CustomCommandRecord: false,
     BrandingAsset: false,
     Task: false,
     TaskDependency: false,
@@ -290,6 +301,7 @@ export function resolveHarnessControllerExposure(
     AuditEntry: false,
     InboxItem: false,
     FilesSettings: false,
+    BrowserSettings: false,
     MemoryEntry: false,
     MemorySkillVersion: false,
     MemorySkillAlias: false,
@@ -385,13 +397,32 @@ export function createHarnessServerModule(
       },
       {
         provide: CommandDispatcherService,
-        useFactory: (loader: PluginLoaderService) =>
+        useFactory: (
+          loader: PluginLoaderService,
+          custom: CustomCommandService
+        ) =>
           new CommandDispatcherService({
             contributions,
             loader,
+            custom,
             sessions: tryService<SessionLogService>("harness-sessions"),
           }),
-        inject: [PluginLoaderService],
+        inject: [PluginLoaderService, CustomCommandService],
+      },
+      {
+        provide: CustomCommandService,
+        useFactory: () =>
+          requireService<CustomCommandService>(
+            "harness-custom-commands",
+            "custom commands"
+          ).configure({
+            contributions,
+            commandsDir: harnessHomePath("commands"),
+            home: homedir(),
+            workspaces: tryService("harness-workspace-registry"),
+            sessions: tryService("harness-session-api"),
+            changed: () => contributions.touch(),
+          }),
       },
       {
         provide: SessionExportService,

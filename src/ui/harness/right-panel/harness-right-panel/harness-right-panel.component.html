@@ -1,31 +1,50 @@
 <div [class]="theme.root" data-testid="harness-right-panel">
+  <div [class]="dragging() ? theme.contentDragging : theme.content">
+  @for (pane of view().panes; track pane.leaf.id) {
   <div
     [class]="theme.strip"
+    [ngStyle]="stripStyle(pane.rect)"
+    (dragover)="handleDragOver($event, pane.leaf.id, true)"
+    (drop)="handleDrop($event)"
     role="tablist"
     [attr.aria-label]="'harness.workspace.rightPanel.tabList' | translate"
     data-testid="harness-right-panel-tablist"
   >
     <div [class]="theme.track">
-      @for (tab of tabs(); track tab.id) {
-        <div role="presentation" [class]="tab.id === activeId() ? theme.tabWrapActive : theme.tabWrap">
+      @for (tab of tabsOf(pane.leaf); track tab.id) {
+        <div
+          role="presentation"
+          [class]="tab.id === pane.leaf.active ? theme.tabWrapActive : theme.tabWrap"
+          (contextmenu)="handleMenu($event, tab.id)"
+        >
           <button
             type="button"
             role="tab"
             [id]="tabDomId(tab)"
             [class]="theme.tab"
-            [attr.aria-selected]="tab.id === activeId()"
+            [attr.aria-selected]="tab.id === pane.leaf.active"
             [attr.aria-controls]="panelDomId(tab)"
-            [attr.tabindex]="tab.id === activeId() ? 0 : -1"
+            [attr.tabindex]="tab.id === pane.leaf.active ? 0 : -1"
             data-testid="harness-right-panel-tab"
+            draggable="true"
+            (dragstart)="handleDragStart($event, tab.id)"
+            (dragend)="handleDragEnd()"
             (click)="handleActivate(tab.id)"
             (keydown)="handleTabKeydown($event, tab)"
           >
-            <ngx-decaf-icon [name]="iconOf(tab)" [size]="16" aria-hidden="true" />
-            <span [class]="theme.tabTitle">{{ titleKey(tab) | translate }}</span>
+            <ngx-decaf-icon [name]="iconOf(tab)" [size]="16" [class]="tab.instance?.iconClass ?? ''" aria-hidden="true" />
+            <span [class]="theme.tabTitle" [attr.title]="tab.instance?.tooltip || ownTitle(tab) || (titleKey(tab) | translate)">{{ ownTitle(tab) || (titleKey(tab) | translate) }}</span>
+            @if (isUnsaved(tab)) {
+              <span aria-hidden="true" data-testid="harness-right-panel-unsaved">&#9679;</span>
+              <span [class]="theme.srOnly">{{ 'harness.workspace.rightPanel.unsaved' | translate }}</span>
+            }
+            @if (badgeOf(tab); as count) {
+              <span [class]="theme.badge" data-testid="harness-right-panel-badge">{{ count }}</span>
+            }
           </button>
           <button
             type="button"
-            [class]="tab.id === activeId() ? theme.tabCloseActive : theme.tabClose"
+            [class]="tab.id === pane.leaf.active ? theme.tabCloseActive : theme.tabClose"
             [attr.aria-label]="closeLabel(tab)"
             [attr.title]="closeLabel(tab)"
             data-testid="harness-right-panel-tab-close"
@@ -47,8 +66,7 @@
       <ngx-decaf-icon name="plus" [size]="16" aria-hidden="true" />
     </ngx-decaf-button>
   </div>
-
-  <div [class]="theme.content">
+  }
     @for (tab of tabs(); track tab.id) {
       @if (tab.entryId === null) {
         <div
@@ -56,7 +74,10 @@
           [id]="panelDomId(tab)"
           [attr.aria-labelledby]="tabDomId(tab)"
           [class]="theme.panel"
-          [hidden]="tab.id !== activeId()"
+          [hidden]="!isShown(tab.id)"
+          [ngStyle]="panelStyle(tab.id)"
+          (dragover)="handleDragOver($event, leafIdOf(tab.id))"
+          (drop)="handleDrop($event)"
           data-testid="harness-right-panel-launcher"
         >
           <div [class]="theme.launcher">
@@ -80,25 +101,84 @@
               } @else {
                 <div [class]="theme.cards">
                   @for (entry of filteredEntries(); track entry.id) {
-                    <button
-                      type="button"
-                      [class]="theme.card"
-                      [attr.data-testid]="'harness-right-panel-card-' + entry.id"
-                      (click)="handleOpenEntry(entry)"
-                    >
-                      <span [class]="theme.cardIcon">
-                        <ngx-decaf-icon [name]="entry.icon" [size]="24" aria-hidden="true" />
-                      </span>
-                      <span [class]="theme.cardText">
-                        <span [class]="theme.cardTitle">{{ entry.labelKey | translate }}</span>
-                        <span [class]="theme.cardDescription">{{ entry.descriptionKey | translate }}</span>
-                      </span>
-                      <span [class]="theme.cardAction">{{ 'harness.workspace.rightPanel.open' | translate }}</span>
-                    </button>
+                    @if (unavailableKey(entry); as reason) {
+                      <div
+                        [class]="theme.cardDisabled"
+                        [attr.data-testid]="'harness-right-panel-card-' + entry.id"
+                        aria-disabled="true"
+                      >
+                        <span [class]="theme.cardIcon">
+                          <ngx-decaf-icon [name]="entry.icon" [size]="24" aria-hidden="true" />
+                        </span>
+                        <span [class]="theme.cardText">
+                          <span [class]="theme.cardTitle">{{ entry.labelKey | translate }}</span>
+                          <span [class]="theme.cardDescription" [attr.title]="reason | translate">{{ reason | translate }}</span>
+                        </span>
+                      </div>
+                    } @else if (isEntryAvailable(entry)) {
+                      <button
+                        type="button"
+                        [class]="theme.card"
+                        [attr.data-testid]="'harness-right-panel-card-' + entry.id"
+                        (click)="handlePick(entry)"
+                      >
+                        <span [class]="theme.cardIcon">
+                          <ngx-decaf-icon [name]="entry.icon" [size]="24" aria-hidden="true" />
+                        </span>
+                        <span [class]="theme.cardText">
+                          <span [class]="theme.cardTitle">{{ entry.labelKey | translate }}</span>
+                          <span [class]="theme.cardDescription" [attr.title]="entry.descriptionKey | translate">{{ entry.descriptionKey | translate }}</span>
+                        </span>
+                        <span [class]="theme.cardAction">{{ 'harness.workspace.rightPanel.open' | translate }}</span>
+                      </button>
+                    } @else {
+                      <div
+                        [class]="theme.cardDisabled"
+                        [attr.data-testid]="'harness-right-panel-card-' + entry.id"
+                        [attr.aria-disabled]="'true'"
+                      >
+                        <span [class]="theme.cardIcon">
+                          <ngx-decaf-icon [name]="entry.icon" [size]="24" aria-hidden="true" />
+                        </span>
+                        <span [class]="theme.cardText">
+                          <span [class]="theme.cardTitle">{{ entry.labelKey | translate }}</span>
+                          <span [class]="theme.cardDescription" [attr.title]="entry.descriptionKey | translate">{{ entry.descriptionKey | translate }}</span>
+                        </span>
+                        <a
+                          [href]="settingsHref(entry)"
+                          [class]="theme.cardEnable"
+                          [attr.aria-label]="enableLabel(entry)"
+                          [attr.data-testid]="'harness-right-panel-enable-' + entry.id"
+                          (click)="handleEnableLink($event, entry)"
+                        >{{ 'harness.workspace.rightPanel.enableToUse' | translate }}</a>
+                      </div>
+                    }
                   }
                 </div>
               }
             </section>
+            @if (recentlyClosed().length) {
+              <section [class]="theme.section" data-testid="harness-right-panel-recent">
+                <ngx-decaf-card-title [ariaLevel]="'2'" [className]="theme.heading">
+                  {{ 'harness.workspace.rightPanel.recentlyClosed' | translate }}
+                </ngx-decaf-card-title>
+                <div [class]="theme.cards">
+                  @for (closed of recentlyClosed(); track closed.tab.id) {
+                    <button
+                      type="button"
+                      [class]="theme.recent"
+                      data-testid="harness-right-panel-reopen"
+                      (click)="handleReopen(closed.tab, closed.entry)"
+                    >
+                      <ngx-decaf-icon [name]="closed.tab.instance?.icon ?? closed.entry.icon" [size]="16" aria-hidden="true" />
+                      <span [class]="theme.tabTitle" [attr.title]="closed.tab.instance?.tooltip || closed.tab.instance?.title || (closed.entry.labelKey | translate)">{{
+                        closed.tab.instance?.title || (closed.entry.labelKey | translate)
+                      }}</span>
+                    </button>
+                  }
+                </div>
+              </section>
+            }
           </div>
         </div>
       } @else if (entryOf(tab); as entry) {
@@ -107,12 +187,77 @@
           [id]="panelDomId(tab)"
           [attr.aria-labelledby]="tabDomId(tab)"
           [class]="theme.panel"
-          [hidden]="tab.id !== activeId()"
+          [hidden]="!isShown(tab.id)"
+          [ngStyle]="panelStyle(tab.id)"
+          (dragover)="handleDragOver($event, leafIdOf(tab.id))"
+          (drop)="handleDrop($event)"
+          (focusin)="handlePanelFocus(tab.id)"
+          (pointerdown)="handlePanelFocus(tab.id)"
           data-testid="harness-right-panel-panel"
         >
-          <ng-container [ngComponentOutlet]="entry.component" [ngComponentOutletInputs]="inputsFor(entry, tab)" />
+          @if (componentOf(entry); as type) {
+            <ng-container [ngComponentOutlet]="type" [ngComponentOutletInputs]="inputsFor(entry, tab)" />
+          } @else if (componentFailed(entry)) {
+            <div role="alert" [class]="theme.pending" data-testid="harness-right-panel-load-failed">
+              <span>{{ 'harness.workspace.rightPanel.loadFailed' | translate }}</span>
+              <ngx-decaf-button type="button" data-testid="harness-right-panel-load-retry" (clickEvent)="retryComponent(entry)">
+                {{ 'harness.workspace.rightPanel.retry' | translate }}
+              </ngx-decaf-button>
+            </div>
+          } @else {
+            <div role="status" [class]="theme.pending" data-testid="harness-right-panel-loading">
+              {{ 'harness.workspace.rightPanel.loading' | translate }}
+            </div>
+          }
         </div>
       }
+    }
+    @for (divider of view().dividers; track divider.split.id) {
+      <div [class]="theme.divider" [ngStyle]="dividerStyle(divider.split, divider.rect)">
+        <app-shell-resize-handle
+          [edge]="divider.split.dir === 'row' ? 'end' : 'bottom'"
+          [value]="splitLength(divider.split, divider.rect) * divider.split.ratio"
+          [min]="splitLength(divider.split, divider.rect) * minRatio"
+          [max]="splitLength(divider.split, divider.rect) * (1 - minRatio)"
+          [label]="'harness.workspace.rightPanel.resizePanes' | translate"
+          (valueChange)="handleResize(divider.split, divider.rect, $event)"
+        />
+      </div>
+    }
+    @if (menu(); as at) {
+      <div
+        role="menu"
+        [class]="theme.menu"
+        [ngStyle]="{ left: 'min(' + at.x + 'px, calc(100vw - 14rem))', top: at.y + 'px' }"
+        [attr.aria-label]="'harness.workspace.rightPanel.tabMenu' | translate"
+        data-testid="harness-right-panel-menu"
+        (keydown)="handleMenuKeydown($event)"
+        (focusout)="handleMenuBlur($event)"
+      >
+        @for (action of menuActions(); track action.id) {
+          <button
+            #menuItem
+            type="button"
+            role="menuitem"
+            [class]="theme.menuItem"
+            [disabled]="!!action.disabled"
+            [attr.data-testid]="'harness-right-panel-menu-' + action.id"
+            (click)="handleMenuAction(action)"
+          >{{ action.labelKey | translate }}</button>
+        }
+        <button #menuItem type="button" role="menuitem" [class]="theme.menuItem" data-testid="harness-right-panel-menu-close" (click)="handleMenuClose('one')">
+          {{ 'harness.workspace.rightPanel.close' | translate }}
+        </button>
+        <button #menuItem type="button" role="menuitem" [class]="theme.menuItem" [disabled]="menuAlone()" data-testid="harness-right-panel-menu-others" (click)="handleMenuClose('others')">
+          {{ 'harness.workspace.rightPanel.closeOthers' | translate }}
+        </button>
+        <button #menuItem type="button" role="menuitem" [class]="theme.menuItem" data-testid="harness-right-panel-menu-all" (click)="handleMenuClose('all')">
+          {{ 'harness.workspace.rightPanel.closeAll' | translate }}
+        </button>
+      </div>
+    }
+    @if (dropHint()) {
+      <div [class]="theme.dropHint" [ngStyle]="hintStyle()" data-testid="harness-right-panel-drop"></div>
     }
   </div>
 </div>

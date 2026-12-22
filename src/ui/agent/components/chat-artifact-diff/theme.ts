@@ -16,6 +16,9 @@ export interface IChatArtifactDiffTheme {
   readonly empty: string;
   readonly inline: string;
   readonly line: string;
+  /** Inline list and row with a `lineTemplate`: both line numbers, no own scroll. */
+  readonly inlineNumbered: string;
+  readonly lineNumbered: string;
   readonly lineState: Readonly<Record<ChatArtifactDiffRowKind, string>>;
   readonly number: string;
   readonly sign: string;
@@ -52,6 +55,8 @@ export const chatArtifactDiffTheme = {
     'm-0 flex items-center gap-2 px-3 py-5 text-sm text-[var(--dcf-harness-fg-muted)] forced-colors:text-[CanvasText]',
   inline: 'max-h-[32rem] overflow-auto p-2 font-mono text-xs',
   line: 'grid min-h-6 grid-cols-[3rem_1rem_minmax(0,1fr)] gap-2 whitespace-pre-wrap break-words px-2 py-0.5',
+  inlineNumbered: 'font-mono text-xs',
+  lineNumbered: 'grid min-h-5 grid-cols-[2.5rem_2.5rem_1rem_minmax(0,1fr)] gap-1 whitespace-pre-wrap break-words px-1 leading-5',
   lineState: {
     equal: 'text-[var(--dcf-harness-fg)] forced-colors:text-[CanvasText]',
     added:

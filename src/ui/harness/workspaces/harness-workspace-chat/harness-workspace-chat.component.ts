@@ -28,6 +28,7 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
+import { NgComponentOutlet } from "@angular/common";
 import { Router } from "@angular/router";
 import { DcfBadgeComponent, DcfButtonComponent, DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
 import {
@@ -50,6 +51,7 @@ import {
   DcfChatTelemetryComponent,
   DcfChatThinkingMessageComponent,
   DcfHarnessCommandClaimChipComponent,
+  DcfHarnessClientCommandsService,
   DcfHarnessCommandDirectoryService,
   DcfHarnessCommandPopupSelectComponent,
   DcfHarnessFeedbackDialogComponent,
@@ -58,7 +60,10 @@ import {
   formatTokenCount,
   resolveMenuRow,
 } from "@harness/agent";
-import { resolveCommand } from "@decaf-ts/harness/shared";
+import {
+  CUSTOM_COMMAND_DEFINITION_ID,
+  resolveCommand,
+} from "@decaf-ts/harness/shared";
 import type { CommandDescriptor, CommandResult } from "@decaf-ts/harness/shared";
 import type { TerminalInteractionSnapshot } from "@decaf-ts/for-angular/terminal";
 import { DcfTranslatePipe, NgxTranslateService, getNgxToast } from "@decaf-ts/for-angular";
@@ -85,13 +90,18 @@ import {
 import { HarnessAtFilePickerComponent } from "../../chat/harness-at-file-picker/harness-at-file-picker.component";
 import type { HarnessAtFileCandidate } from "../../chat/harness-at-file-picker/harness-at-file-picker.component";
 import { DcfHarnessComposerInsertService } from "../composer-insert.service";
+import { DcfHarnessComposerReferenceChipComponent } from "../harness-composer-reference-chip/harness-composer-reference-chip.component";
 import { HARNESS_WORKSPACE_API } from "../workspace-api";
 import type { HarnessFileEntry, HarnessWorkspaceIndex } from "../workspace-api";
 import { WORKSPACE_APPROVAL_MODES, WorkspaceService } from "../workspace.service";
 import type { WorkspaceApprovalMode } from "../workspace.service";
 import { turnTelemetryByMessage } from "../workspace-turn-state";
 import { HarnessWorkspaceApprovalSelectorComponent } from "../harness-workspace-approval-selector/harness-workspace-approval-selector.component";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../api/harness-api.service";
 import { HarnessPreferencesService } from "../../settings/harness-preferences.service";
+import { isPluginActive } from "../../right-panel/harness-right-panel/plugin-activity";
+import { workspaceBranchEntry } from "../workspace-branch.registry";
+import { componentOf, requestComponent } from "../../right-panel/harness-right-panel/lazy-component";
 import {
   harnessWorkspaceAttachmentInputTheme,
   harnessWorkspaceChatTheme,
@@ -114,11 +124,13 @@ interface CommandClaim {
   readonly title: string;
   readonly hint?: string;
   readonly attachments?: boolean;
+  /** The chosen menu row, so Send runs that command and not another of its name. */
+  readonly row: CommandMenuRow;
 }
 
 /** Open popup select of a `/model` or `/permission` command row. */
 interface CommandPopupState {
-  readonly kind: "model" | "permission";
+  readonly kind: "model" | "permission" | "client";
   readonly row: CommandMenuRow;
 }
 
@@ -137,6 +149,7 @@ interface CommandPopupState {
     DcfChatIconComponent,
     DcfChatSlashCommandsComponent,
     DcfHarnessCommandClaimChipComponent,
+    DcfHarnessComposerReferenceChipComponent,
     DcfHarnessCommandPopupSelectComponent,
     DcfHarnessFeedbackDialogComponent,
     DcfBadgeComponent,
@@ -152,6 +165,7 @@ interface CommandPopupState {
     DcfTranslatePipe,
     HarnessAtFilePickerComponent,
     HarnessWorkspaceApprovalSelectorComponent,
+    NgComponentOutlet,
   ],
   templateUrl: "./harness-workspace-chat.component.html",
   styleUrl: "./harness-workspace-chat.component.scss",
@@ -213,6 +227,33 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   /** Oldest pending terminal approval interaction of the active session, or `null`. */
   protected readonly pendingApproval = this.page.pendingApproval;
   private readonly preferences = inject(HarnessPreferencesService);
+  private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE);
+  private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
+  /** Branch-seat entry drawn in place of the footer label while its plugin is active. */
+  protected readonly branchSeat = computed(() => {
+    const entry = workspaceBranchEntry();
+    if (!entry || !isPluginActive(entry.pluginId)) return null;
+    requestComponent(entry);
+    const type = componentOf(entry);
+    return type ? { entry, type } : null;
+  });
+  /** Host inputs forwarded to the branch-seat component. */
+  protected readonly branchSeatInputs = computed<Record<string, unknown>>(() => {
+    const entry = this.branchSeat()?.entry;
+    const inputs: Record<string, unknown> = { ...(entry?.data ?? {}) };
+    if (!entry?.hostInputs?.length) return inputs;
+    const context: Record<string, unknown> = {
+      workspaceId: this.page.activeWorkspaceId() ?? undefined,
+      workspacePath: this.page.activeWorkspace()?.path ?? "",
+      sessionId: this.page.activeSessionId() ?? this.chat.sessionId ?? undefined,
+      apiBaseUrl: this.apiBaseUrl,
+      apiToken: this.apiToken?.(),
+    };
+    for (const name of entry.hostInputs) {
+      if (name in context) inputs[name] = context[name];
+    }
+    return inputs;
+  });
   /** Non-empty hero headline overriding the greeting title, or `null`. */
   protected readonly greetingTitle = computed(() => {
     const headline = this.preferences.branding().heroHeadline;
@@ -226,10 +267,21 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   private readonly composer = viewChild(DcfChatComposerComponent);
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
   private appliedInsertId = 0;
+  /** Reference chips of the open conversation. */
+  protected readonly references = computed(() =>
+    this.composerInsert.readReferences(this.page.activeSessionId() ?? "")
+  );
   private readonly picker = viewChild(HarnessAtFilePickerComponent);
   private readonly slashMenu = viewChild(DcfChatSlashCommandsComponent);
   private readonly attachmentInput = viewChild(DcfChatAttachmentInputComponent);
   private readonly directory = inject(DcfHarnessCommandDirectoryService);
+  private readonly clientCommands = inject(DcfHarnessClientCommandsService);
+  private unregisterContext?: () => void;
+  /** Rows of the open client popup, or the text shown instead of them. */
+  protected readonly clientPopup = signal<{
+    options: HarnessCommandPopupOption[];
+    message: string;
+  }>({ options: [], message: "" });
   private readonly commandTransport = inject(AGENT_COMMAND_TRANSPORT);
   private readonly destroyRef = inject(DestroyRef);
   private transcriptScroller: HTMLElement | null = null;
@@ -264,6 +316,11 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   });
 
   constructor() {
+    // Chips of a conversation without a session belong to the open workspace.
+    effect(() => {
+      const workspaceId = this.page.activeWorkspaceId?.() ?? "";
+      untracked(() => this.composerInsert.draftScope.set(workspaceId));
+    });
     effect(() => {
       const request = this.composerInsert.request();
       const composer = this.composer();
@@ -277,6 +334,8 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     });
     effect(() => {
       const sessionId = this.page.activeSessionId() ?? this.chat.sessionId ?? null;
+      // command files depend on the workspace, also before a session exists
+      this.page.activeWorkspaceId?.();
       untracked(() => {
         void this.directory.load(sessionId);
       });
@@ -285,7 +344,7 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
       const text = this.draft();
       const rows = this.menuCommands();
       untracked(() => {
-        const match = /^\/([A-Za-z][A-Za-z0-9-]{0,31}) $/.exec(text);
+        const match = /^\/([A-Za-z][A-Za-z0-9_-]{0,63}) $/.exec(text);
         if (!match || !rows.length) return;
         const row = this.resolveRow(match[1]);
         if (!row || (row.kind ?? "execute") !== "leadingInput") return;
@@ -372,7 +431,8 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     buildCommandMenuRows(
       this.directory.commands(),
       (key, params) => this.translateText(key, params),
-      this.directory.skills()
+      this.directory.skills(),
+      this.clientCommands.commands()
     )
   );
   /** Listbox id the composer textarea points at while the menu is open. */
@@ -391,10 +451,13 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   protected readonly feedbackOpen = signal(false);
   /** Guards one command or feedback write while it is in flight. */
   protected readonly commandBusy = signal(false);
+  /** The command line in flight; the next one waits for it. */
+  private commandTurn: Promise<void> = Promise.resolve();
   /** Options of the open command popup select. */
   protected readonly popupOptions = computed<HarnessCommandPopupOption[]>(() => {
     const popup = this.commandPopup();
     if (!popup) return [];
+    if (popup.kind === "client") return this.clientPopup().options;
     if (popup.kind === "permission") {
       const current = this.page.approvalMode();
       return WORKSPACE_APPROVAL_MODES.map((mode) => ({
@@ -471,6 +534,28 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     // page data load. `init()` is idempotent and shared with the sidebar host.
     void this.page.init();
     void this.loadAtFileAvailability();
+    this.registerContextCommand();
+  }
+
+  /** `/context`: moves focus to the context meter, which shows the reading. */
+  private registerContextCommand(): void {
+    if (this.clientCommands.commands().some((entry) => entry.name === "context")) {
+      return;
+    }
+    this.unregisterContext = this.clientCommands.register({
+      name: "context",
+      description: () => this.translateText("harness.commands.description.context"),
+      ui: {
+        kind: "action",
+        run: () => {
+          const meter = this.host.nativeElement.querySelector<HTMLElement>(
+            '[data-testid="chat-context-meter"]'
+          );
+          if (meter) meter.focus();
+          else this.showCommandError(this.translateText("harness.commands.noContext"));
+        },
+      },
+    });
   }
 
   /** Attaches the transcript scroll listener used to track the active navigation mark. */
@@ -484,6 +569,7 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
 
   /** Detaches the transcript scroll listener. */
   ngOnDestroy(): void {
+    this.unregisterContext?.();
     this.transcriptScroller?.removeEventListener("scroll", this.onTranscriptScroll);
   }
 
@@ -597,6 +683,10 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
       this.composer()?.focus();
       return;
     }
+    if (row.client?.ui.kind === "action") {
+      this.runClientAction(row);
+      return;
+    }
     if (kind === "popupSelect") {
       this.openCommandPopup(row);
       return;
@@ -639,17 +729,43 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     const text = (message ?? "").trim();
     const claimed = this.claim();
     if (claimed) {
-      const line = `/${claimed.name}${text ? ` ${text}` : ""}`;
-      await this.dispatchCommandLine(line, this.resolveRow(claimed.name));
+      // typing the chosen command again replaces the chip, not its arguments
+      const typed = text === claimed.token || text.startsWith(`${claimed.token} `);
+      const line = typed ? text : `/${claimed.name}${text ? ` ${text}` : ""}`;
+      await this.dispatchCommandLine(line, claimed.row);
       return;
     }
     if (text.startsWith("/")) {
       await this.handleTypedCommand(text);
       return;
     }
+    await this.sendChatMessage(text);
+  }
+
+  /** Removes one reference chip of the open conversation. */
+  protected handleRemoveReference(writer: string): void {
+    const session = this.page.activeSessionId() ?? "";
+    this.composerInsert.readReference(session, writer)?.remove?.();
+    this.composerInsert.writeReference(session, null, writer);
+    this.composer()?.focus();
+  }
+
+  /**
+   * Sends a chat message with the staged attachments and the block of each reference chip. A chip
+   * goes only when the send succeeds, and only if nothing newer replaced it meanwhile.
+   */
+  private async sendChatMessage(text: string): Promise<void> {
     const staged = this.attachments();
+    const key = this.page.activeSessionId() ?? "";
+    const sent = this.composerInsert.readReferences(key);
+    const blocks = [text, ...sent.map((chip) => chip.reference.text)];
     try {
-      await this.page.sendMessage(text, staged);
+      await this.page.sendMessage(blocks.filter(Boolean).join("\n\n"), staged);
+      for (const { writer, reference } of sent) {
+        if (this.composerInsert.readReference(key, writer) !== reference) continue;
+        reference.remove?.();
+        this.composerInsert.writeReference(key, null, writer);
+      }
       this.clearComposer();
     } catch (error) {
       this.showCommandError(errorMessageOf(error));
@@ -669,10 +785,14 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
       return;
     }
     if (row.skill === true) {
-      await this.sendSkillMessage(trimmed);
+      await this.sendChatMessage(trimmed);
       return;
     }
     const bare = args.length === 0;
+    if (row.client && bare) {
+      this.handleCommandSelect(row);
+      return;
+    }
     if (row.capability === "feedback" && bare) {
       this.openFeedbackDialog();
       return;
@@ -714,20 +834,10 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     this.composer()?.focus();
   }
 
-  /** Sends a typed `/skill-name …` line as a chat message, never as a command. */
-  private async sendSkillMessage(text: string): Promise<void> {
-    const staged = this.attachments();
-    try {
-      await this.page.sendMessage(text, staged);
-      this.clearComposer();
-    } catch (error) {
-      this.showCommandError(errorMessageOf(error));
-    }
-  }
-
   /** Claims a leading-input row into the draft and consumes the trigger token. */
   private applyClaim(row: CommandMenuRow): void {
     this.claim.set({
+      row,
       name: row.name,
       token: `/${row.name}`,
       title: row.title,
@@ -750,16 +860,56 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   private openCommandPopup(row: CommandMenuRow): void {
     this.commandMenuOpen.set(false);
     this.commandPopup.set({
-      kind: row.capability === "permission" ? "permission" : "model",
+      kind: row.client
+        ? "client"
+        : row.capability === "permission"
+          ? "permission"
+          : "model",
       row,
     });
+    if (row.client) void this.loadClientOptions(row);
+  }
+
+  /** Loads the rows of a client popup; a failure is shown in the popup. */
+  private async loadClientOptions(row: CommandMenuRow): Promise<void> {
+    const ui = row.client?.ui;
+    if (ui?.kind !== "popupSelect") return;
+    this.clientPopup.set({
+      options: [],
+      message: this.translateText("harness.commands.popup.loading"),
+    });
+    try {
+      const options = await ui.options(this.clientContext());
+      if (this.commandPopup()?.row !== row) return;
+      this.clientPopup.set({ options: [...options], message: "" });
+    } catch (error) {
+      if (this.commandPopup()?.row !== row) return;
+      this.clientPopup.set({ options: [], message: errorMessageOf(error) });
+    }
+  }
+
+  /** Consumes the trigger token and runs a client action command. */
+  private runClientAction(row: CommandMenuRow): void {
+    const ui = row.client?.ui;
+    if (ui?.kind !== "action") return;
+    this.clearDraftText();
+    ui.run(this.clientContext());
+  }
+
+  private clientContext(): { sessionId: string | null } {
+    return { sessionId: this.page.activeSessionId() };
   }
 
   /** Applies the accepted popup option and keeps the draft. */
   protected handlePopupPick(option: HarnessCommandPopupOption): void {
     const popup = this.commandPopup();
     if (!popup) return;
-    if (popup.kind === "permission") {
+    const ui = popup.row.client?.ui;
+    if (ui?.kind === "popupSelect") {
+      void Promise.resolve(ui.onSelect(option, this.clientContext())).catch(
+        (error: unknown) => this.showCommandError(errorMessageOf(error))
+      );
+    } else if (popup.kind === "permission") {
       this.page.selectApprovalMode(option.id as WorkspaceApprovalMode);
     } else {
       const model = this.page.models().find((entry) => entry.id === option.id);
@@ -791,6 +941,7 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     this.commandBusy.set(true);
     try {
       const sessionId = await this.page.adoptSession();
+      if (sessionId) this.composerInsert.adopt(sessionId);
       if (!sessionId) throw new Error("No active session");
       await this.commandTransport.recordFeedback(sessionId, feedback);
       this.feedbackOpen.set(false);
@@ -812,6 +963,7 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     this.commandBusy.set(true);
     try {
       const sessionId = await this.page.adoptSession();
+      if (sessionId) this.composerInsert.adopt(sessionId);
       if (!sessionId) throw new Error("No active session");
       const execution = await this.commandTransport.execute(sessionId, {
         line: "/plan",
@@ -834,30 +986,65 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   /**
    * @description Sends one slash-command line through the command transport
    * @summary Refuses attachments unless the command declares them, adopts a
-   * new conversation's session before the write, keeps draft, claim and
-   * attachments on a handler error or a failed request, and clears them only
-   * after a successful settlement.
+   * new conversation's session before the write and empties the composer as soon
+   * as the line is taken, so what is typed meanwhile is kept. Lines run one
+   * after another. A handler error or a failed request gives draft, claim and
+   * attachments back when the composer is still empty. A custom command is
+   * expanded and sent as a chat message instead.
    * @param {string} line - complete slash-command line.
    * @param {CommandMenuRow} [row] - resolved catalogue row, when known.
    * @return {Promise<void>}
    */
-  private async dispatchCommandLine(
+  private dispatchCommandLine(
     line: string,
     row?: CommandMenuRow
   ): Promise<void> {
-    if (this.commandBusy()) return;
     const staged = this.attachments();
     const acceptsAttachments = row?.attachments === true;
     if (staged.length > 0 && !acceptsAttachments) {
       this.showCommandError(
         this.translateText("harness.commands.attachmentsUnsupported")
       );
-      return;
+      return Promise.resolve();
     }
+    const draft = this.draft();
+    const claim = this.claim();
+    this.clearComposer();
+    const restore = (): void => {
+      if (this.draft() || this.claim() || this.attachments().length) return;
+      this.draft.set(draft);
+      this.composer()?.setDraft(draft);
+      this.claim.set(claim);
+      this.attachments.set(staged);
+    };
+    // runCommandLine never rejects, so one failure does not stop the next line
+    this.commandTurn = this.commandTurn.then(() =>
+      this.runCommandLine(line, row, staged, restore)
+    );
+    return this.commandTurn;
+  }
+
+  /** Runs one taken command line; `restore` gives it back after a failure. */
+  private async runCommandLine(
+    line: string,
+    row: CommandMenuRow | undefined,
+    staged: AgentChatStagedAttachment[],
+    restore: () => void
+  ): Promise<void> {
     this.commandBusy.set(true);
     try {
       const sessionId = await this.page.adoptSession();
+      if (sessionId) this.composerInsert.adopt(sessionId);
       if (!sessionId) throw new Error("No active session");
+      if (
+        row?.definitionId === CUSTOM_COMMAND_DEFINITION_ID &&
+        this.commandTransport.expand
+      ) {
+        // the expanded prompt goes through the chat, so the turn streams live
+        const { prompt } = await this.commandTransport.expand(sessionId, line, row.id);
+        await this.page.sendMessage(prompt, staged);
+        return;
+      }
       const execution = await this.commandTransport.execute(sessionId, {
         line,
         ...(staged.length > 0 ? { attachments: staged } : {}),
@@ -865,12 +1052,20 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
       const result = execution.result;
       if (result.kind !== "success") {
         this.showCommandError(result.text);
+        restore();
         return;
       }
       await this.afterDispatchSuccess(result, row, sessionId);
-      this.clearComposer();
     } catch (error) {
-      this.showCommandError(errorMessageOf(error));
+      restore();
+      // a refused custom command carries a code; the prose is ours
+      const refused = (error as { detail?: { code: string; params?: Record<string, unknown> } })
+        .detail;
+      this.showCommandError(
+        refused
+          ? this.translateText(`settings.commands.errors.${refused.code}`, refused.params)
+          : errorMessageOf(error)
+      );
     } finally {
       this.commandBusy.set(false);
     }

@@ -7,6 +7,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { HarnessError } from '@decaf-ts/harness/shared';
+import { WorkspaceService } from '@harness/ui';
 import type { CommandDescriptor } from '@decaf-ts/harness/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HarnessApiClient } from '../services/harness-api.client';
@@ -52,7 +53,11 @@ describe('HarnessAgentCommandTransport', () => {
       { id: 'dummy.echo', pluginId: 'dummy', label: '/dummy.echo', title: 'Echo', enabled: true, available: true },
     ]);
     TestBed.configureTestingModule({
-      providers: [{ provide: HarnessApiClient, useValue: api }],
+      providers: [
+        { provide: HarnessApiClient, useValue: api },
+        // the catalogue of a conversation without a session is the active workspace's
+        { provide: WorkspaceService, useValue: { activeWorkspaceId: () => 'w1' } },
+      ],
     });
     transport = TestBed.inject(HarnessAgentCommandTransport);
   });
@@ -74,7 +79,7 @@ describe('HarnessAgentCommandTransport', () => {
   it('lists the global catalogue directly when no session id is known', async () => {
     await transport.list();
     expect(api.listSessionCommands).not.toHaveBeenCalled();
-    expect(api.listCommands).toHaveBeenCalledTimes(1);
+    expect(api.listCommands).toHaveBeenCalledExactlyOnceWith('w1');
   });
 
   it('rethrows a non-404 session catalogue failure', async () => {

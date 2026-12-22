@@ -14,6 +14,7 @@
  * never serves a request the previous instance already served.
  */
 import { signal, type Type } from '@angular/core';
+import type { ComponentLoader } from './lazy-component';
 
 /** One panel plugin registered for the Workspace right panel. */
 export interface RightPanelEntry {
@@ -27,8 +28,13 @@ export interface RightPanelEntry {
   readonly icon: string;
   /** Sort order of the card and initial tab; lower first. */
   readonly order: number;
-  /** Standalone component mounted as the tab content. */
-  readonly component: Type<unknown>;
+  /** Standalone component mounted as the tab content, when it is part of the first load. */
+  readonly component?: Type<unknown>;
+  /**
+   * Used in place of `component`: loads it when the first tab of the entry opens, keeping it out
+   * of the first load. The hooks of the entry work before that, so they must not need it.
+   */
+  readonly loadComponent?: ComponentLoader;
   /** Originating plugin or module name for diagnostics. */
   readonly registrant?: string;
   /** Optional static inputs forwarded to the component when it is mounted. */
@@ -52,6 +58,143 @@ export interface RightPanelEntry {
    * from outside the launcher (for example `skill.source`) sets it to `false`.
    */
   readonly showInLauncher?: boolean;
+  /**
+   * Count or short text shown on the entry's tabs; nothing for `0` or `""`. Reactive when it
+   * reads signals. `key` is the instance key of the tab, `context` what the tab belongs to, so
+   * a count may follow the tab's session and not the one on screen.
+   */
+  badge?(key?: string, context?: RightPanelTabContext): number | string | null | undefined;
+  /** Whether a tab holds unsaved work, marked on the tab. Reactive when it reads signals. */
+  unsaved?(key: string | undefined, context: RightPanelTabContext): boolean;
+  /**
+   * Makes the entry open a new tab on each pick in the launcher, for example one per terminal.
+   * The `key` of the answer must not repeat.
+   */
+  newInstance?(): RightPanelInstance;
+  /**
+   * Translation key of why no further tab may open, or nothing. `open` holds the instance keys of
+   * the entry's open tabs. Reactive when it reads signals.
+   */
+  unavailable?(open: readonly string[]): string | null | undefined;
+  /**
+   * The person closed a tab of this entry (cross, Close, Close others, Close all), or the session
+   * of the tab was archived: end what the tab runs. Called once, also when the component of the
+   * tab is not mounted; never on a change of session, workspace or route, a reload or a destroy.
+   */
+  closed?(key: string | undefined, context: RightPanelTabContext): void;
+  /** Entries of the plugin in the tab's right-click menu, above "Close". */
+  tabActions?(key: string | undefined, context: RightPanelTabContext): readonly RightPanelTabAction[];
+  /**
+   * The tabs the server still holds for a session, shown again after a reload. Asked once per
+   * session and page load, when the session is first on screen.
+   */
+  restore?(context: RightPanelTabContext): Promise<readonly RightPanelRestoredTab[]>;
+  /**
+   * Plugin id that owns this entry; while that plugin is off the card stays in the launcher dimmed
+   * and nothing opens the entry. Absent for entries that do not belong to a plugin.
+   */
+  readonly pluginId?: string;
+  /**
+   * Settings section key (`/settings/<key>`) that turns the owning plugin on; the "Enable to use"
+   * control of a dimmed card opens it. Falls back to {@link pluginId}.
+   */
+  readonly settingsKey?: string;
+}
+
+/**
+ * @description One instance of an entry opened in its own tab
+ * @summary Two requests with the same entry id and `key` share a tab; `title` labels it.
+ * A component of such a tab may expose `canClose()` to keep the tab open.
+ * @interface RightPanelInstance
+ */
+export interface RightPanelInstance {
+  /** Unique within the entry, for example a file path. */
+  readonly key: string;
+  /** Tab label, already readable (not a translation key). */
+  readonly title: string;
+  /** Said on hover when the title does not tell the tab apart, for example the path; else the title. */
+  readonly tooltip?: string;
+  /** Icon of this tab, for example the file type; the entry's icon when absent. */
+  readonly icon?: string;
+  /** Colour classes of that icon. */
+  readonly iconClass?: string;
+  /**
+   * Pane to open in: `right` is a pane beside the focused one (the "Open to the side" action),
+   * `down` the lower pane, split once and joined by the next ones.
+   */
+  readonly side?: "right" | "down";
+}
+
+/** What a tab of an entry belongs to; given to the entry hooks that act without its component. */
+export interface RightPanelTabContext {
+  /** Session of the tab; the draft session id of a conversation not saved yet, when it has one. */
+  readonly sessionId?: string;
+  readonly workspaceId?: string;
+  readonly workspacePath: string;
+  /** What the tab's component saved, given to `unsaved`. */
+  readonly state?: unknown;
+  readonly apiBaseUrl: string;
+  readonly apiToken?: string;
+}
+
+/** One plugin entry of a tab's right-click menu. */
+export interface RightPanelTabAction {
+  readonly id: string;
+  /** Translation key. */
+  readonly labelKey: string;
+  readonly disabled?: boolean;
+  run(): void;
+}
+
+/** A tab `restore` brings back: the instance of an entry that opens per key, and its inputs. */
+export interface RightPanelRestoredTab {
+  readonly instance?: RightPanelInstance;
+  readonly data?: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * @description A tab that exists because the server says so
+ * @summary See {@link setRightPanelGuests}. Without `sessionId` it goes to the panel on screen.
+ * @interface RightPanelGuest
+ */
+export interface RightPanelGuest extends RightPanelInstance {
+  readonly sessionId?: string;
+}
+
+const guests = signal<Readonly<Record<string, readonly RightPanelGuest[]>>>({});
+
+/** The guest tabs of each entry, by entry id. */
+export const rightPanelGuests = guests.asReadonly();
+
+/**
+ * @description Sets the tabs of an entry that the server decides
+ * @summary The panel shows one tab per guest, without taking the focus, and removes the guest
+ * tabs that left the list. Leaving the list never calls `closed`; the person closing a guest tab
+ * does, and it stays closed while the list still names it.
+ * @param {string} entryId - registered entry id.
+ * @param {readonly RightPanelGuest[]} instances - every guest of the entry.
+ * @returns {void}
+ */
+export function setRightPanelGuests(entryId: string, instances: readonly RightPanelGuest[]): void {
+  guests.update((all) => ({ ...all, [entryId]: instances }));
+}
+
+const sessionEnds = new Set<(sessionId: string) => void>();
+
+/** Listens for sessions whose tabs have to go; returns the disposer. */
+export function onRightPanelSessionEnd(listener: (sessionId: string) => void): () => void {
+  sessionEnds.add(listener);
+  return () => sessionEnds.delete(listener);
+}
+
+/**
+ * @description Closes the tabs of an archived session, on screen or not
+ * @summary Each tab's `closed` runs, so their processes end.
+ * @param {string} sessionId - the session.
+ * @returns {void}
+ */
+export function forgetRightPanelSession(sessionId: string): void {
+  for (const listener of sessionEnds) listener(sessionId);
 }
 
 /**
@@ -67,6 +210,45 @@ export interface RightPanelRequest {
   readonly id: string;
   /** Optional inputs forwarded to the entry component. */
   readonly data?: Readonly<Record<string, unknown>>;
+  /** Instance of the entry to open in its own tab. */
+  readonly instance?: RightPanelInstance;
+}
+
+/**
+ * @description A change to the open instance tabs of an entry
+ * @summary `map` answers, for each tab key, `undefined` to leave the tab, `null` to close
+ * it, or the new key, title and inputs.
+ * @interface RightPanelUpdate
+ */
+export interface RightPanelUpdate {
+  readonly id: string;
+  /** Workspace of the action: only its tabs change. The one on screen when absent. */
+  readonly workspaceId?: string;
+  map(
+    key: string
+  ):
+    | { readonly instance: RightPanelInstance; readonly data?: Readonly<Record<string, unknown>> }
+    | null
+    | undefined;
+}
+
+const updates = signal<readonly RightPanelUpdate[]>([]);
+
+/** Updates a mounted panel has not applied yet. */
+export const pendingRightPanelUpdates = updates.asReadonly();
+
+/**
+ * @description Renames or closes open instance tabs
+ * @param {RightPanelUpdate} update - entry id and mapping of tab keys.
+ * @returns {void}
+ */
+export function updateRightPanelTabs(update: RightPanelUpdate): void {
+  updates.update((list) => [...list, update]);
+}
+
+/** Marks the pending updates applied. */
+export function clearRightPanelUpdates(): void {
+  updates.set([]);
 }
 
 const registered = signal<readonly RightPanelEntry[]>([]);
@@ -120,14 +302,17 @@ export function registerRightPanelEntry(entry: RightPanelEntry): () => void {
  * on every call regardless of whether the shell or the panel observes it first.
  * @param {string} id - Registered entry id to open or activate.
  * @param {Readonly<Record<string, unknown>>} [data] - Optional inputs forwarded to the entry.
+ * @param {RightPanelInstance} [instance] - Opens one tab per `instance.key` instead of the
+ * single tab of the entry.
  * @returns {void}
  */
 export function requestRightPanelEntry(
   id: string,
-  data?: Readonly<Record<string, unknown>>
+  data?: Readonly<Record<string, unknown>>,
+  instance?: RightPanelInstance
 ): void {
   requestSeq += 1;
-  const request: RightPanelRequest = { token: requestSeq, id, data };
+  const request: RightPanelRequest = { token: requestSeq, id, data, instance };
   latest.set(request);
   pending.set(request);
 }
@@ -141,4 +326,38 @@ export function requestRightPanelEntry(
  */
 export function acknowledgeRightPanelRequest(token: number): void {
   if (pending()?.token === token) pending.set(null);
+}
+
+/** Which tabs a question is about, by entry and instance key; all of them when absent. */
+export type RightPanelTabMatch = (entryId: string, key?: string) => boolean;
+
+/** Answers whether tabs may be closed, asking about unsaved work. */
+type LeaveGuard = (match?: RightPanelTabMatch, workspaceId?: string) => Promise<boolean>;
+
+const leaveGuards = new Set<LeaveGuard>();
+
+/**
+ * @description Registers a question asked before tabs are torn down
+ * @param {LeaveGuard} guard - resolves `false` to keep them.
+ * @returns {() => void} Disposer of the guard.
+ */
+export function registerRightPanelLeaveGuard(guard: LeaveGuard): () => void {
+  leaveGuards.add(guard);
+  return () => leaveGuards.delete(guard);
+}
+
+/**
+ * @description Asks every panel whether its tabs may be closed
+ * @param {RightPanelTabMatch} [match] - tabs asked about; all of the workspace when absent.
+ * @param {string} [workspaceId] - workspace asked about; the one on screen when absent.
+ * @returns {Promise<boolean>} `false` when the user keeps unsaved work on screen.
+ */
+export async function mayLeaveRightPanelWorkspace(
+  match?: RightPanelTabMatch,
+  workspaceId?: string
+): Promise<boolean> {
+  for (const guard of leaveGuards) {
+    if (!(await guard(match, workspaceId))) return false;
+  }
+  return true;
 }

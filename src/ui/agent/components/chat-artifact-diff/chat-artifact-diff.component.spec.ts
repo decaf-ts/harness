@@ -1,4 +1,4 @@
-import { ElementRef, isSignal, signal } from '@angular/core';
+import { Component, ElementRef, isSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -292,5 +292,22 @@ describe('DcfChatArtifactDiffComponent', () => {
   it('renders screen-reader labels for added and removed lines', async () => {
     const fixture = await mount({ previous: 'a', current: 'b', mode: 'inline' });
     expect(element(fixture).querySelectorAll('[data-slot="sr"]').length).toBe(2);
+  });
+  it('C23 the shared diff takes first lines and a line template', async () => {
+    @Component({
+      imports: [DcfChatArtifactDiffComponent],
+      template: `<ng-template #draw let-line>drawn:{{ line.text }}</ng-template>
+        <ngx-decaf-chat-artifact-diff mode="inline" previous="a" current="a" [previousStart]="10" [currentStart]="20" [showHeader]="false" [lineTemplate]="draw" />`,
+    })
+    class Host {}
+    await mount();
+    const host = TestBed.createComponent(Host);
+    host.detectChanges();
+    const root = host.nativeElement as HTMLElement;
+    expect(root.querySelector('header')).toBeNull();
+    const line = root.querySelector('[data-slot="line"]')?.textContent ?? '';
+    expect(line).toContain('drawn:a');
+    expect(line).toContain('10');
+    expect(line).toContain('20');
   });
 });

@@ -20,6 +20,9 @@
 | `current` | `string` | empty | Current artifact content. |
 | `mode` | `ChatArtifactDiffMode \| null` | `null` | Controlled mode; null uses the internal mode. |
 | `showToggle` | `boolean` | `true` | Shows the mode buttons. |
+| `previousStart` / `currentStart` | `number` | `1` | Number of the first line of each text, for one hunk of a larger file. |
+| `showHeader` | `boolean` | `true` | Draws the caption, statistics and mode toggle. |
+| `lineTemplate` | `TemplateRef` | `null` | Draws the text of a line (inline mode); adds the second number column and keeps equal texts visible. |
 | `modeChange` | `ChatArtifactDiffMode` output | — | Emits selected mode changes. |
 
 The component also implements the standard `IDecafComponent` signals. Its `elementClass` joins the theme root with caller `className`; `enableDarkMode` controls host palette synchronization.

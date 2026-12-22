@@ -55,6 +55,27 @@ const RESERVED_PREFIXES = ["/host", "/sse", "/events"] as const;
 const HOST_DESKTOP_SECRET_HEADER = "x-harness-desktop-secret";
 
 /**
+ * @description Whether a request reads a file of an HTML preview
+ * @summary `GET` or `HEAD` of `/files-preview/<ticket>/<path>` is exempt from
+ * bearer authentication: a sandboxed frame cannot send a token, and the files
+ * plugin checks the ticket. Dot segments, plain or encoded, do not match.
+ * @param {string | undefined} method - the request HTTP method.
+ * @param {string | undefined} rawUrl - the raw `req.url`.
+ * @return {boolean} true only for a read below one ticket.
+ * @function isFilesPreviewRequest
+ * @category Plugins
+ */
+export function isFilesPreviewRequest(
+  method: string | undefined,
+  rawUrl: string | undefined
+): boolean {
+  if (!/^(GET|HEAD)$/i.test(method ?? "")) return false;
+  // The query is ignored: pages version their assets with one.
+  const match = /^\/files-preview\/[A-Za-z0-9_-]{43}\/([^?#\\]+)(\?[^#]*)?$/.exec(rawUrl ?? "");
+  return !!match && !match[1].split("/").some((part) => /^(\.|%2e){1,2}$/i.test(part));
+}
+
+/**
  * @description Whether a request targets the one public webhook ingress route
  * @summary The only plugin request path exempt from bearer authentication and
  * the JSON/urlencoded body parsers (door 10): the exact lowercase `POST`
@@ -76,6 +97,32 @@ export function isWebhookIngressRequest(
 ): boolean {
   if ((method ?? "").trim().toUpperCase() !== "POST") return false;
   return parseWebhookIngressPath(rawUrl) !== undefined;
+}
+
+/**
+ * @description Whether a request reads a file of the git preview address
+ * @summary `GET` of the exact lowercase `/git-preview/<ticket>/<path>` path is
+ * exempt from bearer authentication: a sandboxed frame cannot send a token, and
+ * the git plugin checks the ticket in constant time and confines the path by
+ * real path. The ticket is 43 base64url characters, at least one path segment
+ * follows, and no `.` or `..` segment, plain or encoded, matches. Any other
+ * spelling goes through the normal authentication path.
+ * @param {string | undefined} method - the request HTTP method.
+ * @param {string | undefined} rawUrl - the raw `req.url`.
+ * @return {boolean} true only for a read below one ticket.
+ * @function isGitPreviewRequest
+ * @category Plugins
+ */
+export function isGitPreviewRequest(
+  method: string | undefined,
+  rawUrl: string | undefined
+): boolean {
+  if ((method ?? "").trim().toUpperCase() !== "GET") return false;
+  const match = /^\/git-preview\/[A-Za-z0-9_-]{43}\/([^?#\\]+)$/.exec(rawUrl ?? "");
+  if (!match) return false;
+  return !match[1]
+    .split("/")
+    .some((part) => part === "" || /^(?:\.|%2e){1,2}$/i.test(part));
 }
 
 /**
@@ -1102,9 +1149,14 @@ export class PluginHttpRegistry {
       request?.method,
       request?.url ?? request?.path
     );
+    const gitPreview = isGitPreviewRequest(
+      request?.method,
+      request?.url ?? request?.path
+    );
     if (
       !preflight &&
       !webhookIngress &&
+      !gitPreview &&
       this.authRequired(reserved) &&
       (handled || reserved) &&
       !this.authorized(request, reserved)

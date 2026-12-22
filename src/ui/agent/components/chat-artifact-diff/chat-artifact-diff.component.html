@@ -1,57 +1,59 @@
 <section [class]="elementClass()" [attr.data-mode]="activeMode()" [attr.aria-label]="'component.agent.artifact_diff.label' | translate">
-  <header [class]="theme.header" data-slot="header">
-    <span [class]="theme.caption" data-slot="caption">{{ 'component.agent.artifact_diff.caption' | translate }}</span>
-    <span [class]="theme.stats" data-slot="stats">
-      <span [class]="theme.stat + ' ' + theme.statAdded" data-slot="stat-added" [attr.aria-label]="('component.agent.artifact_diff.added' | translate) + ': ' + stats().added">
-        <ngx-decaf-chat-icon name="chevron-up" [size]="11" />{{ stats().added }}
+  @if (showHeader()) {
+    <header [class]="theme.header" data-slot="header">
+      <span [class]="theme.caption" data-slot="caption">{{ 'component.agent.artifact_diff.caption' | translate }}</span>
+      <span [class]="theme.stats" data-slot="stats">
+        <span [class]="theme.stat + ' ' + theme.statAdded" data-slot="stat-added" [attr.aria-label]="('component.agent.artifact_diff.added' | translate) + ': ' + stats().added">
+          <ngx-decaf-chat-icon name="chevron-up" [size]="11" />{{ stats().added }}
+        </span>
+        <span [class]="theme.stat + ' ' + theme.statRemoved" data-slot="stat-removed" [attr.aria-label]="('component.agent.artifact_diff.removed' | translate) + ': ' + stats().removed">
+          <ngx-decaf-chat-icon name="chevron-down" [size]="11" />{{ stats().removed }}
+        </span>
       </span>
-      <span [class]="theme.stat + ' ' + theme.statRemoved" data-slot="stat-removed" [attr.aria-label]="('component.agent.artifact_diff.removed' | translate) + ': ' + stats().removed">
-        <ngx-decaf-chat-icon name="chevron-down" [size]="11" />{{ stats().removed }}
-      </span>
-    </span>
-    @if (showToggle()) {
-      <div [class]="theme.modes" data-slot="modes" role="group" [attr.aria-label]="'component.agent.artifact_diff.mode' | translate">
-        <ngx-decaf-button
-          type="button" [unstyled]="true" [className]="theme.mode + ' ' + (activeMode() === 'side-by-side' ? theme.modeState.active : theme.modeState.inactive)"
-          [harnessInnerAria]="{ 'data-slot': 'mode-side' }"
-          [ariaPressed]="activeMode() === 'side-by-side'" (clickEvent)="setMode('side-by-side')"
-        >{{ 'component.agent.artifact_diff.side_by_side' | translate }}</ngx-decaf-button>
-        <ngx-decaf-button
-          type="button" [unstyled]="true" [className]="theme.mode + ' ' + (activeMode() === 'inline' ? theme.modeState.active : theme.modeState.inactive)"
-          [harnessInnerAria]="{ 'data-slot': 'mode-inline' }"
-          [ariaPressed]="activeMode() === 'inline'" (clickEvent)="setMode('inline')"
-        >{{ 'component.agent.artifact_diff.inline' | translate }}</ngx-decaf-button>
-      </div>
-    }
-  </header>
+      @if (showToggle()) {
+        <div [class]="theme.modes" data-slot="modes" role="group" [attr.aria-label]="'component.agent.artifact_diff.mode' | translate">
+          <ngx-decaf-button
+            type="button" [unstyled]="true" [className]="theme.mode + ' ' + (activeMode() === 'side-by-side' ? theme.modeState.active : theme.modeState.inactive)"
+            [harnessInnerAria]="{ 'data-slot': 'mode-side' }"
+            [ariaPressed]="activeMode() === 'side-by-side'" (clickEvent)="setMode('side-by-side')"
+          >{{ 'component.agent.artifact_diff.side_by_side' | translate }}</ngx-decaf-button>
+          <ngx-decaf-button
+            type="button" [unstyled]="true" [className]="theme.mode + ' ' + (activeMode() === 'inline' ? theme.modeState.active : theme.modeState.inactive)"
+            [harnessInnerAria]="{ 'data-slot': 'mode-inline' }"
+            [ariaPressed]="activeMode() === 'inline'" (clickEvent)="setMode('inline')"
+          >{{ 'component.agent.artifact_diff.inline' | translate }}</ngx-decaf-button>
+        </div>
+      }
+    </header>
+  }
 
-  @if (!changed()) {
+  @if (!changed() && !lineTemplate()) {
     <ngx-decaf-empty-state [title]="'component.agent.artifact_diff.no_changes'" icon="check" [className]="theme.empty" data-slot="empty" />
   } @else if (activeMode() === 'inline') {
-    <div [class]="theme.inline" data-slot="inline" role="list">
+    <div [class]="lineTemplate() ? theme.inlineNumbered : theme.inline" data-slot="inline" role="list">
       @for (row of rows(); track $index) {
         @switch (row.kind) {
           @case ('equal') {
-            <div [class]="theme.line + ' ' + theme.lineState.equal" data-slot="line" data-line-kind="equal" role="listitem">
-              <span [class]="theme.number">{{ row.previous?.number }}</span><span [class]="theme.sign" aria-hidden="true"> </span><span [class]="theme.text">{{ row.previous?.text }}</span>
+            <div [class]="(lineTemplate() ? theme.lineNumbered : theme.line) + ' ' + theme.lineState.equal" data-slot="line" data-line-kind="equal" role="listitem">
+              <span [class]="theme.number">{{ row.previous?.number }}</span>@if (lineTemplate()) {<span [class]="theme.number">{{ row.current?.number }}</span>}<span [class]="theme.sign" aria-hidden="true"> </span><span [class]="theme.text">@if (lineTemplate(); as draw) {<ng-container *ngTemplateOutlet="draw; context: { $implicit: row.current, side: 'current' }" />} @else {{{ row.previous?.text }}}</span>
             </div>
           }
           @case ('added') {
-            <div [class]="theme.line + ' ' + theme.lineState.added" data-slot="line" data-line-kind="added" role="listitem">
-              <span [class]="theme.number">{{ row.current?.number }}</span><span [class]="theme.sign" aria-hidden="true">+</span><span [class]="theme.text">{{ row.current?.text }}</span><span [class]="theme.sr" data-slot="sr">{{ 'component.agent.artifact_diff.added_line' | translate }}</span>
+            <div [class]="(lineTemplate() ? theme.lineNumbered : theme.line) + ' ' + theme.lineState.added" data-slot="line" data-line-kind="added" role="listitem">
+              @if (lineTemplate()) {<span [class]="theme.number"></span>}<span [class]="theme.number">{{ row.current?.number }}</span><span [class]="theme.sign" aria-hidden="true">+</span><span [class]="theme.text">@if (lineTemplate(); as draw) {<ng-container *ngTemplateOutlet="draw; context: { $implicit: row.current, side: 'current' }" />} @else {{{ row.current?.text }}}</span><span [class]="theme.sr" data-slot="sr">{{ 'component.agent.artifact_diff.added_line' | translate }}</span>
             </div>
           }
           @case ('removed') {
-            <div [class]="theme.line + ' ' + theme.lineState.removed" data-slot="line" data-line-kind="removed" role="listitem">
-              <span [class]="theme.number">{{ row.previous?.number }}</span><span [class]="theme.sign" aria-hidden="true">−</span><span [class]="theme.text">{{ row.previous?.text }}</span><span [class]="theme.sr" data-slot="sr">{{ 'component.agent.artifact_diff.removed_line' | translate }}</span>
+            <div [class]="(lineTemplate() ? theme.lineNumbered : theme.line) + ' ' + theme.lineState.removed" data-slot="line" data-line-kind="removed" role="listitem">
+              <span [class]="theme.number">{{ row.previous?.number }}</span>@if (lineTemplate()) {<span [class]="theme.number"></span>}<span [class]="theme.sign" aria-hidden="true">−</span><span [class]="theme.text">@if (lineTemplate(); as draw) {<ng-container *ngTemplateOutlet="draw; context: { $implicit: row.previous, side: 'previous' }" />} @else {{{ row.previous?.text }}}</span><span [class]="theme.sr" data-slot="sr">{{ 'component.agent.artifact_diff.removed_line' | translate }}</span>
             </div>
           }
           @case ('changed') {
-            <div [class]="theme.line + ' ' + theme.lineState.removed" data-slot="line" data-line-kind="removed" role="listitem">
-              <span [class]="theme.number">{{ row.previous?.number }}</span><span [class]="theme.sign" aria-hidden="true">−</span><span [class]="theme.text">{{ row.previous?.text }}</span><span [class]="theme.sr" data-slot="sr">{{ 'component.agent.artifact_diff.removed_line' | translate }}</span>
+            <div [class]="(lineTemplate() ? theme.lineNumbered : theme.line) + ' ' + theme.lineState.removed" data-slot="line" data-line-kind="removed" role="listitem">
+              <span [class]="theme.number">{{ row.previous?.number }}</span>@if (lineTemplate()) {<span [class]="theme.number"></span>}<span [class]="theme.sign" aria-hidden="true">−</span><span [class]="theme.text">@if (lineTemplate(); as draw) {<ng-container *ngTemplateOutlet="draw; context: { $implicit: row.previous, side: 'previous' }" />} @else {{{ row.previous?.text }}}</span><span [class]="theme.sr" data-slot="sr">{{ 'component.agent.artifact_diff.removed_line' | translate }}</span>
             </div>
-            <div [class]="theme.line + ' ' + theme.lineState.added" data-slot="line" data-line-kind="added" role="listitem">
-              <span [class]="theme.number">{{ row.current?.number }}</span><span [class]="theme.sign" aria-hidden="true">+</span><span [class]="theme.text">{{ row.current?.text }}</span><span [class]="theme.sr" data-slot="sr">{{ 'component.agent.artifact_diff.added_line' | translate }}</span>
+            <div [class]="(lineTemplate() ? theme.lineNumbered : theme.line) + ' ' + theme.lineState.added" data-slot="line" data-line-kind="added" role="listitem">
+              @if (lineTemplate()) {<span [class]="theme.number"></span>}<span [class]="theme.number">{{ row.current?.number }}</span><span [class]="theme.sign" aria-hidden="true">+</span><span [class]="theme.text">@if (lineTemplate(); as draw) {<ng-container *ngTemplateOutlet="draw; context: { $implicit: row.current, side: 'current' }" />} @else {{{ row.current?.text }}}</span><span [class]="theme.sr" data-slot="sr">{{ 'component.agent.artifact_diff.added_line' | translate }}</span>
             </div>
           }
         }

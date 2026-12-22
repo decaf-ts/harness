@@ -78,8 +78,10 @@ const FOCUSABLE =
  * projected content is not rendered.
  * The overlay is a `popover="manual"` element in the top layer, so no ancestor clips it. Opening
  * moves focus to `[data-modal-autofocus]` or to the dialog; closing returns it. The close button,
- * Escape and a mask click close the modal and emit {@link closeEvent}. With several modals open only
- * the one opened last reacts to Escape and keeps Tab inside. The width follows the {@link size}
+ * Escape (unless {@link closeOnEscape} is `false`) and a mask click close the modal and emit
+ * {@link closeEvent}. With several modals open only
+ * the one opened last reacts to Escape and keeps Tab inside. An `ion-modal` presented meanwhile
+ * (the library confirmation) is shown above it and gets Tab and Escape until it is dismissed. The width follows the {@link size}
  * preset; the user can maximise the dialog ({@link fullscreenToggle}) and drag it to another size
  * or resize it with the arrow keys ({@link resizable}), and both reset when it closes. Every visual class comes from
  * {@link harnessModalTheme}; the host palette follows {@link NgxMediaService}.
@@ -129,6 +131,8 @@ export class DcfHarnessModalComponent
   private readonly layer: IModalLayer = { returnFocus: null };
   /** Whether the current press started inside the dialog; its click must not close the modal. */
   private pressedInside = false;
+  /** `ion-modal`s presented over this modal; while there is one, the keyboard is theirs. */
+  private readonly foreignModals = new Set<EventTarget>();
   /** The resize drag in progress, or `null`. */
   private drag: IResizeDrag | null = null;
 
@@ -167,6 +171,11 @@ export class DcfHarnessModalComponent
   readonly shortcutModal = input<string | undefined>(undefined);
   /** Label of the close button, used as given instead of `harness.modal.close`. */
   readonly closeLabel = input<string | undefined>(undefined);
+  /**
+   * Whether Escape closes the modal. Defaults to `true`; set it to `false` for a dialog that
+   * Escape must leave open (the close control and a press on the mask still close it).
+   */
+  readonly closeOnEscape = input(true);
 
   /** Label of the fullscreen toggle while windowed, used as given instead of `harness.modal.expand`. */
   readonly expandLabel = input<string | undefined>(undefined);
@@ -339,6 +348,8 @@ export class DcfHarnessModalComponent
     this.pressedInside = false;
     pushModalLayer(this.layer);
     this.document.addEventListener("keydown", this.handleKeydown);
+    this.document.addEventListener("ionModalWillPresent", this.handleForeignPresent);
+    this.document.addEventListener("ionModalDidDismiss", this.handleForeignDismiss);
     afterNextRender(
       () => {
         if (!this.open()) return;
@@ -358,6 +369,9 @@ export class DcfHarnessModalComponent
    */
   private handleClosed(): void {
     this.document.removeEventListener("keydown", this.handleKeydown);
+    this.document.removeEventListener("ionModalWillPresent", this.handleForeignPresent);
+    this.document.removeEventListener("ionModalDidDismiss", this.handleForeignDismiss);
+    this.foreignModals.clear();
     this.endDrag();
     this.fullscreen.set(false);
     this.draggedSize.set(null);
@@ -554,6 +568,42 @@ export class DcfHarnessModalComponent
   }
 
   /**
+   * @description Show an `ion-modal` above this modal when it is the topmost one.
+   * @summary The overlay is in the browser top layer, which no `z-index` reaches: only another
+   * popover shown later paints above it. The inline styles undo the browser's popover box.
+   * @param {Event} event - the `ionModalWillPresent` of the dialog.
+   * @returns {void}
+   * @method
+   */
+  private readonly handleForeignPresent = (event: Event): void => {
+    if (!isTopModalLayer(this.layer)) return;
+    const element = event.target as HTMLElement;
+    this.foreignModals.add(element);
+    element.setAttribute("popover", "manual");
+    Object.assign(element.style, {
+      width: "100%",
+      height: "100%",
+      maxWidth: "none",
+      maxHeight: "none",
+      margin: "0",
+      border: "0",
+      padding: "0",
+      background: "transparent",
+    });
+    element.showPopover?.();
+  };
+
+  /**
+   * @description Take the keyboard back once an `ion-modal` shown above is gone.
+   * @param {Event} event - the `ionModalDidDismiss` of the dialog.
+   * @returns {void}
+   * @method
+   */
+  private readonly handleForeignDismiss = (event: Event): void => {
+    if (event.target) this.foreignModals.delete(event.target);
+  };
+
+  /**
    * @description Handle Escape and Tab while the modal is the topmost one.
    * @summary Listens on the document so it also works when focus is not inside the dialog. An event
    * already handled by an inner control is left alone; a handled Escape is default-prevented, so the
@@ -564,9 +614,10 @@ export class DcfHarnessModalComponent
    */
   private readonly handleKeydown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || event.isComposing) return;
-    if (!isTopModalLayer(this.layer)) return;
+    if (!isTopModalLayer(this.layer) || this.foreignModals.size) return;
     if (event.key === "Tab") this.wrapFocus(event);
     if (event.key === "Escape") {
+      if (!this.closeOnEscape()) return;
       event.preventDefault();
       this.handleClose();
     }

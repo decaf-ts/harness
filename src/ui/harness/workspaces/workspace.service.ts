@@ -13,7 +13,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import type { ActivatedRouteSnapshot } from '@angular/router';
 import { AgentChatService } from '@harness/agent';
+import { DcfHarnessComposerInsertService } from './composer-insert.service';
 import { GenuiActionEvents } from '@harness/gen-ui';
+import { forgetRightPanelSession, mayLeaveRightPanelWorkspace } from '../right-panel/harness-right-panel/right-panel.registry';
+import { currentNewSessionTarget } from './workspace-new-session.registry';
 import type { GenuiActionNotification } from '@harness/gen-ui';
 import type {
   AgentChatModel,
@@ -227,6 +230,7 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
 export class WorkspaceService {
   private readonly api = inject(HARNESS_WORKSPACE_API);
   private readonly chat = inject(AgentChatService);
+  private readonly composerInsert = inject(DcfHarnessComposerInsertService);
   private readonly router = inject(Router);
   private readonly translate = inject(NgxTranslateService);
   private readonly genuiEvents = inject(GenuiActionEvents);
@@ -246,6 +250,13 @@ export class WorkspaceService {
   readonly activeWorkspaceId = signal<string | null>(null);
   /** Active session id (query param `sessionId`). */
   readonly activeSessionId = signal<string | null>(null);
+  /**
+   * Id the first message of the empty conversation will use, or `null` when a session is open. The
+   * panel of the conversation works with it before anything is saved.
+   */
+  readonly draftSessionId = signal<string | null>(null);
+  /** Id of the empty conversation of each workspace, until its first message. */
+  private readonly drafts = new Map<string, string>();
   // FUTURE SPLIT -> WorkspaceTabsService: open tabs of the topbar
   /** Open session tabs. */
   readonly openTabs = signal<WorkspaceTab[]>([]);
@@ -678,22 +689,44 @@ export class WorkspaceService {
   /** Switches the active workspace and navigates to `/workspace/<id>`. */
   async selectWorkspace(workspaceId: string): Promise<void> {
     if (!workspaceId || workspaceId === this.activeWorkspaceId()) return;
+    // Unsaved work of the panel is asked about first; cancel stays in the workspace.
+    if (this.activeWorkspaceId() && !(await mayLeaveRightPanelWorkspace())) return;
     this.activeWorkspaceId.set(workspaceId);
     this.activeSessionId.set(null);
     this.chat.reset();
+    this.startDraft(workspaceId);
     this.clearQueueState(true);
     this.contextReading.set(null);
     this.turnEvents.set([]);
     await this.navigateToRoute(workspaceId, null);
   }
 
-  /** Starts a fresh session, opens its tab and mirrors the new session id in the route query. */
+  /**
+   * Starts a fresh session, opens its tab and mirrors the new session id in the route query.
+   * @summary Asks the registered new-session target first: a target workspace id it resolves
+   * starts the session there (for example the worktree the git plugin created); no target, a
+   * rejection or an empty answer keeps the present workspace.
+   */
   async newSession(): Promise<void> {
-    const workspaceId = this.activeWorkspaceId();
+    let workspaceId = this.activeWorkspaceId();
     if (!workspaceId) return;
+    const target = currentNewSessionTarget();
+    if (target) {
+      const targetId = await target(workspaceId).catch(() => null);
+      // The user moved on while the target was being prepared.
+      if (this.activeWorkspaceId() !== workspaceId) return;
+      if (targetId && targetId !== workspaceId) {
+        await this.loadWorkspaces();
+        await this.selectWorkspace(targetId);
+        // Unsaved work kept the user where they were.
+        if (this.activeWorkspaceId() !== targetId) return;
+        workspaceId = targetId;
+      }
+    }
     const sessionId = freshSessionId();
     this.activeSessionId.set(sessionId);
     this.addTab({ sessionId, title: '' });
+    this.draftSessionId.set(null);
     this.chat.reset();
     this.clearQueueState(true);
     this.queuedSessionId = sessionId;
@@ -742,6 +775,7 @@ export class WorkspaceService {
       const sessionId = this.chat.sessionId;
       if (sessionId) {
         this.activeSessionId.set(sessionId);
+        this.endDraft(sessionId);
         this.queuedSessionId = sessionId;
         this.addTab({ sessionId, title: '' });
         await this.navigateToRoute(this.activeWorkspaceId(), sessionId);
@@ -805,6 +839,8 @@ export class WorkspaceService {
       const result = await this.api.rewindSession(sessionId, { retractedUserMessageId });
       const childId = result?.childSessionId;
       if (!childId) return null;
+      // The source is archived by the rewind: its panel tabs close and end what they run.
+      forgetRightPanelSession(sessionId);
       await this.loadSessions();
       this.replaceTab(sessionId, childId);
       await this.openSession(
@@ -866,9 +902,14 @@ export class WorkspaceService {
     const known = this.sessions().find((session) => session.sessionId === sessionId);
     const resolvedTitle = title ?? known?.title ?? '';
     const resolvedWorkspace = workspaceId ?? known?.workspaceId ?? this.activeWorkspaceId();
+    const current = this.activeWorkspaceId();
+    if (current && resolvedWorkspace && resolvedWorkspace !== current) {
+      if (!(await mayLeaveRightPanelWorkspace())) return;
+    }
     if (resolvedWorkspace) this.activeWorkspaceId.set(resolvedWorkspace);
     const changed = this.activeSessionId() !== sessionId;
     this.activeSessionId.set(sessionId);
+    this.draftSessionId.set(null);
     this.addTab({ sessionId, title: resolvedTitle });
     if (changed) {
       this.chat.reset();
@@ -956,6 +997,25 @@ export class WorkspaceService {
   }
 
   // FUTURE SPLIT -> WorkspaceTabsService: tab open/update and title sync
+  /**
+   * Gives the empty conversation of a workspace its id and configures the chat with it, so the
+   * first message is sent under the id the panel already works with. Nothing is saved.
+   */
+  private startDraft(workspaceId: string): void {
+    const sessionId = this.drafts.get(workspaceId) ?? freshSessionId();
+    this.drafts.set(workspaceId, sessionId);
+    this.draftSessionId.set(sessionId);
+    // The composer files what is written for the unstarted conversation under the same id.
+    this.composerInsert.nameDraft(workspaceId, sessionId);
+    this.chat.configure({ sessionId });
+  }
+
+  /** The conversation that had this draft id is saved now. */
+  private endDraft(sessionId: string): void {
+    this.draftSessionId.set(null);
+    for (const [workspaceId, draft] of this.drafts) if (draft === sessionId) this.drafts.delete(workspaceId);
+  }
+
   private addTab(tab: WorkspaceTab): void {
     this.openTabs.update((tabs) => {
       const existing = tabs.find((entry) => entry.sessionId === tab.sessionId);
@@ -1009,6 +1069,7 @@ export class WorkspaceService {
       this.activeWorkspaceId.set(workspaceId);
       this.activeSessionId.set(null);
       this.chat.reset();
+      if (!sessionId) this.startDraft(workspaceId);
       this.clearQueueState(true);
       this.contextReading.set(null);
       this.turnEvents.set([]);
@@ -1020,6 +1081,7 @@ export class WorkspaceService {
     } else if (this.activeSessionId()) {
       this.activeSessionId.set(null);
       this.chat.reset();
+      this.startDraft(workspaceId);
       this.clearQueueState(true);
       this.contextReading.set(null);
       this.turnEvents.set([]);

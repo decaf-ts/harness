@@ -293,6 +293,12 @@ export {
   isValidProvider,
   looksLikeRawSecret,
 } from "./projects/scoping-validation";
+export { DcfHarnessSkillsSettingsComponent } from "./settings/harness-skills-settings/harness-skills-settings.component";
+export { DcfHarnessCommandsSettingsComponent } from "./settings/harness-commands-settings/harness-commands-settings.component";
+export {
+  CustomCommandsClient,
+  CustomCommandsRequestError,
+} from "./settings/harness-commands-settings/custom-commands.client";
 export { DcfHarnessModalComponent } from "./modal/harness-modal/harness-modal.component";
 export { DcfHarnessModalSectionComponent } from "./modal/harness-modal-section/harness-modal-section.component";
 export { DcfHarnessPathInputComponent } from "./path-input/harness-path-input/harness-path-input.component";
@@ -310,7 +316,8 @@ export type {
 export { HarnessWorkspaceSessionPage } from "./workspaces/harness-workspace-session.page";
 export { HarnessWorkspaceChatComponent } from "./workspaces/harness-workspace-chat/harness-workspace-chat.component";
 export { DcfHarnessComposerInsertService } from "./workspaces/composer-insert.service";
-export type { ComposerInsertRequest } from "./workspaces/composer-insert.service";
+export type { ComposerInsertRequest, ComposerReference } from "./workspaces/composer-insert.service";
+export { DcfHarnessComposerReferenceChipComponent } from "./workspaces/harness-composer-reference-chip/harness-composer-reference-chip.component";
 export { HarnessWorkspaceSidebarComponent } from "./workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component";
 export { HarnessWorkspaceTopbarComponent } from "./workspaces/harness-workspace-topbar/harness-workspace-topbar.component";
 export { HarnessWorkspaceApprovalSelectorComponent } from "./workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component";
@@ -319,6 +326,16 @@ export {
   WORKSPACE_APPROVAL_MODES,
   WorkspaceService,
 } from "./workspaces/workspace.service";
+export {
+  registerWorkspaceBranchEntry,
+  workspaceBranchEntry,
+} from "./workspaces/workspace-branch.registry";
+export type { WorkspaceBranchEntry } from "./workspaces/workspace-branch.registry";
+export {
+  currentNewSessionTarget,
+  registerNewSessionTarget,
+} from "./workspaces/workspace-new-session.registry";
+export type { NewSessionTarget } from "./workspaces/workspace-new-session.registry";
 export type { WorkspaceApprovalMode, WorkspaceTab } from "./workspaces/workspace.service";
 export { sessionTranscript } from "./workspaces/harness-session-transcript";
 export { HARNESS_WORKSPACE_API } from "./workspaces/workspace-api";
@@ -464,6 +481,7 @@ export type { ThemeMode } from "./theme/theme-mode.service";
 export { ThemePaletteService } from "./theme/theme-palette.service";
 export { HarnessThemeSettingsComponent } from "./theme/theme-settings/theme-settings.component";
 export { OpenWithButtonComponent } from "./open-with/open-with-button.component";
+export { openWithButtonTheme } from "./open-with/theme";
 export { HarnessWorkspaceTopbarHostComponent } from "./workspaces/harness-workspace-topbar-host/harness-workspace-topbar-host.component";
 export {
   registerWorkspaceTopbarEntry,
@@ -476,11 +494,36 @@ export {
   pendingRightPanelRequest,
   registerRightPanelEntry,
   requestRightPanelEntry,
+  setRightPanelGuests,
+  updateRightPanelTabs,
   rightPanelEntries,
   rightPanelRequest,
 } from "./right-panel/harness-right-panel/right-panel.registry";
+export type { ComponentLoader } from './right-panel/harness-right-panel/lazy-component';
 export type {
   RightPanelEntry,
   RightPanelRequest,
+  RightPanelInstance,
+  RightPanelGuest,
+  RightPanelRestoredTab,
+  RightPanelTabAction,
+  RightPanelTabContext,
 } from "./right-panel/harness-right-panel/right-panel.registry";
+export {
+  isPluginActive,
+  setActivePlugins,
+} from "./right-panel/harness-right-panel/plugin-activity";
+export { DcfHarnessRightPanelStateService } from "./right-panel/right-panel-state.service";
+export type { SessionPanelState } from "./right-panel/right-panel-state.service";
+export { mayLeaveRightPanelWorkspace } from "./right-panel/harness-right-panel/right-panel.registry";
+export { leaveWorkspaceGuard } from "./right-panel/leave-workspace.guard";
 export { HarnessRightPanelStubComponent } from "./right-panel/harness-right-panel-stub/harness-right-panel-stub.component";
+export { ShellResizeHandleComponent } from "./shell/harness-resize-handle/resize-handle.component";
+export {
+  shellResizeBorder,
+  shellResizeHandleTheme,
+} from "./shell/harness-resize-handle/theme";
+export type {
+  IShellResizeHandleTheme,
+  ShellResizeEdge,
+} from "./shell/harness-resize-handle/theme";

@@ -10,6 +10,7 @@ import { NgxTranslateService } from '@decaf-ts/for-angular';
 import { AgentChatService } from '@harness/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
+import { registerNewSessionTarget } from './workspace-new-session.registry';
 import { WorkspaceService } from './workspace.service';
 
 const TABS = [
@@ -27,6 +28,7 @@ describe('WorkspaceService fork and rewind', () => {
   let navigate: ReturnType<typeof vi.fn>;
   let error: ReturnType<typeof signal<string | null>>;
   const api = {
+    listWorkspaces: vi.fn(),
     listSessions: vi.fn(),
     history: vi.fn(),
     branch: vi.fn(),
@@ -90,5 +92,44 @@ describe('WorkspaceService fork and rewind', () => {
     expect(service.activeSessionId()).toBe('source');
     expect(service.openTabs()).toEqual(TABS);
     expect(error()).toBe('no boundary');
+  });
+
+  it('gives an empty conversation the id its first message uses, saving nothing', async () => {
+    service.openTabs.set([]);
+    await service.selectWorkspace('ws-2');
+    const draft = service.draftSessionId();
+    expect(draft).toBeTruthy();
+    expect(service.activeSessionId()).toBeNull();
+    expect(service.openTabs()).toEqual([]);
+    expect(TestBed.inject(AgentChatService).configure).toHaveBeenLastCalledWith({ sessionId: draft });
+    await service.selectWorkspace('ws-1');
+    await service.selectWorkspace('ws-2');
+    expect(service.draftSessionId()).toBe(draft);
+  });
+
+  it('C35 a new session is isolated by the setting', async () => {
+    api.listWorkspaces.mockResolvedValue([
+      { workspaceId: 'ws-1', title: 'one', path: '/w' },
+      { workspaceId: 'ws-2', title: 'two', path: '/w/wt' },
+    ]);
+    const target = vi.fn<(id: string) => Promise<string | null>>();
+    const dispose = registerNewSessionTarget(target);
+    try {
+      target.mockResolvedValueOnce(null);
+      await service.newSession();
+      expect(service.activeWorkspaceId()).toBe('ws-1');
+      target.mockRejectedValueOnce(new Error('no worktree'));
+      await service.newSession();
+      expect(service.activeWorkspaceId()).toBe('ws-1');
+      target.mockResolvedValueOnce('ws-2');
+      await service.newSession();
+      expect(target).toHaveBeenLastCalledWith('ws-1');
+      expect(service.activeWorkspaceId()).toBe('ws-2');
+      expect(navigate).toHaveBeenLastCalledWith(['/workspace', 'ws-2'], {
+        queryParams: { sessionId: service.activeSessionId() },
+      });
+    } finally {
+      dispose();
+    }
   });
 });

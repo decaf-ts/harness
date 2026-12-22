@@ -1,0 +1,385 @@
+import { Component, input, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTranslateService } from '@ngx-translate/core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { HARNESS_UI_API_BASE } from '../../api/harness-api.service';
+import { HarnessPreferencesService } from '../../settings/harness-preferences.service';
+import { WorkspaceService } from '../../workspaces/workspace.service';
+import { DcfHarnessRightPanelStateService } from '../right-panel-state.service';
+import { HarnessRightPanelComponent } from './harness-right-panel.component';
+import {
+  forgetRightPanelSession,
+  registerRightPanelEntry,
+  requestRightPanelEntry,
+  setRightPanelGuests,
+  updateRightPanelTabs,
+} from './right-panel.registry';
+import type { RightPanelEntry } from './right-panel.registry';
+
+const activeWorkspaceId = signal('w1');
+const activeSessionId = signal('s1');
+const sessions = signal([{ sessionId: 's1' }, { sessionId: 's2' }]);
+const activeWorkspace = signal<{ path: string } | null>(null);
+
+@Component({ standalone: true, template: `<div data-testid="term">{{ instanceKey() }}|{{ workspacePath() }}</div>` })
+class TestTerminalComponent {
+  readonly instanceKey = input<string>();
+  readonly workspacePath = input<string>();
+}
+
+const disposers: Array<() => void> = [];
+const closed: Array<[string | undefined, string | undefined]> = [];
+let sequence = 0;
+
+function register(extra: Partial<RightPanelEntry> = {}): void {
+  disposers.push(
+    registerRightPanelEntry({
+      id: 'test.term',
+      labelKey: 'term',
+      descriptionKey: 'term.description',
+      icon: 'terminal-2',
+      order: 1,
+      component: TestTerminalComponent,
+      hostInputs: ['instanceKey', 'workspacePath'],
+      newInstance: () => ({ key: `t${(sequence += 1)}`, title: `t${sequence}` }),
+      closed: (key, context) => closed.push([key, context.sessionId]),
+      ...extra,
+    })
+  );
+}
+
+function mount() {
+  Element.prototype.scrollIntoView ??= () => undefined;
+  TestBed.configureTestingModule({
+    imports: [HarnessRightPanelComponent],
+    providers: [
+      provideTranslateService(),
+      { provide: WorkspaceService, useValue: { activeSessionId, activeWorkspaceId, activeWorkspace, sessions } },
+      { provide: HARNESS_UI_API_BASE, useValue: 'http://127.0.0.1:9' },
+      { provide: HarnessPreferencesService, useValue: { workspace: signal({ defaultEditor: '' }) } },
+    ],
+  });
+  const fixture = TestBed.createComponent(HarnessRightPanelComponent);
+  fixture.detectChanges();
+  const store = TestBed.inject(DcfHarnessRightPanelStateService);
+  store.patch(store.key(), { open: true });
+  TestBed.tick();
+  fixture.detectChanges();
+  return fixture;
+}
+
+async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
+  for (let turn = 0; turn < 3; turn += 1) {
+    TestBed.tick();
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  fixture.detectChanges();
+}
+
+const find = (fixture: ComponentFixture<unknown>, id: string) =>
+  (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
+const titles = (fixture: ComponentFixture<unknown>) =>
+  Array.from(
+    (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="harness-right-panel-tab"] span.truncate'),
+    (tab) => tab.textContent?.trim()
+  );
+
+async function rightClick(fixture: ComponentFixture<unknown>, title: string, item: string): Promise<void> {
+  const tab = Array.from(
+    (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="harness-right-panel-tab"]')
+  ).find((candidate) => candidate.textContent?.trim() === title)!;
+  tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await settle(fixture);
+  find(fixture, `harness-right-panel-menu-${item}`)!.click();
+  await settle(fixture);
+}
+
+describe('right panel entry hooks', () => {
+  afterEach(() => {
+    for (const dispose of disposers.splice(0)) dispose();
+    setRightPanelGuests('test.term', []);
+    TestBed.resetTestingModule();
+    activeSessionId.set('s1');
+    activeWorkspace.set(null);
+    closed.length = 0;
+    sequence = 0;
+  });
+
+  it('a lazy entry shows loading, a failure with Retry, then takes the inputs asked for before it loaded', async () => {
+    const loadComponent = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(TestTerminalComponent);
+    register({ component: undefined, loadComponent, newInstance: undefined, hostInputs: [] });
+    const fixture = mount();
+    requestRightPanelEntry('test.term', { instanceKey: 'asked' });
+    await settle(fixture);
+    requestRightPanelEntry('test.term', { workspacePath: '/later' });
+    await settle(fixture);
+    expect(find(fixture, 'harness-right-panel-load-failed')).not.toBeNull();
+    find(fixture, 'harness-right-panel-load-retry')!.querySelector('button')!.click();
+    await settle(fixture);
+    expect(find(fixture, 'term')!.textContent).toContain('asked|/later');
+  });
+
+  it('a tab with a tooltip of its own shows it, also in "Recently closed"', async () => {
+    register({ newInstance: () => ({ key: 'raw-key', title: 'a.ts', tooltip: 'src/a.ts' }) });
+    const fixture = mount();
+    const hover = (testId: string) => find(fixture, testId)!.querySelector('span.truncate')!.getAttribute('title');
+    find(fixture, 'harness-right-panel-card-test.term')!.click();
+    await settle(fixture);
+    expect(hover('harness-right-panel-tab')).toBe('src/a.ts');
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    await settle(fixture);
+    const store = TestBed.inject(DcfHarnessRightPanelStateService);
+    store.patch(store.key(), { open: true });
+    await settle(fixture);
+    expect(hover('harness-right-panel-reopen')).toBe('src/a.ts');
+  });
+
+  it('a tab, a closed tab and a card show their whole text on hover, never the key', async () => {
+    register({ newInstance: () => ({ key: 'raw-key', title: 'A long title' }) });
+    const fixture = mount();
+    const hover = (testId: string, selector: string) =>
+      find(fixture, testId)!.querySelector(selector)!.getAttribute('title');
+    expect(find(fixture, 'harness-right-panel-card-test.term')!.querySelector('[title="term.description"]')).not.toBeNull();
+    find(fixture, 'harness-right-panel-card-test.term')!.click();
+    await settle(fixture);
+    expect(hover('harness-right-panel-tab', 'span.truncate')).toBe('A long title');
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    await settle(fixture);
+    const store = TestBed.inject(DcfHarnessRightPanelStateService);
+    store.patch(store.key(), { open: true });
+    await settle(fixture);
+    expect(hover('harness-right-panel-reopen', 'span.truncate')).toBe('A long title');
+  });
+
+  it('opens a tab per pick, runs `closed` only on a close of the person and on archive, also off screen', async () => {
+    const run: string[] = [];
+    register({ tabActions: (key) => [{ id: 'pin', labelKey: 'pin', run: () => run.push(key!) }] });
+    const fixture = mount();
+    for (let index = 0; index < 3; index += 1) {
+      if (index) find(fixture, 'harness-right-panel-add')!.click();
+      await settle(fixture);
+      find(fixture, 'harness-right-panel-card-test.term')!.click();
+      await settle(fixture);
+    }
+    expect(titles(fixture)).toEqual(['t1', 't2', 't3']);
+    expect(find(fixture, 'term')!.textContent).toContain('t1|');
+    await rightClick(fixture, 't2', 'pin');
+    expect(run).toEqual(['t2']);
+
+    // Another session: nothing is closed.
+    activeSessionId.set('s2');
+    await settle(fixture);
+    expect(closed).toEqual([]);
+    activeSessionId.set('s1');
+    await settle(fixture);
+
+    await rightClick(fixture, 't2', 'others');
+    expect(titles(fixture)).toEqual(['t2']);
+    expect(closed).toEqual([['t1', 's1'], ['t3', 's1']]);
+
+    closed.length = 0;
+    activeSessionId.set('s2');
+    await settle(fixture);
+    forgetRightPanelSession('s1');
+    await settle(fixture);
+    expect(closed).toEqual([['t2', 's1']]);
+    fixture.destroy();
+    expect(closed).toHaveLength(1);
+  });
+
+  it('shows the guests of the server, without `closed` when they leave the list', async () => {
+    register();
+    const fixture = mount();
+    setRightPanelGuests('test.term', [{ key: 'a', title: 'agent' }]);
+    await settle(fixture);
+    expect(titles(fixture)).toContain('agent');
+    setRightPanelGuests('test.term', []);
+    await settle(fixture);
+    expect(titles(fixture)).not.toContain('agent');
+    expect(closed).toEqual([]);
+    fixture.destroy();
+  });
+
+  it('shows again what the server holds, asked once per session', async () => {
+    const asked: string[] = [];
+    register({
+      restore: async ({ sessionId }) => {
+        asked.push(sessionId!);
+        return [{ instance: { key: `kept-${sessionId}`, title: `kept-${sessionId}` } }];
+      },
+    });
+    const fixture = mount();
+    await settle(fixture);
+    expect(titles(fixture)).toContain('kept-s1');
+    activeSessionId.set('s2');
+    await settle(fixture);
+    activeSessionId.set('s1');
+    await settle(fixture);
+    expect(asked).toEqual(['s1', 's2']);
+    fixture.destroy();
+  });
+
+  it('fills the folder of a tab made while the workspaces were still loading', async () => {
+    register();
+    const fixture = mount();
+    requestRightPanelEntry('test.term');
+    await settle(fixture);
+    activeWorkspace.set({ path: '/repo' });
+    await settle(fixture);
+    expect(find(fixture, 'term')!.textContent).toContain('|/repo');
+    activeWorkspace.set({ path: '/other' });
+    await settle(fixture);
+    expect(find(fixture, 'term')!.textContent).toContain('|/repo');
+    fixture.destroy();
+  });
+});
+
+describe('opening, closing and reopening tabs', () => {
+  afterEach(() => {
+    for (const dispose of disposers.splice(0)) dispose();
+    TestBed.resetTestingModule();
+    activeSessionId.set('s1');
+    closed.length = 0;
+    sequence = 0;
+  });
+
+  const store = () => TestBed.inject(DcfHarnessRightPanelStateService);
+
+  it('closes the panel with its last tab and offers the closed one again, only in its session', async () => {
+    register();
+    const fixture = mount();
+    requestRightPanelEntry('test.term');
+    await settle(fixture);
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    await settle(fixture);
+    expect(titles(fixture)).toEqual([]);
+    expect(store().isOpen('s1')).toBe(false);
+
+    // An empty panel the person opens shows one "New tab", with the recently closed list.
+    store().patch('s1', { open: true });
+    await settle(fixture);
+    expect(titles(fixture)).toHaveLength(1);
+    activeSessionId.set('s2');
+    await settle(fixture);
+    expect(find(fixture, 'harness-right-panel-reopen')).toBeNull();
+    expect(store().isOpen('s2')).toBe(false);
+    activeSessionId.set('s1');
+    await settle(fixture);
+    find(fixture, 'harness-right-panel-reopen')!.click();
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['t2']);
+    expect(find(fixture, 'harness-right-panel-reopen')).toBeNull();
+    fixture.destroy();
+  });
+
+  it('removes only the chosen tab, in its own session, when the answer to a close comes late', async () => {
+    let answer!: (yes: boolean) => void;
+    @Component({ standalone: true, template: '' })
+    class TestSlowComponent {
+      canClose(): Promise<boolean> {
+        return new Promise((resolve) => (answer = resolve));
+      }
+    }
+    register({ component: TestSlowComponent, hostInputs: [] });
+    const fixture = mount();
+    requestRightPanelEntry('test.term');
+    await settle(fixture);
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    activeSessionId.set('s2');
+    await settle(fixture);
+    store().patch('s2', { open: true });
+    await settle(fixture);
+    const other = titles(fixture);
+    answer(true);
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(other);
+    expect(store().tabs().filter((tab) => tab.context?.key === 's1')).toEqual([]);
+    expect(store().isOpen('s1')).toBe(false);
+    expect(store().isOpen('s2')).toBe(true);
+    fixture.destroy();
+  });
+
+  it('keeps an untouched "New tab" of the draft out of the session of the first message', async () => {
+    register();
+    sessions.set([]);
+    activeSessionId.set(null as unknown as string);
+    const fixture = mount();
+    await settle(fixture);
+    requestRightPanelEntry('test.term');
+    await settle(fixture);
+    find(fixture, 'harness-right-panel-add')!.click();
+    await settle(fixture);
+    activeSessionId.set('s9');
+    await settle(fixture);
+    expect(titles(fixture)).toEqual(['t1']);
+    expect(store().isOpen('s9')).toBe(true);
+    fixture.destroy();
+  });
+});
+
+describe('closing several tabs and changes that answer late', () => {
+  afterEach(() => {
+    for (const dispose of disposers.splice(0)) dispose();
+    TestBed.resetTestingModule();
+    activeWorkspaceId.set('w1');
+    activeSessionId.set('s1');
+    closed.length = 0;
+    sequence = 0;
+  });
+
+  const store = () => TestBed.inject(DcfHarnessRightPanelStateService);
+
+  it('asks every tab of Close all, and remembers each with its own reopen data', async () => {
+    const asked: string[] = [];
+    @Component({ standalone: true, template: '' })
+    class TestAskComponent {
+      readonly instanceKey = input<string>();
+      async canClose(): Promise<boolean> {
+        asked.push(this.instanceKey()!);
+        return true;
+      }
+      reopenData(): Record<string, unknown> {
+        return { from: this.instanceKey() };
+      }
+    }
+    register({ component: TestAskComponent, hostInputs: ['instanceKey'] });
+    const fixture = mount();
+    for (const key of ['a', 'b', 'c']) {
+      requestRightPanelEntry('test.term', undefined, { key, title: key });
+      await settle(fixture);
+    }
+    await rightClick(fixture, 'b', 'all');
+    expect(asked).toEqual(['a', 'b', 'c']);
+    expect(store().closedTabs()['s1'].map((tab) => [tab.instance!.key, tab.data?.['from']])).toEqual([
+      ['c', 'c'],
+      ['b', 'b'],
+      ['a', 'a'],
+    ]);
+    fixture.destroy();
+  });
+
+  it('renames in the workspace of the action only, the open tab and the recently closed one', async () => {
+    register();
+    const fixture = mount();
+    for (const key of ['a', 'b']) {
+      requestRightPanelEntry('test.term', undefined, { key, title: key });
+      await settle(fixture);
+    }
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    await settle(fixture);
+    activeWorkspaceId.set('w2');
+    activeSessionId.set('s2');
+    await settle(fixture);
+    updateRightPanelTabs({
+      id: 'test.term',
+      workspaceId: 'w1',
+      map: (key) => ({ instance: { key: `new-${key}`, title: `new-${key}` } }),
+    });
+    await settle(fixture);
+    expect(store().tabs().filter((tab) => tab.instance).map((tab) => tab.instance!.key)).toEqual(['new-b']);
+    expect(store().closedTabs()['s1'].map((tab) => tab.instance!.key)).toEqual(['new-a']);
+    fixture.destroy();
+  });
+});

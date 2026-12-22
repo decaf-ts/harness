@@ -3,6 +3,7 @@
     [class]="theme.surface"
     [attr.data-preview-kind]="kind()"
     data-testid="harness-file-preview-surface"
+    (scroll)="handleScroll($event)"
   >
     @switch (kind()) {
       @case ('image') {
@@ -29,14 +30,34 @@
         }
       }
       @case ('markdown') {
-        <div [class]="theme.markdown" data-testid="harness-file-preview-markdown">
+        <div
+          [class]="theme.markdown"
+          data-testid="harness-file-preview-markdown"
+          (click)="handleLink($event)"
+        >
+          @if (headings().length) {
+            <details [class]="theme.toc" data-testid="harness-file-preview-toc">
+              <summary>{{ 'harness.workspaces.preview.contents' | translate }}</summary>
+              @for (heading of headings(); track $index) {
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.tocItem"
+                  [ngStyle]="{ 'padding-inline-start': tocIndent(heading.level) }"
+                  (clickEvent)="scrollToHeading(heading.slug)"
+                >
+                  {{ heading.title }}
+                </ngx-decaf-button>
+              }
+            </details>
+          }
           @for (block of markdownBlocks(); track $index) {
             @switch (block.type) {
               @case ('heading') {
                 @let heading = asHeading(block);
                 @switch (heading.level) {
                   @case (1) {
-                    <h1 [class]="theme.heading1">
+                    <h1 [class]="theme.heading1" [attr.data-slug]="slugOf(heading.inline)">
                       <ng-container
                         [ngTemplateOutlet]="inlineTpl"
                         [ngTemplateOutletContext]="{ $implicit: heading.inline }"
@@ -44,7 +65,7 @@
                     </h1>
                   }
                   @case (2) {
-                    <h2 [class]="theme.heading2">
+                    <h2 [class]="theme.heading2" [attr.data-slug]="slugOf(heading.inline)">
                       <ng-container
                         [ngTemplateOutlet]="inlineTpl"
                         [ngTemplateOutletContext]="{ $implicit: heading.inline }"
@@ -52,7 +73,7 @@
                     </h2>
                   }
                   @case (3) {
-                    <h3 [class]="theme.heading3">
+                    <h3 [class]="theme.heading3" [attr.data-slug]="slugOf(heading.inline)">
                       <ng-container
                         [ngTemplateOutlet]="inlineTpl"
                         [ngTemplateOutletContext]="{ $implicit: heading.inline }"
@@ -60,7 +81,7 @@
                     </h3>
                   }
                   @case (4) {
-                    <h4 [class]="theme.heading4">
+                    <h4 [class]="theme.heading4" [attr.data-slug]="slugOf(heading.inline)">
                       <ng-container
                         [ngTemplateOutlet]="inlineTpl"
                         [ngTemplateOutletContext]="{ $implicit: heading.inline }"
@@ -68,7 +89,7 @@
                     </h4>
                   }
                   @default {
-                    <h5 [class]="theme.heading5">
+                    <h5 [class]="theme.heading5" [attr.data-slug]="slugOf(heading.inline)">
                       <ng-container
                         [ngTemplateOutlet]="inlineTpl"
                         [ngTemplateOutletContext]="{ $implicit: heading.inline }"
@@ -77,12 +98,19 @@
                   }
                 }
               }
+              @case ('html') {
+                <div [class]="theme.html" [innerHTML]="htmlOf($any(block))"></div>
+              }
               @case ('code') {
                 @let code = asCode(block);
+                @if (code.language === 'mermaid') {
+                  <ngx-decaf-genui-mermaid [code]="code.code" />
+                } @else {
                 <pre
                   [class]="theme.codeBlock"
                   data-testid="harness-file-preview-pre"
                 ><code [attr.data-lang]="code.language ?? ''">{{ code.code }}</code></pre>
+                }
               }
               @case ('list') {
                 @let list = asList(block);
@@ -152,6 +180,42 @@
           }
         </div>
       }
+      @case ('lines') {
+        <div [class]="theme.lines" data-testid="harness-file-preview-lines">
+          @for (line of lines(); track $index) {
+            <div [class]="theme.line">
+              <span [class]="theme.lineNumber" aria-hidden="true">{{ $index + 1 }}</span>
+              <span [class]="theme.lineText">{{ line }}</span>
+            </div>
+          }
+        </div>
+      }
+      @case ('jsonl') {
+        <div [class]="theme.lines" data-testid="harness-file-preview-records">
+          @for (record of records(); track record.number) {
+            <div [class]="theme.line">
+              <span [class]="theme.lineNumber" aria-hidden="true">{{ record.number }}</span>
+              @if (record.invalid) {
+                <span [class]="theme.invalid">
+                  {{ 'harness.workspaces.preview.invalidRecord' | translate }}: {{ record.line }}
+                </span>
+              } @else if (isBranch(record.value)) {
+                <details [class]="theme.lineText" (toggle)="handleNode('' + record.number, $event)">
+                  <summary [class]="theme.summary">{{ record.line }}</summary>
+                  @if (isOpen('' + record.number)) {
+                    <ng-container
+                      [ngTemplateOutlet]="treeTpl"
+                      [ngTemplateOutletContext]="{ $implicit: record.value, node: '' + record.number }"
+                    />
+                  }
+                </details>
+              } @else {
+                <span [class]="theme.lineText">{{ record.line }}</span>
+              }
+            </div>
+          }
+        </div>
+      }
       @default {
         <pre [class]="theme.pre" data-testid="harness-file-preview-pre">{{ text() }}</pre>
       }
@@ -160,8 +224,15 @@
 </section>
 
 <ng-template #inlineTpl let-tokens>
-  @for (token of tokens; track $index) {
+  @for (token of this.tokens(tokens); track $index) {
     @switch (token.type) {
+      @case ('image') {
+        @if (imageSource($any(token).href); as src) {
+          <ngx-decaf-image [className]="theme.inlineImage" [src]="src" [alt]="token.value" />
+        } @else {
+          {{ token.value }}
+        }
+      }
       @case ('code') {
         <code
           class="rounded bg-[var(--dcf-harness-bg-2)] px-1 py-0.5 font-mono text-[0.85em] text-[var(--dcf-harness-fg)]"
@@ -236,4 +307,26 @@
       }
     </ul>
   }
+</ng-template>
+
+<ng-template #treeTpl let-value let-node="node">
+  <ul [class]="theme.tree">
+    @for (entry of entriesOf(value); track entry[0]) {
+      <li>
+        @if (isBranch(entry[1])) {
+          <details (toggle)="handleNode(node + '/' + entry[0], $event)">
+            <summary [class]="theme.summary">{{ entry[0] }}: {{ shown(entry[1]) }}</summary>
+            @if (isOpen(node + '/' + entry[0])) {
+              <ng-container
+                [ngTemplateOutlet]="treeTpl"
+                [ngTemplateOutletContext]="{ $implicit: entry[1], node: node + '/' + entry[0] }"
+              />
+            }
+          </details>
+        } @else {
+          {{ entry[0] }}: {{ shown(entry[1]) }}
+        }
+      </li>
+    }
+  </ul>
 </ng-template>

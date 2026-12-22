@@ -58,6 +58,7 @@ jest.mock("@decaf-ts/for-nest", () => {
   }
   (Service as any).get = () => undefined;
   return {
+    expose: () => () => undefined,
     DecafCoreModule: {
       forRoot: () => ({}),
     },
@@ -80,6 +81,7 @@ const DENIED_BY_DEFAULT = [
   "SessionEvent",
   "Settings",
   "SkillRecord",
+  "SkillImport",
   "Task",
   "TaskDependency",
   "Project",
@@ -96,6 +98,7 @@ const DENIED_BY_DEFAULT = [
   "AuditEntry",
   "InboxItem",
   "FilesSettings",
+  "BrowserSettings",
   "MemoryEntry",
   "MemorySkillVersion",
   "MemorySkillAlias",

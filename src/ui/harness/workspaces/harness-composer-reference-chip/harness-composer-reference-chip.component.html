@@ -1,0 +1,48 @@
+<span
+  [class]="theme.root"
+  (mouseenter)="open.set(true)"
+  (mouseleave)="open.set(false)"
+  (focusin)="open.set(true)"
+  (focusout)="handleFocusOut($event)"
+  (keydown.escape)="open.set(false)"
+>
+  @if (open() && rows().length) {
+    <span [class]="theme.drop">
+      <ol [class]="theme.list">
+        @for (row of rows(); track $index) {
+          <li [class]="theme.row">
+            <span [class]="theme.index">#{{ $index + 1 }}</span>
+            <span [class]="theme.name">{{ row.name }}</span>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.rowRemove"
+              [ariaLabel]="'harness.workspace.composer.reference.remove' | translate: { n: $index + 1 }"
+              [attr.title]="'harness.workspace.composer.reference.remove' | translate: { n: $index + 1 }"
+              (clickEvent)="removeRowEvent.emit($index)"
+            >
+              <ngx-decaf-icon name="trash" [size]="14" aria-hidden="true" />
+            </ngx-decaf-button>
+            <span [class]="theme.code">{{ row.code }}</span>
+            <span [class]="theme.page">{{ row.page }}</span>
+          </li>
+        }
+      </ol>
+    </span>
+  }
+  <span [class]="theme.pill">
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.chip"
+      [ariaExpanded]="open()"
+      data-testid="composer-reference-chip"
+      (clickEvent)="open.set(true); openEvent.emit()"
+      (keydown.backspace)="removeEvent.emit()"
+      (keydown.delete)="removeEvent.emit()"
+    >
+      <ngx-decaf-icon [name]="icon()" [size]="14" aria-hidden="true" />
+      <span>{{ label() }}</span>
+    </ngx-decaf-button>
+  </span>
+</span>

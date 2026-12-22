@@ -20,6 +20,8 @@ interface ActiveHarnessRun {
   handlers: AgentChatTransportHandlers;
   folder: HarnessTurnFolder;
   terminal: boolean;
+  /** Server id of the sent message, known once its POST answered. */
+  messageId?: string;
 }
 
 /**
@@ -27,10 +29,12 @@ interface ActiveHarnessRun {
  *
  * `send` starts the session SSE stream, enqueues the user message over REST,
  * and maps harness frames to the run-envelope vocabulary the agent chat folds.
+ * The stream carries every turn of the session, so only the frames from the
+ * `turn/start` of the sent message on are folded.
  * The durable ids of the sent user message and of the assistant message come from
  * the `session/event` frames of the same stream.
  * `replay` reads the durable session log and re-streams it. `cancel` posts the
- * server turn-cancel route before aborting the live stream and settling the
+ * server turn-cancel route, naming the sent message, before aborting the live stream and settling the
  * roundtrip locally; a failed server call is logged and the local terminal
  * still settles.
  */
@@ -67,16 +71,24 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       workspaceId,
     );
 
+    // Frames wait until the POST answers with the message id that tells which turn is this one.
+    let held: HarnessSseFrame[] | null = [];
+    let messageId = "";
     let stored = false;
+    let ownTurn = false;
+    const receive = (frame: HarnessSseFrame): void => {
+      if (!stored && isStoredUserMessage(frame, messageId)) {
+        stored = true;
+        handlers.onUserMessageStored?.(messageId);
+      }
+      ownTurn ||= startsTurnOf(frame, messageId);
+      if (ownTurn) this.consume(active, folder.foldFrame(frame));
+    };
     const stream = this.api.startEventStream(sessionId, {
       onFrame: (frame) => {
         this.workspace()?.recordLiveFrame(frame as never);
-        const durableId = stored ? undefined : storedUserMessageId(frame, request.message);
-        if (durableId) {
-          stored = true;
-          handlers.onUserMessageStored?.(durableId);
-        }
-        this.consume(active, folder.foldFrame(frame));
+        if (held) held.push(frame);
+        else receive(frame);
       },
       onError: (error) => handlers.onError(error),
       onClose: () => this.streamClosed(runId, active),
@@ -85,12 +97,15 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
 
     try {
       await stream.ready;
-      await this.api.sendMessage(
+      messageId = await this.api.sendMessage(
         sessionId,
         request.message,
         request.modelSelection,
         request.attachments,
       );
+      active.messageId = messageId;
+      held.forEach(receive);
+      held = null;
     } catch (error) {
       this.finish(runId, active);
       active.controller.abort();
@@ -134,7 +149,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
 
   /**
    * Cancel a live harness run.
-   * @summary Posts the server turn-cancel route for the active session before
+   * @summary Posts the server turn-cancel route for the run's own message before
    * aborting the SSE controller and settling the local `workflow.cancelled`
    * terminal. A rejected server call is logged as a warning and the local run
    * still stops.
@@ -146,7 +161,7 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     if (!active || active.terminal) return;
     this.log.info(`Cancelling harness run "${runId}"`);
     try {
-      await this.api.cancelTurn(active.sessionId);
+      await this.api.cancelTurn(active.sessionId, undefined, active.messageId);
     } catch (error) {
       this.log.warn(
         `Failed to cancel session "${active.sessionId}" on the server`,
@@ -205,19 +220,30 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
 }
 
 /**
- * Durable id of the sent user message, read from its `session/event` frame.
- * @summary The text must be the one sent: a message written to the session by another client
- * must never lend its id to this one, because a rewind would then cut at the wrong message.
+ * Whether the frame is the durable `user/message` of the sent message.
+ * @summary Another client's message must never lend its id to this one, because a rewind would
+ * then cut at the wrong message.
  * @param {HarnessSseFrame} frame - live SSE frame.
- * @param {string} message - text sent by this run.
- * @return {string | undefined} the durable id, or `undefined` for any other frame.
+ * @param {string} messageId - id the server gave the sent message.
+ * @return {boolean} `true` only for that event.
  */
-function storedUserMessageId(frame: HarnessSseFrame, message: string): string | undefined {
-  if (frame.channel !== "session/event") return undefined;
+function isStoredUserMessage(frame: HarnessSseFrame, messageId: string): boolean {
+  if (frame.channel !== "session/event") return false;
   const event = frame.data as Partial<HarnessSessionEvent> | undefined;
-  if (event?.type !== "user/message" || event.payload?.["content"] !== message) return undefined;
-  const id = event.payload["id"];
-  return typeof id === "string" && id.length > 0 ? id : undefined;
+  return event?.type === "user/message" && event.payload?.["id"] === messageId;
+}
+
+/**
+ * Whether the frame starts the turn that answers the sent message.
+ * @param {HarnessSseFrame} frame - live SSE frame.
+ * @param {string} messageId - id the server gave the sent message.
+ * @return {boolean} `true` only for that `turn/start`.
+ */
+function startsTurnOf(frame: HarnessSseFrame, messageId: string): boolean {
+  return (
+    frame.channel === "turn/start" &&
+    (frame.data as { inputId?: unknown } | undefined)?.inputId === messageId
+  );
 }
 
 /** Short session title derived from the first user message. */

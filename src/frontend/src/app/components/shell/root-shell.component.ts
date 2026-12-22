@@ -42,7 +42,7 @@ import {
   DECAF_MENU_CONFIG,
   mergeTheme,
 } from '@decaf-ts/for-angular';
-import { HarnessPreferencesService, rightPanelRequest } from '@harness/ui';
+import { HarnessPreferencesService, DcfHarnessRightPanelStateService, rightPanelRequest } from '@harness/ui';
 import type { IDecafMenuConfig, IDcfMenuItem } from '@decaf-ts/for-angular';
 import { IonSplitPane } from '@ionic/angular';
 import { NavigationCancel, NavigationEnd, NavigationError, Router } from '@angular/router';
@@ -406,6 +406,7 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   protected readonly narrow = signal(false);
   /** Whether the narrow right-sidebar drawer is open. */
   protected readonly mobileInspectorOpen = signal(false);
+  private readonly panels = inject(DcfHarnessRightPanelStateService, { optional: true });
   /** Token of the last external right-panel request this shell already opened for. */
   private lastPanelRequest = 0;
   private readonly shellSize = signal({
@@ -564,8 +565,10 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
       if (!request || request.token === this.lastPanelRequest) return;
       this.lastPanelRequest = request.token;
       untracked(() => {
-        if (this.narrow()) this.mobileInspectorOpen.set(true);
-        else this.rightVisibility.set(true);
+        if (this.narrow()) {
+          this.mobileInspectorOpen.set(true);
+          this.rememberDrawer();
+        } else this.rightVisibility.set(true);
       });
     });
 
@@ -623,6 +626,52 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
       observer.observe(root);
       destroyRef.onDestroy(() => observer.disconnect());
     });
+
+    // Open, width and expanded belong to the session on screen; the edge stays global.
+    const panels = this.panels;
+    if (panels) {
+      let shown = '';
+      // What the shell showed last: only a difference from it is a change of the user.
+      let seen = { open: false, width: 0, expanded: false };
+      effect(() => {
+        const key = panels.key();
+        // Without a workspace there is no panel of a session: the configured region stays.
+        const open = key === 'draft:' ? (panels.state(key)?.open ?? this.initial.right.visibility) : panels.isOpen(key);
+        const stored = panels.state(key);
+        const current = {
+          open: this.rightVisibility(),
+          width: this.rightWidth(),
+          expanded: this.rightExpanded(),
+        };
+        untracked(() => {
+          const wanted = {
+            open,
+            width: stored?.width ?? Math.max(SHELL_RIGHT_MIN_WIDTH, this.initial.right.width),
+            expanded: stored?.expanded ?? this.initial.right.expanded,
+          };
+          if (key === shown) {
+            const changed = Object.fromEntries(
+              Object.entries(current).filter(([name, value]) => seen[name as keyof typeof seen] !== value)
+            );
+            if (Object.keys(changed).length) {
+              seen = current;
+              panels.patch(key, changed);
+              return;
+            }
+            if (wanted.open === current.open && wanted.width === current.width && wanted.expanded === current.expanded) {
+              return;
+            }
+          }
+          shown = key;
+          seen = wanted;
+          // The last tab closed, or the session on screen has its panel closed.
+          if (!wanted.open) this.mobileInspectorOpen.set(false);
+          this.rightVisibility.set(wanted.open);
+          this.rightWidth.set(wanted.width);
+          this.rightExpanded.set(wanted.expanded);
+        });
+      });
+    }
 
     let written = JSON.stringify(this.initial);
     let pending: ShellLayoutState | null = null;
@@ -685,6 +734,7 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
    */
   protected toggleMobileInspector(): void {
     this.mobileInspectorOpen.update((open) => !open);
+    this.rememberDrawer();
   }
 
   /**
@@ -693,6 +743,12 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
    */
   protected closeMobileInspector(): void {
     this.mobileInspectorOpen.set(false);
+    this.rememberDrawer();
+  }
+
+  /** The person opened or shut the drawer: the panel of the session remembers it. */
+  private rememberDrawer(): void {
+    this.panels?.patch(this.panels.key(), { open: this.mobileInspectorOpen() });
   }
 
   /**

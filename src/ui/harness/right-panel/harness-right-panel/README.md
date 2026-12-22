@@ -28,3 +28,60 @@ Tabbed host of the Workspace page `right` slot. Lists the panels registered with
   C36 (workspace host inputs forwarded only when listed) and C41 (Mod+P opens one entry tab with a
   new `focusRequest`, Shift/Alt ignored). Run with
   `NO_COLOR=1 npm run test:frontend -- '../ui/harness/right-panel/**/*.spec.ts'`.
+
+## Instance tabs
+
+`requestRightPanelEntry(id, data, { key, title })` opens one tab per `key`. Such a tab is
+listed only in the session it was opened in (it stays mounted and keeps that workspace's
+inputs, also while the user is in another workspace) and stays open when the mounted
+component's `canClose()` resolves `false`.
+
+## Entry hooks
+
+All optional on `RightPanelEntry`:
+
+An entry gives `component`, or `loadComponent: () => import(...).then(...)` to keep the body out of the
+first load. The loader is asked once when a tab of the entry first exists; the tab shows a loading
+state and, on failure, a Retry button. Hooks and requests work before the component is there, and a
+plugin keeps them in its light `ui/shell` entry.
+
+- `newInstance()`: each pick in the launcher opens a new tab; the host gives the component `instanceKey`
+  (list it in `hostInputs`).
+- `unavailable(openKeys)`: text key of why no further tab may open; the card shows it.
+- `closed(key, context)`: the person closed the tab (cross, Close, Close others, Close all) or its
+  session was archived. Once, also without a mounted component; never on a change of session or
+  workspace, reload or destroy.
+- `tabActions(key, context)`: entries of the tab's right-click menu, above Close.
+- `restore(context)`: tabs the server still holds, asked once per session and page load.
+- `unsaved(key, context)`: marks the tab; `context.state` is what the tab saved. An update with a
+  `workspaceId` changes only that workspace's tabs and recently closed entries.
+- `badge(key, context)`: the context lets a count follow the tab's session.
+- `setRightPanelGuests(entryId, instances)`: tabs the server decides; leaving the list never calls
+  `closed`, closing one does and keeps it closed while listed.
+
+## Opening, closing, reopening
+
+- Closing the last tab (of any pane) closes the panel. Opening an empty panel shows one "New tab".
+- Open or closed is remembered per session from the person's own action; without one it is open when
+  the session has tabs. An empty conversation starts closed.
+- The first message takes the draft's tabs and open state along; an untouched "New tab" stays behind.
+- Right click (or the context menu key) on a tab: Close, Close others, Close all, on the pane of that
+  tab. There is no middle click.
+- "New tab" lists the last 8 tabs closed in the session; reopening takes one out of the list.
+- A close whose answer comes late removes only the chosen tab, in the session where it was chosen.
+
+## Memory only
+
+Tabs, panes, active tab and open state live in `DcfHarnessRightPanelStateService`, per workspace and
+session: they survive a change of session, workspace or route, and are gone after a reload. The 50
+workspaces used last are kept.
+
+## Split panes
+
+Drag a tab to a pane edge to split, to its centre or strip to join; an empty pane goes away;
+dividers resize with `app-shell-resize-handle`. Panels stay mounted while they move.
+
+- `requestRightPanelEntry(id, data, { key, title, side })`: `side: "right"` opens beside the
+  focused pane, `"down"` in the lower pane (split once, joined afterwards).
+- `RightPanelEntry.badge(key?, context?)`: count or short text on the entry's tabs; nothing when empty.
+- `hostInputs: ["savedState", "saveState"]`: state kept with the tab while the page lives.

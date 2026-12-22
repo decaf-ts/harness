@@ -10,6 +10,7 @@ import {
   model,
   output,
   signal,
+  TemplateRef,
   untracked,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -31,6 +32,12 @@ import type { IChatArtifactDiffTheme } from './theme';
 /** Diff layout mode: side-by-side columns or a single inline column. */
 export type ChatArtifactDiffMode = 'side-by-side' | 'inline';
 
+/** What a `lineTemplate` draws: one side of one row. */
+export interface ChatArtifactDiffLineContext {
+  readonly $implicit: AgentChatDiffLine;
+  readonly side: 'previous' | 'current';
+}
+
 interface DiffOperation {
   kind: 'equal' | 'removed' | 'added';
   previous?: AgentChatDiffLine;
@@ -39,11 +46,12 @@ interface DiffOperation {
 
 const MAX_DP_CELLS = 250_000;
 
-function toLines(text: string): string[] {
+function toLines(text: string | readonly string[]): readonly string[] {
+  if (typeof text !== 'string') return text;
   return text.length === 0 ? [] : text.split('\n');
 }
 
-function buildOperations(previous: string[], current: string[]): DiffOperation[] {
+function buildOperations(previous: readonly string[], current: readonly string[]): DiffOperation[] {
   if (previous.length * current.length > MAX_DP_CELLS) {
     return [
       ...previous.map<DiffOperation>((text, index) => ({
@@ -113,11 +121,14 @@ function buildOperations(previous: string[], current: string[]): DiffOperation[]
  * Computes a line diff between two artifact versions, grouping adjacent
  * removals and additions into `changed` rows.
  *
- * @param previousText - Previous artifact text.
- * @param currentText - Current artifact text.
+ * @param previousText - Previous artifact text, or its lines (which tell one empty line from none).
+ * @param currentText - Current artifact text, or its lines.
  * @returns Diff rows ready for side-by-side or inline rendering.
  */
-export function diffAgentChatArtifactText(previousText: string, currentText: string): AgentChatDiffRow[] {
+export function diffAgentChatArtifactText(
+  previousText: string | readonly string[],
+  currentText: string | readonly string[]
+): AgentChatDiffRow[] {
   const operations = buildOperations(toLines(previousText), toLines(currentText));
   const rows: AgentChatDiffRow[] = [];
   let index = 0;
@@ -182,14 +193,25 @@ export function hasAgentChatArtifactChanges(rows: AgentChatDiffRow[]): boolean {
 export class DcfChatArtifactDiffComponent implements IDecafComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
-  /** Previous artifact text. */
-  readonly previous = input<string>('');
-  /** Current artifact text. */
-  readonly current = input<string>('');
+  /** Previous artifact text, or its lines. */
+  readonly previous = input<string | readonly string[]>('');
+  /** Current artifact text, or its lines. */
+  readonly current = input<string | readonly string[]>('');
   /** Controlled diff mode. */
   readonly mode = input<ChatArtifactDiffMode | null>(null);
   /** Whether the mode toggle is rendered. */
   readonly showToggle = input<boolean>(true);
+  /** Number of the first line of the previous text, for one hunk of a larger file. */
+  readonly previousStart = input(1);
+  /** Number of the first line of the current text. */
+  readonly currentStart = input(1);
+  /** Whether the header with the caption, the statistics and the toggle is rendered. */
+  readonly showHeader = input(true);
+  /**
+   * Draws the text of a line in inline mode. With it the rows show both line numbers, and equal
+   * texts render their lines instead of the "no changes" state.
+   */
+  readonly lineTemplate = input<TemplateRef<ChatArtifactDiffLineContext> | null>(null);
 
   readonly className = input('');
   readonly uid = input(`dcf-chat-artifact-diff-${generateRandomValue()}`);
@@ -208,7 +230,17 @@ export class DcfChatArtifactDiffComponent implements IDecafComponent {
   readonly activeMode = computed<ChatArtifactDiffMode>(() => this.mode() ?? this.internalMode() ?? 'side-by-side');
 
   /** Diff rows computed from the two texts. */
-  readonly rows = computed(() => diffAgentChatArtifactText(this.previous(), this.current()));
+  readonly rows = computed(() => {
+    const rows = diffAgentChatArtifactText(this.previous(), this.current());
+    const previous = this.previousStart() - 1;
+    const current = this.currentStart() - 1;
+    if (!previous && !current) return rows;
+    return rows.map((row) => ({
+      ...row,
+      ...(row.previous ? { previous: { ...row.previous, number: row.previous.number + previous } } : {}),
+      ...(row.current ? { current: { ...row.current, number: row.current.number + current } } : {}),
+    }));
+  });
 
   /** Whether the texts differ. */
   readonly changed = computed(() => hasAgentChatArtifactChanges(this.rows()));
