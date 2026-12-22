@@ -15,6 +15,7 @@ import {
   join,
   relative,
   resolve,
+  sep,
 } from "node:path";
 import { Logging } from "@decaf-ts/logging";
 import {
@@ -720,7 +721,22 @@ export class SkillFsProvider implements SkillProvider {
     ) {
       return;
     }
-    const notify = (): void => {
+    const relativeTarget = relative(ancestor, root);
+    const targetSegment = relativeTarget.split(sep)[0];
+    const notify = (
+      _eventType: string,
+      filename?: string | Buffer | null
+    ): void => {
+      if (filename !== undefined && filename !== null) {
+        const name = String(filename);
+        if (
+          name !== targetSegment &&
+          !name.startsWith(`${targetSegment}/`) &&
+          !name.startsWith(`${targetSegment}${sep}`)
+        ) {
+          return;
+        }
+      }
       this.schedule();
       this.closeAncestor(root);
       void this.ensureWatched(root);
