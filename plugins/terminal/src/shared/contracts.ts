@@ -157,3 +157,154 @@ export interface TerminalHarnessBundle {
    */
   register(ctx: TerminalBundleContext): void | Promise<void>;
 }
+
+/** Status of one PTY process, carried by `TerminalPtyInfo.status`. */
+export type TerminalPtyStatus =
+  | { kind: "running"; state: "running" }
+  | {
+      kind: "exited";
+      state: "exited" | "failed";
+      exitCode: number | null;
+      signal?: string | null;
+    };
+
+/** Owner-visible metadata carried by PTY snapshot and state frames. */
+export interface TerminalPtyInfo {
+  /** Backend PTY session id. */
+  sessionId: string;
+  /** Session type reported by the PTY runtime. */
+  type?: string;
+  /** Optional human-readable session name. */
+  name?: string;
+  /** Optional process id. */
+  pid?: number;
+  /** Current process status. */
+  status: TerminalPtyStatus;
+}
+
+/** Complete rendered screen returned by the open and reconnect routes. */
+export interface TerminalPtySnapshotFrame {
+  /** Frame discriminator. */
+  type: "snapshot";
+  /** Monotonic screen revision used to skip unchanged polls. */
+  sequence: number;
+  /** Last rendered screen text reported by the runtime. */
+  screen: string;
+  /** Rendered screen lines; joined with CRLF before an emulator reset. */
+  lines: readonly string[];
+  /** Total scrollback line count reported by the runtime. */
+  totalLines?: number;
+  /** Session metadata and process status. */
+  info: TerminalPtyInfo;
+  /** Whether the backend accepts input for the session. */
+  writable: boolean;
+  /** Optional message of the day included by `open`. */
+  motd?: string;
+}
+
+/** Incremental scrollback page returned by the output route. */
+export interface TerminalPtyOutputFrame {
+  /** Frame discriminator. */
+  type: "output";
+  /** Screen revision at the time of the read. */
+  sequence: number;
+  /** Session the output belongs to. */
+  sessionId: string;
+  /** Output text of the page. */
+  text: string;
+  /** Total scrollback line count reported by the runtime. */
+  totalLines: number;
+  /** First line of the page. */
+  lineBegin: number;
+  /** Last line of the page. */
+  lineEnd: number;
+  /** Whether the page was cut by the byte limit. */
+  truncated: boolean;
+}
+
+/** State frame returned by resize and close requests. */
+export interface TerminalPtyStateFrame {
+  /** Frame discriminator. */
+  type: "state";
+  /** Session metadata and process status. */
+  info: TerminalPtyInfo;
+  /** Whether the backend accepts input for the session. */
+  writable: boolean;
+}
+
+/** Acknowledgement frame returned by input requests. */
+export interface TerminalPtyAckFrame {
+  /** Frame discriminator. */
+  type: "ack";
+  /** Session the input was written to. */
+  sessionId: string;
+  /** Whether the backend accepted the write. */
+  accepted: boolean;
+  /** Optional signal echoed by the runtime. */
+  signal?: string;
+  /** Optional target process group echoed by the runtime. */
+  targetPgid?: number;
+}
+
+/**
+ * @description Transport the terminal panel drives a PTY session through
+ * @summary Implement it to give the terminal another backend; the default implementation calls the
+ * `/terminal/pty/sessions` routes.
+ * @interface TerminalPtyTransport
+ * @category Plugins
+ * @memberOf module:harness-terminal
+ */
+export interface TerminalPtyTransport {
+  /**
+   * Open a new persistent PTY session for one owner.
+   * @param {string} owner - PTY owner resolved from the host session id.
+   * @param {object} [request] - Optional spawn request body; sent as `{}` when absent.
+   * @returns {Promise<TerminalPtySnapshotFrame>} Initial snapshot frame.
+   */
+  open(
+    owner: string,
+    request?: Record<string, unknown>
+  ): Promise<TerminalPtySnapshotFrame>;
+  /**
+   * Read the current rendered screen of a session.
+   * @param {string} owner - PTY owner.
+   * @param {string} id - Backend PTY session id.
+   * @returns {Promise<TerminalPtySnapshotFrame>} Current snapshot frame.
+   */
+  reconnect(owner: string, id: string): Promise<TerminalPtySnapshotFrame>;
+  /**
+   * Write raw input to a session.
+   * @param {string} owner - PTY owner.
+   * @param {string} id - Backend PTY session id.
+   * @param {string} data - Raw bytes from the emulator data event.
+   * @param {boolean} [submit] - Whether the backend appends a newline; defaults to `false`.
+   * @returns {Promise<TerminalPtyAckFrame>} Acknowledgement frame.
+   */
+  input(
+    owner: string,
+    id: string,
+    data: string,
+    submit?: boolean
+  ): Promise<TerminalPtyAckFrame>;
+  /**
+   * Resize the PTY screen grid.
+   * @param {string} owner - PTY owner.
+   * @param {string} id - Backend PTY session id.
+   * @param {number} cols - Integer column count.
+   * @param {number} rows - Integer row count.
+   * @returns {Promise<TerminalPtyStateFrame>} State frame after the resize.
+   */
+  resize(
+    owner: string,
+    id: string,
+    cols: number,
+    rows: number
+  ): Promise<TerminalPtyStateFrame>;
+  /**
+   * Close a session and terminate its process.
+   * @param {string} owner - PTY owner.
+   * @param {string} id - Backend PTY session id.
+   * @returns {Promise<TerminalPtyStateFrame>} Exited state frame.
+   */
+  close(owner: string, id: string): Promise<TerminalPtyStateFrame>;
+}

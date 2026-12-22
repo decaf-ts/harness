@@ -9,8 +9,9 @@
  * {@link TerminalSurfaceService}, and the `/terminal/interactions` routes in
  * {@link TerminalController}. The package is loaded as an allowlist-gated
  * harness plugin through {@link terminalBundle}. Layout is v2: `shared/` holds
- * the persisted and settings models, pure contracts, config, and errors;
- * `backend/` holds the services, tools, controller, and bundle registration;
+ * the persisted and settings models, pure contracts, defaults, and errors;
+ * `backend/` holds the services, tools, controller, server config, and bundle
+ * registration;
  * `ui/` exposes the decorated models for the client contribution plane.
  */
 export * from "./shared/index";

@@ -5,12 +5,14 @@ import type {
   TerminalPtyAckFrame,
   TerminalPtyInfo,
   TerminalPtyOutputFrame,
-  TerminalPtyRuntime,
-  TerminalPtyRuntimeLoader,
   TerminalPtySnapshotFrame,
-  TerminalPtySpawnRequest,
   TerminalPtyStateFrame,
   TerminalPtyStatus,
+} from "../../shared/contracts";
+import type {
+  TerminalPtyRuntime,
+  TerminalPtyRuntimeLoader,
+  TerminalPtySpawnRequest,
 } from "./types";
 
 function toStatus(status: {

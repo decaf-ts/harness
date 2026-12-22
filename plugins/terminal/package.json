@@ -23,14 +23,14 @@
     },
     "./bundle": {
       "import": {
-        "types": "./lib/types/bundle.d.mts",
-        "default": "./lib/esm/bundle.js"
+        "types": "./lib/types/backend/bundle.d.mts",
+        "default": "./lib/esm/backend/bundle.js"
       },
       "require": {
-        "types": "./lib/types/bundle.d.cts",
-        "default": "./lib/cjs/bundle.cjs"
+        "types": "./lib/types/backend/bundle.d.cts",
+        "default": "./lib/cjs/backend/bundle.cjs"
       },
-      "default": "./lib/esm/bundle.js"
+      "default": "./lib/esm/backend/bundle.js"
     },
     "./shared": {
       "import": {
@@ -120,13 +120,60 @@
     "@decaf-ts/db-decorators": "^1.0.0",
     "@decaf-ts/decoration": "^1.0.0",
     "@decaf-ts/decorator-validation": "^1.26.1",
+    "@decaf-ts/ui-decorators": "^1.8.0",
+    "reflect-metadata": "^0.2.2"
+  },
+  "peerDependencies": {
+    "@angular/common": "^21.2.17",
+    "@angular/core": "^21.2.17",
+    "@decaf-ts/for-angular": "^1.7.2",
     "@decaf-ts/for-nest": "^1.2.0",
+    "@decaf-ts/harness": "^0.5.0",
     "@decaf-ts/harness-plugin-sdk": "^0.5.0",
     "@decaf-ts/integrations": "^1.8.0",
     "@decaf-ts/logging": "^1.0.0",
-    "@decaf-ts/ui-decorators": "^1.8.0",
     "@nestjs/common": "^12.5.1",
-    "reflect-metadata": "^0.2.2"
+    "@ngx-translate/core": "^17.0.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@angular/common": {
+      "optional": true
+    },
+    "@angular/core": {
+      "optional": true
+    },
+    "@decaf-ts/for-angular": {
+      "optional": true
+    },
+    "@decaf-ts/for-nest": {
+      "optional": true
+    },
+    "@decaf-ts/harness": {
+      "optional": true
+    },
+    "@decaf-ts/harness-plugin-sdk": {
+      "optional": true
+    },
+    "@decaf-ts/integrations": {
+      "optional": true
+    },
+    "@decaf-ts/logging": {
+      "optional": true
+    },
+    "@nestjs/common": {
+      "optional": true
+    },
+    "@ngx-translate/core": {
+      "optional": true
+    },
+    "@xterm/addon-fit": {
+      "optional": true
+    },
+    "@xterm/xterm": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=20.0.0"

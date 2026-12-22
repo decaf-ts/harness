@@ -1,4 +1,5 @@
 import { LoggedEnvironment } from "@decaf-ts/logging";
+import { TERMINAL_DEFAULTS } from "../shared/constants";
 
 /**
  * @description Environment shape consumed by the terminal plugin
@@ -37,7 +38,7 @@ export interface TerminalEnvironmentShape {
 
 /**
  * @description Accumulated process environment for the terminal plugin
- * @summary Built from the defaults below through
+ * @summary Built from {@link TERMINAL_DEFAULTS} through
  * `LoggedEnvironment.accumulate`, so nested `terminal__...` variables override
  * them. Questions and approvals are enabled with a five-minute timeout and the
  * web surface is enabled.
@@ -55,17 +56,5 @@ export interface TerminalEnvironmentShape {
  */
 export const TerminalEnvironment =
   LoggedEnvironment.accumulate<TerminalEnvironmentShape>({
-    terminal: {
-      questions: {
-        enabled: true,
-        timeoutMs: 300_000,
-      },
-      approval: {
-        enabled: true,
-        timeoutMs: 300_000,
-      },
-      surface: {
-        enabled: true,
-      },
-    },
+    terminal: TERMINAL_DEFAULTS,
   });

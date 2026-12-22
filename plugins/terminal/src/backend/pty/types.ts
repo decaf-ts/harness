@@ -1,70 +1,12 @@
 /**
- * Terminal-plugin PTY parity contract.
+ * Terminal-plugin PTY runtime seam.
  *
- * These shapes mirror the upstream terminal controller frame vocabulary
- * (`snapshot` / `output` / `state` / `ack`) while staying structural so the
- * plugin can consume the packaged `@decaf-ts/integrations` PTY registry without
- * importing its concrete classes at build time.
+ * The spawn request and the runtime surface stay structural so the plugin can
+ * consume the packaged `@decaf-ts/integrations` PTY registry without importing
+ * its concrete classes at build time. The frames the controller answers with
+ * (`snapshot` / `output` / `state` / `ack`) are declared in
+ * `shared/contracts.ts`, because the client reads them too.
  */
-
-/** Normalized session status exposed to controllers and tests. */
-export type TerminalPtyStatus =
-  | { kind: "running"; state: "running" }
-  | {
-      kind: "exited";
-      state: "exited" | "failed";
-      exitCode: number | null;
-      signal: NodeJS.Signals | null;
-    };
-
-/** Owner-visible session metadata carried by snapshot and state frames. */
-export interface TerminalPtyInfo {
-  sessionId: string;
-  type: string;
-  name?: string;
-  pid?: number;
-  status: TerminalPtyStatus;
-}
-
-/** Initial/reconnect frame: a complete bounded screen. */
-export interface TerminalPtySnapshotFrame {
-  type: "snapshot";
-  sequence: number;
-  screen: string;
-  lines: readonly string[];
-  totalLines: number;
-  info: TerminalPtyInfo;
-  writable: boolean;
-  motd?: string;
-}
-
-/** Incremental/scrollback output frame. */
-export interface TerminalPtyOutputFrame {
-  type: "output";
-  sequence: number;
-  sessionId: string;
-  text: string;
-  totalLines: number;
-  lineBegin: number;
-  lineEnd: number;
-  truncated: boolean;
-}
-
-/** Metadata/state frame. */
-export interface TerminalPtyStateFrame {
-  type: "state";
-  info: TerminalPtyInfo;
-  writable: boolean;
-}
-
-/** Ordered command acknowledgement. */
-export interface TerminalPtyAckFrame {
-  type: "ack";
-  sessionId: string;
-  accepted: boolean;
-  signal?: string;
-  targetPgid?: number;
-}
 
 /** Spawn request accepted by the PTY parity service. */
 export interface TerminalPtySpawnRequest {

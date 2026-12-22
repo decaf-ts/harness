@@ -1,4 +1,5 @@
 export * from "./bundle";
+export * from "./config";
 export * from "./http/TerminalController";
 export * from "./services/TerminalApprovalService";
 export * from "./services/TerminalInteractionService";

@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import { TerminalEnvironment } from "../shared/config";
+import { TerminalEnvironment } from "./config";
 import type {
   TerminalBundleContext,
   TerminalHarnessBundle,
