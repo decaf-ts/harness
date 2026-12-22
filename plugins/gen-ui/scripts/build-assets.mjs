@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* global process */
 /**
  * @module plugins/gen-ui/scripts/build-assets
  * @description Copies the installed lazy rendering engines into the plugin asset folder.
@@ -14,6 +13,7 @@
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
+import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");

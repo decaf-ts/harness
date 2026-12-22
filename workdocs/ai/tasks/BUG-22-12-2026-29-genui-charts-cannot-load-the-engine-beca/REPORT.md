@@ -119,7 +119,11 @@ Test Suites: 1 passed, 1 total
 Tests:       2 passed, 2 total
 ```
 
-ESLint on the changed script and test: `ESLint: No issues found`.
+ESLint: the original fix carried `/* global process */`, which both the root and the plugin
+ESLint configs reject (`no-redeclare`, `'process' is already defined as a built-in global
+variable`); fix round 1 replaced it with `import process from "node:process"`. At the round-1 head
+`./node_modules/.bin/eslint plugins/gen-ui/scripts` from the repository root and
+`../../node_modules/.bin/eslint scripts` from `plugins/gen-ui` both exit 0.
 
 Scratch build (`npm --prefix plugins/gen-ui run build` on a copy of the plugin at the fix head
 with `node_modules` linked):
