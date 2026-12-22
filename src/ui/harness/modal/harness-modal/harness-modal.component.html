@@ -1,0 +1,44 @@
+@if (open()) {
+  <div
+    #overlay
+    popover="manual"
+    role="presentation"
+    [ngClass]="[theme.overlay, backdropBlur() ? theme.overlayBlur : '']"
+    (pointerdown)="handleOverlayPointerdown($event)"
+    (click)="handleOverlayClick($event)"
+  >
+    <section
+      #dialog
+      [ngClass]="[theme.dialog, className()]"
+      role="dialog"
+      aria-modal="true"
+      tabindex="-1"
+      data-testid="modal-dialog"
+      [attr.aria-label]="title()"
+      [attr.data-shortcut-modal]="shortcutModal() || null"
+    >
+      <header [ngClass]="theme.header" data-testid="modal-header">
+        <div [ngClass]="theme.heading">
+          <h2 [ngClass]="theme.title">{{ title() }}</h2>
+        </div>
+        <div [ngClass]="theme.controls">
+          <span [title]="closeLabel() || ('harness.modal.close' | translate)">
+            <ngx-decaf-button
+              type="button"
+              color="default"
+              fill="clear"
+              size="small"
+              [className]="theme.iconButton"
+              [ariaLabel]="closeLabel() || ('harness.modal.close' | translate)"
+              data-testid="modal-close"
+              (clickEvent)="handleClose()"
+            >
+              <ngx-decaf-icon name="x" size="small" aria-hidden="true" />
+            </ngx-decaf-button>
+          </span>
+        </div>
+      </header>
+      <ng-content />
+    </section>
+  </div>
+}

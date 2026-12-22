@@ -291,6 +291,7 @@ export {
   isValidProvider,
   looksLikeRawSecret,
 } from "./projects/scoping-validation";
+export { DcfHarnessModalComponent } from "./modal/harness-modal/harness-modal.component";
 export { DcfHarnessNewWorkspaceDialogComponent } from "./workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component";
 export { HarnessWorkspacesPage } from "./workspaces/harness-workspaces-page/harness-workspaces-page.component";
 export { HarnessWorkspacesList } from "./workspaces/harness-workspaces-list/harness-workspaces-list.component";
