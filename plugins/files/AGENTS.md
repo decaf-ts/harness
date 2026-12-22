@@ -78,6 +78,12 @@ allowlist.
 - Directory symlinks are indexed but not descended outside the canonical root
   (audit F-1). Regex file filters are length-capped and nested-quantifier
   patterns are rejected (audit F-2).
+- Download opens with `O_NOFOLLOW | O_NONBLOCK` and proves the opened regular
+  file is at a fresh canonical path inside the fresh canonical root by matching
+  the handle `dev`/`ino` to a post-open `stat`; swapped links answer 403 with no
+  bytes. `POST /files/open` re-resolves the canonical target right before the
+  launch; the external opener opens the path afterwards, so the check-to-open
+  window belongs to that program.
 - No `eval`, no `new Function`, no schemastery, no network calls, no secret
   reads; schemas stay in code.
 

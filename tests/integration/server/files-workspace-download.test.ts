@@ -1,5 +1,13 @@
 import "reflect-metadata";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  mkdirSync,
+  mkdtempSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
@@ -120,5 +128,62 @@ describe("harness server integration: workspace files download route", () => {
     const unauthorized = await download("text.txt", {});
     expect(unauthorized.status).toBe(401);
     expect(unauthorized.text).not.toContain(textContent);
+  });
+
+  test("C25 download refuses a symlink swapped between the check and the open with no bytes", async () => {
+    const racePath = join(workspaceRoot, "race.txt");
+    const secretPath = join(outsideRoot, "secret.txt");
+    writeFileSync(racePath, "safe-content", "utf8");
+    const togglerCode = `
+      const fs = require("node:fs");
+      const path = process.env.RACE_PATH;
+      const secret = process.env.RACE_SECRET;
+      for (;;) {
+        try { fs.unlinkSync(path); } catch {}
+        try { fs.symlinkSync(secret, path); } catch {}
+        try { fs.unlinkSync(path); } catch {}
+        try { fs.writeFileSync(path, "safe-content"); } catch {}
+      }
+    `;
+    const toggler = spawn(process.execPath, ["-e", togglerCode], {
+      env: { ...process.env, RACE_PATH: racePath, RACE_SECRET: secretPath },
+      stdio: "ignore",
+    });
+    let escaped = 0;
+    let leakedOnError = 0;
+    let attempts = 0;
+    try {
+      const deadline = Date.now() + 1800;
+      await Promise.all(
+        Array.from({ length: 12 }, async () => {
+          while (Date.now() < deadline) {
+            attempts += 1;
+            try {
+              const response = await fetch(downloadUrl(workspaceId, "race.txt"), {
+                headers: bearer,
+              });
+              const text = await response.text();
+              if (text.includes("outside-secret")) {
+                if (response.status === 200) escaped += 1;
+                else leakedOnError += 1;
+              }
+            } catch {
+              // Connection resets during the swap are fine.
+            }
+          }
+        })
+      );
+    } finally {
+      toggler.kill("SIGKILL");
+      await once(toggler, "exit").catch(() => undefined);
+      try {
+        unlinkSync(racePath);
+      } catch {
+        // already gone
+      }
+      writeFileSync(racePath, "safe-content", "utf8");
+    }
+    expect(attempts).toBeGreaterThan(0);
+    expect({ escaped, leakedOnError }).toEqual({ escaped: 0, leakedOnError: 0 });
   });
 });

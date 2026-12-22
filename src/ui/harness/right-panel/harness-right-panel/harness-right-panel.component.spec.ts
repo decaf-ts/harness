@@ -239,6 +239,146 @@ describe('HarnessRightPanelComponent external requests', () => {
     fixture.destroy();
   });
 
+  it('[C41] Mod+P uses a capture listener when a focused child stops propagation', async () => {
+    disposeExtraEntries.push(
+      registerRightPanelEntry({
+        id: FILES_PANEL_ID,
+        labelKey: 'test.files.label',
+        descriptionKey: 'test.files.description',
+        icon: 'folder-open',
+        order: 20,
+        registrant: 'test',
+        component: TestShortcutPreviewComponent,
+        shortcut: 'Mod+P',
+      })
+    );
+    configure();
+    const fixture = mount();
+    const textarea = document.createElement('textarea');
+    document.body.appendChild(textarea);
+    textarea.addEventListener('keydown', (event) => event.stopPropagation());
+    textarea.focus();
+    const event = new KeyboardEvent('keydown', {
+      key: 'p',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    try {
+      textarea.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(shortcutFocus(fixture)).toBe('1');
+      });
+    } finally {
+      textarea.remove();
+      fixture.destroy();
+    }
+  });
+
+  it('[C41] Mod+P does not steal the key from an open modal', async () => {
+    disposeExtraEntries.push(
+      registerRightPanelEntry({
+        id: FILES_PANEL_ID,
+        labelKey: 'test.files.label',
+        descriptionKey: 'test.files.description',
+        icon: 'folder-open',
+        order: 20,
+        registrant: 'test',
+        component: TestShortcutPreviewComponent,
+        shortcut: 'Mod+P',
+      })
+    );
+    configure();
+    const fixture = mount();
+    const modal = document.createElement('div');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    const button = document.createElement('button');
+    modal.appendChild(button);
+    document.body.appendChild(modal);
+    button.focus();
+    const event = new KeyboardEvent('keydown', {
+      key: 'p',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    try {
+      button.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      fixture.detectChanges();
+      expect(shortcutFocus(fixture)).toBeNull();
+      expect(pendingRightPanelRequest()).toBeNull();
+    } finally {
+      modal.remove();
+      fixture.destroy();
+    }
+  });
+
+  it('[C41] Mod+P does not steal the key from an open modal when dispatch target is the document', async () => {
+    disposeExtraEntries.push(
+      registerRightPanelEntry({
+        id: FILES_PANEL_ID,
+        labelKey: 'test.files.label',
+        descriptionKey: 'test.files.description',
+        icon: 'folder-open',
+        order: 20,
+        registrant: 'test',
+        component: TestShortcutPreviewComponent,
+        shortcut: 'Mod+P',
+      })
+    );
+    configure();
+    const fixture = mount();
+    const modal = document.createElement('div');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    document.body.appendChild(modal);
+    const event = new KeyboardEvent('keydown', {
+      key: 'p',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    try {
+      document.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      fixture.detectChanges();
+      expect(shortcutFocus(fixture)).toBeNull();
+    } finally {
+      modal.remove();
+      fixture.destroy();
+    }
+  });
+
+  it('[C41] Mod+P listener is removed when the panel is destroyed', () => {
+    disposeExtraEntries.push(
+      registerRightPanelEntry({
+        id: FILES_PANEL_ID,
+        labelKey: 'test.files.label',
+        descriptionKey: 'test.files.description',
+        icon: 'folder-open',
+        order: 20,
+        registrant: 'test',
+        component: TestShortcutPreviewComponent,
+        shortcut: 'Mod+P',
+      })
+    );
+    configure();
+    const fixture = mount();
+    fixture.destroy();
+    const event = new KeyboardEvent('keydown', {
+      key: 'p',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   it('[C41] Mod+P opens one entry tab with a new focus request and ignores Shift or Alt', async () => {
     const disposes = [
       registerRightPanelEntry({

@@ -84,8 +84,10 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`, `watch`,
   lists rules newest first with enable checkbox, path and remove control, adds
   a rule at the top, refuses invalid input with the dsh reason text, offers
   `Respect ignore files (.gitignore, etc.)` checked by default and a restore
-  control only while the list differs from the defaults. Rule edits persist on
-  panel close; the eye and `.gitignore` checkbox persist at once. Storage key
+  control only while the list differs from the defaults. Escape or the close
+  control closes it and returns focus to the settings toggle (or the search
+  field). Rule edits persist on panel close; the eye and `.gitignore` checkbox
+  persist at once. Storage key
   `dcf-harness-workspace-files-search.v1` stores preferences per workspace root
   and only the fields that differ from the defaults; malformed values read as
   defaults.
@@ -112,7 +114,9 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`, `watch`,
   follows the measured width: push at 560 px or more, overlay from 400 to
   559 px, fill under 400 px; default width 260 px, minimum 180 px, maximum
   width less 336 px (push) or less 120 px (overlay). At fill width opening a
-  file hides the tree; the toggle brings it back. The separator exposes
+  file hides the tree; the toggle brings it back and the overlay toolbar shows
+  a close control (`workspace-files-tree-close`) to dismiss it without opening
+  another row. The separator exposes
   `role="separator"`, `aria-orientation="vertical"` and min/max/now value
   attributes; ArrowLeft/ArrowRight step 20 px and Home/End jump to the bounds;
   dragging clamps too.
@@ -141,7 +145,7 @@ Static testids only; no dynamic testid or generated id:
   `workspace-files-respect-gitignore`, `workspace-files-restore-rules`,
   `workspace-files-hidden-toggle`, `workspace-files-list`,
   `workspace-files-entry` (every row, with `data-path` and `data-entry-type`),
-  `workspace-files-level-state`, `workspace-files-truncated`,
+  `workspace-files-tree-close` (fill-width overlay), `workspace-files-level-state`, `workspace-files-truncated`,
   `workspace-files-results`, `workspace-files-search-results`,
   `workspace-files-search-empty`, `workspace-files-filter-hint`,
   `workspace-files-search-truncated`, `workspace-files-search-incomplete`,
@@ -171,7 +175,9 @@ panel-title keys stay `harness.workspace.rightPanel.files.*`.
   `WORKSPACE_FILES_CHAT`. The right panel entry and `Mod+P` live in the app
   shell and right-panel host, not here.
 - **Object URLs** are tracked and revoked on replacement, close, workspace
-  switch and destroy. Do not create a plain download link.
+  switch, download click (next turn) and destroy. Do not create a plain
+  download link; Save as... uses the same download fallback when no picker is
+  available.
 - **Rule edits save on close**; eye and `.gitignore` save at once without
   persisting pending rule edits. Only changed fields go to
   `dcf-harness-workspace-files-search.v1`.

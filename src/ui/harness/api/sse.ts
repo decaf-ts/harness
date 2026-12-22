@@ -103,7 +103,7 @@ export async function readSseStream(url: string, options: ReadSseOptions): Promi
     if (!signal.aborted) {
       const status = response.status;
       const error = Object.assign(
-        new Error(`Workflow stream rejected with status ${status}`),
+        new Error(`Stream rejected with status ${status}`),
         { status }
       );
       options.onError?.(error);

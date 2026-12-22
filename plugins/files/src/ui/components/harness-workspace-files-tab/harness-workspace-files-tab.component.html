@@ -260,6 +260,27 @@
               />
             </ngx-decaf-button>
           </span>
+          @if (currentFile() && layoutMode() === 'fill') {
+            <span
+              [class]="theme.tooltipHost"
+              [ngx-decaf-tooltip]="{
+                text: ('harness.workspaces.files.closeTree' | translate),
+                limit: 0,
+                position: 'bottom'
+              }"
+            >
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.iconButton"
+                [ariaLabel]="'harness.workspaces.files.closeTree' | translate"
+                data-testid="workspace-files-tree-close"
+                (clickEvent)="handleToggleTree()"
+              >
+                <ngx-decaf-icon name="x" [size]="16" aria-hidden="true" />
+              </ngx-decaf-button>
+            </span>
+          }
         </div>
         @if (!workspaceId()) {
           <p

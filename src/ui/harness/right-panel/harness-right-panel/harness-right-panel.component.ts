@@ -15,11 +15,11 @@
  * @class HarnessRightPanelComponent
  * @memberOf module:ui/harness/right-panel/harness-right-panel/harness-right-panel.component
  */
-import { CommonModule } from "@angular/common";
+import { CommonModule, DOCUMENT } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
-  HostListener,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -85,8 +85,12 @@ export class HarnessRightPanelComponent {
   });
   private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE);
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
   private tabSeq = 0;
   private shortcutSeq = 0;
+  private readonly onDocumentKeydown = (event: Event): void =>
+    this.handleModP(event as KeyboardEvent);
 
   /** Registered panel plugins, sorted by order. */
   protected readonly entries = rightPanelEntries;
@@ -115,6 +119,16 @@ export class HarnessRightPanelComponent {
 
   constructor() {
     this.handleAddTab();
+    // Capture phase so a focused terminal (xterm) or another descendant cannot
+    // swallow Mod+P before the panel sees it. Removed with the panel.
+    this.document.addEventListener("keydown", this.onDocumentKeydown, {
+      capture: true,
+    });
+    this.destroyRef.onDestroy(() =>
+      this.document.removeEventListener("keydown", this.onDocumentKeydown, {
+        capture: true,
+      })
+    );
     effect(() => {
       const request = pendingRightPanelRequest();
       if (!request) return;
@@ -273,22 +287,61 @@ export class HarnessRightPanelComponent {
 
   /**
    * @description Opens the entry bound to Mod+P (Ctrl+P on Windows/Linux, Meta+P on macOS).
-   * @summary Ignores keys with Shift or Alt and entries without the shortcut; prevents the
-   * browser print dialog and requests the matching entry with a fresh `focusRequest`.
+   * @summary Runs on the document capture phase so focused children (the terminal textarea)
+   * cannot swallow the key; ignores keys with Shift or Alt, entries without the shortcut and
+   * while a modal dialog is open. Prevents the browser print dialog and requests the matching
+   * entry with a fresh `focusRequest`.
    * @param {KeyboardEvent} event - Document keydown.
    * @returns {void}
    */
-  @HostListener("document:keydown", ["$event"])
   protected handleModP(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing) return;
     if (event.shiftKey || event.altKey) return;
     if (!event.ctrlKey && !event.metaKey) return;
     if (event.key.toLowerCase() !== "p" && event.code !== "KeyP") return;
+    if (this.hasOpenModal()) return;
     const entry = this.entries().find((candidate) => candidate.shortcut === "Mod+P");
     if (!entry) return;
     event.preventDefault();
     this.shortcutSeq += 1;
     requestRightPanelEntry(entry.id, { focusRequest: this.shortcutSeq });
+  }
+
+  /** Whether a modal dialog is open in the document (leave its keys alone). */
+  private hasOpenModal(): boolean {
+    const dialogs = Array.from(
+      this.document.querySelectorAll<HTMLElement>(
+        '[role="dialog"][aria-modal="true"], dialog[open]'
+      )
+    );
+    for (const dialog of dialogs) {
+      if (dialog.hidden || dialog.closest("[hidden]")) continue;
+      if (dialog.getAttribute("aria-hidden") === "true") continue;
+      const overlay = dialog.closest<HTMLElement>("[popover]");
+      if (overlay && typeof overlay.matches === "function") {
+        try {
+          if (!overlay.matches(":popover-open")) continue;
+        } catch {
+          // Older engines without :popover-open keep the dialog open.
+        }
+      }
+      const checkVisibility = (
+        dialog as HTMLElement & {
+          checkVisibility?: (options?: Record<string, boolean>) => boolean;
+        }
+      ).checkVisibility;
+      if (
+        typeof checkVisibility === "function" &&
+        !checkVisibility.call(dialog, {
+          checkVisibilityCSS: true,
+          checkOpacity: true,
+        })
+      ) {
+        continue;
+      }
+      return true;
+    }
+    return false;
   }
 
   /** Roving keyboard navigation across the tabs (ArrowLeft/ArrowRight wrap, Home/End jump). */

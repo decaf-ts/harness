@@ -1063,7 +1063,20 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     if (!this.searchSettingsOpen()) return;
     this.searchSettingsOpen.set(false);
     this.persistRuleEdits();
+    this.focusAfterSearchSettingsClose();
     if (this.searchText().trim()) this.runSearch();
+  }
+
+  /** Returns focus from the removed settings panel to its toggle, or the search field. */
+  private focusAfterSearchSettingsClose(): void {
+    const toggle = this.host.nativeElement.querySelector<HTMLButtonElement>(
+      '[data-testid="workspace-files-search-settings-toggle"] button'
+    );
+    if (toggle) {
+      toggle.focus();
+      return;
+    }
+    this.focusSearchField();
   }
 
   protected handleNewRuleInput(value: unknown): void {
@@ -1558,6 +1571,8 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
+    // The click has handed the blob to the browser; release the URL on the next turn.
+    setTimeout(() => this.revokeObjectUrl(url), 0);
   }
 
   private async saveFileAs(

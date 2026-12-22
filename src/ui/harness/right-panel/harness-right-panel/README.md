@@ -6,10 +6,12 @@ Tabbed host of the Workspace page `right` slot. Lists the panels registered with
 - The app registers the entries and provides `HARNESS_UI_API_BASE` and `HARNESS_UI_API_TOKEN`.
 - Entries with `showInLauncher: false` never render a launcher card; they open only through
   `requestRightPanelEntry(id, data?)` from the same registry module.
-- An entry may declare `shortcut: 'Mod+P'`. While the panel is mounted, Ctrl+P or Meta+P
-  without Shift or Alt calls `preventDefault` and requests that entry with a fresh
-  `focusRequest` (`files.panel` in the app); the root shell watches the same request signal and
-  opens the right region or the narrow drawer.
+- An entry may declare `shortcut: 'Mod+P'`. While the panel is mounted, a capture-phase
+  document listener handles Ctrl+P or Meta+P without Shift or Alt (so a focused terminal
+  cannot swallow it), calls `preventDefault` and requests that entry with a fresh
+  `focusRequest` (`files.panel` in the app); it skips when a modal dialog is open and is
+  removed on destroy. The root shell watches the same request signal and opens the right
+  region or the narrow drawer.
 - Host context inputs come from the active workspace and settings: `sessionId`, `workspaceId`,
   `workspacePath`, `defaultEditor`, `apiBaseUrl` and `apiToken`; only names listed in the
   entry's `hostInputs` are forwarded.

@@ -1089,6 +1089,46 @@ describe("HarnessWorkspaceFilesTab search", () => {
     fixture.destroy();
   });
 
+  it("Escape in the search settings returns focus to the settings toggle", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts")] });
+    const fixture = mount({ workspaceId: "w1" });
+    document.body.appendChild(rootOf(fixture));
+    await flush(fixture);
+    await openSearch(fixture);
+    const settingsToggle = byTestId(
+      fixture,
+      "workspace-files-search-settings-toggle"
+    )?.querySelector("button") as HTMLButtonElement;
+    settingsToggle.click();
+    fixture.detectChanges();
+    expect(byTestId(fixture, "workspace-files-search-settings")).not.toBeNull();
+    const close = byTestId(fixture, "workspace-files-settings-close")?.querySelector(
+      "button"
+    ) as HTMLButtonElement;
+    close.focus();
+    expect(document.activeElement).toBe(close);
+    close.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    fixture.detectChanges();
+    expect(byTestId(fixture, "workspace-files-search-settings")).toBeNull();
+    const active = document.activeElement as HTMLElement | null;
+    expect(active).not.toBe(document.body);
+    const toggleButton = byTestId(
+      fixture,
+      "workspace-files-search-settings-toggle"
+    )?.querySelector("button");
+    const searchInput = byTestId(fixture, "workspace-files-search")?.querySelector(
+      "input"
+    );
+    expect(active === toggleButton || active === searchInput).toBe(true);
+    fixture.destroy();
+  });
+
   it("C15 search shows empty hint truncated incomplete and failure states", async () => {
     entriesFixture(transport, { ".": [] });
     const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
@@ -1391,6 +1431,7 @@ describe("HarnessWorkspaceFilesTab context menus", () => {
     await vi.waitFor(() => {
       expect(transport.download).toHaveBeenCalledWith("w1", "a.ts");
       expect(clicks).toHaveLength(1);
+      expect(revokedUrls).toContain("blob:mock-1");
     });
     expect(clicks[0]).toMatchObject({
       href: "blob:mock-1",
@@ -1424,6 +1465,7 @@ describe("HarnessWorkspaceFilesTab context menus", () => {
     menuItem(fixture, "workspace-files-menu-save-as")?.click();
     await vi.waitFor(() => {
       expect(clicks.length).toBe(clicksBeforeFallback + 1);
+      expect(revokedUrls).toContain(clicks[clicksBeforeFallback].href);
     });
 
     await openRowMenu(fixture, "my file.ts");
@@ -1524,6 +1566,13 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
     fixture.detectChanges();
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(byTestId(fixture, "workspace-files-tree-pane")).not.toBeNull();
+    const closeTree = byTestId(fixture, "workspace-files-tree-close")?.querySelector(
+      "button"
+    ) as HTMLButtonElement | null;
+    expect(closeTree).not.toBeNull();
+    closeTree?.click();
+    fixture.detectChanges();
+    expect(byTestId(fixture, "workspace-files-tree-pane")).toBeNull();
     fixture.destroy();
   });
 

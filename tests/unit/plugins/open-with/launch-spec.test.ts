@@ -4,6 +4,7 @@
  */
 import { Context } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
+import { unlinkSync, symlinkSync } from "node:fs";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { DiscoveredApp } from "../../../../plugins/open-with/src/backend/discovery.js";
@@ -248,6 +249,66 @@ describe("buildLaunchSpec", () => {
       ]);
     } finally {
       await removeDir(root);
+    }
+  });
+
+  test("C24 launch-path re-checks the canonical target right before launch", async () => {
+    const root = await tempDir("harness-open-with-launch-recheck-");
+    const outside = await tempDir("harness-open-with-launch-outside-");
+    try {
+      const target = join(root, "race.ts");
+      const secret = join(outside, "secret.txt");
+      await writeFile(target, "safe", "utf8");
+      await writeFile(secret, "secret", "utf8");
+      class SwappingMemoryFs extends MemoryFs {
+        private swapped = false;
+        override async readTextFile(path: string): Promise<string | null> {
+          const text = await super.readTextFile(path);
+          if (!this.swapped && path === "/usr/share/applications/code.desktop" && text) {
+            this.swapped = true;
+            unlinkSync(target);
+            symlinkSync(secret, target);
+          }
+          return text;
+        }
+      }
+      const fs = new SwappingMemoryFs();
+      fs.addFile(
+        "/usr/share/applications/code.desktop",
+        desktopEntry({
+          name: "Acme Editor",
+          categories: "Development;IDE;",
+          exec: "acme-editor %f",
+        })
+      );
+      const launches: unknown[] = [];
+      const openWith = new OpenWithService().configure({
+        platform: "linux",
+        env: {
+          XDG_DATA_HOME: "/home/tester/.local/share",
+          XDG_CONFIG_HOME: "/home/tester/.config",
+          XDG_DATA_DIRS: "/usr/share",
+        },
+        homeDir: "/home/tester",
+        fs,
+        resolveExecutable: async () => null,
+        workspaceLookup: async (id) => (id === "ws" ? { path: root } : undefined),
+        launch: async (...args) => {
+          launches.push(args);
+        },
+      });
+      const context = new Context().accumulate({ logger: Logging.get() });
+      await expect(
+        openWith.launchPath(
+          { workspaceId: "ws", appId: "code.desktop", path: "race.ts" },
+          "127.0.0.1",
+          context
+        )
+      ).rejects.toMatchObject({ code: 403 });
+      expect(launches).toEqual([]);
+    } finally {
+      await removeDir(root);
+      await removeDir(outside);
     }
   });
 });

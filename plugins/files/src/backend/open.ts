@@ -26,7 +26,7 @@ export type FileOpenLauncher = (
   args: readonly string[]
 ) => Promise<void>;
 
-function insideRoot(root: string, target: string): boolean {
+export function insideRoot(root: string, target: string): boolean {
   const confined = relative(root, target);
   return (
     confined === "" ||

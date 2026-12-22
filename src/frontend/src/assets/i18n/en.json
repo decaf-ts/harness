@@ -1789,6 +1789,7 @@
         "resizeTree": "Resize the file tree",
         "fileView": "File view",
         "toggleNavigator": "Toggle file tree",
+        "closeTree": "Close file tree",
         "closeFile": "Close file",
         "fileError": "Could not open the file: {reason}",
         "menu": {

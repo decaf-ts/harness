@@ -495,9 +495,49 @@ export class OpenWithService extends Service {
       discovered.find(
         (entry) => entry.kind === "terminal" && entry.id !== app.id
       ) ?? null;
+    // Discovery reads desktop files and can take time; re-check the canonical
+    // root and target right before the launch so a link swapped in between is
+    // refused instead of passed to the external application.
+    let confirmedRoot: string;
+    let confirmedCanonical: string;
+    try {
+      confirmedRoot = await realpath(workspace.path);
+      confirmedCanonical = await realpath(resolve(confirmedRoot, path));
+    } catch {
+      throw new OpenWithNotFoundError(
+        `The launch-path entry does not exist: ${path}`
+      );
+    }
+    if (!insideRoot(confirmedRoot, confirmedCanonical)) {
+      throw new OpenWithForbiddenError(
+        "The launch-path path escapes the workspace"
+      );
+    }
+    const confirmedInfo = await stat(confirmedCanonical).catch(
+      () => undefined
+    );
+    if (!confirmedInfo) {
+      throw new OpenWithNotFoundError(
+        `The launch-path entry does not exist: ${path}`
+      );
+    }
+    if (!confirmedInfo.isFile() && !confirmedInfo.isDirectory()) {
+      throw new OpenWithValidationError(
+        "The launch-path entry must name a file or directory"
+      );
+    }
+    if (
+      confirmedRoot !== canonicalRoot ||
+      confirmedCanonical !== canonical ||
+      confirmedInfo.isDirectory() !== info.isDirectory()
+    ) {
+      throw new OpenWithForbiddenError(
+        "The launch-path entry changed before launch"
+      );
+    }
     const spec = buildLaunchSpec(app, canonicalRoot, {
       terminal,
-      targetPath: canonical,
+      targetPath: confirmedCanonical,
     });
     const launch =
       this.options.launch ??

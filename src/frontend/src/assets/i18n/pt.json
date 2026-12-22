@@ -1694,6 +1694,7 @@
         "resizeTree": "Redimensionar a árvore de arquivos",
         "fileView": "Visualização do arquivo",
         "toggleNavigator": "Alternar árvore de arquivos",
+        "closeTree": "Fechar árvore de arquivos",
         "closeFile": "Fechar arquivo",
         "fileError": "Não foi possível abrir o arquivo: {reason}",
         "menu": {

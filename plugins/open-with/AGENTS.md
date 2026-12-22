@@ -46,7 +46,9 @@ a registered workspace folder.
   `403`, unknown workspace or missing entry `404`, launcher failure `502`. The
   file's absolute path replaces `%f`/`%F`/`%u`/`%U` in the launch spec and the
   application starts with the workspace root as working directory; no reply
-  contains an absolute path.
+  contains an absolute path. The canonical root and target are re-resolved and
+  compared after discovery right before the spawn (a changed entry answers
+  403); the external application still opens the path afterwards.
 
 ## Machine discovery sources
 

@@ -1,6 +1,7 @@
 import "reflect-metadata";
-import { open, type FileHandle } from "node:fs/promises";
-import { relative, sep } from "node:path";
+import { constants as fsConstants } from "node:fs";
+import { open, realpath, stat, type FileHandle } from "node:fs/promises";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { Readable } from "node:stream";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import type {
@@ -19,6 +20,7 @@ import {
 } from "../../shared/errors";
 import {
   decideLocalOnlyAccess,
+  insideRoot,
   launchDetached,
   openCommandFor,
   resolveOpenTarget,
@@ -55,6 +57,12 @@ export interface FileOpenServiceOptions {
 
 function isAction(value: unknown): value is FileOpenAction {
   return value === "open" || value === "reveal";
+}
+
+function errnoCode(error: unknown): string | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" ? code : undefined;
 }
 
 /**
@@ -167,7 +175,9 @@ export class FileOpenService extends Service {
    * the path passes {@link validateWorkspaceRelativePath} before resolution,
    * the workspace root comes from `harness-workspace-registry` (`requireRoot`),
    * realpath confinement runs through {@link resolveOpenTarget}, and the reply
-   * path is workspace-relative.
+   * path is workspace-relative. When launching, the canonical target is
+   * re-resolved right before the spawn and a changed target is refused with
+   * 403; the external opener still opens by path afterwards.
    * @param {FileOpenRequest | WorkspaceFileOpenRequest} request - the open request body.
    * @param {string} [remoteAddress] - peer socket address used for the loopback rule.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -222,13 +232,27 @@ export class FileOpenService extends Service {
     const root = workspaceMode
       ? await resolveRegisteredWorkspaceRoot(workspaceId)
       : this.workspace(...args);
-    const target = await resolveOpenTarget(root, requestedPath as string);
+    let target = await resolveOpenTarget(root, requestedPath as string);
     const platform = this.options.platform ?? process.platform;
-    const command = openCommandFor(platform, action as FileOpenAction, target.path);
     const dryRun =
       this.options.dryRun ??
       (config !== undefined && envFlag(config.dryRun));
     if (!dryRun) {
+      // Re-check immediately before the launch so a link swapped after the first
+      // check is refused instead of handed to the external opener.
+      const confirmed = await resolveOpenTarget(root, requestedPath as string);
+      if (confirmed.path !== target.path || confirmed.kind !== target.kind) {
+        throw new FilesOpenError(
+          "FILES_OPEN_FORBIDDEN",
+          "The open target changed before launch"
+        );
+      }
+      target = confirmed;
+      const command = openCommandFor(
+        platform,
+        action as FileOpenAction,
+        target.path
+      );
       try {
         await (this.options.launch ?? launchDetached)(
           command.command,
@@ -263,12 +287,15 @@ export class FileOpenService extends Service {
   /**
    * @description Open one workspace file for a streamed attachment download
    * @summary Resolves the workspace root through
-   * `harness-workspace-registry` (`requireRoot`), confines the workspace-relative
-   * path with {@link resolveOpenTarget} (lexical and realpath check), refuses a
-   * directory with a 400 {@link FilesValidationError}, opens the file, reads
-   * the size from the opened handle and refuses a file above
-   * `files.download.maxBytes` with a 413 {@link FilesTooLargeError}. The
-   * returned stream owns the closed handle when it ends.
+   * `harness-workspace-registry` (`requireRoot`), checks the lexical escape
+   * with 403 and opens the target with `O_NOFOLLOW | O_NONBLOCK` before
+   * reading anything. It then requires a regular file, re-resolves the
+   * canonical workspace root and target after the open inside the canonical
+   * root, and compares the opened handle's `dev` and `ino` with a fresh
+   * `stat` of that canonical path; a swapped parent or final link refuses with
+   * 403 and no bytes. Only then it reads the size, refuses a file above
+   * `files.download.maxBytes` with a 413 {@link FilesTooLargeError}, and
+   * returns the stream that owns the closed handle when it ends.
    * @param {string} workspaceId - registered workspace id.
    * @param {string} path - workspace-relative path of the file.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -285,28 +312,91 @@ export class FileOpenService extends Service {
   ): Promise<FileDownload> {
     const { log } = this.logCtx(args, this.download);
     const root = await resolveRegisteredWorkspaceRoot(workspaceId);
-    const target = await resolveOpenTarget(root, path);
-    if (target.kind === "directory") {
-      throw new FilesValidationError(
-        "The download path must name a file"
+    if (typeof path !== "string" || path.length === 0) {
+      throw new FilesOpenError(
+        "FILES_OPEN_INVALID_PATH",
+        "An open request requires a non-empty workspace path"
+      );
+    }
+    if (isAbsolute(path)) {
+      throw new FilesOpenError(
+        "FILES_OPEN_INVALID_PATH",
+        "An open request path must be workspace-relative"
+      );
+    }
+    const lexicalRoot = resolve(root);
+    const lexical = resolve(lexicalRoot, path);
+    if (!insideRoot(lexicalRoot, lexical)) {
+      throw new FilesOpenError(
+        "FILES_OPEN_FORBIDDEN",
+        "The open request path escapes the workspace"
       );
     }
     const maxBytes = FilesEnvironment.files.download.maxBytes;
+    const flags =
+      fsConstants.O_RDONLY |
+      (fsConstants.O_NOFOLLOW ?? 0) |
+      (fsConstants.O_NONBLOCK ?? 0);
     let handle: FileHandle;
     try {
-      handle = await open(target.path, "r");
-    } catch {
+      handle = await open(lexical, flags);
+    } catch (error: unknown) {
+      const code = errnoCode(error);
+      if (code === "ELOOP" || code === "EMLINK") {
+        throw new FilesOpenError(
+          "FILES_OPEN_FORBIDDEN",
+          "The download path escapes the workspace through a link"
+        );
+      }
+      if (code === "EACCES" || code === "EPERM") {
+        throw new FilesOpenError(
+          "FILES_OPEN_FORBIDDEN",
+          `The download path is not accessible: ${path}`
+        );
+      }
       throw new FilesOpenError(
         "FILES_OPEN_NOT_FOUND",
         `The download path does not exist: ${path}`
       );
     }
+    let canonicalRoot: string;
+    let canonical: string;
     let size: number;
     try {
       const info = await handle.stat();
       if (!info.isFile()) {
         throw new FilesValidationError(
           "The download path must name a file"
+        );
+      }
+      // The descriptor is open; prove the opened inode is still the file at the
+      // freshly resolved canonical path inside the freshly resolved workspace
+      // root. A parent or final component swapped after the open refuses here.
+      try {
+        canonicalRoot = await realpath(lexicalRoot);
+        canonical = await realpath(lexical);
+      } catch {
+        throw new FilesOpenError(
+          "FILES_OPEN_FORBIDDEN",
+          "The download path changed while it was being opened"
+        );
+      }
+      if (!insideRoot(canonicalRoot, canonical)) {
+        throw new FilesOpenError(
+          "FILES_OPEN_FORBIDDEN",
+          "The download path escapes the workspace through a link"
+        );
+      }
+      const fresh = await stat(canonical).catch(() => undefined);
+      if (
+        !fresh ||
+        !fresh.isFile() ||
+        fresh.dev !== info.dev ||
+        fresh.ino !== info.ino
+      ) {
+        throw new FilesOpenError(
+          "FILES_OPEN_FORBIDDEN",
+          "The download path changed while it was being opened"
         );
       }
       if (info.size > maxBytes) {
@@ -320,13 +410,15 @@ export class FileOpenService extends Service {
       throw error;
     }
     const stream = handle.createReadStream({ autoClose: true });
-    const relativePath = relative(root, target.path).split(sep).join("/");
+    const relativePath = relative(canonicalRoot, canonical)
+      .split(sep)
+      .join("/");
     log.info("Opened workspace file for download", {
       workspaceId,
       size,
     });
     return {
-      path: target.path,
+      path: canonical,
       relative: relativePath,
       size,
       stream,
