@@ -240,6 +240,8 @@ export class WorkflowSubagentService extends Service {
       await this.sessions.createSession(
         {
           sessionId: childSessionId,
+          parentSessionId,
+          origin: "workflow",
           title: parsed.description,
           model: route.model,
           status: "active",

@@ -1002,6 +1002,8 @@ export class AgenticRunService extends Service {
     await this.sessions.createSession(
       {
         sessionId: childSessionId,
+        parentSessionId,
+        origin: "agentic",
         title: childLabel,
         model: child.model ?? parentProfile.model ?? state.rootProfile.model ?? "",
         status: "active",

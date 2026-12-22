@@ -164,6 +164,7 @@ export class ScheduleCreateTool extends ScheduleTool {
               (context.sessionId
                 ? { kind: "session", sessionId: context.sessionId }
                 : undefined),
+            createdBySessionId: context.sessionId,
           },
           ...ctxArgs
         )
@@ -280,7 +281,7 @@ export class ScheduleEditTool extends ScheduleTool {
 
   async execute(
     args: Record<string, any>,
-    _context: ToolExecutionContext,
+    context: ToolExecutionContext,
     ...ctxArgs: MaybeContextualArg<any>[]
   ): Promise<ToolOutput> {
     return this.run(async () => {
@@ -334,6 +335,7 @@ export class ScheduleEditTool extends ScheduleTool {
             ...(args?.prompt === undefined ? {} : { prompt: args.prompt }),
             ...(timing === undefined ? {} : { timing }),
             ...(target === undefined ? {} : { target }),
+            createdBySessionId: context.sessionId,
           },
           ...ctxArgs
         )

@@ -60,6 +60,10 @@ export class Schedule extends Model {
   @column()
   targetKind!: ScheduleTargetKind;
 
+  /** Session whose tool call wrote the schedule; its mode caps the sessions it opens. */
+  @prop()
+  createdBySessionId?: string;
+
   /** Cron expression for `cron` timing. */
   @prop()
   expression?: string;

@@ -330,18 +330,19 @@ export class PermissionPresetService extends Service {
    */
   async effective(
     sessionId: string,
-    depth = 0
+    seen: Set<string> = new Set()
   ): Promise<{ preset: string; selected: boolean }> {
+    seen.add(sessionId);
     const stored = await this.selection(sessionId);
     const own = stored.updatedAt ? stored.preset : undefined;
     const session = await this.sessions
       .getSession(sessionId)
       .catch(() => undefined);
     const parentId = session?.parentSessionId;
-    if (!parentId || depth > 16) {
+    if (!parentId || seen.has(parentId)) {
       return { preset: own ?? this.defaultPreset, selected: !!own };
     }
-    const parent = await this.effective(parentId, depth + 1);
+    const parent = await this.effective(parentId, seen);
     const detached = session.origin === "fork" || session.origin === "rewind";
     const keepOwn =
       own &&

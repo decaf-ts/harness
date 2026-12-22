@@ -308,6 +308,9 @@ export class SubagentService extends Service {
       await this.sessionLog.createSession(
         {
           sessionId: childSessionId,
+          // The child is never wider than its parent.
+          parentSessionId,
+          origin: "subagent",
           title: label,
           model: childModel ?? "",
           ...(parent.provider ? { provider: parent.provider } : {}),

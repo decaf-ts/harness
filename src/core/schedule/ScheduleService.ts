@@ -342,6 +342,9 @@ export class ScheduleService extends Service {
       ...(target.kind === "session"
         ? { targetSessionId: target.sessionId }
         : {}),
+      ...(request.createdBySessionId
+        ? { createdBySessionId: request.createdBySessionId }
+        : {}),
     });
     try {
       const created = await this.schedules!.create(row, ...args);
@@ -405,6 +408,10 @@ export class ScheduleService extends Service {
           "schedule edit requires title, prompt, timing, or target",
           "SCHEDULE_INVALID_ARGUMENT"
         );
+      }
+      // The editing session now authors what the scheduled session runs.
+      if (request.createdBySessionId) {
+        row.createdBySessionId = request.createdBySessionId;
       }
       if (request.title !== undefined) {
         row.title = requireText(request.title, "title", 120);
@@ -766,7 +773,12 @@ export class ScheduleService extends Service {
       case "new_once": {
         if (row.targetSessionId) return row.targetSessionId;
         const session = await this.sessions().createSession(
-          { title: `Scheduled: ${row.title}` },
+          {
+            title: `Scheduled: ${row.title}`,
+            ...(row.createdBySessionId
+              ? { parentSessionId: row.createdBySessionId, origin: "schedule" }
+              : {}),
+          },
           ...args
         );
         row.targetSessionId = session.sessionId;
@@ -774,7 +786,12 @@ export class ScheduleService extends Service {
       }
       case "new": {
         const session = await this.sessions().createSession(
-          { title: `Scheduled: ${row.title}` },
+          {
+            title: `Scheduled: ${row.title}`,
+            ...(row.createdBySessionId
+              ? { parentSessionId: row.createdBySessionId, origin: "schedule" }
+              : {}),
+          },
           ...args
         );
         row.targetSessionId = session.sessionId;

@@ -98,10 +98,14 @@ export interface CreateScheduleRequest {
   timing: ScheduleTiming;
   /** Defaults to the creating session when supplied by the caller. */
   target?: ScheduleTarget;
+  /** Session whose tool call creates the schedule. */
+  createdBySessionId?: string;
 }
 
 /** Input accepted by {@link ScheduleService.edit}. */
 export interface EditScheduleRequest {
+  /** Session whose tool call edits the schedule. */
+  createdBySessionId?: string;
   title?: string;
   prompt?: string;
   timing?: ScheduleTiming;
@@ -215,7 +219,13 @@ export interface ScheduleServiceSessionLog {
     ...args: any[]
   ): Promise<{ id: string } & Record<string, any>>;
   createSession(
-    input?: { sessionId?: string; title?: string; model?: string },
+    input?: {
+      sessionId?: string;
+      title?: string;
+      model?: string;
+      parentSessionId?: string;
+      origin?: string;
+    },
     ...args: any[]
   ): Promise<{ sessionId: string } & Record<string, any>>;
   getSession?(

@@ -133,6 +133,8 @@ export interface WorkflowSessionLog {
       title?: string;
       model?: string;
       status?: string;
+      parentSessionId?: string;
+      origin?: string;
     },
     ...args: any[]
   ): Promise<any>;

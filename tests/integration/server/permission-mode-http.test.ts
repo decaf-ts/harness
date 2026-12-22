@@ -173,4 +173,16 @@ describe("harness server integration: the approval mode of a session", () => {
       presets.setDefaultPreset(before);
     }
   });
+
+  it("keeps a spawned subagent in the mode of its parent", async () => {
+    const parent = await newSession();
+    await select(parent, "agent");
+    const subagents = await libService<any>("harness-subagents");
+    const sessions = await libService<any>("harness-sessions");
+    await subagents.spawn({ parentSessionId: parent, prompt: "hi" });
+    const child = (await sessions.listSessions()).find(
+      (s: any) => s.parentSessionId === parent
+    );
+    expect(await mode(child.sessionId)).toBe("agent");
+  });
 });
