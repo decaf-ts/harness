@@ -336,6 +336,9 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   private indexPromise: Promise<void> | null = null;
 
   ngOnInit(): void {
+    // The sidebar host is not mounted while collapsed; the chat always is, so it starts the
+    // page data load. `init()` is idempotent and shared with the sidebar host.
+    void this.page.init();
     void this.loadAtFileAvailability();
   }
 
