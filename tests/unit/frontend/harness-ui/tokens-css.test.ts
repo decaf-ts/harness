@@ -8,7 +8,7 @@ const VARS_REL = "src/ui/harness/styles/variables.css";
 const README_REL = "src/ui/harness/styles/README.md";
 const ANGULAR_REL = "src/frontend/angular.json";
 const TOKEN_MAP_REL = "src/ui/harness/styles/TOKEN-MAP.md";
-const COMPILED_CSS_REL = "dist/client2/browser/styles.css";
+const COMPILE_STYLES_REL = "tests/unit/frontend/harness-ui/compile-global-styles.mjs";
 const BASE_COMMIT = "11ac144";
 
 function read(rel: string): string {
@@ -17,6 +17,18 @@ function read(rel: string): string {
 
 function git(args: string[]): string {
   return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
+}
+
+let compiledCss: string | undefined;
+
+/** Compiled global stylesheet of the current sources, built once per run without `ng build`. */
+function compiledStyles(): string {
+  compiledCss ??= execFileSync(process.execPath, [path.join(ROOT, COMPILE_STYLES_REL)], {
+    cwd: ROOT,
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  return compiledCss;
 }
 
 interface Decl {
@@ -553,7 +565,7 @@ describe("[C1] angular.json styles and compiled cascade order", () => {
   });
 
   it("compiles for-angular primaries, then harness tokens, then mapped overrides in order", () => {
-    const compiled = read(COMPILED_CSS_REL);
+    const compiled = compiledStyles();
     const forAngular = compiled.search(/--dcf-color-primary:\s*#5b2ecc/);
     const harness = compiled.search(/--dcf-harness-color-primary:\s*oklch\(/);
     const override = compiled.search(
@@ -737,7 +749,7 @@ describe("[C10] no Tailwind @theme edits and compiled utility intact", () => {
   });
 
   it("keeps the compiled .bg-primary-500 utility reading var(--dcf-color-primary", () => {
-    const compiled = read(COMPILED_CSS_REL);
+    const compiled = compiledStyles();
     const match = /\.bg-primary-500(?![\w/\\-])/.exec(compiled);
     expect(match).not.toBeNull();
     const start = match?.index ?? 0;
