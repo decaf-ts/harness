@@ -1,0 +1,434 @@
+/**
+ * @module harness-browser/backend/browser/manager
+ * @description Chromium lifecycle, tab state and action order of one browser.
+ * @summary Browser processes, protocol sessions and active tabs are external resources that every
+ * failure and shutdown path must release.
+ */
+import { randomUUID } from "node:crypto";
+import { CDPClient } from "../cdp/client.js";
+import { DomService } from "../dom/service.js";
+import type { IBrowserDriver, ICdpSession, IDriverBrowser, IDriverPage } from "./driver.js";
+import { headedIdentity } from "./identity.js";
+import { cdpWindowIo, fitWindow } from "./window-fit.js";
+
+/** What a headless window adds to its page on Linux and macOS; the fit loop corrects other platforms. */
+const HEADLESS_WINDOW_FRAME_HEIGHT = 143;
+// A shutdown takes 5 s at most: the pages first, then the process, which is killed when it does not end.
+const TAB_CLEANUP_MS = 2000;
+const BROWSER_CLOSE_MS = 3000;
+
+/**
+ * Session-scoped Chromium lifecycle manager.
+ *
+ * Each Session owns one manager, browser, tab map, and serialized action queue.
+ * Lazy startup launches Chromium and registers newly opened pages through one
+ * deduplicated TabState path. syncActiveTab reconciles cached state with pages
+ * the user may have switched or closed manually. Cleanup releases each tab's
+ * DOM and CDP resources before closing the owned browser.
+ */
+
+export interface TabState {
+  id: string;
+  page: IDriverPage;
+  cdpSession: ICdpSession;
+  cdpClient: CDPClient;
+  domService: DomService;
+  lastDomId?: string;
+  contextDeltas?: number;
+  visitId?: string;
+}
+
+/** Launch settings of one manager. */
+export interface IBrowserLaunchConfig {
+  /** Finds the executable at the moment the browser starts. */
+  executablePath: () => Promise<string>;
+  headless: boolean;
+  noSandbox: boolean;
+  viewport: { width: number; height: number };
+  maxContextDeltas: number;
+  denyDownloads?: boolean;
+  /** Called when the executable does not start, so that the caller stops trusting it. */
+  onLaunchFailed?: () => void;
+}
+
+export class BrowserManager {
+  runtimeId = randomUUID();
+  private browser: IDriverBrowser | null = null;
+  private tabs = new Map<string, TabState>();
+  private pageRegistrations = new WeakMap<IDriverPage, Promise<TabState>>();
+  private activeTabId: string | null = null;
+  private tabCounter = 0;
+  private pending = 0;
+  private chain: Promise<void> = Promise.resolve();
+  private cleanupPromise: Promise<void> | undefined;
+  private guideShown = false;
+  private launching: Promise<IDriverBrowser> | undefined;
+  private readonly changeListeners = new Set<() => void>();
+
+  constructor(
+    private readonly launchConfig: IBrowserLaunchConfig,
+    private readonly driver: IBrowserDriver
+  ) {}
+
+  /** Subscribe to tab-set and active-tab changes (the sidebar's live view of this browser); returns the unsubscribe. */
+  onChange(listener: () => void): () => void {
+    this.changeListeners.add(listener);
+    return () => {
+      this.changeListeners.delete(listener);
+    };
+  }
+
+  private emitChange(): void {
+    for (const listener of [...this.changeListeners]) {
+      try {
+        listener();
+      } catch {
+        /* a viewer's failure must not break the browser */
+      }
+    }
+  }
+
+  /** Bound delta chains with periodic complete observations. */
+  get maxContextDeltas(): number {
+    return this.launchConfig.maxContextDeltas;
+  }
+
+  /** URL changes only: same-URL DOM edits still require an explicit observation. */
+  detectStateChanges(): Array<{ tabId: string; lastUrl: string; currentUrl: string }> {
+    const changes = [];
+    for (const tab of this.tabs.values()) {
+      if (tab.page.isClosed() || !tab.lastDomId) continue;
+      const lastUrl = tab.domService.getCachedUrl(tab.lastDomId);
+      const currentUrl = tab.page.url();
+      if (lastUrl && lastUrl !== currentUrl) changes.push({ tabId: tab.id, lastUrl, currentUrl });
+    }
+    return changes;
+  }
+
+  /** Return true once per session so the browser usage guide is not repeated on every start. */
+  consumeGuide(): boolean {
+    if (this.guideShown) return false;
+    this.guideShown = true;
+    return true;
+  }
+
+  /** Starts the browser on the first use; concurrent callers share one launch. */
+  private async ensureBrowser(): Promise<IDriverBrowser> {
+    if (this.cleanupPromise) throw new Error("Browser is closing");
+    if (this.browser?.connected === false) this.reset();
+    if (this.browser) return this.browser;
+    this.launching ??= this.launch().finally(() => {
+      this.launching = undefined;
+    });
+    return this.launching;
+  }
+
+  private async launch(): Promise<IDriverBrowser> {
+    const { headless, noSandbox, viewport, denyDownloads } = this.launchConfig;
+    const executablePath = await this.launchConfig.executablePath();
+    const args = ["--disable-blink-features=AutomationControlled"];
+    // A headless page takes its size from its window, which the viewer fits to its panel.
+    if (headless) args.push(`--window-size=${viewport.width},${viewport.height + HEADLESS_WINDOW_FRAME_HEIGHT}`);
+    if (noSandbox) args.unshift("--no-sandbox", "--disable-setuid-sandbox");
+    const browser = await this.driver
+      .launch({
+        executablePath,
+        headless,
+        args,
+        pipe: true,
+        viewport: headless ? null : viewport,
+        ...(headless ? { identity: (reported: string) => headedIdentity(reported) } : {}),
+        ...(denyDownloads === true ? { denyDownloads } : {}),
+      })
+      .catch((error: unknown) => {
+        this.launchConfig.onLaunchFailed?.();
+        throw error;
+      });
+    this.browser = browser;
+    browser.onPage((page) => void this.adoptPage(page));
+    return browser;
+  }
+
+  /** A page opened by another page becomes the active tab, as it does on screen. */
+  private async adoptPage(page: IDriverPage): Promise<void> {
+    try {
+      this.activeTabId = (await this.registerPage(page)).id;
+      this.emitChange();
+    } catch {
+      // The page or the browser is already gone.
+    }
+  }
+
+  /**
+   * Page is for registration, etc.: the event listening and newTab create only one CDPSession/CDPClient/DomService even if it arrives simultaneously.
+   */
+  private registerPage(page: IDriverPage): Promise<TabState> {
+    for (const tab of this.tabs.values()) {
+      if (tab.page === page) return Promise.resolve(tab);
+    }
+    const pending = this.pageRegistrations.get(page);
+    if (pending) return pending;
+
+    const registration = (async () => {
+      // await Boundary is re-checked to overlay the very short competitive window where the other route is just registered.
+      for (const tab of this.tabs.values()) {
+        if (tab.page === page) return tab;
+      }
+      const id = `tab${this.tabCounter++}`;
+      const cdpSession = await page.createCDPSession();
+      const cdpClient = new CDPClient(cdpSession);
+      const domService = new DomService(page, cdpClient);
+      const tab: TabState = { id, page, cdpSession, cdpClient, domService, visitId: randomUUID() };
+      page.on("framenavigated", (frame) => {
+        if (frame === page.mainFrame()) tab.visitId = randomUUID();
+      });
+      page.on("close", () => this.emitChange());
+      this.tabs.set(id, tab);
+      this.emitChange();
+      return tab;
+    })();
+    this.pageRegistrations.set(page, registration);
+    return registration;
+  }
+
+  /**
+   * Create and register a tab in this order: Page -> CDP session -> CDPClient -> DomService.
+   * When a URL is provided, navigate to it and wait for DOMContentLoaded.
+   */
+  async newTab(url?: string): Promise<TabState> {
+    const browser = await this.ensureBrowser();
+    const page = await browser.newPage();
+    const tab = await this.registerPage(page);
+    this.activeTabId = tab.id;
+    if (this.launchConfig.headless) {
+      // A fresh window is not the configured viewport yet: measure and resize it.
+      const { width, height } = this.launchConfig.viewport;
+      await fitWindow(
+        { w: width, h: height },
+        cdpWindowIo((method, params) => tab.cdpSession.send(method, params))
+      ).catch(() => undefined);
+    }
+    this.emitChange();
+
+    if (url) {
+      await page.goto(url, { waitUntil: "domcontentloaded" });
+    }
+
+    return tab;
+  }
+
+  async switchTab(tabId: string): Promise<TabState> {
+    const tab = this.tabs.get(tabId);
+    if (!tab) throw new Error(`Tab ${tabId} not found`);
+    this.activeTabId = tabId;
+    await tab.page.bringToFront();
+    this.emitChange();
+    return tab;
+  }
+
+  async closeTab(tabId: string): Promise<void> {
+    const tab = this.tabs.get(tabId);
+    if (!tab) return;
+
+    await tab.domService.destroySettle();
+    await tab.cdpClient.cleanup();
+    await tab.page.close();
+    this.tabs.delete(tabId);
+
+    if (this.activeTabId === tabId) {
+      const remaining = [...this.tabs.keys()];
+      if (remaining.length > 0) {
+        await this.switchTab(remaining[remaining.length - 1]);
+      } else {
+        this.activeTabId = null;
+      }
+    }
+    this.emitChange();
+  }
+
+  /**
+   * Drops the closed tabs and repairs the active one. The driver keeps every page visible, so the
+   * tab the user selects in a visible browser window cannot be read back from the pages.
+   */
+  async syncActiveTab(): Promise<void> {
+    for (const [tabId, tab] of this.tabs) {
+      if (!tab.page.isClosed()) continue;
+      await tab.domService.destroySettle().catch(() => undefined);
+      await tab.cdpClient.cleanup().catch(() => undefined);
+      this.tabs.delete(tabId);
+      if (this.activeTabId === tabId) this.activeTabId = null;
+    }
+    this.activeTabId ??= [...this.tabs.keys()].at(-1) ?? null;
+  }
+
+  getActiveTab(): TabState {
+    this.ensureStarted();
+    if (!this.activeTabId) throw new Error("No active tab. Call browser_start first to enter browser mode.");
+    const tab = this.tabs.get(this.activeTabId);
+    if (!tab) throw new Error("Active tab not found");
+    return tab;
+  }
+
+  getTab(tabId: string): TabState | undefined {
+    return this.tabs.get(tabId);
+  }
+
+  listTabs(): { id: string; title: string; url: string; isActive: boolean }[] {
+    return [...this.tabs.values()]
+      .filter((tab) => !tab.page.isClosed())
+      .map((tab) => ({
+        id: tab.id,
+        title: tab.page.url(),
+        url: tab.page.url(),
+        isActive: tab.id === this.activeTabId,
+      }));
+  }
+
+  hasActiveTab(): boolean {
+    return this.activeTabId !== null && this.tabs.has(this.activeTabId);
+  }
+
+  isStarted(): boolean {
+    return this.browser !== null && this.browser.connected;
+  }
+
+  /**
+   * Browser-action guard. Tool calls must pass ensureStarted before executing:
+   * - If the browser has not started, fail with an instruction to start it first.
+   * - Disconnected: First reset cleanup, then re-enter browser mode.
+   */
+  ensureStarted(): void {
+    if (!this.browser) throw new Error("Browser not started. Call browser_start first to enter browser mode.");
+    if (!this.browser.connected) {
+      this.reset();
+      throw new Error("Browser was closed. Call browser_start again to re-enter browser mode.");
+    }
+  }
+
+  private reset(): void {
+    this.runtimeId = randomUUID();
+    this.tabs.clear();
+    this.pageRegistrations = new WeakMap();
+    this.activeTabId = null;
+    this.browser = null;
+  }
+
+  /**
+   * Serialized browser side effects. The side distribution tool can still line up, but only the tailing tool can generate DOM by isLast() ,
+   * The preceding tool returns the position of "delayed extraction", thus avoiding multiple actions based on the same old snapshot repeated extraction and contamination of the context.
+   */
+  /**
+   * Serialize browser actions on a promise chain so concurrent operations cannot corrupt
+   * tab or DOM state. The next action starts only after the current one finishes.
+   */
+  async enqueue<T>(fn: (isLast: () => boolean) => Promise<T>, signal?: AbortSignal): Promise<T> {
+    if (signal?.aborted) {
+      const error = new Error("Browser tool execution was aborted");
+      error.name = "AbortError";
+      throw error;
+    }
+    this.pending++;
+    const prev = this.chain;
+    let resolve!: () => void;
+    this.chain = new Promise<void>((r) => {
+      resolve = r;
+    });
+    let entered = false;
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      this.pending--;
+      resolve();
+    };
+    let onAbort: (() => void) | undefined;
+    try {
+      if (signal) {
+        const aborted = new Promise<never>((_, reject) => {
+          onAbort = () => {
+            const error = new Error("Browser tool execution was aborted");
+            error.name = "AbortError";
+            reject(error);
+          };
+          signal.addEventListener("abort", onAbort, { once: true });
+        });
+        await Promise.race([prev, aborted]);
+      } else {
+        await prev;
+      }
+      entered = true;
+      if (onAbort) signal?.removeEventListener("abort", onAbort);
+      if (signal?.aborted) {
+        const error = new Error("Browser tool execution was aborted");
+        error.name = "AbortError";
+        throw error;
+      }
+      return await fn(() => this.pending === 1);
+    } catch (error) {
+      if (!entered) {
+        if (onAbort) signal?.removeEventListener("abort", onAbort);
+        // The caller received AbortError immediately, but the queue gate was to be released after completion of the pre-order to prevent follow-up tasks from crossing the side effects that were still under way.
+        void prev.then(release, release);
+      }
+      throw error;
+    } finally {
+      if (entered) release();
+    }
+  }
+
+  /**
+   * Dispose each tab's DOM/CDP resources and close the browser. BrowserRuntime
+   * removes the Session entry after this promise settles.
+   */
+  cleanup(): Promise<void> {
+    if (!this.cleanupPromise) this.cleanupPromise = this.cleanupInternal();
+    return this.cleanupPromise;
+  }
+
+  private async cleanupInternal(): Promise<void> {
+    // A browser that is still starting is closed as soon as it is up.
+    await this.launching?.catch(() => undefined);
+    const tabs = [...this.tabs.values()];
+    const browser = this.browser;
+    const errors: unknown[] = [];
+    const withTimeout = async (label: string, operation: Promise<unknown>, milliseconds: number): Promise<void> => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          operation,
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`${label} timed out after ${milliseconds}ms`)), milliseconds);
+          }),
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
+    try {
+      // The failure or suspension of a single resource does not prevent the remaining tabs and Chrome from closing.
+      const results = await Promise.allSettled(
+        tabs.flatMap((tab) => [
+          withTimeout(`DomService cleanup for ${tab.id}`, tab.domService.destroySettle(), TAB_CLEANUP_MS),
+          withTimeout(`CDP cleanup for ${tab.id}`, tab.cdpClient.cleanup(), TAB_CLEANUP_MS),
+        ])
+      );
+      errors.push(...results.flatMap((result) => (result.status === "rejected" ? [result.reason] : [])));
+      if (browser) {
+        await withTimeout("Browser close", browser.close(), BROWSER_CLOSE_MS).catch((error) => {
+          errors.push(error);
+          // If graceful close times out, terminate the Chromium process launched by this
+          // manager so cleanup cannot hang indefinitely.
+          browser.kill();
+        });
+      }
+    } finally {
+      this.tabs.clear();
+      this.pageRegistrations = new WeakMap();
+      this.activeTabId = null;
+      this.browser = null;
+      this.guideShown = false;
+      this.emitChange();
+    }
+    if (errors.length > 0) throw new AggregateError(errors, "Failed to clean up browser resources");
+  }
+}

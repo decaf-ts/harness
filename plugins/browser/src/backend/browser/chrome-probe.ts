@@ -48,7 +48,12 @@ export class ChromeProbe implements IChromeProbe {
     const file = await stat(path).catch(() => undefined);
     if (file === undefined) return { outcome: "missing" };
     // On Windows X_OK only tells that the file is there, which is all there is to check.
-    const executable = file.isFile() && (await access(path, constants.X_OK).then(() => true, () => false));
+    const executable =
+      file.isFile() &&
+      (await access(path, constants.X_OK).then(
+        () => true,
+        () => false
+      ));
     if (!executable) return { outcome: "not-executable" };
     return this.launch(path, options.noSandbox === true);
   }

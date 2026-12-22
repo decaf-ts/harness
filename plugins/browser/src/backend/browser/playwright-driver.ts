@@ -25,7 +25,6 @@ class PlaywrightSession implements ICdpSession {
   private readonly children = new Map<string, CDPSession>();
   private readonly unclaimed = new Map<string, CDPSession>();
   private contextId: Promise<string | undefined> | undefined;
-  private counter = 0;
 
   constructor(
     private readonly session: CDPSession,
@@ -60,19 +59,26 @@ class PlaywrightSession implements ICdpSession {
   }
 
   private browserContextId(): Promise<string | undefined> {
-    this.contextId ??= this.session
-      .send("Target.getTargetInfo")
-      .then(({ targetInfo }) => targetInfo.browserContextId);
+    this.contextId ??= this.session.send("Target.getTargetInfo").then(({ targetInfo }) => targetInfo.browserContextId);
     return this.contextId;
   }
 
+  /** The id comes from the target, so a frame keeps its element numbers between snapshots. */
   private async attachFrame(targetId: string): Promise<{ sessionId: string }> {
+    const sessionId = `frame-${targetId}`;
+    const current = this.children.get(sessionId);
+    if (current !== undefined) {
+      const alive = await current.send("Target.getTargetInfo").then(
+        () => true,
+        () => false
+      );
+      if (alive) return { sessionId };
+      this.children.delete(sessionId);
+    }
     if (!this.unclaimed.has(targetId)) await this.openFrameSessions();
     const session = this.unclaimed.get(targetId);
     if (session === undefined) throw new Error(`No frame of this page has the target ${targetId}`);
     this.unclaimed.delete(targetId);
-    this.counter += 1;
-    const sessionId = `frame-${this.counter}`;
     this.children.set(sessionId, session);
     return { sessionId };
   }
@@ -82,7 +88,10 @@ class PlaywrightSession implements ICdpSession {
     const frames = this.page.frames().filter((frame) => frame !== this.page.mainFrame());
     await Promise.all(
       frames.map(async (frame) => {
-        const session = await this.page.context().newCDPSession(frame).catch(() => undefined);
+        const session = await this.page
+          .context()
+          .newCDPSession(frame)
+          .catch(() => undefined);
         if (session === undefined) return;
         const reply = await session.send("Target.getTargetInfo").catch(() => undefined);
         const id = reply?.targetInfo.targetId;
