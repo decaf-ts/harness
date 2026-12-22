@@ -22,7 +22,9 @@ import {
 } from "@decaf-ts/harness-files/shared";
 import {
   normalizeBrandingSettings,
+  normalizeSkillPreferences,
   normalizeWorkspacePreferences,
+  type SkillPreferences,
 } from "@decaf-ts/harness/shared";
 import type { HarnessPreferencesService } from "@harness/ui";
 import { HarnessProvidersPage, HarnessThemeSettingsComponent } from "@harness/ui";
@@ -30,6 +32,11 @@ import type { WorkspacePreferences } from "@decaf-ts/harness/shared";
 import type { HarnessApiClient } from "../../services/harness-api.client";
 import { FilesSettings } from "../../models/FilesSettings";
 import { BrandingSettings } from "../../models/BrandingSettings";
+import {
+  SkillPreferencesSettings,
+  parseSkillListText,
+  skillListToText,
+} from "../../models/SkillPreferencesSettings";
 import {
   WorkspacePreferencesSettings,
   decodeProviderModel,
@@ -182,6 +189,30 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
       } else {
         await api.updateSettings({ branding });
       }
+    },
+  },
+  {
+    key: "skills",
+    label: "settings.menu.skills",
+    model: SkillPreferencesSettings as unknown as PluginSettingsModel,
+    load: async (api) => {
+      const document = await api.settings();
+      const skills = normalizeSkillPreferences(document.values?.["skills"]);
+      return {
+        catalogDescriptionMaxLength: skills.catalogDescriptionMaxLength,
+        excludedSkills: skillListToText(skills.excludedSkills),
+        customRoots: skillListToText(skills.customRoots),
+        watch: skills.watch,
+      };
+    },
+    save: async (api, values) => {
+      const skills: SkillPreferences = normalizeSkillPreferences({
+        catalogDescriptionMaxLength: values["catalogDescriptionMaxLength"],
+        excludedSkills: parseSkillListText(values["excludedSkills"]),
+        customRoots: parseSkillListText(values["customRoots"]),
+        watch: values["watch"] === true,
+      });
+      await api.updateSettings({ skills });
     },
   },
   {
