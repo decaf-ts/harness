@@ -93,5 +93,10 @@ The spec checks the signal contract, both projected slots and the default slot, 
 | `slashDismiss` | `void` | Escape and Shift+Tab close the menu. |
 
 While `slashMenuOpen` is true the textarea carries `aria-controls`, `aria-expanded="true"` and
-`aria-activedescendant`; all three are removed when the menu closes. The defaults keep `DcfAgentChatComponent`
-and `DcfAgentComposerShellComponent` unchanged (`DcfAgentChatComponent` still inserts the chosen command).
+`aria-activedescendant`; all three are removed when the menu closes. Tab and Enter route to the menu
+only when `slashActiveDescendant` names a highlighted option: with the open menu empty (for example
+`/nope` showing `No matching commands`, a full command alias or a hidden skill name) Enter falls
+through to normal submit (the host refuses the unknown line and keeps the draft) and Tab/Shift+Tab
+move focus; Shift+Enter still inserts a line break in a multi-line draft. The defaults keep
+`DcfAgentChatComponent` and `DcfAgentComposerShellComponent` unchanged (`DcfAgentChatComponent` still
+inserts the chosen command).

@@ -522,7 +522,11 @@ describe('DcfChatComposerComponent', () => {
   });
 
   it('routes slash-menu keys while the menu is open without submitting', () => {
-    const fixture = mount({ value: '/co', slashMenuOpen: true });
+    const fixture = mount({
+      value: '/co',
+      slashMenuOpen: true,
+      slashActiveDescendant: 'menu-list-option-0',
+    });
     const moves: number[] = [];
     let picks = 0;
     let dismissals = 0;
@@ -545,6 +549,52 @@ describe('DcfChatComposerComponent', () => {
     expect(sent).toBe(0);
     for (const event of [down, up, enter, tab, shiftTab, escape])
       expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('submits on Enter and lets Tab move focus when the open slash menu has no highlighted candidate', () => {
+    const fixture = mount({
+      value: '/nope',
+      slashMenuOpen: true,
+      slashMenuId: 'menu-list',
+      slashActiveDescendant: null,
+    });
+    const sent: string[] = [];
+    let picks = 0;
+    let dismissals = 0;
+    fixture.componentInstance.send.subscribe((value) => sent.push(value));
+    fixture.componentInstance.slashPick.subscribe(() => picks++);
+    fixture.componentInstance.slashDismiss.subscribe(() => dismissals++);
+
+    const enter = keydown(fixture, { key: 'Enter' });
+    expect(enter.defaultPrevented).toBe(true);
+    expect(sent).toEqual(['/nope']);
+    expect(picks).toBe(0);
+
+    const tab = keydown(fixture, { key: 'Tab' });
+    const shiftTab = keydown(fixture, { key: 'Tab', shiftKey: true });
+    expect(tab.defaultPrevented).toBe(false);
+    expect(shiftTab.defaultPrevented).toBe(false);
+    expect(picks).toBe(0);
+    expect(dismissals).toBe(0);
+  });
+
+  it('submits a multi-line draft on Enter and keeps Shift+Enter as a line break with an empty menu', () => {
+    const fixture = mount({
+      value: '/nope\nsecond line',
+      slashMenuOpen: true,
+      slashMenuId: 'menu-list',
+      slashActiveDescendant: null,
+    });
+    const sent: string[] = [];
+    fixture.componentInstance.send.subscribe((value) => sent.push(value));
+
+    const shiftEnter = keydown(fixture, { key: 'Enter', shiftKey: true });
+    expect(shiftEnter.defaultPrevented).toBe(false);
+    expect(sent).toEqual([]);
+
+    const enter = keydown(fixture, { key: 'Enter' });
+    expect(enter.defaultPrevented).toBe(true);
+    expect(sent).toEqual(['/nope\nsecond line']);
   });
 
   it('writes aria-controls, aria-expanded and aria-activedescendant on the textarea while the menu is open', () => {

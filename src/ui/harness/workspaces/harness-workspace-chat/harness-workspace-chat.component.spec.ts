@@ -873,6 +873,65 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     expect(chat.send).not.toHaveBeenCalled();
   });
 
+  it('F1 Enter submits an unknown command typed without a space while the open menu is empty', async () => {
+    typeInto('/nope');
+    await flushAll();
+    expect(root().querySelector('[data-testid="chat-slash-empty"]')).not.toBeNull();
+    pressKey('Enter');
+    await flushAll();
+    expect(toastError).toHaveBeenCalledWith('Unknown command: /nope');
+    expect(textarea().value).toBe('/nope');
+    expect(transport.execute).not.toHaveBeenCalled();
+    expect(chat.send).not.toHaveBeenCalled();
+  });
+
+  it('F1 Tab and Shift+Tab move focus when the open menu is empty', async () => {
+    typeInto('/nope');
+    await flushAll();
+    textarea().focus();
+    const tab = pressKey('Tab');
+    const shiftTab = pressKey('Tab', { shiftKey: true });
+    await flushAll();
+    expect(tab.defaultPrevented).toBe(false);
+    expect(shiftTab.defaultPrevented).toBe(false);
+    expect(toastError).not.toHaveBeenCalled();
+    expect(transport.execute).not.toHaveBeenCalled();
+    expect(chat.send).not.toHaveBeenCalled();
+    expect(root().querySelector('[data-testid="chat-slash-commands"]')).not.toBeNull();
+  });
+
+  it('F1 Enter dispatches a full command alias typed with an empty menu', async () => {
+    typeInto('/compactar');
+    await flushAll();
+    expect(root().querySelector('[data-testid="chat-slash-empty"]')).not.toBeNull();
+    pressKey('Enter');
+    await flushAll();
+    expect(transport.execute).toHaveBeenCalledWith('new-session', { line: '/compactar' });
+    expect(chat.send).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('F1 Enter submits a full non-user-invocable skill name with an empty menu', async () => {
+    skillCatalog = [
+      {
+        name: 'only-model',
+        description: 'Hidden from users',
+        source: 'workspace',
+        invocation: { modelInvocable: true, userInvocable: false },
+      },
+    ];
+    await TestBed.inject(DcfHarnessCommandDirectoryService).load('new-session');
+    typeInto('/only-model');
+    await flushAll();
+    expect(root().querySelector('[data-testid="chat-slash-empty"]')).not.toBeNull();
+    pressKey('Enter');
+    await flushAll();
+    expect(toastError).toHaveBeenCalledWith('Unknown command: /only-model');
+    expect(textarea().value).toBe('/only-model');
+    expect(transport.execute).not.toHaveBeenCalled();
+    expect(chat.send).not.toHaveBeenCalled();
+  });
+
   it('C15 the Skills section lists user-invocable skills and a skill row sends a message', async () => {
     skillCatalog = [
       { name: 'review-pr', description: 'Review a pull request', source: 'workspace', invocation: { modelInvocable: true, userInvocable: true } },

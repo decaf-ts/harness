@@ -41,8 +41,9 @@ Commits: `8fbc672c` (live finding fix: hidden attachment trigger), `78356ee3` (A
   `127.0.0.1:4871`, `ng serve` on `127.0.0.1:4872`, fresh `HARNESS__HOME`/`PERSISTENCE__ROOT`,
   one registered workspace. All 9 steps pass (menu and `+` identical, `GET /sessions` stays empty
   while typing, fuzzy `/cpt`, empty `/xyz`, Goal claim + Send row without assistant turn and
-  survives reload, `/plan` on/off, Feedback dialog toast with no row, redacted feedback
-  `key [REDACTED]` in row and events and never the key, Model/Permission popups keep draft,
+  survives reload, `/plan` on/off, Feedback dialog toast with no row, `/feedback key
+  sk-abc1234567890abcdef` row shows `Feedback recorded for session <id>` while `feedback/record`
+  holds `description: "key [REDACTED]"` and no event holds the key, Model/Permission popups keep draft,
   attachment + `/compact` refusal keeps draft/card, `/nope` unknown keeps draft, Export ZIP
   `harness-session-<id>.zip` with 15-line `session.jsonl`, keyboard-only steps 1/2/6 with focus
   never on `body`). C15 snapshot compare: listbox/Add/Commands/option texts and order match the

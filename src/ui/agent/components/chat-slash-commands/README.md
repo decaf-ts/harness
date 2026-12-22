@@ -42,8 +42,10 @@ Focus stays in the host textarea (combobox pattern); the host forwards `ArrowDow
 The listbox exposes `aria-activedescendant` naming the highlighted option; each option row is an
 unstyled `ngx-decaf-button` whose inner button carries `role="option"`, `aria-selected`, the option
 id, `data-command-index` and `data-command` through `HarnessInnerAriaDirective`. The standalone
-`onKeydown` handles the same keys when focus sits on the list itself. The empty state renders
-`No matching commands` through `component.agent.slash_commands.empty`.
+`onKeydown` handles the same keys when focus sits on the list itself. `pickActive()` is a no-op when
+the filtered list is empty, so the composer's Enter falls through to submit and its Tab moves focus
+instead of being swallowed. The empty state renders `No matching commands` through
+`component.agent.slash_commands.empty`.
 
 ## Testids and translation keys
 

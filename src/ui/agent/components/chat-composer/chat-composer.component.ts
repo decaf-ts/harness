@@ -91,7 +91,7 @@ export class DcfChatComposerComponent implements IDecafComponent {
   readonly slashMenuOpen = input(false);
   /** DOM id of the open slash-command listbox (`aria-controls` while open). */
   readonly slashMenuId = input<string | null>(null);
-  /** DOM id of the highlighted slash-command option (`aria-activedescendant`). */
+  /** DOM id of the highlighted slash-command option (`aria-activedescendant`); `null` while the open menu has no candidate, so Enter submits and Tab moves focus. */
   readonly slashActiveDescendant = input<string | null>(null);
   /** Emits `1`/`-1` when the host should move the slash-command highlight. */
   readonly slashNavigate = output<number>();
@@ -173,13 +173,14 @@ export class DcfChatComposerComponent implements IDecafComponent {
         this.slashDismiss.emit();
         return;
       }
-      if (event.key === 'Tab') {
+      const hasCandidate = this.slashActiveDescendant() !== null;
+      if (hasCandidate && event.key === 'Tab') {
         event.preventDefault();
         if (event.shiftKey) this.slashDismiss.emit();
         else this.slashPick.emit();
         return;
       }
-      if (event.key === 'Enter' && !event.shiftKey) {
+      if (hasCandidate && event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault();
         this.slashPick.emit();
         return;
