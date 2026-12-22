@@ -524,7 +524,10 @@ export interface PluginStatus {
   readonly version: string;
   /** Absolute directory of the installed plugin package. */
   readonly directory: string;
-  /** Resolved bundle names, falling back to the manifest bundle specifiers. */
+  /**
+   * Resolved bundle names of an enabled plugin, falling back to the manifest
+   * bundle specifiers. Empty while the plugin is not enabled.
+   */
   readonly bundles: ReadonlyArray<string>;
   /**
    * Whether the plugin is currently activated. The committed flag flips to

@@ -5338,6 +5338,8 @@ export class PluginLoaderService extends Service {
    * sanitized recorded unwind failures only when non-empty, so cleanly disabled
    * plugins omit both diagnostics fields. Effect labels/groups and unwind
    * messages are redacted, control/ANSI stripped, and bounded before export.
+   * `bundles` is empty while the plugin is not enabled: `entry.bundles` is a
+   * module cache that outlives a disable, not the list of registered bundles.
    * @param {LoadedPlugin} entry - Plugin entry to project.
    * @return {PluginStatus} Public status snapshot.
    */
@@ -5378,9 +5380,11 @@ export class PluginLoaderService extends Service {
       id: entry.plugin.manifest.id ?? entry.plugin.name,
       version: entry.plugin.version,
       directory: entry.plugin.directory,
-      bundles: entry.bundles.length
-        ? entry.bundles.map((resolved) => resolved.bundle.name)
-        : [...entry.plugin.manifest.bundles],
+      bundles: !entry.enabled
+        ? []
+        : entry.bundles.length
+          ? entry.bundles.map((resolved) => resolved.bundle.name)
+          : [...entry.plugin.manifest.bundles],
       enabled: entry.enabled,
       state: entry.state,
       ...(entry.plugin.manifest.capabilities
