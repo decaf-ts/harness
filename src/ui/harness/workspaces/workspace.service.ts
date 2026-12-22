@@ -740,8 +740,9 @@ export class WorkspaceService {
 
   /**
    * Roll back the session before a later user message through the rewind plugin.
-   * @summary Calls `POST /sessions/:id/rewind`, opens the returned child session as active
-   * (mirroring `?sessionId=` in the route) and refreshes the sessions list.
+   * @summary Calls `POST /sessions/:id/rewind`, refreshes the sessions list, puts the returned
+   * child in the tab of the archived source and opens it as active (mirroring `?sessionId=` in the
+   * route), so the conversation continues in the same tab.
    * @param {string} sessionId - source session id.
    * @param {string} retractedUserMessageId - durable id of the user message to retract.
    * @return {Promise<string | null>} the child session id, or `null` on failure.
@@ -755,12 +756,13 @@ export class WorkspaceService {
       const result = await this.api.rewindSession(sessionId, { retractedUserMessageId });
       const childId = result?.childSessionId;
       if (!childId) return null;
+      await this.loadSessions();
+      this.replaceTab(sessionId, childId);
       await this.openSession(
         childId,
         result.child?.title,
         result.child?.workspaceId ?? this.activeWorkspaceId()
       );
-      await this.loadSessions();
       return childId;
     } catch (error) {
       this.chat.error.set(errorMessageOf(error));
@@ -770,8 +772,9 @@ export class WorkspaceService {
 
   /**
    * Fork the session at a durable message through `POST /sessions/:id/fork`.
-   * @summary Opens the returned child session as active (mirroring `?sessionId=` in the route)
-   * and refreshes the sessions list; the source stays active and listed.
+   * @summary Refreshes the sessions list, so the child has its title and scope, and opens the
+   * returned child as active in its own tab (mirroring `?sessionId=` in the route); the source
+   * keeps its tab and stays listed.
    * @param {string} sessionId - source session id.
    * @param {string} messageId - durable message event id to fork at.
    * @return {Promise<string | null>} the child session id, or `null` on failure.
@@ -785,8 +788,8 @@ export class WorkspaceService {
       const result = await this.api.forkSession(sessionId, { messageId });
       const childId = result?.sessionId;
       if (!childId) return null;
-      await this.openSession(childId, undefined, this.activeWorkspaceId());
       await this.loadSessions();
+      await this.openSession(childId, undefined, this.activeWorkspaceId());
       return childId;
     } catch (error) {
       this.chat.error.set(errorMessageOf(error));
@@ -915,6 +918,20 @@ export class WorkspaceService {
       }
       return [...tabs, tab];
     });
+  }
+
+  /**
+   * Puts a session in the tab of another one, keeping the tab position.
+   * @param {string} sessionId - session whose tab is replaced; when it has none, opening the next
+   * session adds a tab as usual.
+   * @param {string} nextId - session that takes the tab.
+   */
+  private replaceTab(sessionId: string, nextId: string): void {
+    this.openTabs.update((tabs) =>
+      tabs
+        .filter((tab) => tab.sessionId !== nextId)
+        .map((tab) => (tab.sessionId === sessionId ? { ...tab, sessionId: nextId } : tab))
+    );
   }
 
   private syncTabTitles(): void {

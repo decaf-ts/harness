@@ -32,6 +32,8 @@
     "../ui/harness/workspaces/harness-workspace-topbar-host/**/*.spec.ts",
     "../ui/harness/workspaces/harness-new-workspace-dialog/**/*.spec.ts",
     "../ui/harness/workspaces/harness-workspaces-list/**/*.spec.ts",
+    "../ui/harness/workspaces/harness-workspace-sessions-list/**/*.spec.ts",
+    "../ui/harness/workspaces/workspace.service.spec.ts",
     "src/test-setup.ts",
     "src/polyfills.ts",
     "src/zone-flags.ts",
