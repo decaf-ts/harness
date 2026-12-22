@@ -47,12 +47,13 @@ by the entry: `parseReferenceTokens`, `hasReferenceTokens`, `referenceBasename` 
 - Every chip carries `data-reference-kind` (`file`, `folder` or `skill`) and renders the kind icon
   through `DcfChatIconComponent` (`file` glyph, `sparkles` for a skill). The raw spelling is
   exposed as `title` and `aria-label`.
-- File and folder chips stay non-interactive labels. A skill chip becomes a native `<button
-  type="button">` (with `data-interactive="true"` and `theme.chipAction`) with the raw token as
-  its accessible name when the catalog (read through the optional `AGENT_SKILL_TRANSPORT` token)
-  lists that exact name with a non-empty `path` and the optional `AGENT_SKILL_PREVIEW_OPENER` token
-  is provided; clicking it calls the opener with the skill name. Unknown names, skills without a
-  path, and an app without the tokens keep the plain `<span>` chip, and nothing fails.
+- File and folder chips stay non-interactive labels. A skill chip renders through the library
+  `ngx-decaf-button` (`unstyled`, native `<button>` inside) with the raw token as its accessible
+  name and host `title`, plus `data-interactive="true"` and `theme.chipAction`, when the catalog
+  (read through the optional `AGENT_SKILL_TRANSPORT` token) lists that exact name with a non-empty
+  `path` and the optional `AGENT_SKILL_PREVIEW_OPENER` token is provided; clicking it calls the
+  opener with the skill name. Unknown names, skills without a path, and an app without the tokens
+  keep the plain `<span>` chip, and nothing fails.
 - The component asks the preview service for the catalog on every skill token; the service reads
   the catalog once, shares the request and asks again only for a name it does not know, once per
   name.

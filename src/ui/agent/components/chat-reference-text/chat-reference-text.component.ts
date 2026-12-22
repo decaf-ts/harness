@@ -10,7 +10,13 @@ import {
   untracked,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import {
+  AngularEngineKeys,
+  DcfButtonComponent,
+  Dynamic,
+  NgxMediaService,
+  generateRandomValue,
+} from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { chatReferenceTextTheme } from './theme';
 import type { IChatReferenceTextTheme } from './theme';
@@ -24,11 +30,11 @@ import { parseReferenceTokens, type ReferenceChipToken, type ReferenceToken } fr
  * `@relative/path`, a `@folder/`, or a `/skill` mention is visually distinct from
  * surrounding prose. File and folder chips are non-interactive labels. A skill chip
  * whose exact name is a catalog skill with a path, when the `AGENT_SKILL_TRANSPORT`
- * and `AGENT_SKILL_PREVIEW_OPENER` tokens are provided, is a real button that asks
- * the shell to open the skill source preview; every other skill chip (unknown,
- * without a path, or without the tokens) stays a plain label. The original spelling
- * is exposed as the title and accessible name so the exact referenced path survives
- * truncation.
+ * and `AGENT_SKILL_PREVIEW_OPENER` tokens are provided, is an `ngx-decaf-button` (a
+ * native button) that asks the shell to open the skill source preview; every other
+ * skill chip (unknown, without a path, or without the tokens) stays a plain label.
+ * The original spelling is exposed as the title and accessible name so the exact
+ * referenced path survives truncation.
  * @class DcfChatReferenceTextComponent
  * @example
  * ```html
@@ -40,7 +46,7 @@ import { parseReferenceTokens, type ReferenceChipToken, type ReferenceToken } fr
   selector: 'ngx-decaf-chat-reference-text',
   templateUrl: './chat-reference-text.component.html',
   styleUrl: './chat-reference-text.component.scss',
-  imports: [DcfChatIconComponent, NgTemplateOutlet],
+  imports: [DcfChatIconComponent, DcfButtonComponent, NgTemplateOutlet],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

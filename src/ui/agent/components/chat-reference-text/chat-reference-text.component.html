@@ -3,21 +3,22 @@
     @if (token.kind === 'text') {
       <span [class]="theme.run" data-slot="run">{{ token.value }}</span>
     } @else if (canPreview(asReference(token))) {
-      <button
+      <ngx-decaf-button
         type="button"
-        [class]="theme.chip + ' ' + theme.chips[asReference(token).reference] + ' ' + theme.chipAction"
+        [unstyled]="true"
+        [className]="theme.chip + ' ' + theme.chips[asReference(token).reference] + ' ' + theme.chipAction"
+        [ariaLabel]="asReference(token).raw"
+        [attr.title]="asReference(token).raw"
         data-slot="chip"
         data-interactive="true"
         [attr.data-reference-kind]="asReference(token).reference"
-        [attr.title]="asReference(token).raw"
-        [attr.aria-label]="asReference(token).raw"
-        (click)="openSkill(asReference(token).value)"
+        (clickEvent)="openSkill(asReference(token).value)"
       >
         <ng-container
           [ngTemplateOutlet]="chipContent"
           [ngTemplateOutletContext]="{ $implicit: asReference(token) }"
         />
-      </button>
+      </ngx-decaf-button>
     } @else {
       <!-- Chip accent: theme.chips[kind]; entries theme.chips.file, theme.chips.folder, theme.chips.skill. -->
       <span

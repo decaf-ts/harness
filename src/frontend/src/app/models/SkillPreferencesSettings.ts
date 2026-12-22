@@ -48,7 +48,7 @@ export function skillListToText(value: unknown): string {
  * @class SkillPreferencesSettings
  * @memberOf module:app/models/SkillPreferencesSettings
  */
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-skills-settings-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-skills-settings-model" })
 @model()
 export class SkillPreferencesSettings extends Model {
   constructor(data?: ModelArg<SkillPreferencesSettings>) {

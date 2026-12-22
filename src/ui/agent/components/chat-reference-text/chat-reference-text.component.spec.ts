@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ElementRef, isSignal, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { NgxMediaService } from '@decaf-ts/for-angular';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { DcfChatReferenceTextComponent } from './chat-reference-text.component';
@@ -103,6 +104,7 @@ describe('DcfChatReferenceTextComponent', () => {
     TestBed.configureTestingModule({
       imports: [DcfChatReferenceTextComponent],
       providers: [
+        provideTranslateService(),
         {
           provide: NgxMediaService,
           useValue: {
@@ -181,6 +183,7 @@ describe('DcfChatReferenceTextComponent', () => {
     TestBed.configureTestingModule({
       imports: [DcfChatReferenceTextComponent],
       providers: [
+        provideTranslateService(),
         {
           provide: NgxMediaService,
           useValue: {
@@ -198,20 +201,24 @@ describe('DcfChatReferenceTextComponent', () => {
     });
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(element(fixture).querySelector('button[data-slot="chip"]')).not.toBeNull();
+      expect(element(fixture).querySelector('ngx-decaf-button[data-slot="chip"]')).not.toBeNull();
     });
     const host = element(fixture);
     const rendered = chips(fixture);
-    const buttons = rendered.filter((chip) => chip.tagName === 'BUTTON');
+    const buttons = rendered.filter((chip) => chip.tagName === 'NGX-DECAF-BUTTON');
 
     expect(rendered).toHaveLength(5);
     expect(buttons).toHaveLength(1);
-    expect(buttons[0].getAttribute('aria-label')).toBe('/review-pr');
+    expect(buttons[0].getAttribute('data-interactive')).toBe('true');
+    expect(buttons[0].getAttribute('title')).toBe('/review-pr');
+    const control = buttons[0].querySelector('button') as HTMLButtonElement;
+    expect(control).not.toBeNull();
+    expect(control.getAttribute('aria-label')).toBe('/review-pr');
     expect(buttons[0].textContent).toContain('/review-pr');
     expect(transport.catalog).toHaveBeenCalled();
     expectSlotRendered(host, chatReferenceTextTheme.chipAction, 'chipAction');
 
-    buttons[0].click();
+    control.click();
     expect(opener).toHaveBeenCalledTimes(1);
     expect(opener).toHaveBeenCalledWith('review-pr');
     fixture.destroy();
@@ -222,6 +229,7 @@ describe('DcfChatReferenceTextComponent', () => {
     TestBed.configureTestingModule({
       imports: [DcfChatReferenceTextComponent],
       providers: [
+        provideTranslateService(),
         {
           provide: NgxMediaService,
           useValue: {
@@ -253,6 +261,7 @@ describe('DcfChatReferenceTextComponent', () => {
       expect(element(fixture).querySelector('[data-slot="chip"]')).not.toBeNull();
     });
     expect(element(fixture).querySelector('button')).toBeNull();
+    expect(element(fixture).querySelector('ngx-decaf-button')).toBeNull();
     expect(chips(fixture).every((chip) => chip.tagName === 'SPAN')).toBe(true);
     fixture.destroy();
 
@@ -260,6 +269,7 @@ describe('DcfChatReferenceTextComponent', () => {
     TestBed.configureTestingModule({
       imports: [DcfChatReferenceTextComponent],
       providers: [
+        provideTranslateService(),
         {
           provide: NgxMediaService,
           useValue: {
@@ -272,6 +282,7 @@ describe('DcfChatReferenceTextComponent', () => {
     });
     const withoutTokens = mount({ text: 'run /review-pr' });
     expect(element(withoutTokens).querySelector('button')).toBeNull();
+    expect(element(withoutTokens).querySelector('ngx-decaf-button')).toBeNull();
     expect(chips(withoutTokens)[0].tagName).toBe('SPAN');
     expect(chips(withoutTokens)[0].textContent).toContain('/review-pr');
     withoutTokens.destroy();
