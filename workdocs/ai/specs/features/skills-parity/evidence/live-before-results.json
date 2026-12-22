@@ -1,0 +1,13 @@
+{
+  "hello": {
+    "skillRows": 0,
+    "toolGroups": 0,
+    "chatText": "hello\n\n00:25\nCompleted in 1s\nCompleted\nskill\nreview-pr\n\nSkill review-pr loaded. Follow its checklist.\n\nRoll back to here\nFork\n00:25\nMessage\nAttach\nAttach a file\nstub-model\nAccept edits\nEnter to send, Shift+Enter for a new line\nSend\nskills-live\nmaster\nTurns: 1"
+  },
+  "sentName": {
+    "chips": 0,
+    "referenceText": 0,
+    "plainParagraph": 1
+  },
+  "sessionId": "agent-chat-1797909913160-1"
+}

@@ -1,0 +1,1867 @@
+Using Vitest configuration file: /home/demerson/development/pdm/harness/src/frontend/src/vitest.config.ts
+❯ Building...
+✔ Building...
+Application bundle generation failed. [14.126 seconds] - 2026-12-22T02:20:05.642Z
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:155:2:
+      155 │   expect(host, `${message}: no element carries the full slot clas...
+          ╵   ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:157:4:
+      157 │     expect((host as HTMLElement).classList.contains(token), `${me...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'describe'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:161:0:
+      161 │ describe('DcfChatMessageComponent', () => {
+          ╵ ~~~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'beforeEach'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:162:2:
+      162 │   beforeEach(() => {
+          ╵   ~~~~~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'afterEach'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:167:2:
+      167 │   afterEach(() => {
+          ╵   ~~~~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:171:2:
+      171 │   it('applies the role class and data-role for every role', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:179:6:
+      179 │       expect(article.classList.contains(chatMessageTheme.state.us...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:180:6:
+      180 │       expect(article.classList.contains('flex-row')).toBe(false);
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:181:6:
+      181 │       expect(article.getAttribute('data-role')).toBe(role);
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:182:6:
+      182 │       expect(article.querySelector('[data-slot="role"]')?.textCon...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:186:2:
+      186 │   it('renders the roleLabel override', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:188:4:
+      188 │     expect(element(fixture).querySelector('[data-slot="role"]')?....
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:191:2:
+      191 │   it('renders createdAt as a time element', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:197:4:
+      197 │     expect(time).not.toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:198:4:
+      198 │     expect(time.getAttribute('datetime')).toBe('2026-10-25T10:00:...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:199:4:
+      199 │     expect(time.textContent?.trim()).toBe('2026-10-25T10:00:04.00...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:202:2:
+      202 │   it('renders the default avatar icon per role', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:216:6:
+      216 │       expect(avatar).not.toBeNull();
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:217:6:
+      217 │       expect(avatar.nativeElement.getAttribute('aria-hidden')).to...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:219:6:
+      219 │       expect((icon.componentInstance as DcfChatIconComponent).nam...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:223:2:
+      223 │   it('honours the avatarIcon override', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:229:4:
+      229 │     expect((icon.componentInstance as DcfChatIconComponent).name(...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:232:2:
+      232 │   it('renders the content fallback when there are no parts', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:234:4:
+      234 │     expect(element(fixture).querySelector('[data-slot="text"]')?....
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:237:2:
+      237 │   it('renders every nested part kind', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:242:4:
+      242 │     expect(text.textContent?.trim()).toBe('I checked the pipeline...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:243:4:
+      243 │     expect(text.getAttribute('data-streaming')).toBe('true');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:246:4:
+      246 │     expect(attachment.textContent).toContain('orders.csv');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:247:4:
+      247 │     expect(attachment.textContent).toContain('text/csv, 2048B');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:250:4:
+      250 │     expect(tool.getAttribute('data-status')).toBe('failed');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:251:4:
+      251 │     expect(tool.querySelector('[data-slot="tool-name"]')?.textCon...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:252:4:
+      252 │     expect(tool.querySelector('[data-slot="tool-status"]')?.textC...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:254:4:
+      254 │     expect(toolError.getAttribute('role')).toBe('alert');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:255:4:
+      255 │     expect(toolError.textContent?.trim()).toBe('upstream timeout');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:257:4:
+      257 │     expect(details).not.toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:261:4:
+      261 │     expect(json.join('\n')).toContain('"limit": 3');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:262:4:
+      262 │     expect(json.join('\n')).toContain('"count": 2');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:265:4:
+      265 │     expect(reasoning).not.toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:266:4:
+      266 │     expect(reasoning?.querySelector('[data-slot="title"]')?.textC...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:267:4:
+      267 │     expect(reasoning?.querySelector('[data-slot="content"]')?.tex...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:270:4:
+      270 │     expect(code).not.toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:271:4:
+      271 │     expect(code?.querySelector('[data-slot="title"]')?.textConten...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:272:4:
+      272 │     expect(code?.querySelector('[data-token="keyword"]')?.textCon...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:275:2:
+      275 │   it('suppresses the content fallback when parts are present', ()...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:282:4:
+      282 │     expect(text?.textContent?.trim()).toBe('inner content');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:283:4:
+      283 │     expect(element(fixture).textContent).not.toContain('outer con...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:286:2:
+      286 │   it('renders attachment chips only when no attachment part exist...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:294:4:
+      294 │     expect(chips).toHaveLength(1);
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:295:4:
+      295 │     expect(chips[0].textContent).toContain('orders.csv');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:296:4:
+      296 │     expect(chips[0].textContent).toContain('text/csv, 2048B');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:299:4:
+      299 │     expect(withPart.nativeElement.querySelector('ul[data-slot="at...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:302:2:
+      302 │   it('renders action chips with an accessible label', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:309:4:
+      309 │     expect(list.getAttribute('aria-label')).toBe('Agent actions');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:310:4:
+      310 │     expect(chips).toHaveLength(2);
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:311:4:
+      311 │     expect(chips[0].textContent?.trim()).toBe('lookup-orders');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:312:4:
+      312 │     expect(chips[1].textContent?.trim()).toBe('summarize');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:315:2:
+      315 │   it('renders the streaming caret, label, and aria-busy state', (...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:319:4:
+      319 │     expect(article.getAttribute('data-streaming')).toBe('true');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:320:4:
+      320 │     expect(article.getAttribute('data-pending')).toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:321:4:
+      321 │     expect(article.getAttribute('aria-busy')).toBe('true');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:322:4:
+      322 │     expect(element(fixture).querySelector('[data-slot="caret"]'))...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:323:4:
+      323 │     expect(element(fixture).querySelector('[data-slot="streaming"...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:326:2:
+      326 │   it('marks pending messages busy without a streaming caret', () ...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:330:4:
+      330 │     expect(article.getAttribute('data-pending')).toBe('true');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:331:4:
+      331 │     expect(article.getAttribute('data-streaming')).toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:332:4:
+      332 │     expect(article.getAttribute('aria-busy')).toBe('true');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:333:4:
+      333 │     expect(element(fixture).querySelector('[data-slot="caret"]'))...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:337:4:
+      337 │     expect(article.getAttribute('data-pending')).toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:338:4:
+      338 │     expect(article.getAttribute('aria-busy')).toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:341:2:
+      341 │   it('projects content and avatar slots and supports avatar=none'...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:347:4:
+      347 │     expect(fixture.nativeElement.querySelector('.projected-conten...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:348:4:
+      348 │     expect(fixture.nativeElement.querySelector('[data-slot="avata...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:349:4:
+      349 │     expect(fixture.nativeElement.querySelector('[data-slot="text"...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:358:4:
+      358 │     expect(withoutAvatar.nativeElement.querySelector('[data-slot=...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:359:4:
+      359 │     expect(withoutAvatar.nativeElement.querySelector('.projected-...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:360:4:
+      360 │     expect(withoutAvatar.nativeElement.querySelector('ngx-decaf-c...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:363:2:
+      363 │   it('exposes the upstream inputs and outputs and the IDecafCompo...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:383:6:
+      383 │       expect(isSignal(component[name])).toBe(true);
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:385:2:
+      385 │   it('joins the theme root classes with the caller className in e...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:387:4:
+      387 │     expect(component.elementClass()).toContain(chatMessageTheme.r...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:388:4:
+      388 │     expect(component.elementClass()).toContain('custom-root');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:390:2:
+      390 │   it('renders every base theme slot through the DOM', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:422:2:
+      422 │   it('renders the attachment, list and action slots through the D...
+          ╵   ~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:433:2:
+      433 │   it('renders every state and bodyState key through the DOM', () ...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:439:4:
+      439 │     expect(user.querySelector('.dcf-chat-message')?.classList.con...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:440:4:
+      440 │     expect(chatMessageTheme.state.assistant).toBe('');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:443:4:
+      443 │     expect(assistant.querySelector('.dcf-chat-message')?.getAttri...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:446:4:
+      446 │     expect(system.querySelector('.dcf-chat-message')?.getAttribut...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:450:4:
+      450 │     expect(error.querySelector('.dcf-chat-message')?.getAttribute...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:454:4:
+      454 │     expect(pending.querySelector('.dcf-chat-message')?.getAttribu...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:459:4:
+      459 │     expect(active.querySelector('.dcf-chat-message')?.getAttribut...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:462:2:
+      462 │   it('renders every toolState key through the DOM', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:470:2:
+      470 │   it('keeps one state class over its base slot in computed style ...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:471:4:
+      471 │     expect(resolvedUtilityValue('rounded-lg', 'border-radius')).t...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:472:4:
+      472 │     expect(utilityValue('motion-reduce:animate-none', 'animation'...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:473:4:
+      473 │     expect(articleOf(mount({ className: 'extra' })).classList.con...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:475:2:
+      475 │   it('receives the dark palette class and ignores it when enableD...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:477:4:
+      477 │     expect((mount().nativeElement as HTMLElement).classList).toCo...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:478:4:
+      478 │     expect((mount({ enableDarkMode: false }).nativeElement as HTM...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:480:2:
+      480 │   it('renders library components for every control and state', ()...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:482:4:
+      482 │     expect(fixture.debugElement.query(By.directive(DcfChatCodeBlo...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:483:4:
+      483 │     expect(fixture.debugElement.query(By.directive(DcfChatIconCom...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:485:2:
+      485 │   it('exposes accessible names and states from translated keys an...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:487:4:
+      487 │     expect(host.querySelector('[data-slot="role"]')?.textContent)...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:488:4:
+      488 │     expect(host.querySelector('[data-slot="streaming"]')?.textCon...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:489:4:
+      489 │     expect(articleOf(mount({ streaming: true })).getAttribute('ar...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:491:2:
+      491 │   it('shows a visible focus outline and a 24 by 24 target on ever...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:494:4:
+      494 │     expect(button.className).toContain('min-h-11');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:495:4:
+      495 │     expect(button.className).toContain('min-w-[24px]');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:496:4:
+      496 │     expect(utilityValue('focus-visible:outline-2', 'outline-width...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:497:4:
+      497 │     expect(host.querySelector('summary')?.getAttribute('data-slot...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:498:4:
+      498 │     expect(host.querySelector('summary')?.classList.contains('min...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'describe'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:501:2:
+      501 │   describe('GenUI agent seam', () => {
+          ╵   ~~~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:512:4:
+      512 │     it('renders a decaf-ui fence in a text part through ngx-decaf...
+          ╵     ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:527:6:
+      527 │       expect(fenceElement).not.toBeNull();
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:528:6:
+      528 │       expect(html.querySelector('ngx-decaf-genui-block')).not.toB...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:529:6:
+      529 │       expect(html.querySelector('ngx-decaf-alert')?.textContent)....
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:530:6:
+      530 │       expect(html.querySelector('ngx-decaf-genui-fence [data-slot...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:531:6:
+      531 │       expect(html.querySelector('[data-slot="text"] > p')).toBeNu...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:534:4:
+      534 │     it('renders a legacy dsh-ui fence in a text part through ngx-...
+          ╵     ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:548:6:
+      548 │       expect(html.querySelector('[data-slot="text"] ngx-decaf-gen...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:549:6:
+      549 │       expect(html.querySelector('ngx-decaf-genui-block')).not.toB...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:550:6:
+      550 │       expect(html.querySelector('ngx-decaf-alert')?.textContent)....
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:553:4:
+      553 │     it('renders a tool part carrying meta.presentationMeta throug...
+          ╵     ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:569:6:
+      569 │       expect(block).not.toBeNull();
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:571:6:
+      571 │       expect(alert?.textContent).toContain('Heads up');
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:572:6:
+      572 │       expect(alert?.textContent).toContain('Pipeline is green.');
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:575:4:
+      575 │     it('does not invent a block for a tool part without presentat...
+          ╵     ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:588:6:
+      588 │       expect(element(fixture).querySelector('ngx-decaf-genui-bloc...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:591:4:
+      591 │     it('keeps a plain text part as the existing [data-slot="text"...
+          ╵     ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:597:6:
+      597 │       expect(html.querySelector('ngx-decaf-genui-fence')).toBeNul...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:598:6:
+      598 │       expect(html.querySelector('ngx-decaf-genui-block')).toBeNul...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-message/chat-message.component.spec.ts:599:6:
+      599 │       expect(html.querySelector('p[data-slot="text"]')?.textConte...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:44:2:
+      44 │   expect(host, `${message}: no element carries the full slot class...
+         ╵   ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:46:4:
+      46 │     expect((host as HTMLElement).classList.contains(token), `${mes...
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'describe'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:50:0:
+      50 │ describe('chat reference text parser', () => {
+         ╵ ~~~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:51:2:
+      51 │   it('splits text and reference chips in document order', () => {
+         ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:52:4:
+      52 │     expect(parseReferenceTokens('see @src/index.ts and /summarize'...
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:60:2:
+      60 │   it('classifies a trailing slash as a folder reference', () => {
+         ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:61:4:
+      61 │     expect(parseReferenceTokens('open @src/agent/ now')).toEqual([
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:68:2:
+      68 │   it('keeps email addresses and mid-path slashes as plain text', (...
+         ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:71:4:
+      71 │     expect(tokens).toEqual([{ kind: 'text', value: 'mail a@b.com o...
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:72:4:
+      72 │     expect(hasReferenceTokens('mail a@b.com or src/index.ts')).toB...
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:75:2:
+      75 │   it('strips trailing punctuation from a mention and leaves it in ...
+         ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:78:4:
+      78 │     expect(tokens).toEqual([
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:85:2:
+      85 │   it('returns no tokens for empty text', () => {
+         ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:86:4:
+      86 │     expect(parseReferenceTokens('')).toEqual([]);
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:89:2:
+      89 │   it('detects reference tokens and resolves path basenames', () => {
+         ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:90:4:
+      90 │     expect(hasReferenceTokens('run /summarize')).toBe(true);
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:91:4:
+      91 │     expect(referenceBasename('src/agent/index.ts')).toBe('index.ts');
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:92:4:
+      92 │     expect(referenceBasename('index.ts')).toBe('index.ts');
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:93:4:
+      93 │     expect(referenceBasename('src/agent/')).toBe('');
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'describe'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:97:0:
+      97 │ describe('DcfChatReferenceTextComponent', () => {
+         ╵ ~~~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'beforeEach'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:98:2:
+      98 │   beforeEach(() => {
+         ╵   ~~~~~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'afterEach'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:115:2:
+      115 │   afterEach(() => {
+          ╵   ~~~~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:119:2:
+      119 │   it('renders one chip per reference with its kind, raw title and...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:123:4:
+      123 │     expect(rendered).toHaveLength(3);
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:124:4:
+      124 │     expect(rendered.map((chip) => chip.getAttribute('data-referen...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:125:4:
+      125 │     expect(rendered.map((chip) => chip.getAttribute('title'))).to...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:126:4:
+      126 │     expect(rendered.map((chip) => chip.getAttribute('aria-label')...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:131:4:
+      131 │     expect(rendered.map((chip) => chip.querySelector('[data-slot=...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:136:2:
+      136 │   it('renders the kind icon through DcfChatIconComponent', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:140:4:
+      140 │     expect(icons.map((icon) => (icon.componentInstance as DcfChat...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:147:2:
+      147 │   it('renders every theme slot and every chips key through the DO...
+          ╵   ~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:156:2:
+      156 │   it('renders plain text as a single run with no chip', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:159:4:
+      159 │     expect(chips(fixture)).toHaveLength(0);
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:161:4:
+      161 │     expect(run.textContent).toBe('No references are mentioned her...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:164:2:
+      164 │   it('renders nothing but the root element for empty text', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:167:4:
+      167 │     expect(chips(fixture)).toHaveLength(0);
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:168:4:
+      168 │     expect(element(fixture).querySelector('[data-slot="run"]')).t...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:171:2:
+      171 │   it('joins the theme root classes with the caller className in e...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:175:4:
+      175 │     expect(component.elementClass()).toContain(chatReferenceTextT...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:176:4:
+      176 │     expect(component.elementClass()).toContain('caller-class');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:177:4:
+      177 │     expect(element(fixture).querySelector('.dcf-chat-reference-te...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:180:2:
+      180 │   it('narrows a parsed token through asReference', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:184:4:
+      184 │     expect(fixture.componentInstance.asReference(chip).raw).toBe(...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:185:4:
+      185 │     expect(chip.reference).toBe('file');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:188:2:
+      188 │   it('exposes the IDecafComponent members as signals', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:191:6:
+      191 │       expect(isSignal(component[name])).toBe(true);
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:194:2:
+      194 │   it('receives the dark palette class and ignores it when enableD...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:196:4:
+      196 │     expect((mount().nativeElement as HTMLElement).classList).toCo...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts:197:4:
+      197 │     expect((mount({ enableDarkMode: false }).nativeElement as HTM...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:66:2:
+      66 │   expect(host, `${message}: no element carries the full slot class...
+         ╵   ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:68:4:
+      68 │     expect((host as HTMLElement).classList.contains(token), `${mes...
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'describe'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:81:0:
+      81 │ describe('chat skill row view model', () => {
+         ╵ ~~~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:82:2:
+      82 │   it('resolves the skill name from an object, a JSON string, a tru...
+         ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:83:4:
+      83 │     expect(resolveSkillName({ name: 'summarize-release' }, 'skill'...
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:84:4:
+      84 │     expect(resolveSkillName('{"name":"review-changes"}', 'skill'))...
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:85:4:
+      85 │     expect(resolveSkillName('{"name":"review-cha', 'skill')).toBe(...
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:86:4:
+      86 │     expect(resolveSkillName(undefined, 'skill')).toBe('skill');
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:87:4:
+      87 │     expect(resolveSkillName({ other: 1 }, 'fallback-name')).toBe('...
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:90:2:
+      90 │   it('keeps only the first physical line', () => {
+         ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:91:4:
+      91 │     expect(firstLine('first\nsecond')).toBe('first');
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:92:4:
+      92 │     expect(firstLine('only')).toBe('only');
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:95:2:
+      95 │   it('serializes the instructions of a string, an empty string, nu...
+         ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:96:4:
+      96 │     expect(resolveSkillInstructions('Use the checklist.')).toBe('U...
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:97:4:
+      97 │     expect(resolveSkillInstructions('')).toBeNull();
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:98:4:
+      98 │     expect(resolveSkillInstructions(null)).toBeNull();
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:99:4:
+      99 │     expect(resolveSkillInstructions(undefined)).toBeNull();
+         ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:100:4:
+      100 │     expect(resolveSkillInstructions({ steps: 2 })).toBe('{\n  "st...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:103:2:
+      103 │   it('maps every tool status onto the four display states', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:104:4:
+      104 │     expect(resolveSkillState('queued')).toBe('running');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:105:4:
+      105 │     expect(resolveSkillState('running')).toBe('running');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:106:4:
+      106 │     expect(resolveSkillState('succeeded')).toBe('ok');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:107:4:
+      107 │     expect(resolveSkillState('failed')).toBe('error');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:110:2:
+      110 │   it('summarizes the error only in the error state and expands on...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:118:4:
+      118 │     expect(failed.state).toBe('error');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:119:4:
+      119 │     expect(failed.title).toBe('review-changes');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:120:4:
+      120 │     expect(failed.errorSummary).toBe('Skill timed out');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:128:4:
+      128 │     expect(succeeded.errorSummary).toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:129:4:
+      129 │     expect(succeeded.expandable).toBe(true);
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:132:4:
+      132 │     expect(empty.expandable).toBe(false);
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:133:4:
+      133 │     expect(empty.instructions).toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'describe'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:137:0:
+      137 │ describe('DcfChatSkillRowComponent', () => {
+          ╵ ~~~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'beforeEach'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:138:2:
+      138 │   beforeEach(() => {
+          ╵   ~~~~~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'afterEach'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:143:2:
+      143 │   afterEach(() => {
+          ╵   ~~~~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:147:2:
+      147 │   it('renders the label, the resolved skill name and the collapse...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:151:4:
+      151 │     expect(host.querySelector('[data-slot="label"]')?.textContent...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:152:4:
+      152 │     expect(host.querySelector('[data-slot="name"]')?.textContent?...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:153:4:
+      153 │     expect(host.querySelector('[data-slot="state"]')?.textContent...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:154:4:
+      154 │     expect(host.querySelector('section')?.getAttribute('data-stat...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:157:2:
+      157 │   it('renders the status icon and the state text of every reachab...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:167:6:
+      167 │       expect(statusIconOf(fixture).name()).toBe(entry.icon);
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:168:6:
+      168 │       expect(element(fixture).querySelector('[data-slot="state"]'...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:169:6:
+      169 │       expect(element(fixture).querySelector('section')?.getAttrib...
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:174:2:
+      174 │   it('disables the trigger and renders no chevron or disclosure r...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:179:4:
+      179 │     expect(trigger.hasAttribute('disabled')).toBe(true);
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:180:4:
+      180 │     expect(trigger.getAttribute('aria-expanded')).toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:181:4:
+      181 │     expect(trigger.getAttribute('aria-controls')).toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:182:4:
+      182 │     expect(host.querySelector('[data-slot="chevron"]')).toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:183:4:
+      183 │     expect(host.querySelector('[data-slot="instructions"]')).toBe...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:186:2:
+      186 │   it('expands the instructions region with the generated content ...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:192:4:
+      192 │     expect(region).not.toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:193:4:
+      193 │     expect(region.id).toBe(fixture.componentInstance.contentId());
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:194:4:
+      194 │     expect(region.getAttribute('role')).toBe('region');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:195:4:
+      195 │     expect(region.getAttribute('data-state')).toBe('running');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:196:4:
+      196 │     expect(region.querySelector('[data-slot="body"]')?.textConten...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:197:4:
+      197 │     expect(trigger.getAttribute('aria-expanded')).toBe('true');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:198:4:
+      198 │     expect(trigger.getAttribute('aria-controls')).toBe(fixture.co...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:199:4:
+      199 │     expect(host.querySelector('[data-slot="chevron"]')).not.toBeN...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:202:2:
+      202 │   it('renders the first error line with role alert in the error s...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:209:4:
+      209 │     expect(error).not.toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:210:4:
+      210 │     expect(error.getAttribute('role')).toBe('alert');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:211:4:
+      211 │     expect(error.textContent?.trim()).toBe('Skill timed out after...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:214:2:
+      214 │   it('emits the toggle output on trigger activation and expands o...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:222:4:
+      222 │     expect(events).toEqual([true]);
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:223:4:
+      223 │     expect(fixture.componentInstance.expanded()).toBe(true);
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:224:4:
+      224 │     expect(element(fixture).querySelector('[data-slot="instructio...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:228:4:
+      228 │     expect(events).toEqual([true, false]);
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:229:4:
+      229 │     expect(element(fixture).querySelector('[data-slot="instructio...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:232:2:
+      232 │   it('marks the running name while a call is in flight', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:235:4:
+      235 │     expect(name.classList.contains('opacity-75')).toBe(true);
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:236:4:
+      236 │     expect(name.getAttribute('data-running')).toBe('true');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:240:4:
+      240 │     expect(name.classList.contains('opacity-75')).toBe(false);
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:241:4:
+      241 │     expect(name.getAttribute('data-running')).toBeNull();
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:244:2:
+      244 │   it('joins the theme root with the caller className in elementCl...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:248:4:
+      248 │     expect(component.elementClass()).toContain(chatSkillRowTheme....
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:249:4:
+      249 │     expect(component.elementClass()).toContain('custom-root');
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:250:4:
+      250 │     expect(element(fixture).querySelector('section')?.className)....
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:253:2:
+      253 │   it('receives the dark palette class and ignores it when enableD...
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:255:4:
+      255 │     expect((mount().nativeElement as HTMLElement).classList).toCo...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:256:4:
+      256 │     expect((mount({ enableDarkMode: false }).nativeElement as HTM...
+          ╵     ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:259:2:
+      259 │   it('exposes the IDecafComponent members as signals', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2304: Cannot find name 'expect'. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:262:6:
+      262 │       expect(isSignal(component[name])).toBe(true);
+          ╵       ~~~~~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:265:2:
+      265 │   it('renders every theme slot through the DOM', () => {
+          ╵   ~~
+
+
+✘ [ERROR] TS2593: Cannot find name 'it'. Do you need to install type definitions for a test runner? Try `npm i --save-dev @types/jest` or `npm i --save-dev @types/mocha` and then add 'jest' or 'mocha' to the types field in your tsconfig. [plugin angular-compiler]
+
+    ../ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts:286:2:
+      286 │   it('renders every state accent through the DOM', () => {
+          ╵   ~~
+
+

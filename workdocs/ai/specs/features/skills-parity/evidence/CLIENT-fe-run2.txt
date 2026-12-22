@@ -1,0 +1,54 @@
+
+> @decaf-ts/harness@0.5.0 test:frontend
+> node bin/vite-runner.mjs ../ui/agent/components/chat-skill-row/*.spec.ts ../ui/agent/components/chat-reference-text/*.spec.ts ../ui/agent/components/chat-message/*.spec.ts ../ui/agent/components/harness-skill-source-preview/*.spec.ts ../ui/harness/right-panel/**/*.spec.ts src/app/components/shell/root-shell.component.spec.ts src/app/models/SkillPreferencesSettings.spec.ts
+
+vite-runner: harness-client, 54.3 GB free, 8 worker(s)
+Using Vitest configuration file: /home/demerson/development/pdm/harness/src/frontend/src/vitest.config.ts
+❯ Building...
+✔ Building...
+Application bundle generation failed. [15.934 seconds] - 2026-12-22T02:36:46.785Z
+
+✘ [ERROR] TS2307: Cannot find module '../../api/types' or its corresponding type declarations. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts:15:45:
+      15 │ import type { WorkspaceDirectoryEntry } from '../../api/types';
+         ╵                                              ~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] TS2307: Cannot find module '../../testing/harness-ui-testing' or its corresponding type declarations. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts:24:7:
+      24 │ } from '../../testing/harness-ui-testing';
+         ╵        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] TS18046: 'candidate' is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts:49:28:
+      49 │     tokens.every((token) => candidate.classList.contains(token))
+         ╵                             ~~~~~~~~~
+
+
+✘ [ERROR] TS7006: Parameter 'entry' implicitly has an 'any' type. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts:208:54:
+      208 │ ...Instance.fileSelected.subscribe((entry) => selected.push(entry));
+          ╵                                     ~~~~~
+
+
+✘ [ERROR] Could not resolve "./workspaces/harness-workspace-files-tab/harness-workspace-files-tab.component"
+
+    ../ui/harness/public-api.ts:44:41:
+      44 │ ...ab } from "./workspaces/harness-workspace-files-tab/harness-wor...
+         ╵              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] TS2307: Cannot find module './workspaces/harness-workspace-files-tab/harness-workspace-files-tab.component' or its corresponding type declarations. [plugin angular-compiler]
+
+    ../ui/harness/public-api.ts:301:41:
+      301 │ ...ab } from "./workspaces/harness-workspace-files-tab/harness-wo...
+          ╵              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+vite-runner memory (8 workers): min: 0.4 GB, avg: 1.8 GB, max: 2.4 GB

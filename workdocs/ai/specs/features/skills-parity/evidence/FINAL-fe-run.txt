@@ -1,0 +1,219 @@
+Using Vitest configuration file: /tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy/src/frontend/src/vitest.config.ts
+❯ Building...
+✔ Building...
+Initial chunk files                                                                             | Names                                                                                        |  Raw size
+chunk-HAL7CJE2.js                                                                               | -                                                                                            |   1.47 MB | 
+chunk-DP74NFXH.js                                                                               | -                                                                                            | 998.49 kB | 
+styles.css                                                                                      | styles                                                                                       | 583.39 kB | 
+chunk-HYV5SZH4.js                                                                               | -                                                                                            | 284.83 kB | 
+spec-app-components-shell-root-shell.component.js                                               | spec-app-components-shell-root-shell.component                                               | 254.15 kB | 
+spec-app-models-SkillPreferencesSettings.js                                                     | spec-app-models-SkillPreferencesSettings                                                     | 204.33 kB | 
+polyfills.js                                                                                    | polyfills                                                                                    |  89.98 kB | 
+chunk-DQJUI4PV.js                                                                               | -                                                                                            |  59.59 kB | 
+chunk-5BQAVVWA.js                                                                               | -                                                                                            |  30.41 kB | 
+spec-ui-agent-components-chat-message-chat-message.component.js                                 | spec-ui-agent-components-chat-message-chat-message.component                                 |  28.58 kB | 
+chunk-KWQNAITY.js                                                                               | -                                                                                            |  18.65 kB | 
+chunk-FOUPEJ6M.js                                                                               | -                                                                                            |  15.79 kB | 
+spec-ui-agent-components-chat-skill-row-chat-skill-row.component.js                             | spec-ui-agent-components-chat-skill-row-chat-skill-row.component                             |  14.58 kB | 
+chunk-KYORTLIT.js                                                                               | -                                                                                            |  13.54 kB | 
+spec-ui-agent-components-chat-reference-text-chat-reference-text.component.js                   | spec-ui-agent-components-chat-reference-text-chat-reference-text.component                   |  13.06 kB | 
+spec-ui-agent-components-harness-skill-source-preview-harness-skill-source-preview.component.js | spec-ui-agent-components-harness-skill-source-preview-harness-skill-source-preview.component |  11.86 kB | 
+chunk-LSNHS5LR.js                                                                               | -                                                                                            |   7.88 kB | 
+spec-ui-harness-right-panel-harness-right-panel-harness-right-panel.component.js                | spec-ui-harness-right-panel-harness-right-panel-harness-right-panel.component                |   7.35 kB | 
+chunk-22KG2LA7.js                                                                               | -                                                                                            |   6.24 kB | 
+chunk-GQOB4R6B.js                                                                               | -                                                                                            |   3.66 kB | 
+setup-test-setup.js                                                                             | setup-test-setup                                                                             |   1.41 kB | 
+init-testbed.js                                                                                 | init-testbed                                                                                 |   1.38 kB | 
+vitest-mock-patch.js                                                                            | vitest-mock-patch                                                                            | 974 bytes | 
+
+                                                                                                | Initial total                                                                                |   4.12 MB
+
+Application bundle generation complete. [16.823 seconds] - 2026-12-22T03:28:23.747Z
+
+
+ RUN  v4.1.12 /tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy/src/frontend
+
+Warning: A vi.mock("@decaf-ts/harness-browser/ui") call in "/tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy/src/frontend/src/app/models/SkillPreferencesSettings.spec.ts" is not at the top level of the module. Although it appears nested, it will be hoisted and executed before any tests run. Move it to the top level to reflect its actual execution order. This will become an error in a future version.
+See: https://vitest.dev/guide/mocking/modules#how-it-works
+stdout | ui/harness/right-panel/harness-right-panel/harness-right-panel.component.spec.ts
+decaf's angular rendering engine loaded
+
+stdout | ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts
+decaf's angular rendering engine loaded
+
+stdout | src/app/components/shell/root-shell.component.spec.ts
+decaf's angular rendering engine loaded
+
+stdout | ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts
+decaf's angular rendering engine loaded
+
+stdout | ui/agent/components/chat-message/chat-message.component.spec.ts
+decaf's angular rendering engine loaded
+
+stdout | src/app/models/SkillPreferencesSettings.spec.ts
+decaf's angular rendering engine loaded
+
+stdout | ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts
+decaf's angular rendering engine loaded
+
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > chat reference text parser > splits text and reference chips in document order 7ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > chat reference text parser > classifies a trailing slash as a folder reference 1ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > chat reference text parser > keeps email addresses and mid-path slashes as plain text 1ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > chat reference text parser > strips trailing punctuation from a mention and leaves it in the text run 1ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > chat reference text parser > returns no tokens for empty text 1ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > chat reference text parser > detects reference tokens and resolves path basenames 0ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > renders one chip per reference with its kind, raw title and accessible name 60ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > renders the kind icon through DcfChatIconComponent 13ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > renders every theme slot and every chips key through the DOM 16ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > chat skill row view model > resolves the skill name from an object, a JSON string, a truncated string and the raw name 7ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > chat skill row view model > keeps only the first physical line 1ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > chat skill row view model > serializes the instructions of a string, an empty string, null and an object 1ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > chat skill row view model > maps every tool status onto the four display states 1ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > chat skill row view model > summarizes the error only in the error state and expands only with instructions 1ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > DcfChatSkillRowComponent > [C16] renders the skill icon, the Skill title and the requested name when collapsed 87ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > [C18] makes a known skill with a path a button that asks the opener for the preview 75ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > [C18] keeps unknown names, skills without a path and apps without the tokens as plain labels 17ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > renders plain text as a single run with no chip 5ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > renders nothing but the root element for empty text 5ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > joins the theme root classes with the caller className in elementClass 7ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > narrows a parsed token through asReference 9ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > exposes the IDecafComponent members as signals 4ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > receives the dark palette class and ignores it when enableDarkMode is false 6ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > DcfChatSkillRowComponent > [C16] adds the running highlight class only while the call is running 22ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > DcfChatSkillRowComponent > [C16] shows the first error line instead of the name on failure 22ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > DcfChatSkillRowComponent > [C17] expands a settled row into an Instructions card with the exact output in a scroll container 17ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > DcfChatSkillRowComponent > [C19] toggles with the mouse, Enter and Space and flips aria-expanded 19ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > DcfChatSkillRowComponent > disables the trigger and renders no chevron or disclosure region without output 14ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > DcfChatSkillRowComponent > joins the theme root with the caller className in elementClass 12ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > DcfChatSkillRowComponent > receives the dark palette class and ignores it when enableDarkMode is false 21ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > DcfChatSkillRowComponent > exposes the IDecafComponent members as signals 10ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > DcfChatSkillRowComponent > renders every theme slot through the DOM 19ms
+ ✓ |harness-client| ui/agent/components/chat-skill-row/chat-skill-row.component.spec.ts > DcfChatSkillRowComponent > renders every state accent through the DOM 12ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > applies the role class and data-role for every role 64ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders the roleLabel override 9ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders createdAt as a time element 8ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders the default avatar icon per role 13ms
+ ✓ |harness-client| ui/harness/right-panel/harness-right-panel/harness-right-panel.component.spec.ts > HarnessRightPanelComponent external requests > [C35] opens the requested entry tab, hides it from the launcher and updates its data 100ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > honours the avatarIcon override 8ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders the content fallback when there are no parts 8ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders every nested part kind 30ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > suppresses the content fallback when parts are present 6ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders attachment chips only when no attachment part exists 23ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders action chips with an accessible label 8ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders the streaming caret, label, and aria-busy state 6ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > marks pending messages busy without a streaming caret 5ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > projects content and avatar slots and supports avatar=none 10ms
+ ✓ |harness-client| ui/harness/right-panel/harness-right-panel/harness-right-panel.component.spec.ts > HarnessRightPanelComponent external requests > [C35] serves a request issued before the panel mounted and not again on a remount 30ms
+ ✓ |harness-client| ui/harness/right-panel/harness-right-panel/harness-right-panel.component.spec.ts > HarnessRightPanelComponent external requests > [C35] opens a new tab when the tab was closed in between 31ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > [C18] reads the named skill through AGENT_SKILL_TRANSPORT and shows its source text 100ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > [C18] shows the loading state until the source settles 60ms
+stderr | src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] renders the Skills section from the decorated model with number, text and toggle fields
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > [C33] renders a skill call as the skill row before, between and after grouped tools and excludes it from the group count 21ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > [C34] renders a /name reference in a user message content as a skill chip and leaves assistant text plain 17ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > exposes the upstream inputs and outputs and the IDecafComponent members as signals 4ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > joins the theme root classes with the caller className in elementClass 5ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders every base theme slot through the DOM 26ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders the attachment, list and action slots through the DOM 18ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders every state and bodyState key through the DOM 14ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders every toolState key through the DOM 10ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > keeps one state class over its base slot in computed style with core.css loaded 5ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > projects every slot into its region component 151ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > opens and closes right with the header toggle; no close button inside it 49ms
+stderr | src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] saves the skills group with the parsed lists and the toggle value
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ ✓ |harness-client| src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] renders the Skills section from the decorated model with number, text and toggle fields 175ms
+ ✓ |harness-client| src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] converts comma-separated lists to and from the stored shape 1ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > [C18] shows the failed state when the transport fails or is absent 119ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > [C18] shows the truncated notice when the source was cut 58ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > receives the dark palette class and ignores it when enableDarkMode is false 6ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders library components for every control and state 14ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > exposes accessible names and states from translated keys and lets inputs override them 8ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > shows a visible focus outline and a 24 by 24 target on every interactive element 14ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > GenUI agent seam > renders a decaf-ui fence in a text part through ngx-decaf-genui-fence 26ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > GenUI agent seam > renders a legacy dsh-ui fence in a text part through ngx-decaf-genui-fence 12ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > GenUI agent seam > renders a tool part carrying meta.presentationMeta through ngx-decaf-genui-block 15ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > GenUI agent seam > does not invent a block for a tool part without presentationMeta 17ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > GenUI agent seam > keeps a plain text part as the existing [data-slot="text"] <p> 6ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > expand hides the center column and collapse restores it 56ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > toggles expand on Ctrl+Shift+] and ignores editable targets 36ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > renders the header when enabled 35ms
+stderr | src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] shows an inline message on the cap row and saves nothing for an invalid cap
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+stderr | src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] shows an inline message on the cap row and saves nothing for an invalid cap
+WARN Decaf Harness DcfCrudFormComponent.submit - Form is invalid. Please correct the errors and try again. {"catalogDescriptionMaxLength":{"min":true}}
+WARN Decaf Harness DcfCrudFormComponent.submit - Form is invalid. Please correct the errors and try again. {"catalogDescriptionMaxLength":{"max":true}}
+
+ ✓ |harness-client| src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] saves the skills group with the parsed lists and the toggle value 133ms
+ ✓ |harness-client| src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] shows an inline message on the cap row and saves nothing for an invalid cap 76ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > [C18] reloads the source and text when name changes 112ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > [C19] uses only harness tokens or dark-paired utilities for colours in the row, chip and preview themes 2ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > re-docks right through its position model 40ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > keeps the center minWidth track 39ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > hides the footer by default and toggles it from the header 32ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > renders every theme slot through the DOM 123ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > exposes the IDecafComponent members as signals and follows the dark palette 7ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > renders the library imenu next to the content column inside ion-split-pane 28ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > hides regions through the shell visibility models 30ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > rehydrates the persisted layout 20ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > normalizes a partial snapshot over the defaults 2ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > writes layout changes back to the store after the debounce 31ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > renders the header actions on their own row below the logo row and above the page-left header 35ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > reveals the collapsed rail pin only on hover or keyboard focus inside the logo slot 23ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > [C36] opens the closed right region on a wide viewport when an entry is requested 30ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > [C36] opens the narrow drawer at 768 px and below when an entry is requested 23ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > keeps the collapsed rail collapsed on hover and keyboard focus 28ms
+
+ Test Files  7 passed (7)
+      Tests  97 passed (97)
+   Start at  00:28:23
+   Duration  5.08s (transform 10.88s, setup 1.94s, import 23.63s, tests 2.75s, environment 2.45s)
+

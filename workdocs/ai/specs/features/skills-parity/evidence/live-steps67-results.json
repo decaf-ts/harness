@@ -1,0 +1,44 @@
+{
+  "6.beforeSave": {
+    "catalogDescriptionMaxLength": 500,
+    "excludedSkills": [],
+    "customRoots": [],
+    "watch": true
+  },
+  "6.putStatus": 200,
+  "6.saved": {
+    "catalogDescriptionMaxLength": 10,
+    "excludedSkills": [
+      "review-pr"
+    ],
+    "customRoots": [],
+    "watch": true
+  },
+  "6.afterReload": {
+    "cap": "10",
+    "excluded": "review-pr",
+    "roots": "",
+    "watch": true
+  },
+  "6.eventsAfterSettings": [
+    {
+      "id": "agent-chat-1797909381416-1:3",
+      "initial": true,
+      "complete": true,
+      "names": [
+        "only-model",
+        "review-pr"
+      ],
+      "digest": "1d0ffe38b616"
+    },
+    {
+      "id": "agent-chat-1797909381416-1:52",
+      "initial": false,
+      "complete": true,
+      "names": [
+        "only-model"
+      ],
+      "digest": "c122ced258f0"
+    }
+  ]
+}

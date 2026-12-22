@@ -1,0 +1,244 @@
+
+> @decaf-ts/harness@0.5.0 test:frontend
+> node bin/vite-runner.mjs ../ui/agent/components/chat-skill-row/*.spec.ts ../ui/agent/components/chat-reference-text/*.spec.ts ../ui/agent/components/chat-message/*.spec.ts ../ui/agent/components/harness-skill-source-preview/*.spec.ts ../ui/harness/right-panel/**/*.spec.ts src/app/components/shell/root-shell.component.spec.ts src/app/models/SkillPreferencesSettings.spec.ts
+
+vite-runner: harness-client, 49.7 GB free, 8 worker(s)
+Using Vitest configuration file: /home/demerson/development/pdm/harness/src/frontend/src/vitest.config.ts
+❯ Building...
+✔ Building...
+Application bundle generation failed. [17.644 seconds] - 2026-12-22T02:38:35.152Z
+
+✘ [ERROR] TS2724: '"@harness/ui"' has no exported member named 'HarnessWorkspaceFilesTab'. Did you mean 'HarnessWorkspacesList'? [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts:14:9:
+      14 │ import { HarnessWorkspaceFilesTab } from '@harness/ui';
+         ╵          ~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] TS2307: Cannot find module '../../api/types' or its corresponding type declarations. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts:15:45:
+      15 │ import type { WorkspaceDirectoryEntry } from '../../api/types';
+         ╵                                              ~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] TS2307: Cannot find module '../../testing/harness-ui-testing' or its corresponding type declarations. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts:24:7:
+      24 │ } from '../../testing/harness-ui-testing';
+         ╵        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] TS18046: 'candidate' is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts:49:28:
+      49 │     tokens.every((token) => candidate.classList.contains(token))
+         ╵                             ~~~~~~~~~
+
+
+✘ [ERROR] TS7006: Parameter 'entry' implicitly has an 'any' type. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts:208:54:
+      208 │ ...Instance.fileSelected.subscribe((entry) => selected.push(entry));
+          ╵                                     ~~~~~
+
+
+✘ [ERROR] Could not resolve "../../api/harness-api.service"
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:16:29:
+      16 │ import { HarnessUiApi } from "../../api/harness-api.service";
+         ╵                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] Could not resolve "../../api/errors"
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:17:36:
+      17 │ import { harnessErrorMessage } from "../../api/errors";
+         ╵                                     ~~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] Could not resolve "../harness-file-preview/harness-file-preview.component"
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:18:62:
+      18 │ ...d, } from "../harness-file-preview/harness-file-preview.compone...
+         ╵              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] TS2307: Cannot find module '../../api/harness-api.service' or its corresponding type declarations. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:36:29:
+      36 │ import { HarnessUiApi } from "../../api/harness-api.service";
+         ╵                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] TS2307: Cannot find module '../../api/errors' or its corresponding type declarations. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:37:36:
+      37 │ import { harnessErrorMessage } from "../../api/errors";
+         ╵                                     ~~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] TS2307: Cannot find module '../../api/types' or its corresponding type declarations. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:41:7:
+      41 │ } from "../../api/types";
+         ╵        ~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] TS2307: Cannot find module '../harness-file-preview/harness-file-preview.component' or its corresponding type declarations. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:45:7:
+      45 │ } from "../harness-file-preview/harness-file-preview.component";
+         ╵        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] TS2307: Cannot find module '../harness-file-preview/theme' or its corresponding type declarations. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:46:44:
+      46 │ ...e { HarnessFilePreviewKind } from "../harness-file-preview/theme";
+         ╵                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] NG1010: 'imports' must be an array of components, directives, pipes, or NgModules.
+  Value could not be determined statically. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:71:4:
+      71 │     HarnessFilePreviewComponent,
+         ╵     ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+  Unknown reference.
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:71:4:
+      71 │     HarnessFilePreviewComponent,
+         ╵     ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+✘ [ERROR] TS2571: Object is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:160:4:
+      160 │     this.api
+          ╵     ~~~~~~~~
+
+
+✘ [ERROR] TS2571: Object is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:217:6:
+      217 │       this.api
+          ╵       ~~~~~~~~
+
+
+✘ [ERROR] TS7006: Parameter 'blob' implicitly has an 'any' type. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:221:17:
+      221 │           next: (blob) => {
+          ╵                  ~~~~
+
+
+✘ [ERROR] TS2571: Object is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:237:4:
+      237 │     this.api
+          ╵     ~~~~~~~~
+
+
+✘ [ERROR] TS7006: Parameter 'file' implicitly has an 'any' type. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:241:15:
+      241 │         next: (file) => {
+          ╵                ~~~~
+
+
+✘ [ERROR] TS2339: Property 'rules' does not exist on type '{ readonly kind: "ok"; readonly rules: readonly ExclusionRule[]; } | { readonly kind: "invalid"; readonly reason: RuleInvalidReason; }'.
+  Property 'rules' does not exist on type '{ readonly kind: "invalid"; readonly reason: RuleInvalidReason; }'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/helpers/search-preferences.spec.ts:39:66:
+      39 │ ...  rules: addRule(removeRule(defaults.rules, "dist"), "tmp").rules,
+         ╵                                                                ~~~~~
+
+
+✘ [ERROR] TS18046: 'result' is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/transport/workspace-files.client.ts:177:12:
+      177 │       path: result.path,
+          ╵             ~~~~~~
+
+
+✘ [ERROR] TS18046: 'result' is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/transport/workspace-files.client.ts:178:13:
+      178 │       depth: result.depth,
+          ╵              ~~~~~~
+
+
+✘ [ERROR] TS18046: 'result' is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/transport/workspace-files.client.ts:179:15:
+      179 │       entries: result.entries.map(normalizeEntry),
+          ╵                ~~~~~~
+
+
+✘ [ERROR] TS18046: 'result' is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/transport/workspace-files.client.ts:180:17:
+      180 │       truncated: result.truncated,
+          ╵                  ~~~~~~
+
+
+✘ [ERROR] TS18046: 'result' is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/transport/workspace-files.client.ts:207:12:
+      207 │       path: result.path,
+          ╵             ~~~~~~
+
+
+✘ [ERROR] TS18046: 'result' is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/transport/workspace-files.client.ts:208:14:
+      208 │       offset: result.offset,
+          ╵               ~~~~~~
+
+
+✘ [ERROR] TS18046: 'result' is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/transport/workspace-files.client.ts:209:13:
+      209 │       limit: result.limit,
+          ╵              ~~~~~~
+
+
+✘ [ERROR] TS18046: 'result' is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/transport/workspace-files.client.ts:210:18:
+      210 │       totalLines: result.totalLines,
+          ╵                   ~~~~~~
+
+
+✘ [ERROR] TS18046: 'result' is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/transport/workspace-files.client.ts:211:18:
+      211 │       totalBytes: result.totalBytes,
+          ╵                   ~~~~~~
+
+
+✘ [ERROR] TS18046: 'result' is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/transport/workspace-files.client.ts:212:12:
+      212 │       text: result.text,
+          ╵             ~~~~~~
+
+
+✘ [ERROR] TS18046: 'result' is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/transport/workspace-files.client.ts:213:11:
+      213 │       eof: result.eof,
+          ╵            ~~~~~~
+
+
+✘ [ERROR] TS18046: 'result' is of type 'unknown'. [plugin angular-compiler]
+
+    ../../plugins/files/src/ui/transport/workspace-files.client.ts:214:17:
+      214 │       truncated: result.truncated,
+          ╵                  ~~~~~~
+
+
+
+vite-runner memory (8 workers): min: 0.5 GB, avg: 1.8 GB, max: 2.4 GB

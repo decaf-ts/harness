@@ -1,0 +1,136 @@
+{
+  "rightPanelInitial": "open",
+  "step1.skillRow": {
+    "count": 1,
+    "state": "ok",
+    "label": "Skill",
+    "name": "review-pr",
+    "outsideToolGroup": true,
+    "toolGroups": 0
+  },
+  "step2.expanded": {
+    "header": "INSTRUCTIONS",
+    "ariaExpanded": "true",
+    "bodyLines": 92,
+    "scrolls": true,
+    "outputExact": true,
+    "textSample": "<skill_content name=\"review-pr\">\n<skill_resources>\nBase directory for this skill: /tmp/claude-1000/s/495706334736/scratc"
+  },
+  "step2.keyboard": {
+    "afterEnter": "false",
+    "afterSpace": "true"
+  },
+  "step2.keyboardExpandedVisible": true,
+  "step3.chip": {
+    "chipCount": 1,
+    "interactiveChip": true,
+    "ariaLabel": "/review-pr",
+    "text": "/review-pr",
+    "userBubblesWithReviewPr": 1
+  },
+  "step4.rightClosedBeforeClick": "closed",
+  "step4.preview": {
+    "rightAfterClick": "open",
+    "hasFrontmatter": true,
+    "hasBody": true,
+    "title": "review-pr",
+    "textSample": "review-pr\nCopy\n---\nname: review-pr\ndescription: Review a pull request against the repository checklist.\n---\n\n# Review PR"
+  },
+  "step4.keyboard": {
+    "rightAfterKeyboard": "open",
+    "previewVisible": true,
+    "focusedIsChip": "/review-pr"
+  },
+  "step4.anotherChip": {
+    "onlyUserIsButton": true,
+    "switchedText": "only-user"
+  },
+  "step5.nope": {
+    "chipCount": 1,
+    "tag": "SPAN",
+    "isButton": false,
+    "text": "/nope"
+  },
+  "session": {
+    "url": "http://127.0.0.1:47187/workspace/workspace-a218afd6-8206-4df7-88e4-4ce3db00aec7?sessionId=agent-chat-1797909381416-1",
+    "sessionId": "agent-chat-1797909381416-1"
+  },
+  "dark.applied": true,
+  "rowRunning.state": {
+    "state": "running",
+    "runningAttr": "true"
+  },
+  "rowFailed": {
+    "state": "error",
+    "name": "[SKILL_NOT_FOUND][404] Skill \"no-such-skill\" is unknown or no longer available",
+    "status": "Failed",
+    "errorAttr": "true"
+  },
+  "narrow.light.before": {
+    "dark": false,
+    "drawer": "closed",
+    "right": "closed"
+  },
+  "narrow.light.after": {
+    "drawer": "open",
+    "previewVisible": true
+  },
+  "narrow.dark.before": {
+    "dark": true,
+    "drawer": "closed",
+    "right": "closed"
+  },
+  "narrow.dark.after": {
+    "drawer": "open",
+    "previewVisible": true
+  },
+  "preview.loading": {
+    "role": "status",
+    "busy": "true",
+    "text": "Loading skill source…\n\nLoading skill source…"
+  },
+  "preview.failed": {
+    "role": "alert",
+    "text": "Could not load the skill source."
+  },
+  "preview.truncated": {
+    "role": "status",
+    "text": "The skill source was truncated at the size limit."
+  },
+  "settings.normal.light": {
+    "dark": false,
+    "label": "Skills",
+    "cap": "500",
+    "excluded": "",
+    "roots": "",
+    "watch": true,
+    "fieldText": "Catalog description limit\n*\n\nMaximum characters of a skill description shown in the model catalog (3 to 2000).\n\nExcluded skills\n\nComma-separated skill names hidden from the catalog, the skill tool and /name.\n\nCustom skill roots\n\nComma-separated absolute folders scanned for skills.\n\nWatch skill folders\n\nReload skills when a skill file changes.\n\nBack\nUpdate"
+  },
+  "settings.invalid": {
+    "error": "* The minimum value for this field is 3."
+  },
+  "settings.normal.dark": {
+    "dark": true,
+    "label": "Skills",
+    "cap": "500",
+    "excluded": "",
+    "roots": "",
+    "watch": true,
+    "fieldText": "Catalog description limit\n*\n\nMaximum characters of a skill description shown in the model catalog (3 to 2000).\n\nExcluded skills\n\nComma-separated skill names hidden from the catalog, the skill tool and /name.\n\nCustom skill roots\n\nComma-separated absolute folders scanned for skills.\n\nWatch skill folders\n\nReload skills when a skill file changes.\n\nBack\nUpdate"
+  },
+  "consoleErrors": [
+    "ERROR [2026-12-22T03:16:23.584Z] Decaf Harness HarnessApiClient - Harness REST GET /sessions/agent-chat-1797909381416-1 failed | Harness REST GET /sessions/agent-chat-1797909381416-1 failed - Stack trace:",
+    "ERROR [2026-12-22T03:16:38.234Z] Decaf Harness HarnessApiClient - Harness REST GET /sessions/agent-chat-1797909396074-1 failed | Harness REST GET /sessions/agent-chat-1797909396074-1 failed - Stack trace:",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "ERROR [2026-12-22T03:17:05.009Z] Decaf Harness HarnessApiClient - Harness REST GET /skills/review-pr/source failed | Harness REST GET /skills/review-pr/source failed - Stack trace:"
+  ],
+  "failedUrls": [
+    "404 GET http://127.0.0.1:58855/providers/default",
+    "404 GET http://127.0.0.1:58855/open-with/apps",
+    "404 GET http://127.0.0.1:58855/sessions/agent-chat-1797909381416-1",
+    "404 GET http://127.0.0.1:58855/terminal/interactions?sessionId=agent-chat-1797909381416-1",
+    "404 GET http://127.0.0.1:58855/sessions/agent-chat-1797909396074-1",
+    "404 GET http://127.0.0.1:58855/terminal/interactions?sessionId=agent-chat-1797909396074-1",
+    "500 GET http://127.0.0.1:58855/skills/review-pr/source"
+  ]
+}

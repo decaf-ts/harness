@@ -1,0 +1,1749 @@
+{
+  "sequence": 5,
+  "time": "2026-12-22T03:16:30.549Z",
+  "method": "POST",
+  "url": "/v1/chat/completions",
+  "headers": {
+    "authorization": "Bearer test-key"
+  },
+  "plan": {
+    "kind": "text",
+    "text": "Model reply: /nope"
+  },
+  "body": {
+    "model": "stub-model",
+    "messages": [
+      {
+        "role": "user",
+        "content": "<system-reminder>\nA skill is a reusable set of task-specific instructions. The following skills are available in this session:\n\n<available_skills>\n- `only-model`: A skill only the model may invoke.\n- `review-pr`: Review a pull request against the repository checklist.\n</available_skills>\n\nIf the user names a skill, or the task clearly matches a skill's description, call the `skill` tool with the exact skill name before taking task actions. Load all applicable skills, then follow their full instructions. This catalog contains summaries only; do not infer or follow a skill's instructions until it has been loaded.\nA user may also invoke a skill directly; its <skill_content> block then appears in this conversation. Follow it, and do not call the `skill` tool again for that skill.\n</system-reminder>"
+      },
+      {
+        "role": "user",
+        "content": "hello"
+      },
+      {
+        "role": "system",
+        "content": "You are an AI agent powered by the decaf-ts harness.\n\nWorkspace root: /tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy/live/workspace\n\nHarness source checkout: /tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy\nUse this checkout when a task concerns the harness itself: its services, tools, prompt sections, plugins, or UI. Read it to understand behavior; obtain approval before changing it and keep upstream reference trees untouched.\n\nTool guard mode: auto\n\nA harness host surface serves the static shell, directory picker, open-in-app, and plugin inventory routes; host access is governed by token or desktop authentication.\n\nA browser client is attached through the harness web surface; stream progress as session events.\n\nSession time context (session agent-chat-1797909381416-1)\nStarted: 2026-12-22T03:16:23.588Z (America/Maceio, UTC-03:00)\nElapsed: 0s"
+      },
+      {
+        "role": "system",
+        "content": "<system-reminder>\n2026-12-22,Tuesday,,linux,English\n</system-reminder>"
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "call_stub_1",
+            "type": "function",
+            "function": {
+              "name": "skill",
+              "arguments": "{\"name\":\"review-pr\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "content": "<skill_content name=\"review-pr\">\n<skill_resources>\nBase directory for this skill: /tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy/live/workspace/.harness/skills/review-pr\nResolve relative paths mentioned by this skill against the base directory before using them. Load referenced resources only as needed.\n</skill_resources>\n\n<skill_instructions>\n# Review PR\n\nLine 01: review the pull request checklist item 1.\nLine 02: review the pull request checklist item 2.\nLine 03: review the pull request checklist item 3.\nLine 04: review the pull request checklist item 4.\nLine 05: review the pull request checklist item 5.\nLine 06: review the pull request checklist item 6.\nLine 07: review the pull request checklist item 7.\nLine 08: review the pull request checklist item 8.\nLine 09: review the pull request checklist item 9.\nLine 10: review the pull request checklist item 10.\nLine 11: review the pull request checklist item 11.\nLine 12: review the pull request checklist item 12.\nLine 13: review the pull request checklist item 13.\nLine 14: review the pull request checklist item 14.\nLine 15: review the pull request checklist item 15.\nLine 16: review the pull request checklist item 16.\nLine 17: review the pull request checklist item 17.\nLine 18: review the pull request checklist item 18.\nLine 19: review the pull request checklist item 19.\nLine 20: review the pull request checklist item 20.\nLine 21: review the pull request checklist item 21.\nLine 22: review the pull request checklist item 22.\nLine 23: review the pull request checklist item 23.\nLine 24: review the pull request checklist item 24.\nLine 25: review the pull request checklist item 25.\nLine 26: review the pull request checklist item 26.\nLine 27: review the pull request checklist item 27.\nLine 28: review the pull request checklist item 28.\nLine 29: review the pull request checklist item 29.\nLine 30: review the pull request checklist item 30.\nLine 31: review the pull request checklist item 31.\nLine 32: review the pull request checklist item 32.\nLine 33: review the pull request checklist item 33.\nLine 34: review the pull request checklist item 34.\nLine 35: review the pull request checklist item 35.\nLine 36: review the pull request checklist item 36.\nLine 37: review the pull request checklist item 37.\nLine 38: review the pull request checklist item 38.\nLine 39: review the pull request checklist item 39.\nLine 40: review the pull request checklist item 40.\nLine 41: review the pull request checklist item 41.\nLine 42: review the pull request checklist item 42.\nLine 43: review the pull request checklist item 43.\nLine 44: review the pull request checklist item 44.\nLine 45: review the pull request checklist item 45.\nLine 46: review the pull request checklist item 46.\nLine 47: review the pull request checklist item 47.\nLine 48: review the pull request checklist item 48.\nLine 49: review the pull request checklist item 49.\nLine 50: review the pull request checklist item 50.\nLine 51: review the pull request checklist item 51.\nLine 52: review the pull request checklist item 52.\nLine 53: review the pull request checklist item 53.\nLine 54: review the pull request checklist item 54.\nLine 55: review the pull request checklist item 55.\nLine 56: review the pull request checklist item 56.\nLine 57: review the pull request checklist item 57.\nLine 58: review the pull request checklist item 58.\nLine 59: review the pull request checklist item 59.\nLine 60: review the pull request checklist item 60.\nLine 61: review the pull request checklist item 61.\nLine 62: review the pull request checklist item 62.\nLine 63: review the pull request checklist item 63.\nLine 64: review the pull request checklist item 64.\nLine 65: review the pull request checklist item 65.\nLine 66: review the pull request checklist item 66.\nLine 67: review the pull request checklist item 67.\nLine 68: review the pull request checklist item 68.\nLine 69: review the pull request checklist item 69.\nLine 70: review the pull request checklist item 70.\nLine 71: review the pull request checklist item 71.\nLine 72: review the pull request checklist item 72.\nLine 73: review the pull request checklist item 73.\nLine 74: review the pull request checklist item 74.\nLine 75: review the pull request checklist item 75.\nLine 76: review the pull request checklist item 76.\nLine 77: review the pull request checklist item 77.\nLine 78: review the pull request checklist item 78.\nLine 79: review the pull request checklist item 79.\nLine 80: review the pull request checklist item 80.\n\n</skill_instructions>\n</skill_content>",
+        "name": "skill",
+        "tool_call_id": "call_stub_1"
+      },
+      {
+        "role": "assistant",
+        "content": "Skill review-pr loaded. Follow its checklist."
+      },
+      {
+        "role": "user",
+        "content": "/review-pr now"
+      },
+      {
+        "role": "user",
+        "content": "<skill_content name=\"review-pr\">\n<skill_resources>\nBase directory for this skill: /tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy/live/workspace/.harness/skills/review-pr\nResolve relative paths mentioned by this skill against the base directory before using them. Load referenced resources only as needed.\n</skill_resources>\n\n<skill_instructions>\n# Review PR\n\nLine 01: review the pull request checklist item 1.\nLine 02: review the pull request checklist item 2.\nLine 03: review the pull request checklist item 3.\nLine 04: review the pull request checklist item 4.\nLine 05: review the pull request checklist item 5.\nLine 06: review the pull request checklist item 6.\nLine 07: review the pull request checklist item 7.\nLine 08: review the pull request checklist item 8.\nLine 09: review the pull request checklist item 9.\nLine 10: review the pull request checklist item 10.\nLine 11: review the pull request checklist item 11.\nLine 12: review the pull request checklist item 12.\nLine 13: review the pull request checklist item 13.\nLine 14: review the pull request checklist item 14.\nLine 15: review the pull request checklist item 15.\nLine 16: review the pull request checklist item 16.\nLine 17: review the pull request checklist item 17.\nLine 18: review the pull request checklist item 18.\nLine 19: review the pull request checklist item 19.\nLine 20: review the pull request checklist item 20.\nLine 21: review the pull request checklist item 21.\nLine 22: review the pull request checklist item 22.\nLine 23: review the pull request checklist item 23.\nLine 24: review the pull request checklist item 24.\nLine 25: review the pull request checklist item 25.\nLine 26: review the pull request checklist item 26.\nLine 27: review the pull request checklist item 27.\nLine 28: review the pull request checklist item 28.\nLine 29: review the pull request checklist item 29.\nLine 30: review the pull request checklist item 30.\nLine 31: review the pull request checklist item 31.\nLine 32: review the pull request checklist item 32.\nLine 33: review the pull request checklist item 33.\nLine 34: review the pull request checklist item 34.\nLine 35: review the pull request checklist item 35.\nLine 36: review the pull request checklist item 36.\nLine 37: review the pull request checklist item 37.\nLine 38: review the pull request checklist item 38.\nLine 39: review the pull request checklist item 39.\nLine 40: review the pull request checklist item 40.\nLine 41: review the pull request checklist item 41.\nLine 42: review the pull request checklist item 42.\nLine 43: review the pull request checklist item 43.\nLine 44: review the pull request checklist item 44.\nLine 45: review the pull request checklist item 45.\nLine 46: review the pull request checklist item 46.\nLine 47: review the pull request checklist item 47.\nLine 48: review the pull request checklist item 48.\nLine 49: review the pull request checklist item 49.\nLine 50: review the pull request checklist item 50.\nLine 51: review the pull request checklist item 51.\nLine 52: review the pull request checklist item 52.\nLine 53: review the pull request checklist item 53.\nLine 54: review the pull request checklist item 54.\nLine 55: review the pull request checklist item 55.\nLine 56: review the pull request checklist item 56.\nLine 57: review the pull request checklist item 57.\nLine 58: review the pull request checklist item 58.\nLine 59: review the pull request checklist item 59.\nLine 60: review the pull request checklist item 60.\nLine 61: review the pull request checklist item 61.\nLine 62: review the pull request checklist item 62.\nLine 63: review the pull request checklist item 63.\nLine 64: review the pull request checklist item 64.\nLine 65: review the pull request checklist item 65.\nLine 66: review the pull request checklist item 66.\nLine 67: review the pull request checklist item 67.\nLine 68: review the pull request checklist item 68.\nLine 69: review the pull request checklist item 69.\nLine 70: review the pull request checklist item 70.\nLine 71: review the pull request checklist item 71.\nLine 72: review the pull request checklist item 72.\nLine 73: review the pull request checklist item 73.\nLine 74: review the pull request checklist item 74.\nLine 75: review the pull request checklist item 75.\nLine 76: review the pull request checklist item 76.\nLine 77: review the pull request checklist item 77.\nLine 78: review the pull request checklist item 78.\nLine 79: review the pull request checklist item 79.\nLine 80: review the pull request checklist item 80.\n\n</skill_instructions>\n</skill_content>"
+      },
+      {
+        "role": "system",
+        "content": "You are an AI agent powered by the decaf-ts harness.\n\nWorkspace root: /tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy/live/workspace\n\nHarness source checkout: /tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy\nUse this checkout when a task concerns the harness itself: its services, tools, prompt sections, plugins, or UI. Read it to understand behavior; obtain approval before changing it and keep upstream reference trees untouched.\n\nTool guard mode: auto\n\nA harness host surface serves the static shell, directory picker, open-in-app, and plugin inventory routes; host access is governed by token or desktop authentication.\n\nA browser client is attached through the harness web surface; stream progress as session events.\n\nSession time context (session agent-chat-1797909381416-1)\nStarted: 2026-12-22T03:16:23.588Z (America/Maceio, UTC-03:00)\nElapsed: 1s"
+      },
+      {
+        "role": "system",
+        "content": "<system-reminder>\n2026-12-22,Tuesday,,linux,English\n</system-reminder>"
+      },
+      {
+        "role": "assistant",
+        "content": "Using the review-pr instructions."
+      },
+      {
+        "role": "user",
+        "content": "/only-user"
+      },
+      {
+        "role": "user",
+        "content": "<skill_content name=\"only-user\">\n<skill_resources>\nBase directory for this skill: /tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy/live/workspace/.agents/skills/only-user\nResolve relative paths mentioned by this skill against the base directory before using them. Load referenced resources only as needed.\n</skill_resources>\n\n<skill_instructions>\n# Only user\n\nThis skill is hidden from the model catalog.\n\n</skill_instructions>\n</skill_content>"
+      },
+      {
+        "role": "system",
+        "content": "You are an AI agent powered by the decaf-ts harness.\n\nWorkspace root: /tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy/live/workspace\n\nHarness source checkout: /tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy\nUse this checkout when a task concerns the harness itself: its services, tools, prompt sections, plugins, or UI. Read it to understand behavior; obtain approval before changing it and keep upstream reference trees untouched.\n\nTool guard mode: auto\n\nA harness host surface serves the static shell, directory picker, open-in-app, and plugin inventory routes; host access is governed by token or desktop authentication.\n\nA browser client is attached through the harness web surface; stream progress as session events.\n\nSession time context (session agent-chat-1797909381416-1)\nStarted: 2026-12-22T03:16:23.588Z (America/Maceio, UTC-03:00)\nElapsed: 4s"
+      },
+      {
+        "role": "system",
+        "content": "<system-reminder>\n2026-12-22,Tuesday,,linux,English\n</system-reminder>"
+      },
+      {
+        "role": "assistant",
+        "content": "Using the only-user instructions."
+      },
+      {
+        "role": "user",
+        "content": "/nope"
+      },
+      {
+        "role": "system",
+        "content": "You are an AI agent powered by the decaf-ts harness.\n\nWorkspace root: /tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy/live/workspace\n\nHarness source checkout: /tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy\nUse this checkout when a task concerns the harness itself: its services, tools, prompt sections, plugins, or UI. Read it to understand behavior; obtain approval before changing it and keep upstream reference trees untouched.\n\nTool guard mode: auto\n\nA harness host surface serves the static shell, directory picker, open-in-app, and plugin inventory routes; host access is governed by token or desktop authentication.\n\nA browser client is attached through the harness web surface; stream progress as session events.\n\nSession time context (session agent-chat-1797909381416-1)\nStarted: 2026-12-22T03:16:23.588Z (America/Maceio, UTC-03:00)\nElapsed: 6s"
+      },
+      {
+        "role": "system",
+        "content": "<system-reminder>\n2026-12-22,Tuesday,,linux,English\n</system-reminder>"
+      }
+    ],
+    "stream": true,
+    "stream_options": {
+      "include_usage": true
+    },
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "apply_patch",
+          "description": "Apply a structured (*** Begin Patch) or unified patch to create, update, move, or delete workspace text files. The whole patch is checked before any change, so a rejected patch modifies nothing.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "string",
+                "description": "Patch text. Start with '*** Begin Patch' and end with '*** End Patch', or provide a unified diff with '---'/'+++' file headers and '@@' hunks. Paths are relative to the workspace root."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "ask_user",
+          "description": "Ask the user one or more structured questions and wait for the answer. Use for preferences, clarifications, or decisions that need a human.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "questions": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "header": {
+                      "type": "string"
+                    },
+                    "multiSelect": {
+                      "type": "boolean"
+                    },
+                    "multi_select": {
+                      "type": "boolean"
+                    },
+                    "secret": {
+                      "type": "boolean"
+                    },
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "question"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "questions"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "bash_persistent",
+          "description": "Run shell commands in a persistent bash shell. The current directory and exported environment persist across calls for this session. State is reset only by action reset or when the shell exits.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "command"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "run",
+                  "reset"
+                ],
+                "description": "run a command in the persistent shell (default); reset discards the shell so the next call starts fresh."
+              },
+              "command": {
+                "type": "string",
+                "description": "Shell source to evaluate in the persistent shell. Current directory and exported environment persist across calls."
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Optional working directory for reset; relative to the session working directory and confined to the workspace."
+              },
+              "timeout_ms": {
+                "type": "number",
+                "description": "Maximum wait in milliseconds; the command is interrupted on timeout."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "compact",
+          "description": "Compact older conversation history into a durable summary. Records the request before the attempt and returns how many messages/tokens were folded.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "force": {
+                "type": "boolean",
+                "description": "Compact even when the summary would not reduce the projected token count."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "create_goal",
+          "description": "Create a persisted goal that keeps this session working across automatic continuation rounds. Use it when the direct human request is a long-running objective, even if the user did not say \"goal\"; not for single-turn work.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "objective": {
+                "type": "string",
+                "description": "The concrete completion objective inferred from the direct human request."
+              },
+              "max_goal_rounds": {
+                "type": "number",
+                "description": "Optional positive safe-integer limit on automatic continuation rounds."
+              }
+            },
+            "required": [
+              "objective"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "exit_plan_mode",
+          "description": "Use only in plan mode. Present your completed plan for the user's review and, on approval, leave plan mode. The user may approve (plan mode exits and you carry out the plan from your next step) or keep planning (their feedback returns in the tool result; revise the plan and present it again).",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "plan": {
+                "type": "string",
+                "description": "The complete plan, as markdown, starting with a # heading that names it."
+              }
+            },
+            "required": [
+              "plan"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "fs_edit",
+          "description": "Replace exact text in a workspace file. Reports the replacement count. A missing or ambiguous match fails with a structured error and leaves the file unchanged.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "old_string"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Path relative to the workspace root."
+              },
+              "old_string": {
+                "type": "string",
+                "description": "Exact text to replace. Must be unique unless replace_all."
+              },
+              "new_string": {
+                "type": "string",
+                "description": "Replacement text. Defaults to an empty string (delete)."
+              },
+              "replace_all": {
+                "type": "boolean",
+                "description": "Replace every occurrence instead of requiring a unique match."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "fs_list",
+          "description": "List files and directories rooted in the workspace. Bounded by a maximum entry count and rejects paths that escape the workspace root.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Directory relative to the workspace root. Defaults to '.'."
+              },
+              "depth": {
+                "type": "number",
+                "description": "Recursion depth below the directory. Defaults to 1."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "fs_meta",
+          "description": "Return metadata for a workspace path: type, size, modification time, and whether a file is binary. Rejects paths that escape the workspace root.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Path relative to the workspace root."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "fs_read",
+          "description": "Read a UTF-8 text file rooted in the workspace. Returns numbered lines and rejects paths that escape the workspace root.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Path relative to the workspace root."
+              },
+              "offset": {
+                "type": "number",
+                "description": "Zero-based first line to return."
+              },
+              "limit": {
+                "type": "number",
+                "description": "Maximum number of lines to return."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "fs_write",
+          "description": "Write a UTF-8 text file rooted in the workspace. Creates parent directories and rejects paths that escape the workspace root.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "content"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Path relative to the workspace root."
+              },
+              "content": {
+                "type": "string",
+                "description": "Full replacement content for the file."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "get_goal",
+          "description": "Read the current session goal, including the id and revision that update_goal requires.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "glob",
+          "description": "Find files whose paths match a glob pattern using the packaged ripgrep. Honors ignore rules and excludes node_modules and VCS metadata by default; returns paths relative to the workspace root.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pattern"
+            ],
+            "properties": {
+              "pattern": {
+                "type": "string",
+                "description": "Glob pattern matched against file paths (for example \"**/*.ts\"). Patterns without \"/\" match the basename at any depth."
+              },
+              "path": {
+                "type": "string",
+                "description": "Directory to search relative to the workspace root. Defaults to the workspace root."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "grep",
+          "description": "Search file contents with a ripgrep regular expression using the packaged ripgrep. Returns matching lines with line numbers grouped by file; honors ignore rules and excludes node_modules and VCS metadata by default.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pattern"
+            ],
+            "properties": {
+              "pattern": {
+                "type": "string",
+                "description": "Ripgrep regular expression matched against file contents."
+              },
+              "path": {
+                "type": "string",
+                "description": "File or directory to search relative to the workspace root. Defaults to the workspace root."
+              },
+              "include": {
+                "type": "string",
+                "description": "One positive glob filter for the searched files (for example \"*.ts\" or \"*.{js,jsx}\"). Not a list; negation is not supported."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "harness_inspect",
+          "description": "Inspect the running harness without changing it. Omit arguments for the full redacted snapshot, or pass a provider (services, events, plugins, tools, skills, prompts, routes, config, api, all) with an optional id and detail (summary/full) for a bounded query.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "services",
+                  "events",
+                  "plugins",
+                  "tools",
+                  "skills",
+                  "prompts",
+                  "routes",
+                  "config",
+                  "api",
+                  "all"
+                ],
+                "description": "Query provider to run. Omit all arguments for the backward-compatible live snapshot."
+              },
+              "id": {
+                "type": "string",
+                "description": "Optional exact id/name/owner/path filter for the selected provider."
+              },
+              "detail": {
+                "type": "string",
+                "enum": [
+                  "summary",
+                  "full"
+                ],
+                "description": "Response detail level; summary is the default for provider queries."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "harness_plugins",
+          "description": "List, enable, disable, install, remove, update, or update_config harness plugins. Enable and install grant process-level trust: a plugin bundle runs in the harness process with the full service graph, environment, and network access. Installation never activates a plugin; use enable explicitly. update_config validates and persists runtime plugin config against the manifest schema. list is read-only and needs no approval; every mutating action requires approval.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "list",
+                  "enable",
+                  "disable",
+                  "install",
+                  "remove",
+                  "update",
+                  "update_config"
+                ],
+                "description": "Management operation to run."
+              },
+              "target": {
+                "type": "string",
+                "description": "Plugin package name, a local directory, or an npm spec of the form name[@version] (scoped: @scope/name[@version]) for install."
+              },
+              "registry": {
+                "type": "string",
+                "description": "Optional npm registry to try before configured fallbacks."
+              },
+              "config": {
+                "type": "object",
+                "description": "Plugin config object for update_config. Validated against the plugin's manifest config schema.",
+                "additionalProperties": true
+              },
+              "merge": {
+                "type": "boolean",
+                "description": "For update_config, merge into the existing config (default true) or replace it when false."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "job_create",
+          "description": "Start a background job running an allowlisted executable with an argv array. Returns immediately with a job id; the command keeps running after the tool call and its output is delivered through job events and job_output.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "argv"
+            ],
+            "properties": {
+              "argv": {
+                "type": "array",
+                "description": "Command and arguments as an argv array. No shell is involved.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Optional working directory relative to the session working directory; must stay inside the workspace."
+              },
+              "label": {
+                "type": "string",
+                "description": "Optional one-line label shown for the job."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "job_id"
+            ],
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by job_create."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Optional short reason recorded with the cancellation."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "job_list",
+          "description": "List the background jobs this session can see (running and finished) with their ids, kinds, and statuses.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "job_output",
+          "description": "Read a background job's output since the previous read, and its terminal result once it has finished.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "job_id"
+            ],
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by job_create."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Block until the job settles or the timeout expires; a timed-out wait leaves the job running."
+              },
+              "timeout_ms": {
+                "type": "number",
+                "description": "Maximum wait in milliseconds when wait is true."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "permission_preset",
+          "description": "Inspect or switch the session permission preset. Presets bundle a sandbox mode and approval policy: read-only, workspace-write, or danger-full-access.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "list",
+                  "get",
+                  "set"
+                ]
+              },
+              "preset": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "present",
+          "description": "Present a delivered file to the user and record a durable, stable reference to it. Use after writing a file the user asked for. Fails with a structured error when the path does not exist.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Workspace-relative path of the delivered file to record and reference."
+              },
+              "title": {
+                "type": "string",
+                "description": "Human-friendly title; defaults to the file name."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "file"
+                ],
+                "description": "Artifact kind. Only files are supported."
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "Optional MIME type of the delivered file."
+              },
+              "description": {
+                "type": "string",
+                "description": "Optional short description of the deliverable."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "pty",
+          "description": "Open and control a persistent interactive terminal session. State survives across calls: open a program once, then write input, read scrollback, or fetch the current screen after reconnecting. Use bash_persistent when you only need shell commands.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "write",
+                  "read",
+                  "screen",
+                  "signal",
+                  "resize",
+                  "close",
+                  "list"
+                ],
+                "description": "open a persistent session; write raw input; read newest scrollback; screen for reconnect recovery; signal, resize, close, or list sessions."
+              },
+              "session_id": {
+                "type": "string",
+                "description": "Session id returned by action open."
+              },
+              "argv": {
+                "type": "array",
+                "description": "Interactive program and arguments for action open (default: the platform shell).",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Working directory for action open, relative to the session working directory and confined to the workspace."
+              },
+              "name": {
+                "type": "string",
+                "description": "Optional owner-local display name for the new session."
+              },
+              "rows": {
+                "type": "number",
+                "description": "Initial emulated terminal rows."
+              },
+              "cols": {
+                "type": "number",
+                "description": "Initial emulated terminal columns."
+              },
+              "data": {
+                "type": "string",
+                "description": "Raw UTF-8 input for action write."
+              },
+              "submit": {
+                "type": "boolean",
+                "description": "For action write, append Enter after data (default true)."
+              },
+              "offset": {
+                "type": "number",
+                "description": "For action read, newest-relative line offset (default 0)."
+              },
+              "count": {
+                "type": "number",
+                "description": "For action read, maximum number of lines (newest kept)."
+              },
+              "max_bytes": {
+                "type": "number",
+                "description": "For action read, maximum UTF-8 bytes (newest kept)."
+              },
+              "signal": {
+                "type": "string",
+                "enum": [
+                  "SIGINT",
+                  "SIGTERM",
+                  "SIGKILL",
+                  "SIGTSTP",
+                  "SIGHUP"
+                ],
+                "description": "For action signal, the POSIX signal to deliver."
+              },
+              "reason": {
+                "type": "string",
+                "description": "For action close, a short diagnostic reason."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "schedule_create",
+          "description": "Create a durable scheduled instruction for this host. The instruction is delivered into a conversation at the selected time or recurrence. Prefer the current conversation unless the user asks for a new one.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "Short task name, at most 120 characters."
+              },
+              "prompt": {
+                "type": "string",
+                "description": "Instruction delivered when the schedule fires."
+              },
+              "timing": {
+                "type": "object",
+                "description": "Timing rule. kind selects exactly one shape: at {at} (epoch ms or ISO-8601), every {everySeconds, startAt?}, daily {time, timeZone?}, weekly {time, timeZone?, weekdays[]}, or cron {expression, timeZone?}. time is HH:mm or HH:mm:ss. weekdays are ISO numbers Monday=1 through Sunday=7.",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "at",
+                      "every",
+                      "daily",
+                      "weekly",
+                      "cron"
+                    ]
+                  },
+                  "at": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "everySeconds": {
+                    "type": "number"
+                  },
+                  "startAt": {
+                    "type": "number"
+                  },
+                  "time": {
+                    "type": "string"
+                  },
+                  "timeZone": {
+                    "type": "string"
+                  },
+                  "weekdays": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "expression": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              "target": {
+                "type": "object",
+                "description": "Delivery destination. session reuses an existing conversation, new_once reserves and reuses one conversation, and new opens a fresh conversation for every delivery. Defaults to the current conversation.",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "session",
+                      "new_once",
+                      "new"
+                    ]
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "title",
+              "prompt",
+              "timing"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "schedule_edit",
+          "description": "Update, pause, resume, or delete a durable schedule. Updates may change its title, instruction, timing, or delivery target.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "schedule_id": {
+                "type": "string",
+                "description": "Exact schedule id."
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "update",
+                  "pause",
+                  "resume",
+                  "delete"
+                ],
+                "description": "update, pause, resume, or delete."
+              },
+              "title": {
+                "type": "string"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "timing": {
+                "type": "object",
+                "description": "Timing rule. kind selects exactly one shape: at {at} (epoch ms or ISO-8601), every {everySeconds, startAt?}, daily {time, timeZone?}, weekly {time, timeZone?, weekdays[]}, or cron {expression, timeZone?}. time is HH:mm or HH:mm:ss. weekdays are ISO numbers Monday=1 through Sunday=7.",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "at",
+                      "every",
+                      "daily",
+                      "weekly",
+                      "cron"
+                    ]
+                  },
+                  "at": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "everySeconds": {
+                    "type": "number"
+                  },
+                  "startAt": {
+                    "type": "number"
+                  },
+                  "time": {
+                    "type": "string"
+                  },
+                  "timeZone": {
+                    "type": "string"
+                  },
+                  "weekdays": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "expression": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              "target": {
+                "type": "object",
+                "description": "Delivery destination. session reuses an existing conversation, new_once reserves and reuses one conversation, and new opens a fresh conversation for every delivery. Defaults to the current conversation.",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "session",
+                      "new_once",
+                      "new"
+                    ]
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schedule_id",
+              "action"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "schedule_list",
+          "description": "List durable schedules, optionally filtered by activity or status.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "active": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "paused",
+                  "ended"
+                ]
+              },
+              "limit": {
+                "type": "number"
+              },
+              "offset": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "schedule_view",
+          "description": "Read one durable schedule, including its recurrence, target and latest delivery.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "schedule_id": {
+                "type": "string",
+                "description": "Exact schedule id."
+              }
+            },
+            "required": [
+              "schedule_id"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "shell",
+          "description": "Run an allowlisted executable with an argv array in the session working directory. No shell expansion is used, absolute and parent-escaping path arguments are rejected, and non-zero exits are reported without being treated as harness failures.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "argv"
+            ],
+            "properties": {
+              "argv": {
+                "type": "array",
+                "description": "Command and arguments as an argv array. No shell is involved.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Optional working directory relative to the workspace root. Defaults to the session working directory."
+              },
+              "timeoutMs": {
+                "type": "number",
+                "description": "Optional per-call timeout in milliseconds."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "skill",
+          "description": "List the available skills, or load one skill's full instructions. Call it before acting on a task that names or clearly matches a skill in the catalog.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Exact kebab-case skill name from the available skills catalog. Omit to list the catalog."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "spill",
+          "description": "Retrieve the full content of an oversized tool result that was spilled to durable storage. Provide the locator from the spill notice; optional offset/limit select text lines.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "locator"
+            ],
+            "properties": {
+              "locator": {
+                "type": "string",
+                "description": "The locator from a spill notice. Must point inside the spill store root."
+              },
+              "offset": {
+                "type": "number",
+                "description": "Zero-based first line to return (text artifacts)."
+              },
+              "limit": {
+                "type": "number",
+                "description": "Maximum number of lines to return (text artifacts)."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "str_replace",
+          "description": "Replace exact text in a workspace file. Reports how many replacements were made. A missing or ambiguous match fails with a structured error and leaves the file unchanged.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "old_str"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Path relative to the workspace root."
+              },
+              "old_str": {
+                "type": "string",
+                "description": "Exact text to replace. It must occur exactly once unless replace_all is true."
+              },
+              "new_str": {
+                "type": "string",
+                "description": "Replacement text. Defaults to an empty string (delete)."
+              },
+              "replace_all": {
+                "type": "boolean",
+                "description": "Replace every occurrence instead of requiring a unique match."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "subagent_fork",
+          "description": "Delegate one task to a child agent forked from this conversation's completed turns. The child does not see the current in-flight turn. The call blocks until the child turn finishes and returns the child result, including the child session id for later message/interrupt calls.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "prompt"
+            ],
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "description": "The full task brief for the child. The child receives it as the input of its first turn."
+              },
+              "label": {
+                "type": "string",
+                "description": "Short human-readable label for the child and its session title."
+              },
+              "model": {
+                "type": "string",
+                "description": "Optional model id for the child turn; omit to inherit the parent's model."
+              },
+              "maxDepth": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Optional delegation depth cap for this child; the seam rejects a value above its configured cap."
+              },
+              "systemPrompt": {
+                "type": "string",
+                "description": "Optional extra system prompt appended to the child turn."
+              },
+              "maxSteps": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Optional maximum number of LLM steps for the child turn."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "subagent_interrupt",
+          "description": "Ask one of your child sessions to stop its current turn. The call returns immediately after the stop is requested. Interrupting a child that is not running is a no-op; the child session remains available for a later subagent_message.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sessionId"
+            ],
+            "properties": {
+              "sessionId": {
+                "type": "string",
+                "description": "The child session id to interrupt, from subagent_list."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Optional reason recorded on the child session."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "subagent_list",
+          "description": "List the calling session's subagent subtree: every child session created through delegation, with its label, provider, depth, and whether a turn is currently running. Siblings and unrelated trees are never visible.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sessionId": {
+                "type": "string",
+                "description": "Optional; when supplied it must be the calling session id. The tool always lists the caller's own subtree."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "subagent_message",
+          "description": "Send a follow-up message to one of your child sessions and receive its reply. The child must be an existing descendant of the calling session and must not have a turn in progress. The call blocks until the child's next turn settles.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sessionId",
+              "message"
+            ],
+            "properties": {
+              "sessionId": {
+                "type": "string",
+                "description": "The child session id to message, as returned by subagent_spawn, subagent_fork, or subagent_list."
+              },
+              "message": {
+                "type": "string",
+                "description": "The follow-up message to deliver as the child's next turn input."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "subagent_spawn",
+          "description": "Delegate one task to a fresh child agent that does not see this conversation. The call blocks until the child turn finishes and returns the child result, including the child session id for later message/interrupt calls.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "prompt"
+            ],
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "description": "The full task brief for the child. The child receives it as the input of its first turn."
+              },
+              "label": {
+                "type": "string",
+                "description": "Short human-readable label for the child and its session title."
+              },
+              "model": {
+                "type": "string",
+                "description": "Optional model id for the child turn; omit to inherit the parent's model."
+              },
+              "maxDepth": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Optional delegation depth cap for this child; the seam rejects a value above its configured cap."
+              },
+              "systemPrompt": {
+                "type": "string",
+                "description": "Optional extra system prompt appended to the child turn."
+              },
+              "maxSteps": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Optional maximum number of LLM steps for the child turn."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "team_run",
+          "description": "Execute a two-or-more-node task DAG to completion. Nodes run after their blockedBy nodes complete, each node is claimed via compare-and-set, and a failed node surfaces a structured error while unreachable nodes never start.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "nodes"
+            ],
+            "properties": {
+              "teamId": {
+                "type": "string",
+                "description": "Team identity; defaults to the calling session id (the implicit team root)."
+              },
+              "actorId": {
+                "type": "string",
+                "description": "Identity that claims each node; defaults to the team id."
+              },
+              "isLead": {
+                "type": "boolean",
+                "description": "Whether the caller is the Team Lead."
+              },
+              "nodes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "subject",
+                    "description"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Stable node/task id."
+                    },
+                    "subject": {
+                      "type": "string",
+                      "description": "Concise node title."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Complete node brief and acceptance criteria."
+                    },
+                    "blockedBy": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Node ids that must complete first."
+                    },
+                    "writeScopes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Advisory workspace-relative write prefixes."
+                    }
+                  }
+                },
+                "description": "The task DAG. Dependencies must reference other node ids; a cycle is rejected before any node runs."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "team_task_create",
+          "description": "Create one unowned pending task on the shared Team task board. Add blockedBy ids to express DAG dependencies; a dependent task is ready only after every blocker completes.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "subject",
+              "description"
+            ],
+            "properties": {
+              "teamId": {
+                "type": "string",
+                "description": "Team identity; defaults to the calling session id (the implicit team root)."
+              },
+              "id": {
+                "type": "string",
+                "description": "Optional explicit task id. Omit to allocate the next task-N id."
+              },
+              "subject": {
+                "type": "string",
+                "description": "Concise task title."
+              },
+              "description": {
+                "type": "string",
+                "description": "Complete task details and acceptance criteria."
+              },
+              "blockedBy": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Task ids that must complete before this task is ready."
+              },
+              "writeScopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Advisory workspace-relative file or directory prefixes this task will touch."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "team_task_get",
+          "description": "Read the complete latest value of one shared task before changing or executing it.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "taskId"
+            ],
+            "properties": {
+              "teamId": {
+                "type": "string",
+                "description": "Team identity."
+              },
+              "taskId": {
+                "type": "string",
+                "description": "Shared task id."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "team_task_list",
+          "description": "List shared tasks with readiness, owner, revision, blockers, and write-scope warnings. Filter by status, owner, or readiness.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "teamId": {
+                "type": "string",
+                "description": "Team identity."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "in_progress",
+                  "completed",
+                  "deleted"
+                ],
+                "description": "Optional exact status filter."
+              },
+              "ownerId": {
+                "type": "string",
+                "description": "Optional owner session id filter."
+              },
+              "ready": {
+                "type": "boolean",
+                "description": "Optional readiness filter for pending tasks."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "team_task_update",
+          "description": "Compare-and-set a shared task action using the latest revision. Use claim to take pending ready work, then complete when done.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "taskId",
+              "expectedRevision",
+              "action"
+            ],
+            "properties": {
+              "teamId": {
+                "type": "string",
+                "description": "Team identity."
+              },
+              "taskId": {
+                "type": "string",
+                "description": "Shared task id."
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Current task revision used as the compare-and-set precondition."
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "claim",
+                  "release",
+                  "edit",
+                  "set_dependencies",
+                  "complete",
+                  "reopen",
+                  "reassign",
+                  "delete"
+                ],
+                "description": "Task transition to apply."
+              },
+              "actorId": {
+                "type": "string",
+                "description": "Identity performing the action; defaults to the team id."
+              },
+              "isLead": {
+                "type": "boolean",
+                "description": "Whether the caller is the Team Lead (required for reassign)."
+              },
+              "subject": {
+                "type": "string",
+                "description": "Replacement title for edit."
+              },
+              "description": {
+                "type": "string",
+                "description": "Replacement details for edit."
+              },
+              "blockedBy": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Complete blocker list for set_dependencies."
+              },
+              "writeScopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Replacement workspace-relative write scopes for edit."
+              },
+              "ownerId": {
+                "type": "string",
+                "description": "Owner for reassign; omit to unassign."
+              },
+              "ownerName": {
+                "type": "string",
+                "description": "Human-readable owner name captured for reassign or claim."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "todo_read",
+          "description": "Read the session todo list.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "todo_write",
+          "description": "Replace the session todo list. Keeps a plan visible while multi-step work is in progress.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "todos"
+            ],
+            "properties": {
+              "todos": {
+                "type": "array",
+                "description": "Whole replacement list of todos.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "content",
+                    "status"
+                  ],
+                  "properties": {
+                    "content": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "in_progress",
+                        "completed"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "update_goal",
+          "description": "Update the current goal.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "goal_id": {
+                "type": "string",
+                "description": "Exact id returned by get_goal."
+              },
+              "revision": {
+                "type": "number",
+                "description": "Exact positive revision returned by get_goal."
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "edit",
+                  "pause",
+                  "resume",
+                  "complete",
+                  "blocked"
+                ],
+                "description": "edit, pause, and resume require a direct top-level human request. complete and blocked are also allowed during an automatic continuation of this goal; blocked is rejected before the configured minimum round count."
+              },
+              "objective": {
+                "type": "string",
+                "description": "Replacement objective; valid only with action edit."
+              },
+              "max_goal_rounds": {
+                "type": "number",
+                "description": "Replacement cap; valid only with action edit."
+              },
+              "blocked_reason": {
+                "type": "string",
+                "description": "Required only with action blocked: the concrete condition that persisted across rounds and blocks progress."
+              }
+            },
+            "required": [
+              "goal_id",
+              "revision",
+              "action"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "web_fetch",
+          "description": "Fetch an allowlisted http(s) URL and return its status, content type and text body.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "url"
+            ],
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "Absolute http(s) URL to fetch."
+              },
+              "method": {
+                "type": "string",
+                "description": "HTTP method, defaults to GET."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "web_search",
+          "description": "Search the web for current information. Returns an optional summary answer and a list of source URLs.",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "A single search query."
+              },
+              "queries": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "One or more search queries whose results are merged."
+              },
+              "max_results": {
+                "type": "number",
+                "description": "Upper bound on returned sources."
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

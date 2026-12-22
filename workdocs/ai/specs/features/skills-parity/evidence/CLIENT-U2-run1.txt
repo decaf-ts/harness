@@ -1,0 +1,148 @@
+Using Vitest configuration file: /home/demerson/development/pdm/harness/src/frontend/src/vitest.config.ts
+❯ Building...
+✔ Building...
+Initial chunk files                                                                             | Names                                                                                        |  Raw size
+chunk-AHJJOUCI.js                                                                               | -                                                                                            |   1.47 MB | 
+chunk-FTOORQOY.js                                                                               | -                                                                                            |   1.02 MB | 
+styles.css                                                                                      | styles                                                                                       | 583.27 kB | 
+spec-app-components-shell-root-shell.component.js                                               | spec-app-components-shell-root-shell.component                                               | 269.28 kB | 
+polyfills.js                                                                                    | polyfills                                                                                    |  89.92 kB | 
+chunk-33YTDAGG.js                                                                               | -                                                                                            |  61.25 kB | 
+chunk-WTM2GEBL.js                                                                               | -                                                                                            |  33.97 kB | 
+spec-ui-agent-components-chat-message-chat-message.component.js                                 | spec-ui-agent-components-chat-message-chat-message.component                                 |  28.49 kB | 
+chunk-RXOGCOBO.js                                                                               | -                                                                                            |  15.52 kB | 
+chunk-FQLW3XIV.js                                                                               | -                                                                                            |  13.50 kB | 
+spec-ui-agent-components-chat-reference-text-chat-reference-text.component.js                   | spec-ui-agent-components-chat-reference-text-chat-reference-text.component                   |  12.44 kB | 
+spec-ui-agent-components-harness-skill-source-preview-harness-skill-source-preview.component.js | spec-ui-agent-components-harness-skill-source-preview-harness-skill-source-preview.component |  11.80 kB | 
+spec-ui-harness-right-panel-harness-right-panel-harness-right-panel.component.js                | spec-ui-harness-right-panel-harness-right-panel-harness-right-panel.component                |   7.26 kB | 
+chunk-22KG2LA7.js                                                                               | -                                                                                            |   6.24 kB | 
+setup-test-setup.js                                                                             | setup-test-setup                                                                             |   1.41 kB | 
+init-testbed.js                                                                                 | init-testbed                                                                                 |   1.38 kB | 
+vitest-mock-patch.js                                                                            | vitest-mock-patch                                                                            | 974 bytes | 
+
+                                                                                                | Initial total                                                                                |   3.63 MB
+
+Application bundle generation complete. [15.235 seconds] - 2026-12-22T02:30:50.362Z
+
+
+ RUN  v4.1.12 /home/demerson/development/pdm/harness/src/frontend
+
+stdout | src/app/components/shell/root-shell.component.spec.ts
+decaf's angular rendering engine loaded
+
+stdout | ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts
+decaf's angular rendering engine loaded
+
+stdout | ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts
+decaf's angular rendering engine loaded
+
+stdout | ui/harness/right-panel/harness-right-panel/harness-right-panel.component.spec.ts
+decaf's angular rendering engine loaded
+
+stdout | ui/agent/components/chat-message/chat-message.component.spec.ts
+decaf's angular rendering engine loaded
+
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > [C18] makes a known skill with a path a button that asks the opener for the preview 70ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > chat reference text parser > splits text and reference chips in document order 6ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > chat reference text parser > classifies a trailing slash as a folder reference 1ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > [C18] keeps unknown names, skills without a path and apps without the tokens as plain labels 13ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > chat reference text parser > keeps email addresses and mid-path slashes as plain text 1ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > chat reference text parser > strips trailing punctuation from a mention and leaves it in the text run 0ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > renders plain text as a single run with no chip 3ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > chat reference text parser > returns no tokens for empty text 0ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > renders nothing but the root element for empty text 3ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > chat reference text parser > detects reference tokens and resolves path basenames 0ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > joins the theme root classes with the caller className in elementClass 3ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > renders one chip per reference with its kind, raw title and accessible name 58ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > narrows a parsed token through asReference 4ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > renders the kind icon through DcfChatIconComponent 15ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > exposes the IDecafComponent members as signals 2ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > renders every theme slot and every chips key through the DOM 11ms
+ ✓ |harness-client| ui/agent/components/chat-reference-text/chat-reference-text.component.spec.ts > DcfChatReferenceTextComponent > receives the dark palette class and ignores it when enableDarkMode is false 2ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > [C18] reads the named skill through AGENT_SKILL_TRANSPORT and shows its source text 98ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > applies the role class and data-role for every role 57ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders the roleLabel override 9ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders createdAt as a time element 9ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders the default avatar icon per role 13ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > honours the avatarIcon override 7ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders the content fallback when there are no parts 7ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders every nested part kind 28ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > suppresses the content fallback when parts are present 6ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders attachment chips only when no attachment part exists 31ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders action chips with an accessible label 6ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders the streaming caret, label, and aria-busy state 6ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > marks pending messages busy without a streaming caret 6ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > projects content and avatar slots and supports avatar=none 12ms
+ ✓ |harness-client| ui/harness/right-panel/harness-right-panel/harness-right-panel.component.spec.ts > HarnessRightPanelComponent external requests > [C35] opens the requested entry tab, hides it from the launcher and updates its data 90ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > [C18] shows the loading state until the source settles 59ms
+ ✓ |harness-client| ui/harness/right-panel/harness-right-panel/harness-right-panel.component.spec.ts > HarnessRightPanelComponent external requests > [C35] serves a request issued before the panel mounted and not again on a remount 30ms
+ ✓ |harness-client| ui/harness/right-panel/harness-right-panel/harness-right-panel.component.spec.ts > HarnessRightPanelComponent external requests > [C35] opens a new tab when the tab was closed in between 29ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > [C33] renders a skill call as the skill row before, between and after grouped tools and excludes it from the group count 21ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > [C34] renders a /name reference in a user message content as a skill chip and leaves assistant text plain 17ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > exposes the upstream inputs and outputs and the IDecafComponent members as signals 5ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > joins the theme root classes with the caller className in elementClass 5ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders every base theme slot through the DOM 18ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders the attachment, list and action slots through the DOM 18ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders every state and bodyState key through the DOM 14ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders every toolState key through the DOM 10ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > keeps one state class over its base slot in computed style with core.css loaded 4ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > projects every slot into its region component 149ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > opens and closes right with the header toggle; no close button inside it 53ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > [C18] shows the failed state when the transport fails or is absent 119ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > [C18] shows the truncated notice when the source was cut 56ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > receives the dark palette class and ignores it when enableDarkMode is false 13ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > renders library components for every control and state 17ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > exposes accessible names and states from translated keys and lets inputs override them 8ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > shows a visible focus outline and a 24 by 24 target on every interactive element 13ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > GenUI agent seam > renders a decaf-ui fence in a text part through ngx-decaf-genui-fence 22ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > GenUI agent seam > renders a legacy dsh-ui fence in a text part through ngx-decaf-genui-fence 10ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > GenUI agent seam > renders a tool part carrying meta.presentationMeta through ngx-decaf-genui-block 9ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > GenUI agent seam > does not invent a block for a tool part without presentationMeta 5ms
+ ✓ |harness-client| ui/agent/components/chat-message/chat-message.component.spec.ts > DcfChatMessageComponent > GenUI agent seam > keeps a plain text part as the existing [data-slot="text"] <p> 4ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > expand hides the center column and collapse restores it 48ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > toggles expand on Ctrl+Shift+] and ignores editable targets 34ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > renders the header when enabled 30ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > [C18] reloads the source and text when name changes 111ms
+ × |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > [C19] uses only harness tokens or dark-paired utilities for colours in the row, chip and preview themes 3ms
+   → expected [ Array(1) ] to deeply equal []
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > re-docks right through its position model 40ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > keeps the center minWidth track 28ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > hides the footer by default and toggles it from the header 29ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > renders the library imenu next to the content column inside ion-split-pane 28ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > renders every theme slot through the DOM 116ms
+ ✓ |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > exposes the IDecafComponent members as signals and follows the dark palette 5ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > hides regions through the shell visibility models 26ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > rehydrates the persisted layout 17ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > normalizes a partial snapshot over the defaults 2ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > writes layout changes back to the store after the debounce 34ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > renders the header actions on their own row below the logo row and above the page-left header 22ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > reveals the collapsed rail pin only on hover or keyboard focus inside the logo slot 21ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > [C36] opens the closed right region on a wide viewport when an entry is requested 25ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > [C36] opens the narrow drawer at 768 px and below when an entry is requested 22ms
+ ✓ |harness-client| src/app/components/shell/root-shell.component.spec.ts > RootShellComponent > keeps the collapsed rail collapsed on hover and keyboard focus 25ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |harness-client| ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts > DcfHarnessSkillSourcePreviewComponent > [C19] uses only harness tokens or dark-paired utilities for colours in the row, chip and preview themes
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "chatSkillRowTheme.trigger: bg-transparent",
++ ]
+
+ ❯ ../ui/agent/components/harness-skill-source-preview/harness-skill-source-preview.component.spec.ts:233:24
+ ❯ new ZoneAwarePromise ../../node_modules/zone.js/fesm2015/zone.js:2701:25
+ ❯ new ZoneAwarePromise ../../node_modules/zone.js/fesm2015/zone.js:2701:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 4 passed (5)
+      Tests  1 failed | 76 passed (77)
+   Start at  23:30:50
+   Duration  4.63s (transform 8.73s, setup 1.15s, import 15.41s, tests 1.96s, environment 1.56s)
+

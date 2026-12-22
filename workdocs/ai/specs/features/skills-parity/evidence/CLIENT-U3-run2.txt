@@ -1,0 +1,118 @@
+Using Vitest configuration file: /home/demerson/development/pdm/harness/src/frontend/src/vitest.config.ts
+❯ Building...
+✔ Building...
+Initial chunk files                         | Names                                    |  Raw size
+styles.css                                  | styles                                   | 583.27 kB | 
+spec-app-models-SkillPreferencesSettings.js | spec-app-models-SkillPreferencesSettings | 515.29 kB | 
+polyfills.js                                | polyfills                                |  89.92 kB | 
+chunk-M65JKFVJ.js                           | -                                        |   5.80 kB | 
+setup-test-setup.js                         | setup-test-setup                         |   1.41 kB | 
+init-testbed.js                             | init-testbed                             |   1.38 kB | 
+vitest-mock-patch.js                        | vitest-mock-patch                        | 974 bytes | 
+
+                                            | Initial total                            |   1.20 MB
+
+Application bundle generation complete. [16.379 seconds] - 2026-12-22T02:34:11.491Z
+
+
+ RUN  v4.1.12 /home/demerson/development/pdm/harness/src/frontend
+
+Warning: A vi.mock("@decaf-ts/harness-browser/ui") call in "/home/demerson/development/pdm/harness/src/frontend/src/app/models/SkillPreferencesSettings.spec.ts" is not at the top level of the module. Although it appears nested, it will be hoisted and executed before any tests run. Move it to the top level to reflect its actual execution order. This will become an error in a future version.
+See: https://vitest.dev/guide/mocking/modules#how-it-works
+stdout | src/app/models/SkillPreferencesSettings.spec.ts
+decaf's angular rendering engine loaded
+
+stderr | src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] renders the Skills section from the decorated model with number, text and toggle fields
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+stderr | src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] saves the skills group with the parsed lists and the toggle value
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+ × |harness-client| src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] renders the Skills section from the decorated model with number, text and toggle fields 226ms
+   → expected 'null' to be '3' // Object.is equality
+ ✓ |harness-client| src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] converts comma-separated lists to and from the stored shape 2ms
+stderr | src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] shows an inline message on the cap row and saves nothing for an invalid cap
+
+  It looks like you're using the disabled attribute with a reactive form directive. If you set disabled to true
+  when you set up this control in your component class, the disabled attribute will actually be set in the DOM for
+  you. We recommend using this approach to avoid 'changed after checked' errors.
+
+  Example:
+  // Specify the `disabled` property at control creation time:
+  form = new FormGroup({
+    first: new FormControl({value: 'Nancy', disabled: true}, Validators.required),
+    last: new FormControl('Drew', Validators.required)
+  });
+
+  // Controls can also be enabled/disabled after creation:
+  form.get('first')?.enable();
+  form.get('last')?.disable();
+
+
+stderr | src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] shows an inline message on the cap row and saves nothing for an invalid cap
+WARN Decaf Harness DcfCrudFormComponent.submit - Form is invalid. Please correct the errors and try again. {"catalogDescriptionMaxLength":{"min":true}}
+
+ ✓ |harness-client| src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] saves the skills group with the parsed lists and the toggle value 145ms
+ ✓ |harness-client| src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] shows an inline message on the cap row and saves nothing for an invalid cap 77ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |harness-client| src/app/models/SkillPreferencesSettings.spec.ts > SkillPreferencesSettings section > [C23] renders the Skills section from the decorated model with number, text and toggle fields
+AssertionError: expected 'null' to be '3' // Object.is equality
+
+Expected: "3"
+Received: "null"
+
+ ❯ src/app/models/SkillPreferencesSettings.spec.ts:119:37
+    117|     const cap = field('catalogDescriptionMaxLength')!;
+    118|     expect(cap.type).toBe('number');
+    119|     expect(cap.getAttribute('min')).toBe('3');
+       |                                     ^
+    120|     expect(cap.getAttribute('max')).toBe('2000');
+    121|     expect(field('excludedSkills')?.value).toBe('review-pr');
+ ❯ fulfilled chunk-M65JKFVJ.js:93:24
+ ❯ _ZoneDelegate.invoke ../../node_modules/zone.js/fesm2015/zone.js:398:28
+ ❯ ZoneImpl.run ../../node_modules/zone.js/fesm2015/zone.js:113:43
+ ❯ ../../node_modules/zone.js/fesm2015/zone.js:2537:40
+ ❯ _ZoneDelegate.invokeTask ../../node_modules/zone.js/fesm2015/zone.js:431:33
+ ❯ ZoneImpl.runTask ../../node_modules/zone.js/fesm2015/zone.js:161:47
+ ❯ drainMicroTaskQueue ../../node_modules/zone.js/fesm2015/zone.js:612:35
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  23:34:11
+   Duration  4.67s (transform 2.41s, setup 273ms, import 3.49s, tests 451ms, environment 337ms)
+

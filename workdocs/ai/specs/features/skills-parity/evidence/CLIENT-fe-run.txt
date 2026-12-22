@@ -1,0 +1,19 @@
+
+> @decaf-ts/harness@0.5.0 test:frontend
+> node bin/vite-runner.mjs ../ui/agent/components/chat-skill-row/*.spec.ts ../ui/agent/components/chat-reference-text/*.spec.ts ../ui/agent/components/chat-message/*.spec.ts ../ui/agent/components/harness-skill-source-preview/*.spec.ts ../ui/harness/right-panel/**/*.spec.ts src/app/components/shell/root-shell.component.spec.ts src/app/models/SkillPreferencesSettings.spec.ts
+
+vite-runner: harness-client, 54.3 GB free, 8 worker(s)
+Using Vitest configuration file: /home/demerson/development/pdm/harness/src/frontend/src/vitest.config.ts
+❯ Building...
+✔ Building...
+Application bundle generation failed. [19.531 seconds] - 2026-12-22T02:35:48.412Z
+
+✘ [ERROR] Could not resolve "./workspaces/harness-workspace-files-tab/harness-workspace-files-tab.component"
+
+    ../ui/harness/public-api.ts:44:41:
+      44 │ ...ab } from "./workspaces/harness-workspace-files-tab/harness-wor...
+         ╵              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+vite-runner memory (8 workers): min: 0.5 GB, avg: 1.8 GB, max: 2.6 GB

@@ -1,0 +1,477 @@
+  console.log
+    INFO SessionLogService.initialize - Initializing harness session log {"adapter":"ram","alias":"harness-skill-republish-ec0f7d18-cf23-4dc4-bede-9c5681c7d580"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ram adapter - Created harness-skill-republish-ec0f7d18-cf23-4dc4-bede-9c5681c7d580 persistence adapter (ram) persistence adapter
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    create ram adapter.anonymous - {"model":"Session","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SessionLogService.createSession - Created harness session "c4b0b63e-76b6-4d46-92fa-dec3fda35c67"
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO AgentLoopService.createAgent - Created agent "agent-c4b0b63e-76b6-4d46-92fa-dec3fda35c67" for session "c4b0b63e-76b6-4d46-92fa-dec3fda35c67"
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SkillCatalogPublisher.initialize - Skill catalog publisher subscribed to skills/change
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SkillRegistryService.save - Saved skill "republish-skill" to the project layer {"provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    create ram adapter.anonymous - {"model":"SessionEvent","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SessionLogService.append - Appended session event "c4b0b63e-76b6-4d46-92fa-dec3fda35c67:0"
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SkillCatalogPublisher.publish - Published skill catalog update for session "c4b0b63e-76b6-4d46-92fa-dec3fda35c67" {"digest":"20c3905253700c253d8197f90d003d76d4d812f7f7c726c83ed64e783fc02386","skills":1,"complete":true,"initial":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SkillRegistryService.save - Saved skill "republish-skill" to the project layer {"provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+PASS tests/integration/core/skills-catalog-republish.test.ts
+  integration: in-session skill catalog republish
+    ✓ publishes a durable replacement catalog once per real catalog change (212 ms)
+
+  console.log
+    INFO [2026-12-22T02:52:54.572Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:54.577Z] SkillRegistryService.save - Saved skill "self-updated-skill" to the user layer {"provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:54.582Z] SkillRegistryService.load - Loaded skill "self-updated-skill" {"source":"user","provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:54.605Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:54.607Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+PASS tests/integration/core/skills-self-update.test.ts
+  integration: skills self-update through a real filesystem provider
+    ✓ STEP 1 - saving a skill to the user layer makes it discoverable and loadable (35 ms)
+    ✓ STEP 2 - a first-time skill directory created after registration refreshes the catalog without save() (57 ms)
+
+(node:365814) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+  console.log
+    INFO SessionLogService.initialize - Initializing harness session log {"adapter":"ram","alias":"harness-skill-tool-6f4669e9-3c80-471c-b7fe-40417ee02436"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ram adapter - Created harness-skill-tool-6f4669e9-3c80-471c-b7fe-40417ee02436 persistence adapter (ram) persistence adapter
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO InteractionService.initialize - Initializing harness interaction service {"adapter":"ram","alias":"harness-skill-tool-interactions-574473c8-6343-41ed-8ed9-fde5f254ae7f"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ram adapter - Created harness-skill-tool-interactions-574473c8-6343-41ed-8ed9-fde5f254ae7f persistence adapter (ram) persistence adapter
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PermissionPresetService.initialize - Initializing harness permission preset service {"adapter":"ram","alias":"harness-skill-tool-permissions-8be9618f-5901-40b6-9b7a-54f71b8117d8","defaultPreset":"workspace-write"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ram adapter - Created harness-skill-tool-permissions-8be9618f-5901-40b6-9b7a-54f71b8117d8 persistence adapter (ram) persistence adapter
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ToolRegistry.configure - Configured harness tool registry {"guardMode":"auto","workspaceRoot":"/tmp/harness-skill-tool-8xo764","maxConcurrent":1}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ToolRegistry.configure - Configured harness tool registry {"guardMode":"auto","workspaceRoot":"/tmp/harness-skill-tool-8xo764","maxConcurrent":1}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SandboxPolicyService.configure - Configured harness sandbox policy {"mode":"workspace-write","workspaceRoot":"/tmp/harness-skill-tool-8xo764","additionalWritableRoots":[]}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SpillStore.initialize - Initialized harness spill store {"root":"/tmp/harness-skill-tool-8xo764/.harness/spill","retentionDays":30,"previewChars":240}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SkillInvocationService.initialize - Skill invocation handler registered on user/message (emit)
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO TokenMeterService.initialize - Token meter subscribed to session/event
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO BasicCompactionService.initialize - Initialized harness compaction service {"strategy":"basic","enabled":true,"keepRecentMessages":6}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SpillPolicy.initialize - Initialized harness spill policy {"enabled":true,"maxInlineTokens":12500}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ToolResultPruner.initialize - Initialized harness tool-result pruner {"enabled":true,"trigger":"compaction","thresholdChars":8192,"headChars":4096,"tailChars":1024}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SubagentService.initialize - Initialized subagent seam {"providers":["spawn","fork"],"maxDepth":1,"defaultProvider":"spawn"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PlanModeService.initialize - Initialized harness plan mode {"sectionChars":406}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO GoalService.initialize - Initialized harness goal service {"defaultMaxGoalRounds":256}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO GoalRoundDriverService.initialize - Initialized harness goal-round driver
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PresetRegistry.initialize - Initialized the harness preset registry {"presets":2,"default":"standard"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ram adapter - Created harness-schedule-62f6e3a1-9c94-4679-babe-be01a205f8e6 persistence adapter (ram) persistence adapter
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.warn
+    WARN SpillStore.initialize - Spill retention sweep failed: Key operation does not exist in accumulator. Available keys:
+
+      595 |       this.startupCleanup = this.cleanup(...args).catch((error: unknown) => {
+      596 |         const message = error instanceof Error ? error.message : String(error);
+    > 597 |         log.warn(`Spill retention sweep failed: ${message}`);
+          |             ^
+      598 |         return {
+      599 |           enabled: this.configValue.retentionDays > 0,
+      600 |           removed: 0,
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+      at Proxy.emit (node_modules/@decaf-ts/logging/lib/cjs/logging.js:463:14)
+      at Proxy.log (node_modules/@decaf-ts/logging/lib/cjs/logging.js:477:14)
+      at Proxy.warn (node_modules/@decaf-ts/logging/lib/cjs/logging.js:610:14)
+      at src/core/tools/SpillStore.ts:597:13
+
+  console.log
+    create ram adapter.anonymous - {"model":"Session","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SessionLogService.createSession - Created harness session "3c82cfe9-9cfc-4ff8-bbeb-1a5d79d21b36"
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    create ram adapter.anonymous - {"model":"WorkspaceRegistryState","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ToolRegistry.execute - Executing 1 tool call(s) for session "3c82cfe9-9cfc-4ff8-bbeb-1a5d79d21b36" {"concurrency":1,"timeoutMs":0}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    create ram adapter.anonymous - {"model":"SessionEvent","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SessionLogService.append - Appended session event "3c82cfe9-9cfc-4ff8-bbeb-1a5d79d21b36:0"
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+          at async Promise.all (index 0)
+
+  console.log
+    create ram adapter.anonymous - {"model":"SessionEvent","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SessionLogService.append - Appended session event "3c82cfe9-9cfc-4ff8-bbeb-1a5d79d21b36:1"
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+          at async Promise.all (index 0)
+
+  console.log
+    create ram adapter.anonymous - {"model":"SessionEvent","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SessionLogService.append - Appended session event "3c82cfe9-9cfc-4ff8-bbeb-1a5d79d21b36:2"
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+          at async Promise.all (index 0)
+
+  console.log
+    INFO ToolRegistry.execute - Executing 1 tool call(s) for session "3c82cfe9-9cfc-4ff8-bbeb-1a5d79d21b36" {"concurrency":1,"timeoutMs":0}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    create ram adapter.anonymous - {"model":"SessionEvent","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SessionLogService.append - Appended session event "3c82cfe9-9cfc-4ff8-bbeb-1a5d79d21b36:3"
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+          at async Promise.all (index 0)
+
+  console.log
+    create ram adapter.anonymous - {"model":"SessionEvent","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SessionLogService.append - Appended session event "3c82cfe9-9cfc-4ff8-bbeb-1a5d79d21b36:4"
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+          at async Promise.all (index 0)
+
+  console.log
+    create ram adapter.anonymous - {"model":"SessionEvent","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SessionLogService.append - Appended session event "3c82cfe9-9cfc-4ff8-bbeb-1a5d79d21b36:5"
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+          at async Promise.all (index 0)
+
+  console.log
+    INFO ram adapter.shutdown - Shutting down...
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ram adapter.shutdown - attempting to gracefully shutdown task runner
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.warn
+    WARN TaskEngine<harness-schedule-62f6e3a1-9c94-4679-babe-be01a205f8e6>.stop - stop method called when task engine was not running
+
+      716 |     if (taskSvc) {
+      717 |       try {
+    > 718 |         await taskSvc.shutdown();
+          |         ^
+      719 |       } catch {
+      720 |         // Best-effort shutdown; the adapter is still released below.
+      721 |       }
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+      at Proxy.emit (node_modules/@decaf-ts/logging/lib/cjs/logging.js:463:14)
+      at Proxy.log (node_modules/@decaf-ts/logging/lib/cjs/logging.js:477:14)
+      at Proxy.warn (node_modules/@decaf-ts/logging/lib/cjs/logging.js:610:14)
+      at TaskEngine.stop (node_modules/@decaf-ts/core/lib/cjs/tasks/tasks/TaskEngine.js:224:17)
+      at TaskService.shutdown (node_modules/@decaf-ts/core/lib/cjs/tasks/tasks/TaskService.js:183:9)
+      at ScheduleService.dispose (src/core/schedule/ScheduleService.ts:718:9)
+
+  console.log
+    INFO TaskEngine<harness-schedule-62f6e3a1-9c94-4679-babe-be01a205f8e6>.stop - Graceful shutdown completed before expiry. concluded 0 tasks
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+PASS tests/integration/core/skills-tool-invalidation.test.ts
+  integration: tool writes invalidate the skill catalog through the base bundle observer
+    ✓ STEP 1 - fs_write creates a first-time SKILL.md and the base-bundle observer refreshes the catalog (1007 ms)
+
+PASS tests/unit/core/skills/skill-catalog-publisher.test.ts
+  renderSkillCatalogUpdate escaping (F3)
+    ✓ escapes HTML markup in a catalog entry name (1 ms)
+    ✓ escapes HTML markup in a catalog entry description (1 ms)
+
+  console.log
+    INFO [2026-12-22T02:52:58.189Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.198Z] SkillRegistryService.load - Loaded skill "shared-skill" {"source":"project","provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.208Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.213Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.218Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.220Z] SkillRegistryService.save - Saved skill "fresh-skill" to the user layer {"provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.223Z] SkillRegistryService.load - Loaded skill "fresh-skill" {"source":"user","provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.227Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.363Z] SkillRegistryService.load - Loaded skill "watched-skill" {"source":"project","provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+PASS tests/unit/core/tools/skill-registry.test.ts
+  SkillRegistryService and SkillFsProvider over real skill roots
+    ✓ STEP 1 - catalog priority is project over custom over user for the same name (28 ms)
+    ✓ STEP 2 - invalid skill names, layers and providers are rejected (5 ms)
+    ✓ STEP 3 - disposing a provider removes its skills and is idempotent (6 ms)
+    ✓ STEP 4 - save to the user layer makes a fresh skill visible in catalog and load (8 ms)
+    ✓ STEP 5 - a real fs.watch reload reflects an added and edited SKILL.md without re-registering the provider (139 ms)
+
+  console.log
+    INFO [2026-12-22T02:52:58.630Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.634Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.638Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.640Z] SkillRegistryService.load - Loaded skill "alpha-skill" {"source":"project","provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.642Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.645Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.646Z] SessionLogService.initialize - Initializing harness session log {"adapter":"ram","alias":"harness-skill-tool-0a36777b-2a14-472f-a09e-708dcfadef27"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.648Z] ram adapter - Created harness-skill-tool-0a36777b-2a14-472f-a09e-708dcfadef27 persistence adapter (ram) persistence adapter
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T02:52:58.651Z] ToolRegistry.configure - Configured harness tool registry {"guardMode":"auto","workspaceRoot":"/tmp/claude-1000/s/495706334736/scratchpad/skillsF.ZK8Zyy","maxConcurrent":1}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+PASS tests/unit/core/tools/skill-tool.test.ts
+  skill tool rendering helpers
+    ✓ escapes text and attribute values (1 ms)
+    ✓ parses slash invocations with and without trailing text (1 ms)
+    ✓ rejects malformed slash invocations
+    ✓ builds slash commands from the catalog
+    ✓ renders an empty catalog block
+    ✓ renders an escaped catalog block
+    ✓ renders skill content with a filesystem base directory
+    ✓ renders skill content without a path using the source layer
+  SkillTool over a real filesystem skill root
+    ✓ lists the catalog when no name is supplied (6 ms)
+    ✓ treats null and empty names as a catalog request (3 ms)
+    ✓ loads a named skill and returns its instructions (4 ms)
+    ✓ rejects a non-kebab-case skill name (2 ms)
+    ✓ registers and disposes through the real tool registry (8 ms)
+
+Test Suites: 6 passed, 6 total
+Tests:       24 passed, 24 total
+Snapshots:   0 total
+Time:        5.857 s
+Ran all test suites matching tests/unit/core/skills/skill-catalog-publisher.test.ts|tests/unit/core/tools/skill-tool.test.ts|tests/unit/core/tools/skill-registry.test.ts|tests/integration/core/skills.

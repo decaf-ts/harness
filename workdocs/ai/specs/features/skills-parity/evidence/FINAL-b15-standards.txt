@@ -1,0 +1,17 @@
+PASS tests/unit/frontend/harness-ui/b15-standards.test.ts
+  batch B15 standards (agent chat message family)
+    ✓ keeps a theme.ts in every B15 component folder (7 ms)
+    ✓ uses @Dynamic(), an ngx-decaf selector, templateUrl and styleUrl in every B15 component (4 ms)
+    ✓ has zero BEM, state, legacy-prefix hooks, inline styles or unexpected native elements in B15 files (6 ms)
+    ✓ keeps every base 11ac144 data-testid hook (count never decreases per folder) (176 ms)
+    ✓ derives every control id from the component uid instead of fixed ids (3 ms)
+    ✓ exposes structure through data-slot hooks and keeps at most one aria-live attribute per element (5 ms)
+    ✓ keeps the reviewed AA colour decisions on the B15 themes
+    ✓ keeps dark primary accents on the AA-safe primary-300 step across every B15 theme (3 ms)
+    ✓ keeps tests and component specs free of the removed B15 class hooks (34 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       9 passed, 9 total
+Snapshots:   0 total
+Time:        0.428 s
+Ran all test suites matching tests/unit/frontend/harness-ui/b15-standards.test.ts.
