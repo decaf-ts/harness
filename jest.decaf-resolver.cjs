@@ -14,13 +14,18 @@
  * registries always share one instance; the remaining `@decaf-ts` packages keep
  * the symlinked resolution that the linked Nest integration needs.
  *
+ * `src/frontend/node_modules` is a symlink to the root one, so the same flag loads
+ * `@angular/*` twice: once for a suite under `tests/`, once for the client it
+ * imports. An injector from one copy is invisible to `inject()` in the other
+ * (NG0203), so `@angular/*` is pinned to the harness root too.
+ *
  * Linked workspace packages resolve their `lib` from the sibling repo, so a bare
  * peer dependency that only the harness installs (for example
  * `@aws-sdk/client-s3` for `@decaf-ts/integrations`) is not found from that
  * realpath. Fall back to the harness root for unresolved bare requests.
  */
 const DEDUPE =
-  /^@decaf-ts\/(core|decoration|db-decorators|decorator-validation|injectable-decorators|ui-decorators)(\/.*)?$/;
+  /^(@angular\/[^/]+|@decaf-ts\/(core|decoration|db-decorators|decorator-validation|injectable-decorators|ui-decorators))(\/.*)?$/;
 
 module.exports = (request, options) => {
   if (DEDUPE.test(request)) {
