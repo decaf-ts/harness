@@ -1,0 +1,34 @@
+# production build, initial total
+master 97e8125:                       | Initial total      |   5.83 MB |                 1.20 MB
+before the fix:                        | Initial total      |   5.85 MB |                 1.20 MB
+after the fix:                         | Initial total               |   4.51 MB |               864.16 kB
+
+# largest parts before
+1129k for-angular
+979k echarts
+664k @ionic/core
+438k ../ui/harness
+329k src/tailwind.css
+300k ../ui/gen-ui
+291k ../ui/agent
+235k zrender
+185k rxjs
+184k @angular/core
+117k zod
+104k @decaf-ts/core
+91k src/app/components
+
+# largest parts after
+1035k for-angular
+664k @ionic/core
+437k ../ui/harness
+329k src/tailwind.css
+299k ../ui/gen-ui
+289k ../ui/agent
+183k @angular/core
+182k rxjs
+115k zod
+104k @decaf-ts/core
+91k src/app/components
+84k @angular/router
+65k ai

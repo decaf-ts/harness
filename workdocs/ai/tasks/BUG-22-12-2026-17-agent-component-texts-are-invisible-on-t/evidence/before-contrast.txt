@@ -1,0 +1,21 @@
+console light: lowest 1, 18 texts, under 4.5: Output=2.85 | 5 lines=2.85 | Clear=2.85 | log=2.85 | 2026-12-21T10:00:00Z=2.85 | log line=2.85 | info=1 | 2026-12-21T10:00:00Z=2.85 | info line=1 | warn=1 | 2026-12-21T10:00:00Z=1.28 | warn line=1 | error=1 | 2026-12-21T10:00:00Z=1.31 | error line=1 | debug=2.85 | 2026-12-21T10:00:00Z=2.85 | debug line=2.85
+console dark: lowest 1, 18 texts, under 4.5: Output=2.26 | 5 lines=2.26 | Clear=2.26 | log=2.26 | 2026-12-21T10:00:00Z=2.26 | log line=2.26 | info=1 | 2026-12-21T10:00:00Z=2.26 | info line=1 | warn=1 | 2026-12-21T10:00:00Z=1.29 | warn line=1 | error=1.51 | 2026-12-21T10:00:00Z=1.39 | error line=1.51 | debug=2.26 | 2026-12-21T10:00:00Z=2.26 | debug line=2.26
+step-running light: lowest 5.44, 5 texts, under 4.5: none
+step-running dark: lowest 5.97, 5 texts, under 4.5: none
+step-success light: lowest 2, 5 texts, under 4.5: planner=2
+step-success dark: lowest 1.42, 5 texts, under 4.5: Plan=1.6 | planner=1.42 | Input=1.6
+step-failed light: lowest 1, 6 texts, under 4.5: Plan=2.17 | planner=1.31 | It failed=1 | Input=2.17
+step-failed dark: lowest 1.39, 6 texts, under 4.5: Plan=3.15 | planner=1.39 | It failed=1.51 | Input=3.15
+step-suspended light: lowest 1.28, 5 texts, under 4.5: Plan=3.65 | planner=1.28 | Input=3.65
+step-suspended dark: lowest 1.29, 5 texts, under 4.5: Plan=2.91 | planner=1.29 | Input=2.91
+step-waiting light: lowest 6.31, 5 texts, under 4.5: none
+step-waiting dark: lowest 7.14, 5 texts, under 4.5: none
+approval light: lowest 3.3, 9 texts, under 4.5: Approve=3.3
+approval dark: lowest 1.74, 9 texts, under 4.5: Awaiting approval=4.35 | Approve=1.74
+approval-hover light: lowest 1.14, 9 texts, under 4.5: Approve=1.14
+approval-hover dark: lowest 4.35, 9 texts, under 4.5: Awaiting approval=4.35
+code light: lowest 1, 12 texts, under 4.5: typescript=2.85 | Copy=2.85 | // note=2.85 | const=1 | a=2.85 | ==2.85 | ;=2.85 | return=1 | 42=3.65 | ;=2.85
+code dark: lowest 1, 12 texts, under 4.5: typescript=2.26 | Copy=2.26 | // note=2.26 | const=1 | a=2.26 | ==2.26 | "text"=1.6 | ;=2.26 | return=1 | 42=2.91 | ;=2.26 | true=1.41
+suggestion light: lowest 6.58, 5 texts, under 4.5: none
+suggestion dark: lowest 5.51, 5 texts, under 4.5: none
+backdrop {"light":"rgb(18, 18, 18)","dark":"rgb(244, 245, 246)"}
