@@ -185,4 +185,11 @@ describe("harness server integration: the approval mode of a session", () => {
     );
     expect(await mode(child.sessionId)).toBe("agent");
   });
+
+  it("tells the model every preset it can ask for", async () => {
+    const presets = await libService<any>("harness-permissions");
+    const { description } = registry.get("permission_preset");
+    expect(presets.names.length).toBe(5);
+    for (const name of presets.names) expect(description).toContain(name);
+  });
 });

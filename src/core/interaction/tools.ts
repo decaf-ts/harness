@@ -118,7 +118,7 @@ export class AskUserQuestionTool extends Tool {
 export class PermissionPresetTool extends Tool {
   readonly name = "permission_preset";
   readonly description =
-    "Inspect or switch the session permission preset. Presets bundle a sandbox mode and approval policy: read-only, workspace-write, or danger-full-access.";
+    "Inspect or switch the session permission preset. Presets bundle a sandbox mode and approval policy, from narrowest to widest: read-only, ask (approval before every change), workspace-write (file edits without asking), auto, danger-full-access. Switching to a wider one asks the user.";
   readonly parameters: JsonSchema = {
     type: "object",
     properties: {
