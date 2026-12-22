@@ -1,0 +1,50 @@
+== run 1
+  fork 200 request {"messageId":"agent-chat-1797904910289-1:27"} response {"sessionId":"6ae83ba1-04b3-4d24-83ac-1d8f2d001763","sourceSessionId":"agent-chat-1797904910289-1","boundarySeq":29}
+fork the last live reply: OK, on a child with origin "fork" of the source: true
+  {"session":"6ae83ba1-04b3-4d24-83ac-1d8f2d001763","tabs":2,"texts":["one","Mock response: one","two","Mock response: two","three","Mock response: three","Context window","0 / 131.1K tokens (0%)"],"alert":null}
+  same transcript after a reload: true
+  fork 200 request {"messageId":"6ae83ba1-04b3-4d24-83ac-1d8f2d001763:7"} response {"sessionId":"d24a910f-b390-42b4-9eaa-72eda3950152","sourceSessionId":"6ae83ba1-04b3-4d24-83ac-1d8f2d001763","boundarySeq":9}
+  fork after the reload works: true
+  fork 200 request {"messageId":"agent-chat-1797904927324-1:7"} response {"sessionId":"843f776a-636e-4114-92cc-ca47f4686920","sourceSessionId":"agent-chat-1797904927324-1","boundarySeq":9}
+fork an earlier live reply: OK, on a child with origin "fork" of the source: true
+  {"session":"843f776a-636e-4114-92cc-ca47f4686920","tabs":2,"texts":["one","Mock response: one","Context window","0 / 131.1K tokens (0%)"],"alert":null}
+  same transcript after a reload: true
+  fork 200 request {"messageId":"843f776a-636e-4114-92cc-ca47f4686920:7"} response {"sessionId":"2fec5695-b10c-4854-ab30-4bba47ed5dd3","sourceSessionId":"843f776a-636e-4114-92cc-ca47f4686920","boundarySeq":9}
+  fork after the reload works: true
+  rewind 200 request {"retractedUserMessageId":"user-1797904949005-q0ygtw3g"} response {"newSessionId":"rewind-a03d532a77eb3ce847b387c28d532dee","sourceArchived":true}
+roll back to the first live reply: OK, on a child with origin "rewind" of the source: true
+  {"session":"rewind-a03d532a77eb3ce847b387c28d532dee","tabs":1,"texts":["one","Mock response: one","Context window","0 / 131.1K tokens (0%)"],"alert":null}
+  same transcript after a reload: true
+  fork 200 request {"messageId":"rewind-a03d532a77eb3ce847b387c28d532dee:7"} response {"sessionId":"65f9f605-a734-4c20-bfe3-c953d944426e","sourceSessionId":"rewind-a03d532a77eb3ce847b387c28d532dee","boundarySeq":9}
+  fork after the reload works: true
+  rewind 200 request {"retractedUserMessageId":"user-1797904971062-u3t7lbaf"} response {"newSessionId":"rewind-95c5407ce19a33c02e43436731c6df78","sourceArchived":true}
+roll back to the second live reply: OK, on a child with origin "rewind" of the source: true
+  {"session":"rewind-95c5407ce19a33c02e43436731c6df78","tabs":1,"texts":["one","Mock response: one","two","Mock response: two","Context window","0 / 131.1K tokens (0%)"],"alert":null}
+  same transcript after a reload: true
+  fork 200 request {"messageId":"rewind-95c5407ce19a33c02e43436731c6df78:7"} response {"sessionId":"64745316-7aef-4d92-a866-99d976afb68a","sourceSessionId":"rewind-95c5407ce19a33c02e43436731c6df78","boundarySeq":9}
+  fork after the reload works: true
+== run 2
+  fork 200 request {"messageId":"agent-chat-1797904985191-1:27"} response {"sessionId":"7f4a6cff-fb4f-4d83-9bae-1996ee926cf1","sourceSessionId":"agent-chat-1797904985191-1","boundarySeq":29}
+fork the last live reply: OK, on a child with origin "fork" of the source: true
+  {"session":"7f4a6cff-fb4f-4d83-9bae-1996ee926cf1","tabs":2,"texts":["one","Mock response: one","two","Mock response: two","three","Mock response: three","Context window","0 / 131.1K tokens (0%)"],"alert":null}
+  same transcript after a reload: true
+  fork 200 request {"messageId":"7f4a6cff-fb4f-4d83-9bae-1996ee926cf1:7"} response {"sessionId":"3f2dcb8b-953c-434d-9610-645dd8c82aef","sourceSessionId":"7f4a6cff-fb4f-4d83-9bae-1996ee926cf1","boundarySeq":9}
+  fork after the reload works: true
+  fork 200 request {"messageId":"agent-chat-1797905002185-1:7"} response {"sessionId":"601ba307-12c7-4f3d-b01a-35d2c8828c6e","sourceSessionId":"agent-chat-1797905002185-1","boundarySeq":9}
+fork an earlier live reply: OK, on a child with origin "fork" of the source: true
+  {"session":"601ba307-12c7-4f3d-b01a-35d2c8828c6e","tabs":2,"texts":["one","Mock response: one","Context window","0 / 131.1K tokens (0%)"],"alert":null}
+  same transcript after a reload: true
+  fork 200 request {"messageId":"601ba307-12c7-4f3d-b01a-35d2c8828c6e:7"} response {"sessionId":"7c8040ea-528d-4dd6-ac13-7e9a2286416b","sourceSessionId":"601ba307-12c7-4f3d-b01a-35d2c8828c6e","boundarySeq":9}
+  fork after the reload works: true
+  rewind 200 request {"retractedUserMessageId":"user-1797905023396-87iu7xl0"} response {"newSessionId":"rewind-3d37b801bfcf503d454cc01a67938721","sourceArchived":true}
+roll back to the first live reply: OK, on a child with origin "rewind" of the source: true
+  {"session":"rewind-3d37b801bfcf503d454cc01a67938721","tabs":1,"texts":["one","Mock response: one","Context window","0 / 131.1K tokens (0%)"],"alert":null}
+  same transcript after a reload: true
+  fork 200 request {"messageId":"rewind-3d37b801bfcf503d454cc01a67938721:7"} response {"sessionId":"6a7549e0-7d99-497f-aaed-f058ab58149a","sourceSessionId":"rewind-3d37b801bfcf503d454cc01a67938721","boundarySeq":9}
+  fork after the reload works: true
+  rewind 200 request {"retractedUserMessageId":"user-1797905041647-esnk1u4u"} response {"newSessionId":"rewind-a6eaad7c954fdc8e80467be324751b2f","sourceArchived":true}
+roll back to the second live reply: OK, on a child with origin "rewind" of the source: true
+  {"session":"rewind-a6eaad7c954fdc8e80467be324751b2f","tabs":1,"texts":["one","Mock response: one","two","Mock response: two","Context window","0 / 131.1K tokens (0%)"],"alert":null}
+  same transcript after a reload: true
+  fork 200 request {"messageId":"rewind-a6eaad7c954fdc8e80467be324751b2f:7"} response {"sessionId":"045438de-38a5-4ce1-8421-34c8449fd337","sourceSessionId":"rewind-a6eaad7c954fdc8e80467be324751b2f","boundarySeq":9}
+  fork after the reload works: true

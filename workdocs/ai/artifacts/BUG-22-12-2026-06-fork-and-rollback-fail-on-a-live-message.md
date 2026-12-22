@@ -21,7 +21,8 @@ API from `lib/esm` with the mock provider and `@decaf-ts/harness-rewind`, Angula
    ```
 
 3. **Roll back to here** on a reply of a live conversation also left the session, the tabs and the
-   transcript unchanged. Its server response was not captured, so its cause is not confirmed.
+   transcript unchanged: the server answers 409, "has no completed turn before message", because the
+   user message was named by its client id (confirmed in the task folder, `evidence/before-repro.txt`).
 
 After a page reload both actions work on the same messages.
 
