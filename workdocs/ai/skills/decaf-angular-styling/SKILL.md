@@ -21,7 +21,7 @@ override the global ones.**
 
 | Rule                                                                                                                                                                                                                                                                                               | Note                                          |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Class strings live in the component's `theme.ts` (see `decaf-angular-component`), not in `.component.ts`. Tailwind utilities go in the theme const or the `.html`.                                                                                                                                 | Override of "constants in the component file" |
+| Class strings live in the component's `theme.ts` (see `decaf-angular-component`), not in `.component.ts`. Tailwind utilities go in the theme const or the `.html`. Consumers override slots through the `theme` input (one-level merge into `resolvedTheme`), never by editing `theme.ts`.                                                                                                                                 | Override of "constants in the component file" |
 | **Styling vocabulary is OOCSS + utility-first (owner decision, 2026-12-16): every visual rule is a Tailwind utility, declared in the component's `theme.ts` class map or directly in the template. Never introduce semantic or BEM class names (`card-title`, `block__element--modifier`, `is-active`) as styling hooks. A project-authored class may exist only as a stable `dcf-*` selector kept for existing consumers/tests of an already-shipped component; new components add none, and when editing an existing component do not add a new BEM hook — prefer utilities, and drop a dead hook when you are already changing that class string. Tests query roles, testids or data attributes, not BEM classes, in new code. The legacy `*__*`/`*--*` hook classes already present in the ported entries (agent, harness-ui, gen-ui, …) stay untouched for now: they exist only so the existing specs can select elements, and their cleanup is tracked in the port program roadmap — new code never adds one.** | Selector naming contract                      |
 | Build styling from scratch on this library's Tailwind design. **Never port upstream styles** (`.scss`, `dcf-*` visual classes, colour tokens). A stable `dcf-*` hook of an already-shipped component may stay (selection rule above; never a new BEM hook), with no ported styling.                                                                     | Upstream forks the visual contract            |
 | CSS migrated from for-angular is commented out entirely (kept for consultation), never active. Rebuild against the TailAdmin references; lift a migrated rule only if the rebuild proves it needs it.                                                                                              | —                                             |
@@ -47,9 +47,33 @@ Start with `get_metadata` (structure only, cheap) to locate the right node by la
 Before recolouring the drawer, read [menu-theming](references/menu-theming.md): hover, collapse button and focus
 ring break when only the background changes.
 
+## Design system spec (`DESIGN.md`) and token naming
+
+The design system is specified in [`DESIGN.md`](../../../../DESIGN.md) at the repository root, in the Google DESIGN.md format: normative token values in the YAML front matter (`colors` with `light-theme` / `dark-theme` groups, `typography`, `rounded`, `spacing`, `motion`), design intent and application rules in the prose (Overview, Colors, Themes, Typography, Layout, Elevation & Depth, Shapes, Motion, Components, Do's and Don'ts). Read it before adding or changing a token, a color role or a spacing value; this skill keeps only the rules for using them.
+
+Token names follow three tiers. Name a token by its ROLE, never by its hue or value (`--dcf-color-danger`, not `--dcf-color-red`).
+
+| Tier | Where | Name pattern | Examples |
+| --- | --- | --- | --- |
+| Reference (raw values) | `src/assets/theme/variables.scss` (SCSS) | `$dcf-<group>[-<variant>]` | `$dcf-color-primary`, `$dcf-spacement`, `$dcf-spacement-small`, `$dcf-font-family` |
+| System (semantic roles) | `src/assets/theme/variables.scss` (CSS custom properties) | `--dcf-color-<role>` + suffix `-contrast` (text on it), `-shade` (darker), `-tint` (lighter), `-rgb` (channels for `rgba()`); `--dcf-color-step-<50..950>` (tonal / elevation steps); `--dcf-radius-<size>` | `--dcf-color-primary`, `--dcf-color-primary-contrast`, `--dcf-color-surface`, `--dcf-color-outline`, `--dcf-color-step-100` |
+| Component | the component or `variables.scss` | `--dcf-<component>-<property>[-<state>]` | `--dcf-navbar-height`, `--dcf-sidebar-width-expanded`, `--dcf-card-background` |
+| Tailwind bridge | `src/tailwind.theme.css` | `--color-<role>` (+ `-shade`, `-tint`) in `@theme`; scales `--color-<role>-<25..950>` in `@theme inline`, computed with `color-mix` from `--dcf-color-<role>` | utilities `bg-primary`, `bg-primary-500`, `text-error-400` |
+
+Roles: `primary`, `secondary`, `tertiary` (brand); `success`, `warning`, `danger`, `info` (feedback; the Tailwind scale of `danger` is `error-*`); `light`, `medium`, `dark`, `neutral`, `gray` (neutrals); `surface`, `outline`, `text-primary`, `text-disabled` (structure).
+
+Spacing sizes run `xsmall`, `small`, base (no suffix), `medium`, `large`, `xlarge`, `2xlarge` (`$dcf-spacement-*`).
+
+Adding a token:
+
+1. Check `DESIGN.md` and both source files first; reuse an existing role or step.
+2. Raw value as `$dcf-*`, exposed as `--dcf-*` in `variables.scss`; a value components style with also gets its Tailwind `--color-*` in `tailwind.theme.css`, derived from the `--dcf-*` variable so a consumer theme can override it at runtime.
+3. Components consume tokens only through Tailwind utilities or `var(--dcf-*)`; never a literal color.
+4. Update `DESIGN.md` in the same change (YAML tokens for values, prose for guidance), then validate it: `npx @google/design.md lint DESIGN.md` and `npx @google/design.md export --format css-tailwind DESIGN.md`.
+
 ## Tokens and dark mode — how colors are used
 
-Source of truth: `src/tailwind.css`. Never write hex/rgb values or `prefers-color-scheme`.
+Source of truth: `src/tailwind.theme.css` (Tailwind `@theme`, shared by every compile entry) and `src/assets/theme/variables.scss` (`$dcf-*` and `--dcf-*`). Never write hex/rgb values or `prefers-color-scheme`.
 
 | Token family                                                                                                                                                        | Where defined                                                                                                                      | Use as                                                                                                                                                |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -81,11 +105,27 @@ So `dark:` utilities react to the service with no component code.
 - **Touch targets:** icon-only hit areas carry `.dcf-touch-target` (grows the control to
   `--dcf-size-touch`, 42px) or `.dcf-touch-target-hit` (visual size kept, invisible overlay pads
   the hit area) — utilities in `src/assets/theme/utils/a11y.scss`. Never size an interactive
-  control by its icon alone.
+  control by its icon alone. They apply only to raw natives allowed by "Library controls, never raw
+  controls" (`decaf-angular-component`); inside a control prefer `-hit` so the host box keeps its size. A
+  standalone icon action is `ngx-decaf-button` `shape="round"` (square of `--dcf-control-height`, 44px on
+  coarse pointers) and takes no touch-target class. The `src/agent` icon buttons are pending, not a model.
 - **Reduced motion is global:** `src/assets/theme/utils/a11y.scss` carries a
   `prefers-reduced-motion: reduce` guard collapsing all animation/transition durations. New
   component animations are covered automatically — do NOT add per-component guards, and do not
   remove the global one.
+
+## Control size and font tokens
+
+Defined in `src/assets/theme/variables.scss`; contract in `DESIGN.md` (Layout, Typography).
+
+- `--dcf-control-height`: 36px; 44px under `@media (max-width: 767.98px), (pointer: coarse)`. Every single-line field and button box reads it.
+- `--dcf-font-size`: 14px; 16px under the same query. `--text-xs`..`--text-xl` derive from it (unlayered `:root`); `text-2xl` and up stay Tailwind defaults.
+- Sizes: `small` = `calc(var(--dcf-control-height)-0.5rem)`, `large` = `calc(var(--dcf-control-height)+0.75rem)`, written in the component's `theme.ts` class string. Never add derived root variables for them.
+- Write rem; px only in comments. No new fixed control height (`h-10`, `!h-10`, `min-h-[40px]`) or fixed font size in a component: use the token or a `text-*` step.
+- Round buttons ignore `size` (square of the control height). Theme/lang toggles follow the token.
+- Stay compact (not the token): inline icon affordances inside a control (clear, chevron) and the select panel filter input.
+- Not yet covered: side menu styling (`--text-theme-xs` / `--text-theme-sm` stay fixed); harness plugins (gen-ui, harness-ui, files, slots, agent).
+- Consumer overrides: see `decaf-angular-overrides` (Sizing tokens).
 
 ## Text-field focus pattern
 

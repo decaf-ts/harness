@@ -1,6 +1,8 @@
 # Handler-driven component state (model routes)
 
-Model route has no page template, so nothing binds `[loading]`, `[filter]` or `[content]` to signals as hand-written page does. State page used to own lives in a **handler class with static members** wired through `@uionrender` / `@uionclick`. Reference implementation: `KanbanHandler.ts` (`saaskit/angular/src/app/handlers/KanbanHandler.ts`) with model `KanbanPageModel.ts` (`saaskit/angular/src/app/models/KanbanPageModel.ts`) and spec `KanbanHandler.spec.ts` (kanban toolbar: search, state radio, status badge, reset). `ew-frontend` uses same shape (`EwBaseHandler.instance`, `LeafletResolverHandler.listComponent`).
+> Where the handler fits in a page model (model file, route, i18n, order of work): [`page-types.md` → Type A](../../decaf-angular-pages/references/page-types.md).
+
+Model route has no page template, so nothing binds `[loading]`, `[filter]` or `[content]` to signals as hand-written page does. State page used to own lives in a **handler class with static members** wired through `@uionrender` / `@uionclick`. Reference implementation: `KanbanHandler.ts` with model `KanbanPageModel.ts` and spec `KanbanHandler.spec.ts` (kanban toolbar: search, state radio, status badge, reset). `ew-frontend` uses same shape (`EwBaseHandler.instance`, `LeafletResolverHandler.listComponent`).
 
 ## The recipe
 
@@ -35,6 +37,9 @@ property name not guaranteed to equal it. Kanban handler tells board, searchbar,
 `computed` stays reactive if it reads signal, so handler can also expose state as signal read by predicate. Kanban handler instead calls `board.filter.set(...)` because `filter` is a `model()`.
 - Reset every static on first render of owning component: statics survive route re-entry, new
 component instances start empty.
+- A timer or subscription the handler starts must stop with the component: register the cleanup on the
+component's `DestroyRef` (`host.destroyRef.onDestroy(() => clearTimeout(timer))`), or a scheduled redirect fires
+after the user left the page.
 
 ## Proof
 

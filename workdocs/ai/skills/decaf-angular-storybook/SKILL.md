@@ -38,6 +38,7 @@ variant/union value, every state, every content slot. Then map each to a story:
 | Content projection slots / child components                                             | `ComposedContent` with the full projected structure                                                                                                                                                                          |
 | Empty / missing / long-content edge cases                                               | `Empty`, `LongContent`                                                                                                                                                                                                       |
 | Dark palette                                                                            | The closing `Dark mode` story ENTERS in dark (story decorator forces `dcf-palette-dark` on mount) and carries the in-canvas toggle. Other stories verify dark via the toolbar Theme toggle and must not add their own toggle |
+| Public `theme` input                                                                    | `theme` in Meta `args` as `undefined` (object control) and one story binding `[theme]="theme"`                                                                                                                                  |
 | Data-driven components (list, table, crud, filter, pagination)                          | A host story with deterministic mock data covering both paging modes and each item variant                                                                                                                                   |
 
 Nothing in the component may be un-exercised by some story. A new input added later means a story
@@ -75,8 +76,8 @@ When the work is a migration, also follow the Migrate mode of `decaf-angular-com
 
 Before writing any story for a migrated component, look for one upstream, in this order:
 
-1. `/home/demerson/development/pdm/decaf/decaf-ts/for-angular/src/stories/<name>.stories.ts`
-2. `/home/demerson/development/saaskit/utils/src/frontend/src/stories/`
+1. the upstream `for-angular` repository: `src/stories/<name>.stories.ts`
+2. a consumer application sample: `src/frontend/src/stories/`
 
 Both are read-only.
 

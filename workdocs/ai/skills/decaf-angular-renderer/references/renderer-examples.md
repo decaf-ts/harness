@@ -1,6 +1,6 @@
 # Renderer examples
 
-Small usage patterns for `DcfRendererComponent` (`saaskit/angular/src/lib/components/renderer/renderer.component.ts`). Public contract only; implementation lives in the [renderer architecture reference](./renderer-architecture.md).
+Small usage patterns for `DcfRendererComponent`. Public contract only; implementation lives in the [renderer architecture reference](renderer-architecture.md).
 
 ## Model source
 
@@ -60,7 +60,7 @@ The root renderer owns the session. Descendants borrow it, never destroy it. A s
 />
 ```
 
-The root receives the globals. Only supported inheritable values such as `locale`, `theme`, and `context` flow down automatically, and child-local props win.
+The root receives the globals. Only supported inheritable values such as `locale`, `colorScheme` (renamed from `theme`; migrate `globals: { theme: ... }` to `colorScheme`), and `context` flow down automatically, and child-local props win.
 
 ## Runtime model builder
 
@@ -84,4 +84,4 @@ handleRendererEvent(event: unknown): void {
 }
 ```
 
-See the canonical `saaskit/angular/src/app/pages/model/model.page.ts` and the [renderer architecture reference](./renderer-architecture.md) for the complete flow.
+See the canonical `model.page.ts` and the [renderer architecture reference](renderer-architecture.md) for the complete flow.

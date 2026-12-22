@@ -1,0 +1,63 @@
+# Which component to use, and when to create one
+
+## How to search
+
+1. **On the screen.** Run the application, open the screen and the ones beside it, and name what you
+   see that looks like what you need. Find its component from the page: the custom tag in the
+   inspector (`ngx-decaf-...`), or its text in `src/frontend/src/assets/i18n/en.json` and then the key in
+   the templates.
+2. **In the harness.** `src/ui` (`@harness/ui`, `@harness/agent`, `@harness/files`, `@harness/gen-ui`,
+   `@harness/slots`) and `plugins/*/src/ui`:
+
+```bash
+grep -rhoE 'selector: ?["'"'"'][^"'"'"']+' src/ui plugins/*/src/ui --include=*.component.ts | sort -u
+grep -rln 'ngx-decaf-dropdown' src/ui plugins/*/src/ui --include=*.html   # who already uses a base
+```
+
+3. **In the library.** `@decaf-ts/for-angular` and its entries (`code-editor`, `terminal`, `diagrams`,
+   `charts`, ...); `decaf-angular` holds the component map. Each component has a README: read it. An
+   input that is not there does not exist.
+
+Similar is enough: if the element is the same and only the content changes, use it. Read its template
+and `theme.ts` to see what it already does before saying that it does not serve. A component of
+another plugin's `ui/` cannot be imported: copy its pattern, or propose moving it to `src/ui`.
+
+## What serves for what
+
+| Need | Use |
+|:--|:--|
+| Context menu, row menu, small list of actions | the menu of Open with, copied: [menus and dialogs](./menus-and-dialogs.md) |
+| Selector with search, list and actions (model, effort, branch) | the panel of `src/ui/agent/components/chat-model-selector`, copied |
+| Large panel that holds other content (form, list, preview, graph) | `DcfHarnessModalComponent` |
+| Confirm or alert | `presentModalConfirm` / `presentModalAlert` of the library |
+| Button, input, select, badge, tabs, search bar, empty state, progress, toast, upload | the library ones |
+| Settings form | a decorated model drawn by the renderer; no component |
+| Markdown, code block | `chat-markdown`, `chat-code-block` |
+| Diff | `chat-artifact-diff` |
+| Mermaid | `genui-mermaid` |
+| Code editor, terminal | `ngx-decaf-code-editor`, the library terminal emulator |
+| Tab in the right panel | `registerRightPanelEntry`; from outside, `requestRightPanelEntry` |
+
+## The ladder
+
+| Case | Do |
+|:--|:--|
+| The base does it | use it |
+| The base exists and lacks something | **wrap it**: its element inside our template, our part on top. No class inheritance |
+| The missing thing is useful in any application | name it in the report as a change for the library; do not fork it here |
+| No base exists | a new component. **Tell the owner before writing it**: name, what it shows, why nothing fits |
+
+A wrapper keeps receiving the fixes of the base:
+
+```html
+<!-- harness-x.component.html -->
+<div [class]="theme.root">
+  <div [class]="theme.header">...ours: title, actions...</div>
+  <ngx-decaf-base [value]="value()" (changeEvent)="handleChange($event)" />
+</div>
+```
+
+`decaf-angular-overrides` also lists class extension as its last option: here the wrapper comes first.
+
+Do not rewrite a component that works to make it follow this page. Do not extract a shared base
+from two that work, unless asked.

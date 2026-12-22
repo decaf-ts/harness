@@ -13,6 +13,35 @@ This wins over page or plugin skills that say otherwise. Move an existing
 component only when a task asks (the migration of `src/ui/harness` is planned in
 `workdocs/ai/analisys/ANALYSIS-21-12-2026-plugin-owned-ui-packaging.md`).
 
+## What to create, and where to read how
+
+| You are about to | Read first |
+|:--|:--|
+| Write any component | [which-component](./references/which-component.md): what we already have, when to wrap, when a new one is allowed |
+| Add a menu, a selector, a confirmation or a large panel | [menus-and-dialogs](./references/menus-and-dialogs.md) |
+| Load or save data | [transport](./references/transport.md) |
+| Show or edit something the server keeps | skill `harness-plugin`, `references/feature-end-to-end.md`: the model is the one in `src/shared`, never another one here |
+| Style | `decaf-angular-styling`, and Styling below |
+| Structure a component, `theme.ts` | `decaf-angular-component`, and Folder shape below |
+
+**The component is one part of a plugin that also has the server side.** When the screen has data, load
+`harness-plugin` too, before writing the first file.
+
+## Search before writing (mandatory)
+
+No component is written before these four searches, in this order. Stop at the first that serves:
+
+1. **The screen itself.** Open the application and look at the screen you are changing and its
+   neighbours: a menu, selector, row, chip or panel that already does something similar is the one to
+   use. Same element, other content.
+2. **The harness.** `src/ui` and `plugins/*/src/ui`.
+3. **The library.** `@decaf-ts/for-angular` and its entries.
+4. **What an existing one becomes when wrapped**: the base element inside, our part on top.
+
+Only then a new one, after telling the owner its name, what it shows and why the four searches failed.
+The report lists what was reused and where it was found. How to search, and what serves for what:
+[which-component](./references/which-component.md).
+
 ## Choose the folder
 
 | The component | Folder | Import |
@@ -36,6 +65,10 @@ ui/         Angular only
 - `ui/` imports only `../shared`, `@decaf-ts/harness/shared`, the core
   `@harness/*` entries and `@decaf-ts/for-angular*`. Never `../backend`, never
   another plugin's `ui/`.
+- A component never owns data that must last: it goes to the server through the
+  transport, and the server keeps it in a decaf `@table` model (skill
+  `harness-plugin`, section 2). Browser storage is only for the look of this
+  browser (open panels, sizes) and unsaved drafts.
 - A component that talks to a server receives its transport through an
   injection token (interface in `shared/`, token and default client in
   `ui/transport/`); it never hardcodes the harness URL.
@@ -121,9 +154,13 @@ are public API, and the rename is planned as its own task. Existing names on
 
 ## Before reporting done
 
+- No model or interface repeats one of `src/shared`; no component repeats one we have; every new
+  component was told to the owner, with the reason.
 - Component is in the folder the table above gives, exported from its entry, and
   `src/frontend` imports it by `@decaf-ts/harness-<id>/ui` or the `@harness/*` alias.
 - The spec actually ran: check its name in the runner output
   (`npm run test:frontend`). `src/frontend/tsconfig.spec.json` does not include
   every `src/ui/harness` spec.
-- Frontend typecheck and `npm run lint` pass; UI checked with a screenshot.
+- Frontend typecheck and `npm run lint` pass.
+- The UI was looked at in the running application, light and dark, wide and 390 px. The result goes in the report in words; the
+  screenshot is deleted, never committed nor left on disk.

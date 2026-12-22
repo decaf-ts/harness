@@ -13,6 +13,21 @@ folder rules, naming and wiring in skill `harness-ui-components`). Reference mod
 one `@panel` plus one Nest controller). Always copy its layout; do not invent
 a new one.
 
+## What to create, and where to read how
+
+| You are about to | Create | Read first |
+|:--|:--|:--|
+| Add a capability with server and screen | one plugin that owns both | [feature-end-to-end](./references/feature-end-to-end.md) |
+| Extend something that exists | nothing new: change the plugin that owns it | its `AGENTS.md` and README |
+| Keep any data | one `@table` model in the decaf persistence | [persistence](./references/persistence.md) |
+| Share data between server, screen or plugins | one model or type in the owner's `src/shared` | [feature-end-to-end](./references/feature-end-to-end.md) |
+| Draw a screen, panel, menu or dialog | often nothing: reuse or wrap | skill `harness-ui-components` |
+| Draw a settings form | a decorated model, no component | [persistence](./references/persistence.md), Choices |
+| Bring a feature from another application | the same behaviour in our structure | [porting](./references/porting.md) |
+
+**A feature with data and a screen needs both skills, this one and `harness-ui-components`.** Load the
+two before writing the first file: with only one of them the model ends up written twice.
+
 Authoritative docs (read before non-trivial work):
 `src/plugins/AGENTS.md`, `workdocs/plugin-development.md`, `workdocs/architecture.md`,
 `PARITY.md` §1, §4.1, §4.3.
@@ -66,6 +81,15 @@ Rules from `plugins/dummy/AGENTS.md`:
 - Every registration must be disposable through the host context.
 - Theming is CSS-first; never generate a theme class or wrapper.
 - Failures are `BaseError` subclasses; never raw `Error`, never `console.*`.
+- **State goes through the decaf persistence. No exceptions.** Everything the
+  server keeps (settings, switches, maps, imports, trust, history) is a `@table`
+  model used through `ModelService`/`Repository`, so the configured adapter
+  decides between file and database. Never write a JSON file by hand for it,
+  even when the feature you are porting does: port the contract and the logic,
+  the storage is ours. Reference: `plugins/files/src/backend/models/SessionQuotes.ts`
+  with `services/FileQuotesService.ts` (`@expose("never")` when no generated CRUD
+  route may reach the record). Not state: the user's own files, a project's own
+  files, downloads.
 - Services use core `@service("<key>")` with trailing contextual args resolved
   via `logCtx(...)` (see `src/core/AGENTS.md`).
 
@@ -143,6 +167,20 @@ Controller (dummy): plain Nest `@Controller("dummy") @Get("ping")`.
 Heavier backend example: `plugins/terminal/src/backend/` (services with
 `@service(...)`, tool, controller, SSE, persisted model, `bundle.ts`).
 
+### Rules of the server side
+
+- **A tool that writes, moves or deletes files** calls `assertSandboxWrite` (`assertSandboxMkdir` for a new folder) from
+  `src/core/tools/sandboxWrite.ts` before it changes anything. Never a copy of that decision; a change of several files is
+  refused whole.
+- **A process** (shell, browser, runner): reserve its id and its place in the limit before it starts, so that two calls at once
+  do not pass the limit. End it when its tab or session closes, when the session is archived, when the plugin is turned off and
+  when the server stops, also when the end arrives while it is still starting. Example:
+  `plugins/terminal/src/backend/services/TerminalLiveService.ts`.
+- **A live stream** ends with the plugin and with the server, and drops a reader that stopped reading. Test the stop with a real
+  process and an open stream.
+- **A child process never receives** the harness's own variables nor the keys of the model providers, declared names included.
+  Example: `plugins/terminal/src/backend/pty/environment.ts`.
+
 ## 5. Frontend side: how UI is attached
 
 The merged client shell (`src/frontend`) does not host plugin apps or mount
@@ -177,6 +215,12 @@ The Workspace right panel is a separate ordered, signal-reactive registry
 `src/frontend/src/app/plugins/right-panel.registration.ts`). The browser plugin
 registers `BrowserPanelComponent` there as `browser.panel` (`order: 100`) through
 `src/frontend/src/app/plugins/browser-panel.registration.ts`.
+
+What an entry of the right panel can do (several tabs, end of a tab, menu entries, unsaved mark, badge, tabs that come back after
+a reload) is in `src/ui/harness/right-panel/harness-right-panel/README.md`: read it before adding one.
+
+A plugin that is off registers no route. Its settings section must open anyway, with the switch that turns it on, and load its
+values only when it is on (`src/frontend/src/app/pages/settings/plugin-settings.registry.ts`).
 
 The plugin only chooses `slot: "..."` in `@panel`/`@page`. There is no `@slot`
 decorator and no plugin slot registry. A new root slot needs a server-side
@@ -274,6 +318,8 @@ Prefer the real `PluginLoaderService` over a built plugin; run
    needed, and wire a custom component into the merged client explicitly (for
    example the Workspace right-panel registry).
 4. Register everything through `ctx.effect(...)`.
+   State: a `@table` model registered with `ctx.registerModel(...)`; search your
+   diff for `writeFile` and `.json` before reporting done.
 5. Add the package to the workspaces and `build:plugins`.
 6. Build, add to `plugins.enabled`, check `/plugins` and `/plugins/ui-contributions`.
 7. Update `PARITY.md` (harness-change rule) and the plugin's `AGENTS.md`.
