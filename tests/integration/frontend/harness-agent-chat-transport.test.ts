@@ -465,7 +465,13 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
         report.assertToBe(true, error instanceof BaseError, "the surfaced error is a decaf BaseError");
         report.assertToBe(true, error instanceof HarnessError, "the surfaced error is a harness HarnessError");
         report.assertToContain((error as Error).message, "EventStreamClosedError", "the error names the cut stream");
-        report.assertToBe(0, seen.terminals.length, "no terminal is invented for a closed stream");
+        // Only a terminal ends the chat turn: without one the UI keeps running after the cut.
+        report.assertToBe(1, seen.terminals.length, "a closed stream settles exactly one terminal");
+        report.assertToBe(
+          GraphExecutionEventType.WORKFLOW_FAILED,
+          seen.terminals[0]?.type,
+          "the closed stream terminal is workflow.failed"
+        );
         report.assertToBe(1, seen.errors.length, "the stream close is surfaced exactly once");
         report.assertToContain(descriptor.eventsUrl, "sessionId=", "the descriptor still identifies the session");
 
