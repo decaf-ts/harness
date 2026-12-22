@@ -95,4 +95,15 @@ describe("server environment helpers", () => {
       );
     });
   });
+
+  it("refuses a persistence variable that nothing reads", () => {
+    process.env.HARNESS__PERSISTENCE__ROOT = "/tmp/ignored";
+    try {
+      expect(() => resolvePersistenceRoot()).toThrow(
+        /HARNESS__PERSISTENCE__ROOT.*PERSISTENCE__ROOT/
+      );
+    } finally {
+      delete process.env.HARNESS__PERSISTENCE__ROOT;
+    }
+  });
 });

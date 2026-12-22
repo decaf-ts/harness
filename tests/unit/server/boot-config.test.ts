@@ -484,7 +484,13 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         "explicit persistence root wins"
       );
       report.assertToEqual(
-        ["@decaf-ts/harness-genui", "@decaf-ts/harness-open-with", "cli-plugin"],
+        [
+          "@decaf-ts/harness-genui",
+          "@decaf-ts/harness-open-with",
+          "@decaf-ts/harness-files",
+          "@decaf-ts/harness-git",
+          "cli-plugin",
+        ],
         resolved.enabledPlugins,
         "command-line plugin lists still apply and keep the default plugins"
       );
@@ -533,7 +539,12 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         delete process.env.PLUGINS__ENABLED__0;
         const unset = resolveHarnessBootConfig({ commandLine: [] });
         report.assertToEqual(
-          ["@decaf-ts/harness-genui", "@decaf-ts/harness-open-with"],
+          [
+            "@decaf-ts/harness-genui",
+            "@decaf-ts/harness-open-with",
+            "@decaf-ts/harness-files",
+            "@decaf-ts/harness-git",
+          ],
           unset.enabledPlugins,
           "default plugins present with no env list"
         );
@@ -546,18 +557,25 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
           "DEFAULT_ENABLED_PLUGINS contains the open-with plugin"
         );
         report.assertToEqual(
-          ["@decaf-ts/harness-genui", "@decaf-ts/harness-open-with"],
+          [
+            "@decaf-ts/harness-genui",
+            "@decaf-ts/harness-open-with",
+            "@decaf-ts/harness-files",
+            "@decaf-ts/harness-git",
+          ],
           configModule.resolveEnabledPlugins([], []),
-          "resolveEnabledPlugins returns both defaults"
+          "resolveEnabledPlugins returns the defaults"
         );
 
-        process.env.PLUGINS__ENABLED__0 = "@decaf-ts/harness-files";
+        process.env.PLUGINS__ENABLED__0 = "my-plugin";
         const withOther = resolveHarnessBootConfig({ commandLine: [] });
         report.assertToEqual(
           [
             "@decaf-ts/harness-genui",
             "@decaf-ts/harness-open-with",
             "@decaf-ts/harness-files",
+            "@decaf-ts/harness-git",
+            "my-plugin",
           ],
           withOther.enabledPlugins,
           "PLUGINS__ENABLED__0 adds to the defaults"
@@ -566,7 +584,12 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         process.env.PLUGINS__ENABLED__0 = "";
         const emptySlot = resolveHarnessBootConfig({ commandLine: [] });
         report.assertToEqual(
-          ["@decaf-ts/harness-genui", "@decaf-ts/harness-open-with"],
+          [
+            "@decaf-ts/harness-genui",
+            "@decaf-ts/harness-open-with",
+            "@decaf-ts/harness-files",
+            "@decaf-ts/harness-git",
+          ],
           emptySlot.enabledPlugins,
           "empty template slot yields exactly the defaults"
         );
@@ -579,6 +602,25 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         status: 200,
         data: { resolved: true },
       });
+    }
+  );
+
+  void itReportsOnFailure(
+    "C47 the files plugin is enabled by default",
+    async () => {
+      const report = newReport();
+      const { resolveEnabledPlugins } = await import("../../../src/core/config");
+      report.assertToEqual(
+        [
+          "@decaf-ts/harness-genui",
+          "@decaf-ts/harness-open-with",
+          "@decaf-ts/harness-files",
+          "@decaf-ts/harness-git",
+        ],
+        resolveEnabledPlugins([], []),
+        "the default plugins, in order"
+      );
+      await submitReport(reporter, report, { status: 200, data: {} });
     }
   );
 

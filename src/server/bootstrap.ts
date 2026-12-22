@@ -123,6 +123,8 @@ import {
 import { PluginWatcherService } from "../plugins/PluginWatcherService";
 import {
   PluginHttpRegistry,
+  isFilesPreviewRequest,
+  isGitPreviewRequest,
   isWebhookIngressRequest,
   type PluginHttpAuth,
 } from "../plugins/PluginHttpRegistry";
@@ -158,6 +160,7 @@ import {
   type AgentDefaultModelConfig,
 } from "../core/agent/agent-default-model";
 import { SseBridgeService } from "./events/sse";
+import { CLOSE_GRACE_MS, createStreamDrain } from "./shutdown";
 import { HarnessExceptionFilter } from "./exception-filter";
 import {
   HARNESS_SERVER_MODELS,
@@ -793,7 +796,7 @@ export function createHostGuard(
       }
       const contentType = req.headers["content-type"];
       if (typeof contentType === "string" && contentType.trim().length > 0) {
-        if (!isJsonContentType(contentType)) {
+        if (!isJsonContentType(contentType) && !isRawBodyRequest(method, req.url, contentType)) {
           unsupportedMediaType(
             res,
             "Mutating requests require an application/json content type"
@@ -804,6 +807,23 @@ export function createHostGuard(
     }
     next();
   };
+}
+
+/**
+ * @description The two routes of the files plugin that read a raw body
+ * @summary `PUT /workspaces/<id>/files/content` and
+ * `POST /workspaces/<id>/files/upload` with `application/octet-stream`. The Host
+ * and Origin checks ran before; the plugin reads the stream and enforces its own
+ * limit. The raw path is matched, without collapsing dot segments, so nothing
+ * that routes elsewhere passes.
+ */
+function isRawBodyRequest(method: string, rawUrl: string | undefined, contentType: string): boolean {
+  if (contentType.split(";", 1)[0].trim().toLowerCase() !== "application/octet-stream") {
+    return false;
+  }
+  const path = (rawUrl ?? "").split("?", 1)[0];
+  const route = /^\/workspaces\/[^/]+\/files\/(content|upload)\/?$/i.exec(path)?.[1].toLowerCase();
+  return route !== undefined && method === (route === "upload" ? "POST" : "PUT");
 }
 
 function badRequest(res: ServerResponse, message: string): void {
@@ -1052,7 +1072,9 @@ export function createRestAuthGuard(
       isStreamPath(req.url) ||
       isHostSurfacePath(req.url) ||
       isBrandingAssetReadPath(req.method, req.url) ||
-      isWebhookIngressRequest(req.method, req.url)
+      isWebhookIngressRequest(req.method, req.url) ||
+      isFilesPreviewRequest(req.method, req.url) ||
+      isGitPreviewRequest(req.method, req.url)
     ) {
       next();
       return;
@@ -2331,6 +2353,8 @@ export async function bootstrapHarnessServer(
   pluginAuth.required =
     pluginAuth.tokens.length > 0 ||
     !isLoopbackHostname(host.trim().toLowerCase());
+  const streams = createStreamDrain();
+  app.use(streams.middleware);
   app.use(createHostGuard(host, corsOrigins));
   // CORS is registered before the auth guards so the express `cors` middleware
   // answers preflight `OPTIONS` for every surface, including the live event
@@ -2347,7 +2371,9 @@ export async function bootstrapHarnessServer(
   // routes, while disabled plugin routes still answer 404 and enabled runtime
   // routes resolve without a restart.
   app.use(pluginHttp.middleware);
-  app.enableShutdownHooks();
+  // No `enableShutdownHooks()`: its signal handler kills the process as soon as
+  // Nest closed, cutting the plugin unwinds of `close()`. The hosts that boot a
+  // server handle the signals and call `close()`.
 
   const server: HarnessServer = {
     app,
@@ -2373,6 +2399,7 @@ export async function bootstrapHarnessServer(
       return server;
     },
     async close(): Promise<void> {
+      streams.drain();
       stopPluginWatcher?.();
       stopPluginWatcher = undefined;
       stopPatchWatcher?.();
@@ -2450,7 +2477,15 @@ export async function bootstrapHarnessServer(
           )
         );
       }
-      await app.close();
+      const bound = setTimeout(
+        () => app.getHttpServer().closeAllConnections(),
+        CLOSE_GRACE_MS
+      );
+      try {
+        await app.close();
+      } finally {
+        clearTimeout(bound);
+      }
       log.info("Harness server stopped");
     },
   };

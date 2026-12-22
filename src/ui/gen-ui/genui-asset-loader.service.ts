@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, InjectionToken, inject } from '@angular/core';
 import { GENUI_CONFIG } from './genui.config';
 
 /**
@@ -23,6 +23,34 @@ const ENGINES: Record<GenuiEngine, EngineDescriptor> = {
 const LOADED = new Map<string, Promise<unknown>>();
 
 /**
+ * @description Source of engine scripts outside the GenUI asset route
+ * @summary The Files plugin answers its installed extras here, so an engine the
+ * application does not ship (Mermaid) comes from the settings download instead
+ * of the GenUI asset route. Return `null` to fall back to the configured route.
+ * @interface GenuiEngineSource
+ * @memberOf module:gen-ui
+ */
+export interface GenuiEngineSource {
+  /**
+   * @description Script URL of one engine, when this source has it
+   * @param {GenuiEngine} engine - engine to resolve.
+   * @returns {Promise<string | null>} the script URL, or `null` to fall back.
+   */
+  resolve(engine: GenuiEngine): Promise<string | null>;
+}
+
+/**
+ * @description Optional source of engine scripts (installed extras)
+ * @const GENUI_ENGINE_SOURCE
+ * @type {InjectionToken<GenuiEngineSource>}
+ * @memberOf module:gen-ui
+ */
+export const GENUI_ENGINE_SOURCE = new InjectionToken<GenuiEngineSource>(
+  'GENUI_ENGINE_SOURCE',
+  { providedIn: 'root', factory: () => ({ resolve: async () => null }) }
+);
+
+/**
  * @description Loads heavy rendering engines on demand from the harness plugin
  * @summary Fetches each engine *asset* (Mermaid, ECharts, Three.js, MapLibre)
  * as a script; the ECharts option layer itself comes from the `charts` entry,
@@ -40,6 +68,7 @@ const LOADED = new Map<string, Promise<unknown>>();
 @Injectable({ providedIn: 'root' })
 export class GenuiAssetLoaderService {
   private readonly config = inject(GENUI_CONFIG);
+  private readonly source = inject(GENUI_ENGINE_SOURCE);
 
   // Engine assets are fetched from the harness plugin's
   // `GET /genui/assets/:file` route on first need and cached; the ECharts
@@ -49,8 +78,11 @@ export class GenuiAssetLoaderService {
    * @summary Injects the engine script once, then resolves the global it
    * registers. Rejects when no browser document exists, the script fails to
    * load, or the expected global never appears. An explicit `src` URL (for
-   * example a CDN build) replaces the configured asset route; it is cached
-   * per engine and URL, and the first explicit URL wins for a given engine.
+   * example a CDN build) replaces every other source; without it, an installed
+   * extra answered by {@link GENUI_ENGINE_SOURCE} is used when present, else
+   * the configured asset route. The result is cached per engine and URL, and
+   * the first explicit URL wins for a given engine; a failed load is dropped so
+   * a later call can try again.
    * @param {GenuiEngine} engine The engine to load.
    * @param {string} [src] Optional absolute script URL overriding the configured
    * {@link GenuiConfig.assetBaseUrl} route.
@@ -61,12 +93,36 @@ export class GenuiAssetLoaderService {
     const key = `${engine}:${url ?? ''}`;
     const existing = LOADED.get(key);
     if (existing !== undefined) return existing;
-    const promise = this.injectScript(ENGINES[engine], url).then(() => {
+    const promise = (async () => {
+      let target = url;
+      let owned = false;
+      if (target === undefined) {
+        try {
+          const resolved = await this.source.resolve(engine);
+          if (resolved !== null && resolved.trim().length > 0) {
+            target = resolved.trim();
+            owned = target.startsWith('blob:');
+          }
+        } catch {
+          // No script from the source: fall back to the configured asset route.
+        }
+      }
+      await this.injectScript(ENGINES[engine], target);
+      if (owned && target && typeof URL.revokeObjectURL === 'function') {
+        try {
+          URL.revokeObjectURL(target);
+        } catch {
+          // Already revoked.
+        }
+      }
       const global = (globalThis as Record<string, unknown>)[ENGINES[engine].global];
       if (global === undefined) throw new Error(`GenUI engine '${engine}' did not register a global`);
       return global;
-    });
+    })();
     LOADED.set(key, promise);
+    promise.catch(() => {
+      if (LOADED.get(key) === promise) LOADED.delete(key);
+    });
     return promise;
   }
 

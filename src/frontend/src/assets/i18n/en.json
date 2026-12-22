@@ -75,7 +75,8 @@
         "search": "Search…",
         "searchAria": "Filter options",
         "empty": "No options",
-        "noResults": "No matching options"
+        "noResults": "No matching options",
+        "loading": "Loading…"
       },
       "section": {
         "add": "Add",
@@ -102,7 +103,8 @@
         "compact": "Compact older conversation history",
         "permission": "Switch the permission preset (sandbox mode + approval policy)",
         "model": "Select the model for this conversation",
-        "export": "Download this Session log as a ZIP archive"
+        "export": "Download this Session log as a ZIP archive",
+        "context": "Show the context window reading"
       },
       "unknown": "Unknown command: /{name}",
       "attachmentsUnsupported": "This command does not accept attachments.",
@@ -135,7 +137,8 @@
           "success": "Done",
           "error": "Failed"
         }
-      }
+      },
+      "noContext": "No context reading yet."
     },
     "modal": {
       "close": "Close",
@@ -257,10 +260,19 @@
         "accountUnavailable": "No account data is available."
       },
       "rightPanel": {
+        "loading": "Loading...",
+        "loadFailed": "This panel could not be loaded.",
+        "retry": "Retry",
         "newTab": "New tab",
         "tabList": "Right panel tabs",
         "addTab": "Open a new tab",
         "closeTab": "Close {title}",
+        "unsaved": "Unsaved changes",
+        "tabMenu": "Tab menu",
+        "close": "Close",
+        "closeOthers": "Close others",
+        "closeAll": "Close all",
+        "recentlyClosed": "Recently closed",
         "open": "Open",
         "searchLabel": "Search panel plugins",
         "noEntries": "No panels match the search.",
@@ -291,11 +303,21 @@
           "failed": "Terminal failed",
           "new": "New terminal",
           "reconnect": "Reconnect",
-          "emulatorLabel": "Terminal"
-        },
-        "review": {
-          "label": "Review",
-          "description": "Review code changes and diffs."
+          "emulatorLabel": "Terminal. Press Shift+Escape to leave it.",
+          "reconnecting": "Reconnecting…",
+          "unavailable": "Terminal support is not available",
+          "shellNotFound": "Shell not found",
+          "limit": "Terminal limit reached",
+          "waiting": "The agent is waiting for",
+          "skipWait": "Skip wait",
+          "retry": "Retry",
+          "copy": "Copy command",
+          "gone": "This terminal no longer exists",
+          "pinnedFrom": "{name} (pinned from {session})",
+          "anotherConversation": "another conversation",
+          "pinWorkspace": "Pin to workspace",
+          "pinGlobal": "Pin everywhere",
+          "unpin": "Unpin"
         },
         "sites": {
           "label": "Sites",
@@ -308,12 +330,18 @@
         "stub": {
           "title": "Not available yet.",
           "hint": "This panel has no plugin installed."
-        }
+        },
+        "resizePanes": "Resize panes",
+        "enableToUse": "Enable to use",
+        "enableToUseAria": "Enable to use {entry}. Opens the {entry} settings."
       },
       "route": {
         "unknownWorkspace": "Workspace “{id}” was not found. Choose a workspace from the list."
       },
       "composer": {
+        "reference": {
+          "remove": "Remove element {n}"
+        },
         "placeholder": "Type your prompt here...",
         "attach": "Attach a file",
         "removeAttachment": "Remove attachment",
@@ -931,7 +959,102 @@
         },
         "updatedAt": {
           "label": "Updated at"
+        },
+        "excludedPatterns": {
+          "label": "Excluded patterns"
+        },
+        "compactFolders": {
+          "label": "Join single folders"
+        },
+        "gitGutter": {
+          "label": "Git marks in the editor"
+        },
+        "pinnedApps": {
+          "label": "Pinned applications"
+        },
+        "askUnsaved": {
+          "label": "Ask before discarding unsaved changes"
+        },
+        "openInPlace": {
+          "label": "Open files in place"
         }
+      },
+      "extras": {
+        "title": "Extras",
+        "description": "Optional viewers and grammars. Nothing is downloaded until you ask for it.",
+        "needsPlugin": "The extras need the files plugin. Enable it above to install them.",
+        "loadFailed": "Could not read the extras: {reason}",
+        "actionFailed": "Action failed: {reason}",
+        "size": "Size",
+        "host": "Host",
+        "licence": "Licence",
+        "state": {
+          "absent": "Not installed",
+          "installing": "Installing",
+          "installed": "Installed",
+          "damaged": "Damaged",
+          "failed": "Failed"
+        },
+        "step": {
+          "downloading": "downloading",
+          "verifying": "verifying",
+          "installing": "installing"
+        },
+        "action": {
+          "install": "Install",
+          "reinstall": "Install again",
+          "cancel": "Cancel",
+          "remove": "Remove"
+        },
+        "failure": {
+          "integrity": "The archive did not match its pinned integrity. Nothing was kept.",
+          "network": "The host could not be reached. Nothing was kept.",
+          "timeout": "The install took too long. Nothing was kept.",
+          "failed": "The install failed. Nothing was kept.",
+          "toolarge": "The extra is over the size limit. Nothing was kept."
+        },
+        "item": {
+          "languages": {
+            "name": "Language grammars",
+            "description": "Colours Markdown, HTML, CSS, PHP, Vue and 48 more file kinds in the editor."
+          },
+          "pdf": {
+            "name": "Rich PDF viewer",
+            "description": "Selectable text, fit to width and zoom for PDF files."
+          },
+          "word": {
+            "name": "Word documents",
+            "description": "Shows .docx files read-only."
+          },
+          "powerpoint": {
+            "name": "PowerPoint slides",
+            "description": "Shows .pptx files read-only."
+          },
+          "sheets": {
+            "name": "Spreadsheets",
+            "description": "Shows .xlsx, .xls, .ods, .csv and .tsv files."
+          },
+          "mermaid": {
+            "name": "Mermaid diagrams",
+            "description": "Draws Mermaid diagrams in Markdown previews and chat."
+          }
+        }
+      },
+      "document": {
+        "label": "Document viewer",
+        "pdfToolbar": "PDF controls",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "fitWidth": "Fit width",
+        "browserViewer": "Use the browser viewer",
+        "cellsTruncated": "Showing at most {max} cells.",
+        "timeout": "The document did not answer in 30 seconds.",
+        "navigated": "The document viewer left its page and was closed.",
+        "openLink": "Open link",
+        "dismissLink": "Close the link address",
+        "htmlLeftOut": "Embedded HTML in this document is not shown.",
+        "pageFailed": "This page could not be shown",
+        "failed": "Could not show the document: {reason}"
       }
     },
     "memory": {
@@ -1731,7 +1854,9 @@
       },
       "fileLoading": "Loading file…",
       "preview": {
-        "image": "Image preview"
+        "image": "Image preview",
+        "contents": "Contents",
+        "invalidRecord": "Invalid record"
       },
       "files": {
         "results": "Results: {count}",
@@ -1795,12 +1920,84 @@
         "menu": {
           "label": "File actions",
           "open": "Open",
-          "showInFolder": "Show in folder",
+          "showInFolder": "Show in file manager",
           "openIn": "Open in {app}",
           "copyPath": "Copy path",
           "addToChat": "Add to chat",
           "download": "Download",
-          "saveAs": "Save as..."
+          "saveAs": "Save as...",
+          "openDefault": "Open with default app",
+          "openWith": "Open with",
+          "pin": "Pin {app}",
+          "unpin": "Unpin {app}",
+          "copyRelativePath": "Copy relative path",
+          "copyAbsolutePath": "Copy absolute path",
+          "newFile": "New file",
+          "newFolder": "New folder",
+          "rename": "Rename",
+          "delete": "Delete",
+          "uploadHere": "Upload here",
+          "openInTab": "Open in new tab",
+          "openToSide": "Open to the side"
+        },
+        "sort": {
+          "label": "Sort",
+          "name": "Name",
+          "type": "Type",
+          "foldersFirst": "Folders first",
+          "selected": "selected"
+        },
+        "link": "link",
+        "brokenLink": "broken link",
+        "closeAlert": "Dismiss",
+        "addRowToChat": "Add {name} to chat",
+        "pathField": "File path",
+        "editor": {
+          "saving": "Saving",
+          "failed": "Save failed: {reason}",
+          "unsaved": "Unsaved",
+          "saved": "Saved",
+          "readOnly": "Read-only",
+          "save": "Save",
+          "preview": "Preview",
+          "edit": "Edit",
+          "binary": "Binary file: it cannot be shown as text.",
+          "tooLarge": "File too large to edit.",
+          "restoreTitle": "Restore draft",
+          "restoreMessage": "There is unsaved text for {path}. Restore it?",
+          "restoreChangedMessage": "There is unsaved text for {path}, and the file changed since. Restore it?",
+          "overwriteTitle": "File changed on disk",
+          "overwriteMessage": "{path} changed on disk. Overwrite it?",
+          "reloadTitle": "Discard and reload?",
+          "reloadMessage": "{path} has unsaved changes. Discard them and reload the file from disk?",
+          "discardTitle": "Unsaved changes",
+          "discardMessage": "Discard the unsaved changes of {path}?",
+          "tooLargeToShow": "File too large to show here.",
+          "loadAll": "Load all",
+          "rowLimit": "The preview stops at 50000 lines. Download the file to see the rest.",
+          "needsExtra": "Opens with the {extra} extra.",
+          "extraDamaged": "The {extra} extra is damaged. Install it again to open this file.",
+          "extraInstalling": "The {extra} extra is still installing. Open the file again when it is done.",
+          "openSettings": "Open settings"
+        },
+        "quoteChip": "Quote {where}",
+        "addToConversation": "Add to conversation",
+        "nameField": "Name",
+        "badName": "That name is not allowed.",
+        "deleteTitle": "Delete {name}",
+        "deleteUnsavedFileMessage": "{name} will be deleted permanently, with its unsaved changes.",
+        "deleteUnsavedFolderMessage": "{name} and everything inside it will be deleted permanently, with unsaved changes.",
+        "deleteFileMessage": "{name} will be deleted permanently.",
+        "deleteFolderMessage": "{name} and everything inside it will be deleted permanently.",
+        "upload": {
+          "files": "Upload files",
+          "folder": "Upload folder",
+          "progress": "Uploading {done} of {total}: {name}",
+          "cancel": "Cancel",
+          "done": "{count} file(s) uploaded",
+          "failed": "Upload failed: {reason}",
+          "replaceTitle": "Replace files",
+          "replaceMessage": "These files already exist: {names}. Replace them?"
         }
       }
     },
@@ -1991,6 +2188,241 @@
         "months": "{n}mo",
         "years": "{n}y"
       }
+    },
+    "git": {
+      "settings": {
+        "enabled": {
+          "label": "Enabled"
+        },
+        "autoIsolate": {
+          "label": "Isolate new sessions in a worktree",
+          "description": "Auto-isolate every new session of a git workspace into a fresh managed worktree."
+        },
+        "autoBaseline": {
+          "label": "Worktree baseline",
+          "description": "Baseline for auto-created worktrees: the checkout's current HEAD or the remote default branch.",
+          "options": {
+            "current": "Current HEAD",
+            "default": "Remote default branch"
+          }
+        },
+        "worktreesPath": {
+          "label": "Worktree folder",
+          "description": "Relative to the repository root, or absolute for a repo-keyed family layout."
+        },
+        "agentTool": {
+          "label": "Agent worktree tool",
+          "description": "Register the model-facing git_worktree tool; off keeps git off the model-visible surface."
+        },
+        "commitAiEnabled": {
+          "label": "Generate commit messages with AI",
+          "description": "Shows the Generate button in the Git commit box; when off, no model is ever called."
+        },
+        "commitModel": {
+          "label": "Model for commit messages",
+          "description": "Lists the models the harness has registered; empty uses the harness default model.",
+          "options": {
+            "default": "Harness default"
+          }
+        }
+      },
+      "time": {
+        "now": "just now",
+        "minutes": "{n} minutes ago",
+        "hours": "{n} hours ago",
+        "yesterday": "yesterday"
+      },
+      "selector": {
+        "search": "Search branches",
+        "empty": "No matching branches",
+        "detached": "Detached HEAD",
+        "dirty": "Uncommitted changes: {count} files",
+        "create": "Create and switch to new branch…",
+        "graph": "Git Graph",
+        "aria": "Branch",
+        "createDialog": {
+          "title": "Create and switch to new branch",
+          "description": "Create a new local branch from the current HEAD and switch to it immediately.",
+          "nameLabel": "Branch name",
+          "placeholder": "For example, feature/git-branch-switcher",
+          "confirm": "Create and switch",
+          "cancel": "Cancel"
+        },
+        "graphDialog": {
+          "title": "Git Graph",
+          "subtitle": "{count} commits across {lanes} lanes",
+          "loading": "Loading…",
+          "loadMore": "Load more",
+          "close": "Close",
+          "empty": "No commits",
+          "time": {
+            "justNow": "just now",
+            "minutesAgo": "{count} minutes ago",
+            "hoursAgo": "{count} hours ago",
+            "daysAgo": "{count} days ago"
+          }
+        },
+        "error": {
+          "conflictsPresent": "The repository still has unresolved conflicts. Resolve them before switching branches.",
+          "operationInProgress": "Another Git operation is still in progress. Finish it before switching branches.",
+          "branchInOtherWorktree": "That branch is already checked out in another worktree.",
+          "trackedOverwrite": "Switch failed because tracked files would be overwritten: {paths}.",
+          "untrackedOverwrite": "Switch failed because untracked files would be overwritten: {paths}.",
+          "moreFiles": "{count} more files",
+          "pathsSeparator": ", ",
+          "targetBranchNotFound": "The target branch does not exist locally.",
+          "invalidBranchName": "The branch name is invalid. Enter a different name.",
+          "branchAlreadyExists": "That branch already exists. Choose another name.",
+          "workspaceUnknown": "This directory is not a registered workspace.",
+          "internal": "The operation failed. Please try again.",
+          "requestFailed": "Branch operation failed: {error}",
+          "invalidWorktreeName": "The worktree name is invalid. Enter a different name.",
+          "worktreeAlreadyExists": "A worktree or branch with that name already exists. Choose another name.",
+          "worktreeDirty": "The worktree has uncommitted changes or commits that exist only there; they will be lost.",
+          "worktreeNotFound": "That worktree was not found (it may already be gone).",
+          "worktreeIsMain": "The primary checkout cannot be removed.",
+          "baseRefNotFound": "The base branch or revision does not exist."
+        },
+        "toast": {
+          "switchSuccess": "Switched to branch {branchName}"
+        },
+        "worktree": {
+          "create": "Start a new session in a worktree…",
+          "manage": "Manage worktrees…",
+          "dialog": {
+            "title": "Start a new session in a worktree",
+            "description": "Create an isolated worktree at the location configured in the Git settings on a new wt/<name> branch, and open a new session in it. The current checkout is untouched.",
+            "nameLabel": "Worktree name",
+            "namePlaceholder": "For example, fix-login-race",
+            "baseLabel": "Base branch",
+            "confirm": "Create and start session",
+            "cancel": "Cancel"
+          },
+          "manager": {
+            "branchKept": "The worktree was removed, but branch \"{branch}\" was kept: git refused to delete it.",
+            "title": "Worktree Manager",
+            "loading": "Loading…",
+            "empty": "No managed worktrees",
+            "main": "main checkout",
+            "detached": "detached HEAD",
+            "remove": "Remove",
+            "forceConfirm": "Removing this worktree loses what is listed below. Force-remove it?",
+            "forceYes": "Force remove",
+            "loss": {
+              "uncommitted-files": "Uncommitted files",
+              "own-commits": "Commits that exist only there"
+            },
+            "deleteBranch": "Also delete the branch",
+            "close": "Close"
+          }
+        }
+      },
+      "panel": {
+        "label": "Changes",
+        "description": "Review, stage and commit what changed",
+        "diff": "Diff"
+      },
+      "lens": {
+        "git": "Git",
+        "session": "Session"
+      },
+      "kind": {
+        "read": "Read",
+        "write": "Write",
+        "edit": "Edit"
+      },
+      "staged": "Staged",
+      "unstaged": "Unstaged",
+      "refresh": "Refresh",
+      "loading": "Loading…",
+      "failed": "error",
+      "all": "All",
+      "worktree": "Worktree",
+      "repository": "Repository",
+      "branch": "Branch",
+      "notRepo": "This directory is not a git repository",
+      "truncated": "Too many changes; showing the first 2,000 entries",
+      "changes": "Changes",
+      "commitPlaceholder": "Commit message (Ctrl+Enter)",
+      "generate": {
+        "label": "Generate",
+        "running": "Generating…",
+        "tip": "Generate a commit message from the staged changes with AI",
+        "unavailable": "Commit message generation is unavailable: the harness LLM service was not found"
+      },
+      "commit": "Commit",
+      "stageAll": "Stage all",
+      "unstageAll": "Unstage all",
+      "noChanges": "No changes",
+      "history": "History",
+      "historyError": "Failed to load more history",
+      "loadMore": "Load more",
+      "checkoutError": "Branch switch failed",
+      "targetChanged": "The branch changed while the question was open. Nothing was done.",
+      "copyFullHash": "Copy full hash",
+      "graph": {
+        "title": "Commit graph",
+        "allBranches": "All branches",
+        "filter": "Filter branch",
+        "empty": "No commits found",
+        "more": "Load more commits",
+        "parents": "Parents"
+      },
+      "menu": {
+        "label": "Actions",
+        "openEditor": "Open editor",
+        "stage": "Stage {name}",
+        "unstage": "Unstage {name}",
+        "stageItem": "Stage",
+        "unstageItem": "Unstage",
+        "copyRelative": "Copy relative path",
+        "copyAbsolute": "Copy absolute path",
+        "viewDiff": "View commit diff",
+        "copyShortHash": "Copy short hash",
+        "copySubject": "Copy subject"
+      },
+      "discard": {
+        "title": "Discard changes",
+        "message": "This discards the worktree changes of \"{path}\" (not recoverable)."
+      },
+      "revert": {
+        "title": "Revert commit",
+        "message": "Create a new commit on the current branch that reverts \"{subject}\"."
+      },
+      "cherryPick": {
+        "title": "Cherry-pick commit",
+        "message": "Apply the changes of \"{subject}\" to the current branch."
+      },
+      "diff": {
+        "resize": "Resize preview",
+        "openTab": "Open in a diff tab",
+        "close": "Close preview",
+        "source": "Source",
+        "reading": "Reading",
+        "render": "Render",
+        "loadError": "Failed to load diff",
+        "priorUnknown": "Prior content is outside the loaded window; shown as all-added",
+        "empty": "No text changes",
+        "fold": "{count} lines…click to expand",
+        "tooLarge": "The file is too large to preview.",
+        "foldUnavailable": "Context unavailable",
+        "binary": "Binary",
+        "added": "Added",
+        "deleted": "Deleted",
+        "renamed": "Renamed",
+        "expand": "Expand {count} more rows"
+      },
+      "redaction": {
+        "banner": "Redacted",
+        "on": "Redacting",
+        "off": "Redaction off"
+      },
+      "session": {
+        "loadError": "Session file records are unavailable right now",
+        "empty": "No file operations in this session yet",
+        "filterEmpty": "No operations of this kind",
+        "running": "running"
+      }
     }
   },
   "at": {
@@ -2166,6 +2598,38 @@
     "expandSidebar": "Expand sidebar"
   },
   "settings": {
+    "terminal": {
+      "enabled": {
+        "label": "Enabled"
+      },
+      "questionsEnabled": {
+        "label": "Questions enabled"
+      },
+      "questionTimeoutMs": {
+        "label": "Question timeout (ms)"
+      },
+      "approvalEnabled": {
+        "label": "Approval enabled"
+      },
+      "approvalTimeoutMs": {
+        "label": "Approval timeout (ms)"
+      },
+      "agentTools": {
+        "label": "Agent terminal tools"
+      },
+      "shell": {
+        "label": "Shell"
+      },
+      "shellArgs": {
+        "label": "Shell arguments"
+      },
+      "fontFamily": {
+        "label": "Font family"
+      },
+      "fontSize": {
+        "label": "Font size"
+      }
+    },
     "theme": {
       "label": "Theme",
       "palette": "Color palette",
@@ -2184,6 +2648,22 @@
     "selectPluginHint": "Choose a plugin from the list to view its settings.",
     "notFound": "Plugin not found",
     "notFoundHint": "No installed plugin matches this id.",
+    "off": {
+      "hint": "This plugin is off. Turn it on to use it and to change its settings.",
+      "switch": "Turn on",
+      "about": {
+        "hooks": "Runs command hooks around the work of the agent.",
+        "webhook": "Creates sessions from signed GitHub webhooks.",
+        "browser": "Gives the agent a browser, with a live view and site permissions.",
+        "files": "References workspace files with @ and adds the workspace files tab.",
+        "genui": "Lets the agent answer with interactive screens in the chat.",
+        "memory": "Keeps what the agent learned across turns and sessions.",
+        "modlens": "Lets the agent read images through a vision model.",
+        "git": "Shows status, branches, changes and worktrees of a repository.",
+        "terminal": "Adds the terminal panel, questions to the user and approvals.",
+        "workflow": "Adds workflow skills, roles and subagents."
+      }
+    },
     "fields": {
       "id": "Id",
       "version": "Version",
@@ -2198,10 +2678,6 @@
         "label": "Catalog description limit",
         "description": "Maximum characters of a skill description shown in the model catalog (3 to 2000)."
       },
-      "excludedSkills": {
-        "label": "Excluded skills",
-        "description": "Comma-separated skill names hidden from the catalog, the skill tool and /name."
-      },
       "customRoots": {
         "label": "Custom skill roots",
         "description": "Comma-separated absolute folders scanned for skills."
@@ -2209,7 +2685,56 @@
       "watch": {
         "label": "Watch skill folders",
         "description": "Reload skills when a skill file changes."
-      }
+      },
+      "installed": "Installed",
+      "searchPlaceholder": "Search skills by title…",
+      "import": "Import",
+      "rescan": "Scan again",
+      "loading": "Scanning…",
+      "error": "Failed to load the skills section.",
+      "empty": "No skills in the global skills folder.",
+      "noMatch": "No skill matches the search.",
+      "sourceMissing": "Source missing: {names}",
+      "consolidate": "Consolidate",
+      "rowSourceMissing": "The linked source folder is missing.",
+      "rowInvalidName": "The skill name is not kebab-case, so it is not loaded.",
+      "on": "Installed",
+      "off": "Not installed",
+      "preview": "Preview",
+      "close": "Close",
+      "importTitle": "Import external agent skills",
+      "selectAll": "Select all",
+      "selectedCount": "{n}/{m} selected",
+      "scanning": "Scanning…",
+      "noCandidates": "No skill folders found for this harness set.",
+      "harness": {
+        "claude-code": "Claude Code",
+        "codex": "Codex CLI",
+        "opencode": "OpenCode"
+      },
+      "count": "{n} skills",
+      "notInstalled": "not installed",
+      "skip": {
+        "sameNameExists": "A folder with this name already exists in the global skills folder",
+        "duplicateInBatch": "Duplicate of another skill in this scan"
+      },
+      "found": "Found {n} importable skills",
+      "importMode": "Import mode",
+      "mode": {
+        "copy": "Copy",
+        "symlink": "Symlink"
+      },
+      "importModeInfo": "Copy duplicates the skill folder into the global skills folder; Symlink links to the original folder, so source edits propagate.",
+      "importToGlobal": "Import to Global",
+      "results": "Imported: {imported} · Skipped: {skipped} · Failed: {failed}",
+      "importReason": {
+        "nameTaken": "A folder with this name already exists in the global skills folder",
+        "pathOutsideAllowed": "The source folder is outside the external agent skill directories",
+        "operationFailed": "The skill folder could not be imported"
+      },
+      "preferences": "Preferences",
+      "save": "Save",
+      "saved": "Preferences saved."
     },
     "menu": {
       "appearance": "Appearance",
@@ -2218,7 +2743,8 @@
       "skills": "Skills",
       "providers": "Providers",
       "hooks": "Hooks",
-      "webhooks": "Webhooks"
+      "webhooks": "Webhooks",
+      "commands": "Commands"
     },
     "workspace": {
       "defaultEditor": {
@@ -2252,6 +2778,33 @@
       "turnRailThreshold": {
         "label": "Turn rail after",
         "description": "The turn marks beside the chat show once a session has more turns than this. 0 always shows them."
+      },
+      "terminalTheme": {
+        "label": "Terminal theme",
+        "description": "Colours of the terminals. Open terminals change when you save.",
+        "options": {
+          "app": "Follow the application",
+          "harness": "Harness",
+          "vercel": "Vercel",
+          "github": "GitHub",
+          "one": "One",
+          "catppuccin": "Catppuccin",
+          "tokyo-night": "Tokyo Night",
+          "dracula": "Dracula",
+          "nord": "Nord",
+          "gruvbox": "Gruvbox",
+          "rose-pine": "Rosé Pine",
+          "solarized": "Solarized",
+          "kanagawa": "Kanagawa",
+          "vscode": "VS Code",
+          "monokai": "Monokai",
+          "material": "Material",
+          "ayu": "Ayu",
+          "night-owl": "Night Owl",
+          "everforest": "Everforest",
+          "vitesse": "Vitesse",
+          "flexoki": "Flexoki"
+        }
       }
     },
     "branding": {
@@ -2287,6 +2840,74 @@
     },
     "hooks": {
       "title": "Hooks",
+      "manage": {
+        "scopeUser": "User",
+        "settingsFile": "Settings file",
+        "filter": "Filter hooks",
+        "refresh": "Refresh hooks",
+        "new": "New",
+        "import": "Import",
+        "loadError": "Hooks could not be loaded.",
+        "off": "Hooks are switched off, so none of them runs.",
+        "turnOn": "Turn hooks on",
+        "userGroup": "Your hooks",
+        "projectGroup": "Project hooks",
+        "empty": "No hooks yet.",
+        "emptyHint": "Create a hook or import the ones you already keep for other agents.",
+        "legacyGroup": "Found in other tools",
+        "legacyEmpty": "No hooks found in Claude Code or Codex.",
+        "origin": {
+          "created": "Created",
+          "imported": "Imported"
+        },
+        "switchEnable": "Enable hook",
+        "edit": "Edit",
+        "delete": "Delete",
+        "deleteConfirm": "Delete this hook? This cannot be undone.",
+        "newTitle": "New hook",
+        "editTitle": "Edit hook",
+        "enable": "Enable",
+        "advanced": "Advanced",
+        "untrustedTitle": "This project file does not run until you trust these commands.",
+        "fieldEvent": "Event",
+        "fieldMatcher": "Matcher (optional regex)",
+        "fieldCommand": "Command",
+        "fieldTimeout": "Timeout in seconds (optional)",
+        "fieldDialect": "Runs with",
+        "fieldTargetFile": "Save in",
+        "enableNote": "Enable this hook right away?",
+        "invalidEvent": "Choose one of the listed events.",
+        "invalidMatcher": "The matcher is not a valid regular expression.",
+        "emptyCommand": "The command must not be empty.",
+        "invalidTimeout": "The timeout must be a whole number between 1 and 600.",
+        "errors": {
+          "generic": "The hook request failed.",
+          "badRequest": "The hook request is invalid.",
+          "invalidEvent": "The event is not supported.",
+          "invalidMatcher": "The matcher is not a valid regular expression.",
+          "unknownProject": "The selected project could not be found.",
+          "notFound": "The hook could not be found.",
+          "duplicate": "An identical hook already exists in this scope.",
+          "operationFailed": "The hook could not be saved.",
+          "confirmationRequired": "Enabling a hook needs your confirmation."
+        },
+        "confirmEnableTitle": "Enable this hook?",
+        "confirmEnableAcknowledge": "I reviewed the command and want to enable it.",
+        "confirmImportTitle": "Import this hook?",
+        "confirmImportAcknowledge": "I reviewed the command and want to import it disabled.",
+        "confirmImportDisabled": "The hook is always imported switched off; you enable it after reviewing it.",
+        "confirmMatcher": "Matcher",
+        "scopeGlobal": "User (global)",
+        "saved": "Hook saved.",
+        "updated": "Hook updated.",
+        "imported": "Hook imported switched off; review it before enabling.",
+        "deleted": "Hook deleted.",
+        "trusted": "Project file trusted.",
+        "turnedOn": "Hooks are on.",
+        "actionErrorTitle": "The hook action failed.",
+        "actionErrorDetails": "Error details",
+        "actionResolveHint": "Check the hook settings file and try again."
+      },
       "hint": "Run Claude Code and Codex command hooks at the harness lifecycle events.",
       "loading": "Loading hooks settings...",
       "loadError": "Could not load hooks settings: {message}",
@@ -2376,6 +2997,79 @@
         "invalid-secret-env": "Use an uppercase environment variable name.",
         "invalid-max-body": "Use a whole number from 1024 to 26214400."
       }
+    },
+    "commands": {
+      "title": "Commands",
+      "scopeUser": "User",
+      "fieldScope": "Scope",
+      "search": "Search commands",
+      "installed": "Installed",
+      "import": "Import",
+      "refresh": "Refresh commands",
+      "new": "New",
+      "loading": "Loading commands…",
+      "error": "Commands could not be loaded.",
+      "retry": "Retry",
+      "empty": "No commands yet.",
+      "emptyHint": "Create your own command or import the ones you already keep for other agents.",
+      "overriddenBy": "Overridden by",
+      "imported": "Imported",
+      "enable": "Enable command",
+      "edit": "Edit",
+      "newTitle": "New command",
+      "fieldName": "Name",
+      "fieldDescription": "Description",
+      "fieldArgumentHint": "Argument hint",
+      "fieldPrompt": "Prompt",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteConfirm": "Delete this command file? This cannot be undone.",
+      "importTitle": "Import external agent commands",
+      "rescan": "Rescan",
+      "selectAll": "Select all",
+      "selectedCount": "{n}/{m} selected",
+      "notInstalled": "Not installed",
+      "noCandidates": "No command files found.",
+      "importMode": "Import mode",
+      "importModeCopy": "Copy",
+      "importModeSymlink": "Symlink",
+      "importModeInfo": "Copy duplicates the file into this harness; Symlink links to the original file, so source edits propagate.",
+      "importTo": "Import to {scope}",
+      "importResults": "Imported: {imported} · Skipped: {skipped} · Failed: {failed}",
+      "scope": {
+        "global": "Global",
+        "project": "Project",
+        "builtin": "Built-in"
+      },
+      "harness": {
+        "claude-code": "Claude Code",
+        "codex": "Codex",
+        "opencode": "OpenCode"
+      },
+      "skip": {
+        "sameNameExists": "A hand-made command with this name already exists.",
+        "invalidName": "The file name is not a valid command name.",
+        "duplicateInBatch": "Another file in this scan already carries this name.",
+        "tooLarge": "The file is larger than 100 kB."
+      },
+      "errors": {
+        "badRequest": "The command request is invalid.",
+        "unknownProject": "The selected project could not be found.",
+        "scopeRequired": "Choose a project for this command.",
+        "notFound": "The command file could not be found.",
+        "pathOutsideAllowed": "The command path is outside the allowed folders.",
+        "readOnly": "This command is read-only.",
+        "nameTaken": "A command named {name} already exists.",
+        "invalidName": "Use 1-64 lowercase letters, digits, _ or -; it must start with a letter.",
+        "emptyPrompt": "The prompt must not be empty.",
+        "operationFailed": "The command request failed.",
+        "registrationFailed": "Another command already owns {name}.",
+        "projectScopeMismatch": "This command belongs to another project.",
+        "commandFileUnreadable": "The command file could not be read.",
+        "tooLarge": "The command is larger than 100 kB.",
+        "changedOnDisk": "The command file changed on disk. Refresh the list and try again."
+      }
     }
   },
   "main": {
@@ -2400,8 +3094,14 @@
     "agentBusy": "Agent using the browser",
     "freeSize": "Free size: set the page width and height",
     "inspect": "Inspect: click a page element to send it to the chat",
+    "inspectOne": "{n} element",
+    "inspectMany": "{n} elements",
+    "inspectNoConversation": "Open a conversation to send elements to the chat",
+    "inspectFull": "Limit of 20 elements",
     "more": "More options",
     "fullscreen": "Fullscreen",
+    "showWindow": "Show browser window",
+    "noDisplay": "No display on this server",
     "preset": "Viewport",
     "presetCustom": "Custom",
     "presetPhone": "Phone",
@@ -2419,7 +3119,6 @@
     "screencastLaunchFailed": "The server browser failed to start.",
     "screencastClosed": "The browser was closed.",
     "connectionLost": "The connection to the server browser was lost.",
-    "tooMany": "This server already shows as many browser views as it allows. Close one of them and this one opens by itself.",
     "unauthorized": "The server refused access to the browser",
     "unauthorizedHint": "Check the access token of this client, then open the panel again.",
     "reconnecting": "Reconnecting to the server browser…",
@@ -2503,7 +3202,12 @@
       "chromePath": "Chrome path",
       "headless": "Headless",
       "noSandbox": "Disable sandbox (unsafe)",
-      "approvalMode": "Approval mode (off, mutating, always)",
+      "approvalMode": "Approval mode",
+      "approvalModes": {
+        "off": "Off (never ask for approval)",
+        "mutating": "Mutating (ask before click, input, script, or navigation)",
+        "always": "Always (ask before every browser action)"
+      },
       "viewportWidth": "Viewport width",
       "viewportHeight": "Viewport height",
       "toolTimeoutMs": "Tool timeout (ms)",

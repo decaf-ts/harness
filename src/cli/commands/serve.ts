@@ -79,6 +79,7 @@ function waitForShutdown(server: HarnessServer): Promise<void> {
       writeOut(`harness: received ${signal}, shutting down`);
       try {
         await server.close();
+        writeOut("harness: stopped");
       } finally {
         resolve();
       }

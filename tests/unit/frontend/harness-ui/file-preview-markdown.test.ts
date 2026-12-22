@@ -30,7 +30,7 @@ describe("file preview shared markdown parser", () => {
     expect(component).toMatch(
       /import\s*\{[^}]*\bisSafeMarkdownHref\b[^}]*\}\s*from\s*["']@harness\/agent["']/s
     );
-    expect(component).toContain("computed(() => parseChatMarkdown(this.text()))");
+    expect(component).toContain("parseChatMarkdown(segment.markdown)");
 
     // No private markdown parser or preview-local markdown block model survives.
     expect(component).not.toMatch(/\bfunction\s+parseMarkdown\b/);
@@ -40,9 +40,12 @@ describe("file preview shared markdown parser", () => {
     expect(theme).not.toMatch(/\binterface\s+MarkdownBlock\b/);
     expect(theme).not.toMatch(/\binterface\s+InlineToken\b/);
 
-    // Links are checked through the shared policy and never injected as HTML.
+    // Links are checked through the shared policy. Raw HTML of the file enters in one place, as a
+    // string that Angular sanitizes: the component never turns the sanitizer off.
     expect(component).toContain("isSafeMarkdownHref(token.href)");
-    expect(template).not.toContain("innerHTML");
+    expect(template.match(/innerHTML/g)).toHaveLength(1);
+    expect(template).toContain('[innerHTML]="htmlOf(');
+    expect(component).not.toContain("bypassSecurityTrust");
     expect(template).toContain("[attr.rel]");
     expect(template).toContain("noopener noreferrer");
     expect(template).toContain("[attr.target]");

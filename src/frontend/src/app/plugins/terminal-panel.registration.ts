@@ -2,17 +2,15 @@
  * @module app/plugins/terminal-panel.registration
  * @description Workspace terminal right panel registration.
  * @summary Registers the terminal entry (`terminal.panel`) in the Workspace right panel registry
- * with the `sessionId`, `apiBaseUrl` and `apiToken` host inputs; importing this module is enough to expose the
+ * with the `sessionId`, `workspaceId`, `apiBaseUrl`, `apiToken`, saved-state and instance-key host inputs and the hooks of the
+ * terminal tabs (one tab per terminal, limit, close, pin menu, hourglass, restore); importing this module is enough to expose the
  * terminal card and tab in `ngx-decaf-harness-right-panel`.
  */
 import { registerRightPanelEntry } from "@harness/ui";
 import type { RightPanelEntry } from "@harness/ui";
-import { TerminalComponent } from "@decaf-ts/harness-terminal/ui";
+import { TERMINAL_PANEL_HOOKS, TERMINAL_PANEL_ID } from "@decaf-ts/harness-terminal/ui/shell";
 
-export { TerminalComponent };
-
-/** Terminal panel entry id of the Workspace right panel. */
-export const TERMINAL_PANEL_ID = "terminal.panel";
+export { TERMINAL_PANEL_ID };
 
 /** Terminal panel entry sort order of the Workspace right panel. */
 export const TERMINAL_PANEL_ORDER = 30;
@@ -25,8 +23,19 @@ export const TERMINAL_PANEL_ENTRY: RightPanelEntry = {
   icon: "terminal-2",
   order: TERMINAL_PANEL_ORDER,
   registrant: "workspace-terminal",
-  component: TerminalComponent,
-  hostInputs: ["sessionId", "apiBaseUrl", "apiToken"],
+  loadComponent: () => import("@decaf-ts/harness-terminal/ui").then((ui) => ui.TerminalComponent),
+  hostInputs: [
+    "sessionId",
+    "workspaceId",
+    "apiBaseUrl",
+    "apiToken",
+    "savedState",
+    "saveState",
+    "instanceKey",
+  ],
+  ...TERMINAL_PANEL_HOOKS,
+  pluginId: "terminal",
+  settingsKey: "terminal",
 };
 
 registerRightPanelEntry(TERMINAL_PANEL_ENTRY);

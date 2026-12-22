@@ -24,6 +24,9 @@
             [handlers]="renderHandlers"
             (listenEvent)="handleRendererEvent($event)"
           />
+          @if (resolvedBelow(); as below) {
+            <ng-container [ngComponentOutlet]="below" />
+          }
           @if (submitError(); as message) {
             <p
               [class]="theme.error"
@@ -52,6 +55,28 @@
           <ng-container
             [ngComponentOutlet]="component"
             [ngComponentOutletInputs]="resolvedComponentInputs() ?? {}"
+          />
+        </div>
+      } @else if (resolvedState() === "off") {
+        @if (resolvedTitle(); as title) {
+          <ngx-decaf-card-title
+            className="mb-6"
+            [content]="title"
+            [translatable]="true"
+            data-testid="main-title"
+          />
+        }
+        <div [class]="theme.body" data-testid="settings-off">
+          @if (resolvedAbout(); as about) {
+            <p [class]="theme.stateText">{{ about | translate }}</p>
+          }
+          <p [class]="theme.stateText">{{ "settings.off.hint" | translate }}</p>
+          <ngx-decaf-checkbox
+            name="enabled"
+            [switcher]="true"
+            [checked]="false"
+            [label]="'settings.off.switch' | translate"
+            (changeEvent)="handleOffToggle($event)"
           />
         </div>
       } @else if (resolvedState() === "notFound") {

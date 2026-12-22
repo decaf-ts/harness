@@ -204,6 +204,28 @@ ngx-decaf-checkbox label:has(> input[role="switch"]) > div > div {
   background-color: var(--dcf-harness-color-primary-contrast);
 }
 
+// Forced colors drop the token backgrounds of the library switch: use system colours. The knob's
+// negative margin offsets the track border.
+@media (forced-colors: active) {
+  ngx-decaf-checkbox label:has(> input[role="switch"]) > div {
+    border: 1px solid ButtonText;
+    background-color: ButtonFace;
+
+    > div {
+      margin: -1px;
+      background-color: ButtonText;
+    }
+  }
+
+  ngx-decaf-checkbox label:has(> input[role="switch"]:checked) > div {
+    background-color: Highlight;
+
+    > div {
+      background-color: HighlightText;
+    }
+  }
+}
+
 // Checkbox rendered as a switch: label text on the left, switch on the right.
 ngx-decaf-checkbox
   label:has(> div > input[type="checkbox"]:not([role="switch"])) {

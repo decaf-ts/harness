@@ -40,6 +40,7 @@ describe("Workspace settings Default editor", () => {
       sidebarActions: "icons",
       workFolder: "workdocs/ai",
       turnRailThreshold: 5,
+      terminalTheme: "app",
       defaultEditor: "cursor.desktop",
     });
     expect(saved).toEqual({
@@ -47,6 +48,7 @@ describe("Workspace settings Default editor", () => {
       sidebarActions: "icons",
       workFolder: "workdocs/ai",
       turnRailThreshold: 5,
+      terminalTheme: "app",
       defaultEditor: "cursor.desktop",
     });
     for (const empty of ["", null, undefined]) {

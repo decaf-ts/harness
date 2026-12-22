@@ -7,7 +7,8 @@ import type {
   DcfPageComponent,
   IDcfUiRouteConfig,
 } from "@decaf-ts/for-angular";
-import { uicanactivate, uipage, uiroutes } from "@decaf-ts/for-angular";
+import { uicanactivate, uicandeactivate, uipage, uiroutes } from "@decaf-ts/for-angular";
+import { leaveWorkspaceGuard } from "@harness/ui";
 import { workspaceEntryGuard } from "./guards/workspace-entry.guard";
 
 @uiroutes()
@@ -44,6 +45,7 @@ export class AppRoutes {
 
   @uipage<DcfPageComponent>({
     path: "workspace/:workspaceId",
+    runGuardsAndResolvers: "paramsChange",
     model: () =>
       import("./pages/workspace/WorkspacePageModel").then(
         (m) => m.WorkspacePageModel
@@ -52,6 +54,7 @@ export class AppRoutes {
     title: "menu.workspace",
     page: { fullscreen: true, card: "blank" },
   })
+  @uicandeactivate(leaveWorkspaceGuard)
   workspace!: IDcfUiRouteConfig;
 
   @uipage<DcfPageComponent>({

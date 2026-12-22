@@ -1,9 +1,12 @@
 import {
+  DestroyRef,
   ChangeDetectionStrategy,
   Component,
   inject,
   signal,
 } from "@angular/core";
+import { DOCUMENT } from "@angular/common";
+import { installConfirmModalFocus } from "./utils/confirm-modal";
 import { DcfTranslatePipe } from "@decaf-ts/for-angular";
 import { IonRouterOutlet } from "@ionic/angular";
 import { SLOT_REGISTRY, SlotOutletComponent } from "@harness/slots";
@@ -46,6 +49,7 @@ export class AppComponent {
   private readonly slotRevision = signal(0);
 
   constructor() {
+    inject(DestroyRef).onDestroy(installConfirmModalFocus(inject(DOCUMENT)));
     for (const slot of OUTLET_SLOTS) {
       this.registry.subscribe(`shell.${slot}`, () =>
         this.slotRevision.update((value) => value + 1)

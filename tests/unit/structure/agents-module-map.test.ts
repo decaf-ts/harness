@@ -47,7 +47,7 @@ describe("AGENTS module map and provider docs", () => {
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
       .sort();
-    expect(pluginDirs).toHaveLength(30);
+    expect(pluginDirs).toHaveLength(31);
     for (const name of pluginDirs) {
       expect(map).toMatch(new RegExp(`^\\s{2}${name}/\\s`, "m"));
     }

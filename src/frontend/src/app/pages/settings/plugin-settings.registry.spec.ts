@@ -1,0 +1,58 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GitSettings, getGitCommitModelOptions } from '@decaf-ts/harness-git/ui';
+import type { HarnessApiClient } from '../../services/harness-api.client';
+import { findPluginSettings } from './plugin-settings.registry';
+
+// The browser entry pulls packages the runner cannot load; its section is not looked at here.
+vi.mock('@decaf-ts/harness-browser/ui', () => ({ BrowserSettings: class {} }));
+
+describe('git settings section', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('C36 git settings save their fields', async () => {
+    const entry = findPluginSettings('git')!;
+    expect(entry.model).toBe(GitSettings);
+    const api = {
+      baseUrl: 'http://x',
+      pluginStatuses: async () => [
+        { id: 'git', name: '@decaf-ts/harness-git', enabled: false, config: { current: { commitModel: 'gone/m' } } },
+      ],
+      aiProviders: async () => [{ id: 'p', label: 'P', models: ['m'] }],
+    } as unknown as HarnessApiClient;
+    const values = await entry.load!(api);
+    expect(values).toMatchObject({ enabled: false, autoIsolate: false, commitModel: 'gone/m' });
+    // The default first, and the stored model that left the list last.
+    expect(getGitCommitModelOptions().map(({ value }) => value)).toEqual(['default', 'p/m', 'gone/m']);
+    // An empty value leaves the select blank: the default has a value of its own, stored as ''.
+    const chosen = vi.fn(async (..._args: unknown[]) => new Response('{}', { status: 201 }));
+    vi.stubGlobal('fetch', chosen);
+    await entry.save!(api, { ...values, commitModel: 'default' });
+    expect(JSON.parse((chosen.mock.calls[0][1] as RequestInit).body as string).config.commitModel).toBe('');
+    const empty = { ...api, pluginStatuses: async () => [] } as unknown as HarnessApiClient;
+    expect(await entry.load!(empty)).toMatchObject({ commitModel: 'default' });
+    await entry.load!(api);
+
+    const send = vi.fn(async (..._args: unknown[]) => new Response('{}', { status: 201 }));
+    vi.stubGlobal('fetch', send);
+    await entry.save!(api, { ...values, autoIsolate: true, worktreesPath: 'trees' });
+    expect(send.mock.calls[0][0]).toBe('http://x/plugins/git/config');
+    expect(JSON.parse((send.mock.calls[0][1] as RequestInit).body as string).config).toEqual({
+      autoIsolate: true,
+      autoBaseline: 'current',
+      worktreesPath: 'trees',
+      agentTool: false,
+      commitAiEnabled: true,
+      commitModel: 'gone/m',
+    });
+
+    // A folder the server refuses reaches it as typed, never replaced by the default.
+    await entry.save!(api, { ...values, worktreesPath: '../x' });
+    expect(JSON.parse((send.mock.calls[1][1] as RequestInit).body as string).config.worktreesPath).toBe('../x');
+
+    vi.stubGlobal('fetch', async () => new Response('{"message":"refused"}', { status: 400 }));
+    await expect(entry.save!(api, values)).rejects.toThrow('refused');
+    // The plugin routes give the reason as `error`.
+    vi.stubGlobal('fetch', async () => new Response('{"error":"bad folder"}', { status: 400 }));
+    await expect(entry.save!(api, values)).rejects.toThrow('bad folder');
+  });
+});

@@ -20,7 +20,16 @@ import type {
 import { HARNESS_RECOVERY_DESCRIPTOR } from "./harness-recovery.contract";
 import { Logging } from "@decaf-ts/logging";
 import { firstValueFrom } from "rxjs";
-import { HarnessError } from "@decaf-ts/harness/shared";
+import {
+  HarnessError,
+  normalizeSkillPreferences,
+  type SkillImportMode,
+  type SkillImportResult,
+  type SkillImportScan,
+  type SkillImportSelection,
+  type SkillLibraryRow,
+  type SkillPreferences,
+} from "@decaf-ts/harness/shared";
 import type {
   BrandingTarget,
   CommandDescriptor,
@@ -424,6 +433,12 @@ export interface HarnessFilesSettings {
   ignoreFilesConfigured?: boolean;
   workspaceIgnoreFiles: Array<any>;
   ignorePastedMentions?: boolean;
+  excludedPatterns?: string[];
+  compactFolders?: boolean;
+  gitGutter?: boolean;
+  pinnedApps?: string[];
+  openInPlace?: boolean;
+  askUnsaved?: boolean;
 }
 
 /** One indexed workspace entry returned by `GET /files/search`. */
@@ -1504,39 +1519,46 @@ export class HarnessApiClient {
     }
   }
 
-  /** Enqueue a user message on a session, optionally carrying the curated model selection. */
+  /**
+   * Enqueue a user message on a session, optionally carrying the curated model selection.
+   * @return {Promise<string>} the id of the user message; its turn carries it as `inputId`.
+   */
   async sendMessage(
     sessionId: string,
     content: string,
     selection?: ChatMessageModelSelection,
     attachments?: readonly ChatMessageAttachment[],
-  ): Promise<void> {
-    await this.request<unknown>(
+  ): Promise<string> {
+    const receipt = await this.request<{ messageId: string }>(
       "POST",
       `/sessions/${encodeURIComponent(sessionId)}/messages`,
       chatMessageBody(content, selection, attachments),
     );
+    return receipt.messageId;
   }
 
   /**
-   * Ask the server to cancel the session's currently running turn.
+   * Ask the server to cancel a turn of the session.
    * @summary Calls `POST /sessions/:id/turns/current/cancel` with an optional
-   * `{ reason }` body and normalizes the response to `{ sessionId, cancelled }`.
+   * `{ reason, messageId }` body and normalizes the response to `{ sessionId, cancelled }`.
    * The endpoint returns `cancelled: false` for an idle session and `404` for an
    * unknown session.
    * @param {string} sessionId - the session whose running turn to cancel.
    * @param {string} [reason] - optional abort reason forwarded to the server.
+   * @param {string} [messageId] - id of the message whose turn to cancel, running or
+   * queued; without it the running turn is cancelled.
    * @return {Promise<{ sessionId: string; cancelled: boolean }>} the normalized cancel result.
    * @method
    */
   async cancelTurn(
     sessionId: string,
     reason?: string,
+    messageId?: string,
   ): Promise<{ sessionId: string; cancelled: boolean }> {
     const raw = await this.request<Record<string, unknown>>(
       "POST",
       `/sessions/${encodeURIComponent(sessionId)}/turns/current/cancel`,
-      { ...(reason ? { reason } : {}) },
+      { ...(reason ? { reason } : {}), ...(messageId ? { messageId } : {}) },
     );
     return {
       sessionId:
@@ -1699,8 +1721,13 @@ export class HarnessApiClient {
    * @summary `GET /commands` joins the live contribution catalogue with the
    * handler registry, so a disabled plugin's command is already absent.
    */
-  async listCommands(): Promise<HarnessCommandDescriptor[]> {
-    return this.request<HarnessCommandDescriptor[]>("GET", "/commands");
+  async listCommands(
+    workspaceId?: string
+  ): Promise<HarnessCommandDescriptor[]> {
+    const query = workspaceId
+      ? `?workspaceId=${encodeURIComponent(workspaceId)}`
+      : "";
+    return this.request<HarnessCommandDescriptor[]>("GET", `/commands${query}`);
   }
 
   /** Dispatch one plugin slash command inside a conversation. */
@@ -1906,6 +1933,45 @@ export class HarnessApiClient {
     return this.request<HarnessSettingsDocument>("PUT", "/settings", { values });
   }
 
+  /** List the global skills folder (`SkillLibraryTransport`). */
+  skillLibrary(): Promise<SkillLibraryRow[]> {
+    return this.request<SkillLibraryRow[]>("GET", "/skills/library");
+  }
+
+  /** Copy the imported skills from their sources again. */
+  refreshSkillLibrary(): Promise<SkillLibraryRow[]> {
+    return this.request<SkillLibraryRow[]>("POST", "/skills/library/refresh");
+  }
+
+  /** Remove the broken skill links. */
+  consolidateSkillLibrary(): Promise<SkillLibraryRow[]> {
+    return this.request<SkillLibraryRow[]>("POST", "/skills/library/consolidate");
+  }
+
+  /** Find the importable skills of the other agents. */
+  scanSkillImports(): Promise<SkillImportScan[]> {
+    return this.request<SkillImportScan[]>("GET", "/skills/library/candidates");
+  }
+
+  /** Import skill folders into the global folder. */
+  importSkills(
+    mode: SkillImportMode,
+    selections: SkillImportSelection[],
+  ): Promise<{ results: SkillImportResult[]; rows: SkillLibraryRow[] }> {
+    return this.request("POST", "/skills/library/import", { mode, selections });
+  }
+
+  /** Read the stored `skills` preferences. */
+  async skillPreferences(): Promise<SkillPreferences> {
+    const document = await this.settings();
+    return normalizeSkillPreferences(document.values?.["skills"]);
+  }
+
+  /** Store the `skills` preferences. */
+  async saveSkillPreferences(skills: SkillPreferences): Promise<void> {
+    await this.updateSettings({ skills });
+  }
+
   /** List installed plugins. */
   async plugins(
     options: { quiet?: boolean } = {},
@@ -2070,13 +2136,43 @@ export class HarnessApiClient {
 
   /** Update one files settings field through `PUT /files/settings`. */
   async saveFilesSetting(
-    field: "enabled" | "ignoreFiles" | "ignorePastedMentions" | "workspaceIgnoreFiles",
+    field:
+      | "enabled"
+      | "ignoreFiles"
+      | "ignorePastedMentions"
+      | "workspaceIgnoreFiles"
+      | "excludedPatterns"
+      | "compactFolders"
+      | "gitGutter"
+      | "pinnedApps"
+      | "openInPlace"
+      | "askUnsaved",
     value: unknown,
   ): Promise<HarnessFilesSettings> {
     return this.request<HarnessFilesSettings>("PUT", "/files/settings", {
       field,
       value,
     });
+  }
+
+  /**
+   * @description Read the browser plugin settings
+   * @summary Calls `GET /browser/settings`.
+   * @return {Promise<Record<string, unknown>>} the settings as the server uses them.
+   */
+  async browserSettings(): Promise<Record<string, unknown>> {
+    const reply = await this.request<{ settings: Record<string, unknown> }>("GET", "/browser/settings");
+    return reply.settings;
+  }
+
+  /**
+   * @description Change browser plugin settings
+   * @summary Calls `PUT /browser/settings`; the server validates each field.
+   * @param {Record<string, unknown>} settings - fields to change.
+   * @return {Promise<void>} resolves once they are stored.
+   */
+  async saveBrowserSettings(settings: Record<string, unknown>): Promise<void> {
+    await this.request<unknown>("PUT", "/browser/settings", { settings });
   }
 
   /**

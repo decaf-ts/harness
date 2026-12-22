@@ -14,6 +14,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { getNgxToast } from '@decaf-ts/for-angular';
 import { HarnessBrandingAssetRowComponent, HarnessPreferencesService } from '@harness/ui';
 import { HarnessApiClient } from '../../services/harness-api.client';
+import { WORKSPACE_FILES_EXTRAS } from '@decaf-ts/harness-files/ui';
 import { MenuService } from '../../services/menu.service';
 import { SettingsMenuComponent } from '../settings-menu/settings-menu.component';
 import { MainComponent } from './main.component';
@@ -77,6 +78,14 @@ describe('settings form save', () => {
         HarnessBrandingAssetRowComponent,
         { provide: HarnessApiClient, useValue: api },
         { provide: HarnessPreferencesService, useValue: preferences },
+        {
+          provide: WORKSPACE_FILES_EXTRAS,
+          useValue: {
+            list: vi.fn().mockResolvedValue([]),
+            events: vi.fn().mockResolvedValue(undefined),
+            file: vi.fn(),
+          },
+        },
       ],
     });
   });
@@ -155,6 +164,40 @@ describe('settings form save', () => {
     root().querySelector<HTMLElement>('input[name="enabled"]')!.click();
     await until(() => expect(failure).toHaveBeenCalledTimes(1));
     await until(() => expect(field('ignoreFiles')?.value).toBe('saved'));
+  });
+
+  describe('section of a plugin that is off', () => {
+    const PLUGINS: Array<[string, string]> = [
+      ['hooks', 'hooks'], ['webhooks', 'webhook'], ['browser', 'browser'], ['files', 'files'],
+      ['genui', 'genui'], ['memory', 'memory'], ['modlens', 'modlens'], ['git', 'git'],
+      ['terminal', 'terminal'], ['workflow', 'workflow'],
+    ];
+    const status = (plugin: string, enabled: boolean) => ({ name: `@decaf-ts/harness-${plugin}`, id: plugin, enabled });
+    const toggle = (): HTMLInputElement | null => root().querySelector('[data-testid="settings-off"] input');
+
+    it.each(PLUGINS)('shows the switch of %s and reads nothing', async (key, plugin) => {
+      api['pluginStatuses'].mockResolvedValue([status(plugin, false)]);
+      await TestBed.inject(Router).navigateByUrl(`/settings/${key}`);
+      fixture = TestBed.createComponent(SettingsHostComponent);
+      await until(() => expect(toggle()?.checked).toBe(false));
+      expect(root().querySelector('[data-testid="settings-off"]')!.textContent).toContain(`settings.off.about.${plugin}`);
+      expect(root().querySelector('[data-testid="settings-error"]')).toBeNull();
+      expect(api['workflowPreferences']).not.toHaveBeenCalled();
+      expect(api['filesSettings']).not.toHaveBeenCalled();
+    });
+
+    it('loads the values once the plugin is on', async () => {
+      api['pluginStatuses'].mockResolvedValue([status('workflow', false)]);
+      await TestBed.inject(Router).navigateByUrl('/settings/workflow');
+      fixture = TestBed.createComponent(SettingsHostComponent);
+      await until(() => expect(toggle()).toBeTruthy());
+      api['setPluginEnabled'].mockResolvedValue(status('workflow', true));
+      api['pluginStatuses'].mockResolvedValue([status('workflow', true)]);
+      toggle()!.click();
+      await until(() => expect(field('budget')?.value).toBe('100'));
+      expect(api['setPluginEnabled']).toHaveBeenCalledWith('@decaf-ts/harness-workflow', true);
+      expect(toggle()).toBeNull();
+    });
   });
 
   describe('plugin toggle', () => {
@@ -244,7 +287,7 @@ describe('settings form save', () => {
       pending.resolve(status(false));
       await until(() => expect(success).toHaveBeenCalledTimes(1));
       stale.resolve([status(true)]);
-      await until(() => expect(field('ignoreFiles')?.value).toBe('dist'));
+      await until(() => expect(root().querySelector('[data-testid="settings-off"]')).not.toBeNull());
       expect(toggle().checked).toBe(false);
     });
 
@@ -273,10 +316,57 @@ describe('settings form save', () => {
     });
 
     it('shows the plugin status, not the settings document, when the section opens', async () => {
-      api['pluginStatuses'].mockResolvedValue([status(false)]);
+      // The settings document says enabled; the plugin is off.
+      api['pluginStatuses'].mockResolvedValue([status(true)]);
+      api['filesSettings'].mockResolvedValue({ ...files(['dist']), enabled: false });
       await open('files', 'ignoreFiles', 'dist');
-      expect(toggle().checked).toBe(false);
+      expect(toggle().checked).toBe(true);
     });
+  });
+
+  it('hides the commit model of the git settings while its switch is off', async () => {
+    api['pluginStatuses'].mockResolvedValue([
+      { id: 'git', name: '@decaf-ts/harness-git', enabled: true, config: { current: { commitAiEnabled: true } } },
+    ]);
+    await TestBed.inject(Router).navigateByUrl('/settings/git');
+    fixture = TestBed.createComponent(SettingsHostComponent);
+    const model = (): Element | null => root().querySelector('[data-name="commitModel"]');
+    await until(() => expect(model()?.hasAttribute('hidden')).toBe(false));
+    // A stored field of the row is not a field of the form.
+    expect(root().querySelector('[data-name="updatedAt"]')).toBeNull();
+    root().querySelector<HTMLInputElement>('input[name="commitAiEnabled"]')!.click();
+    await until(() => expect(model()!.hasAttribute('hidden')).toBe(true));
+  });
+
+  it('C14 the Files settings show the fields and save only what changed', async () => {
+    const full = {
+      enabled: true,
+      ignoreFiles: ['dist'],
+      workspaceIgnoreFiles: [],
+      excludedPatterns: ['.DS_Store', 'Thumbs.db'],
+      compactFolders: false,
+      gitGutter: true,
+      pinnedApps: [],
+      openInPlace: false,
+    };
+    api['filesSettings'].mockResolvedValue(full);
+    const input = await open('files', 'excludedPatterns', '.DS_Store, Thumbs.db');
+    const control = (name: string): Element | null =>
+      field(name) ?? root().querySelector(`input[name="${name}"]`);
+    expect(control('compactFolders')).not.toBeNull();
+    expect(control('gitGutter')).not.toBeNull();
+    expect(field('pinnedApps')).not.toBeNull();
+    expect(control('openInPlace')).not.toBeNull();
+    type(input, '*.log');
+    submit();
+    await until(() => expect(api['saveFilesSetting']).toHaveBeenCalledWith('excludedPatterns', ['*.log']));
+    expect(api['saveFilesSetting']).toHaveBeenCalledTimes(1);
+
+    api['saveFilesSetting'].mockClear();
+    type(input, 'a'.repeat(300));
+    submit();
+    await until(() => expect(root().textContent).toContain('exceeds 256'));
+    expect(api['saveFilesSetting']).not.toHaveBeenCalled();
   });
 
   it('keeps the form and what the user typed when the save fails', async () => {

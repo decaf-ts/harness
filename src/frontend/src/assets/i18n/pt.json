@@ -75,7 +75,8 @@
         "search": "Pesquisar…",
         "searchAria": "Filtrar opções",
         "empty": "Sem opções",
-        "noResults": "Nenhuma opção correspondente"
+        "noResults": "Nenhuma opção correspondente",
+        "loading": "Carregando…"
       },
       "section": {
         "add": "Adicionar",
@@ -102,7 +103,8 @@
         "compact": "Compactar o histórico de conversa mais antigo",
         "permission": "Alternar a predefinição de permissão (modo sandbox + política de aprovação)",
         "model": "Selecionar o modelo desta conversa",
-        "export": "Baixar este log de sessão como um arquivo ZIP"
+        "export": "Baixar este log de sessão como um arquivo ZIP",
+        "context": "Mostrar o uso da janela de contexto"
       },
       "unknown": "Comando desconhecido: /{name}",
       "attachmentsUnsupported": "Este comando não aceita anexos.",
@@ -135,7 +137,8 @@
           "success": "Concluído",
           "error": "Falhou"
         }
-      }
+      },
+      "noContext": "Ainda não há leitura de contexto."
     },
     "modal": {
       "close": "Fechar",
@@ -257,10 +260,19 @@
         "accountUnavailable": "Não há dados de conta disponíveis."
       },
       "rightPanel": {
+        "loading": "Carregando...",
+        "loadFailed": "Não foi possível carregar este painel.",
+        "retry": "Tentar de novo",
         "newTab": "Nova aba",
         "tabList": "Abas do painel direito",
         "addTab": "Abrir uma nova aba",
         "closeTab": "Fechar {title}",
+        "unsaved": "Alterações não salvas",
+        "tabMenu": "Menu da aba",
+        "close": "Fechar",
+        "closeOthers": "Fechar as outras",
+        "closeAll": "Fechar todas",
+        "recentlyClosed": "Fechadas recentemente",
         "open": "Abrir",
         "searchLabel": "Pesquisar painéis",
         "noEntries": "Nenhum painel corresponde à pesquisa.",
@@ -291,11 +303,21 @@
           "failed": "Falha no terminal",
           "new": "Novo terminal",
           "reconnect": "Reconectar",
-          "emulatorLabel": "Terminal"
-        },
-        "review": {
-          "label": "Revisão",
-          "description": "Revise alterações de código e diffs."
+          "emulatorLabel": "Terminal. Pressione Shift+Escape para sair dele.",
+          "reconnecting": "Reconectando…",
+          "unavailable": "O suporte ao terminal não está disponível",
+          "shellNotFound": "Shell não encontrado",
+          "limit": "Limite de terminais atingido",
+          "waiting": "O agente está aguardando",
+          "skipWait": "Ignorar espera",
+          "retry": "Tentar novamente",
+          "copy": "Copiar comando",
+          "gone": "Este terminal não existe mais",
+          "pinnedFrom": "{name} (fixado de {session})",
+          "anotherConversation": "outra conversa",
+          "pinWorkspace": "Fixar no workspace",
+          "pinGlobal": "Fixar em todo lugar",
+          "unpin": "Desafixar"
         },
         "sites": {
           "label": "Sites",
@@ -308,12 +330,18 @@
         "stub": {
           "title": "Ainda não disponível.",
           "hint": "Este painel não tem plugin instalado."
-        }
+        },
+        "resizePanes": "Redimensionar painéis",
+        "enableToUse": "Ative para usar",
+        "enableToUseAria": "Ative para usar {entry}. Abre as configurações de {entry}."
       },
       "route": {
         "unknownWorkspace": "Workspace “{id}” não foi encontrado. Escolha um workspace da lista."
       },
       "composer": {
+        "reference": {
+          "remove": "Remover elemento {n}"
+        },
         "placeholder": "Digite seu prompt aqui...",
         "attach": "Anexar um arquivo",
         "removeAttachment": "Remover anexo",
@@ -931,7 +959,102 @@
         },
         "updatedAt": {
           "label": "Atualizado em"
+        },
+        "excludedPatterns": {
+          "label": "Padrões excluídos"
+        },
+        "compactFolders": {
+          "label": "Juntar pastas únicas"
+        },
+        "gitGutter": {
+          "label": "Marcas do git no editor"
+        },
+        "pinnedApps": {
+          "label": "Aplicativos fixados"
+        },
+        "askUnsaved": {
+          "label": "Perguntar antes de descartar alterações não salvas"
+        },
+        "openInPlace": {
+          "label": "Abrir arquivos no lugar"
         }
+      },
+      "extras": {
+        "title": "Extras",
+        "description": "Visualizadores e gramáticas opcionais. Nada é baixado sem você pedir.",
+        "needsPlugin": "Os extras precisam do plugin de arquivos. Ative-o acima para instalá-los.",
+        "loadFailed": "Não foi possível ler os extras: {reason}",
+        "actionFailed": "A ação falhou: {reason}",
+        "size": "Tamanho",
+        "host": "Host",
+        "licence": "Licença",
+        "state": {
+          "absent": "Não instalado",
+          "installing": "Instalando",
+          "installed": "Instalado",
+          "damaged": "Danificado",
+          "failed": "Falhou"
+        },
+        "step": {
+          "downloading": "baixando",
+          "verifying": "verificando",
+          "installing": "instalando"
+        },
+        "action": {
+          "install": "Instalar",
+          "reinstall": "Instalar de novo",
+          "cancel": "Cancelar",
+          "remove": "Remover"
+        },
+        "failure": {
+          "integrity": "O arquivo não corresponde à integridade fixada. Nada foi mantido.",
+          "network": "Não foi possível acessar o host. Nada foi mantido.",
+          "timeout": "A instalação demorou demais. Nada foi mantido.",
+          "failed": "A instalação falhou. Nada foi mantido.",
+          "toolarge": "O extra passa do limite de tamanho. Nada foi mantido."
+        },
+        "item": {
+          "languages": {
+            "name": "Gramáticas de linguagem",
+            "description": "Colore Markdown, HTML, CSS, PHP, Vue e mais 48 tipos de arquivo no editor."
+          },
+          "pdf": {
+            "name": "Visualizador de PDF completo",
+            "description": "Texto selecionável, ajuste à largura e zoom para arquivos PDF."
+          },
+          "word": {
+            "name": "Documentos do Word",
+            "description": "Mostra arquivos .docx somente leitura."
+          },
+          "powerpoint": {
+            "name": "Slides do PowerPoint",
+            "description": "Mostra arquivos .pptx somente leitura."
+          },
+          "sheets": {
+            "name": "Planilhas",
+            "description": "Mostra arquivos .xlsx, .xls, .ods, .csv e .tsv."
+          },
+          "mermaid": {
+            "name": "Diagramas Mermaid",
+            "description": "Desenha diagramas Mermaid nas prévias de Markdown e no chat."
+          }
+        }
+      },
+      "document": {
+        "label": "Visualizador de documento",
+        "pdfToolbar": "Controles do PDF",
+        "zoomIn": "Aumentar zoom",
+        "zoomOut": "Diminuir zoom",
+        "fitWidth": "Ajustar à largura",
+        "browserViewer": "Usar o visualizador do navegador",
+        "cellsTruncated": "Mostrando no máximo {max} células.",
+        "timeout": "O documento não respondeu em 30 segundos.",
+        "navigated": "O visualizador saiu da própria página e foi fechado.",
+        "openLink": "Abrir link",
+        "dismissLink": "Fechar o endereço do link",
+        "htmlLeftOut": "O HTML embutido neste documento não é exibido.",
+        "pageFailed": "Não foi possível mostrar esta página",
+        "failed": "Não foi possível mostrar o documento: {reason}"
       }
     },
     "memory": {
@@ -1636,7 +1759,9 @@
       },
       "fileLoading": "Carregando arquivo…",
       "preview": {
-        "image": "Pré-visualização da imagem"
+        "image": "Pré-visualização da imagem",
+        "contents": "Sumário",
+        "invalidRecord": "Registro inválido"
       },
       "files": {
         "results": "Resultados: {count}",
@@ -1700,12 +1825,84 @@
         "menu": {
           "label": "Ações do arquivo",
           "open": "Abrir",
-          "showInFolder": "Mostrar na pasta",
+          "showInFolder": "Mostrar no gerenciador de arquivos",
           "openIn": "Abrir em {app}",
           "copyPath": "Copiar caminho",
           "addToChat": "Adicionar ao chat",
           "download": "Baixar",
-          "saveAs": "Salvar como..."
+          "saveAs": "Salvar como...",
+          "openDefault": "Abrir com o app padrão",
+          "openWith": "Abrir com",
+          "pin": "Fixar {app}",
+          "unpin": "Desafixar {app}",
+          "copyRelativePath": "Copiar caminho relativo",
+          "copyAbsolutePath": "Copiar caminho absoluto",
+          "newFile": "Novo arquivo",
+          "newFolder": "Nova pasta",
+          "rename": "Renomear",
+          "delete": "Excluir",
+          "uploadHere": "Enviar para cá",
+          "openInTab": "Abrir em nova aba",
+          "openToSide": "Abrir ao lado"
+        },
+        "sort": {
+          "label": "Ordenar",
+          "name": "Nome",
+          "type": "Tipo",
+          "foldersFirst": "Pastas primeiro",
+          "selected": "selecionado"
+        },
+        "link": "link",
+        "brokenLink": "link quebrado",
+        "closeAlert": "Dispensar",
+        "addRowToChat": "Adicionar {name} ao chat",
+        "pathField": "Caminho do arquivo",
+        "editor": {
+          "saving": "Salvando",
+          "failed": "Falha ao salvar: {reason}",
+          "unsaved": "Não salvo",
+          "saved": "Salvo",
+          "readOnly": "Somente leitura",
+          "save": "Salvar",
+          "preview": "Visualizar",
+          "edit": "Editar",
+          "binary": "Arquivo binário: não pode ser exibido como texto.",
+          "tooLarge": "Arquivo grande demais para editar.",
+          "restoreTitle": "Restaurar rascunho",
+          "restoreMessage": "Há texto não salvo de {path}. Restaurar?",
+          "restoreChangedMessage": "Há texto não salvo de {path}, e o arquivo mudou desde então. Restaurar?",
+          "overwriteTitle": "Arquivo alterado no disco",
+          "overwriteMessage": "{path} mudou no disco. Sobrescrever?",
+          "reloadTitle": "Descartar e recarregar?",
+          "reloadMessage": "{path} tem alterações não salvas. Descartar e recarregar o arquivo do disco?",
+          "discardTitle": "Alterações não salvas",
+          "discardMessage": "Descartar as alterações não salvas de {path}?",
+          "tooLargeToShow": "Arquivo grande demais para exibir aqui.",
+          "loadAll": "Carregar tudo",
+          "rowLimit": "A prévia para em 50000 linhas. Baixe o arquivo para ver o resto.",
+          "needsExtra": "Abre com o extra {extra}.",
+          "extraDamaged": "O extra {extra} está danificado. Instale-o de novo para abrir este arquivo.",
+          "extraInstalling": "O extra {extra} ainda está instalando. Abra o arquivo de novo quando terminar.",
+          "openSettings": "Abrir configurações"
+        },
+        "quoteChip": "Citação {where}",
+        "addToConversation": "Adicionar à conversa",
+        "nameField": "Nome",
+        "badName": "Esse nome não é permitido.",
+        "deleteTitle": "Excluir {name}",
+        "deleteUnsavedFileMessage": "{name} será excluído permanentemente, com as alterações não salvas.",
+        "deleteUnsavedFolderMessage": "{name} e tudo dentro dele serão excluídos permanentemente, com as alterações não salvas.",
+        "deleteFileMessage": "{name} será excluído permanentemente.",
+        "deleteFolderMessage": "{name} e tudo que há dentro serão excluídos permanentemente.",
+        "upload": {
+          "files": "Enviar arquivos",
+          "folder": "Enviar pasta",
+          "progress": "Enviando {done} de {total}: {name}",
+          "cancel": "Cancelar",
+          "done": "{count} arquivo(s) enviado(s)",
+          "failed": "Falha no envio: {reason}",
+          "replaceTitle": "Substituir arquivos",
+          "replaceMessage": "Estes arquivos já existem: {names}. Substituir?"
         }
       }
     },
@@ -1896,6 +2093,241 @@
         "months": "{n} mês",
         "years": "{n}s"
       }
+    },
+    "git": {
+      "settings": {
+        "enabled": {
+          "label": "Ativado"
+        },
+        "autoIsolate": {
+          "label": "Isolar novas sessões em um worktree",
+          "description": "Isola automaticamente cada nova sessão de um workspace git em um novo worktree gerenciado."
+        },
+        "autoBaseline": {
+          "label": "Base do worktree",
+          "description": "Base dos worktrees criados automaticamente: o HEAD atual do checkout ou a branch padrão remota.",
+          "options": {
+            "current": "HEAD atual",
+            "default": "Branch padrão remota"
+          }
+        },
+        "worktreesPath": {
+          "label": "Pasta dos worktrees",
+          "description": "Relativo à raiz do repositório, ou absoluto para um layout por repositório."
+        },
+        "agentTool": {
+          "label": "Ferramenta de worktree para o agente",
+          "description": "Registra a ferramenta git_worktree para o modelo; desligada, o git fica fora da superfície visível ao modelo."
+        },
+        "commitAiEnabled": {
+          "label": "Gerar mensagem de commit com IA",
+          "description": "Mostra o botão Gerar na caixa de commit do Git; desligado, nenhum modelo é chamado."
+        },
+        "commitModel": {
+          "label": "Modelo para mensagens de commit",
+          "description": "Lista os modelos registrados no harness; vazio usa o modelo padrão do harness.",
+          "options": {
+            "default": "Padrão do harness"
+          }
+        }
+      },
+      "time": {
+        "now": "agora mesmo",
+        "minutes": "há {n} minutos",
+        "hours": "há {n} horas",
+        "yesterday": "ontem"
+      },
+      "selector": {
+        "search": "Buscar branches",
+        "empty": "Nenhuma branch correspondente",
+        "detached": "HEAD desanexado",
+        "dirty": "Alterações não confirmadas: {count} arquivos",
+        "create": "Criar e alternar para nova branch…",
+        "graph": "Gráfico Git",
+        "aria": "Branch",
+        "createDialog": {
+          "title": "Criar e alternar para nova branch",
+          "description": "Crie uma nova branch local a partir do HEAD atual e alterne para ela imediatamente.",
+          "nameLabel": "Nome da branch",
+          "placeholder": "Por exemplo, feature/git-branch-switcher",
+          "confirm": "Criar e alternar",
+          "cancel": "Cancelar"
+        },
+        "graphDialog": {
+          "title": "Gráfico Git",
+          "subtitle": "{count} commits em {lanes} faixas",
+          "loading": "Carregando…",
+          "loadMore": "Carregar mais",
+          "close": "Fechar",
+          "empty": "Sem commits",
+          "time": {
+            "justNow": "agora mesmo",
+            "minutesAgo": "há {count} minutos",
+            "hoursAgo": "há {count} horas",
+            "daysAgo": "há {count} dias"
+          }
+        },
+        "error": {
+          "conflictsPresent": "O repositório ainda possui conflitos não resolvidos. Resolva-os antes de alternar de branch.",
+          "operationInProgress": "Outra operação do Git ainda está em andamento. Conclua-a antes de alternar de branch.",
+          "branchInOtherWorktree": "Esta branch já está em checkout em outro worktree.",
+          "trackedOverwrite": "Falha na troca porque arquivos rastreados seriam sobrescritos: {paths}.",
+          "untrackedOverwrite": "Falha na troca porque arquivos não rastreados seriam sobrescritos: {paths}.",
+          "moreFiles": "mais {count} arquivos",
+          "pathsSeparator": ", ",
+          "targetBranchNotFound": "A branch de destino não existe localmente.",
+          "invalidBranchName": "O nome da branch é inválido. Digite um nome diferente.",
+          "branchAlreadyExists": "Esta branch já existe. Escolha outro nome.",
+          "workspaceUnknown": "Este diretório não é um workspace registrado.",
+          "internal": "A operação falhou. Tente novamente.",
+          "requestFailed": "Falha na operação de branch: {error}",
+          "invalidWorktreeName": "O nome do worktree é inválido. Digite um nome diferente.",
+          "worktreeAlreadyExists": "Já existe um worktree ou branch com esse nome. Escolha outro nome.",
+          "worktreeDirty": "O worktree possui alterações não confirmadas ou commits que só existem nele; eles serão perdidos.",
+          "worktreeNotFound": "Esse worktree não foi encontrado (pode já ter sido removido).",
+          "worktreeIsMain": "O checkout principal não pode ser removido.",
+          "baseRefNotFound": "A branch base ou revisão não existe."
+        },
+        "toast": {
+          "switchSuccess": "Alternado para a branch {branchName}"
+        },
+        "worktree": {
+          "create": "Iniciar nova sessão em um worktree…",
+          "manage": "Gerenciar worktrees…",
+          "dialog": {
+            "title": "Iniciar nova sessão em um worktree",
+            "description": "Crie um worktree isolado no local configurado nas configurações do Git, em uma nova branch wt/<nome>, e abra uma nova sessão nele. O checkout atual permanece intocado.",
+            "nameLabel": "Nome do worktree",
+            "namePlaceholder": "Por exemplo, fix-login-race",
+            "baseLabel": "Branch base",
+            "confirm": "Criar e iniciar sessão",
+            "cancel": "Cancelar"
+          },
+          "manager": {
+            "branchKept": "O worktree foi removido, mas o branch \"{branch}\" foi mantido: o git recusou apagá-lo.",
+            "title": "Gerenciador de Worktrees",
+            "loading": "Carregando…",
+            "empty": "Nenhum worktree gerenciado",
+            "main": "checkout principal",
+            "detached": "HEAD desanexado",
+            "remove": "Remover",
+            "forceConfirm": "Remover este worktree perde o que está listado abaixo. Forçar remoção?",
+            "forceYes": "Forçar remoção",
+            "loss": {
+              "uncommitted-files": "Arquivos não commitados",
+              "own-commits": "Commits que só existem nele"
+            },
+            "deleteBranch": "Excluir também a branch",
+            "close": "Fechar"
+          }
+        }
+      },
+      "panel": {
+        "label": "Alterações",
+        "description": "Revisar, preparar e commitar o que mudou",
+        "diff": "Diff"
+      },
+      "lens": {
+        "git": "Git",
+        "session": "Sessão"
+      },
+      "kind": {
+        "read": "Leitura",
+        "write": "Escrita",
+        "edit": "Edição"
+      },
+      "staged": "Preparadas",
+      "unstaged": "Não preparadas",
+      "refresh": "Atualizar",
+      "loading": "Carregando…",
+      "failed": "erro",
+      "all": "Tudo",
+      "worktree": "Worktree",
+      "repository": "Repositório",
+      "branch": "Branch",
+      "notRepo": "Este diretório não é um repositório git",
+      "truncated": "Muitas alterações; exibindo apenas as primeiras 2000 entradas",
+      "changes": "Alterações",
+      "commitPlaceholder": "Mensagem de commit (Ctrl+Enter)",
+      "generate": {
+        "label": "Gerar",
+        "running": "Gerando…",
+        "tip": "Gerar a mensagem de commit com IA a partir das alterações em stage",
+        "unavailable": "Geração de mensagem indisponível: serviço de LLM do harness não encontrado"
+      },
+      "commit": "Commit",
+      "stageAll": "Preparar tudo",
+      "unstageAll": "Desfazer stage de tudo",
+      "noChanges": "Sem alterações",
+      "history": "Histórico",
+      "historyError": "Falha ao carregar mais histórico",
+      "loadMore": "Carregar mais",
+      "checkoutError": "Falha ao alternar de branch",
+      "targetChanged": "A branch mudou enquanto a pergunta estava aberta. Nada foi feito.",
+      "copyFullHash": "Copiar hash completo",
+      "graph": {
+        "title": "Gráfico de commits",
+        "allBranches": "Todos os branches",
+        "filter": "Filtrar branch",
+        "empty": "Nenhum commit encontrado",
+        "more": "Carregar mais commits",
+        "parents": "Pais"
+      },
+      "menu": {
+        "label": "Ações",
+        "openEditor": "Abrir editor",
+        "stage": "Preparar {name}",
+        "unstage": "Desfazer stage de {name}",
+        "stageItem": "Preparar (stage)",
+        "unstageItem": "Desfazer stage",
+        "copyRelative": "Copiar caminho relativo",
+        "copyAbsolute": "Copiar caminho absoluto",
+        "viewDiff": "Ver diff do commit",
+        "copyShortHash": "Copiar hash curto",
+        "copySubject": "Copiar assunto"
+      },
+      "discard": {
+        "title": "Descartar alterações",
+        "message": "Isso descarta as alterações do diretório de trabalho de \"{path}\" (não recuperável)."
+      },
+      "revert": {
+        "title": "Reverter commit",
+        "message": "Crie um novo commit no branch atual que reverte \"{subject}\"."
+      },
+      "cherryPick": {
+        "title": "Cherry-pick deste commit",
+        "message": "Aplicar as alterações de \"{subject}\" ao branch atual."
+      },
+      "diff": {
+        "resize": "Ajustar altura da prévia",
+        "openTab": "Abrir em uma aba de diff",
+        "close": "Fechar prévia",
+        "source": "Fonte",
+        "reading": "Leitura",
+        "render": "Renderizar",
+        "loadError": "Falha ao carregar o diff",
+        "priorUnknown": "O conteúdo anterior está fora da janela; mostrado como totalmente adicionado",
+        "empty": "Sem alterações de texto",
+        "fold": "{count} linhas… clique para expandir",
+        "tooLarge": "O arquivo é grande demais para a prévia.",
+        "foldUnavailable": "Contexto indisponível",
+        "binary": "Binário",
+        "added": "Adicionado",
+        "deleted": "Excluído",
+        "renamed": "Renomeado",
+        "expand": "Expandir mais {count} linhas"
+      },
+      "redaction": {
+        "banner": "Mascarado",
+        "on": "Máscara",
+        "off": "Sem máscara"
+      },
+      "session": {
+        "loadError": "Os registros de arquivos da sessão estão indisponíveis no momento",
+        "empty": "Ainda sem operações de arquivo nesta sessão",
+        "filterEmpty": "Nenhuma operação deste tipo",
+        "running": "em execução"
+      }
     }
   },
   "at": {
@@ -2071,6 +2503,38 @@
     "expandSidebar": "Expandir barra lateral"
   },
   "settings": {
+    "terminal": {
+      "enabled": {
+        "label": "Ativado"
+      },
+      "questionsEnabled": {
+        "label": "Perguntas ativadas"
+      },
+      "questionTimeoutMs": {
+        "label": "Tempo limite das perguntas (ms)"
+      },
+      "approvalEnabled": {
+        "label": "Aprovação ativada"
+      },
+      "approvalTimeoutMs": {
+        "label": "Tempo limite da aprovação (ms)"
+      },
+      "agentTools": {
+        "label": "Ferramentas de terminal do agente"
+      },
+      "shell": {
+        "label": "Shell"
+      },
+      "shellArgs": {
+        "label": "Argumentos do shell"
+      },
+      "fontFamily": {
+        "label": "Família da fonte"
+      },
+      "fontSize": {
+        "label": "Tamanho da fonte"
+      }
+    },
     "theme": {
       "label": "Tema",
       "palette": "Paleta de cores",
@@ -2089,6 +2553,22 @@
     "selectPluginHint": "Escolha um plugin na lista para ver as definições.",
     "notFound": "Plugin não encontrado",
     "notFoundHint": "Nenhum plugin instalado corresponde a este id.",
+    "off": {
+      "hint": "Este plugin está desligado. Ligue-o para usá-lo e alterar suas configurações.",
+      "switch": "Ligar",
+      "about": {
+        "hooks": "Executa comandos (hooks) em volta do trabalho do agente.",
+        "webhook": "Cria sessões a partir de webhooks assinados do GitHub.",
+        "browser": "Dá ao agente um navegador, com visualização ao vivo e permissões por site.",
+        "files": "Referencia arquivos do workspace com @ e adiciona a aba de arquivos.",
+        "genui": "Permite ao agente responder com telas interativas no chat.",
+        "memory": "Guarda o que o agente aprendeu entre turnos e sessões.",
+        "modlens": "Permite ao agente ler imagens por um modelo de visão.",
+        "git": "Mostra status, branches, alterações e worktrees de um repositório.",
+        "terminal": "Adiciona o painel de terminal, perguntas ao usuário e aprovações.",
+        "workflow": "Adiciona skills de fluxo, papéis e subagentes."
+      }
+    },
     "fields": {
       "id": "Id",
       "version": "Versão",
@@ -2103,10 +2583,6 @@
         "label": "Limite da descrição no catálogo",
         "description": "Máximo de caracteres da descrição de uma skill exibida no catálogo do modelo (3 a 2000)."
       },
-      "excludedSkills": {
-        "label": "Skills excluídas",
-        "description": "Nomes de skills separados por vírgula, ocultos do catálogo, da ferramenta skill e de /nome."
-      },
       "customRoots": {
         "label": "Pastas de skills personalizadas",
         "description": "Pastas absolutas separadas por vírgula onde skills são procuradas."
@@ -2114,7 +2590,56 @@
       "watch": {
         "label": "Monitorar pastas de skills",
         "description": "Recarregar as skills quando um arquivo de skill mudar."
-      }
+      },
+      "installed": "Instaladas",
+      "searchPlaceholder": "Pesquisar skills por título…",
+      "import": "Importar",
+      "rescan": "Escanear de novo",
+      "loading": "Escaneando…",
+      "error": "Falha ao carregar a seção de skills.",
+      "empty": "Nenhuma skill na pasta global de skills.",
+      "noMatch": "Nenhuma skill corresponde à pesquisa.",
+      "sourceMissing": "Origem ausente: {names}",
+      "consolidate": "Consolidar",
+      "rowSourceMissing": "A pasta de origem do link não existe.",
+      "rowInvalidName": "O nome da skill não está em kebab-case, então ela não é carregada.",
+      "on": "Instalada",
+      "off": "Não instalada",
+      "preview": "Pré-visualizar",
+      "close": "Fechar",
+      "importTitle": "Importar skills de agentes externos",
+      "selectAll": "Selecionar tudo",
+      "selectedCount": "{n}/{m} selecionadas",
+      "scanning": "Escaneando…",
+      "noCandidates": "Nenhuma pasta de skill encontrada para esse conjunto de harnesses.",
+      "harness": {
+        "claude-code": "Claude Code",
+        "codex": "Codex CLI",
+        "opencode": "OpenCode"
+      },
+      "count": "{n} skills",
+      "notInstalled": "não instalado",
+      "skip": {
+        "sameNameExists": "Uma pasta com este nome já existe na pasta global de skills",
+        "duplicateInBatch": "Duplicada de outra skill neste escaneamento"
+      },
+      "found": "{n} skills importáveis encontradas",
+      "importMode": "Modo de importação",
+      "mode": {
+        "copy": "Cópia",
+        "symlink": "Symlink"
+      },
+      "importModeInfo": "Cópia duplica a pasta da skill na pasta global de skills; Symlink aponta para a pasta original, então edições na origem se propagam.",
+      "importToGlobal": "Importar para Global",
+      "results": "Importadas: {imported} · Ignoradas: {skipped} · Falhas: {failed}",
+      "importReason": {
+        "nameTaken": "Uma pasta com este nome já existe na pasta global de skills",
+        "pathOutsideAllowed": "A pasta de origem está fora dos diretórios de skills de agentes externos",
+        "operationFailed": "Não foi possível importar a pasta da skill"
+      },
+      "preferences": "Preferências",
+      "save": "Salvar",
+      "saved": "Preferências salvas."
     },
     "menu": {
       "appearance": "Aparência",
@@ -2123,7 +2648,8 @@
       "skills": "Habilidades",
       "providers": "Fornecedores",
       "hooks": "Hooks",
-      "webhooks": "Webhooks"
+      "webhooks": "Webhooks",
+      "commands": "Comandos"
     },
     "workspace": {
       "defaultEditor": {
@@ -2157,6 +2683,33 @@
       "turnRailThreshold": {
         "label": "Marcas de turnos após",
         "description": "As marcas de turnos ao lado da conversa aparecem quando a sessão tem mais turnos do que este número. 0 mostra sempre."
+      },
+      "terminalTheme": {
+        "label": "Tema do terminal",
+        "description": "Cores dos terminais. Os terminais abertos mudam ao salvar.",
+        "options": {
+          "app": "Seguir a aplicação",
+          "harness": "Harness",
+          "vercel": "Vercel",
+          "github": "GitHub",
+          "one": "One",
+          "catppuccin": "Catppuccin",
+          "tokyo-night": "Tokyo Night",
+          "dracula": "Dracula",
+          "nord": "Nord",
+          "gruvbox": "Gruvbox",
+          "rose-pine": "Rosé Pine",
+          "solarized": "Solarized",
+          "kanagawa": "Kanagawa",
+          "vscode": "VS Code",
+          "monokai": "Monokai",
+          "material": "Material",
+          "ayu": "Ayu",
+          "night-owl": "Night Owl",
+          "everforest": "Everforest",
+          "vitesse": "Vitesse",
+          "flexoki": "Flexoki"
+        }
       }
     },
     "branding": {
@@ -2192,6 +2745,74 @@
     },
     "hooks": {
       "title": "Hooks",
+      "manage": {
+        "scopeUser": "Usuário",
+        "settingsFile": "Arquivo de configuração",
+        "filter": "Filtrar hooks",
+        "refresh": "Atualizar hooks",
+        "new": "Novo",
+        "import": "Importar",
+        "loadError": "Não foi possível carregar os hooks.",
+        "off": "Os hooks estão desligados, então nenhum deles executa.",
+        "turnOn": "Ligar hooks",
+        "userGroup": "Seus hooks",
+        "projectGroup": "Hooks do projeto",
+        "empty": "Nenhum hook ainda.",
+        "emptyHint": "Crie um hook ou importe os que você já mantém para outros agentes.",
+        "legacyGroup": "Encontrados em outras ferramentas",
+        "legacyEmpty": "Nenhum hook encontrado no Claude Code ou no Codex.",
+        "origin": {
+          "created": "Criado",
+          "imported": "Importado"
+        },
+        "switchEnable": "Ativar hook",
+        "edit": "Editar",
+        "delete": "Excluir",
+        "deleteConfirm": "Excluir este hook? A ação não pode ser desfeita.",
+        "newTitle": "Novo hook",
+        "editTitle": "Editar hook",
+        "enable": "Ativar",
+        "advanced": "Avançado",
+        "untrustedTitle": "Este arquivo do projeto não executa até você confiar nestes comandos.",
+        "fieldEvent": "Evento",
+        "fieldMatcher": "Matcher (regex opcional)",
+        "fieldCommand": "Comando",
+        "fieldTimeout": "Tempo limite em segundos (opcional)",
+        "fieldDialect": "Executa com",
+        "fieldTargetFile": "Salvar em",
+        "enableNote": "Ativar este hook imediatamente?",
+        "invalidEvent": "Escolha um dos eventos listados.",
+        "invalidMatcher": "O matcher não é uma expressão regular válida.",
+        "emptyCommand": "O comando não pode ficar vazio.",
+        "invalidTimeout": "O tempo limite deve ser um número inteiro entre 1 e 600.",
+        "errors": {
+          "generic": "A solicitação do hook falhou.",
+          "badRequest": "A solicitação do hook é inválida.",
+          "invalidEvent": "O evento não é compatível.",
+          "invalidMatcher": "O matcher não é uma expressão regular válida.",
+          "unknownProject": "Não foi possível encontrar o projeto selecionado.",
+          "notFound": "Não foi possível encontrar o hook.",
+          "duplicate": "Já existe um hook idêntico neste escopo.",
+          "operationFailed": "Não foi possível salvar o hook.",
+          "confirmationRequired": "Ativar um hook exige sua confirmação."
+        },
+        "confirmEnableTitle": "Ativar este hook?",
+        "confirmEnableAcknowledge": "Revisei o comando e quero ativá-lo.",
+        "confirmImportTitle": "Importar este hook?",
+        "confirmImportAcknowledge": "Revisei o comando e quero importá-lo desativado.",
+        "confirmImportDisabled": "O hook é sempre importado desligado; você o ativa depois de revisá-lo.",
+        "confirmMatcher": "Matcher",
+        "scopeGlobal": "Usuário (global)",
+        "saved": "Hook salvo.",
+        "updated": "Hook atualizado.",
+        "imported": "Hook importado desligado; revise-o antes de ativar.",
+        "deleted": "Hook excluído.",
+        "trusted": "Arquivo do projeto confiável.",
+        "turnedOn": "Hooks ligados.",
+        "actionErrorTitle": "A ação do hook falhou.",
+        "actionErrorDetails": "Detalhes do erro",
+        "actionResolveHint": "Confira o arquivo de configuração dos hooks e tente novamente."
+      },
       "hint": "Execute hooks de comando do Claude Code e do Codex nos eventos do ciclo de vida do harness.",
       "loading": "Carregando configurações de hooks...",
       "loadError": "Não foi possível carregar as configurações de hooks: {message}",
@@ -2281,6 +2902,79 @@
         "invalid-secret-env": "Use um nome de variável de ambiente em maiúsculas.",
         "invalid-max-body": "Use um número inteiro de 1024 a 26214400."
       }
+    },
+    "commands": {
+      "title": "Comandos",
+      "scopeUser": "Usuário",
+      "fieldScope": "Escopo",
+      "search": "Buscar comandos",
+      "installed": "Instalados",
+      "import": "Importar",
+      "refresh": "Atualizar comandos",
+      "new": "Novo",
+      "loading": "Carregando comandos…",
+      "error": "Não foi possível carregar os comandos.",
+      "retry": "Tentar novamente",
+      "empty": "Nenhum comando ainda.",
+      "emptyHint": "Crie o seu comando ou importe os que você já mantém para outros agentes.",
+      "overriddenBy": "Substituído por",
+      "imported": "Importado",
+      "enable": "Ativar comando",
+      "edit": "Editar",
+      "newTitle": "Novo comando",
+      "fieldName": "Nome",
+      "fieldDescription": "Descrição",
+      "fieldArgumentHint": "Dica de argumento",
+      "fieldPrompt": "Prompt",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "delete": "Excluir",
+      "deleteConfirm": "Excluir este arquivo de comando? Não há como desfazer.",
+      "importTitle": "Importar comandos de outros agentes",
+      "rescan": "Buscar de novo",
+      "selectAll": "Selecionar todos",
+      "selectedCount": "{n}/{m} selecionados",
+      "notInstalled": "Não instalado",
+      "noCandidates": "Nenhum arquivo de comando encontrado.",
+      "importMode": "Modo de importação",
+      "importModeCopy": "Cópia",
+      "importModeSymlink": "Link simbólico",
+      "importModeInfo": "Cópia duplica o arquivo neste harness; o link simbólico aponta para o original, então as edições se propagam.",
+      "importTo": "Importar para {scope}",
+      "importResults": "Importados: {imported} · Ignorados: {skipped} · Falhas: {failed}",
+      "scope": {
+        "global": "Global",
+        "project": "Projeto",
+        "builtin": "Nativo"
+      },
+      "harness": {
+        "claude-code": "Claude Code",
+        "codex": "Codex",
+        "opencode": "OpenCode"
+      },
+      "skip": {
+        "sameNameExists": "Já existe um comando feito à mão com este nome.",
+        "invalidName": "O nome do arquivo não é um nome de comando válido.",
+        "duplicateInBatch": "Outro arquivo desta busca já tem este nome.",
+        "tooLarge": "O arquivo tem mais de 100 kB."
+      },
+      "errors": {
+        "badRequest": "A requisição de comando é inválida.",
+        "unknownProject": "O projeto selecionado não foi encontrado.",
+        "scopeRequired": "Escolha um projeto para este comando.",
+        "notFound": "O arquivo de comando não foi encontrado.",
+        "pathOutsideAllowed": "O caminho do comando está fora das pastas permitidas.",
+        "readOnly": "Este comando é somente leitura.",
+        "nameTaken": "Já existe um comando {name}.",
+        "invalidName": "Use de 1 a 64 letras minúsculas, dígitos, _ ou -; comece com uma letra.",
+        "emptyPrompt": "O prompt não pode ficar vazio.",
+        "operationFailed": "A requisição de comando falhou.",
+        "registrationFailed": "Outro comando já usa {name}.",
+        "projectScopeMismatch": "Este comando pertence a outro projeto.",
+        "commandFileUnreadable": "Não foi possível ler o arquivo do comando.",
+        "tooLarge": "O comando tem mais de 100 kB.",
+        "changedOnDisk": "O arquivo do comando mudou no disco. Atualize a lista e tente de novo."
+      }
     }
   },
   "main": {
@@ -2305,8 +2999,14 @@
     "agentBusy": "Agente usando o navegador",
     "freeSize": "Tamanho livre: definir largura e altura da página",
     "inspect": "Inspecionar: clique em um elemento da página para enviá-lo ao chat",
+    "inspectOne": "{n} elemento",
+    "inspectMany": "{n} elementos",
+    "inspectNoConversation": "Abra uma conversa para enviar elementos ao chat",
+    "inspectFull": "Limite de 20 elementos",
     "more": "Mais opções",
     "fullscreen": "Tela cheia",
+    "showWindow": "Mostrar janela do navegador",
+    "noDisplay": "Sem tela neste servidor",
     "preset": "Viewport",
     "presetCustom": "Personalizado",
     "presetPhone": "Celular",
@@ -2324,7 +3024,6 @@
     "screencastLaunchFailed": "O navegador do servidor falhou ao iniciar.",
     "screencastClosed": "O navegador foi fechado.",
     "connectionLost": "A conexão com o navegador do servidor foi perdida.",
-    "tooMany": "Este servidor já mostra o máximo de visualizações do navegador. Feche uma delas e esta abre sozinha.",
     "unauthorized": "O servidor recusou o acesso ao navegador",
     "unauthorizedHint": "Verifique o token de acesso deste cliente e abra o painel de novo.",
     "reconnecting": "Reconectando ao navegador do servidor…",
@@ -2408,7 +3107,12 @@
       "chromePath": "Caminho do Chrome",
       "headless": "Sem interface (headless)",
       "noSandbox": "Desativar sandbox (inseguro)",
-      "approvalMode": "Modo de aprovação (off, mutating, always)",
+      "approvalMode": "Modo de aprovação",
+      "approvalModes": {
+        "off": "Desligado (nunca pede aprovação)",
+        "mutating": "Alterações (pede antes de clicar, digitar, rodar script ou navegar)",
+        "always": "Sempre (pede antes de qualquer ação no navegador)"
+      },
       "viewportWidth": "Largura do viewport",
       "viewportHeight": "Altura do viewport",
       "toolTimeoutMs": "Tempo limite da ferramenta (ms)",

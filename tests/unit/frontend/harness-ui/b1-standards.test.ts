@@ -38,6 +38,14 @@ const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
   "src/ui/harness/workspaces/harness-file-preview/harness-file-preview.component.html": [
     /<table\b/,
   ],
+  "plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.html": [
+    // Menu rows carry role="menuitem" (the library dropdown items are not used here).
+    /^\s*<button$/,
+    // Inline file path and rename/create name fields.
+    /^\s*<input$/,
+    // Hidden native pickers: a folder picker needs webkitdirectory on the input itself.
+    /<input #(?:filePicker|folderPicker)\b/,
+  ],
 };
 
 function read(rel: string): string {

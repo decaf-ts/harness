@@ -15,32 +15,43 @@ import { DcfHarnessHooksSettingsComponent } from "@decaf-ts/harness-hooks/ui";
 import { DcfHarnessWebhookSettingsComponent } from "@decaf-ts/harness-webhook/ui";
 import { MemorySettings } from "@decaf-ts/harness-memory/ui";
 import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
-import { TerminalSettings } from "@decaf-ts/harness-terminal/ui";
+import {
+  TerminalPtyClient,
+  TerminalSettings,
+  terminalSettingsFromValues,
+} from "@decaf-ts/harness-terminal/ui";
 import { WorkflowPreferences } from "@decaf-ts/harness-workflow/ui";
+import {
+  GIT_COMMIT_MODEL_DEFAULT,
+  GitSettings,
+  normalizeGitSettings,
+  setGitCommitModelOptions,
+  type GitCommitModelOption,
+} from "@decaf-ts/harness-git/ui";
 import {
   normalizeIgnoreFiles,
   normalizeWorkspaceIgnoreFiles,
   type WorkspaceIgnoreFiles,
 } from "@decaf-ts/harness-files/shared";
+import { DcfHarnessFilesExtrasComponent } from "@decaf-ts/harness-files/ui";
 import {
+  HarnessError,
   normalizeBrandingSettings,
-  normalizeSkillPreferences,
   normalizeWorkspacePreferences,
-  type SkillPreferences,
 } from "@decaf-ts/harness/shared";
 import type { HarnessPreferencesService } from "@harness/ui";
-import { HarnessThemeSettingsComponent } from "@harness/ui";
+import {
+  CustomCommandsClient,
+  DcfHarnessCommandsSettingsComponent,
+  DcfHarnessSkillsSettingsComponent,
+  HarnessThemeSettingsComponent,
+} from "@harness/ui";
 import type { WorkspacePreferences } from "@decaf-ts/harness/shared";
 import type { HarnessApiClient } from "../../services/harness-api.client";
 import { resolveHarnessApiToken } from "../../services/harness-api.client";
 import { FilesSettings } from "../../models/FilesSettings";
 import { BrandingSettings } from "../../models/BrandingSettings";
 import { ProvidersSettingsComponent } from "./providers-settings.component";
-import {
-  SkillPreferencesSettings,
-  parseSkillListText,
-  skillListToText,
-} from "../../models/SkillPreferencesSettings";
 import {
   WorkspacePreferencesSettings,
   decodeProviderModel,
@@ -50,8 +61,12 @@ import {
   workspacePreferencesFromValues,
 } from "../../models/WorkspacePreferencesSettings";
 import {
+  idsToText,
+  parseIdsText,
   parseIgnoreRulesText,
+  parsePatternsText,
   parseWorkspaceIgnoreRulesText,
+  patternsToText,
   rulesToText,
   workspaceRulesToText,
 } from "../../models/ignore-rules";
@@ -67,6 +82,11 @@ export interface PluginSettingsEntry {
   readonly key: string;
   /** Label shown in the menu and as the card title. */
   readonly label: string;
+  /**
+   * Manifest id of the plugin that serves the section; absent for the sections of the product core.
+   * While that plugin is off the section shows its switch and nothing is read.
+   */
+  readonly plugin?: string;
   /** Decorated settings model rendered by the library renderer (model-backed entries). */
   readonly model?: PluginSettingsModel;
   /**
@@ -74,6 +94,11 @@ export interface PluginSettingsEntry {
    * values returned by {@link PluginSettingsEntry.load} become its inputs.
    */
   readonly component?: Type<unknown>;
+  /**
+   * Component rendered under the form of a model-backed section (for example the extras of the
+   * Files plugin). It receives no inputs; it reaches the server through its own transport.
+   */
+  readonly below?: Type<unknown>;
   /**
    * Reads the plugin settings and returns the values handed to the model constructor (or the
    * component inputs for component-backed entries). Absent when the plugin has no REST route for
@@ -90,10 +115,16 @@ export interface PluginSettingsEntry {
   ) => Promise<void>;
 }
 
+/** Terminal settings the form was filled with; a save sends only what differs. */
+let loadedTerminalSettings:
+  | Awaited<ReturnType<TerminalPtyClient["getSettings"]>>
+  | undefined;
+
 /** Plugins with a settings screen, sorted by label. */
 export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
   {
     key: "hooks",
+    plugin: "hooks",
     label: "settings.menu.hooks",
     component: DcfHarnessHooksSettingsComponent,
     load: async (api) => ({
@@ -103,6 +134,7 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
   },
   {
     key: "webhooks",
+    plugin: "webhook",
     label: "settings.menu.webhooks",
     component: DcfHarnessWebhookSettingsComponent,
     load: async (api) => ({
@@ -158,6 +190,7 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
           ? encodeProviderModel(selected.provider, selected.model)
           : "",
         defaultEditor: workspace.defaultEditor ?? "",
+        terminalTheme: workspace.terminalTheme,
         sidebarCollapse: workspace.sidebarCollapse,
         sidebarActions: workspace.sidebarActions,
         workFolder: workspace.workFolder,
@@ -216,26 +249,19 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
   {
     key: "skills",
     label: "settings.menu.skills",
-    model: SkillPreferencesSettings as unknown as PluginSettingsModel,
-    load: async (api) => {
-      const document = await api.settings();
-      const skills = normalizeSkillPreferences(document.values?.["skills"]);
-      return {
-        catalogDescriptionMaxLength: skills.catalogDescriptionMaxLength,
-        excludedSkills: skillListToText(skills.excludedSkills),
-        customRoots: skillListToText(skills.customRoots),
-        watch: skills.watch,
-      };
-    },
-    save: async (api, values) => {
-      const skills: SkillPreferences = normalizeSkillPreferences({
-        catalogDescriptionMaxLength: values["catalogDescriptionMaxLength"],
-        excludedSkills: parseSkillListText(values["excludedSkills"]),
-        customRoots: parseSkillListText(values["customRoots"]),
-        watch: values["watch"] === true,
-      });
-      await api.updateSettings({ skills });
-    },
+    component: DcfHarnessSkillsSettingsComponent,
+    load: async (api) => ({ transport: api }),
+  },
+  {
+    key: "commands",
+    label: "settings.menu.commands",
+    component: DcfHarnessCommandsSettingsComponent,
+    load: async (api) => ({
+      transport: new CustomCommandsClient(
+        api.baseUrl,
+        resolveHarnessApiToken()
+      ),
+    }),
   },
   {
     key: "providers",
@@ -251,13 +277,36 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
   },
   {
     key: "browser",
+    plugin: "browser",
     label: "Browser",
     model: BrowserSettings as unknown as PluginSettingsModel,
+    load: async (api) => ({ chromePath: "", outputDir: "", ...(await api.browserSettings()), id: "browser" }),
+    save: async (api, values) => {
+      // The form gives text for every input; the server takes numbers as numbers.
+      const numbers = new Set([
+        "viewportWidth",
+        "viewportHeight",
+        "toolTimeoutMs",
+        "maxWaitSeconds",
+        "scriptMaxLines",
+        "scriptMaxBytes",
+        "maxContextDeltas",
+      ]);
+      await api.saveBrowserSettings(
+        Object.fromEntries(
+          Object.entries(values)
+            .filter(([key, value]) => key !== "id" && value !== undefined && value !== null)
+            .map(([key, value]) => [key, numbers.has(key) ? Number(value) : value]),
+        ),
+      );
+    },
   },
   {
     key: "files",
+    plugin: "files",
     label: "Files",
     model: FilesSettings as unknown as PluginSettingsModel,
+    below: DcfHarnessFilesExtrasComponent,
     load: async (api) => {
       const files = await api.filesSettings();
       return {
@@ -267,6 +316,14 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
         ignoreFilesConfigured: files.ignoreFilesConfigured === true,
         workspaceIgnoreFiles: workspaceRulesToText(files.workspaceIgnoreFiles),
         ignorePastedMentions: files.ignorePastedMentions !== false,
+        excludedPatterns: patternsToText(
+          files.excludedPatterns ?? [".DS_Store", "Thumbs.db"]
+        ),
+        compactFolders: files.compactFolders === true,
+        gitGutter: files.gitGutter !== false,
+        pinnedApps: idsToText(files.pinnedApps ?? []),
+        openInPlace: files.openInPlace === true,
+        askUnsaved: files.askUnsaved === true,
       };
     },
     save: async (api, values) => {
@@ -295,30 +352,159 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
       if (ignorePastedMentions !== (current.ignorePastedMentions !== false)) {
         await api.saveFilesSetting("ignorePastedMentions", ignorePastedMentions);
       }
+      const excludedPatterns = parsePatternsText(values["excludedPatterns"]);
+      const excludedCurrent = current.excludedPatterns ?? [".DS_Store", "Thumbs.db"];
+      if (JSON.stringify(excludedPatterns) !== JSON.stringify(excludedCurrent)) {
+        await api.saveFilesSetting("excludedPatterns", excludedPatterns);
+      }
+      const compactFolders = values["compactFolders"] === true;
+      if (compactFolders !== (current.compactFolders === true)) {
+        await api.saveFilesSetting("compactFolders", compactFolders);
+      }
+      const gitGutter = values["gitGutter"] !== false;
+      if (gitGutter !== (current.gitGutter !== false)) {
+        await api.saveFilesSetting("gitGutter", gitGutter);
+      }
+      const pinnedApps = parseIdsText(values["pinnedApps"]);
+      if (JSON.stringify(pinnedApps) !== JSON.stringify(current.pinnedApps ?? [])) {
+        await api.saveFilesSetting("pinnedApps", pinnedApps);
+      }
+      const openInPlace = values["openInPlace"] === true;
+      if (openInPlace !== (current.openInPlace === true)) {
+        await api.saveFilesSetting("openInPlace", openInPlace);
+      }
+      const askUnsaved = values["askUnsaved"] === true;
+      if (askUnsaved !== (current.askUnsaved === true)) {
+        await api.saveFilesSetting("askUnsaved", askUnsaved);
+      }
     },
   },
   {
     key: "genui",
+    plugin: "genui",
     label: "Gen UI",
     model: GenuiSettings as unknown as PluginSettingsModel,
   },
   {
     key: "memory",
+    plugin: "memory",
     label: "Memory",
     model: MemorySettings as unknown as PluginSettingsModel,
   },
   {
     key: "modlens",
+    plugin: "modlens",
     label: "Modlens",
     model: ModlensSettings as unknown as PluginSettingsModel,
   },
   {
+    key: "git",
+    plugin: "git",
+    label: "Git",
+    model: GitSettings as unknown as PluginSettingsModel,
+    load: async (api) => {
+      const statuses = await api.pluginStatuses().catch(() => []);
+      const status = statuses.find(
+        (row) => row.id === "git" || row.name === "@decaf-ts/harness-git"
+      ) as
+        | { enabled?: boolean; config?: { current?: Record<string, unknown> } }
+        | undefined;
+      const current = status?.config?.current ?? {};
+      const providers = await api.aiProviders().catch(() => []);
+      const options: GitCommitModelOption[] = [
+        {
+          value: GIT_COMMIT_MODEL_DEFAULT,
+          text: "harness.git.settings.commitModel.options.default",
+        },
+      ];
+      const seen = new Set<string>([GIT_COMMIT_MODEL_DEFAULT]);
+      for (const provider of Array.isArray(providers) ? providers : []) {
+        for (const model of provider.models ?? []) {
+          const value = `${provider.id}/${model}`;
+          if (seen.has(value)) continue;
+          seen.add(value);
+          options.push({
+            value,
+            text: `${provider.label ?? provider.id} / ${model}`,
+          });
+        }
+      }
+      const settings = normalizeGitSettings(current);
+      // A stored pick the catalogue no longer lists stays visible and selectable.
+      if (settings.commitModel !== "" && !seen.has(settings.commitModel)) {
+        options.push({
+          value: settings.commitModel,
+          text: settings.commitModel,
+        });
+      }
+      setGitCommitModelOptions(options);
+      return {
+        id: "git",
+        enabled: status?.enabled !== false,
+        ...settings,
+        commitModel: settings.commitModel || GIT_COMMIT_MODEL_DEFAULT,
+      };
+    },
+    save: async (api, values) => {
+      const config = normalizeGitSettings({
+        autoIsolate: values["autoIsolate"],
+        autoBaseline: values["autoBaseline"],
+        worktreesPath: values["worktreesPath"],
+        agentTool: values["agentTool"],
+        commitAiEnabled: values["commitAiEnabled"],
+        commitModel:
+          values["commitModel"] === GIT_COMMIT_MODEL_DEFAULT ? "" : values["commitModel"],
+      });
+      // Normalizing would replace a refused folder by the default and report success: the server
+      // gets the typed text and refuses it.
+      if (typeof values["worktreesPath"] === "string") {
+        config.worktreesPath = values["worktreesPath"];
+      }
+      const token = resolveHarnessApiToken();
+      const response = await fetch(`${api.baseUrl}/plugins/git/config`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ config, merge: true }),
+      });
+      if (response.ok) return;
+      let message = `Could not save the Git settings (${response.status})`;
+      try {
+        const body = (await response.json()) as { message?: unknown; error?: unknown };
+        const reason = body?.message ?? body?.error;
+        if (typeof reason === "string" && reason.length > 0) {
+          message = reason;
+        }
+      } catch {
+        // Keep the status message when the body is not JSON.
+      }
+      throw new HarnessError(message, "ValidationError", response.status);
+    },
+  },
+  {
     key: "terminal",
+    plugin: "terminal",
     label: "Terminal",
     model: TerminalSettings as unknown as PluginSettingsModel,
+    load: async (api) => {
+      loadedTerminalSettings = await new TerminalPtyClient(api.baseUrl, {
+        token: resolveHarnessApiToken(),
+      }).getSettings();
+      return { ...loadedTerminalSettings, id: "terminal" };
+    },
+    save: async (api, values) => {
+      loadedTerminalSettings = await new TerminalPtyClient(api.baseUrl, {
+        token: resolveHarnessApiToken(),
+      }).saveSettings(
+        terminalSettingsFromValues(values, loadedTerminalSettings)
+      );
+    },
   },
   {
     key: "workflow",
+    plugin: "workflow",
     label: "Workflow",
     model: WorkflowPreferences as unknown as PluginSettingsModel,
     load: async (api) => {

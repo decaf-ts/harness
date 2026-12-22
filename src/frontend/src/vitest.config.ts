@@ -11,6 +11,9 @@ export default defineConfig({
     dedupe: ['@decaf-ts/for-angular'],
     alias: {
       '@harness/ui': new URL('../../ui/harness/public-api.ts', import.meta.url).pathname,
+      // The type gate sees a declaration here (`browser-ui.d.ts`) and the package exports only `dist`.
+      '@decaf-ts/harness-browser/ui/shell': new URL('../../../plugins/browser/src/ui/shell.ts', import.meta.url)
+        .pathname,
       '@xterm/xterm': rootModule('@xterm/xterm'),
       '@xterm/addon-fit': rootModule('@xterm/addon-fit'),
       echarts: rootModule('echarts'),

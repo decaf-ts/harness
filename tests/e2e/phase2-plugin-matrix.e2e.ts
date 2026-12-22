@@ -208,6 +208,11 @@ const SPECS: PluginSpec[] = [
     endpoint: { path: "/files/settings", kind: "json", body: FILES_SETTINGS },
   },
   {
+    key: "git",
+    name: "@decaf-ts/harness-git",
+    contributions: [],
+  },
+  {
     key: "gen-ui",
     name: "@decaf-ts/harness-genui",
     panelId: "genui.settings",

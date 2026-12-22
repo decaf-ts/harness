@@ -25,13 +25,14 @@ import {
   viewChild,
 } from "@angular/core";
 import type { Type } from "@angular/core";
-import type { Model } from "@decaf-ts/decorator-validation";
+import { Model } from "@decaf-ts/decorator-validation";
 import {
   DcfButtonComponent,
   DcfCardComponent,
   DcfCardTitleComponent,
   DcfCheckboxComponent,
   DcfContainerComponent,
+  DcfCrudFieldComponent,
   DcfCrudFormComponent,
   DcfRendererComponent,
   DcfSpinnerComponent,
@@ -50,6 +51,7 @@ import {
   validationFieldForMessage,
 } from "@decaf-ts/harness/shared";
 import { asError } from "../../utils/errors";
+import { applyPluginStatuses } from "../../plugins/plugin-activity.provider";
 import { withinLimit } from "../settings-menu/settings-menu.component";
 import type {
   SettingsRefresh,
@@ -92,8 +94,14 @@ interface RendererSessionHost {
     }>;
     formGroup?: {
       get?(path: string): unknown;
+      getRawValue?(): Record<string, unknown>;
     };
   };
+}
+
+/** Reader of `@uielement` metadata that the decorators add to `Model` at run time. */
+interface UiMetadata {
+  uiElementOf(model: unknown, field: string): { props?: Record<string, unknown> } | undefined;
 }
 
 @Dynamic()
@@ -104,6 +112,7 @@ interface RendererSessionHost {
     DcfButtonComponent,
     DcfCardComponent,
     DcfCardTitleComponent,
+    DcfCheckboxComponent,
     DcfContainerComponent,
     DcfRendererComponent,
     DcfSpinnerComponent,
@@ -207,6 +216,14 @@ export class MainComponent {
       : undefined;
   });
 
+  /** Translation key saying what the plugin of an `off` section does. */
+  protected readonly resolvedAbout = computed<string | undefined>(() => {
+    const key = this.model();
+    return typeof key === "string"
+      ? this.pageService.select<string>(key, "about")()
+      : undefined;
+  });
+
   /** Error message published with the `error` state, when present. */
   protected readonly resolvedError = computed<string | undefined>(() => {
     const key = this.model();
@@ -234,6 +251,14 @@ export class MainComponent {
         : undefined;
     }
   );
+
+  /** Component drawn under a model-backed form (for example the Files extras), when the entry has one. */
+  protected readonly resolvedBelow = computed<Type<unknown> | undefined>(() => {
+    const key = this.model();
+    return typeof key === "string"
+      ? this.pageService.select<Type<unknown>>(key, "below")()
+      : undefined;
+  });
 
   /** Inputs handed to the component-backed section through `NgComponentOutlet`. */
   protected readonly resolvedComponentInputs = computed<
@@ -346,7 +371,25 @@ export class MainComponent {
     });
     // After every render: the form is mounted later than the state it has to show, and the library
     // releases its submit gate when a submit completes.
-    afterEveryRender({ write: () => this.gateSubmit() });
+    afterEveryRender({
+      write: () => {
+        this.gateSubmit();
+        this.syncFieldVisibility();
+      },
+    });
+  }
+
+  /**
+   * Switches on the plugin of an `off` section, from its switch. The section is loaded again with
+   * the resulting status.
+   * @param {unknown} event - Change event of the switch.
+   * @returns {void}
+   */
+  protected handleOffToggle(event: unknown): void {
+    const value = (event as { value?: unknown } | null)?.value;
+    const plugin = this.resolvedPlugin();
+    if (!plugin || this.pageService.select<boolean>(TOGGLING, plugin.name)()) return;
+    if (value === true || String(value) === "true") void this.applyPluginEnabled(plugin, true);
   }
 
   /**
@@ -366,7 +409,10 @@ export class MainComponent {
     const target = (
       payload.event as { target?: { name?: unknown } } | null | undefined
     )?.target;
-    if (target?.name !== "enabled") return;
+    if (target?.name !== "enabled") {
+      this.syncFieldVisibility();
+      return;
+    }
     const plugin = this.resolvedPlugin();
     if (!plugin || this.pageService.select<boolean>(TOGGLING, plugin.name)())
       return;
@@ -425,6 +471,28 @@ export class MainComponent {
     void getNgxToast().success(
       this.translate.instant("main.settingsSavedToast")
     );
+  }
+
+  /**
+   * Hides or shows the fields that follow another field of the same form: those whose authored
+   * `hidden` is a function. It is called with the current form values under `values`.
+   */
+  private syncFieldVisibility(): void {
+    const model = this.resolvedModel();
+    const session = (
+      this.renderer() as unknown as RendererSessionHost | undefined
+    )?.ownedSession;
+    const values = session?.formGroup?.getRawValue?.();
+    if (!model || !values) return;
+    for (const { instance } of session?.componentRefs ?? []) {
+      if (!(instance instanceof DcfCrudFieldComponent)) continue;
+      const hidden = (Model as unknown as UiMetadata).uiElementOf(model.constructor, instance.name())
+        ?.props?.["hidden"];
+      if (typeof hidden !== "function") continue;
+      const next = hidden({ values }) === true;
+      if ((instance.visibility()?.hidden === true) !== next)
+        instance.visibility.set({ hidden: next });
+    }
   }
 
   /**
@@ -560,6 +628,7 @@ export class MainComponent {
           ...(result ?? {}),
           enabled,
         };
+      applyPluginStatuses(statuses.length ? statuses : [status]);
       void getNgxToast().success(
         this.translate.instant(
           enabled ? "main.pluginEnabledToast" : "main.pluginDisabledToast",

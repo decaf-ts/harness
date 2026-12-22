@@ -72,6 +72,34 @@ describe("workspace terminal catalogues and dependency contract", () => {
     }
   });
 
+  it("every terminal settings label is a key translated in en and pt", () => {
+    const source = readFileSync(
+      join(repoRoot(), "plugins/terminal/src/shared/models/TerminalSettings.ts"),
+      "utf8"
+    );
+    const labels = [...source.matchAll(/^    label: "(.*)",$/gm)]
+      .map((match) => match[1])
+      .filter((label) => label !== "Id");
+    expect(labels).toHaveLength(10);
+    for (const language of ["en", "pt"] as const) {
+      for (const label of labels) {
+        const value = label
+          .split(".")
+          .reduce<unknown>((node, key) => (node as Record<string, unknown>)?.[key], catalogue(language));
+        expect(typeof value, `${language} ${label}`).toBe("string");
+      }
+    }
+  });
+
+  it("C16 the pin mark names its values in the syntax the application fills", () => {
+    for (const language of ["en", "pt"] as const) {
+      // The application's parser fills single braces; doubled ones stay on screen.
+      const text = terminalSection(catalogue(language))["pinnedFrom"] as string;
+      expect(text, language).toMatch(/\{name\}.*\{session\}/);
+      expect(text, language).not.toContain("{{");
+    }
+  });
+
   it("C18 declares xterm dependencies and resolves the terminal emulator", () => {
     const root = repoRoot();
     const pkg = JSON.parse(

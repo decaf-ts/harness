@@ -18,8 +18,15 @@ import {
   ThemePaletteService,
   requestRightPanelEntry,
 } from '@harness/ui';
-import { WORKSPACE_FILES_CHAT } from '@decaf-ts/harness-files/ui';
-import { provideGenui } from '@harness/gen-ui';
+import { WORKSPACE_FILES_CHAT, WORKSPACE_FILES_EXTRAS, WORKSPACE_FILES_TABS } from '@decaf-ts/harness-files/ui/shell';
+import type { IFilesExtrasTransport } from '@decaf-ts/harness-files/ui/shell';
+import { FILES_TABS } from './plugins/files-tabs.provider';
+import { DcfHarnessFilesChatService } from './plugins/files-chat.provider';
+import { BROWSER_PICK_CHAT } from '@decaf-ts/harness-browser/ui/shell';
+import { DcfHarnessTerminalPanelService } from '@decaf-ts/harness-terminal/ui/shell';
+import { DcfHarnessPluginActivity } from './plugins/plugin-activity.provider';
+import { DcfHarnessGitHostService, provideGitHost } from './plugins/git.registration';
+import { GENUI_ENGINE_SOURCE, provideGenui } from '@harness/gen-ui';
 import { SLOT_REGISTRY } from '@harness/slots';
 import { SHELL_SLOTS } from './components/shell/slot.directive';
 import { PageSlotsService } from './services/page-slots.service';
@@ -68,12 +75,43 @@ export const appConfig: ApplicationConfig = {
       actionUrl: `${resolveHarnessApiBase()}/genui/actions`,
       assetBaseUrl: `${resolveHarnessApiBase()}/genui/assets`,
     }),
+    {
+      provide: GENUI_ENGINE_SOURCE,
+      useFactory: (extras: IFilesExtrasTransport) => ({
+        async resolve(engine: string): Promise<string | null> {
+          if (engine !== 'mermaid') return null;
+          try {
+            const list = await extras.list();
+            if (!list.some((extra) => extra.id === 'mermaid' && extra.state === 'installed')) {
+              return null;
+            }
+            const blob = await extras.file('mermaid', 'mermaid.min.js');
+            return URL.createObjectURL(new Blob([blob], { type: 'text/javascript' }));
+          } catch {
+            return null;
+          }
+        },
+      }),
+      deps: [WORKSPACE_FILES_EXTRAS],
+    },
     { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
     { provide: HARNESS_PREFERENCES_API, useExisting: HarnessApiClient },
     { provide: AGENT_CHAT_TRANSPORT, useExisting: HarnessAgentChatTransport },
     { provide: AGENT_COMMAND_TRANSPORT, useExisting: HarnessAgentCommandTransport },
     { provide: AGENT_SKILL_TRANSPORT, useExisting: HarnessApiClient },
-    { provide: WORKSPACE_FILES_CHAT, useExisting: DcfHarnessComposerInsertService },
+    // Built at start, so the chips of a session come back with no files tab open.
+    provideAppInitializer(() => void inject(DcfHarnessFilesChatService)),
+    // Built at start, so the right panel knows which plugins are off before a card opens.
+    provideAppInitializer(() => void inject(DcfHarnessPluginActivity)),
+    // Built at start, so terminals of the agent and pinned ones get tabs with no terminal tab open.
+    provideAppInitializer(() => void inject(DcfHarnessTerminalPanelService)),
+    { provide: WORKSPACE_FILES_CHAT, useExisting: DcfHarnessFilesChatService },
+    { provide: WORKSPACE_FILES_TABS, useValue: FILES_TABS },
+    { provide: BROWSER_PICK_CHAT, useExisting: DcfHarnessComposerInsertService },
+    // What the git screens ask of the application: files, diffs and worktree sessions.
+    provideGitHost(),
+    // Built at start: a new session asks it first (`autoIsolate`), whether or not a git screen loaded.
+    provideAppInitializer(() => void inject(DcfHarnessGitHostService)),
     {
       provide: AGENT_SKILL_PREVIEW_OPENER,
       useValue: (name: string) => requestRightPanelEntry('skill.source', { name }),

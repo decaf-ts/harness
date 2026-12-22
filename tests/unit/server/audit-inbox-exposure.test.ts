@@ -68,6 +68,8 @@ jest.mock("@decaf-ts/for-nest", () => {
       },
     }),
     DecafRequestContext: class DecafRequestContext {},
+    // plugin models reached by the server module import use it as a decorator
+    expose: () => () => undefined,
     Service,
   };
 });

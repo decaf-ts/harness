@@ -7,6 +7,7 @@ import {
 } from "@decaf-ts/core";
 import {
   BaseLlmService,
+  DEFAULT_LLM_API_KEY_ENV,
   DEFAULT_LLM_BASE_URLS,
   DEFAULT_LLM_MODELS,
   findLlmConfig,
@@ -24,6 +25,8 @@ import { OpenAiCompatibleLlmService } from "./OpenAiCompatibleLlmService";
 import { HarnessError, LlmServiceError } from "../../shared/errors";
 import { DEFAULT_MODEL_FOR, LLM_MODEL_CATALOG } from "../../shared/llm/models";
 import { containsCredentialReference } from "../credentials";
+import { withHarnessContext } from "../context";
+import { envCredentialNames } from "../credentials/secretStore";
 import {
   LLM_PROVIDER_CONTRIBUTION_KIND,
   type LlmProviderContribution,
@@ -446,6 +449,34 @@ export class LlmSelector extends ClientBasedService<
         ? { ...descriptor, active: true }
         : descriptor
     );
+  }
+
+  /**
+   * @description The environment variables the configuration names as credentials, right now
+   * @summary The names in `HARNESS__PROVIDERS__ENV_CREDENTIALS`, the built-in default key
+   * variables, and for each registered provider its conventional `<ID>_API_KEY` and every
+   * variable it declares for a setting. A child process is kept from these.
+   * @param {Record<string, string | undefined>} env - environment holding the list.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {string[]} variable names.
+   * @method
+   */
+  credentialEnvNames(
+    env: Record<string, string | undefined>,
+    ...args: MaybeContextualArg<any>
+  ): string[] {
+    this.logCtx(withHarnessContext(args), this.credentialEnvNames);
+    const names = new Set<string>([
+      ...Object.values(DEFAULT_LLM_API_KEY_ENV),
+      ...envCredentialNames(env),
+    ]);
+    for (const provider of this.providers()) {
+      names.add(`${provider.id.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_API_KEY`);
+      for (const field of provider.settings?.fields ?? []) {
+        if (field.envVar) names.add(field.envVar);
+      }
+    }
+    return [...names];
   }
 
   /**

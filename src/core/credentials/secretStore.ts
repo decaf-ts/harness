@@ -31,6 +31,19 @@ import type { ProviderSecretStoreLike } from "./types";
 export type { ProviderSecretStoreLike } from "./types";
 
 /**
+ * @description The names listed in `HARNESS__PROVIDERS__ENV_CREDENTIALS`
+ * @param {Record<string, string | undefined>} env - environment to read.
+ * @returns {string[]} the comma-separated names, trimmed, without empty ones.
+ * @function envCredentialNames
+ */
+export function envCredentialNames(env: Record<string, string | undefined>): string[] {
+  return (env[ENV_CREDENTIAL_ALLOWLIST_ENV] ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
+/**
  * @description Expand a leading `~` home marker in a configured path.
  * @param {string} value - raw path value.
  * @returns {string} the expanded path.
@@ -430,12 +443,7 @@ export class HarnessCredentialStore implements CredentialReferenceStore {
   private envAllowed(name: string): boolean {
     const allowed =
       this.allowlist ??
-      new Set(
-        (this.env[ENV_CREDENTIAL_ALLOWLIST_ENV] ?? "")
-          .split(",")
-          .map((entry) => entry.trim())
-          .filter((entry) => entry.length > 0)
-      );
+      new Set(envCredentialNames(this.env));
     return name.length > 0 && allowed.has(name);
   }
 

@@ -7,7 +7,8 @@
  * or not. It is also the producer of the content rendered by `main`: on each settings navigation it
  * clears {@link PageService}, publishes the loading state, resolves the selected entry (default
  * `memory`) and publishes the model instance, the component-backed section, or the not-found or
- * error state with its retry closure. The published `reload` refreshes the values of the model in
+ * error state with its retry closure. A section whose plugin is off reads nothing: it is published
+ * with the `off` state, and it is loaded again when the plugin is switched on. The published `reload` refreshes the values of the model in
  * place after a save, so the form stays mounted.
  * {@link SettingsMenuService} does the work, once for the application; {@link SettingsMenuComponent}
  * is mounted by each settings page and only starts it.
@@ -43,8 +44,10 @@ const MAIN_PROPS = [
   'retry',
   'component',
   'componentInputs',
+  'below',
   'refreshed',
   'toggled',
+  'about',
 ] as const;
 
 /** Values written into a mounted settings form after a save. */
@@ -117,14 +120,9 @@ function pluginTitle(entry: PluginSettingsEntry): string {
   return title ? title : entry.label;
 }
 
-/** Whether a plugin status belongs to the registry key. */
-function statusMatchesKey(status: HarnessPluginStatus, key: string): boolean {
-  return (
-    status.id === key ||
-    status.name === key ||
-    status.name.endsWith(`/${key}`) ||
-    status.name.endsWith(`-${key}`)
-  );
+/** Whether a plugin status is the one of the plugin that serves a section. */
+function statusOfPlugin(status: HarnessPluginStatus, plugin: string): boolean {
+  return status.id === plugin || status.name === `@decaf-ts/harness-${plugin}`;
 }
 
 /**
@@ -220,12 +218,22 @@ export class SettingsMenuService {
       reload: (saved: Record<string, unknown>) => this.refreshModel(entry, saved),
     });
     try {
-      const [values, statuses] = await Promise.all([
-        entry.load ? entry.load(this.api) : Promise.resolve({ id: entry.key }),
-        this.api.pluginStatuses().catch((): HarnessPluginStatus[] => []),
-      ]);
+      // The status comes first: a plugin that is off serves none of the routes `load` reads.
+      const statuses = await this.api.pluginStatuses().catch((): HarnessPluginStatus[] => []);
       if (seq !== this.mainSeq) return;
-      const plugin = statuses.find((status) => statusMatchesKey(status, entry.key));
+      const id = entry.plugin;
+      const plugin = id ? statuses.find((status) => statusOfPlugin(status, id)) : undefined;
+      if (plugin && !plugin.enabled) {
+        this.pageService.set(PAGE, {
+          state: 'off',
+          about: `settings.off.about.${id}`,
+          title: pluginTitle(entry),
+          plugin,
+        });
+        return;
+      }
+      const values = await (entry.load ? entry.load(this.api) : Promise.resolve({ id: entry.key }));
+      if (seq !== this.mainSeq) return;
       this.pageService.clear(PAGE, 'state', 'error', 'retry');
       if (entry.component) {
         this.pageService.set(PAGE, {
@@ -244,6 +252,7 @@ export class SettingsMenuService {
       Object.assign(model, values);
       this.pageService.set(PAGE, {
         model,
+        below: entry.below,
         title: pluginTitle(entry),
         plugin,
       });

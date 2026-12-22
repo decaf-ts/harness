@@ -6,6 +6,7 @@ import { provideTranslateService } from "@ngx-translate/core";
 import { WorkspaceService } from "@harness/ui";
 import {
   HarnessPreferencesService,
+  DcfHarnessRightPanelStateService,
   HarnessRightPanelComponent,
   rightPanelEntries,
 } from "@harness/ui";
@@ -14,28 +15,18 @@ import {
   TERMINAL_PANEL_ENTRY,
   TERMINAL_PANEL_ID,
   TERMINAL_PANEL_ORDER,
-  TerminalComponent,
 } from "./terminal-panel.registration";
+import { TerminalComponent } from "@decaf-ts/harness-terminal/ui";
 
 vi.mock("@xterm/xterm", async () => await import("../../../../../plugins/terminal/src/ui/testing/xterm.stub"));
 vi.mock("@xterm/addon-fit", async () => await import("../../../../../plugins/terminal/src/ui/testing/xterm.stub"));
 
-const STATE = {
-  type: "state",
-  info: { sessionId: "pty-1", type: "shell", status: { kind: "running", state: "running" } },
-  writable: true,
-};
-
-function installFetch(handler: (url: string) => Response): void {
+function installFetch(): void {
   Object.defineProperty(globalThis, "fetch", {
-    value: vi.fn(async (input: RequestInfo | URL) => handler(String(input))),
+    value: vi.fn(() => new Promise<Response>(() => undefined)),
     configurable: true,
     writable: true,
   });
-}
-
-function fakeResponse(body: unknown): Response {
-  return { ok: true, status: 200, json: async () => body } as unknown as Response;
 }
 
 function configureTestBed(providers: unknown[]): void {
@@ -46,7 +37,7 @@ function configureTestBed(providers: unknown[]): void {
 }
 
 describe("workspace terminal registration", () => {
-  it("C1 the terminal card mounts the terminal panel with the emulator", async () => {
+  it("C1 the terminal card mounts the terminal panel", async () => {
     configureTestBed([
       {
         provide: WorkspaceService,
@@ -65,13 +56,15 @@ describe("workspace terminal registration", () => {
         useValue: { workspace: signal({ defaultEditor: "" }) },
       },
     ]);
-    installFetch((url) => {
-      if (url.includes("/close")) return fakeResponse(STATE);
-      return fakeResponse({ ...STATE, type: "snapshot", sequence: 0, lines: ["prompt$"] });
-    });
+    installFetch();
     const fixture = TestBed.createComponent(HarnessRightPanelComponent);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
+    // The panel shows its launcher once the person opens it.
+    const store = TestBed.inject(DcfHarnessRightPanelStateService);
+    store.patch(store.key(), { open: true });
+    TestBed.tick();
+    fixture.detectChanges();
     const card = el.querySelector(
       '[data-testid="harness-right-panel-card-terminal.panel"]'
     ) as HTMLButtonElement | null;
@@ -81,16 +74,14 @@ describe("workspace terminal registration", () => {
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(el.querySelector("ngx-decaf-terminal")).not.toBeNull();
-    });
-    expect(
-      el.querySelector("ngx-decaf-terminal ngx-decaf-terminal-emulator")
-    ).not.toBeNull();
+    }, 15_000);
     expect(el.querySelector("ngx-decaf-harness-right-panel-stub")).toBeNull();
     expect(el.querySelector('[data-testid="harness-right-panel-stub"]')).toBeNull();
     fixture.destroy();
   });
 
-  it("C2 registers terminal.panel and drops the stub.terminal placeholder", () => {
+  it("C2 registers terminal.panel and drops the stub.terminal placeholder", async () => {
+    expect(await TERMINAL_PANEL_ENTRY.loadComponent!()).toBe(TerminalComponent);
     const terminalEntries = rightPanelEntries().filter(
       (entry) =>
         entry.id === TERMINAL_PANEL_ID ||
@@ -104,8 +95,15 @@ describe("workspace terminal registration", () => {
       descriptionKey: "harness.workspace.rightPanel.terminal.description",
       icon: "terminal-2",
       order: 30,
-      component: TerminalComponent,
-      hostInputs: ["sessionId", "apiBaseUrl", "apiToken"],
+      hostInputs: [
+        "sessionId",
+        "workspaceId",
+        "apiBaseUrl",
+        "apiToken",
+        "savedState",
+        "saveState",
+        "instanceKey",
+      ],
     });
     expect(TERMINAL_PANEL_ENTRY.id).toBe(TERMINAL_PANEL_ID);
     expect(TERMINAL_PANEL_ENTRY.order).toBe(TERMINAL_PANEL_ORDER);

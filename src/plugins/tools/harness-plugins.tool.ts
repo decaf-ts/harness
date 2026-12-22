@@ -1,5 +1,6 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import { HarnessError } from "../../shared/errors";
+import { assertSandboxWrite } from "../../core/tools/sandboxWrite";
 import {
   Tool,
   type JsonSchema,
@@ -152,6 +153,17 @@ export class HarnessPluginsTool extends Tool {
     if (action !== "list") {
       const guardedTarget = this.requireTarget(action, target);
       await this.assertModelToolAllowed(action, guardedTarget);
+    }
+    // These three write or delete files, so a read-only session refuses them.
+    if (action === "install" || action === "remove" || action === "update") {
+      await assertSandboxWrite(
+        undefined,
+        {
+          sessionId: context.sessionId,
+          workspaceRoot: context.workspaceRoot,
+        },
+        []
+      );
     }
 
     switch (action) {
