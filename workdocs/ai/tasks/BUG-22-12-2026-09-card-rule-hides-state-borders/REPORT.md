@@ -34,8 +34,8 @@ stylesheet. The style is shared and no test guarded it. It checks declarations, 
 ## Resolution
 
 - `39ad055997f539cb785107347479c63dd2e89944`: the test, 5 failed of 5.
-- `819a224b25d79b87d2d16186f468968421246ab4`: the fix. After: 50 passed of 50 with the three suites above. ESLint clean on the test; the root
-  typecheck, run after both tasks, reported no error.
+- `819a224b25d79b87d2d16186f468968421246ab4`: the fix. After: 50 passed of 50 with the three suites above. ESLint clean on the test. The root
+  `tsconfig.json` excludes `tests/`, so the test was typechecked alone with `tsc --ignoreConfig --strict`: no error.
 - Other elements that regain their colour by the same rules, not opened on screen: workflow canvas nodes,
   the active project card, and any other element with a state tone class.
 - Warning and danger are close in hue. That comes from the theme tokens, which this task does not change.

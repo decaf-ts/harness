@@ -34,8 +34,8 @@ no test guarded it. It checks the declaration; the contrast was measured in the 
 ## Resolution
 
 - `1b9bf69c103d93c21ea73296211cc9cea0ae7a1d`: the test, 1 failed of 1.
-- `25b0cfbfd58b3eb2feb2e25bfd338e3dc989136b`: the fix. After: 51 passed of 51 with the four suites above. ESLint clean on the test; the root
-  typecheck reported no error.
+- `25b0cfbfd58b3eb2feb2e25bfd338e3dc989136b`: the fix. After: 51 passed of 51 with the four suites above. ESLint clean on the test. The root
+  `tsconfig.json` excludes `tests/`, so the test was typechecked alone with `tsc --ignoreConfig --strict`: no error.
 - Only the integrations and credentials components were mounted. The other pairs were checked by their class
   strings, not on their screens.
 - Documented symbols: none (SCSS comment only).
