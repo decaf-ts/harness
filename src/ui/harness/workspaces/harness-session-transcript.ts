@@ -1,7 +1,42 @@
 import type { DcfAgentChatComponent } from "@harness/agent";
+import { projectSessionCommands } from "@decaf-ts/harness/shared";
+import type {
+  SessionCommandProjection,
+  SessionEvent,
+} from "@decaf-ts/harness/shared";
 import type { HarnessSessionEvent } from "./workspace-api";
 
 type ChatMessages = DcfAgentChatComponent["service"]["chat"]["messages"];
+
+/** Build the durable transcript message of one projected slash-command row. */
+function commandTranscriptMessage(
+  row: SessionCommandProjection
+): Record<string, any> {
+  const linked = row.linkedEvent
+    ? {
+        type: row.linkedEvent.type,
+        payload: (row.linkedEvent.payload ?? {}) as Record<string, any>,
+      }
+    : undefined;
+  return {
+    id: `command:${row.commandId}`,
+    role: "assistant",
+    parts: [
+      {
+        type: "data-command",
+        data: {
+          commandId: row.commandId,
+          name: row.name,
+          ...(row.rawInput !== undefined ? { rawInput: row.rawInput } : {}),
+          status: row.status,
+          ...(row.text !== undefined ? { text: row.text } : {}),
+          ...(linked ? { linked } : {}),
+        },
+      },
+    ],
+    metadata: { createdAt: new Date(row.ts).toISOString() },
+  };
+}
 
 /** Extracts the failure message carried by a failed `turn/end` event payload. */
 function transcriptErrorMessage(payload: Record<string, any>): string {
@@ -35,6 +70,12 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
 } {
   const messages: Array<Record<string, any>> = [];
   const tools = new Map<string, Record<string, any>>();
+  const commandRows = new Map<number, SessionCommandProjection>();
+  for (const row of projectSessionCommands(
+    events as unknown as SessionEvent[]
+  )) {
+    commandRows.set(row.seq, row);
+  }
   let pending = false;
   const pushError = (id: string, message: string, ts: number): void => {
     messages.push({
@@ -47,6 +88,11 @@ export function sessionTranscript(events: HarnessSessionEvent[]): {
 
   for (const event of events) {
     const payload = event.payload ?? {};
+    if (event.type === "command/run") {
+      const row = commandRows.get(event.seq);
+      if (row) messages.push(commandTranscriptMessage(row));
+      continue;
+    }
     if (event.type === "turn/start") {
       if (pending) {
         pushError(
@@ -184,6 +230,40 @@ export function mergeActionTranscript(
   );
   const appended = (durable as unknown as Array<{ id?: unknown }>).filter(
     (message) => !existing.has(String(message?.id ?? ""))
+  );
+  if (!appended.length) return current;
+  return [
+    ...(current as unknown as Array<Record<string, any>>),
+    ...appended,
+  ] as unknown as ChatMessages;
+}
+
+/**
+ * @description Append finished slash-command rows to an existing live transcript
+ * @summary Reads the durable history after a dispatch and appends the command
+ * rows whose ids are not already rendered (same append rule as
+ * {@link mergeActionTranscript}), so the new row appears without a reload and
+ * keeps one identity with the reopened session.
+ * @param {HarnessSessionEvent[]} events - durable session events in ascending `seq`.
+ * @param {ChatMessages} current - messages currently rendered in the SDK chat.
+ * @return {ChatMessages} the current list plus any new command rows (same reference when none).
+ * @function mergeCommandTranscript
+ * @category Client
+ */
+export function mergeCommandTranscript(
+  events: HarnessSessionEvent[],
+  current: ChatMessages
+): ChatMessages {
+  const durable = projectSessionCommands(
+    events as unknown as SessionEvent[]
+  ).map(commandTranscriptMessage);
+  const existing = new Set(
+    (current as unknown as Array<{ id?: unknown }>).map((message) =>
+      String(message?.id ?? "")
+    )
+  );
+  const appended = durable.filter(
+    (message) => !existing.has(String(message['id'] ?? ""))
   );
   if (!appended.length) return current;
   return [

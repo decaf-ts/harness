@@ -1,0 +1,61 @@
+<ngx-decaf-harness-modal
+  [open]="open()"
+  (openChange)="open.set($event)"
+  [title]="'harness.commands.feedback.title' | translate"
+  size="small"
+  [className]="className()"
+  data-testid="harness-feedback-dialog"
+  (closeEvent)="handleClosed()"
+>
+  <div [class]="theme.body" data-testid="harness-feedback-dialog-body">
+    <div
+      [class]="theme.categories"
+      role="group"
+      [attr.aria-label]="'harness.commands.feedback.categories' | translate"
+    >
+      @for (item of categories; track item; let first = $first) {
+        <button
+          type="button"
+          [class]="item === category() ? theme.chipActive : theme.chip"
+          [attr.aria-pressed]="item === category() ? 'true' : 'false'"
+          [disabled]="busy()"
+          [attr.data-testid]="'harness-feedback-category-' + item"
+          [attr.data-modal-autofocus]="first ? '' : null"
+          (click)="toggleCategory(item)"
+        >
+          {{ 'harness.commands.feedback.category.' + item | translate }}
+        </button>
+      }
+    </div>
+    <ngx-decaf-text-area
+      [label]="'harness.commands.feedback.detail' | translate"
+      [placeholder]="'harness.commands.feedback.hint' | translate"
+      [rows]="4"
+      [value]="description()"
+      [disabled]="busy()"
+      data-testid="harness-feedback-description"
+      (inputEvent)="handleDescription($event.value)"
+    />
+  </div>
+  <div dcfModalFooter [class]="theme.footer">
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.submit"
+      [disabled]="busy()"
+      [ariaLabel]="
+        (busy()
+          ? 'harness.commands.feedback.submitting'
+          : 'harness.commands.feedback.submit') | translate
+      "
+      data-testid="harness-feedback-submit"
+      (clickEvent)="handleSubmit()"
+    >
+      {{
+        (busy()
+          ? 'harness.commands.feedback.submitting'
+          : 'harness.commands.feedback.submit') | translate
+      }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

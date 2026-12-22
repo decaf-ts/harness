@@ -31,6 +31,7 @@ import { AgentChatLegacyChatTransportAdapter } from './AgentChatLegacyChatTransp
 import type { AgentChatTransportBody } from './GraphRunAgentChatTransport';
 import type {
   AgentChatAttachment,
+  AgentChatCommandData,
   AgentChatConfiguration,
   AgentChatMessagePart,
   AgentChatMessageView,
@@ -364,20 +365,42 @@ function errorTextOf(err: unknown): string {
   return String(err);
 }
 
-/** Projects SDK `UIMessage`s into the decaf read model the components render. */
-function agentChatMessagesFromUI(messages: AgentChatUIMessage[]): AgentChatMessageView[] {
+/**
+ * @description Project SDK `UIMessage`s into the decaf transcript read model
+ * @summary Maps the SDK messages the chat renders into {@link AgentChatMessageView}
+ * rows: error data parts become `error` rows, durable `data-command` parts
+ * become `command` rows with a `command` part, and every other message is a
+ * `user`, `system` or `assistant` row. Exported for hosts that keep their own
+ * message store (the workspace transcript merge).
+ * @param {AgentChatUIMessage[]} messages - SDK chat messages in display order.
+ * @return {AgentChatMessageView[]} the projected transcript rows.
+ * @function agentChatMessagesFromUI
+ * @category Agent
+ */
+export function agentChatMessagesFromUI(messages: AgentChatUIMessage[]): AgentChatMessageView[] {
   return messages.map((message) => {
     const metadata = message.metadata ?? {};
     const errorPart = message.parts.find(
       (part): part is { type: 'data-error'; data: { message: string; name?: string } } => part.type === 'data-error'
     );
+    const commandPart = message.parts.find(
+      (part): part is { type: 'data-command'; data: AgentChatCommandData } => part.type === 'data-command'
+    );
     const role: AgentChatRole =
-      message.role === 'user' ? 'user' : message.role === 'system' ? 'system' : errorPart ? 'error' : 'assistant';
+      message.role === 'user'
+        ? 'user'
+        : message.role === 'system'
+          ? 'system'
+          : commandPart
+            ? 'command'
+            : errorPart
+              ? 'error'
+              : 'assistant';
     const text = message.parts
       .filter((part): part is { type: 'text'; text: string; state?: 'streaming' | 'done' } => part.type === 'text')
       .map((part) => part.text)
       .join('');
-    const parts = role === 'assistant' ? projectParts(message.parts) : undefined;
+    const parts = role === 'assistant' || role === 'command' ? projectParts(message.parts) : undefined;
     const streaming = message.parts.some(
       (part) => (part.type === 'text' || part.type === 'reasoning') && 'state' in part && part.state === 'streaming'
     );
@@ -438,6 +461,42 @@ function projectParts(parts: AgentChatUIMessage['parts']): AgentChatMessagePart[
           });
         }
         break;
+      case 'data-command': {
+        const data =
+          record['data'] && typeof record['data'] === 'object'
+            ? (record['data'] as Record<string, unknown>)
+            : {};
+        const name = typeof data['name'] === 'string' ? data['name'] : '';
+        const status =
+          data['status'] === 'running' || data['status'] === 'error'
+            ? data['status']
+            : 'success';
+        projected.push({
+          id:
+            typeof data['commandId'] === 'string' && data['commandId'].length > 0
+              ? `command:${data['commandId']}`
+              : `command:${index}`,
+          kind: 'command',
+          name,
+          status,
+          ...(typeof data['rawInput'] === 'string'
+            ? { rawInput: data['rawInput'] }
+            : {}),
+          ...(typeof data['text'] === 'string' ? { text: data['text'] } : {}),
+          ...(data['linked'] &&
+          typeof data['linked'] === 'object' &&
+          typeof (data['linked'] as Record<string, unknown>)['type'] === 'string'
+            ? {
+                linked: {
+                  type: (data['linked'] as Record<string, any>)['type'],
+                  payload:
+                    ((data['linked'] as Record<string, any>)['payload'] as Record<string, any>) ?? {},
+                },
+              }
+            : {}),
+        });
+        break;
+      }
       case 'file': {
         const url = typeof record['url'] === 'string' ? (record['url'] as string) : '';
         if (!url) break;

@@ -31,6 +31,7 @@ import {
 import { Router } from "@angular/router";
 import { DcfBadgeComponent, DcfButtonComponent, DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
 import {
+  AGENT_COMMAND_TRANSPORT,
   AgentChatService,
   DcfChatAttachmentInputComponent,
   DcfChatApprovalComponent,
@@ -45,15 +46,35 @@ import {
   DcfChatMicButtonComponent,
   DcfChatModelSelectorComponent,
   DcfChatNavigationComponent,
+  DcfChatSlashCommandsComponent,
   DcfChatTelemetryComponent,
   DcfChatThinkingMessageComponent,
+  DcfHarnessCommandClaimChipComponent,
+  DcfHarnessCommandDirectoryService,
+  DcfHarnessCommandPopupSelectComponent,
+  DcfHarnessFeedbackDialogComponent,
+  buildCommandMenuRows,
   formatMessageTimestamp,
   formatTokenCount,
+  resolveMenuRow,
 } from "@harness/agent";
+import { resolveCommand } from "@decaf-ts/harness/shared";
+import type { CommandDescriptor, CommandResult } from "@decaf-ts/harness/shared";
 import type { TerminalInteractionSnapshot } from "@decaf-ts/for-angular/terminal";
-import { DcfTranslatePipe, NgxTranslateService } from "@decaf-ts/for-angular";
+import { DcfTranslatePipe, NgxTranslateService, getNgxToast } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import type { AgentChatMessageView, AgentChatModel, AgentChatStagedAttachment, AgentChatVisibilityMode, ChatNavigationItem } from "@harness/agent";
+import type {
+  AgentChatCommandPart,
+  AgentChatMessageView,
+  AgentChatModel,
+  AgentChatSlashCommand,
+  AgentChatStagedAttachment,
+  AgentChatVisibilityMode,
+  ChatNavigationItem,
+  CommandMenuRow,
+  HarnessCommandPopupOption,
+  HarnessFeedbackDraft,
+} from "@harness/agent";
 import {
   MAX_CANDIDATES,
   activeAtQuery,
@@ -65,7 +86,8 @@ import { HarnessAtFilePickerComponent } from "../../chat/harness-at-file-picker/
 import type { HarnessAtFileCandidate } from "../../chat/harness-at-file-picker/harness-at-file-picker.component";
 import { HARNESS_WORKSPACE_API } from "../workspace-api";
 import type { HarnessFileEntry, HarnessWorkspaceIndex } from "../workspace-api";
-import { WorkspaceService } from "../workspace.service";
+import { WORKSPACE_APPROVAL_MODES, WorkspaceService } from "../workspace.service";
+import type { WorkspaceApprovalMode } from "../workspace.service";
 import { turnTelemetryByMessage } from "../workspace-turn-state";
 import { HarnessWorkspaceApprovalSelectorComponent } from "../harness-workspace-approval-selector/harness-workspace-approval-selector.component";
 import { HarnessPreferencesService } from "../../settings/harness-preferences.service";
@@ -84,6 +106,21 @@ import {
 } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
 
+/** A leading-input command claimed in the composer draft. */
+interface CommandClaim {
+  readonly name: string;
+  readonly token: string;
+  readonly title: string;
+  readonly hint?: string;
+  readonly attachments?: boolean;
+}
+
+/** Open popup select of a `/model` or `/permission` command row. */
+interface CommandPopupState {
+  readonly kind: "model" | "permission";
+  readonly row: CommandMenuRow;
+}
+
 @Dynamic()
 @Component({
   selector: "ngx-decaf-harness-workspace-chat",
@@ -97,6 +134,10 @@ import type { IHarnessWorkspaceChatTheme } from "./theme";
     DcfChatThinkingMessageComponent,
     DcfChatComposerComponent,
     DcfChatIconComponent,
+    DcfChatSlashCommandsComponent,
+    DcfHarnessCommandClaimChipComponent,
+    DcfHarnessCommandPopupSelectComponent,
+    DcfHarnessFeedbackDialogComponent,
     DcfBadgeComponent,
     DcfButtonComponent,
     DcfIconComponent,
@@ -183,6 +224,10 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   });
   private readonly composer = viewChild(DcfChatComposerComponent);
   private readonly picker = viewChild(HarnessAtFilePickerComponent);
+  private readonly slashMenu = viewChild(DcfChatSlashCommandsComponent);
+  private readonly attachmentInput = viewChild(DcfChatAttachmentInputComponent);
+  private readonly directory = inject(DcfHarnessCommandDirectoryService);
+  private readonly commandTransport = inject(AGENT_COMMAND_TRANSPORT);
   private readonly destroyRef = inject(DestroyRef);
   private transcriptScroller: HTMLElement | null = null;
   private readonly onTranscriptScroll = (): void => {
@@ -219,6 +264,23 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     effect(() => {
       this.navigationItems();
       untracked(() => queueMicrotask(() => this.syncActiveFromScroll()));
+    });
+    effect(() => {
+      const sessionId = this.page.activeSessionId() ?? this.chat.sessionId ?? null;
+      untracked(() => {
+        void this.directory.load(sessionId);
+      });
+    });
+    effect(() => {
+      const text = this.draft();
+      const rows = this.menuCommands();
+      untracked(() => {
+        const match = /^\/([A-Za-z][A-Za-z0-9-]{0,31}) $/.exec(text);
+        if (!match || !rows.length) return;
+        const row = this.resolveRow(match[1]);
+        if (!row || (row.kind ?? "execute") !== "leadingInput") return;
+        this.applyClaim(row);
+      });
     });
     this.destroyRef.onDestroy(() => {
       this.transcriptScroller?.removeEventListener("scroll", this.onTranscriptScroll);
@@ -291,6 +353,63 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   protected readonly draft = signal("");
   /** Files staged with the left attach button, sent with the next message. */
   protected readonly attachments = signal<AgentChatStagedAttachment[]>([]);
+  /** Current slash query emitted by the composer, or `null` when the draft is not a slash token. */
+  protected readonly slashQuery = signal<string | null>(null);
+  /** Whether the command menu is open (typed `/` or the `+` button). */
+  protected readonly commandMenuOpen = signal(false);
+  /** Display-ready menu rows built from the effective command catalogue. */
+  protected readonly menuCommands = computed<CommandMenuRow[]>(() =>
+    buildCommandMenuRows(this.directory.commands(), (key, params) =>
+      this.translateText(key, params)
+    )
+  );
+  /** Listbox id the composer textarea points at while the menu is open. */
+  protected readonly menuListId = computed(() =>
+    this.commandMenuOpen() ? "workspace-command-menu-listbox" : null
+  );
+  /** Highlighted option id the composer textarea exposes via `aria-activedescendant`. */
+  protected readonly menuActiveDescendant = computed(() =>
+    this.commandMenuOpen() ? this.slashMenu()?.activeDescendant() ?? null : null
+  );
+  /** Leading-input command claimed in the draft; Send dispatches its line. */
+  protected readonly claim = signal<CommandClaim | null>(null);
+  /** Open `/model` or `/permission` popup select, or `null`. */
+  protected readonly commandPopup = signal<CommandPopupState | null>(null);
+  /** Whether the session feedback dialog is open. */
+  protected readonly feedbackOpen = signal(false);
+  /** Guards one command or feedback write while it is in flight. */
+  protected readonly commandBusy = signal(false);
+  /** Options of the open command popup select. */
+  protected readonly popupOptions = computed<HarnessCommandPopupOption[]>(() => {
+    const popup = this.commandPopup();
+    if (!popup) return [];
+    if (popup.kind === "permission") {
+      const current = this.page.approvalMode();
+      return WORKSPACE_APPROVAL_MODES.map((mode) => ({
+        id: mode,
+        label: this.translateText(`harness.workspace.approval.mode.${mode}`),
+        detail: this.translateText(`harness.workspace.approval.description.${mode}`),
+        active: mode === current,
+      }));
+    }
+    const selected = this.page.selectedModel();
+    return this.page.models().map((model) => ({
+      id: model.id,
+      label: model.name,
+      ...(model.provider ? { detail: model.provider } : {}),
+      active: selected
+        ? model.id === selected.id &&
+          (!model.providerId || model.providerId === selected.providerId)
+        : false,
+    }));
+  });
+  /** Accessible name of the open popup select. */
+  protected readonly popupTitle = computed(() => {
+    const row = this.commandPopup()?.row;
+    return row
+      ? this.translateText("harness.commands.popup.aria", { command: row.name })
+      : "";
+  });
   private attachmentSequence = 0;
   /** Models offered by the provider catalogue. */
   protected readonly models = this.page.models;
@@ -411,11 +530,417 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     this.draft.set(value);
   }
 
-  /** Sends the trimmed prompt with the curated model selection and the staged attachments. */
+  /** Tracks the composer's slash query and opens or closes the command menu. */
+  protected handleSlashQuery(query: string | null): void {
+    this.slashQuery.set(query);
+    this.commandMenuOpen.set(query !== null);
+  }
+
+  /** Moves the command menu highlight with wrap-around. */
+  protected handleSlashNavigate(delta: number): void {
+    this.slashMenu()?.navigate(delta);
+  }
+
+  /** Accepts the highlighted command menu row. */
+  protected handleSlashPick(): void {
+    this.slashMenu()?.pickActive();
+  }
+
+  /** Closes the command menu and returns focus to the composer. */
+  protected handleSlashDismiss(): void {
+    this.commandMenuOpen.set(false);
+    this.composer()?.focus();
+  }
+
+  /** Closes the command menu when its own close output fires. */
+  protected handleCommandDismiss(): void {
+    this.commandMenuOpen.set(false);
+  }
+
+  /** Toggles the command menu from the composer `+` button. */
+  protected handlePlus(): void {
+    this.commandMenuOpen.update((open) => !open);
+    this.composer()?.focus();
+  }
+
+  /**
+   * @description Handles accepting one command menu row
+   * @summary Closes the menu and runs the row's dispatch kind: File opens the
+   * attachment picker, Model and Permission open the popup select, Plan
+   * dispatches `/plan`, Goal and Feedback claim the draft (a bare Feedback
+   * opens the dialog), and Compact, Export and plugin rows dispatch at once.
+   * @param {AgentChatSlashCommand} command - accepted menu row.
+   * @return {void}
+   */
+  protected handleCommandSelect(command: AgentChatSlashCommand): void {
+    this.commandMenuOpen.set(false);
+    const row = command as CommandMenuRow;
+    const kind = row.kind ?? "execute";
+    if (row.capability === "file" || command.name === "file") {
+      this.attachmentInput()?.openPicker(new Event("click"));
+      this.composer()?.focus();
+      return;
+    }
+    if (kind === "popupSelect") {
+      this.openCommandPopup(row);
+      return;
+    }
+    if (row.capability === "plan") {
+      void this.runPlanAction(row);
+      return;
+    }
+    if (kind === "leadingInput") {
+      if (row.capability === "feedback") {
+        this.openFeedbackDialog();
+        return;
+      }
+      this.applyClaim(row);
+      return;
+    }
+    void this.dispatchCommandLine(`/${row.name}`, row);
+  }
+
+  /** Translates a copy key and fills any remaining single-brace parameters. */
+  private translateText(key: string, params?: Record<string, unknown>): string {
+    const translated = this.translate?.instant(key, params) ?? key;
+    if (!params) return translated;
+    return translated.replace(/\{(\w+)\}/g, (match: string, name: string) =>
+      params[name] !== undefined ? String(params[name]) : match
+    );
+  }
+
+  /**
+   * @description Routes one composer submission
+   * @summary A claimed draft dispatches its command line, a line starting with
+   * `/` routes as a typed command (also while a turn runs) and anything else
+   * goes to the chat message queue. Draft, claim, attachments and trigger token
+   * clear only after a successful send, because the composer keeps them
+   * (`clearOnSend` is off).
+   * @param {string} message - trimmed composer draft.
+   * @return {Promise<void>}
+   */
   async handleSend(message: string): Promise<void> {
+    const text = (message ?? "").trim();
+    const claimed = this.claim();
+    if (claimed) {
+      const line = `/${claimed.name}${text ? ` ${text}` : ""}`;
+      await this.dispatchCommandLine(line, this.resolveRow(claimed.name));
+      return;
+    }
+    if (text.startsWith("/")) {
+      await this.handleTypedCommand(text);
+      return;
+    }
     const staged = this.attachments();
+    try {
+      await this.page.sendMessage(text, staged);
+      this.clearComposer();
+    } catch (error) {
+      this.showCommandError(errorMessageOf(error));
+    }
+  }
+
+  /** Routes a typed slash line against the effective command catalogue. */
+  private async handleTypedCommand(line: string): Promise<void> {
+    const trimmed = line.trim();
+    const token = trimmed.slice(1).split(/\s+/)[0] ?? "";
+    const args = trimmed.slice(1 + token.length).trim();
+    const row = token ? this.resolveRow(token) : undefined;
+    if (!row) {
+      this.showCommandError(
+        this.translateText("harness.commands.unknown", { name: token })
+      );
+      return;
+    }
+    const bare = args.length === 0;
+    if (row.capability === "feedback" && bare) {
+      this.openFeedbackDialog();
+      return;
+    }
+    if (
+      (row.capability === "model" || row.capability === "permission") &&
+      bare
+    ) {
+      this.openCommandPopup(row);
+      return;
+    }
+    if (row.capability === "file" && bare) {
+      this.attachmentInput()?.openPicker(new Event("click"));
+      this.clearComposer();
+      return;
+    }
+    await this.dispatchCommandLine(trimmed, row);
+  }
+
+  /** Resolves a typed token (exact name before alias) to its menu row. */
+  private resolveRow(token: string): CommandMenuRow | undefined {
+    return resolveMenuRow(
+      token.toLowerCase(),
+      this.menuCommands(),
+      resolveCommand as (
+        token: string,
+        descriptors: readonly CommandDescriptor[]
+      ) => CommandDescriptor | undefined,
+      this.directory.commands()
+    );
+  }
+
+  /** Claims a leading-input row into the draft and consumes the trigger token. */
+  private applyClaim(row: CommandMenuRow): void {
+    this.claim.set({
+      name: row.name,
+      token: `/${row.name}`,
+      title: row.title,
+      ...(row.hint ? { hint: row.hint } : {}),
+      ...(row.attachments === true ? { attachments: true } : {}),
+    });
+    this.commandMenuOpen.set(false);
+    this.slashQuery.set(null);
+    this.clearDraftText();
+    this.composer()?.focus();
+  }
+
+  /** Releases the active claim. */
+  protected handleRemoveClaim(): void {
+    this.claim.set(null);
+    this.composer()?.focus();
+  }
+
+  /** Opens the `/model` or `/permission` popup over the composer; the draft stays. */
+  private openCommandPopup(row: CommandMenuRow): void {
+    this.commandMenuOpen.set(false);
+    this.commandPopup.set({
+      kind: row.capability === "permission" ? "permission" : "model",
+      row,
+    });
+  }
+
+  /** Applies the accepted popup option and keeps the draft. */
+  protected handlePopupPick(option: HarnessCommandPopupOption): void {
+    const popup = this.commandPopup();
+    if (!popup) return;
+    if (popup.kind === "permission") {
+      this.page.selectApprovalMode(option.id as WorkspaceApprovalMode);
+    } else {
+      const model = this.page.models().find((entry) => entry.id === option.id);
+      if (model) this.page.selectModel(model);
+    }
+    this.commandPopup.set(null);
+    this.composer()?.focus();
+  }
+
+  /** Closes the popup and returns focus to the composer. */
+  protected handlePopupDismiss(): void {
+    this.commandPopup.set(null);
+    this.composer()?.focus();
+  }
+
+  /** Opens the feedback dialog and consumes the bare `/feedback` trigger. */
+  private openFeedbackDialog(): void {
+    this.commandMenuOpen.set(false);
+    this.slashQuery.set(null);
+    this.clearDraftText();
+    this.feedbackOpen.set(true);
+  }
+
+  /** Posts the dialog feedback, shows the toast and closes the dialog on success. */
+  protected async handleFeedbackSubmit(
+    feedback: HarnessFeedbackDraft
+  ): Promise<void> {
+    if (this.commandBusy()) return;
+    this.commandBusy.set(true);
+    try {
+      const sessionId = await this.page.adoptSession();
+      if (!sessionId) throw new Error("No active session");
+      await this.commandTransport.recordFeedback(sessionId, feedback);
+      this.feedbackOpen.set(false);
+      void getNgxToast().success(
+        this.translateText("harness.commands.feedback.recorded")
+      );
+    } catch {
+      void getNgxToast().error(
+        this.translateText("harness.commands.feedback.failed")
+      );
+    } finally {
+      this.commandBusy.set(false);
+    }
+  }
+
+  /** Dispatches `/plan` from its menu action, toasts the new state and refreshes the row. */
+  private async runPlanAction(row: CommandMenuRow): Promise<void> {
+    if (this.commandBusy()) return;
+    this.commandBusy.set(true);
+    try {
+      const sessionId = await this.page.adoptSession();
+      if (!sessionId) throw new Error("No active session");
+      const execution = await this.commandTransport.execute(sessionId, {
+        line: "/plan",
+      });
+      const result = execution.result;
+      if (result.kind !== "success") {
+        this.showCommandError(result.text);
+        return;
+      }
+      if (result.text) void getNgxToast().success(result.text);
+      await this.afterDispatchSuccess(result, row, sessionId);
+      this.consumeTriggerToken();
+    } catch (error) {
+      this.showCommandError(errorMessageOf(error));
+    } finally {
+      this.commandBusy.set(false);
+    }
+  }
+
+  /**
+   * @description Sends one slash-command line through the command transport
+   * @summary Refuses attachments unless the command declares them, adopts a
+   * new conversation's session before the write, keeps draft, claim and
+   * attachments on a handler error or a failed request, and clears them only
+   * after a successful settlement.
+   * @param {string} line - complete slash-command line.
+   * @param {CommandMenuRow} [row] - resolved catalogue row, when known.
+   * @return {Promise<void>}
+   */
+  private async dispatchCommandLine(
+    line: string,
+    row?: CommandMenuRow
+  ): Promise<void> {
+    if (this.commandBusy()) return;
+    const staged = this.attachments();
+    const acceptsAttachments = row?.attachments === true;
+    if (staged.length > 0 && !acceptsAttachments) {
+      this.showCommandError(
+        this.translateText("harness.commands.attachmentsUnsupported")
+      );
+      return;
+    }
+    this.commandBusy.set(true);
+    try {
+      const sessionId = await this.page.adoptSession();
+      if (!sessionId) throw new Error("No active session");
+      const execution = await this.commandTransport.execute(sessionId, {
+        line,
+        ...(staged.length > 0 ? { attachments: staged } : {}),
+      });
+      const result = execution.result;
+      if (result.kind !== "success") {
+        this.showCommandError(result.text);
+        return;
+      }
+      await this.afterDispatchSuccess(result, row, sessionId);
+      this.clearComposer();
+    } catch (error) {
+      this.showCommandError(errorMessageOf(error));
+    } finally {
+      this.commandBusy.set(false);
+    }
+  }
+
+  /** Applies a settled command's side effects and appends its transcript row. */
+  private async afterDispatchSuccess(
+    result: CommandResult,
+    row: CommandMenuRow | undefined,
+    sessionId: string
+  ): Promise<void> {
+    if (row?.capability === "export") {
+      try {
+        await this.commandTransport.downloadExport(sessionId);
+      } catch (error) {
+        this.showCommandError(errorMessageOf(error));
+      }
+    }
+    if (row?.capability === "model" && result.kind === "success") {
+      this.applyModelResult(result.text);
+    }
+    await this.page.refreshCommandTranscript(sessionId);
+  }
+
+  /** Mirrors a `Model: <provider>/<model>` result into the model selector. */
+  private applyModelResult(text: string | undefined): void {
+    const match = /^Model:\s*([^/]+)\/(.+)$/.exec((text ?? "").trim());
+    if (!match) return;
+    const provider = match[1].trim();
+    const modelId = match[2].trim();
+    const entry =
+      this.page
+        .models()
+        .find(
+          (model) =>
+            model.id === modelId &&
+            (!model.providerId || model.providerId === provider)
+        ) ?? this.page.models().find((model) => model.id === modelId);
+    if (entry) this.page.selectModel(entry);
+  }
+
+  /** Clears the draft, claim, attachments and trigger state after success. */
+  private clearComposer(): void {
+    this.claim.set(null);
     this.attachments.set([]);
-    await this.page.sendMessage(message, staged);
+    this.clearDraftText();
+  }
+
+  /** Clears the draft text and any slash trigger token. */
+  private clearDraftText(): void {
+    this.draft.set("");
+    this.composer()?.setDraft("");
+    this.slashQuery.set(null);
+    this.commandMenuOpen.set(false);
+  }
+
+  /** Clears a typed slash trigger token from the draft, leaving plain text intact. */
+  private consumeTriggerToken(): void {
+    const draft = this.draft().trim();
+    if (draft.startsWith("/") && !/\s/.test(draft)) {
+      this.clearDraftText();
+    }
+  }
+
+  /** Shows a transient error toast with the given text. */
+  private showCommandError(text: string): void {
+    void getNgxToast().error(text);
+  }
+
+  /** Reads the slash-command row part of a command transcript message. */
+  protected commandPartOf(
+    message: AgentChatMessageView
+  ): AgentChatCommandPart | null {
+    return (
+      (message.parts ?? []).find(
+        (part): part is AgentChatCommandPart => part.kind === "command"
+      ) ?? null
+    );
+  }
+
+  /**
+   * @description Result text shown on a command transcript row
+   * @summary A linked `feedback/record` event shows its description, a linked
+   * `session/compacted` event shows its covered count and saved tokens, and
+   * every other row shows the result `text`.
+   * @param {AgentChatCommandPart} part - projected command row part.
+   * @return {string} the display text.
+   */
+  protected commandResultText(part: AgentChatCommandPart): string {
+    const linked = part.linked;
+    if (linked?.type === "feedback/record") {
+      const description = linked.payload?.["description"];
+      if (typeof description === "string" && description.trim().length > 0) {
+        return description;
+      }
+      const category = linked.payload?.["category"];
+      return typeof category === "string" && category.length > 0
+        ? this.translateText(`harness.commands.feedback.category.${category}`)
+        : "";
+    }
+    if (linked?.type === "session/compacted") {
+      const covered = Number(linked.payload?.["coveredMessageCount"] ?? 0);
+      const before = Number(linked.payload?.["tokensBefore"] ?? 0);
+      const after = Number(linked.payload?.["tokensAfter"] ?? 0);
+      return this.translateText("harness.commands.row.compacted", {
+        count: covered,
+        tokens: Math.max(0, before - after),
+      });
+    }
+    return part.text ?? "";
   }
 
   /** Stages the files picked with the attach button. */

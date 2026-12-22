@@ -1,0 +1,58 @@
+<div
+  [class]="elementClass()"
+  [attr.data-uid]="uid()"
+  data-testid="harness-command-popup-select"
+  [attr.aria-label]="title()"
+>
+  <div [class]="theme.search">
+    <ngx-decaf-input
+      #searchInput
+      type="search"
+      [name]="uid() + '-search'"
+      [for]="searchId()"
+      [className]="theme.searchField"
+      [placeholder]="searchPlaceholder()"
+      [value]="search()"
+      data-testid="harness-command-popup-search"
+      (inputEvent)="handleSearch($event.value)"
+      (keydown)="onKeydown($event)"
+    />
+  </div>
+  @if (filtered().length > 0) {
+    <ul
+      [id]="listId()"
+      [class]="theme.list"
+      role="listbox"
+      [attr.aria-label]="title()"
+      data-testid="harness-command-popup-list"
+    >
+      @for (option of filtered(); track option.id; let index = $index) {
+        <li
+          [id]="optionId(index)"
+          role="option"
+          [attr.aria-selected]="index === activeIndex() ? 'true' : 'false'"
+          [attr.data-option-id]="option.id"
+          [class]="index === activeIndex() ? theme.optionActive : theme.option"
+          data-testid="harness-command-popup-option"
+          (mousedown)="$event.preventDefault()"
+          (mousemove)="setActive(index)"
+          (click)="choose(option)"
+        >
+          <span [class]="theme.optionBody">
+            <span [class]="theme.optionLabel" data-slot="label">{{ option.label }}</span>
+            @if (option.detail) {
+              <span [class]="theme.optionDetail" data-slot="detail">{{ option.detail }}</span>
+            }
+          </span>
+          @if (option.active) {
+            <span [class]="theme.check" data-slot="check" aria-hidden="true"></span>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <p [class]="theme.empty" role="status" data-testid="harness-command-popup-empty">
+      {{ options().length === 0 ? emptyLabel() : noResultsLabel() }}
+    </p>
+  }
+</div>

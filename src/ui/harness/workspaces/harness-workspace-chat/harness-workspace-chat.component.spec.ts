@@ -4,17 +4,32 @@
  * id of a live message, and the message id itself for a reopened one. Roll back retracts the first user
  * message that the session log, not the screen, holds after the reply.
  */
-import { ElementRef, signal } from '@angular/core';
+import { ElementRef, computed, signal } from '@angular/core';
+import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { NgxTranslateService } from '@decaf-ts/for-angular';
-import { AgentChatService } from '@harness/agent';
+import { Router, provideRouter } from '@angular/router';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { NgxMediaService, NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BUILTIN_COMMAND_DEFINITION_IDS } from '@decaf-ts/harness/shared';
+import type { CommandDescriptor } from '@decaf-ts/harness/shared';
+import { AGENT_COMMAND_TRANSPORT, AgentChatService, agentChatMessagesFromUI } from '@harness/agent';
 import type { AgentChatMessageView } from '@harness/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HarnessPreferencesService } from '../../settings/harness-preferences.service';
 import { HARNESS_WORKSPACE_API } from '../workspace-api';
+import { sessionTranscript } from '../harness-session-transcript';
 import { WorkspaceService } from '../workspace.service';
 import { HarnessWorkspaceChatComponent } from './harness-workspace-chat.component';
+
+const COMMAND_TRANSPORT = {
+  list: vi.fn(async () => []),
+  execute: vi.fn(),
+  recordFeedback: vi.fn(),
+  downloadExport: vi.fn(),
+  onCatalogChange: vi.fn(() => () => undefined),
+};
 
 /** Handlers the template binds to the message actions. */
 interface MessageHandlers {
@@ -45,6 +60,7 @@ describe('HarnessWorkspaceChatComponent message ids', () => {
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: HARNESS_WORKSPACE_API, useValue: {} },
         { provide: HarnessPreferencesService, useValue: {} },
+        { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
         { provide: WorkspaceService, useValue: page },
         {
           provide: AgentChatService,
@@ -143,6 +159,7 @@ describe('HarnessWorkspaceChatComponent roll back against the session log', () =
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: HARNESS_WORKSPACE_API, useValue: api },
         { provide: HarnessPreferencesService, useValue: {} },
+        { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
         {
           provide: AgentChatService,
@@ -218,5 +235,817 @@ describe('HarnessWorkspaceChatComponent roll back against the session log', () =
 
     await vi.waitFor(() => expect(error()).toBeTruthy());
     expect(api.rewindSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('HarnessWorkspaceChatComponent command plane', () => {
+  const EN_JSON = JSON.parse(
+    readFileSync(join(process.cwd(), 'src/assets/i18n/en.json'), 'utf8')
+  ) as Record<string, any>;
+
+  function lookup(key: string, params?: Record<string, unknown>): string {
+    let value: any = EN_JSON;
+    for (const segment of key.split('.')) {
+      value = value?.[segment];
+      if (value === undefined) break;
+    }
+    const text = typeof value === 'string' ? value : key;
+    if (!params) return text;
+    return text.replace(/\{(\w+)\}/g, (match, name: string) =>
+      params[name] !== undefined ? String(params[name]) : match
+    );
+  }
+
+  const builtin = (
+    name: string,
+    extra: Partial<CommandDescriptor> = {}
+  ): CommandDescriptor => {
+    const definitionId = (
+      BUILTIN_COMMAND_DEFINITION_IDS as unknown as Record<string, string>
+    )[name];
+    return {
+      id: definitionId,
+      name,
+      definitionId,
+      enabled: true,
+      available: true,
+      ...extra,
+    };
+  };
+
+  const CATALOGUE: CommandDescriptor[] = [
+    builtin('compact', { description: 'Compact older conversation history' }),
+    builtin('export', { description: 'Download this Session log as a ZIP archive' }),
+    builtin('feedback', {
+      description: 'Record feedback about this session',
+      input: { hint: '<text>' },
+    }),
+    builtin('goal', {
+      description: 'Set or view the goal for a long-running task',
+      input: { hint: '[<objective>|clear|edit <objective>|pause|resume]', attachments: true },
+    }),
+    builtin('model', {
+      description: 'Select the model for this conversation',
+      input: { hint: '<model>' },
+    }),
+    builtin('permission', {
+      description: 'Switch the permission preset (sandbox mode + approval policy)',
+      input: { hint: '<preset>' },
+    }),
+    builtin('plan', {
+      description: 'Enter or leave plan mode',
+      input: { hint: '[on|off]' },
+    }),
+  ];
+
+  const api = {
+    listWorkspaces: vi.fn(),
+    branch: vi.fn(),
+    listSessions: vi.fn(),
+    aiProviders: vi.fn(),
+    history: vi.fn(),
+    setSessionSettings: vi.fn(),
+    isPluginEnabled: vi.fn(),
+    filesSettings: vi.fn(),
+    filesSearch: vi.fn(),
+    costTotals: vi.fn(),
+    aiBudget: vi.fn(),
+    startEventStream: vi.fn(),
+    rewindSession: vi.fn(),
+    forkSession: vi.fn(),
+    terminalInteractions: vi.fn(),
+    answerTerminalInteraction: vi.fn(),
+    cancelTerminalInteraction: vi.fn(),
+  };
+
+  const transport = {
+    list: vi.fn(),
+    execute: vi.fn(),
+    recordFeedback: vi.fn(),
+    downloadExport: vi.fn(),
+    onCatalogChange: vi.fn(),
+  };
+
+  const sdkMessages = signal<any[]>([]);
+  const chat = {
+    messages: computed(() => agentChatMessagesFromUI(sdkMessages() as any)),
+    running: signal(false),
+    error: signal<string | null>(null),
+    sessionId: 'new-session',
+    chat: {
+      get messages(): any[] {
+        return sdkMessages();
+      },
+      set messages(value: any[]) {
+        sdkMessages.set(value);
+      },
+    },
+    configure: vi.fn(),
+    reset: vi.fn(),
+    send: vi.fn(async () => undefined),
+    editMessage: vi.fn(),
+    cancel: vi.fn(async () => undefined),
+  };
+
+  let fixture: ComponentFixture<HarnessWorkspaceChatComponent>;
+  let page: WorkspaceService;
+  let toastSuccess: ReturnType<typeof vi.spyOn>;
+  let toastError: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    transport.list.mockResolvedValue(CATALOGUE);
+    transport.execute.mockResolvedValue({
+      commandId: 'c1',
+      result: { kind: 'success', text: 'Done' },
+    });
+    transport.recordFeedback.mockResolvedValue({ seq: 4 });
+    transport.downloadExport.mockResolvedValue(undefined);
+    transport.onCatalogChange.mockReturnValue(() => undefined);
+    api.listWorkspaces.mockResolvedValue([]);
+    api.listSessions.mockResolvedValue([]);
+    api.aiProviders.mockResolvedValue([
+      {
+        id: 'mock',
+        label: 'Mock',
+        models: ['mock-model'],
+        defaultModel: 'mock-model',
+        active: true,
+      },
+    ]);
+    api.history.mockResolvedValue([]);
+    api.isPluginEnabled.mockResolvedValue(false);
+    api.filesSettings.mockResolvedValue({ enabled: false });
+    api.terminalInteractions.mockResolvedValue([]);
+    api.answerTerminalInteraction.mockResolvedValue({});
+    api.branch.mockResolvedValue({ branch: null });
+    sdkMessages.set([]);
+    chat.running.set(false);
+    chat.error.set(null);
+    TestBed.configureTestingModule({
+      imports: [HarnessWorkspaceChatComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: HARNESS_WORKSPACE_API, useValue: api },
+        { provide: AGENT_COMMAND_TRANSPORT, useValue: transport },
+        { provide: AgentChatService, useValue: chat },
+        {
+          provide: HarnessPreferencesService,
+          useValue: {
+            branding: signal({ heroHeadline: '', heroBadge: '' }),
+            workspace: signal({ turnRailThreshold: 0 }),
+          },
+        },
+        {
+          provide: NgxTranslateService,
+          useValue: { instant: (key: string, params?: Record<string, unknown>) => lookup(key, params) },
+        },
+        {
+          provide: NgxMediaService,
+          useValue: {
+            isDarkModeSignal: signal(false),
+            toggleClass: (elementRef: ElementRef<HTMLElement>, className: string, enabled: boolean) =>
+              elementRef.nativeElement.classList.toggle(className, enabled),
+          },
+        },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', EN_JSON);
+    translate.setDefaultLang('en');
+    translate.use('en');
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    toastSuccess = vi.spyOn(getNgxToast(), 'success').mockResolvedValue(undefined as never);
+    toastError = vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never);
+    page = TestBed.inject(WorkspaceService);
+    page.activeWorkspaceId.set('ws-1');
+    page.activeSessionId.set(null);
+    page.openTabs.set([]);
+    fixture = TestBed.createComponent(HarnessWorkspaceChatComponent);
+    fixture.detectChanges();
+    await flushAll();
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+  });
+
+  async function flushAll(): Promise<void> {
+    await fixture.whenStable();
+    for (let index = 0; index < 4; index += 1) await Promise.resolve();
+    fixture.detectChanges();
+  }
+
+  function root(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function textarea(): HTMLTextAreaElement {
+    return root().querySelector('ngx-decaf-text-area textarea') as HTMLTextAreaElement;
+  }
+
+  function typeInto(value: string): void {
+    const input = textarea();
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+  }
+
+  function pressKey(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    textarea().dispatchEvent(event);
+    fixture.detectChanges();
+    return event;
+  }
+
+  function optionButton(name: string): HTMLButtonElement {
+    return root().querySelector(
+      `[data-testid="chat-slash-command-${name}"] button`
+    ) as HTMLButtonElement;
+  }
+
+  function plusButton(): HTMLButtonElement {
+    return root().querySelector(
+      'ngx-decaf-button[data-action="command-menu"] button'
+    ) as HTMLButtonElement;
+  }
+
+  function sendButton(): HTMLButtonElement {
+    return root().querySelector(
+      'ngx-decaf-button[data-action="send"] button'
+    ) as HTMLButtonElement;
+  }
+
+  async function openMenuWithSlash(): Promise<void> {
+    typeInto('/');
+    await flushAll();
+  }
+
+  async function openMenuWithPlus(): Promise<void> {
+    plusButton().click();
+    await flushAll();
+  }
+
+  it('C11 slash at start and the plus button open the same menu', async () => {
+    typeInto('hello /');
+    await flushAll();
+    expect(root().querySelector('[data-testid="chat-slash-commands"]')).toBeNull();
+
+    typeInto('');
+    await flushAll();
+    await openMenuWithSlash();
+    const listbox = root().querySelector('[data-testid="chat-slash-commands"]');
+    expect(listbox?.getAttribute('role')).toBe('listbox');
+    const firstMenu = Array.from(root().querySelectorAll('[data-command-index]')).map((option) =>
+      option.getAttribute('data-command')
+    );
+    expect(firstMenu).toEqual([
+      'file',
+      'goal',
+      'plan',
+      'feedback',
+      'compact',
+      'permission',
+      'model',
+      'export',
+    ]);
+    pressKey('Escape');
+    await flushAll();
+    expect(root().querySelector('[data-testid="chat-slash-commands"]')).toBeNull();
+    expect(document.activeElement).toBe(textarea());
+
+    await openMenuWithPlus();
+    const plusMenu = root().querySelector('[data-testid="chat-slash-commands"]');
+    expect(plusMenu?.getAttribute('role')).toBe('listbox');
+    expect(
+      Array.from(root().querySelectorAll('[data-command-index]')).map((option) =>
+        option.getAttribute('data-command')
+      )
+    ).toEqual(firstMenu);
+    expect(transport.execute).not.toHaveBeenCalled();
+    expect(chat.send).not.toHaveBeenCalled();
+    expect(page.activeSessionId()).toBeNull();
+  });
+
+  it('C14 menu keys stay in the textarea and move the highlight with aria-activedescendant', async () => {
+    await openMenuWithSlash();
+    const input = textarea();
+    input.focus();
+    expect(input.getAttribute('aria-controls')).toBe('workspace-command-menu-listbox');
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    expect(input.getAttribute('aria-activedescendant')).toBe('workspace-command-menu-option-0');
+    expect(document.activeElement).toBe(input);
+    pressKey('ArrowDown');
+    await flushAll();
+    expect(input.getAttribute('aria-activedescendant')).toBe('workspace-command-menu-option-1');
+    pressKey('ArrowUp');
+    pressKey('ArrowUp');
+    await flushAll();
+    expect(input.getAttribute('aria-activedescendant')).toBe('workspace-command-menu-option-7');
+    pressKey('Tab');
+    await flushAll();
+    expect(root().querySelector('[data-testid="chat-slash-commands"]')).toBeNull();
+    expect(root().querySelector('[data-testid="workspace-command-row"]')).toBeNull();
+    expect(transport.execute).toHaveBeenCalledWith('new-session', { line: '/export' });
+  });
+
+  it('C16 popup select filters and opens on the current value', async () => {
+    const selectModel = vi.spyOn(page, 'selectModel');
+    await openMenuWithSlash();
+    optionButton('model').click();
+    await flushAll();
+    const popup = root().querySelector('[data-testid="harness-command-popup-select"]');
+    expect(popup).not.toBeNull();
+    const search = popup?.querySelector('ngx-decaf-input input') as HTMLInputElement;
+    expect(document.activeElement).toBe(search);
+    const modelOptions = Array.from(root().querySelectorAll('[data-testid="harness-command-popup-option"]'));
+    expect(modelOptions.map((option) => option.getAttribute('data-option-id'))).toEqual(['mock-model']);
+    expect(modelOptions[0].getAttribute('aria-selected')).toBe('true');
+    expect(modelOptions[0].querySelector('[data-slot="check"]')).not.toBeNull();
+
+    search.value = 'zzz';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(root().querySelector('[data-testid="harness-command-popup-empty"]')?.textContent).toContain(
+      'No matching options'
+    );
+    search.value = 'mock';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    (
+      root().querySelector('[data-option-id="mock-model"]') as HTMLElement
+    ).click();
+    await flushAll();
+    expect(selectModel).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'mock-model', providerId: 'mock' })
+    );
+    expect(root().querySelector('[data-testid="harness-command-popup-select"]')).toBeNull();
+    expect(textarea().value).toBe('/');
+    selectModel.mockRestore();
+
+    await openMenuWithPlus();
+    optionButton('permission').click();
+    await flushAll();
+    const permissionOptions = Array.from(
+      root().querySelectorAll('[data-testid="harness-command-popup-option"]')
+    );
+    expect(permissionOptions).toHaveLength(4);
+    expect(permissionOptions[1].getAttribute('data-option-id')).toBe('edits');
+    expect(permissionOptions[1].getAttribute('aria-selected')).toBe('true');
+    (root().querySelector('[data-option-id="auto"]') as HTMLElement).click();
+    await flushAll();
+    expect(page.approvalMode()).toBe('auto');
+    expect(textarea().value).toBe('/');
+  });
+
+  it('C17 File opens the picker and Plan toggles plan mode', async () => {
+    await openMenuWithSlash();
+    const fileInput = root().querySelector(
+      'ngx-decaf-chat-attachment-input input[type="file"]'
+    ) as HTMLInputElement;
+    const clickFile = vi.spyOn(fileInput, 'click').mockImplementation(() => undefined);
+    optionButton('file').click();
+    await flushAll();
+    expect(clickFile).toHaveBeenCalledTimes(1);
+    expect(root().querySelector('[data-testid="chat-slash-commands"]')).toBeNull();
+    clickFile.mockRestore();
+
+    transport.execute.mockResolvedValueOnce({
+      commandId: 'plan-1',
+      result: { kind: 'success', text: 'Plan mode on' },
+    });
+    await openMenuWithPlus();
+    optionButton('plan').click();
+    await flushAll();
+    expect(transport.execute).toHaveBeenCalledWith('new-session', { line: '/plan' });
+    expect(toastSuccess).toHaveBeenCalledWith('Plan mode on');
+
+    transport.execute.mockResolvedValueOnce({
+      commandId: 'plan-2',
+      result: { kind: 'success', text: 'Plan mode off' },
+    });
+    await openMenuWithPlus();
+    optionButton('plan').click();
+    await flushAll();
+    expect(toastSuccess).toHaveBeenCalledWith('Plan mode off');
+  });
+
+  it('C18 leadingInput rows claim the draft and Send dispatches', async () => {
+    await openMenuWithSlash();
+    pressKey('ArrowDown');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    const chip = root().querySelector('[data-testid="harness-command-claim-chip"]');
+    expect(chip).not.toBeNull();
+    expect(chip?.textContent).toContain('/goal');
+    expect(chip?.querySelector('[data-slot="hint"]')?.textContent).toContain('[<objective>');
+    expect(textarea().value).toBe('');
+    expect(root().querySelector('[data-testid="chat-slash-commands"]')).toBeNull();
+
+    transport.execute.mockResolvedValueOnce({
+      commandId: 'goal-1',
+      result: { kind: 'success', text: 'Goal set.' },
+    });
+    typeInto('ship it');
+    sendButton().click();
+    await flushAll();
+    expect(transport.execute).toHaveBeenCalledWith('new-session', { line: '/goal ship it' });
+    expect(chat.send).not.toHaveBeenCalled();
+    expect(root().querySelector('[data-testid="harness-command-claim-chip"]')).toBeNull();
+    expect(textarea().value).toBe('');
+    expect(page.activeSessionId()).toBe('new-session');
+    expect(page.openTabs().some((tab) => tab.sessionId === 'new-session')).toBe(true);
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/workspace', 'ws-1'], {
+      queryParams: { sessionId: 'new-session' },
+    });
+
+    transport.execute.mockResolvedValueOnce({
+      commandId: 'goal-2',
+      result: { kind: 'success', text: 'No goal is currently set' },
+    });
+    await openMenuWithPlus();
+    typeInto('/goal ');
+    await flushAll();
+    const feedbackClaim = root().querySelector('[data-testid="harness-command-claim-chip"]');
+    expect(feedbackClaim?.textContent).toContain('/goal');
+    sendButton().click();
+    await flushAll();
+    expect(transport.execute).toHaveBeenLastCalledWith('new-session', { line: '/goal' });
+
+    transport.execute.mockResolvedValueOnce({
+      commandId: 'feedback-1',
+      result: { kind: 'success', text: 'Feedback recorded for session new-session' },
+    });
+    typeInto('/feedback ');
+    await flushAll();
+    const chipFeedback = root().querySelector('[data-testid="harness-command-claim-chip"]');
+    expect(chipFeedback?.textContent).toContain('/feedback');
+    expect(chipFeedback?.querySelector('[data-slot="hint"]')?.textContent).toContain('<text>');
+    typeInto('great feature');
+    sendButton().click();
+    await flushAll();
+    expect(transport.execute).toHaveBeenLastCalledWith('new-session', {
+      line: '/feedback great feature',
+    });
+  });
+
+  it('C19 execute rows dispatch immediately', async () => {
+    await openMenuWithSlash();
+    optionButton('compact').click();
+    await flushAll();
+    expect(transport.execute).toHaveBeenCalledWith('new-session', { line: '/compact' });
+    expect(textarea().value).toBe('');
+    expect(root().querySelector('[data-testid="chat-slash-commands"]')).toBeNull();
+
+    const history = [
+      {
+        id: 's:1',
+        sessionId: 'new-session',
+        seq: 1,
+        ts: 1000,
+        type: 'command/run',
+        payload: { commandId: 'export-1', name: 'export' },
+      },
+      {
+        id: 's:2',
+        sessionId: 'new-session',
+        seq: 2,
+        ts: 1001,
+        type: 'command/done',
+        payload: { commandId: 'export-1', result: { kind: 'success', text: 'Export ready' } },
+      },
+    ];
+    api.history.mockResolvedValue(history);
+    transport.execute.mockResolvedValueOnce({
+      commandId: 'export-1',
+      result: { kind: 'success', text: 'Session log download requested: /sessions/new-session/export' },
+    });
+    await openMenuWithPlus();
+    typeInto('/exp');
+    await flushAll();
+    optionButton('export').click();
+    await flushAll();
+    expect(transport.execute).toHaveBeenLastCalledWith('new-session', { line: '/export' });
+    expect(textarea().value).toBe('');
+  });
+
+  it('C44 export downloads the archive', async () => {
+    api.history.mockResolvedValue([
+      {
+        id: 's:1',
+        sessionId: 'new-session',
+        seq: 1,
+        ts: 1000,
+        type: 'command/run',
+        payload: { commandId: 'export-1', name: 'export', definitionId: 'harness.command.export' },
+      },
+      {
+        id: 's:2',
+        sessionId: 'new-session',
+        seq: 2,
+        ts: 1001,
+        type: 'command/done',
+        payload: {
+          commandId: 'export-1',
+          result: { kind: 'success', text: 'Session log download requested' },
+        },
+      },
+    ]);
+    transport.execute.mockResolvedValueOnce({
+      commandId: 'export-1',
+      result: { kind: 'success', text: 'Session log download requested' },
+    });
+    await openMenuWithSlash();
+    optionButton('export').click();
+    await flushAll();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root().querySelectorAll('[data-testid="workspace-command-row"]')).toHaveLength(1);
+    });
+    expect(transport.downloadExport).toHaveBeenCalledWith('new-session');
+    expect(root().querySelector('[data-testid="workspace-command-row"]')?.textContent).toContain('/export');
+  });
+
+  it('C21 an error keeps the draft claim and attachments', async () => {
+    await openMenuWithSlash();
+    pressKey('ArrowDown');
+    pressKey('Enter');
+    await flushAll();
+    typeInto('ship it');
+    (
+      fixture.componentInstance as unknown as { handleFilesSelected(files: File[]): void }
+    ).handleFilesSelected([new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
+    fixture.detectChanges();
+    expect(root().querySelector('ngx-decaf-chat-attachment-preview')).not.toBeNull();
+
+    transport.execute.mockResolvedValueOnce({
+      commandId: 'goal-err',
+      result: { kind: 'error', text: 'goal failed' },
+    });
+    sendButton().click();
+    await flushAll();
+    expect(toastError).toHaveBeenCalledWith('goal failed');
+    expect(textarea().value).toBe('ship it');
+    expect(root().querySelector('[data-testid="harness-command-claim-chip"]')).not.toBeNull();
+    expect(root().querySelector('ngx-decaf-chat-attachment-preview')?.textContent).toContain('notes.txt');
+
+    transport.execute.mockRejectedValueOnce(new Error('network down'));
+    sendButton().click();
+    await flushAll();
+    expect(toastError).toHaveBeenCalledWith('network down');
+    expect(textarea().value).toBe('ship it');
+    expect(root().querySelector('[data-testid="harness-command-claim-chip"]')).not.toBeNull();
+    expect(root().querySelector('ngx-decaf-chat-attachment-preview')).not.toBeNull();
+  });
+
+  it('C22 undeclared attachments are refused before dispatch', async () => {
+    (
+      fixture.componentInstance as unknown as { handleFilesSelected(files: File[]): void }
+    ).handleFilesSelected([new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
+    fixture.detectChanges();
+    typeInto('/compact ');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    expect(toastError).toHaveBeenCalledWith('This command does not accept attachments.');
+    expect(transport.execute).not.toHaveBeenCalled();
+    expect(textarea().value).toBe('/compact ');
+    expect(root().querySelector('ngx-decaf-chat-attachment-preview')).not.toBeNull();
+  });
+
+  it('C23 a typed command line is dispatched not sent as a message', async () => {
+    typeInto('/compact ');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    expect(transport.execute).toHaveBeenCalledWith('new-session', { line: '/compact' });
+    expect(chat.send).not.toHaveBeenCalled();
+    expect(page.queued()).toHaveLength(0);
+  });
+
+  it('C24 an unknown typed command is never downgraded to a prompt', async () => {
+    typeInto('/nope ');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    expect(toastError).toHaveBeenCalledWith('Unknown command: /nope');
+    expect(textarea().value).toBe('/nope ');
+    expect(transport.execute).not.toHaveBeenCalled();
+    expect(chat.send).not.toHaveBeenCalled();
+  });
+
+  it('C29 bare feedback opens the dialog and submits', async () => {
+    await openMenuWithSlash();
+    optionButton('feedback').click();
+    await flushAll();
+    expect(root().querySelector('[data-testid="modal-dialog"]')).not.toBeNull();
+    const chips = root().querySelectorAll('[data-testid^="harness-feedback-category-"]');
+    expect(chips).toHaveLength(7);
+    (
+      root().querySelector('[data-testid="harness-feedback-category-product-interaction"]') as HTMLElement
+    ).click();
+    fixture.detectChanges();
+    (root().querySelector('[data-testid="harness-feedback-submit"] button') as HTMLElement).click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(transport.recordFeedback).toHaveBeenCalledTimes(1);
+    });
+    expect(transport.recordFeedback).toHaveBeenCalledWith('new-session', {
+      category: 'product-interaction',
+    });
+    expect(toastSuccess).toHaveBeenCalledWith('Thanks for your feedback');
+    await flushAll();
+    expect(root().querySelector('[data-testid="modal-dialog"]')).toBeNull();
+    expect(sdkMessages()).toHaveLength(0);
+    expect(transport.execute).not.toHaveBeenCalled();
+
+    typeInto('/feedback');
+    await flushAll();
+    pressKey('Escape');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    expect(root().querySelector('[data-testid="modal-dialog"]')).not.toBeNull();
+    (root().querySelector('[data-testid="harness-feedback-submit"] button') as HTMLElement).click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(transport.recordFeedback).toHaveBeenCalledTimes(2);
+    });
+    expect(transport.recordFeedback).toHaveBeenLastCalledWith('new-session', {});
+    await flushAll();
+    expect(root().querySelector('[data-testid="modal-dialog"]')).toBeNull();
+    expect(sdkMessages()).toHaveLength(0);
+  });
+
+  it('C41 a new conversation lists commands and creates the session on dispatch', async () => {
+    expect(transport.list).toHaveBeenCalledWith('new-session');
+    expect(transport.execute).not.toHaveBeenCalled();
+    await openMenuWithPlus();
+    expect(transport.execute).not.toHaveBeenCalled();
+    expect(page.activeSessionId()).toBeNull();
+    optionButton('compact').click();
+    await flushAll();
+    expect(transport.execute).toHaveBeenCalledWith('new-session', { line: '/compact' });
+    expect(page.activeSessionId()).toBe('new-session');
+  });
+
+  it('C42 a command sent during a turn is dispatched not queued', async () => {
+    chat.running.set(true);
+    fixture.detectChanges();
+    typeInto('/compact ');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    expect(transport.execute).toHaveBeenCalledWith('new-session', { line: '/compact' });
+    expect(page.queued()).toHaveLength(0);
+    expect(chat.send).not.toHaveBeenCalled();
+  });
+
+  it('C43 a finished command shows one transcript row', async () => {
+    const events = [
+      {
+        id: 's:1',
+        sessionId: 'new-session',
+        seq: 1,
+        ts: 1000,
+        type: 'command/run',
+        payload: {
+          commandId: 'goal-1',
+          name: 'goal',
+          definitionId: 'harness.command.goal',
+          rawInput: ' ship it',
+        },
+      },
+      {
+        id: 's:2',
+        sessionId: 'new-session',
+        seq: 2,
+        ts: 1001,
+        type: 'command/done',
+        payload: { commandId: 'goal-1', result: { kind: 'success', text: 'Goal set.' } },
+      },
+    ];
+    api.history.mockResolvedValue(events);
+    transport.execute.mockResolvedValueOnce({
+      commandId: 'goal-1',
+      result: { kind: 'success', text: 'Goal set.' },
+    });
+    typeInto('/goal ship it');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root().querySelectorAll('[data-testid="workspace-command-row"]')).toHaveLength(1);
+    });
+    const row = root().querySelector('[data-testid="workspace-command-row"]') as HTMLElement;
+    expect(row.textContent).toContain('/goal');
+    expect(row.textContent).toContain('ship it');
+    expect(row.textContent).toContain('Goal set.');
+    expect(row.querySelector('[data-slot="command-actions"]')).toBeNull();
+    const reopened = sessionTranscript(events).messages as unknown as Array<Record<string, any>>;
+    const reopenedCommand = reopened.find((message) => String(message['id']).startsWith('command:'));
+    expect(reopenedCommand?.['id']).toBe('command:goal-1');
+    expect(sdkMessages().some((message) => message['id'] === reopenedCommand?.['id'])).toBe(true);
+  });
+
+  it('C43 a linked compaction event shows its counts and a linked feedback shows its description', async () => {
+    api.history.mockResolvedValue([
+      {
+        id: 's:1',
+        sessionId: 'new-session',
+        seq: 1,
+        ts: 1000,
+        type: 'command/run',
+        payload: { commandId: 'compact-1', name: 'compact', definitionId: 'harness.command.compact' },
+      },
+      {
+        id: 's:2',
+        sessionId: 'new-session',
+        seq: 2,
+        ts: 1001,
+        type: 'session/compacted',
+        payload: { coveredMessageCount: 4, tokensBefore: 1000, tokensAfter: 800 },
+      },
+      {
+        id: 's:3',
+        sessionId: 'new-session',
+        seq: 3,
+        ts: 1002,
+        type: 'command/done',
+        payload: {
+          commandId: 'compact-1',
+          result: { kind: 'success', text: 'Compacted 4 history items (~200 tokens).', sourceEventSeq: 2 },
+        },
+      },
+    ]);
+    transport.execute.mockResolvedValueOnce({
+      commandId: 'compact-1',
+      result: { kind: 'success', text: 'Compacted 4 history items (~200 tokens).', sourceEventSeq: 2 },
+    });
+    typeInto('/compact ');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root().querySelectorAll('[data-testid="workspace-command-row"]')).toHaveLength(1);
+    });
+    expect(root().querySelector('[data-testid="workspace-command-row"]')?.textContent).toContain(
+      'Compacted 4 history items (~200 tokens)'
+    );
+
+    api.history.mockResolvedValue([
+      {
+        id: 's:4',
+        sessionId: 'new-session',
+        seq: 4,
+        ts: 2000,
+        type: 'command/run',
+        payload: { commandId: 'feedback-1', name: 'feedback' },
+      },
+      {
+        id: 's:5',
+        sessionId: 'new-session',
+        seq: 5,
+        ts: 2001,
+        type: 'feedback/record',
+        payload: { source: 'command', description: 'key [REDACTED]' },
+      },
+      {
+        id: 's:6',
+        sessionId: 'new-session',
+        seq: 6,
+        ts: 2002,
+        type: 'command/done',
+        payload: {
+          commandId: 'feedback-1',
+          result: { kind: 'success', text: 'Feedback recorded for session new-session', sourceEventSeq: 5 },
+        },
+      },
+    ]);
+    transport.execute.mockResolvedValueOnce({
+      commandId: 'feedback-1',
+      result: { kind: 'success', text: 'Feedback recorded for session new-session', sourceEventSeq: 5 },
+    });
+    typeInto('/feedback key sk-abc');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root().querySelectorAll('[data-testid="workspace-command-row"]')).toHaveLength(2);
+    });
+    const rows = Array.from(root().querySelectorAll('[data-testid="workspace-command-row"]'));
+    expect(rows[1].textContent).toContain('key [REDACTED]');
+    expect(rows[1].textContent).not.toContain('Feedback recorded for session');
   });
 });

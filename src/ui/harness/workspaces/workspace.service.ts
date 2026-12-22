@@ -28,7 +28,7 @@ import type { LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from 
 import { filter } from 'rxjs';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import type { TerminalInteractionSnapshot } from '@decaf-ts/for-angular/terminal';
-import { mergeActionTranscript, nextUserMessageId, sessionTranscript } from './harness-session-transcript';
+import { mergeActionTranscript, mergeCommandTranscript, nextUserMessageId, sessionTranscript } from './harness-session-transcript';
 import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
@@ -726,6 +726,18 @@ export class WorkspaceService {
       this.persistQueue(sessionId, next);
       return;
     }
+    await this.adoptSession();
+    await this.chat.send(message, attachments, [], this.modelSelection());
+  }
+
+  /**
+   * @description Adopt the chat's session id as the active session
+   * @summary A first send or command dispatch in a new conversation sets the
+   * active session id, opens its tab and mirrors `?sessionId=` in the route so
+   * a reload reopens the conversation. No-op when a session is already active.
+   * @return {Promise<string | null>} the active session id, or `null` when none exists.
+   */
+  async adoptSession(): Promise<string | null> {
     if (!this.activeSessionId()) {
       const sessionId = this.chat.sessionId;
       if (sessionId) {
@@ -735,7 +747,37 @@ export class WorkspaceService {
         await this.navigateToRoute(this.activeWorkspaceId(), sessionId);
       }
     }
-    await this.chat.send(message, attachments, [], this.modelSelection());
+    return this.activeSessionId() ?? this.chat.sessionId ?? null;
+  }
+
+  /**
+   * @description Re-read the durable history and append a slash-command row
+   * @summary Follows {@link WorkspaceService.appendActionTranscript}: the log
+   * is re-read, the context reading and turn events are refreshed, and the
+   * command rows not already rendered are appended to the live transcript
+   * without a reload. A stale response or a running turn leaves it untouched.
+   * @param {string} sessionId - session whose command just settled.
+   * @return {Promise<void>}
+   */
+  async refreshCommandTranscript(sessionId?: string | null): Promise<void> {
+    const id = sessionId ?? this.activeSessionId();
+    if (!id) return;
+    const seq = ++this.transcriptSeq;
+    try {
+      const events = await this.api.history(id);
+      if (seq !== this.transcriptSeq || this.activeSessionId() !== id) return;
+      const list = Array.isArray(events) ? events : [];
+      this.applyContextReading(id, list);
+      this.turnEvents.update((current) =>
+        list.reduce((merged, event) => mergeTurnEvent(merged, event), current)
+      );
+      const sdk = this.sdkChat();
+      if (sdk && !this.chat.running()) {
+        sdk.messages = mergeCommandTranscript(list, sdk.messages);
+      }
+    } catch {
+      // The command row still renders when the session is reopened.
+    }
   }
 
   /**

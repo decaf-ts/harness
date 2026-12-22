@@ -1,0 +1,29 @@
+<div
+  [class]="elementClass()"
+  [attr.data-uid]="uid()"
+  [attr.data-command]="command() || null"
+  data-testid="harness-command-claim-chip"
+>
+  <span [class]="theme.token" data-slot="token">{{ tokenLabel() }}</span>
+  @if (title()) {
+    <span [class]="theme.title" data-slot="title">{{ title() }}</span>
+  }
+  @if (hint()) {
+    <span [class]="theme.hint" data-slot="hint">{{ hint() }}</span>
+  }
+  <ngx-decaf-button
+    type="button"
+    [unstyled]="true"
+    [className]="theme.remove"
+    [ariaLabel]="
+      'harness.commands.claim.remove' | translate: { command: removeLabelName() }
+    "
+    [attr.title]="
+      'harness.commands.claim.remove' | translate: { command: removeLabelName() }
+    "
+    data-testid="harness-command-claim-remove"
+    (clickEvent)="handleRemove()"
+  >
+    <ngx-decaf-icon name="x" [size]="12" aria-hidden="true" />
+  </ngx-decaf-button>
+</div>
