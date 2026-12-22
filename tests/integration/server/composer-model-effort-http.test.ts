@@ -193,4 +193,22 @@ describe("the composer's model reaches the turn", () => {
       )
     ).toMatchObject({ reasoning_effort: "medium" });
   });
+
+  it("keeps the provider and effort in a fork", async () => {
+    const id = await newSession();
+    const pick = { provider: "deepseek", model: "deepseek-v4-pro", reasoningEffort: "high" };
+    await send(id, pick);
+    await turnRequests(1);
+    const events = await waitFor(
+      async () =>
+        (await request<Array<{ type: string; id: string }>>(`${baseUrl}/sessions/${id}/events`)).body,
+      (list) => list.some((event) => event.type === "turn/end"),
+      20000
+    );
+    const messageId = events.find((event) => event.type === "user/message")!.id;
+    const fork = await postJson<{ sessionId: string }>(`${baseUrl}/sessions/${id}/fork`, {
+      messageId,
+    });
+    expect(await session(fork.body.sessionId)).toMatchObject(pick);
+  });
 });

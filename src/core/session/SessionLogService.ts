@@ -110,6 +110,8 @@ export interface CreateSessionInput {
   model?: string;
   /** Provider id backing {@link model}. */
   provider?: string;
+  /** Reasoning effort of the session; unset keeps the provider's default. */
+  reasoningEffort?: string;
   /** Context project the session belongs to, when scoped to a project. */
   projectId?: string;
   /** Context workspace the session belongs to, when scoped to a workspace. */
@@ -823,6 +825,8 @@ export class SessionLogService extends Service {
           sessionId: childId,
           title: input.title ?? source.title,
           model: source.model,
+          provider: source.provider,
+          reasoningEffort: source.reasoningEffort,
           projectId: source.projectId,
           workspaceId: source.workspaceId,
           status: "active",
@@ -1263,6 +1267,7 @@ export class SessionLogService extends Service {
       updatedAt: now,
       model: input.model ?? "",
       provider: input.provider,
+      reasoningEffort: input.reasoningEffort,
       projectId: input.projectId,
       workspaceId: input.workspaceId,
       settings: input.settings,
