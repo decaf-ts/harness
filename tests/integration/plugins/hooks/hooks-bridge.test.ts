@@ -1,16 +1,13 @@
 import "reflect-metadata";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { postJson } from "../../server/server-support";
 import { libService } from "../../server/terminal-server-support";
 import {
-  HOOKS_PLUGIN,
   bootHooksServer,
   clearHookLog,
   configureHooks,
   createSession,
-  eventBus,
   hookConfig,
   messageText,
   readHookLog,
@@ -46,7 +43,7 @@ process.env.HOME = harnessHome;
 
 function dirFor(name: string): string {
   const directory = join(workspaceRoot, name);
-  require("node:fs").mkdirSync(directory, { recursive: true });
+  mkdirSync(directory, { recursive: true });
   return directory;
 }
 

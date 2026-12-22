@@ -15,7 +15,6 @@ import { postJson, request } from "../../server/server-support";
 import {
   HOOKS_PLUGIN,
   bootHooksServer,
-  clearHookLog,
   configureHooks,
   hookConfig,
   readHookLog,
