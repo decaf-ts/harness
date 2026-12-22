@@ -22,6 +22,7 @@ import {
   type HookToolsLike,
 } from "./services/HookBridgeService.js";
 import { HookTrustStore } from "./services/HookTrustStore.js";
+import { HooksController } from "./http/HooksController.js";
 import type { HookSubprocessLike } from "./runner/run-hook.js";
 
 interface HooksBundleContext {
@@ -121,6 +122,9 @@ export const hooksBundle = defineBundle({
     // `auto` allow; re-registering it after our handler lets PreToolUse hooks
     // run before the guard in every guard mode.
     ctx.tools.configure({}, ctx.context);
+    if (typeof ctx.registerController === "function") {
+      ctx.effect(ctx.registerController(HooksController));
+    }
   },
 });
 

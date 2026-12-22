@@ -17,9 +17,12 @@ import {
   service,
   type MaybeContextualArg,
 } from "@decaf-ts/core";
+import { resolve } from "node:path";
 import type {
   HookDialect,
   HookOutput,
+  HookSourceView,
+  HookSourcesResponse,
   HooksSettings,
   MatcherGroup,
 } from "../../shared/contracts.js";
@@ -112,7 +115,12 @@ export interface HookBridgeDependencies {
   trustStore: Pick<HookTrustStore, "isTrusted">;
   getSettings: () => HooksSettings;
   workspaceRoot: () => string;
-  workspaceRegistry?: () => { requireRoot(id: string): Promise<string> } | undefined;
+  workspaceRegistry?: () =>
+    | {
+        requireRoot(id: string): Promise<string>;
+        list?(...args: any[]): Promise<Array<{ path?: string }>>;
+      }
+    | undefined;
   context?: unknown;
   homeDir?: () => string;
   now?: () => number;
@@ -344,6 +352,93 @@ export class HookBridgeService extends Service {
     this.initialized = false;
   }
 
+  /**
+   * @description Read the live hooks configuration
+   * @return {HooksSettings} the effective settings.
+   * @method getSettings
+   */
+  getSettings(): HooksSettings {
+    return this.deps!.getSettings();
+  }
+
+  /**
+   * @description Resolve the workspace directories a source listing covers
+   * @summary A requested workspace wins; otherwise the configured workspace root
+   * plus every workspace registered in the workspace registry.
+   * @param {string} [requested] - optional requested workspace directory.
+   * @return {Promise<string[]>} the resolved workspace directories.
+   * @method resolveWorkspaces
+   */
+  async resolveWorkspaces(requested?: string): Promise<string[]> {
+    if (typeof requested === "string" && requested.trim().length > 0) {
+      return [resolve(requested.trim())];
+    }
+    const fallback = this.deps!.workspaceRoot();
+    const workspaces: string[] = [];
+    try {
+      const registry = this.deps?.workspaceRegistry?.();
+      const entries = registry?.list
+        ? await registry.list(...this.arg())
+        : [];
+      for (const entry of entries) {
+        if (typeof entry?.path === "string" && entry.path.length > 0) {
+          workspaces.push(resolve(entry.path));
+        }
+      }
+    } catch {
+      // The configured root still covers the listing.
+    }
+    if (!workspaces.includes(fallback)) workspaces.unshift(fallback);
+    return [...new Set(workspaces)];
+  }
+
+  /**
+   * @description List resolved hook sources and the live settings
+   * @summary Reads every configured source for the requested workspace, or for
+   * the configured root plus every registered workspace when omitted (user
+   * sources appear once; project sources once per workspace). Never returns a
+   * secret value.
+   * @param {string} [workspace] - optional workspace directory.
+   * @param {...MaybeContextualArg<any>} args - optional decaf context arguments.
+   * @return {Promise<HookSourcesResponse>} the sources, settings, workspace and commands.
+   * @method sources
+   */
+  async sources(
+    workspace?: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<HookSourcesResponse> {
+    const { log } = this.logCtx(args, this.sources);
+    const settings = this.getSettings();
+    const workspaces = await this.resolveWorkspaces(workspace);
+    const rows: HookSourceView[] = [];
+    for (let index = 0; index < workspaces.length; index += 1) {
+      const directory = workspaces[index];
+      const result = await loadHookSources({
+        settings,
+        workspace: directory,
+        home: this.home(),
+        trustStore: this.deps!.trustStore,
+      });
+      for (const row of result.sources) {
+        if (index > 0 && row.scope !== "project") continue;
+        rows.push(row);
+      }
+    }
+    const commands = rows.flatMap((row) => row.commands ?? []);
+    log.debug(`Listed ${rows.length} hook source(s)`, {
+      workspaces: workspaces.length,
+    });
+    return {
+      sources: rows,
+      settings,
+      workspace:
+        typeof workspace === "string" && workspace.trim().length > 0
+          ? resolve(workspace.trim())
+          : workspaces[0],
+      commands,
+    };
+  }
+
   private arg(): any[] {
     return this.deps?.context === undefined ? [] : [this.deps.context];
   }
@@ -442,9 +537,12 @@ export class HookBridgeService extends Service {
 
   private home(): string {
     try {
-      return this.deps?.homeDir?.() ?? homedir();
+      return (
+        this.deps?.homeDir?.() ??
+        (process.env["HOME"]?.trim() || homedir())
+      );
     } catch {
-      return homedir();
+      return process.env["HOME"]?.trim() || homedir();
     }
   }
 

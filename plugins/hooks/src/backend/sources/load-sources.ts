@@ -81,7 +81,7 @@ function isInside(root: string, target: string): boolean {
 export async function loadHookSources(
   options: LoadHookSourcesOptions
 ): Promise<LoadHookSourcesResult> {
-  const home = options.home ?? homedir();
+  const home = options.home ?? (process.env["HOME"]?.trim() || homedir());
   const read = options.readFile ?? ((path: string) => readFileBytes(path));
   const realpath = options.realpath ?? ((path: string) => resolveRealpath(path));
   const workspace = options.workspace;
