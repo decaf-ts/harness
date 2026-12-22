@@ -27,7 +27,7 @@
   }
 
   @if (visibleMessageActions().length) {
-    <div [ngClass]="t.overflow" data-testid="chat-message-actions-overflow" (keydown.escape)="closeMenu()">
+    <div [ngClass]="t.overflow" data-testid="chat-message-actions-overflow" (keydown.escape)="handleMenuEscape($event)">
       <ngx-decaf-button
         #moreButton
         type="button"

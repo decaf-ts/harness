@@ -55,7 +55,8 @@ and `enableDarkMode` complete the `IDecafComponent` surface.
 - Cmd/Ctrl+K on the document toggles the palette; Escape from the search input or anywhere in
   the document closes it and emits `dismissed` once.
 - Opening resets `activeIndex` to `0` and focuses and selects the search input; closing clears
-  the query and restores focus to the element focused when the palette opened.
+  the query and restores focus to the element focused when the palette opened, unless the chosen
+  command already moved focus to another element.
 - ArrowDown/ArrowUp wrap with `move`, Home/End jump to the ends, Enter selects the active
   command exactly once; a disabled command is never selected by Enter or click.
 - The filter matches the label, id, category and `keywords` case-insensitively; no match

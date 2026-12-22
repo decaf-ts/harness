@@ -189,7 +189,13 @@ export class HarnessCommandPaletteComponent implements IDecafComponent {
           this.wasOpen = false;
           const trigger = this.lastTrigger;
           this.lastTrigger = null;
-          trigger?.focus();
+          const active = document.activeElement;
+          const moved =
+            active instanceof HTMLElement &&
+            active !== trigger &&
+            active !== document.body &&
+            !this.host.nativeElement.contains(active);
+          if (!moved) trigger?.focus();
         }
       }
     });
@@ -309,7 +315,8 @@ export class HarnessCommandPaletteComponent implements IDecafComponent {
 
   /**
    * @description Closes the palette and emits `dismissed` when it was open. Focus returns to
-   * the element that was focused when the palette opened.
+   * the element that was focused when the palette opened, unless the chosen command already
+   * moved focus to another element (a page, dialog or field).
    * @returns {void}
    */
   close(): void {
