@@ -68,6 +68,11 @@
     }
   },
   "harness": {
+    "modal": {
+      "close": "Close",
+      "expand": "Expand to full screen",
+      "collapse": "Exit full screen"
+    },
     "openWith": {
       "open": "Open",
       "main": {
