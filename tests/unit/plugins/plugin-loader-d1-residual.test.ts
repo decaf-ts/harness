@@ -486,8 +486,14 @@ export const bundles = [{
       report.assertToBe("active", enabled.state, "plugin active");
       report.assertToBe(undefined, enabled.error, "plugin has no error");
 
+      // The loader keeps one snapshot per symlink mode, so the flag is part of the digest.
+      const mode = `${process.execArgv.join(" ")} ${process.env.NODE_OPTIONS ?? ""}`.includes(
+        "--preserve-symlinks"
+      )
+        ? "preserve-symlinks\n"
+        : "";
       const expectedDigest = createHash("sha256")
-        .update(`snapshot-v2\n${sourceDigest}`)
+        .update(`snapshot-v2\n${mode}${sourceDigest}`)
         .digest("hex");
       report.assertToBe(
         false,
