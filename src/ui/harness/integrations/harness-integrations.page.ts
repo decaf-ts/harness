@@ -271,22 +271,20 @@ export class HarnessIntegrationsPage {
   );
 
   /** Select options of the project bindings scope. */
-  readonly projectOptions = computed(() => [
-    { value: "", text: "" },
-    ...this.projects().map((project) => ({
+  readonly projectOptions = computed(() =>
+    this.projects().map((project) => ({
       value: project.id,
       text: `${project.name} (${project.key})`,
-    })),
-  ]);
+    }))
+  );
 
   /** Select options of the workspace bindings scope. */
-  readonly workspaceOptions = computed(() => [
-    { value: "", text: "" },
-    ...this.workspaces().map((workspace) => ({
+  readonly workspaceOptions = computed(() =>
+    this.workspaces().map((workspace) => ({
       value: workspace.workspaceId,
       text: workspace.title,
-    })),
-  ]);
+    }))
+  );
 
   readonly syncRules = [
     {
