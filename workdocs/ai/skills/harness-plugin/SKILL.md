@@ -9,7 +9,8 @@ A plugin is an npm package under `plugins/<name>/` (workspace) with a
 `package.json#decaf.plugin` manifest. The package owns its whole capability:
 `src/shared` (isomorphic models and contracts), `src/backend` (server side and
 registration) and `src/ui` (its Angular components, in `src/ui/components/<name>/`;
-folder rules, naming and wiring in skill `harness-ui-components`). Reference model: `plugins/dummy` (smallest plugin:
+folder rules, naming and wiring in skill `harness-ui-components`; component folder and file names never
+repeat `harness` or the plugin name: its section File and folder names). Reference model: `plugins/dummy` (smallest plugin:
 one `@panel` plus one Nest controller). Always copy its layout; do not invent
 a new one.
 

@@ -50,7 +50,7 @@ another plugin's `ui/` cannot be imported: copy its pattern, or propose moving i
 A wrapper keeps receiving the fixes of the base:
 
 ```html
-<!-- harness-x.component.html -->
+<!-- card.component.html -->
 <div [class]="theme.root">
   <div [class]="theme.header">...ours: title, actions...</div>
   <ngx-decaf-base [value]="value()" (changeEvent)="handleChange($event)" />

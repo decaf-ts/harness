@@ -22,3 +22,6 @@ subject is `DECAF-895 <summary>`.
   plugin starts with the skill `harness-plugin`.
 - New UI classes are named `DcfHarness<Name><Type>` (2026-12-21); existing classes are not
   renamed yet (`TICKET-21-12-2026-21`).
+- Short folder and file names (2026-12-22). A component folder and its files never repeat `harness` or
+  the plugin name; class names keep `DcfHarness<Name><Type>`. Applies to new code; existing code is
+  renamed gradually. Rule and examples: skill `harness-ui-components`, File and folder names.

@@ -108,8 +108,9 @@ base, token and ids as inputs or injection tokens.
 
 ## Folder shape
 
-Copy the structure of `src/ui/harness/chat/harness-rewind-confirm` (its class name
-predates the Naming rule below: name the new class by that rule, not by the example):
+Copy the structure of `src/ui/harness/chat/harness-rewind-confirm` (its class, folder and file
+names predate the naming rules below: take the structure, not the names). `<name>` follows
+File and folder names:
 
 - `<name>.component.ts`: `@Dynamic()`, standalone, `OnPush`, selector
   `ngx-decaf-harness-...`, `templateUrl`, `styleUrl`.
@@ -119,6 +120,27 @@ predates the Naming rule below: name the new class by that rule, not by the exam
 - `README.md`.
 - One `export { ... } from` line in the entry's `public-api.ts` (`plugins/<id>/src/ui`
   or the `src/ui` entry).
+
+## File and folder names
+
+Owner rule, 2026-12-22. The path already says where you are: the repository is the harness and the
+folder says which plugin. A component folder and every file in it (`.component.ts`, `.html`, `.scss`,
+`.spec.ts`, `theme.ts`, `README.md`) never repeat `harness` or the plugin name. Inside a plugin a
+component is named only by what it is: `card`, `list`, `item`, `page`, `settings`, `manager`.
+
+Class names do not change with it: they keep the full `DcfHarness<Name><Type>` form, plugin or domain
+included (Naming below).
+
+| File | Class |
+|:--|:--|
+| `plugins/providers/src/ui/components/settings/settings.component.ts` | `DcfHarnessProvidersSettingsComponent` |
+| `plugins/providers/src/ui/components/page/page.component.ts` | `DcfHarnessProvidersPage` |
+| `plugins/providers/src/ui/components/manager/manager.component.ts` | `DcfHarnessProviderManagerComponent` |
+| `plugins/workspaces/src/ui/components/card/card.component.ts` | `DcfHarnessWorkspaceCardComponent` |
+
+- Applies to everything created from now on. Existing code is renamed gradually, not as a task of its
+  own. Existing paths cited in the harness skills predate the rule: read them, do not copy their names.
+- This rule wins over the `decaf-*` skills for folder and file names.
 
 ## Naming
 
@@ -131,9 +153,10 @@ Owner rule, 2026-12-21. Applies to every class created from now on under
 - Suffix by Angular type: `Component`, `Directive`, `Service`, `Pipe`, `Guard`.
   A screen built as a component in `src/ui` is still a `Component`
   (`DcfHarnessBoardPageComponent`, not `HarnessBoardPage`); the `Page` suffix
-  belongs to routed pages in `src/frontend` (`decaf-angular-pages`).
-- File and selector keep the kebab name without the prefix:
-  `harness-board-page.component.ts`, `ngx-decaf-harness-board-page`.
+  belongs to routed pages in `src/frontend` (`decaf-angular-pages`). An existing `...Page` class
+  keeps its name (`DcfHarnessProvidersPage`).
+- The selector is the kebab name without `Dcf` (`ngx-decaf-harness-board-page`). File names follow
+  File and folder names above.
 - Interfaces, types and theme constants take no `Dcf`: `I<Name>Theme`,
   `<name>Theme` (`decaf-angular-component`).
 
