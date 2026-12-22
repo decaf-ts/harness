@@ -44,6 +44,12 @@ export interface IBrowserTabsEvent {
   readonly tabs: readonly IBrowserTab[];
 }
 
+/** One tab of the browser of a session, as `GET /browser/sessions/:sessionId/tabs` lists it. */
+export interface IBrowserSessionTab extends IBrowserTab {
+  /** Whether it has no loaded page; it loads when it is selected. */
+  readonly stopped: boolean;
+}
+
 /** Agent-busy event. */
 export interface IBrowserAgentEvent {
   readonly t: "agent";
@@ -486,3 +492,11 @@ export interface IBrowserFrameHeader {
 
 /** Permission data needed by protocol types. */
 export type { BrowserPermissionSetting };
+
+/** What the panel menu needs to know about the host. */
+export interface IBrowserHostSettings {
+  /** True while the browser runs without a visible window. */
+  readonly headless: boolean;
+  /** False on a host that cannot show a window. */
+  readonly display: boolean;
+}

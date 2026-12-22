@@ -57,15 +57,13 @@ function setup(options: { answer?: Reply } & Partial<IScreencastRegistryOptions>
   const settings = { ...launchConfig };
   const runtime = new BrowserRuntimeService();
   runtime.configure({ driver: agent, launchConfig: () => settings });
-  const sessions = new Set(["s1"]);
   const registry = new ScreencastRegistry({
     runtime,
     requireChrome: async () => undefined,
     createManager: () => new BrowserManager({ ...launchConfig, denyDownloads: true, blockPopups: true }, own),
-    sessionExists: async (id) => sessions.has(id),
+    enabled: () => true,
     headless: () => settings.headless,
     allowedLoopback: "",
-    maxViews: 4,
     graceMs: 30_000,
     resolveHost: async () => ["93.184.216.34"],
     ...over,
@@ -92,7 +90,7 @@ function setup(options: { answer?: Reply } & Partial<IScreencastRegistryOptions>
     return { viewer, page, cdp: page.sessions[1]! };
   };
   const run = (command: BrowserClientCommand): Promise<void> => registry.command("v1", command);
-  return { registry, runtime, agent, own, settings, sessions, attach, openOwned, openShared, run };
+  return { registry, runtime, agent, own, settings, attach, openOwned, openShared, run };
 }
 
 let world: ReturnType<typeof setup>;
@@ -332,20 +330,9 @@ describe("commands", () => {
     expect(source.attach).not.toHaveBeenCalled();
   });
 
-  it("[C34] answers 404 without a stream and 409 for the fifth page", async () => {
-    const { registry, attach } = start();
-    const post = controller(registry);
-    expect((await post("nobody", "back", { t: "back" }))[0]).toBe(404);
-    for (const id of ["a", "b", "c", "d"]) {
-      attach(id);
-      expect((await post(id, "open", OPEN))[0]).toBe(200);
-    }
-    const fifth = attach("e");
-    expect((await post("e", "open", OPEN))[0]).toBe(409);
-    expect(fifth.events).toEqual([
-      { t: "error", code: "too-many", message: expect.any(String) },
-      { t: "close", code: 1013, reason: "too-many" },
-    ]);
+  it("[C34] answers 404 without a stream", async () => {
+    const { registry } = start();
+    expect((await controller(registry)("nobody", "back", { t: "back" }))[0]).toBe(404);
   });
 });
 
@@ -684,12 +671,16 @@ describe("site permissions", () => {
 });
 
 describe("the agent's browser", () => {
-  it("[C41] closes with 4404 when the session does not exist", async () => {
-    const { attach, registry } = start();
-    const viewer = attach("v1", "nobody");
-    await eventually(() => expect(viewer.of("close")).toEqual([{ t: "close", code: 4404, reason: "session-gone" }]));
-    expect(viewer.of("error")[0]?.code).toBe("session-gone");
-    expect(registry.snapshot()).toEqual([]);
+  it("[C41] gives a person who comes first the browser of the session, saved or not", async () => {
+    const { attach, registry, runtime, agent, own } = start();
+    const viewer = attach("v1", "new-conversation");
+    await registry.open("v1", OPEN);
+    expect(own.browsers).toHaveLength(0);
+    expect(viewer.of("close")).toEqual([]);
+    await eventually(() => expect(agent.browsers[0]!.pages[0]!.url()).toBe("http://site.test/"));
+    // The agent's next call finds the tab the person opened.
+    expect(runtime.getManager("new-conversation").listTabs()).toHaveLength(1);
+    expect(runtime.getManager("new-conversation").hasActiveTab()).toBe(true);
   });
 
   it("[C41] shows the active tab through a session of its own and follows the agent", async () => {
@@ -750,36 +741,24 @@ describe("the agent's browser", () => {
     ]);
   });
 
-  it("[C41] brings a panel with a page of its own to the browser the agent opens", async () => {
-    const { registry, runtime, attach } = start();
-    const viewer = attach("v1", "s1");
-    await registry.open("v1", OPEN);
-    expect(registry.snapshot()).toEqual([{ viewId: "v1", mode: "owned", attached: true, sessionId: "s1" }]);
-    runtime.setBusy("s1", true);
-    await runtime.getManager("s1").newTab("http://agent.test/");
-    runtime.setBusy("s1", false);
+  it("[C44] closes with 4404, once, when the session's browser is ended, so the panel does not restart it", async () => {
+    const { openShared, runtime } = start();
+    const { viewer } = await openShared();
+    await runtime.cleanupSession("s1");
     await eventually(() =>
-      expect(viewer.of("close")).toEqual([{ t: "close", code: 1012, reason: "agent-browser-started" }])
+      expect(viewer.of("close")).toEqual([{ t: "close", code: 4404, reason: "gone" }])
     );
-    const again = attach("v1", "s1");
-    await registry.open("v1", OPEN);
-    expect(again.of("state").at(-1)).toMatchObject({ url: "http://agent.test/" });
   });
 
-  it("[C44] closes with 1012 while the session exists and with 4404 when it is gone", async () => {
-    const first = start();
-    const { viewer } = await first.openShared();
-    await first.runtime.cleanupSession("s1");
-    await eventually(() =>
-      expect(viewer.of("close")).toEqual([{ t: "close", code: 1012, reason: "browser-restarted" }])
-    );
-    await first.registry.dispose();
-
-    const second = start();
-    const { viewer: gone } = await second.openShared();
-    second.sessions.delete("s1");
-    await second.runtime.cleanupSession("s1");
-    await eventually(() => expect(gone.of("close")).toEqual([{ t: "close", code: 4404, reason: "session-gone" }]));
+  it("[C45] opens no extra tab for a panel that comes back during a restart", async () => {
+    const { openShared, attach, registry, runtime, settings } = start();
+    await openShared();
+    settings.headless = false;
+    const restarting = runtime.restartAll();
+    attach("v1", "s1");
+    await registry.open("v1", OPEN);
+    await restarting;
+    expect(runtime.peek("s1")!.listTabs().map((tab) => tab.url)).toEqual(["http://agent.test/"]);
   });
 
   it("[C45] closes with 1012 when the browser restarts in another mode", async () => {
@@ -832,34 +811,6 @@ describe("a page of its own", () => {
     expect(own.browsers[0]!.connected).toBe(false);
   });
 
-  it("[C42] gives the place of the oldest page without a viewer to a new one", async () => {
-    const { registry, attach, own } = start();
-    const viewers = new Map<string, Viewer>();
-    for (const id of ["a", "b", "c", "d"]) {
-      viewers.set(id, attach(id));
-      await registry.open(id, OPEN);
-    }
-    // "c" lost its viewer before "b"; "a" and "d" are being looked at.
-    registry.detach("c", viewers.get("c"));
-    registry.detach("b", viewers.get("b"));
-    const views = () => registry.snapshot().map(({ viewId }) => viewId);
-    attach("e");
-    await registry.open("e", OPEN);
-    expect(views()).toEqual(["a", "b", "d", "e"]);
-    attach("f");
-    await registry.open("f", OPEN);
-    expect(views()).toEqual(["a", "d", "e", "f"]);
-    await eventually(() =>
-      expect(own.browsers[0]!.pages.map((page) => page.isClosed())).toEqual([false, true, true, false, false, false])
-    );
-    // Everyone is looked at now: the next one is refused, and nobody loses a page.
-    const late = attach("g");
-    await expect(registry.open("g", OPEN)).rejects.toMatchObject({ code: 409 });
-    expect(late.of("close")).toEqual([{ t: "close", code: 1013, reason: "too-many" }]);
-    expect(views()).toEqual(["a", "d", "e", "f"]);
-    expect(own.browsers).toHaveLength(1);
-  });
-
   it("[C42] opens again every time a panel is closed and opened quickly", async () => {
     const { registry, attach, own } = start();
     for (let index = 0; index < 8; index += 1) {
@@ -869,7 +820,7 @@ describe("a page of its own", () => {
       expect(viewer.of("state").length).toBeGreaterThan(0);
       registry.detach(`panel-${index}`, viewer);
     }
-    expect(registry.snapshot()).toHaveLength(4);
+    expect(registry.snapshot()).toHaveLength(8);
     expect(own.browsers).toHaveLength(1);
   });
 

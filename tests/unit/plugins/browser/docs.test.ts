@@ -73,7 +73,7 @@ describe("browser documentation", () => {
 
   it("[C46] documents the recall tool and the ported installer", () => {
     expect(docs[0]![1]).toContain("`browser_recall`");
-    expect(docs[2]![1]).toContain("| `chrome-install.ts` |");
+    expect(docs[2]![1]).toContain("`install/**`, `BrowserInstallService`");
   });
 
   it.each(docs)("[C64] %s tells the discovery order and the seam of the views", (_name, text) => {

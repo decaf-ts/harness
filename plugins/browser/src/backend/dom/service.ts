@@ -138,7 +138,7 @@ export class DomService {
     this.settleMonitor.suspend();
     try {
       await this.evaluate(
-        "document.querySelectorAll('.skt-browser-click-annotation,.skt-browser-capture-annotation,#skt-browser-annotation-style,#skt-browser-capture-style').forEach(el => el.remove())"
+        "document.querySelectorAll('.dcf-browser-click-annotation,.dcf-browser-capture-annotation,#dcf-browser-annotation-style,#dcf-browser-capture-style').forEach(el => el.remove())"
       );
       await cleanupHighlights(this.client, this.oopifManager);
     } finally {
@@ -560,19 +560,19 @@ export class DomService {
     const color = type === "click" ? "#FF0000" : "#00FF00";
     const icon = type === "click" ? "🖱️" : "⌨️";
     const js = `(function() {
-      var existing = document.querySelectorAll('.skt-browser-click-annotation');
+      var existing = document.querySelectorAll('.dcf-browser-click-annotation');
       existing.forEach(function(el) { el.remove(); });
       var annotation = document.createElement('div');
-      annotation.className = 'skt-browser-click-annotation';
-      annotation.style.cssText = 'position:fixed;left:${x}px;top:${y}px;width:20px;height:20px;margin-left:-10px;margin-top:-10px;border:3px solid ${color};border-radius:50%;background-color:${color}44;pointer-events:none;z-index:2147483647;animation:skt-browser-annotation-pulse 0.5s ease-in-out;';
+      annotation.className = 'dcf-browser-click-annotation';
+      annotation.style.cssText = 'position:fixed;left:${x}px;top:${y}px;width:20px;height:20px;margin-left:-10px;margin-top:-10px;border:3px solid ${color};border-radius:50%;background-color:${color}44;pointer-events:none;z-index:2147483647;animation:dcf-browser-annotation-pulse 0.5s ease-in-out;';
       var label = document.createElement('div');
       label.style.cssText = 'position:absolute;top:-35px;left:50%;transform:translateX(-50%);background:${color};color:white;padding:4px 8px;border-radius:4px;font-size:14px;font-weight:bold;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.3);';
       label.textContent = '${icon} [${elementIndex}] (${Math.round(x)},${Math.round(y)})';
       annotation.appendChild(label);
-      if (!document.getElementById('skt-browser-annotation-style')) {
+      if (!document.getElementById('dcf-browser-annotation-style')) {
         var style = document.createElement('style');
-        style.id = 'skt-browser-annotation-style';
-        style.textContent = '@keyframes skt-browser-annotation-pulse { 0%,100% { opacity:1; transform:translate(-10px,-10px) scale(1); } 50% { opacity:0.7; transform:translate(-10px,-10px) scale(1.5); } }';
+        style.id = 'dcf-browser-annotation-style';
+        style.textContent = '@keyframes dcf-browser-annotation-pulse { 0%,100% { opacity:1; transform:translate(-10px,-10px) scale(1); } 50% { opacity:0.7; transform:translate(-10px,-10px) scale(1.5); } }';
         document.head.appendChild(style);
       }
       document.body.appendChild(annotation);
@@ -593,23 +593,23 @@ export class DomService {
   async showCaptureAnnotation(rect: { x: number; y: number; width: number; height: number }): Promise<void> {
     const { x, y, width, height } = rect;
     const js = `(function() {
-      var existing = document.querySelectorAll('.skt-browser-capture-annotation');
+      var existing = document.querySelectorAll('.dcf-browser-capture-annotation');
       existing.forEach(function(el) { el.remove(); });
 
-      if (!document.getElementById('skt-browser-capture-style')) {
+      if (!document.getElementById('dcf-browser-capture-style')) {
         var style = document.createElement('style');
-        style.id = 'skt-browser-capture-style';
+        style.id = 'dcf-browser-capture-style';
         style.textContent = [
-          '@keyframes skt-browser-capture-focus { 0% { opacity:0; transform:scale(1.1); } 20% { opacity:1; transform:scale(1); } 80% { opacity:1; } 100% { opacity:0; } }',
-          '@keyframes skt-browser-shutter-flash { 0% { opacity:0; } 10% { opacity:0.5; } 100% { opacity:0; } }'
+          '@keyframes dcf-browser-capture-focus { 0% { opacity:0; transform:scale(1.1); } 20% { opacity:1; transform:scale(1); } 80% { opacity:1; } 100% { opacity:0; } }',
+          '@keyframes dcf-browser-shutter-flash { 0% { opacity:0; } 10% { opacity:0.5; } 100% { opacity:0; } }'
         ].join('\\n');
         document.head.appendChild(style);
       }
 
       /* viewfinder rectangle */
       var vf = document.createElement('div');
-      vf.className = 'skt-browser-capture-annotation';
-      vf.style.cssText = 'position:fixed;left:${x}px;top:${y}px;width:${width}px;height:${height}px;border:3px solid #00BFFF;border-radius:4px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35),0 0 20px rgba(0,191,255,0.5);pointer-events:none;z-index:2147483647;animation:skt-browser-capture-focus 2.5s ease-out forwards;';
+      vf.className = 'dcf-browser-capture-annotation';
+      vf.style.cssText = 'position:fixed;left:${x}px;top:${y}px;width:${width}px;height:${height}px;border:3px solid #00BFFF;border-radius:4px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35),0 0 20px rgba(0,191,255,0.5);pointer-events:none;z-index:2147483647;animation:dcf-browser-capture-focus 2.5s ease-out forwards;';
 
       /* corner brackets */
       var corners = [
@@ -634,12 +634,12 @@ export class DomService {
 
       /* shutter flash overlay */
       var flash = document.createElement('div');
-      flash.className = 'skt-browser-capture-annotation';
-      flash.style.cssText = 'position:fixed;left:${x}px;top:${y}px;width:${width}px;height:${height}px;background:white;pointer-events:none;z-index:2147483647;animation:skt-browser-shutter-flash 0.8s ease-out forwards;border-radius:4px;';
+      flash.className = 'dcf-browser-capture-annotation';
+      flash.style.cssText = 'position:fixed;left:${x}px;top:${y}px;width:${width}px;height:${height}px;background:white;pointer-events:none;z-index:2147483647;animation:dcf-browser-shutter-flash 0.8s ease-out forwards;border-radius:4px;';
       document.body.appendChild(flash);
 
       setTimeout(function() {
-        var all = document.querySelectorAll('.skt-browser-capture-annotation');
+        var all = document.querySelectorAll('.dcf-browser-capture-annotation');
         all.forEach(function(el) {
           el.style.transition = 'opacity 0.3s';
           el.style.opacity = '0';

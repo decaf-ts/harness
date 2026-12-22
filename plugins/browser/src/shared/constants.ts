@@ -83,6 +83,10 @@ export type BrowserZoomChoice = (typeof BROWSER_ZOOM_CHOICES)[number];
  * the view is associated with an open session.
  */
 export const BROWSER_VIEW_PATH = "/browser/view";
+/** `/browser/sessions/:sessionId`: the browser of a session; its tabs are under `/tabs`. */
+export const BROWSER_SESSIONS_PATH = "/browser/sessions";
+/** Table of the stored browser tabs. */
+export const BROWSER_TABS_TABLE = "harness_browser_tabs";
 /** Path of the in-app browser install route. */
 export const BROWSER_CHROME_INSTALL_PATH = "/browser/chrome/install";
 /** Close code reported when the backend has no browser route (plugin backend missing). */
@@ -105,7 +109,8 @@ export const SCREENCAST_MAX_PENDING_FRAMES = 64;
 export const SCREENCAST_MAX_BUFFERED = 8 * 1024 * 1024;
 export const SCREENCAST_PING_MS = 15_000;
 export const SCREENCAST_GRACE_MS = 30_000;
-export const SCREENCAST_MAX_PAGES = 4;
+/** Most browser tabs the server keeps; past it the least recently used one is closed. */
+export const BROWSER_MAX_TABS = 32;
 export const SCREENCAST_MAX_TEXT_BYTES = 64 * 1024;
 export const SCREENCAST_MAX_TEXT_MESSAGE_BYTES = SCREENCAST_MAX_TEXT_BYTES + 1024;
 export const SCREENCAST_MOTION_FRAMES = 3;

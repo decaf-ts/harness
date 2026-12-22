@@ -37,6 +37,26 @@ export interface TabState {
   lastDomId?: string;
   contextDeltas?: number;
   visitId?: string;
+  /** Id of the stored tab; the same across restarts. */
+  recordId: string;
+  openedAt: number;
+  usedAt: number;
+  selectedAt: number;
+  /** Address and title of a tab brought back, kept until a page of the web loads in it. */
+  pending?: { url: string; title: string };
+}
+
+/** What makes a reopened tab the same stored tab. */
+export type ITabIdentity = Pick<TabState, "recordId" | "openedAt" | "usedAt" | "selectedAt">;
+
+/** A tab brought back from an earlier run. */
+export interface IRestoredTab {
+  readonly id: string;
+  readonly url: string;
+  readonly title: string;
+  readonly openedAt: number;
+  readonly usedAt: number;
+  readonly selectedAt: number;
 }
 
 /** Launch settings of one manager. */
@@ -72,6 +92,12 @@ export class BrowserManager {
   private guideShown = false;
   private launching: Promise<IDriverBrowser> | undefined;
   private readonly changeListeners = new Set<() => void>();
+  private checkAddress: (url: string) => Promise<string> = async (url) => url;
+  private loading: Promise<unknown> = Promise.resolve();
+  /** Identity of the tab being opened. */
+  private incoming: ITabIdentity | undefined;
+  /** The owner of the browser, told of every change; not one of the viewers of {@link onChange}. */
+  changed: (() => void) | undefined;
 
   constructor(
     private readonly launchConfig: IBrowserLaunchConfig,
@@ -87,6 +113,7 @@ export class BrowserManager {
   }
 
   private emitChange(): void {
+    this.changed?.();
     for (const listener of [...this.changeListeners]) {
       try {
         listener();
@@ -180,6 +207,8 @@ export class BrowserManager {
     const pending = this.pageRegistrations.get(page);
     if (pending) return pending;
 
+    const identity = this.incoming;
+    this.incoming = undefined;
     const registration = (async () => {
       // await Boundary is re-checked to overlay the very short competitive window where the other route is just registered.
       for (const tab of this.tabs.values()) {
@@ -194,11 +223,25 @@ export class BrowserManager {
       }
       const cdpClient = new CDPClient(cdpSession);
       const domService = new DomService(page, cdpClient);
-      const tab: TabState = { id, page, cdpSession, cdpClient, domService, visitId: randomUUID() };
+      const now = Date.now();
+      const stored = { recordId: randomUUID(), openedAt: now, usedAt: now, selectedAt: now };
+      const known = { ...stored, ...identity };
+      const tab: TabState = { id, page, cdpSession, cdpClient, domService, visitId: randomUUID(), ...known };
       page.on("framenavigated", (frame) => {
-        if (frame === page.mainFrame()) tab.visitId = randomUUID();
+        if (frame !== page.mainFrame()) return;
+        tab.visitId = randomUUID();
+        tab.usedAt = Date.now();
+        // An error page keeps the address the tab came back with.
+        if (/^https?:/.test(page.url())) delete tab.pending;
+        this.emitChange();
       });
-      page.on("close", () => this.emitChange());
+      // The title is known once the page is there.
+      const changed = (): void => this.emitChange();
+      page.on("domcontentloaded", changed);
+      page.on("close", () => {
+        page.off("domcontentloaded", changed);
+        this.emitChange();
+      });
       this.tabs.set(id, tab);
       this.emitChange();
       return tab;
@@ -210,10 +253,12 @@ export class BrowserManager {
   /**
    * Create and register a tab in this order: Page -> CDP session -> CDPClient -> DomService.
    * When a URL is provided, navigate to it and wait for DOMContentLoaded.
+   * A reopened tab keeps the identity it had.
    */
-  async newTab(url?: string): Promise<TabState> {
+  async newTab(url?: string, identity?: ITabIdentity): Promise<TabState> {
     const browser = await this.ensureBrowser();
     if (this.cleanupPromise) throw new Error("Browser is closing");
+    this.incoming = identity;
     const page = await browser.newPage();
     if (this.cleanupPromise) {
       await page.close().catch(() => undefined);
@@ -244,9 +289,51 @@ export class BrowserManager {
     const tab = this.tabs.get(tabId);
     if (!tab) throw new Error(`Tab ${tabId} not found`);
     this.activeTabId = tabId;
+    tab.selectedAt = Date.now();
+    this.load(tab);
     await tab.page.bringToFront();
     this.emitChange();
     return tab;
+  }
+
+  /**
+   * @description Bring back the tabs of an earlier run without loading them.
+   * @summary Only the selected one loads, at once; each other one when it is selected.
+   * @param {IRestoredTab[]} stored - tabs in the order they were opened.
+   * @param {Function} check - the navigation rules of a typed address.
+   */
+  async restoreTabs(stored: readonly IRestoredTab[], check: (url: string) => Promise<string>): Promise<void> {
+    this.checkAddress = check;
+    let selected: TabState | undefined;
+    for (const { id, url, title, openedAt, usedAt, selectedAt } of stored) {
+      const tab = await this.newTab(undefined, { recordId: id, openedAt, usedAt, selectedAt });
+      if (url !== "") tab.pending = { url, title };
+      if (selected === undefined || selectedAt >= selected.selectedAt) selected = tab;
+    }
+    if (selected === undefined) return;
+    const { selectedAt } = selected;
+    await this.switchTab(selected.id);
+    selected.selectedAt = selectedAt;
+  }
+
+  /** Marks the selected tab as used now. */
+  touch(): void {
+    const tab = this.activeTabId === null ? undefined : this.tabs.get(this.activeTabId);
+    if (tab !== undefined) tab.usedAt = Date.now();
+  }
+
+  /** Resolves when the last tab brought back has loaded or failed to. */
+  async loaded(): Promise<void> {
+    await this.loading;
+  }
+
+  private load(tab: TabState): void {
+    const { pending } = tab;
+    if (pending === undefined) return;
+    this.loading = this.checkAddress(pending.url)
+      .then((url) => tab.page.goto(url, { waitUntil: "domcontentloaded" }))
+      // A refused or dead address leaves the page blank and the tab stopped; selecting it tries again.
+      .catch(() => undefined);
   }
 
   async closeTab(tabId: string): Promise<void> {
@@ -301,8 +388,8 @@ export class BrowserManager {
       .filter((tab) => !tab.page.isClosed())
       .map((tab) => ({
         id: tab.id,
-        title: tab.page.url(),
-        url: tab.page.url(),
+        title: tab.pending?.title ?? tab.page.url(),
+        url: tab.pending?.url ?? tab.page.url(),
         isActive: tab.id === this.activeTabId,
       }));
   }

@@ -81,19 +81,6 @@ export class BrowserDisabledError extends BrowserError {
 }
 
 /**
- * @description Raised when an owned view is opened while the view limit is reached.
- * @param {string | Error | unknown} msg - failure message or cause.
- * @class BrowserBusyError
- * @extends BrowserError
- * @category Plugins
- */
-export class BrowserBusyError extends BrowserError {
-  constructor(msg: string | Error | unknown) {
-    super(msg, "BrowserBusyError", 409);
-  }
-}
-
-/**
  * @description Raised when the in-app browser install fails.
  * @param {BrowserInstallFailureCode} failure - code the panel translates.
  * @param {string} detail - what failed, without any secret.

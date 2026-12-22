@@ -16,10 +16,12 @@ import { type IBrowserConfig, resolveBrowserConfig } from "./config.js";
 import { BrowserController } from "./http/BrowserController.js";
 import { PlaywrightInstaller, resolvePlaywrightCli } from "./install/playwright-installer.js";
 import { PkexecRunner } from "./install/privilege-runner.js";
+import { BrowserTabRecord } from "./models/BrowserTabRecord.js";
 import { BrowserInstallService } from "./services/BrowserInstallService.js";
 import { BrowserRecallService, type IBrowserSessionHistory } from "./services/BrowserRecallService.js";
 import { BrowserRuntimeService } from "./services/BrowserRuntimeService.js";
 import { BrowserSettingsService, type IBrowserSettingsStore } from "./services/BrowserSettingsService.js";
+import { BrowserTabService } from "./services/BrowserTabService.js";
 import { BrowserViewRegistryService } from "./services/BrowserViewRegistryService.js";
 import { ChromeResolverService } from "./services/ChromeResolverService.js";
 import { BrowserToolSessions } from "./tools/browser-tool.js";
@@ -79,22 +81,13 @@ function viewLaunchConfig(settings: IBrowserSettings, chrome: ChromeResolverServ
   };
 }
 
-/** Whether the harness still knows a session; an archived one still exists. */
-async function sessionExists(sessions: IBrowserSessionHistory, sessionId: string): Promise<boolean> {
-  try {
-    await sessions.getSession(sessionId);
-    return true;
-  } catch (error) {
-    return (error as { code?: unknown }).code !== 404;
-  }
-}
-
 // The class of a service must be loaded for its key to resolve.
 void [
   BrowserSettingsService,
   ChromeResolverService,
   BrowserInstallService,
   BrowserRuntimeService,
+  BrowserTabService,
   BrowserRecallService,
   BrowserViewRegistryService,
 ];
@@ -137,6 +130,10 @@ export async function activateBrowser(
   runtime.configure({
     launchConfig: () => agentLaunchConfig(settings.snapshot(), chrome),
     driver,
+    store: Service.get<BrowserTabService>("harness-browser-tabs"),
+    maxTabs: config.maxViews,
+    viewed: (sessionId) => views.isViewing(sessionId),
+    others: () => views.limitCandidates(),
   });
   recall.configure(ctx.sessions);
   ctx.effect(() => runtime.dispose(), { label: "agent browsers" });
@@ -144,10 +141,9 @@ export async function activateBrowser(
     runtime,
     requireChrome: () => chrome.require(),
     createManager: () => new BrowserManager(viewLaunchConfig(settings.snapshot(), chrome), driver),
-    sessionExists: (sessionId) => sessionExists(ctx.sessions, sessionId),
+    enabled: () => settings.snapshot().enabled,
     headless: () => settings.snapshot().headless,
     allowedLoopback: config.allowedLoopback,
-    maxViews: config.maxViews,
     graceMs: config.graceMs,
     log: (message) => log.warn(message),
   });
@@ -199,8 +195,8 @@ export async function activateBrowser(
 
 /**
  * @description Browser harness bundle.
- * @summary The settings model stays registered while the plugin is trusted, so the saved row
- * survives a disable. Everything else belongs to one activation.
+ * @summary The settings and tab models stay registered while the plugin is trusted, so the
+ * saved rows survive a disable. Everything else belongs to one activation.
  * @const browserBundle
  * @type {IBrowserBundle}
  * @category Plugins
@@ -212,6 +208,7 @@ export const browserBundle: IBrowserBundle = {
   },
   async register(ctx) {
     ctx.effect(ctx.registerModel(BrowserSettings));
+    ctx.effect(ctx.registerModel(BrowserTabRecord));
     await activateBrowser(ctx);
   },
 };

@@ -1,6 +1,6 @@
 /**
  * @module harness-browser/ui/helpers/input-mapping
- * @description Pure input, geometry and panel-size rules mirrored from dsh `client/screencast.ts`.
+ * @description Pure input, geometry and panel-size rules.
  */
 import {
   BROWSER_DEVICE_PRESETS,

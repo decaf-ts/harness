@@ -7,11 +7,21 @@ export { BrowserPanelComponent } from "./browser-panel.component.js";
 export { DcfHarnessBrowserChromeInstallComponent } from "./components/harness-browser-chrome-install/harness-browser-chrome-install.component.js";
 export { BROWSER_INSTALL_FEED, createHttpBrowserInstallFeed } from "./transport/browser-install-feed.js";
 export type { BrowserInstallFeedFactory, IBrowserInstallFeedOptions } from "./transport/browser-install-feed.js";
-export { BrowserSettings } from "./models/BrowserSettings.js";
+export { BROWSER_SETTINGS_CLIENT, createHttpBrowserSettingsClient } from "./transport/browser-settings-client.js";
+export type { IBrowserHostSettings } from "../shared/protocol.js";
+export type {
+  IBrowserSettingsClient,
+  IBrowserSettingsRequest,
+} from "./transport/browser-settings-client.js";
+export { BROWSER_PICK_CHAT } from "./transport/browser-pick-chat.js";
+export type { IBrowserPickChat, IBrowserPickReference } from "./transport/browser-pick-chat.js";
+export { INSPECT_PICK_CAP, accumulatePicks, inspectReferenceText, pickRows, withoutPick } from "./helpers/inspect-picks.js";
+export type { IBrowserPickList, IBrowserPickRow } from "./helpers/inspect-picks.js";
+export { BrowserSettings } from "../shared/models/BrowserSettings.js";
 export { browserPanelTheme } from "./theme.js";
 export type { IBrowserPanelTheme } from "./theme.js";
 export type { IBrowserFeed, IBrowserFeedHandlers, IHttpBrowserFeedOptions } from "./browser-feed.js";
-export { createHttpBrowserFeed } from "./browser-feed.js";
+export { createHttpBrowserFeed, endSessionBrowser, hasSessionBrowser } from "./browser-feed.js";
 export { createFrameDrawer, decodeBase64, decodeFrameEvent, encodeBase64, parseBinaryFrame } from "./helpers/frame-codec.js";
 export {
   addressValue,

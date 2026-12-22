@@ -26,6 +26,10 @@ import { BrowserPanelComponent } from './browser-panel.component.js';
 import { DcfHarnessBrowserChromeInstallComponent } from './components/harness-browser-chrome-install/harness-browser-chrome-install.component.js';
 import { browserPanelTheme } from './theme.js';
 import { BROWSER_INSTALL_FEED } from './transport/browser-install-feed.js';
+import { BROWSER_PICK_CHAT } from './transport/browser-pick-chat.js';
+import type { IBrowserPickReference } from './transport/browser-pick-chat.js';
+import { BROWSER_SETTINGS_CLIENT, createHttpBrowserSettingsClient } from './transport/browser-settings-client.js';
+import type { IBrowserHostSettings } from '../shared/protocol.js';
 
 let mediaDark: WritableSignal<boolean>;
 
@@ -587,26 +591,6 @@ describe('BrowserPanelComponent', () => {
     expect(start).toHaveBeenCalledTimes(1);
   });
 
-  it('says when the limit of views is reached, and stops saying it once a page shows', async () => {
-    const { fixture, feed } = await mount();
-    vi.useFakeTimers();
-    feed.emit({ t: 'error', code: 'too-many', message: 'At most 4' });
-    feed.emitClose(1013);
-    fixture.detectChanges();
-    expect(byTestId(fixture, 'browser-message')?.textContent?.trim()).toBe('browser.tooMany');
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(feed.openCount).toBe(2);
-    feed.emit(stateEvent());
-    fixture.detectChanges();
-    vi.useRealTimers();
-    expect(byTestId(fixture, 'browser-message')).toBeNull();
-    // The refusal of an address is about the page that shows, and stays.
-    feed.emit({ t: 'error', code: 'url-blocked', message: 'harness' });
-    feed.emit(stateEvent({ title: 'Again' }));
-    fixture.detectChanges();
-    expect(byTestId(fixture, 'browser-message')?.textContent?.trim()).toBe('browser.blockedHarness');
-  });
-
   it('stops with its own notice when the server refuses the token', async () => {
     const { fixture, feed } = await mount();
     feed.emitClose(4401);
@@ -668,5 +652,202 @@ describe('BrowserPanelComponent', () => {
       const target = element.getAttribute('aria-describedby');
       if (target) expect(ids.has(target.split(' ')[0]!), target).toBe(true);
     }
+  });
+});
+
+describe('BrowserPanelComponent: show browser window', () => {
+  let host: IBrowserHostSettings | undefined;
+  const writeHeadless = vi.fn(async (headless: boolean) => void headless);
+
+  beforeEach(() => {
+    host = { headless: true, display: true };
+    writeHeadless.mockClear();
+    TestBed.configureTestingModule({
+      providers: [
+        mediaProvider(),
+        { provide: TranslateService, useValue: createTranslateStub() },
+        { provide: BROWSER_SETTINGS_CLIENT, useValue: { read: async () => host, writeHeadless } },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+  });
+
+  async function openMenu(): Promise<ComponentFixture<BrowserPanelComponent>> {
+    const fixture = TestBed.createComponent(BrowserPanelComponent);
+    fixture.componentRef.setInput('feed', new TestFeed());
+    fixture.detectChanges();
+    buttonInside(fixture.nativeElement as HTMLElement, 'browser-more-button')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const item = (fixture: ComponentFixture<BrowserPanelComponent>): HTMLButtonElement | null =>
+    byTestId<HTMLButtonElement>(fixture, 'browser-more-window');
+
+  it('offers the window above fullscreen, unchecked while headless, and writes the flipped setting', async () => {
+    const fixture = await openMenu();
+    const menu = (fixture.nativeElement as HTMLElement).querySelector('[data-browser-more-menu]');
+    expect(Array.from(menu?.querySelectorAll('button') ?? []).map((b) => b.getAttribute('data-testid'))).toEqual([
+      'browser-more-window',
+      'browser-more-fullscreen',
+    ]);
+    expect(item(fixture)?.getAttribute('role')).toBe('menuitemradio');
+    expect(item(fixture)?.getAttribute('aria-checked')).toBe('false');
+    expect(item(fixture)?.textContent?.trim()).toBe('browser.showWindow');
+    item(fixture)?.click();
+    fixture.detectChanges();
+    expect(writeHeadless).toHaveBeenCalledWith(false, expect.anything());
+    expect(item(fixture)).toBeNull();
+  });
+
+  it('is checked while the browser shows its window', async () => {
+    host = { headless: false, display: true };
+    expect(item(await openMenu())?.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('is disabled and says why on a host without a display', async () => {
+    host = { headless: true, display: false };
+    const fixture = await openMenu();
+    expect(item(fixture)?.disabled).toBe(true);
+    expect(item(fixture)?.textContent).toContain('browser.noDisplay');
+  });
+
+  it('is absent when the settings cannot be read', async () => {
+    host = undefined;
+    const fixture = await openMenu();
+    expect(item(fixture)).toBeNull();
+    expect(byTestId(fixture, 'browser-more-fullscreen')).toBeTruthy();
+  });
+
+  it('reads and writes the settings route with the token', async () => {
+    const calls: [string, RequestInit | undefined][] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      calls.push([url, init]);
+      return new Response(JSON.stringify({ settings: { headless: true }, display: false }));
+    });
+    const client = createHttpBrowserSettingsClient();
+    expect(await client.read({ baseUrl: 'http://h/', token: 't' })).toEqual({ headless: true, display: false });
+    await client.writeHeadless(false, { baseUrl: 'http://h', token: 't' });
+    expect(calls.map(([url, init]) => [url, init?.method ?? 'GET', init?.body ?? null])).toEqual([
+      ['http://h/browser/settings', 'GET', null],
+      ['http://h/browser/settings', 'PUT', '{"settings":{"headless":false}}'],
+    ]);
+    expect((calls[0][1]?.headers as Record<string, string>)['authorization']).toBe('Bearer t');
+  });
+});
+
+describe('BrowserPanelComponent: picked elements', () => {
+  const references = new Map<string, IBrowserPickReference>();
+  const chat = {
+    readReference: (sessionId: string) => references.get(sessionId),
+    writeReference: (sessionId: string, reference: IBrowserPickReference | null) => {
+      if (reference) references.set(sessionId, reference);
+      else references.delete(sessionId);
+    },
+  };
+  const pick = (selector: string): BrowserServerEvent => ({
+    t: 'inspect-pick',
+    item: { selector, tag: 'button', text: 'Save', html: '', rect: { x: 0, y: 0, width: 1, height: 1 }, styles: {} },
+  });
+
+  beforeEach(() => references.clear());
+  afterEach(() => TestBed.resetTestingModule());
+
+  async function mount(provideChat: boolean) {
+    TestBed.configureTestingModule({
+      providers: [
+        mediaProvider(),
+        { provide: TranslateService, useValue: createTranslateStub() },
+        ...(provideChat ? [{ provide: BROWSER_PICK_CHAT, useValue: chat }] : []),
+      ],
+    });
+    const feed = new TestFeed();
+    const fixture = TestBed.createComponent(BrowserPanelComponent);
+    fixture.componentRef.setInput('feed', feed);
+    fixture.componentRef.setInput('sessionId', 's1');
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(feed.openCount).toBe(1));
+    feed.emit(stateEvent({ url: 'https://a.test/' }));
+    return { fixture, feed };
+  }
+
+  it('keeps one reference per conversation that grows with each pick and shrinks on removal', async () => {
+    const { feed } = await mount(true);
+    feed.emit(pick('#a'));
+    expect(references.get('s1')?.label).toBe('browser.inspectOne n=1');
+    feed.emit(pick('#b'));
+    expect(references.get('s1')?.label).toBe('browser.inspectMany n=2');
+    expect(references.get('s1')?.text).toContain('2. button #b');
+    references.get('s1')?.removeRow(0);
+    expect(references.get('s1')?.rows.map((row) => row.code)).toEqual(['button · #b']);
+    references.get('s1')?.removeRow(0);
+    expect(references.has('s1')).toBe(false);
+  });
+
+  it('starts over for another session, without sending it the address of the previous one', async () => {
+    const { fixture, feed } = await mount(false);
+    fixture.componentRef.setInput('sessionId', 's2');
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(feed.openCount).toBe(2));
+    expect(feed.commands.filter((command) => command.t === 'open').at(-1)).toMatchObject({ url: '' });
+    expect(byTestId<HTMLInputElement>(fixture, 'browser-address')?.value).toBe('');
+  });
+
+  it('lets its stream go while hidden and opens it again when shown', async () => {
+    let resized = (): void => undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe = (): void => undefined;
+        disconnect = (): void => undefined;
+      }
+    );
+    const size = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+    const sized = (width: number): void => {
+      size.mockReturnValue({ width, height: width, left: 0, top: 0 } as DOMRect);
+      resized();
+    };
+    TestBed.configureTestingModule({
+      providers: [mediaProvider(), { provide: TranslateService, useValue: createTranslateStub() }],
+    });
+    const feed = new TestFeed();
+    const fixture = TestBed.createComponent(BrowserPanelComponent);
+    fixture.componentRef.setInput('feed', feed);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    // Restored hidden, never sized: no stream yet.
+    sized(0);
+    expect(feed.openCount).toBe(0);
+    sized(320);
+    await vi.waitFor(() => expect(feed.openCount).toBe(1));
+    sized(0);
+    expect(feed.closed).toBe(true);
+    sized(320);
+    await vi.waitFor(() => expect(feed.openCount).toBe(2));
+    size.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it('says when the list is full', async () => {
+    const { fixture, feed } = await mount(true);
+    for (let index = 0; index <= 20; index += 1) feed.emit(pick(`#${index}`));
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('browser.inspectFull');
+    expect(references.get('s1')?.rows).toHaveLength(20);
+  });
+
+  it('says so when there is no composer to receive the pick', async () => {
+    const { fixture, feed } = await mount(false);
+    feed.emit(pick('#a'));
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('browser.inspectNoConversation');
   });
 });

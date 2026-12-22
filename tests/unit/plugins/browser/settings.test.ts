@@ -11,7 +11,7 @@ import { BrowserSettings } from "../../../../plugins/browser/src/shared/models/B
 import { BrowserError, BrowserValidationError, BrowserUrlBlockedError, asBrowserError } from "../../../../plugins/browser/src/shared/errors";
 
 describe("browser settings validator", () => {
-  it("exports the dsh defaults", () => {
+  it("exports the defaults", () => {
     expect(DEFAULT_BROWSER_SETTINGS).toMatchObject({
       enabled: true,
       headless: true,
@@ -86,20 +86,20 @@ describe("browser settings validator", () => {
   });
 
   it("keeps outputDir inside the browser data dir", () => {
-    expect(validateBrowserSettingsPatch({ outputDir: "/data/skt-browser/outputs" }, { baseDir: "/data/skt-browser" })).toEqual({
+    expect(validateBrowserSettingsPatch({ outputDir: "/data/dcf-browser/outputs" }, { baseDir: "/data/dcf-browser" })).toEqual({
       ok: true,
-      valid: { outputDir: "/data/skt-browser/outputs" },
+      valid: { outputDir: "/data/dcf-browser/outputs" },
     });
-    expect(validateBrowserSettingsPatch({ outputDir: "/data/skt-browser/../escape" }, { baseDir: "/data/skt-browser" })).toEqual({
+    expect(validateBrowserSettingsPatch({ outputDir: "/data/dcf-browser/../escape" }, { baseDir: "/data/dcf-browser" })).toEqual({
       ok: false,
       field: "outputDir",
       error: "outputDir must resolve inside the browser plugin data dir",
     });
-    expect(validateBrowserSettingsPatch({ outputDir: "/data/other" }, { baseDir: "/data/skt-browser" })).toMatchObject({
+    expect(validateBrowserSettingsPatch({ outputDir: "/data/other" }, { baseDir: "/data/dcf-browser" })).toMatchObject({
       ok: false,
       field: "outputDir",
     });
-    expect(validateBrowserSettingsPatch({ outputDir: "/data/skt-browser-evil/x" }, { baseDir: "/data/skt-browser" })).toMatchObject({
+    expect(validateBrowserSettingsPatch({ outputDir: "/data/dcf-browser-evil/x" }, { baseDir: "/data/dcf-browser" })).toMatchObject({
       ok: false,
       field: "outputDir",
     });

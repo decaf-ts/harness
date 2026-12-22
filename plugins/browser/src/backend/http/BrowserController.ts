@@ -185,11 +185,34 @@ export class BrowserController {
     }
     const stream = new SseStream(response);
     const sink = new SseViewSink(stream);
-    stream.onClose(() => this.views().detach(viewId, sink));
+    stream.onClose(() => this.views().detach(viewId, sink, this.context));
     const harnessPort = request.socket?.localPort;
     this.views().attach(viewId, sink, {
       ...(sessionId ? { sessionId } : {}),
       ...(harnessPort === undefined ? {} : { harnessPort }),
+    }, this.context);
+  }
+
+  /**
+   * @description Tabs of the browser of a session; never starts a browser.
+   * @param {string} sessionId - harness session id.
+   * @param {IBrowserHttpResponse} response - answers `{ tabs }`.
+   */
+  @Get("sessions/:sessionId/tabs")
+  async sessionTabs(@Param("sessionId") sessionId: string, @Res() response: IBrowserHttpResponse): Promise<void> {
+    await this.answer(response, async () => ({ tabs: await runtimeService().tabs(sessionId, this.context) }));
+  }
+
+  /**
+   * @description End the browser of a session, when its panel tab is closed.
+   * @param {string} sessionId - harness session id.
+   * @param {IBrowserHttpResponse} response - answers `{ ok: true }`.
+   */
+  @Delete("sessions/:sessionId")
+  async endSession(@Param("sessionId") sessionId: string, @Res() response: IBrowserHttpResponse): Promise<void> {
+    await this.answer(response, async () => {
+      await runtimeService().cleanupSession(sessionId, this.context);
+      return { ok: true };
     });
   }
 
@@ -198,8 +221,8 @@ export class BrowserController {
    * @param {string} viewId - view id of an open stream.
    * @param {string} command - command name, the same as `t` in the body.
    * @param {unknown} body - the command.
-   * @param {IBrowserHttpResponse} response - `200 {ok: true}`, `404` without an open stream, `409`
-   * when too many views are open, `422` on a malformed command, `423` on a refused address.
+   * @param {IBrowserHttpResponse} response - `200 {ok: true}`, `404` without an open stream,
+   * `422` on a malformed command, `423` on a refused address.
    */
   @Post("view/:viewId/:command")
   async command(
@@ -209,7 +232,7 @@ export class BrowserController {
     @Res() response: IBrowserHttpResponse
   ): Promise<void> {
     await this.answer(response, async () => {
-      await this.views().command(viewId, parseBrowserCommand(command, body));
+      await this.views().command(viewId, parseBrowserCommand(command, body), this.context);
       return { ok: true };
     });
   }

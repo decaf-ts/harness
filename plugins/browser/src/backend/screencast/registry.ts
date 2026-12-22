@@ -1,11 +1,12 @@
 /**
  * @module harness-browser/backend/screencast/registry
  * @description Browser views by id: which page each one shows, and when it ends.
- * @summary A view of a session whose agent has a browser looks at that browser and never closes
- * its pages. Any other view owns one page of a browser started for the views.
+ * @summary A view of a session looks at the browser of that session's agent, opening its first tab
+ * when the agent has not, and never closes it. A view without a session, or with the browser turned
+ * off in the settings, owns one page of a browser started for the views.
  */
 import { lookup } from "node:dns/promises";
-import { BrowserBusyError, BrowserError, BrowserNoChromeError, BrowserNotFoundError } from "../../shared/errors.js";
+import { BrowserError, BrowserNoChromeError, BrowserNotFoundError } from "../../shared/errors.js";
 import type { BrowserClientCommand, IBrowserCloseEvent, IBrowserOpenCommand } from "../../shared/protocol.js";
 import { type BrowserHostResolver, urlPolicy } from "../../shared/url-policy.js";
 import type {
@@ -16,14 +17,13 @@ import type {
 } from "../../shared/view-source.js";
 import type { IDriverPage } from "../browser/driver.js";
 import type { BrowserManager } from "../browser/manager.js";
-import type { BrowserRuntimeEvent } from "../services/BrowserRuntimeService.js";
+import type { BrowserRuntimeEvent, IBrowserLimitCandidate } from "../services/BrowserRuntimeService.js";
 import {
   clampViewport,
-  CLOSE_BUSY,
   CLOSE_FAILED,
+  CLOSE_GONE,
   CLOSE_NO_CHROME,
   CLOSE_RESTARTED,
-  CLOSE_SESSION_GONE,
   tabsEvent,
 } from "./core.js";
 import { SINGLE_PAGE_SCRIPT } from "./page-scripts.js";
@@ -32,7 +32,20 @@ import { type IScreencastTab, ScreencastView } from "./view.js";
 
 /** Agent browsers the views may look at. */
 export interface IViewRuntime {
+  /** The browser of a session, created on the first call. */
+  getManager(sessionId: string): BrowserManager;
+  /** Signal aborted when the session ends. */
+  lifetime(sessionId: string): AbortSignal;
   peek(sessionId: string): BrowserManager | undefined;
+  /** Resolves when no restart nor close of the session's browser is running. */
+  settled(sessionId: string): Promise<void>;
+  isRestarting(sessionId: string): boolean;
+  /** Whether the session's browser is being ended on purpose. */
+  isEnding(sessionId: string): boolean;
+  /** Brings back the stored tabs of a session, once. */
+  restore(sessionId: string, check: (url: string) => Promise<string>): Promise<void>;
+  /** Applies the tab limit. */
+  trim(): Promise<void>;
   isBusy(sessionId: string): boolean;
   subscribe(listener: (event: BrowserRuntimeEvent) => void): () => void;
 }
@@ -44,12 +57,12 @@ export interface IScreencastRegistryOptions {
   readonly requireChrome: () => Promise<unknown>;
   /** Creates the browser of the owned views: headless, with downloads denied. */
   readonly createManager: () => BrowserManager;
-  readonly sessionExists: (sessionId: string) => Promise<boolean>;
+  /** Whether the agent browsers are on; the settings turn them off. */
+  readonly enabled: () => boolean;
   /** Whether the agent browsers are headless. */
   readonly headless: () => boolean;
   /** Loopback addresses the server allows. */
   readonly allowedLoopback: string;
-  readonly maxViews: number;
   readonly graceMs: number;
   readonly resolveHost?: BrowserHostResolver;
   readonly log?: (message: string) => void;
@@ -67,6 +80,9 @@ interface IEntry {
   grace?: ReturnType<typeof setTimeout>;
   /** Order in which the views lost their viewer; the smallest one waits longest. */
   detached: number;
+  readonly openedAt: number;
+  /** When the person last attached to it or sent it a command. */
+  usedAt: number;
   /** The open being applied. */
   opening?: Promise<void>;
   /** Tab changes are followed one at a time. */
@@ -105,9 +121,9 @@ export class ScreencastRegistry implements IBrowserViewSource {
     }
     clearTimeout(entry.grace);
     entry.sessionId = options.sessionId;
+    entry.usedAt = Date.now();
     entry.harnessPort = options.harnessPort;
     entry.view.setSink(sink);
-    if (options.sessionId !== undefined) void this.checkSession(entry, options.sessionId);
   }
 
   detach(viewId: string, sink?: IBrowserViewSink): void {
@@ -145,12 +161,14 @@ export class ScreencastRegistry implements IBrowserViewSource {
   async command(viewId: string, command: BrowserClientCommand): Promise<void> {
     if (command.t === "open") return this.open(viewId, command);
     const entry = this.require(viewId);
+    entry.usedAt = Date.now();
     // A command sent right after the open is for the page that is still opening.
     await entry.opening?.catch(quiet);
     if (command.t === "tab-select" || command.t === "tab-new" || command.t === "tab-close") {
       await this.tabCommand(entry, command).catch(() => this.options.log?.(`The "${command.t}" command failed`));
       return;
     }
+    if (entry.mode === "shared") this.options.runtime.peek(entry.sessionId ?? "")?.touch();
     await entry.view.run(command);
   }
 
@@ -166,6 +184,25 @@ export class ScreencastRegistry implements IBrowserViewSource {
       attached: view.sink !== undefined,
       ...(sessionId === undefined ? {} : { sessionId }),
     }));
+  }
+
+  /** Whether a viewer looks at the browser of a session. */
+  isViewing(sessionId: string): boolean {
+    return [...this.entries.values()].some((entry) => entry.sessionId === sessionId && entry.view.sink !== undefined);
+  }
+
+  /** The owned pages, for the tab limit; one with a viewer is in use. */
+  limitCandidates(): IBrowserLimitCandidate[] {
+    return [...this.entries.values()]
+      .filter((entry) => entry.mode === "owned")
+      .map((entry) => ({
+        id: entry.viewId,
+        openedAt: entry.openedAt,
+        usedAt: entry.usedAt,
+        selectedAt: entry.usedAt,
+        inUse: () => entry.view.sink !== undefined,
+        close: () => this.end(entry),
+      }));
   }
 
   /** Ends every view and closes the browser of the owned ones. */
@@ -185,6 +222,8 @@ export class ScreencastRegistry implements IBrowserViewSource {
       following: Promise.resolve(),
       lastTabs: "",
       detached: 0,
+      openedAt: Date.now(),
+      usedAt: Date.now(),
       ended: false,
     };
     const view = new ScreencastView(viewId, {
@@ -217,30 +256,18 @@ export class ScreencastRegistry implements IBrowserViewSource {
     return entry;
   }
 
-  private async checkSession(entry: IEntry, sessionId: string): Promise<boolean> {
-    const exists = await this.options.sessionExists(sessionId);
-    if (exists && !entry.ended) return true;
-    if (entry.ended || entry.sessionId !== sessionId) return false;
-    entry.view.send({ t: "error", code: "session-gone", message: "The session does not exist" });
-    await this.end(entry, { code: CLOSE_SESSION_GONE, reason: "session-gone" });
-    return false;
-  }
-
-  /** Chooses what the view shows: the agent's browser when there is one, else a page of its own. */
+  /** Chooses what the view shows: the browser of its session, else a page of its own. */
   private async show(entry: IEntry, url: string): Promise<void> {
     const { sessionId } = entry;
-    if (sessionId !== undefined && !(await this.checkSession(entry, sessionId))) return;
-    const agent = sessionId === undefined ? undefined : this.options.runtime.peek(sessionId);
     try {
-      if (sessionId !== undefined && agent !== undefined && agent.listTabs().length > 0) {
-        await this.showAgent(entry, sessionId, agent);
+      if (sessionId !== undefined && this.options.enabled()) {
+        await this.showAgent(entry, sessionId, url);
       } else {
         await this.showOwned(entry, url);
       }
     } catch (error) {
-      // The limit of views ends the view and still answers the command. For any other end, nobody
-      // is there to hear why the view did not open.
-      if (!entry.ended || error instanceof BrowserBusyError) await this.failed(entry, error);
+      // For a view that ended, nobody is there to hear why it did not open.
+      if (!entry.ended) await this.failed(entry, error);
     }
   }
 
@@ -261,13 +288,49 @@ export class ScreencastRegistry implements IBrowserViewSource {
 
   // The agent's browser
 
-  private async showAgent(entry: IEntry, sessionId: string, agent: BrowserManager): Promise<void> {
+  /**
+   * Shows the browser of the session's agent. A person who comes first opens its first tab, so the
+   * agent and the panel always see the same tabs.
+   */
+  private async showAgent(entry: IEntry, sessionId: string, url: string): Promise<void> {
     await this.leavePage(entry);
-    if (entry.ended) return;
+    await this.releaseUnusedManager();
+    // Taken before any wait: a session that ends meanwhile gets no browser.
+    const lifetime = this.options.runtime.lifetime(sessionId);
+    const left = async (): Promise<boolean> => {
+      if (lifetime.aborted) await this.onAgentGone(entry, true);
+      return entry.ended;
+    };
+    // A browser that is restarting or closing is not the one to show.
+    await this.options.runtime.settled(sessionId);
+    if (await left()) return;
+    await this.options.requireChrome();
+    if (await left()) return;
+    const agent = this.options.runtime.getManager(sessionId);
+    let first = false;
+    try {
+      await this.options.runtime.restore(sessionId, (address) => entry.view.allow(address));
+      if (await left()) return;
+      // In the agent's queue, so that a tool call that is starting the browser does not get a second tab.
+      if (agent.listTabs().length === 0) {
+        await agent.enqueue(async () => {
+          if (agent.listTabs().length > 0) return;
+          await agent.newTab();
+          first = true;
+        });
+      }
+    } catch (error) {
+      // The browser closed under the opening because its session ended.
+      if (await left()) return;
+      throw error;
+    }
+    if (await left()) return;
     entry.mode = "shared";
     entry.offs.push(agent.onChange(() => void this.follow(entry, agent).catch(quiet)));
     await this.follow(entry, agent);
     if (this.options.runtime.isBusy(sessionId)) entry.view.send({ t: "agent", busy: true });
+    // A refused address leaves a blank page, ready for another one.
+    if (first && url !== "") void entry.view.navigate(await entry.view.allow(url));
   }
 
   /** Shows the active tab of the agent and the list of its tabs. */
@@ -275,7 +338,11 @@ export class ScreencastRegistry implements IBrowserViewSource {
     const run = entry.following.catch(quiet).then(async () => {
       if (entry.ended || entry.mode !== "shared") return;
       if (!agent.isStarted()) {
-        await this.onAgentGone(entry, entry.sessionId ?? "");
+        // A restart closes the browser before it opens the next one; the runtime tells when it did.
+        const id = entry.sessionId ?? "";
+        const { runtime } = this.options;
+        // A restart or a deliberate end is told by the runtime, with its own close code.
+        if (!runtime.isRestarting(id) && !runtime.isEnding(id)) await this.onAgentGone(entry);
         return;
       }
       const tabs = agent.listTabs();
@@ -329,34 +396,18 @@ export class ScreencastRegistry implements IBrowserViewSource {
     const { sessionId } = event;
     if (event.type !== "busy") this.sessionPermissions.delete(sessionId);
     for (const entry of [...this.entries.values()]) {
-      if (entry.sessionId !== sessionId) continue;
-      if (event.type === "busy") this.onBusy(entry, sessionId, event.busy);
-      else if (entry.mode === "shared") void this.onAgentGone(entry, sessionId);
+      if (entry.sessionId !== sessionId || entry.mode !== "shared") continue;
+      if (event.type === "busy") entry.view.send({ t: "agent", busy: event.busy });
+      else void this.onAgentGone(entry, event.type === "closed");
     }
   }
 
-  private onBusy(entry: IEntry, sessionId: string, busy: boolean): void {
-    if (entry.mode === "shared") {
-      entry.view.send({ t: "agent", busy });
-      return;
-    }
-    // The agent opened its browser while the panel showed a page of its own: the panel reconnects to it.
-    const opened = !busy && (this.options.runtime.peek(sessionId)?.listTabs().length ?? 0) > 0;
-    if (opened && entry.mode === "owned" && entry.view.sink !== undefined) {
-      void this.end(entry, { code: CLOSE_RESTARTED, reason: "agent-browser-started" });
-    }
-  }
-
-  /** The agent's browser closed or restarted: the panel comes back, unless its session is gone. */
-  private async onAgentGone(entry: IEntry, sessionId: string): Promise<void> {
-    const exists = await this.options.sessionExists(sessionId);
-    // The view may have ended or moved to another session while the session was checked.
-    if (entry.ended || entry.mode !== "shared" || (entry.sessionId ?? "") !== sessionId) return;
+  /** The agent's browser closed or restarted: the panel comes back to the next one. */
+  private async onAgentGone(entry: IEntry, ended = false): Promise<void> {
+    // A browser ended on purpose gets a code the panel does not retry, or it would start again.
     await this.end(
       entry,
-      exists
-        ? { code: CLOSE_RESTARTED, reason: "browser-restarted" }
-        : { code: CLOSE_SESSION_GONE, reason: "session-gone" }
+      ended ? { code: CLOSE_GONE, reason: "gone" } : { code: CLOSE_RESTARTED, reason: "browser-restarted" }
     );
   }
 
@@ -372,20 +423,7 @@ export class ScreencastRegistry implements IBrowserViewSource {
     }
     await this.leavePage(entry);
     if (entry.ended) return;
-    const owned = [...this.entries.values()].filter((other) => other.mode === "owned");
-    // A page that waits for its viewer gives its place to one that has a viewer.
-    const waiting = owned
-      .filter((other) => other.view.sink === undefined)
-      .sort((left, right) => left.detached - right.detached)[0];
-    if (owned.length >= this.options.maxViews && waiting === undefined) {
-      const message = `At most ${this.options.maxViews} browser views can be open at the same time`;
-      view.send({ t: "error", code: "too-many", message });
-      await this.end(entry, { code: CLOSE_BUSY, reason: "too-many" });
-      throw new BrowserBusyError(message);
-    }
-    // Counted from here on, so that views opened at the same time respect the limit.
     entry.mode = "owned";
-    if (owned.length >= this.options.maxViews && waiting !== undefined) void this.end(waiting).catch(quiet);
     await this.options.requireChrome();
     // The end of the view already released the browser; another one would have no owner.
     if (entry.ended) return;
@@ -406,6 +444,7 @@ export class ScreencastRegistry implements IBrowserViewSource {
     // The view ended while its page was being prepared.
     if (entry.ended) return discard();
     view.send({ t: "tabs", tabs: [] });
+    void this.options.runtime.trim().catch(quiet);
     if (url === "") return;
     // A refused address leaves a blank page, ready for another one.
     void view.navigate(await view.allow(url));
@@ -464,6 +503,11 @@ export class ScreencastRegistry implements IBrowserViewSource {
     if (close !== undefined) sink?.close({ t: "close", ...close });
     await this.leavePage(entry);
     await entry.view.dispose();
+    await this.releaseUnusedManager();
+  }
+
+  /** Closes the browser of the owned views when the last of them left it. */
+  private async releaseUnusedManager(): Promise<void> {
     if (![...this.entries.values()].some((other) => other.mode === "owned")) await this.releaseManager();
   }
 

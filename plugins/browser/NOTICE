@@ -1,7 +1,7 @@
 @decaf-ts/harness-browser notices and attribution
 
-Parts of src/backend (browser operations, protocol client and page snapshot) derive, through the
-dsh plugin skt-browser, from dsh-browser-use:
+Parts of src/backend (browser operations, protocol client and page snapshot) derive from
+dsh-browser-use:
 - Repository: https://github.com/dengpeihua/dsh-browser-use
 - Origin commit: 31a24029ac90a03af74f58aa3d3d31250a9ca2cf (provenance only; not a sync point)
 - License: MIT

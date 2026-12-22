@@ -56,7 +56,7 @@ export function decodeBase64(input: string): Uint8Array {
 }
 
 /**
- * @description Parse the dsh binary frame header (`0x01`, seq u32 BE, w u16 BE, h u16 BE, JPEG).
+ * @description Parse the binary frame header (`0x01`, seq u32 BE, w u16 BE, h u16 BE, JPEG).
  * @param {ArrayBuffer} buffer - binary frame.
  * @returns {IBrowserFrameHeader | undefined} parsed frame, or undefined when malformed.
  * @function parseBinaryFrame

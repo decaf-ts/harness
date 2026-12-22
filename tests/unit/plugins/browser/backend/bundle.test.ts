@@ -59,7 +59,7 @@ describe("browser bundle", () => {
     expect(controllers).toHaveLength(1);
     await settings.update({ enabled: true });
     expect(tools).toHaveLength(17);
-    expect(sections).toEqual(["tool:skt-browser"]);
+    expect(sections).toEqual(["tool:dcf-browser"]);
     await settings.update({ enabled: false });
     expect(tools).toHaveLength(17);
     await unwind();

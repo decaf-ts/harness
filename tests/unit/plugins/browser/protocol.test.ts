@@ -43,7 +43,7 @@ describe("browser shared constants and protocol", () => {
     expect(SCREENCAST_FRAME_HEADER_BYTES).toBe(9);
   });
 
-  it("lists the 13 site permission rows in dsh order", () => {
+  it("lists the 13 site permission rows in order", () => {
     expect(BROWSER_PERMISSIONS.map((row) => row.id)).toEqual([
       "camera-microphone",
       "clipboard",

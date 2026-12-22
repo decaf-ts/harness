@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Harness-internal plugin package porting the dsh browser capability (`skt-browser`):
+Harness-internal plugin package of the browser capability:
 the agent browser tools, the shared browser contracts, and the live right-side
 browser panel (screencast viewer). It loads through `PluginLoaderService` from the
 v2 `decaf.plugin` manifest (`apiVersion: 2`, `id: "browser"`, entry
@@ -19,14 +19,17 @@ v2 `decaf.plugin` manifest (`apiVersion: 2`, `id: "browser"`, entry
   (`/browser/view/:viewId/stream`, `/browser/view/:viewId/:command`); `sessionId`
   is an optional `?sessionId=...` query parameter, never a path segment. The other
   routes are `/browser/settings`, `/browser/chrome/status` and
-  `/browser/chrome/install`.
-- `src/ui/` — client-only surface: decorated UI settings model, pure helpers
+  `/browser/chrome/install`, `/browser/sessions/:sessionId/tabs` and `/browser/sessions/:sessionId`.
+  A session owns its browser: a view of a session shows the agent's. It ends with its panel tab,
+  its archived session or the server, never on leaving a workspace. `BrowserTabService` stores the
+  open tabs (`backend/models/BrowserTabRecord.ts`) and the runtime applies one tab limit to all.
+  Never delete stored tabs on a shutdown, restart or disable path.
+- `src/ui/` — client-only surface: pure helpers
   (frame codec, input mapping, reconnect plan, client URL policy), the live
   `BrowserPanelComponent`, overlays and `theme.ts`; the dev-only fake feed used
   by specs and the marked dev fixture. A new component goes to
   `src/ui/components/<name>/`, a transport to `src/ui/transport/`.
-- `README.md` — routes, tools, configuration, download, and the pixel-parity
-  table against the dsh reference (`file:line`).
+- `README.md` — routes, tools, configuration, download and the panel contract.
 
 The tree and the imports of each folder are checked by
 `tests/unit/plugins/browser/structure.test.ts`.

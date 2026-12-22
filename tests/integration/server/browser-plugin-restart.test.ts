@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
-import { bootBrowser, browserHome } from "./browser-plugin-support";
+import { bootBrowser, browserHome, libService } from "./browser-plugin-support";
 import { putJson, request, serverUrl } from "./server-support";
 
 const home = browserHome();
@@ -13,11 +13,14 @@ afterAll(() => removeDir(home));
 
 // Kept apart from the other suites: the model services of a process stay bound to its first storage.
 describe("harness server integration: browser settings across a restart", () => {
-  it("[C4] returns the saved settings after the server restarts", async () => {
+  it("[C4] returns the saved settings and the open tabs after the server restarts", async () => {
     const first = await bootBrowser({ alias: "browser-restart", root });
     try {
       const saved = await putJson(`${serverUrl(first)}/browser/settings`, { settings: { headless: false } });
       expect([saved.status, saved.body.settings.headless]).toEqual([200, false]);
+      const times = { openedAt: 1, usedAt: 2, selectedAt: 3 };
+      const tab = { id: "kept", sessionId: "s1", url: "https://u:p@site.test/a", title: "A", ...times };
+      await (await libService("harness-browser-tabs")).save(tab);
     } finally {
       await first.close();
     }
@@ -31,6 +34,10 @@ describe("harness server integration: browser settings across a restart", () => 
     try {
       const { body } = await request(`${serverUrl(second)}/browser/settings`);
       expect(body.settings).toEqual({ ...body.defaults, headless: false });
+      const listed = await request(`${serverUrl(second)}/browser/sessions/s1/tabs`);
+      expect(listed.body.tabs).toEqual([
+        { id: "kept", url: "https://site.test/a", title: "A", active: true, stopped: true },
+      ]);
     } finally {
       await second.close();
     }

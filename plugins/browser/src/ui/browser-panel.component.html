@@ -86,24 +86,29 @@
         [ariaLabel]="permButtonLabel()"
         [ariaHasPopup]="'menu'"
         [ariaExpanded]="permOpen()"
+        [ariaControls]="permMenuId"
         [disabled]="pageless()"
         data-testid="browser-perm-button"
         (clickEvent)="handleTogglePermMenu()"
       >
         <ngx-decaf-icon name="lock" [size]="16" aria-hidden="true" />
       </ngx-decaf-button>
-      @if (permOpen()) {
-        <div [class]="theme.menu" role="menu" [attr.aria-label]="'browser.sitePermissions' | translate" data-browser-perm-menu>
-          @if (currentOrigin(); as origin) {
-            <div [class]="theme.menuLabel">{{ origin }}</div>
-          }
-          <!-- Native button: role="menuitem" must live on the interactive element; ngx-decaf-button cannot carry role. -->
-          <button type="button" role="menuitem" [class]="theme.menuItem" data-testid="browser-perm-menu-item" (click)="handlePermMenuSelect('site-permissions')">
-            <ngx-decaf-icon name="settings" [size]="16" aria-hidden="true" />
-            <span>{{ 'browser.sitePermissions' | translate }}</span>
-          </button>
-        </div>
-      }
+      <ngx-decaf-dropdown
+        [isOpen]="permOpen()"
+        [id]="permMenuId"
+        [ariaLabel]="'browser.sitePermissions' | translate"
+        [baseClassName]="theme.menu"
+        data-browser-perm-menu
+        (closeEvent)="permOpen.set(false)"
+      >
+        @if (currentOrigin(); as origin) {
+          <div [class]="theme.menuLabel">{{ origin }}</div>
+        }
+        <button type="button" role="menuitem" [class]="theme.menuItem" data-testid="browser-perm-menu-item" (click)="handlePermMenuSelect('site-permissions')">
+          <ngx-decaf-icon name="settings" [size]="16" aria-hidden="true" />
+          <span>{{ 'browser.sitePermissions' | translate }}</span>
+        </button>
+      </ngx-decaf-dropdown>
       <input
         [class]="theme.addressInput"
         [value]="input()"
@@ -152,19 +157,41 @@
         [ariaLabel]="'browser.more' | translate"
         [ariaHasPopup]="'menu'"
         [ariaExpanded]="menuOpen()"
+        [ariaControls]="menuId"
         data-testid="browser-more-button"
         (clickEvent)="handleToggleMoreMenu()"
       >
         <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true" />
       </ngx-decaf-button>
-      @if (menuOpen()) {
-        <div [class]="theme.menuEnd" role="menu" [attr.aria-label]="'browser.more' | translate" data-browser-more-menu>
-          <!-- Native button: role="menuitem" must live on the interactive element; ngx-decaf-button cannot carry role. -->
-          <button type="button" role="menuitem" [class]="theme.menuItem" data-testid="browser-more-fullscreen" (click)="handleMoreMenu('fullscreen')">
-            {{ 'browser.fullscreen' | translate }}
+      <ngx-decaf-dropdown
+        [isOpen]="menuOpen()"
+        [id]="menuId"
+        [ariaLabel]="'browser.more' | translate"
+        [baseClassName]="theme.menuEnd"
+        data-browser-more-menu
+        (closeEvent)="menuOpen.set(false)"
+      >
+        @if (hostSettings(); as host) {
+          <!-- menuitemradio: the library menu moves its focus over menuitem and menuitemradio only. -->
+          <button
+            type="button"
+            role="menuitemradio"
+            [class]="theme.menuItem"
+            [attr.aria-checked]="!host.headless"
+            [disabled]="!host.display"
+            data-testid="browser-more-window"
+            (click)="handleMoreMenu('window')"
+          >
+            <span>{{ 'browser.showWindow' | translate }}@if (!host.display) { - {{ 'browser.noDisplay' | translate }}}</span>
+            @if (!host.headless) {
+              <ngx-decaf-icon [class]="theme.menuCheck" name="check" [size]="14" aria-hidden="true" />
+            }
           </button>
-        </div>
-      }
+        }
+        <button type="button" role="menuitem" [class]="theme.menuItem" data-testid="browser-more-fullscreen" (click)="handleMoreMenu('fullscreen')">
+          {{ 'browser.fullscreen' | translate }}
+        </button>
+      </ngx-decaf-dropdown>
     </div>
   </div>
 
@@ -248,7 +275,7 @@
       }
       <div [class]="theme.blockedActions">
         @if (status() === 'lost') {
-          <!-- Native button: compact blocked-notice action matching dsh pixels; ngx-decaf-button adds its own padding. -->
+          <!-- Native button: compact blocked-notice action kept compact; ngx-decaf-button adds its own padding. -->
           <button type="button" [class]="theme.blockedButton" data-testid="browser-retry" (click)="handleRetry()">
             {{ 'browser.retry' | translate }}
           </button>
@@ -330,7 +357,7 @@
             }
             <div [class]="theme.overlayActions">
               @if (currentDialog.kind !== 'alert') {
-                <!-- Native button: form cancel/submit controls styled to dsh overlay pixels; ngx-decaf-button wraps an inner button. -->
+                <!-- Native button: form cancel/submit controls with the overlay styles; ngx-decaf-button wraps an inner button. -->
                 <button type="button" [class]="theme.cardButton" data-testid="browser-dialog-cancel" (click)="handleDialogCancel()">
                   {{ 'browser.dialogCancel' | translate }}
                 </button>
@@ -373,7 +400,7 @@
               (input)="handleCredentialInput('password', $event)"
             />
             <div [class]="theme.overlayActions">
-              <!-- Native button: form cancel/submit controls styled to dsh overlay pixels; ngx-decaf-button wraps an inner button. -->
+              <!-- Native button: form cancel/submit controls with the overlay styles; ngx-decaf-button wraps an inner button. -->
               <button type="button" [class]="theme.cardButton" (click)="handleAuthCancel()">
                 {{ 'browser.dialogCancel' | translate }}
               </button>
@@ -395,7 +422,7 @@
           >
             <strong>{{ permAskText() }}</strong>
             <div [class]="theme.overlayActions">
-              <!-- Native button: alertdialog actions styled to dsh overlay pixels; ngx-decaf-button wraps an inner button. -->
+              <!-- Native button: alertdialog actions with the overlay styles; ngx-decaf-button wraps an inner button. -->
               <button type="button" [class]="theme.cardButton" autofocus (click)="handlePermAskAnswer(false)">
                 {{ 'browser.perm.block' | translate }}
               </button>

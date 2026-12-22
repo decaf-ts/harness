@@ -2,7 +2,12 @@
  * @module harness-browser/ui/browser-feed
  * @description Feed contract and HTTP/SSE feed factory used by the browser panel.
  */
-import { BROWSER_BACKEND_UNAVAILABLE_CODE, BROWSER_UNAUTHORIZED_CODE, BROWSER_VIEW_PATH } from "../shared/constants.js";
+import {
+  BROWSER_BACKEND_UNAVAILABLE_CODE,
+  BROWSER_SESSIONS_PATH,
+  BROWSER_UNAUTHORIZED_CODE,
+  BROWSER_VIEW_PATH,
+} from "../shared/constants.js";
 import type { BrowserClientCommand, BrowserServerEvent } from "../shared/protocol.js";
 import { authorization, readEventStream } from "./helpers/event-stream.js";
 
@@ -47,7 +52,7 @@ export interface IHttpBrowserFeedOptions {
 export function closeCodeForHttpStatus(status: number): number | undefined {
   if (!Number.isFinite(status) || status <= 0) return undefined;
   if (status === 401 || status === 403) return BROWSER_UNAUTHORIZED_CODE;
-  // The routes of a disabled or missing backend; a session that is gone comes as a close event.
+  // The routes of a disabled or missing backend.
   if (status === 404) return BROWSER_BACKEND_UNAVAILABLE_CODE;
   if (status === 410) return 4404;
   if (status === 4503) return 4503;
@@ -73,7 +78,6 @@ export function closeCodeForServerCode(code: string): number | undefined {
     case "restarted":
       return 1012;
     case "busy":
-    case "too-many":
       return 1013;
     default:
       return undefined;
@@ -93,7 +97,10 @@ export function closeCodeForServerCode(code: string): number | undefined {
 export function createHttpBrowserFeed(options: IHttpBrowserFeedOptions): IBrowserFeed {
   const base = (options.baseUrl ?? "").replace(/\/$/u, "");
   const view = `${base}${BROWSER_VIEW_PATH}/${encodeURIComponent(options.viewId)}`;
-  const query = options.sessionId ? `?sessionId=${encodeURIComponent(options.sessionId)}` : "";
+  const params = new URLSearchParams({
+    ...(options.sessionId ? { sessionId: options.sessionId } : {}),
+  }).toString();
+  const query = params ? `?${params}` : "";
   /** Leaves the stream being read. */
   let reading: AbortController | undefined;
   let closed = false;
@@ -171,4 +178,34 @@ export function createHttpBrowserFeed(options: IHttpBrowserFeedOptions): IBrowse
       leave();
     },
   };
+}
+
+/**
+ * @description End the browser of a session and forget its tabs.
+ * @param {string} baseUrl - harness server base URL.
+ * @param {string} sessionId - harness session id.
+ * @param {string} [token] - bearer token.
+ * @returns {Promise<void>} resolves also when the request fails: the tab limit ends it later.
+ * @function endSessionBrowser
+ */
+export async function endSessionBrowser(baseUrl: string, sessionId: string, token?: string): Promise<void> {
+  const url = `${baseUrl.replace(/\/$/u, "")}${BROWSER_SESSIONS_PATH}/${encodeURIComponent(sessionId)}`;
+  await fetch(url, { method: "DELETE", headers: authorization(token) }).catch(() => undefined);
+}
+
+/**
+ * @description Whether the server holds browser tabs for a session; asking never starts a browser.
+ * @param {string} baseUrl - harness server base URL.
+ * @param {string} sessionId - harness session id.
+ * @param {string} [token] - bearer token.
+ * @returns {Promise<boolean>} `true` when there is at least one tab, live or stopped.
+ * @throws when the server cannot be reached.
+ * @function hasSessionBrowser
+ */
+export async function hasSessionBrowser(baseUrl: string, sessionId: string, token?: string): Promise<boolean> {
+  const url = `${baseUrl.replace(/\/$/u, "")}${BROWSER_SESSIONS_PATH}/${encodeURIComponent(sessionId)}/tabs`;
+  const response = await fetch(url, { headers: authorization(token) });
+  if (!response.ok) return false;
+  const body = (await response.json()) as { tabs?: unknown[] };
+  return !!body.tabs?.length;
 }

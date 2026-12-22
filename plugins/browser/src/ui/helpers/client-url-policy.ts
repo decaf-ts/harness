@@ -1,6 +1,6 @@
 /**
  * @module harness-browser/ui/helpers/client-url-policy
- * @description Client-side address-bar URL gate mirrored from dsh `client/browser.ts`.
+ * @description Client-side address-bar URL gate.
  */
 import { BROWSER_FORBIDDEN_SCHEMES } from "../../shared/constants.js";
 import {

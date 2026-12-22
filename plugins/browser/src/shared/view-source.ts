@@ -47,15 +47,15 @@ export interface IBrowserViewSnapshot {
 /** Source of browser views addressed by view id. */
 export interface IBrowserViewSource {
   /** Binds a viewer to a view id, replacing the previous viewer of that id. */
-  attach(viewId: string, sink: IBrowserViewSink, options?: IBrowserViewAttachOptions): void;
+  attach(viewId: string, sink: IBrowserViewSink, options?: IBrowserViewAttachOptions, ...args: unknown[]): void;
   /** Releases the viewer. With a sink, only when it is still the one attached. */
-  detach(viewId: string, sink?: IBrowserViewSink): void;
+  detach(viewId: string, sink?: IBrowserViewSink, ...args: unknown[]): void;
   /** Opens the view at a URL with the measured panel size. */
-  open(viewId: string, command: IBrowserOpenCommand): Promise<void>;
+  open(viewId: string, command: IBrowserOpenCommand, ...args: unknown[]): Promise<void>;
   /** Runs one panel command on the view. */
-  command(viewId: string, command: BrowserClientCommand): Promise<void>;
+  command(viewId: string, command: BrowserClientCommand, ...args: unknown[]): Promise<void>;
   /** Ends the view and releases what it owns. */
-  close(viewId: string): Promise<void>;
+  close(viewId: string, ...args: unknown[]): Promise<void>;
   /** Lists the live views. */
-  snapshot(): readonly IBrowserViewSnapshot[];
+  snapshot(...args: unknown[]): readonly IBrowserViewSnapshot[];
 }

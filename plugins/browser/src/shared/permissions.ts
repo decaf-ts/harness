@@ -16,7 +16,7 @@ export interface IBrowserPermissionDescriptor {
 }
 
 /**
- * The 13-row site permission table in dsh order
+ * The 13-row site permission table, in the order the panel lists it
  * (`screencast-permissions.ts:41-55`).
  */
 export const BROWSER_PERMISSIONS: readonly IBrowserPermissionDescriptor[] = [

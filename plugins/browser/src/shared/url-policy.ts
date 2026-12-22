@@ -1,6 +1,6 @@
 /**
  * @module harness-browser/shared/url-policy
- * @description Pure URL policy mirrored from dsh `screencast-core.ts` and `client/browser.ts`.
+ * @description Pure URL policy.
  */
 import { BROWSER_ALWAYS_ALLOWED_LOOPBACK } from "./constants.js";
 

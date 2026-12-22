@@ -88,26 +88,14 @@ describe("harness server integration: browser views", () => {
     }
   });
 
-  it("[C34] answers 404 without a stream, 422 on a malformed body and 409 for the fifth page", async () => {
+  it("[C34] answers 404 without a stream and 422 on a malformed body", async () => {
     expect((await postJson(`${base}/nobody/back`, { t: "back" })).status).toBe(404);
-    const streams = [];
+    const stream = await openStream(`${base}/a/stream`);
     try {
-      for (const id of ["a", "b", "c", "d", "e"]) streams.push(await openStream(`${base}/${id}/stream`));
       expect((await postJson(`${base}/a/open`, { t: "open" })).status).toBe(422);
       expect((await postJson(`${base}/a/explode`, { t: "explode" })).status).toBe(422);
-      const statuses = [];
-      // The page of the previous test is still kept for its viewer, and it counts.
-      await (await libService("harness-browser-views")).close("v1");
-      for (const id of ["a", "b", "c", "d", "e"]) statuses.push((await open(id)).status);
-      expect(statuses).toEqual([200, 200, 200, 200, 409]);
-      const last = streams[4]!;
-      expect(await last.until("error")).toMatchObject({ code: "too-many" });
-      expect(await last.until("close")).toEqual({ t: "close", code: 1013, reason: "too-many" });
-      const deadline = Date.now() + 2000;
-      while (!last.ended() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
-      expect(last.ended()).toBe(true);
     } finally {
-      for (const stream of streams) stream.close();
+      stream.close();
     }
   });
 

@@ -1,29 +1,17 @@
 /**
  * @module harness-browser/shared/settings
- * @description Browser settings contracts, defaults and patch validator.
+ * @description Browser settings values, defaults and patch validator.
  */
 import {
   BROWSER_APPROVAL_MODES,
   DEFAULT_BROWSER_BASE_DIR,
   type BrowserApprovalMode,
 } from "./constants.js";
+import type { Model } from "@decaf-ts/decorator-validation";
+import type { BrowserSettings } from "./models/BrowserSettings.js";
 
-/** Browser plugin settings shape. */
-export interface IBrowserSettings {
-  enabled: boolean;
-  chromePath?: string;
-  headless: boolean;
-  noSandbox: boolean;
-  approvalMode: BrowserApprovalMode;
-  viewportWidth: number;
-  viewportHeight: number;
-  toolTimeoutMs: number;
-  maxWaitSeconds: number;
-  scriptMaxLines: number;
-  scriptMaxBytes: number;
-  outputDir?: string;
-  maxContextDeltas: number;
-}
+/** The settings as plain values: the fields of the {@link BrowserSettings} model, without its row id. */
+export type IBrowserSettings = Omit<BrowserSettings, keyof Model | "id">;
 
 /** Result of validating a settings patch. */
 export type BrowserSettingsPatchResult =
@@ -88,7 +76,7 @@ export function isBrowserPathInside(base: string, target: string): boolean {
 }
 
 /**
- * @description Validate a settings patch against the dsh browser settings rules.
+ * @description Validate a settings patch against the settings rules.
  * @param {unknown} incoming - candidate patch object.
  * @param {IBrowserSettingsValidationOptions} [options] - validation options.
  * @returns {BrowserSettingsPatchResult} valid patch or the failing field and error.
@@ -116,10 +104,11 @@ export function validateBrowserSettingsPatch(
       return { ok: false, field: "chromePath", error: "chromePath must be a string" };
     }
     const trimmed = patch["chromePath"].trim();
-    if (!isAbsoluteBrowserPath(trimmed)) {
+    if (trimmed !== "" && !isAbsoluteBrowserPath(trimmed)) {
       return { ok: false, field: "chromePath", error: "chromePath must be an absolute path" };
     }
-    valid.chromePath = trimmed;
+    // An empty field clears the path, so the browser is looked for again.
+    valid.chromePath = trimmed || undefined;
   }
 
   if (patch["headless"] !== undefined) {
@@ -167,15 +156,20 @@ export function validateBrowserSettingsPatch(
       return { ok: false, field: "outputDir", error: "outputDir must be a string" };
     }
     const trimmed = patch["outputDir"].trim();
-    if (!isAbsoluteBrowserPath(trimmed)) {
-      return { ok: false, field: "outputDir", error: "outputDir must be an absolute path" };
+    if (trimmed === "") {
+      // An empty field goes back to the folder of the plugin.
+      valid.outputDir = undefined;
+    } else {
+      if (!isAbsoluteBrowserPath(trimmed)) {
+        return { ok: false, field: "outputDir", error: "outputDir must be an absolute path" };
+      }
+      const baseDir = options.baseDir ?? DEFAULT_BROWSER_BASE_DIR;
+      const resolved = normalizeBrowserPath(trimmed);
+      if (!isBrowserPathInside(baseDir, resolved)) {
+        return { ok: false, field: "outputDir", error: "outputDir must resolve inside the browser plugin data dir" };
+      }
+      valid.outputDir = resolved;
     }
-    const baseDir = options.baseDir ?? DEFAULT_BROWSER_BASE_DIR;
-    const resolved = normalizeBrowserPath(trimmed);
-    if (!isBrowserPathInside(baseDir, resolved)) {
-      return { ok: false, field: "outputDir", error: "outputDir must resolve inside the browser plugin data dir" };
-    }
-    valid.outputDir = resolved;
   }
 
   return { ok: true, valid };

@@ -8,6 +8,7 @@ import { NotFoundError } from "@decaf-ts/db-decorators";
 import { BROWSER_SETTINGS_ID } from "../../shared/constants.js";
 import { asBrowserError, BrowserValidationError } from "../../shared/errors.js";
 import { BrowserSettings } from "../../shared/models/BrowserSettings.js";
+import { withContext } from "../context.js";
 import {
   DEFAULT_BROWSER_SETTINGS,
   type IBrowserSettings,
@@ -87,8 +88,10 @@ export class BrowserSettingsService extends Service {
   /**
    * @description Set the collaborators and forget the state of a previous run.
    * @param {IBrowserSettingsServiceOptions} [options] - overrides; the defaults are the host's.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    */
-  configure(options: IBrowserSettingsServiceOptions = {}): void {
+  configure(options: IBrowserSettingsServiceOptions = {}, ...args: MaybeContextualArg<any>): void {
+    this.logCtx(withContext(args), this.configure).log.debug("Configured the browser settings");
     this.store = options.store ?? new ModelSettingsStore();
     this.dataDir = options.dataDir ?? resolveBrowserConfig().dataDir;
     this.platform = options.platform ?? process.platform;
@@ -98,13 +101,21 @@ export class BrowserSettingsService extends Service {
     this.queue = Promise.resolve();
   }
 
-  /** The last settings read or written, without waiting for the storage. */
-  snapshot(): IBrowserSettings {
+  /**
+   * The last settings read or written, without waiting for the storage.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   */
+  snapshot(...args: MaybeContextualArg<any>): IBrowserSettings {
+    this.logCtx(withContext(args), this.snapshot).log.silly("Read the settings snapshot");
     return this.current;
   }
 
-  /** Whether the host can show a browser window. */
-  display(): boolean {
+  /**
+   * Whether the host can show a browser window.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   */
+  display(...args: MaybeContextualArg<any>): boolean {
+    this.logCtx(withContext(args), this.display).log.silly("Asked for a display");
     return hostHasDisplay(this.platform, this.env);
   }
 
@@ -112,8 +123,10 @@ export class BrowserSettingsService extends Service {
    * @description Listen to saved changes.
    * @param {BrowserSettingsListener} listener - called with the new and the previous settings.
    * @returns {Function} disposer that removes the listener.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    */
-  onChange(listener: BrowserSettingsListener): () => void {
+  onChange(listener: BrowserSettingsListener, ...args: MaybeContextualArg<any>): () => void {
+    this.logCtx(withContext(args), this.onChange).log.silly("Listening to the settings");
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);

@@ -5,7 +5,7 @@
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { LoggedEnvironment } from "@decaf-ts/logging";
-import { SCREENCAST_GRACE_MS, SCREENCAST_MAX_PAGES } from "../shared/constants.js";
+import { BROWSER_MAX_TABS, SCREENCAST_GRACE_MS } from "../shared/constants.js";
 
 /** Resolved backend configuration of the browser plugin. */
 export interface IBrowserConfig {
@@ -15,7 +15,7 @@ export interface IBrowserConfig {
   readonly externalsDir: string;
   /** Comma-separated loopback authorities the viewer may open. */
   readonly allowedLoopback: string;
-  /** Most views that may own a browser page at the same time. */
+  /** Most browser tabs the server keeps; past it the least recently used one is closed. */
   readonly maxViews: number;
   /** Time an owned page survives without a viewer, in ms. */
   readonly graceMs: number;
@@ -32,7 +32,7 @@ const DEFAULTS: IBrowserConfig = {
   dataDir: "",
   externalsDir: "",
   allowedLoopback: "",
-  maxViews: SCREENCAST_MAX_PAGES,
+  maxViews: BROWSER_MAX_TABS,
   graceMs: SCREENCAST_GRACE_MS,
   executablePath: "",
   installTimeoutMs: 600_000,

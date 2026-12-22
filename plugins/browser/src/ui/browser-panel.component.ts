@@ -9,7 +9,6 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  HostListener,
   computed,
   effect,
   inject,
@@ -24,6 +23,7 @@ import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
+  DcfDropdownComponent,
   DcfIconComponent,
   Dynamic,
   NgxMediaService,
@@ -45,6 +45,7 @@ import type {
   BrowserViewerStatus,
   IBrowserAuthEvent,
   IBrowserDialogEvent,
+  IBrowserHostSettings,
   IBrowserInstallEvent,
   IBrowserNoChromeInfo,
   IBrowserPermAskEvent,
@@ -74,6 +75,10 @@ import {
   zoomFactor,
 } from "./helpers/input-mapping.js";
 import { closePlan } from "./helpers/reconnect-plan.js";
+import { accumulatePicks, inspectReferenceText, pickRows, withoutPick } from "./helpers/inspect-picks.js";
+import type { IBrowserPickList } from "./helpers/inspect-picks.js";
+import { BROWSER_PICK_CHAT } from "./transport/browser-pick-chat.js";
+import { BROWSER_SETTINGS_CLIENT } from "./transport/browser-settings-client.js";
 import type { IBrowserPanelTheme } from "./theme.js";
 import { browserPanelTheme } from "./theme.js";
 
@@ -107,10 +112,10 @@ interface IFeedConfig {
 
 /**
  * @description Live browser panel for the shell right sidebar.
- * @summary Renders the dsh screencast browser view: tab strip, toolbar, address pill with site
+ * @summary Renders the server screencast browser view: tab strip, toolbar, address pill with site
  * permissions, free-size preview bar, canvas with pointer/wheel/key/paste/IME input, dialogs,
  * auth, select and permission overlays, and the 13-row site permissions modal. The component
- * renders the pure theme map in `theme.ts`; styling lives only in `browser-panel.component.scss`.
+ * takes its classes from the map in `theme.ts`.
  * A backend-less dev fixture (`?browserFixture=1` or the `devFixture` input) is opt-in only and
  * never the default behaviour. The view is identified by its view id alone; `sessionId` is an
  * optional association passed to the backend when a session is open. With no feed source or a
@@ -126,6 +131,7 @@ interface IFeedConfig {
     CommonModule,
     TranslatePipe,
     DcfButtonComponent,
+    DcfDropdownComponent,
     DcfIconComponent,
     DcfHarnessBrowserChromeInstallComponent,
   ],
@@ -140,6 +146,8 @@ export class BrowserPanelComponent implements IDecafComponent {
   private readonly mediaService = inject(NgxMediaService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly settingsClient = inject(BROWSER_SETTINGS_CLIENT);
+  private readonly pickChat = inject(BROWSER_PICK_CHAT, { optional: true });
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input("");
@@ -223,6 +231,11 @@ export class BrowserPanelComponent implements IDecafComponent {
   protected readonly stageSize = signal({ w: 0, h: 0 });
   /** More menu open state. */
   protected readonly menuOpen = signal(false);
+  /** Headless setting and display of the host, read when the menu opens. */
+  protected readonly hostSettings = signal<IBrowserHostSettings | undefined>(undefined);
+  /** DOM ids that tie each menu to its trigger. */
+  protected readonly menuId = `dcf-browser-menu-${generateRandomValue()}`;
+  protected readonly permMenuId = `dcf-browser-perm-menu-${generateRandomValue()}`;
   /** Permissions dropdown open state. */
   protected readonly permOpen = signal(false);
   /** JS dialog overlay state. */
@@ -256,8 +269,11 @@ export class BrowserPanelComponent implements IDecafComponent {
   });
 
   /** Whether the message says that the server has no room for this view. */
-  private limited = false;
   private activeFeed: IBrowserFeed | undefined;
+  /** True while the panel has no size: it holds no stream then. A panel starts unmeasured. */
+  private suspended = typeof ResizeObserver !== "undefined";
+  /** Session of the feed being shown. */
+  private shownSession: string | undefined;
   private feedGeneration = 0;
   private feedFactory: (() => Promise<IBrowserFeed | undefined>) | undefined;
   private opened = false;
@@ -453,6 +469,12 @@ export class BrowserPanelComponent implements IDecafComponent {
       );
       const observer = new ResizeObserver(() => {
         const rect = stage.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) {
+          follower.cancel();
+          if (!this.suspended) this.suspend();
+          return;
+        }
+        if (this.suspended) this.handleRetry();
         this.stageSizeValue = { w: rect.width, h: rect.height };
         this.stageSize.set(this.stageSizeValue);
         follower.changed();
@@ -487,52 +509,35 @@ export class BrowserPanelComponent implements IDecafComponent {
   }
 
   /**
-   * @description Closes an open menu on a document click outside it.
-   * @param {MouseEvent} event - document click.
-   * @returns {void}
+   * @description What brings this tab back at the same address after it was closed.
+   * @returns {{ initialUrl: string } | undefined} nothing while no page was opened.
    */
-  @HostListener("document:click", ["$event"])
-  protected handleDocumentClick(event: MouseEvent): void {
-    const target = event.target as HTMLElement | null;
-    if (!target) return;
-    if (
-      this.permOpen() &&
-      !target.closest("[data-browser-perm-menu]") &&
-      !target.closest('[data-testid="browser-perm-button"]')
-    ) {
-      this.permOpen.set(false);
-    }
-    if (
-      this.menuOpen() &&
-      !target.closest("[data-browser-more-menu]") &&
-      !target.closest('[data-testid="browser-more-button"]')
-    ) {
-      this.menuOpen.set(false);
-    }
+  reopenData(): { initialUrl: string } | undefined {
+    const url = this.url();
+    return url ? { initialUrl: url } : undefined;
   }
 
   /**
-   * @description Handles Escape: closes menus and the permissions modal, restoring focus.
-   * @param {KeyboardEvent} event - keydown event.
+   * @description Handles Escape: closes the permissions modal, restoring focus. The menus close
+   * themselves.
+   * @param {Event} event - keydown event.
    * @returns {void}
    */
   protected handleEscape(event: Event): void {
-    if (this.permModal()) {
-      event.preventDefault();
-      this.closePermissionsModal();
-      return;
-    }
-    if (this.permOpen()) {
-      event.preventDefault();
-      this.permOpen.set(false);
-      this.focusButton(this.permButtonRef());
-      return;
-    }
-    if (this.menuOpen()) {
-      event.preventDefault();
-      this.menuOpen.set(false);
-      this.focusButton(this.moreButtonRef());
-    }
+    if (!this.permModal()) return;
+    event.preventDefault();
+    this.closePermissionsModal();
+  }
+
+  /**
+   * Lets the stream of a hidden panel go: a browser holds few connections per server over HTTP/1.1,
+   * and every session keeps its panel mounted. The session's browser stays.
+   */
+  private suspend(): void {
+    this.suspended = true;
+    this.clearRetry();
+    this.closeActiveFeed();
+    this.opened = false;
   }
 
   private restartFeed(config: IFeedConfig): void {
@@ -541,13 +546,38 @@ export class BrowserPanelComponent implements IDecafComponent {
     this.closeActiveFeed();
     this.opened = false;
     this.attempt = 0;
+    // Another session has another browser. One that just got its id keeps the address typed before.
+    if (this.shownSession !== undefined && this.shownSession !== config.sessionId) this.forgetPage();
+    this.shownSession = config.sessionId;
     if (config.initial !== undefined) {
       this.url.set(config.initial);
       this.input.set(addressValue(config.initial));
     }
     this.feedFactory = () => this.resolveFeed(config);
     this.status.set("connecting");
-    void this.startFeed(generation);
+    // A hidden panel opens its stream when it is shown.
+    if (!this.suspended) void this.startFeed(generation);
+  }
+
+  /** Drops what the panel shows of a page. */
+  private forgetPage(): void {
+    this.url.set(undefined);
+    this.input.set("");
+    this.nav.set({ canBack: false, canForward: false });
+    this.tabs.set([]);
+    this.page.set({ w: 0, h: 0 });
+    this.message.set(null);
+    this.permState.set(null);
+    this.dialog.set(null);
+    this.auth.set(null);
+    this.popup.set(null);
+    this.permAsk.set(null);
+    this.permOpen.set(false);
+    this.permModal.set(false);
+    this.agentBusy.set(false);
+    this.inspect.set(false);
+    const canvas = this.canvasRef()?.nativeElement;
+    canvas?.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
   }
 
   private async resolveFeed(
@@ -719,6 +749,7 @@ export class BrowserPanelComponent implements IDecafComponent {
         break;
       case "inspect-pick":
         this.inspectPickEvent.emit(event.item);
+        this.addPick(event.item);
         break;
       case "perm-state":
         this.permState.update((current) => ({
@@ -746,9 +777,6 @@ export class BrowserPanelComponent implements IDecafComponent {
           this.message.set(
             this.translate.instant(this.blockedUrlKey(event.message))
           );
-        } else if (event.code === "too-many") {
-          this.limited = true;
-          this.message.set(this.translate.instant("browser.tooMany"));
         }
         break;
       default:
@@ -771,10 +799,6 @@ export class BrowserPanelComponent implements IDecafComponent {
 
   private applyState(state: IBrowserStateEvent): void {
     this.installEvent.set({ t: "install", state: "idle" });
-    if (this.limited) {
-      this.limited = false;
-      this.message.set(null);
-    }
     this.url.set(state.url);
     this.input.set(addressValue(state.url));
     this.nav.set({ canBack: state.canBack, canForward: state.canForward });
@@ -878,6 +902,45 @@ export class BrowserPanelComponent implements IDecafComponent {
     this.sendCommand({ t: "reload" });
   }
 
+  /** Adds a picked element to the chip of the conversation's composer. */
+  private addPick(item: IBrowserSelectionItem): void {
+    const chat = this.pickChat;
+    if (!chat) {
+      this.message.set(this.translate.instant("browser.inspectNoConversation"));
+      return;
+    }
+    const sessionId = this.sessionId() ?? "";
+    const current = chat.readReference(sessionId)?.data as IBrowserPickList | undefined;
+    const next = accumulatePicks(current, this.url() ?? "", item);
+    if (next.full) {
+      this.message.set(this.translate.instant("browser.inspectFull"));
+      return;
+    }
+    this.message.set(null);
+    if (next.items !== current?.items) this.writePicks(sessionId, { url: next.url, items: next.items });
+  }
+
+  /** Writes the chip of one conversation, or removes it when `list` is `null`. */
+  private writePicks(sessionId: string, list: IBrowserPickList | null): void {
+    const chat = this.pickChat;
+    if (!chat) return;
+    if (!list) {
+      chat.writeReference(sessionId, null);
+      return;
+    }
+    const count = list.items.length;
+    chat.writeReference(sessionId, {
+      label: this.translate.instant(count === 1 ? "browser.inspectOne" : "browser.inspectMany", { n: count }),
+      text: inspectReferenceText(list),
+      rows: pickRows(list),
+      data: list,
+      removeRow: (index: number): void => {
+        const held = chat.readReference(sessionId)?.data as IBrowserPickList | undefined;
+        if (held) this.writePicks(sessionId, withoutPick(held, index));
+      },
+    });
+  }
+
   /** New tab button. */
   protected handleTabNew(): void {
     this.sendCommand({ t: "tab-new" });
@@ -916,11 +979,28 @@ export class BrowserPanelComponent implements IDecafComponent {
   /** Toggles the more-options menu. */
   protected handleToggleMoreMenu(): void {
     this.menuOpen.update((open) => !open);
+    if (this.menuOpen()) void this.readHostSettings();
+  }
+
+  /** Reads the host settings; a reply that arrives after the menu closed still describes the host. */
+  private async readHostSettings(): Promise<void> {
+    this.hostSettings.set(await this.settingsClient.read(this.settingsRequest()));
+  }
+
+  /** Server address and token of the settings calls. */
+  private settingsRequest(): { baseUrl: string; token: string | undefined } {
+    return { baseUrl: this.apiBaseUrl(), token: this.apiToken() };
   }
 
   /** Handles a more-options menu item. */
   protected handleMoreMenu(id: string): void {
     this.menuOpen.set(false);
+    const host = this.hostSettings();
+    if (id === "window" && host?.display) {
+      this.hostSettings.set({ ...host, headless: !host.headless });
+      void this.settingsClient.writeHeadless(!host.headless, this.settingsRequest());
+      return;
+    }
     if (id === "fullscreen") {
       const element = this.rootRef()?.nativeElement as
         (HTMLElement & { requestFullscreen?: () => Promise<void> }) | undefined;
@@ -996,6 +1076,7 @@ export class BrowserPanelComponent implements IDecafComponent {
 
   /** Opens the stream again: after it was lost, or once the server has a browser. */
   protected handleRetry(): void {
+    this.suspended = false;
     this.clearRetry();
     this.closeActiveFeed();
     this.attempt = 0;

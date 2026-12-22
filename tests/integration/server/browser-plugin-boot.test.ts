@@ -101,6 +101,18 @@ describe("harness server integration: browser plugin enabled", () => {
     expect((await putJson(`${baseUrl}/browser/settings`, { settings: { outputDir: inside } })).status).toBe(200);
   });
 
+  it("[C4] generates no route for the settings model", async () => {
+    const { status, body } = await request<{ error: string }>(`${baseUrl}/harness-browser-settings/browser`);
+    expect([status, JSON.stringify(body)]).toEqual([404, expect.stringContaining("Cannot GET")]);
+  });
+
+  it("generates no route for the stored tabs, and lists those of a session", async () => {
+    const generated = await request<{ error: string }>(`${baseUrl}/harness-browser-tabs/x`);
+    expect([generated.status, JSON.stringify(generated.body)]).toEqual([404, expect.stringContaining("Cannot GET")]);
+    const listed = await request(`${baseUrl}/browser/sessions/unknown/tabs`);
+    expect([listed.status, listed.body]).toEqual([200, { tabs: [] }]);
+  });
+
   it("[C48] explains the no-chrome state with platform, candidates and install options", async () => {
     await pretendHost(externals);
     const { status, body } = await request(`${baseUrl}/browser/chrome/status`);

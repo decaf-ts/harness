@@ -23,3 +23,16 @@ declare module '@decaf-ts/harness-browser/ui' {
   /** Slot component type alias re-exported for registration typing. */
   export type BrowserPanelComponentType = Type<unknown>;
 }
+
+declare module '@decaf-ts/harness-browser/ui/shell' {
+  import type { InjectionToken } from '@angular/core';
+
+  /** Composer that receives the picked page elements. */
+  export const BROWSER_PICK_CHAT: InjectionToken<unknown>;
+
+  /** Ends the browser of a session. */
+  export function endSessionBrowser(baseUrl: string, sessionId: string, token?: string): Promise<void>;
+
+  /** Whether the server holds browser tabs for a session. */
+  export function hasSessionBrowser(baseUrl: string, sessionId: string, token?: string): Promise<boolean>;
+}
