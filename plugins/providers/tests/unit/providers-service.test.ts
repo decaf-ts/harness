@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createServer, type AddressInfo, type Socket } from "node:net";
 import { randomUUID } from "node:crypto";
 import { Adapter, ModelService } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
@@ -309,6 +310,32 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     expect(payload).not.toContain("OPENAI_KEY");
     expect(payload).not.toContain("credential:");
   });
+
+  it("saves quickly against a silent host and keeps its fast models", async () => {
+    const sockets: Socket[] = [];
+    const server = createServer((socket) => sockets.push(socket));
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const { port } = server.address() as AddressInfo;
+    process.env.HARNESS__PROVIDERS__ALLOWED_HOSTS = "127.0.0.1";
+    try {
+      const baseUrl = `https://127.0.0.1:${port}/v1`;
+      const started = Date.now();
+      await service.create(request({ baseUrl }));
+      expect(Date.now() - started).toBeLessThan(3_000);
+      expect(sockets.length).toBe(1);
+
+      const row = await rawRow("custom-openai");
+      await ModelService.forModel(HarnessProviderSettings).update(
+        new HarnessProviderSettings({ ...row, fastModels: ["model-a"] })
+      );
+      await service.update("custom-openai", { label: "Renamed" });
+      expect((await rawRow("custom-openai")).fastModels).toEqual(["model-a"]);
+    } finally {
+      delete process.env.HARNESS__PROVIDERS__ALLOWED_HOSTS;
+      sockets.forEach((socket) => socket.destroy());
+      server.close();
+    }
+  }, 30_000);
 
   it("maps an unknown id to ProviderNotFoundError", async () => {
     await expect(service.get("missing")).rejects.toBeInstanceOf(

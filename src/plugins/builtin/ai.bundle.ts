@@ -65,5 +65,13 @@ export const aiBundle: HarnessBundle = {
         ctx.context
       )
     );
+    // Models the providers no longer list keep their price, so older sessions
+    // and workflows that name them still have a cost.
+    for (const [key, price] of Object.entries(BUILTIN_MODEL_PRICING)) {
+      const [provider, model] = key.split("::");
+      if (!cost.priceFor(provider, model)) {
+        cost.registerPrice(provider, model, price);
+      }
+    }
   },
 };

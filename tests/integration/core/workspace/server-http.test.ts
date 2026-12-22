@@ -27,6 +27,12 @@ writeFileSync(join(workspaceRoot, "sub", "note.txt"), "nested note", "utf8");
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
+// STEP 2 lists the default attachment folder, inside this temporary workspace
+process.env.HARNESS__ATTACHMENTS__ROOT = join(
+  workspaceRoot,
+  ".harness",
+  "attachments"
+);
 
 jest.setTimeout(45000);
 

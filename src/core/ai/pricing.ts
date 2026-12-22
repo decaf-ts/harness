@@ -105,6 +105,20 @@ export function priceKey(provider: string, model: string): string {
 }
 
 export const BUILTIN_MODEL_PRICING: Record<string, LlmTokenPrice> = {
+  // Off-peak rates. The table holds one price per model, so a call made in the
+  // peak hours costs twice what is shown here.
+  [priceKey("deepseek", "deepseek-flash")]: {
+    inputPerMillion: 0.15,
+    outputPerMillion: 0.6,
+    cacheReadPerMillion: 0.003,
+    currency: "USD",
+  },
+  [priceKey("deepseek", "deepseek-v4-pro")]: {
+    inputPerMillion: 0.66,
+    outputPerMillion: 1.98,
+    cacheReadPerMillion: 0.022,
+    currency: "USD",
+  },
   [priceKey("deepseek", "deepseek-chat")]: {
     inputPerMillion: 0.27,
     outputPerMillion: 1.1,

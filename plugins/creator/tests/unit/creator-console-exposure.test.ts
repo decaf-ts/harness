@@ -60,6 +60,8 @@ jest.mock("@decaf-ts/for-nest", () => {
   }
   (Service as any).get = () => undefined;
   return {
+    // server models reached by the module import use it as a decorator
+    expose: () => () => undefined,
     DecafCoreModule: {
       forRoot: () => ({}),
     },

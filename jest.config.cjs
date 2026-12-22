@@ -33,6 +33,7 @@ const config = {
   // the harness copy (see the resolver for detail).
   resolver: "<rootDir>/jest.decaf-resolver.cjs",
   testEnvironment: "node",
+  setupFiles: ["<rootDir>/tests/jest.temp-roots.cjs"],
   // Angular client suites import zone.js, which patches Node globals for the
   // rest of the process. Run them last in every worker so a suite that depends
   // on worker_threads or real child processes never runs after them.

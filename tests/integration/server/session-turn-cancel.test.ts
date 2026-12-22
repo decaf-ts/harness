@@ -190,6 +190,66 @@ describe("session turn cancel HTTP route over a RAM adapter", () => {
   );
 
   void itReportsOnFailure(
+    "cancel with a message id stops only the turn of that message",
+    async () => {
+      const report = newReport();
+      const sessionId = await createSession("cancel own message");
+      const url = `${baseUrl}/sessions/${encodeURIComponent(sessionId)}`;
+      const llm = mockLlm();
+      const send = async (content: string): Promise<string> =>
+        String(
+          (await postJson<Record<string, any>>(`${url}/messages`, { content }))
+            .body.messageId
+        );
+      const cancel = async (messageId: string): Promise<boolean> =>
+        (
+          await postJson<Record<string, any>>(`${url}/turns/current/cancel`, {
+            messageId,
+          })
+        ).body.cancelled;
+      const started = async (): Promise<string[]> =>
+        (await eventsOf(sessionId))
+          .filter((event) => event.type === "user/message")
+          .map((event) => String(event.payload?.id));
+
+      llm.enqueue({ text: "first", finishReason: "stop", delayMs: 10000 });
+      const first = await send("first tab");
+      await waitFor(
+        async () => llm.pendingResponses,
+        (pending) => pending === 0,
+        10000
+      );
+      const queued = await send("second tab");
+      report.assertToBe(true, await cancel(queued), "queued message leaves the queue");
+      report.assertToBe(false, await cancel(queued), "it cannot leave twice");
+      report.assertToBe(false, await cancel("user-unknown"), "unknown id");
+
+      llm.enqueue({ text: "third", finishReason: "stop", delayMs: 500 });
+      const third = await send("third tab");
+      report.assertToBe(true, await cancel(first), "running turn of the message");
+      await waitFor(
+        async () => (await started()).length,
+        (count) => count === 2,
+        10000
+      );
+      report.assertToBe(false, await cancel(first), "a finished id stops nothing");
+      await api.whenIdle(sessionId);
+
+      const ids = await started();
+      report.assertToBe(`${first},${third}`, ids.join(), "the dropped message never ran");
+      const ends = (await eventsOf(sessionId)).filter(
+        (event) => event.type === "turn/end"
+      );
+      report.assertToBe(
+        "done",
+        ends[ends.length - 1]?.payload?.status,
+        "the other tab's turn survived"
+      );
+      await submitReport(reporter, report, { status: 200, data: { ids } });
+    }
+  );
+
+  void itReportsOnFailure(
     "POST /sessions/:id/turns/current/cancel returns 404 for an unknown session",
     async () => {
       const report = newReport();

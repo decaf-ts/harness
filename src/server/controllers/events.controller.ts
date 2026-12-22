@@ -144,6 +144,17 @@ export class RootSseController {
   }
 
   /**
+   * @description Stream plugin catalog changes
+   * @return {Observable<MessageEvent>} the `plugin.catalog` frame stream.
+   * @method
+   * @memberOf RootSseController
+   */
+  @Sse("catalog/stream")
+  catalog(): Observable<MessageEvent> {
+    return this.bridge.catalogStream(this.context);
+  }
+
+  /**
    * @description Stream human-input interaction events
    * @param {string} [sessionId] - optional session filter.
    * @return {Observable<MessageEvent>} the interaction event stream.

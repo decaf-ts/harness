@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { randomUUID } from "node:crypto";
 import {
   Repository,
   Service,
@@ -121,19 +122,21 @@ export interface EnqueuedMessage {
   sessionId: string;
   accepted: boolean;
   queuedAt: number;
+  /** Id of the user message; the `turn/start` of its turn carries it as `inputId`. */
+  messageId: string;
 }
 
 /**
- * @description Result of a request to cancel the session's running turn
- * @summary `cancelled` is `true` when at least one running turn controller was
- * aborted by the call and `false` for an idle session.
+ * @description Result of a request to cancel a session turn
+ * @summary `cancelled` is `true` when the call aborted a running turn or removed
+ * a queued message, and `false` when there was nothing to cancel.
  * @interface CancelTurnResult
  * @category Server
  */
 export interface CancelTurnResult {
   /** Session addressed by the cancel request. */
   sessionId: string;
-  /** Whether a running turn was aborted. */
+  /** Whether a turn was aborted or a queued message removed. */
   cancelled: boolean;
 }
 
@@ -163,6 +166,11 @@ export class SessionsApiService extends Service {
 
   private readonly queues = new Map<string, Promise<void>>();
   private readonly failures = new Map<string, string>();
+  /** Running and queued turns by the id of their message. */
+  private readonly turns = new Map<
+    string,
+    { sessionId: string; controller: AbortController }
+  >();
 
   constructor() {
     super();
@@ -669,7 +677,7 @@ export class SessionsApiService extends Service {
    * @param {string} sessionId - the target session.
    * @param {string | { content: string; attachments?: readonly unknown[] }} input - the user input, or a message object carrying the input and staged attachment metadata; content may be empty when attachments are staged.
    * @param {...MaybeContextualArg} args - request-scoped decaf context (always trailing).
-   * @return {Promise<EnqueuedMessage>} the enqueue receipt.
+   * @return {Promise<EnqueuedMessage>} the enqueue receipt, with the id given to the user message.
    * @method
    * @memberOf SessionsApiService
    */
@@ -746,11 +754,14 @@ export class SessionsApiService extends Service {
       }
     }
     this.failures.delete(sessionId);
+    const messageId = `user-${randomUUID()}`;
+    const message = { id: messageId, content };
     const previous = this.queues.get(sessionId) ?? Promise.resolve();
-    const turn = previous.then(
-      () => this.runTurn(sessionId, content, selection, log, ctx),
-      () => this.runTurn(sessionId, content, selection, log, ctx)
-    );
+    const controller = new AbortController();
+    this.turns.set(messageId, { sessionId, controller });
+    const run = () =>
+      this.runTurn(sessionId, message, selection, controller, log, ctx);
+    const turn = previous.then(run, run);
     const tail = turn.then(
       () => undefined,
       () => undefined
@@ -760,48 +771,61 @@ export class SessionsApiService extends Service {
       if (this.queues.get(sessionId) === tail) this.queues.delete(sessionId);
     });
     log.info(`Enqueued user message for session "${sessionId}"`);
-    return { sessionId, accepted: true, queuedAt: Date.now() };
+    return { sessionId, accepted: true, queuedAt: Date.now(), messageId };
   }
 
   /**
-   * @description Cancel the session's currently running turn
-   * @summary Validates that the session exists, normalizes the abort reason,
-   * and aborts every running turn controller registered for the session. The
-   * agent loop owns the durable `step/end` and `turn/end` events that follow
-   * the abort, so this method never appends them and never awaits turn
-   * settlement. Already-queued turns are not cleared.
-   * @param {string} sessionId - the session whose running turn to cancel.
-   * @param {string} [reason] - optional abort reason; blank values fall back to
+   * @description Cancel a turn of the session
+   * @summary Validates that the session exists and normalizes the abort reason.
+   * With a `messageId`, only the turn of that message is cancelled: aborted when
+   * running, dropped before it starts when still queued; an unknown, finished or
+   * foreign id cancels nothing. Without one, every running turn of the session
+   * is aborted and queued turns are kept. The agent loop owns the durable
+   * `step/end` and `turn/end` events that follow an abort, so this method never
+   * appends them and never awaits turn settlement.
+   * @param {string} sessionId - the session whose turn to cancel.
+   * @param {string | Object} [options] - the abort reason, or
+   * `{ reason?, messageId? }`; a blank reason falls back to
    * `"cancelled by client"`.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
-   * @return {Promise<CancelTurnResult>} the session id and whether a running
-   * turn was aborted.
+   * @return {Promise<CancelTurnResult>} the session id and whether a turn was
+   * cancelled.
    * @throws {SessionNotFoundError} when the session does not exist.
    * @method
    * @memberOf SessionsApiService
    */
   async cancelTurn(
     sessionId: string,
-    reason?: string,
+    options?: string | { reason?: string; messageId?: string },
     ...args: MaybeContextualArg<any>
   ): Promise<CancelTurnResult> {
     const { log } = (await this.logCtx(args, "cancelTurn", true)).for(
       this.cancelTurn
     );
+    const { reason, messageId } =
+      typeof options === "object" ? options : { reason: options, messageId: undefined };
     const normalizedReason =
       typeof reason === "string" && reason.trim().length > 0
         ? reason.trim()
         : "cancelled by client";
     await this.sessions.getSession(sessionId, ...args);
-    const aborted = this.sessions.cancelRunningTurns(
-      sessionId,
-      normalizedReason
-    );
+    let cancelled = false;
+    if (messageId) {
+      const turn = this.turns.get(messageId);
+      if (turn?.sessionId === sessionId && !turn.controller.signal.aborted) {
+        turn.controller.abort(normalizedReason);
+        cancelled = true;
+      }
+    } else {
+      cancelled =
+        this.sessions.cancelRunningTurns(sessionId, normalizedReason) > 0;
+    }
     log.info(`Cancel requested for session "${sessionId}"`, {
-      cancelled: aborted > 0,
+      cancelled,
       reason: normalizedReason,
+      messageId,
     });
-    return { sessionId, cancelled: aborted > 0 };
+    return { sessionId, cancelled };
   }
 
   /**
@@ -830,13 +854,15 @@ export class SessionsApiService extends Service {
 
   /**
    * @description Run one queued agent turn with a cancellable signal
-   * @summary Registers a per-turn `AbortController` with the session log so a
-   * rewind can abort the source's running work, passes its `signal` to the
-   * agent loop, and releases the controller when the turn settles. A failure
+   * @summary Skips a turn cancelled while queued. Otherwise registers its
+   * `AbortController` with the session log so a rewind can abort the source's
+   * running work, passes its `signal` to the agent loop, and releases the
+   * controller when the turn settles. A failure
    * is recorded on the session and logged instead of escaping the queue.
    * @param {string} sessionId - the session running the turn.
    * @param {string} content - the user input.
    * @param {Object} selection - the resolved `{provider, model}` selection.
+   * @param {AbortController} controller - the turn's controller.
    * @param {object} log - the scoped logger.
    * @param {unknown} ctx - the request context, when present.
    * @return {Promise<void>} resolves when the turn settles.
@@ -845,19 +871,23 @@ export class SessionsApiService extends Service {
    */
   private async runTurn(
     sessionId: string,
-    content: string,
+    message: { id: string; content: string },
     selection: { provider: string; model: string },
+    controller: AbortController,
     log: { error: (message: string, error: unknown) => void },
     ctx: unknown
   ): Promise<void> {
+    if (controller.signal.aborted) {
+      this.turns.delete(message.id);
+      return;
+    }
     // Register the turn's abort controller so a rewind can stop the source's
     // running work. Cancellation is idempotent and rids the registry on settle.
-    const controller = new AbortController();
     const release = this.sessions.beginTurn(sessionId, controller);
     try {
       await this.agents.runTurn(
         sessionId,
-        content,
+        message,
         {
           model: { provider: selection.provider, model: selection.model },
           signal: controller.signal,
@@ -874,6 +904,7 @@ export class SessionsApiService extends Service {
       log.error(`Agent turn failed for session "${sessionId}"`, failure);
     } finally {
       release();
+      this.turns.delete(message.id);
     }
   }
 }

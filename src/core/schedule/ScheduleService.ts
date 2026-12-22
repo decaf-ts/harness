@@ -34,7 +34,7 @@ import {
 } from "./recurrence";
 import {
   DEFAULT_SCHEDULE_POLL_INTERVAL_MS,
-  DEFAULT_SCHEDULE_ROOT,
+  DEFAULT_SCHEDULE_ALIAS,
   SCHEDULE_DELIVERY_CLASSIFICATION,
   type CreateScheduleRequest,
   type EditScheduleRequest,
@@ -50,10 +50,15 @@ import {
   type ScheduleTiming,
   type ScheduleView,
 } from "./types";
+import { resolvePersistenceRoot } from "../config";
+import { asFsStore } from "../persistence/fsStore";
+import { SchedulerLease } from "./schedulerLease";
+
+// an owner silent for this long is dead
+const MIN_LEASE_STALE_MS = 30_000;
 
 const DEFAULT_CONFIG = {
   adapter: "fs" as const,
-  root: DEFAULT_SCHEDULE_ROOT,
   watch: false,
   autoStart: false,
   pollIntervalMs: DEFAULT_SCHEDULE_POLL_INTERVAL_MS,
@@ -244,6 +249,7 @@ export class ScheduleService extends Service {
   private taskSvc?: TaskService<Adapter<any, any, any, any>>;
   private initializing?: Promise<void>;
   private timer?: ReturnType<typeof setInterval>;
+  private lease?: SchedulerLease;
   private disposed = false;
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly attempted = new Set<string>();
@@ -506,7 +512,9 @@ export class ScheduleService extends Service {
    *
    * One pass delivers at most one occurrence per schedule; a recurring schedule
    * that missed many occurrences during downtime delivers only its latest missed
-   * occurrence once, then advances to the next future occurrence.
+   * occurrence once, then advances to the next future occurrence. Only the
+   * owner of the data root's scheduler lease delivers; elsewhere the pass is
+   * empty.
    */
   async deliverDue(
     now: number = this.now(),
@@ -514,7 +522,8 @@ export class ScheduleService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<ScheduleTickResult> {
     await this.ensureReady();
-    const rows = await this.loadAll(...args);
+    const owner = this.lease ? await this.lease.acquire() : true;
+    const rows = owner ? await this.loadAll(...args) : [];
     const result: ScheduleTickResult = {
       due: 0,
       delivered: 0,
@@ -701,6 +710,7 @@ export class ScheduleService extends Service {
   async dispose(): Promise<void> {
     this.stop();
     this.disposed = true;
+    await this.lease?.release().catch(() => undefined);
     this.attempted.clear();
     this.queues.clear();
     const inFlight = this.initializing;
@@ -856,6 +866,7 @@ export class ScheduleService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<Schedule> {
     await this.ensureReady();
+    await this.reloadSchedules();
     try {
       return await this.schedules!.read(id, ...args);
     } catch (error: unknown) {
@@ -869,10 +880,16 @@ export class ScheduleService extends Service {
     }
   }
 
+  // schedules created or changed by another process on the same data root
+  private async reloadSchedules(): Promise<void> {
+    await asFsStore(this.adapter)?.hydrateTable(Model.tableName(Schedule));
+  }
+
   private async loadAll(
     ...args: MaybeContextualArg<any>
   ): Promise<Schedule[]> {
     await this.ensureReady();
+    await this.reloadSchedules();
     return (await this.schedules!.select().execute(...args)) as Schedule[];
   }
 
@@ -931,6 +948,7 @@ export class ScheduleService extends Service {
     const config = {
       ...DEFAULT_CONFIG,
       ...this.config,
+      root: this.config.root ?? resolvePersistenceRoot(),
     } as ResolvedScheduleConfig;
     if (config.adapter !== "fs" && config.adapter !== "ram") {
       throw new ScheduleError(
@@ -938,7 +956,7 @@ export class ScheduleService extends Service {
         "SCHEDULE_INVALID_ARGUMENT"
       );
     }
-    const alias = this.config.alias ?? `harness-schedule-${randomUUID()}`;
+    const alias = this.config.alias ?? DEFAULT_SCHEDULE_ALIAS;
     let adapter: Adapter<any, any, any, any> | undefined;
     try {
       adapter = Adapter.get(alias) as
@@ -947,7 +965,8 @@ export class ScheduleService extends Service {
     } catch {
       adapter = undefined;
     }
-    if (adapter && adapter.flavour !== config.adapter) {
+    // A booted adapter keeps its own flavour unless one was asked for.
+    if (adapter && this.config.adapter && adapter.flavour !== config.adapter) {
       throw new ScheduleError(
         `Adapter alias "${alias}" is already bound to flavour "${adapter.flavour}", not "${config.adapter}"`,
         "SCHEDULE_INVALID_ARGUMENT"
@@ -960,6 +979,13 @@ export class ScheduleService extends Service {
     await adapter.initialize();
     if (adapter.flavour === "fs") rehydrateAdapterDates(adapter);
     this.adapter = adapter;
+    const store = asFsStore(adapter);
+    this.lease =
+      store &&
+      new SchedulerLease(
+        store.getStoragePath(),
+        Math.max(MIN_LEASE_STALE_MS, 3 * this.pollIntervalMs)
+      );
 
     const scheduleRepository = Repository.forModel<Schedule, Repo<Schedule>>(
       Schedule,
@@ -1021,6 +1047,9 @@ export class ScheduleService extends Service {
   }
 
   private releasePersistence(): void {
+    // a lease left behind is taken over once it goes stale
+    void this.lease?.release().catch(() => undefined);
+    this.lease = undefined;
     if (this.adapter && this.ownsAdapter) {
       Adapter.unregister(this.adapter.alias);
     }

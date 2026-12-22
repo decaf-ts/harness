@@ -416,6 +416,89 @@ interface PluginDependencyCheck {
 const MANIFEST_FIELD = "decaf.plugin";
 const MODULE_CACHE_DIR = "module-cache";
 const MODULE_SNAPSHOT_FORMAT_VERSION = 2;
+/** Folder inside a snapshot with one empty file, named after the pid, per process using it. */
+const SNAPSHOT_USERS_DIR = ".users";
+/** How long a folder of a dead (or unnamed) owner stays untouched before the prune removes it. */
+const ABANDONED_SNAPSHOT_AGE_MS = 60 * 60 * 1000;
+
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error: unknown) {
+    return (error as NodeJS.ErrnoException)?.code === "EPERM";
+  }
+}
+
+/** Pids recorded as users of a snapshot folder. */
+async function snapshotUsers(root: string): Promise<number[]> {
+  const names = await readdir(join(root, SNAPSHOT_USERS_DIR)).catch(() => []);
+  return names.map(Number).filter((pid) => Number.isInteger(pid) && pid > 0);
+}
+
+/**
+ * @description Records this process as a user of an existing snapshot folder
+ * @param {string} root - snapshot (or staging) folder; it is never created here.
+ * @return {Promise<void>} resolves once the marker is written.
+ * @throws when `root` no longer exists or cannot be written.
+ */
+async function markSnapshotUser(root: string): Promise<void> {
+  const users = join(root, SNAPSHOT_USERS_DIR);
+  await mkdir(users, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "EEXIST") throw error;
+  });
+  await writeFile(join(users, String(process.pid)), "", { mode: 0o600 });
+}
+
+/** Whether a live process other than this one uses the snapshot folder. */
+async function isUsedByOtherProcess(root: string): Promise<boolean> {
+  return (await snapshotUsers(root)).some(
+    (pid) => pid !== process.pid && isProcessAlive(pid)
+  );
+}
+
+/**
+ * @description Whether a module cache folder is certainly abandoned
+ * @summary A staging folder is owned by the pid in its name, a snapshot by its
+ * user markers. A live owner other than this process always keeps it. This
+ * process's own folder goes at once; a dead or unnamed owner's folder goes only
+ * after {@link ABANDONED_SNAPSHOT_AGE_MS} without a change.
+ * ponytail: pids are only meaningful among processes of one machine and pid
+ * namespace; a cache shared across hosts would need a heartbeat instead.
+ * @param {string} path - the folder.
+ * @param {string} name - its base name.
+ * @return {Promise<boolean>} true when it may be removed.
+ */
+async function isAbandonedSnapshot(
+  path: string,
+  name: string
+): Promise<boolean> {
+  const staging = name.startsWith(".staging-");
+  const owner = /^\.staging-(\d{1,10})-/.exec(name)?.[1];
+  const owners = staging
+    ? owner
+      ? [Number(owner)]
+      : []
+    : await snapshotUsers(path);
+  if (owners.some((pid) => pid !== process.pid && isProcessAlive(pid)))
+    return false;
+  if (owners.length && owners.every((pid) => pid === process.pid)) return true;
+  const paths = [
+    path,
+    ...(staging
+      ? []
+      : owners.map((pid) => join(path, SNAPSHOT_USERS_DIR, String(pid)))),
+  ];
+  const touched = await Promise.all(
+    paths.map((entry) =>
+      stat(entry).then(
+        (info) => info.mtimeMs,
+        () => Date.now()
+      )
+    )
+  );
+  return Date.now() - Math.max(...touched) > ABANDONED_SNAPSHOT_AGE_MS;
+}
 
 function snapshotResolutionModeKey(): string {
   const preserveSymlinks =
@@ -4210,9 +4293,11 @@ export class PluginLoaderService extends Service {
           resolve(failedSnapshot.root) !== resolve(previousSnapshot.root))
       ) {
         clearRequireCacheUnder(failedSnapshot.root);
-        await rm(failedSnapshot.root, { recursive: true, force: true }).catch(
-          () => undefined
-        );
+        if (!(await isUsedByOtherProcess(failedSnapshot.root))) {
+          await rm(failedSnapshot.root, { recursive: true, force: true }).catch(
+            () => undefined
+          );
+        }
       }
       if (previousSnapshot) this.moduleSnapshots.set(name, previousSnapshot);
       else this.moduleSnapshots.delete(name);
@@ -4533,9 +4618,11 @@ export class PluginLoaderService extends Service {
       if (failedSnapshot) {
         clearRequireCacheUnder(failedSnapshot.root);
         this.moduleSnapshots.delete(name);
-        await rm(failedSnapshot.root, { recursive: true, force: true }).catch(
-          () => undefined
-        );
+        if (!(await isUsedByOtherProcess(failedSnapshot.root))) {
+          await rm(failedSnapshot.root, { recursive: true, force: true }).catch(
+            () => undefined
+          );
+        }
       }
       await this.moveIntoPlace(snapshot.backupDirectory, snapshot.directory);
       await rmdir(dirname(snapshot.backupDirectory)).catch(() => undefined);
@@ -5837,29 +5924,30 @@ export class PluginLoaderService extends Service {
       );
     }
     const stamp = join(snapshotRoot, ".ready");
-    try {
-      const ready = await readFile(stamp, "utf8");
-      if (
-        ready.trim() === digest &&
-        (await this.pathExists(packageRoot))
-      ) {
-        log.debug(`Reusing versioned module snapshot for "${plugin.name}"`, {
-          digest,
-          snapshotRoot,
-        });
-        registerSnapshotResolutionRoot(packageRoot, sourceRoot);
-        return { root: snapshotRoot, digest, cacheRoot, packageRoot };
+    // Marks before checking, so a prune in another process sees the user.
+    const reuse = async (): Promise<boolean> => {
+      try {
+        await markSnapshotUser(snapshotRoot);
+        return (
+          (await readFile(stamp, "utf8")).trim() === digest &&
+          (await this.pathExists(packageRoot))
+        );
+      } catch {
+        return false;
       }
-    } catch {
-      // No ready marker yet; materialize the snapshot below.
+    };
+    if (await reuse()) {
+      log.debug(`Reusing versioned module snapshot for "${plugin.name}"`, {
+        digest,
+        snapshotRoot,
+      });
+      registerSnapshotResolutionRoot(packageRoot, sourceRoot);
+      return { root: snapshotRoot, digest, cacheRoot, packageRoot };
     }
     await mkdir(cacheRoot, { recursive: true, mode: 0o700 });
-    await rm(snapshotRoot, { recursive: true, force: true }).catch(
-      () => undefined
-    );
     const staging = join(
       cacheRoot,
-      `.staging-${digest}-${randomUUID()}`
+      `.staging-${process.pid}-${digest}-${randomUUID()}`
     );
     try {
       const stagingPackageRoot = this.snapshotPackageRoot(
@@ -5890,25 +5978,25 @@ export class PluginLoaderService extends Service {
         }
       }
       await writeFile(join(staging, ".ready"), digest, { mode: 0o600 });
+      await markSnapshotUser(staging);
       try {
         await rename(staging, snapshotRoot);
-      } catch (error: unknown) {
-        try {
-          if ((await readFile(stamp, "utf8")).trim() === digest) {
-            await rm(staging, { recursive: true, force: true }).catch(
-              () => undefined
-            );
-            log.debug(
-              `Reusing versioned module snapshot for "${plugin.name}"`,
-              { digest, snapshotRoot }
-            );
-            registerSnapshotResolutionRoot(packageRoot, sourceRoot);
-            return { root: snapshotRoot, digest, cacheRoot, packageRoot };
-          }
-        } catch {
-          // Re-throw the original rename failure below.
+      } catch {
+        // Another process published it first: use theirs. Otherwise the target
+        // is a broken leftover: replace it.
+        if (await reuse()) {
+          await rm(staging, { recursive: true, force: true }).catch(
+            () => undefined
+          );
+          log.debug(`Reusing versioned module snapshot for "${plugin.name}"`, {
+            digest,
+            snapshotRoot,
+          });
+          registerSnapshotResolutionRoot(packageRoot, sourceRoot);
+          return { root: snapshotRoot, digest, cacheRoot, packageRoot };
         }
-        throw error;
+        await rm(snapshotRoot, { recursive: true, force: true });
+        await rename(staging, snapshotRoot);
       }
       log.debug(`Prepared versioned module snapshot for "${plugin.name}"`, {
         digest,
@@ -5951,6 +6039,8 @@ export class PluginLoaderService extends Service {
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
       if (keep.has(entry.name)) continue;
+      if (!(await isAbandonedSnapshot(join(cacheRoot, entry.name), entry.name)))
+        continue;
       await rm(join(cacheRoot, entry.name), {
         recursive: true,
         force: true,

@@ -2,9 +2,11 @@ import "reflect-metadata";
 import { ValidationError } from "@decaf-ts/db-decorators";
 import type { LlmUsage } from "../../../../src/core/llm/LlmService";
 import {
+  BUILTIN_MODEL_PRICING,
   computeCost,
   priceKey,
 } from "../../../../src/core/ai/pricing";
+import { LLM_MODEL_CATALOG } from "../../../../src/shared/llm/models";
 import type { LlmTokenPrice } from "../../../../src/core/ai/models";
 
 const fullPrice: LlmTokenPrice = {
@@ -147,5 +149,13 @@ describe("computeCost (unit)", () => {
       "deepseek::deepseek-chat"
     );
     expect(priceKey("a::b", "c")).toBe("a::b::c");
+  });
+
+  it("has a price for every DeepSeek catalog model", () => {
+    for (const { id } of LLM_MODEL_CATALOG) {
+      expect(
+        BUILTIN_MODEL_PRICING[priceKey("deepseek", id)]?.inputPerMillion
+      ).toBeGreaterThan(0);
+    }
   });
 });

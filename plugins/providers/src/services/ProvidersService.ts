@@ -55,6 +55,8 @@ const DEFAULT_ORGANIZATION_ID = "organization";
 const RESERVED_PROVIDER_IDS = new Set(["deepseek", "mock"]);
 const PROVIDER_ID_PATTERN = /^[a-z][a-z0-9._-]{1,62}$/;
 const SECRET_REF_PREFIX = "secretRef:";
+// A save waits for the model listing of the host.
+const SAVE_LISTING_TIMEOUT_MS = 1_500;
 /**
  * Operator allowlist of environment-sourced credential names. Request-supplied
  * references can only read the environment through this list; this includes a
@@ -478,7 +480,7 @@ export class ProvidersService extends Service {
       label,
       baseUrl,
       models,
-      fastModels,
+      fastModels: fastModels ?? [],
       defaultModel,
       enabled,
       order,
@@ -613,7 +615,9 @@ export class ProvidersService extends Service {
       label,
       baseUrl,
       models,
-      fastModels,
+      fastModels:
+        fastModels ??
+        (baseUrl === current.baseUrl ? current.fastModels ?? [] : []),
       defaultModel,
       enabled,
       order,
@@ -902,27 +906,29 @@ export class ProvidersService extends Service {
 
   /**
    * Lists the provider's `/models` catalogue through the egress-checked connection-test path
-   * and returns the ids that advertise a fast tier; any failure or tierless listing yields `[]`.
+   * and returns the ids that advertise a fast tier; a tierless listing yields `[]` and any failure
+   * yields `undefined`. A save waits for this, so the listing has a short limit;
+   * {@link ProvidersService.test} lists again with the full one.
    */
   private async detectFastModels(
     providerId: string,
     baseUrl: string,
     credentialRef?: string,
     expectedBindingId?: string
-  ): Promise<string[]> {
+  ): Promise<string[] | undefined> {
     try {
       const result = await testProviderConnection({
         providerId,
         baseUrl,
         credentialRef,
+        timeoutMs: SAVE_LISTING_TIMEOUT_MS,
         resolveCredential: (reference) =>
           this.resolveCredential(reference, providerId, expectedBindingId),
       });
-      return result.ok && Array.isArray(result.fastModels)
-        ? [...result.fastModels]
-        : [];
+      if (!result.ok) return undefined;
+      return Array.isArray(result.fastModels) ? [...result.fastModels] : [];
     } catch {
-      return [];
+      return undefined;
     }
   }
 

@@ -80,6 +80,11 @@ interface LibSessionLog {
 }
 
 interface LibWorkspaceRegistry {
+  create(request: { path: string }): Promise<{ workspace: { workspaceId: string } }>;
+  attachSession(workspaceId: string, sessionId: string): Promise<unknown>;
+  archiveAllSessions(
+    workspaceId: string
+  ): Promise<{ archivedSessionIds: string[] } | undefined>;
   baseline(): Promise<{ archivedSessionIds: string[] }>;
 }
 
@@ -135,6 +140,12 @@ function toggle(baseUrl: string, action: "enable" | "disable") {
   );
 }
 
+// both describes use these folders
+afterAll(async () => {
+  await removeDir(workspaceRoot);
+  await removeDir(harnessHome);
+});
+
 describe("harness server integration: rewind plugin disabled at boot", () => {
   const reporter = installReporter("integration-server-rewind-disabled");
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
@@ -154,8 +165,6 @@ describe("harness server integration: rewind plugin disabled at boot", () => {
 
   afterAll(async () => {
     await server?.close();
-    await removeDir(workspaceRoot);
-    await removeDir(harnessHome);
   });
 
   void itReportsOnFailure(
@@ -314,6 +323,32 @@ describe("harness server integration: rewind plugin enabled", () => {
           "archived source keeps its workspace"
         );
       }
+      await submitReport(reporter, report, { status: 200, data: {} });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 2c - archiving all sessions of a workspace includes the rewind child",
+    async () => {
+      const report = newReport();
+      const sessions = sessionsOf(server);
+      const registry = await libService<LibWorkspaceRegistry>(
+        "harness-workspace-registry"
+      );
+      const { workspace } = await registry.create({ path: workspaceRoot });
+      const { sourceSessionId, retractedId } = await seedConversation(sessions, {
+        workspaceId: workspace.workspaceId,
+      });
+      await registry.attachSession(workspace.workspaceId, sourceSessionId);
+
+      const response = await rewind(baseUrl, sourceSessionId, retractedId);
+      report.assertToBe(200, response.status, "rewind status");
+      const archived = await registry.archiveAllSessions(workspace.workspaceId);
+      report.assertToContain(
+        archived?.archivedSessionIds ?? [],
+        response.body.newSessionId,
+        "rewind child is archived with its workspace"
+      );
       await submitReport(reporter, report, { status: 200, data: {} });
     }
   );

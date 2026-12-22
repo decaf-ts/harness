@@ -1,5 +1,10 @@
 import "reflect-metadata";
-import { ModelService, Service, service, type MaybeContextualArg } from "@decaf-ts/core";
+import {
+  ModelService,
+  Service,
+  service,
+  type MaybeContextualArg,
+} from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { asHarnessError } from "../../shared/errors";
 import { env, resolveToolGuardMode } from "../../core/config";
@@ -46,6 +51,8 @@ export class SettingsService extends Service {
 
   private persistence?: ModelService<Settings>;
 
+  private writes: Promise<unknown> = Promise.resolve();
+
   constructor() {
     super();
   }
@@ -91,46 +98,48 @@ export class SettingsService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<HarnessSettingsDocument> {
     const { log } = (await this.logCtx(args, "update", true)).for(this.update);
-    const current = await this.ensure(...args);
-    const incoming: Record<string, any> = { ...(patch ?? {}) };
-    if (Object.prototype.hasOwnProperty.call(incoming, "workspace")) {
-      incoming.workspace = normalizeWorkspacePreferences(incoming.workspace);
-    }
-    if (Object.prototype.hasOwnProperty.call(incoming, "branding")) {
-      const stored = normalizeBrandingSettings(current.values?.branding);
-      const fields = validateBrandingPatch(incoming.branding);
-      incoming.branding = {
-        ...stored,
-        ...fields,
-        logoVersion: stored.logoVersion,
-        faviconVersion: stored.faviconVersion,
+    return this.exclusive(async () => {
+      const current = await this.ensure(...args);
+      const incoming: Record<string, any> = { ...(patch ?? {}) };
+      if (Object.prototype.hasOwnProperty.call(incoming, "workspace")) {
+        incoming.workspace = normalizeWorkspacePreferences(incoming.workspace);
+      }
+      if (Object.prototype.hasOwnProperty.call(incoming, "branding")) {
+        const stored = normalizeBrandingSettings(current.values?.branding);
+        const fields = validateBrandingPatch(incoming.branding);
+        incoming.branding = {
+          ...stored,
+          ...fields,
+          logoVersion: stored.logoVersion,
+          faviconVersion: stored.faviconVersion,
+        };
+      }
+      let skillPreferences: SkillPreferences | undefined;
+      if (Object.prototype.hasOwnProperty.call(incoming, "skills")) {
+        skillPreferences = normalizeSkillPreferences(incoming.skills);
+        incoming.skills = skillPreferences;
+      }
+      const values = { ...(current.values ?? {}), ...incoming };
+      const updated = await this.repo().update(
+        new Settings({
+          id: current.id,
+          values,
+          updatedAt: new Date(),
+        }),
+        ...args
+      );
+      if (skillPreferences) {
+        this.skills?.configure(skillPreferences, ...args);
+      }
+      log.info("Updated harness settings", {
+        keys: Object.keys(patch ?? {}),
+      });
+      return {
+        id: updated.id,
+        values: this.withSkillDefaults(updated.values),
+        updatedAt: updated.updatedAt,
       };
-    }
-    let skillPreferences: SkillPreferences | undefined;
-    if (Object.prototype.hasOwnProperty.call(incoming, "skills")) {
-      skillPreferences = normalizeSkillPreferences(incoming.skills);
-      incoming.skills = skillPreferences;
-    }
-    const values = { ...(current.values ?? {}), ...incoming };
-    const updated = await this.repo().update(
-      new Settings({
-        id: current.id,
-        values,
-        updatedAt: new Date(),
-      }),
-      ...args
-    );
-    if (skillPreferences) {
-      this.skills?.configure(skillPreferences, ...args);
-    }
-    log.info("Updated harness settings", {
-      keys: Object.keys(patch ?? {}),
     });
-    return {
-      id: updated.id,
-      values: this.withSkillDefaults(updated.values),
-      updatedAt: updated.updatedAt,
-    };
   }
 
   /**
@@ -153,29 +162,47 @@ export class SettingsService extends Service {
     const { log } = (
       await this.logCtx(args, "updateBrandingAssetVersion", true)
     ).for(this.updateBrandingAssetVersion);
-    const current = await this.ensure(...args);
-    const stored = normalizeBrandingSettings(current.values?.branding);
-    const branding = {
-      ...stored,
-      ...(target === "logo"
-        ? { logoVersion: version }
-        : { faviconVersion: version }),
-    };
-    const values = { ...(current.values ?? {}), branding };
-    const updated = await this.repo().update(
-      new Settings({
-        id: current.id,
-        values,
-        updatedAt: new Date(),
-      }),
-      ...args
-    );
-    log.info("Updated branding asset version", { target, version });
-    return {
-      id: updated.id,
-      values: this.withSkillDefaults(updated.values),
-      updatedAt: updated.updatedAt,
-    };
+    return this.exclusive(async () => {
+      const current = await this.ensure(...args);
+      const stored = normalizeBrandingSettings(current.values?.branding);
+      const branding = {
+        ...stored,
+        ...(target === "logo"
+          ? { logoVersion: version }
+          : { faviconVersion: version }),
+      };
+      const values = { ...(current.values ?? {}), branding };
+      const updated = await this.repo().update(
+        new Settings({
+          id: current.id,
+          values,
+          updatedAt: new Date(),
+        }),
+        ...args
+      );
+      log.info("Updated branding asset version", { target, version });
+      return {
+        id: updated.id,
+        values: this.withSkillDefaults(updated.values),
+        updatedAt: updated.updatedAt,
+      };
+    });
+  }
+
+  /**
+   * @description Run one read-merge-write of the settings row at a time
+   * @summary Queues the task behind the previous one, whether that one worked
+   * or failed, so a failed call never blocks the next. It orders the calls of
+   * this process only: two servers on the same database can still overwrite
+   * each other.
+   * @template T
+   * @param {function(): Promise<T>} task - the read-merge-write to run.
+   * @return {Promise<T>} the result of the task.
+   */
+  private exclusive<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.writes.then(task);
+    this.writes = result.catch(() => undefined);
+    return result;
   }
 
   private defaults(): Record<string, any> {
@@ -210,16 +237,15 @@ export class SettingsService extends Service {
 
   private repo(): ModelService<Settings> {
     if (!this.persistence) {
-      this.persistence = ModelService.forModel<Settings, ModelService<Settings>>(
-        Settings
-      );
+      this.persistence = ModelService.forModel<
+        Settings,
+        ModelService<Settings>
+      >(Settings);
     }
     return this.persistence;
   }
 
-  private async ensure(
-    ...args: MaybeContextualArg<any>
-  ): Promise<Settings> {
+  private async ensure(...args: MaybeContextualArg<any>): Promise<Settings> {
     try {
       return await this.repo().read(HARNESS_SETTINGS_ID, ...args);
     } catch (error) {

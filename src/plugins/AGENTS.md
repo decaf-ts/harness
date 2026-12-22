@@ -249,6 +249,10 @@ win.
    `registerAlways` or `register`, and never runs inactive smoke verification:
    `disable()` and dependent stops clear trust, so stale grants are not carried
    into the replacement.
+   The module cache is shared between processes: each snapshot records the pids
+   using it (`.users/<pid>`) and a staging folder carries its pid. The prune
+   keeps every folder of another live process; a folder of a dead or unnamed
+   owner goes only after one hour without a change.
    `updateConfig(target, config, merge)` validates against the manifest config
    schema, persists the result, and notifies dependents via `onConfigChange`.
    All operations run under the per-plugin lifecycle lock and are exposed

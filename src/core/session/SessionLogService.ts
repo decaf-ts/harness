@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { rehydrateAdapterDates } from "../persistence/dateHydration";
+import { asFsStore, claimRecord, loadRecords } from "../persistence/fsStore";
 import {
   Adapter,
   Condition,
@@ -13,7 +14,7 @@ import {
 } from "@decaf-ts/core";
 import type { Constructor } from "@decaf-ts/decoration";
 import { Model } from "@decaf-ts/decorator-validation";
-import { NotFoundError } from "@decaf-ts/db-decorators";
+import { ConflictError, NotFoundError } from "@decaf-ts/db-decorators";
 import {
   asHarnessError,
   HarnessError,
@@ -74,6 +75,9 @@ export interface SessionLogConfig {
   alias?: string;
   watch?: boolean;
 }
+
+// bounds a conflict that no new sequence number solves
+const MAX_SEQ_ATTEMPTS = 1_000;
 
 /**
  * @description Default session log configuration
@@ -169,7 +173,8 @@ class AdapterBoundModelService<
  * @summary The harness' "model-visible means logged" boundary. Every durable
  * session event is appended with a monotonically increasing per-session
  * sequence, persisted through the decaf model stack, then broadcast live on the
- * `session/event` bus channel. The log never updates or deletes event rows;
+ * `session/event` bus channel. The log never updates, replaces or deletes event
+ * rows, also with another process writing the same data root;
  * `deriveMessages` folds them into the LLM transcript exactly like upstream
  * `deriveMessages`.
  *
@@ -402,7 +407,8 @@ export class SessionLogService extends Service {
    * @description Append one durable event to a session log
    * @summary Opens the session on first use, assigns the next monotonic
    * sequence, persists the event as `${sessionId}:${seq}`, and publishes it live
-   * on the `session/event` channel. Appends are serialized per session. After a
+   * on the `session/event` channel. Appends are serialized per session; a
+   * sequence already taken by another writer is read again and skipped. After a
    * successful persist the in-memory {@link lastSeq} cache is advanced so later
    * appends skip the tail query. When any state or projection is registered, the
    * event is driven through {@link sessionData} before the live
@@ -437,28 +443,35 @@ export class SessionLogService extends Service {
 
     const event = await this.enqueue(sessionId, async () => {
       await this.ensureSession(sessionId, log, ...args);
-      const seq = await this.nextSeq(sessionId, ...args);
-      const candidate = new SessionEvent({
-        id: `${sessionId}:${seq}`,
-        sessionId,
-        seq,
-        type,
-        payload,
-        ts: Date.now(),
-      });
-      log.verbose(
-        `Appending "${type}" to session "${sessionId}" at seq ${seq}`
-      );
-      try {
-        const created = await this.events!.create(candidate, ...args);
-        this.lastSeq.set(sessionId, seq);
-        return created;
-      } catch (error) {
-        throw asHarnessError(
-          error,
-          `Failed to append "${type}" to session "${sessionId}"`,
-          "SessionAppendError"
+      // another writer may hold the number this process thinks is next
+      for (let attempt = 1; ; attempt += 1) {
+        const seq = await this.nextSeq(sessionId, ...args);
+        const candidate = new SessionEvent({
+          id: `${sessionId}:${seq}`,
+          sessionId,
+          seq,
+          type,
+          payload,
+          ts: Date.now(),
+        });
+        log.verbose(
+          `Appending "${type}" to session "${sessionId}" at seq ${seq}`
         );
+        try {
+          const created = await this.createEvent(candidate, ...args);
+          this.lastSeq.set(sessionId, seq);
+          return created;
+        } catch (error) {
+          if (error instanceof ConflictError && attempt < MAX_SEQ_ATTEMPTS) {
+            await this.skipTakenSeq(sessionId, seq, ...args);
+            continue;
+          }
+          throw asHarnessError(
+            error,
+            `Failed to append "${type}" to session "${sessionId}"`,
+            "SessionAppendError"
+          );
+        }
       }
     });
 
@@ -1102,7 +1115,7 @@ export class SessionLogService extends Service {
     const known = this.knownSessions.get(sessionId);
     if (known) return known;
     try {
-      const session = await this.sessions!.read(sessionId, ...args);
+      const session = await this.readSessionRow(sessionId, ...args);
       this.knownSessions.set(sessionId, session);
       return session;
     } catch (error) {
@@ -1265,6 +1278,58 @@ export class SessionLogService extends Service {
     }
   }
 
+  // the fs adapter refuses only ids in its own cache: reserve the id on disk
+  private async createEvent(
+    event: SessionEvent,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionEvent> {
+    const store = asFsStore(this.adapter);
+    const unclaim =
+      store &&
+      (await claimRecord(store, Model.tableName(SessionEvent), event.id));
+    try {
+      return await this.events!.create(event, ...args);
+    } catch (error) {
+      await unclaim?.();
+      throw error;
+    }
+  }
+
+  // Refresh the sequence cache after `seq` proved taken. It always moves past
+  // `seq`, even when that record cannot be read.
+  private async skipTakenSeq(
+    sessionId: string,
+    seq: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const store = asFsStore(this.adapter);
+    if (store) {
+      await loadRecords(
+        store,
+        Model.tableName(SessionEvent),
+        `${sessionId}:`
+      );
+    }
+    this.lastSeq.delete(sessionId);
+    const next = await this.nextSeq(sessionId, ...args);
+    this.lastSeq.set(sessionId, Math.max(seq, next - 1));
+  }
+
+  // A row another process created is on disk and not in the fs adapter's cache.
+  private async readSessionRow(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session> {
+    try {
+      return await this.sessions!.read(sessionId, ...args);
+    } catch (error) {
+      const store = asFsStore(this.adapter);
+      if (!store || !(error instanceof NotFoundError)) throw error;
+      await loadRecords(store, Model.tableName(Session), sessionId);
+      return this.sessions!.read(sessionId, ...args);
+    }
+  }
+
   private async ensureSession(
     sessionId: string,
     log: { verbose: (...args: any[]) => void },
@@ -1273,7 +1338,7 @@ export class SessionLogService extends Service {
     const known = this.knownSessions.get(sessionId);
     if (known) return known;
     try {
-      const session = await this.sessions!.read(sessionId, ...args);
+      const session = await this.readSessionRow(sessionId, ...args);
       this.knownSessions.set(sessionId, session);
       return session;
     } catch (error) {
@@ -1298,7 +1363,7 @@ export class SessionLogService extends Service {
     const known = this.knownSessions.get(sessionId);
     if (known) return known;
     try {
-      const session = await this.sessions!.read(sessionId, ...args);
+      const session = await this.readSessionRow(sessionId, ...args);
       this.knownSessions.set(sessionId, session);
       return session;
     } catch (error) {

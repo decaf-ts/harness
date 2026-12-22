@@ -175,11 +175,14 @@ export interface ScheduleTickOptions {
 
 /** Deployment configuration for {@link ScheduleService}. */
 export interface ScheduleServiceConfig {
-  /** Durable adapter kind. */
+  /**
+   * Durable adapter kind. Unset keeps the flavour of an adapter already bound
+   * to the alias, else `fs`.
+   */
   adapter?: "fs" | "ram";
-  /** Filesystem adapter root. */
+  /** Filesystem adapter root; defaults to the persistence root. */
   root?: string;
-  /** Domain adapter alias. */
+  /** Domain adapter alias; defaults to {@link DEFAULT_SCHEDULE_ALIAS}. */
   alias?: string;
   /** Filesystem watch flag. */
   watch?: boolean;
@@ -235,8 +238,11 @@ export type ScheduleErrorCode =
 /** Task classification used by the core task engine for deliveries. */
 export const SCHEDULE_DELIVERY_CLASSIFICATION = "schedule/deliver";
 
-/** Default adapter root mirroring the team task store. */
-export const DEFAULT_SCHEDULE_ROOT = "./harness/.harness/data";
+/**
+ * Adapter alias used when none is configured. It is fixed so that the fs
+ * adapter opens the same folder after a restart.
+ */
+export const DEFAULT_SCHEDULE_ALIAS = "harness-schedule";
 
 /** Default background runtime poll interval. */
 export const DEFAULT_SCHEDULE_POLL_INTERVAL_MS = 1_000;

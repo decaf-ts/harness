@@ -172,7 +172,7 @@ export class HarnessLoopbackServer {
 
       if (request.method === "POST" && suffix === "/messages") {
         const status = this.behavior.messageStatus ?? 201;
-        respondJson(response, status, status < 300 ? { accepted: true } : { message: "message enqueue failed" });
+        respondJson(response, status, status < 300 ? { accepted: true, messageId: "user-durable" } : { message: "message enqueue failed" });
         if (status < 300) {
           const frames = this.behavior.frames ?? [];
           void this.emit(sessionId, frames);

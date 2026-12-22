@@ -2,6 +2,8 @@ import "reflect-metadata";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Service } from "@decaf-ts/core";
+import { SettingsService } from "../../../src/server/services/SettingsService";
 import type { HarnessServer } from "../../../src/server/bootstrap";
 import {
   bootHarness,
@@ -196,4 +198,21 @@ describe("settings workspace and branding validation", () => {
     expect(read.body.values?.branding?.heroHeadline).toBe("a".repeat(80));
   });
 
+  test("two concurrent updates of different groups keep both", async () => {
+    const settings = Service.get("harness-settings") as SettingsService;
+    await Promise.all([
+      settings.update({ branding: { heroHeadline: "Concurrent" } }),
+      settings.update({
+        workspace: {
+          sidebarCollapse: "hidden",
+          sidebarActions: "list",
+          workFolder: "workdocs/concurrent",
+          turnRailThreshold: 5,
+        },
+      }),
+    ]);
+    const read = await settings.get();
+    expect(read.values?.branding?.heroHeadline).toBe("Concurrent");
+    expect(read.values?.workspace?.workFolder).toBe("workdocs/concurrent");
+  });
 });

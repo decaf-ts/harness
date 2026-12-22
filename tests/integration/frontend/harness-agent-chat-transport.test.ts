@@ -43,6 +43,8 @@ import {
 jest.setTimeout(30000);
 
 const SESSION_ID = "fixture-session";
+/** Message id the loopback server answers to `POST /messages`; its turn carries it as `inputId`. */
+const OWN_ID = "user-durable";
 
 function installReporter(suite: string): TestReporter {
   const reporter = new TestReporter(suite);
@@ -154,7 +156,7 @@ function request(sessionId = SESSION_ID) {
 /** Frames mirroring one completed harness turn, including a duplicate live `session/event`. */
 function completedTurnFrames(sessionId = SESSION_ID): SseFrameSpec[] {
   return [
-    { channel: "turn/start", data: { turnId: "turn-1", model: "mock-model", agentId: "tester", sessionId } },
+    { channel: "turn/start", data: { turnId: "turn-1", model: "mock-model", agentId: "tester", sessionId, inputId: OWN_ID } },
     {
       channel: "session/event",
       data: {
@@ -369,7 +371,7 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
       const cancelPath = `/sessions/${SESSION_ID}/turns/current/cancel`;
       server.behavior = {
         sessionExists: false,
-        frames: [{ channel: "turn/start", data: { turnId: "turn-cancel", sessionId: SESSION_ID } }],
+        frames: [{ channel: "turn/start", data: { turnId: "turn-cancel", sessionId: SESSION_ID, inputId: OWN_ID } }],
         closeStreamAfterFrames: false,
         cancelDelayMs: 60,
       };
@@ -403,6 +405,11 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
           "Stop posts the server cancel route"
         );
         report.assertToBe(
+          OWN_ID,
+          (server.requests.find((entry) => entry.path === cancelPath)?.body as { messageId?: string })?.messageId,
+          "Stop names the message this tab sent"
+        );
+        report.assertToBe(
           true,
           requestsAtTerminal.includes(`POST ${cancelPath}`),
           "the server cancel request is recorded before the local terminal settles"
@@ -418,7 +425,7 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
         // Failure path: a rejected server cancel still stops the local run.
         server.behavior = {
           sessionExists: false,
-          frames: [{ channel: "turn/start", data: { turnId: "turn-cancel-fail", sessionId: SESSION_ID } }],
+          frames: [{ channel: "turn/start", data: { turnId: "turn-cancel-fail", sessionId: SESSION_ID, inputId: OWN_ID } }],
           closeStreamAfterFrames: false,
           cancelStatus: 500,
         };
@@ -452,7 +459,7 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
       const report = new ReportExpect();
       server.behavior = {
         sessionExists: false,
-        frames: [{ channel: "turn/start", data: { turnId: "turn-cut", sessionId: SESSION_ID } }],
+        frames: [{ channel: "turn/start", data: { turnId: "turn-cut", sessionId: SESSION_ID, inputId: OWN_ID } }],
         closeStreamAfterFrames: true,
       };
       const { injector, transport } = createInjector(server.baseUrl);
@@ -584,7 +591,7 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
       server.behavior = {
         frames: [
           user(1, "user-of-another-client", "Something else"),
-          { channel: "turn/start", data: { turnId: "turn-1", sessionId: SESSION_ID } },
+          { channel: "turn/start", data: { turnId: "turn-1", sessionId: SESSION_ID, inputId: OWN_ID } },
           user(3, "user-durable", "Hello harness"),
           ...assistant(5, "step one"),
           ...assistant(9, "step two"),
@@ -607,6 +614,36 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
         report.assertToEqual(["user-durable"], stored, "durable id of the sent user message only");
         report.assertToEqual([`${SESSION_ID}:5`, `${SESSION_ID}:9`], ids, "durable assistant event ids");
         await submit(report, { stored, ids });
+      } finally {
+        injector.destroy();
+      }
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 8 - another tab's running turn is not folded: the run shows its own turn only",
+    async () => {
+      const report = new ReportExpect();
+      const turn = (turnId: string, inputId: string, text: string): SseFrameSpec[] => [
+        { channel: "turn/start", data: { turnId, inputId, sessionId: SESSION_ID } },
+        { channel: "llm/stream", data: { chunk: { type: "text-delta", text }, sessionId: SESSION_ID } },
+        { channel: "turn/end", data: { status: "completed", sessionId: SESSION_ID } },
+      ];
+      server.behavior = {
+        // the stream joins the foreign turn half way through
+        frames: [...turn("turn-a", "user-a", "reply to A").slice(1), ...turn("turn-b", OWN_ID, "reply to mine")],
+        closeStreamAfterFrames: true,
+      };
+      const { injector, transport } = createInjector(server.baseUrl);
+      const seen = collector();
+      try {
+        await transport.send(request(), seen.handlers);
+        const terminal = await seen.terminal;
+        const events = JSON.stringify(seen.events);
+        report.assertToBe(false, events.includes("reply to A"), "the foreign reply is not shown");
+        report.assertToBe(true, events.includes("reply to mine"), "the own reply is shown");
+        report.assertToBe("turn-b", terminal.nodeId, "the run ends at its own turn/end");
+        await submit(report, { types: seen.events.map((envelope) => envelope.type) });
       } finally {
         injector.destroy();
       }
