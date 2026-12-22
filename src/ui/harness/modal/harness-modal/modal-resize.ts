@@ -16,11 +16,11 @@ export interface IModalSize {
 }
 
 /**
- * @description Size of the dialog after a drag of its resize handle.
- * @summary Each axis is the start size plus the drag distance, kept between `min` and `max`. When the
+ * @description Size of the dialog after a drag of its resize handle or an arrow key on it.
+ * @summary Each axis is the start size plus the distance, kept between `min` and `max`. When the
  * available space is smaller than the minimum, the available space wins.
- * @param {IModalSize} start - dialog size when the drag started.
- * @param {IModalSize} delta - pointer distance since then.
+ * @param {IModalSize} start - dialog size when the drag started, or before the key press.
+ * @param {IModalSize} delta - pointer distance since then, or the step of the key.
  * @param {IModalSize} min - smallest allowed size.
  * @param {IModalSize} max - available space (the overlay without its padding).
  * @returns {IModalSize} The clamped size.

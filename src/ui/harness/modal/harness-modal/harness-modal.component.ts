@@ -194,7 +194,7 @@ export class DcfHarnessModalComponent
       !this.fullscreen() &&
       this.size() !== "full"
   );
-  /** Dragged size in effect; `null` wherever the dialog cannot be resized. */
+  /** Size the user gave the dialog, in effect; `null` wherever the dialog cannot be resized. */
   readonly activeSize = computed(() =>
     this.canResize() ? this.draggedSize() : null
   );

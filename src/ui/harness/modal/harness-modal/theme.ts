@@ -30,8 +30,8 @@ export type HarnessModalSize =
  * @property {string} windowed - Corners, border and shadow, dropped in fullscreen.
  * @property {Readonly<Record<HarnessModalSize, string>>} size - Width cap of each `size` preset.
  * @property {string} fullscreen - Dialog size in fullscreen; replaces the preset.
- * @property {string} resized - Dialog limits after a resize drag; replaces the preset, whose width
- * cap would hold the dragged width back.
+ * @property {string} resized - Dialog limits after a resize; replaces the preset, whose width
+ * cap would hold the new width back.
  * @property {IModalSize} minSize - Smallest dialog size a resize can reach, in CSS pixels.
  * @property {number} resizeStep - Pixels an arrow key on the resize handle changes the size by.
  * @property {number} resizeLargeStep - The same with Shift.
