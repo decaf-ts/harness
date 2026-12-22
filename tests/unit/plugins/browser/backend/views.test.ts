@@ -314,6 +314,24 @@ describe("commands", () => {
     expect(own.browsers[0]!.pages[0]!.goto).toHaveBeenCalledTimes(1);
   });
 
+  it("answers 410 for a view id that cannot exist, so the panel reports it gone", async () => {
+    const source = { attach: jest.fn() } as unknown as IBrowserViewSource;
+    class TestController extends BrowserController {
+      protected override views(): IBrowserViewSource {
+        return source;
+      }
+    }
+    const answer: [number, any] = [0, undefined];
+    const response = {
+      status: (code: number) => ((answer[0] = code), response),
+      json: (body: unknown) => (answer[1] = body),
+    };
+    new TestController(undefined as never).stream("x".repeat(129), undefined, {}, response as never);
+    expect(answer[0]).toBe(410);
+    expect(answer[1]).toMatchObject({ statusCode: 410, message: "The browser view does not exist" });
+    expect(source.attach).not.toHaveBeenCalled();
+  });
+
   it("[C34] answers 404 without a stream and 409 for the fifth page", async () => {
     const { registry, attach } = start();
     const post = controller(registry);
