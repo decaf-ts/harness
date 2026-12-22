@@ -167,7 +167,7 @@ src/
     session/   append-only SessionLogService, State Map (stateMap.ts),
                projection publication (projectionRegistry.ts), provider-owned
                SessionDataService (sessionData.ts), forks, compaction, titles,
-               query, checkpoints; the Session/SessionEvent models live in shared
+               query, checkpoints, feedback record; the Session/SessionEvent models live in shared
     llm/       BaseLlmService, DeepSeek, OpenAiCompatible, OpenAi, Mock, provider selection
     tools/     tool contract, registry, guarded pipeline, built-ins
     prompt/    system prompt and tool-schema assembly
@@ -176,9 +176,10 @@ src/
   shared/      pure contracts shared by core, server, plugins and frontend:
                HarnessError hierarchy, Session/SessionEvent models,
                event-type registry, token/stats projections, @llmProvider
-               decoration; no node:*, @nestjs/* or @angular/*
+               decoration, command descriptors/parser and built-in command ids; no node:*, @nestjs/* or @angular/*
   plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
-  server/      for-nest module, controllers, SSE bridge, bootstrap
+  server/      for-nest module, controllers, SSE bridge, command dispatcher,
+               feedback and SessionExportService, bootstrap
   acp/         ACP JSON-RPC server/client over the SDK runtime
   sdk/         SDK JSON-RPC protocol, server runtime and client
   cli/         `harness` command line (`bin.ts` is the executable entry)
@@ -188,7 +189,8 @@ src/ui/        harness-owned Angular components consumed through the @harness/* 
   harness/     shell, chat, settings, workspaces, right panel, projects, workflow, graph, evals and shared UI
   gen-ui/      declarative decaf-ui renderer components and themes
   slots/       slot contribution components
-  agent/       agent chat, composer, sidebar, header, skill source preview and settings drawer components
+  agent/       agent chat, composer, slash-command menu, command popup/dialog/claim chip,
+               command directory, sidebar, header, skill source preview and settings drawer components
   files/       core @path picker/dock/settings and workspace file preview components (the workspace files tab lives in plugins/files)
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
   audit/       append-only activity trail from core events, read controllers, page and rail badge
