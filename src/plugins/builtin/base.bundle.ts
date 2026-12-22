@@ -861,8 +861,7 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       {
         alias: ctx.sessions.adapterAlias,
         defaultPreset: resolveSandboxMode(),
-      },
-      ctx.context
+      }
     );
     tools.configure(
       { approvalPolicy: (payload) => permissionPresets.authorize(payload) },
