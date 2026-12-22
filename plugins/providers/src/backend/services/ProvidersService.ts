@@ -62,6 +62,7 @@ import {
   testProviderConnection,
   type TestProviderConnectionOptions,
 } from "./connection-test";
+import { providerHostChanged } from "../../shared/address";
 
 /** Organization id used by the single-organization scoped credential store. */
 const DEFAULT_ORGANIZATION_ID = "organization";
@@ -588,7 +589,9 @@ export class ProvidersService extends Service {
    * descriptor fields (label, base URL, models, default model, enabled, order)
    * before provisioning any credential, and resolves credential changes before
    * the row is persisted, so a rejected patch leaves the stored row, secret,
-   * and binding unchanged. Supplying both
+   * and binding unchanged. When the row has a credential and `baseUrl` moves to
+   * another origin (scheme, host or port), the patch must carry `apiKey` or
+   * `credentialRef`; a changed path keeps the key. Supplying both
    * `apiKey` and `credentialRef` is rejected. An `apiKey` carrying a
    * `${credential:NAME}` or `secretRef:NAME` token is treated as that credential
    * reference and bound like `credentialRef`; any other non-empty `apiKey` is
@@ -616,7 +619,8 @@ export class ProvidersService extends Service {
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<ProviderSettingsView>} the updated provider.
    * @throws {ProviderValidationError} when the patch or credential is invalid,
-   * including an unbound, foreign-owned, or foreign-provider token reference.
+   * including an unbound, foreign-owned, or foreign-provider token reference,
+   * or a new origin without the key.
    * @throws {ProviderConflictError} when a provider secret name is already
    * bound to another provider.
    * @method
@@ -665,6 +669,18 @@ export class ProvidersService extends Service {
         : current.enabled;
     const order =
       "order" in patch ? coerceOrder(patch.order) : current.order;
+    // The stored key goes only to the origin it was saved with; a patch that
+    // replaces or clears it is free to move.
+    if (
+      current.credentialRef &&
+      !String(patch.apiKey ?? "").trim() &&
+      !("credentialRef" in patch) &&
+      providerHostChanged(current.baseUrl, baseUrl)
+    ) {
+      throw new ProviderValidationError(
+        "The host of the provider changed: enter its API key again"
+      );
+    }
     const provisioned = await this.provisionCredential(
       current.id,
       patch.apiKey,

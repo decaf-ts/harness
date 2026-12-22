@@ -7,7 +7,8 @@ import type { AbstractControl, FormGroup } from "@angular/forms";
 import { NgxEventHandler, getNgxToast } from "@decaf-ts/for-angular";
 import { ComponentEventNames } from "@decaf-ts/ui-decorators";
 import { TranslateService } from "@ngx-translate/core";
-import { providerAddress } from "../../shared/address";
+import { take } from "rxjs";
+import { providerAddress, providerHostChanged } from "../../shared/address";
 import type { ProviderWriteRequest } from "../../shared/contracts";
 import {
   CustomProvider,
@@ -54,7 +55,8 @@ export function refuseField(
  * @description Handler of the provider form
  * @summary `render` hands the form to the service, which fills it to edit a provider. `handle`
  * settles the address with the rule the server uses too, writes the result in the field or refuses
- * it there, and saves. `cancel` empties the form.
+ * it there, and saves. A provider with a stored key that moves to another host is not sent without
+ * a key: the problem shows on the key field. `cancel` empties the form.
  * @class ProvidersFormHandler
  * @extends NgxEventHandler
  */
@@ -86,6 +88,14 @@ export class ProvidersFormHandler extends NgxEventHandler {
     }
     control?.setValue(address);
     const apiKey = textOf(values.apiKey).trim();
+    const editing = injector.get(DcfHarnessProvidersService).editing();
+    if (!apiKey && editing?.hasCredential && providerHostChanged(editing.baseUrl, address)) {
+      const key = form.get("apiKey");
+      refuseField(key, translate.instant("harness.ai.providers.keyForNewHost"));
+      // Going back to the saved address is an answer too.
+      control?.valueChanges.pipe(take(1)).subscribe(() => key?.updateValueAndValidity());
+      return;
+    }
     saving.add(form);
     try {
       const saved = await injector.get(DcfHarnessProvidersService).save(textOf(values.id).trim(), {

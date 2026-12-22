@@ -71,20 +71,6 @@ While enabled the plugin contributes the `providers` capabilities (`panels`,
 
 ## What the plugin contributes
 
-### Page
-
-One `page` contribution:
-
-| Field | Value |
-|:--|:--|
-| id | `providers` |
-| path | `/providers` |
-| title | Providers |
-| component | `HarnessProvidersPage` |
-| order | `20` |
-
-The contribution is metadata. The screen is a section of the settings.
-
 ### Settings screen (`./ui`)
 
 `ProvidersLayoutModel` (`src/ui/layout`) has two parts:
@@ -99,7 +85,7 @@ They share `DcfHarnessProvidersService`, over the token `PROVIDERS_TRANSPORT`.
 ### Backend
 
 The backend module is imported dynamically only when the context exposes the
-server registration surface, so a page-only host never loads Nest or the
+server registration surface, so a host without it never loads Nest or the
 service.
 
 | Surface | Description |
@@ -144,7 +130,7 @@ Validation failures are `400` (`ProviderValidationError`), an unknown
 user-managed provider is `404` (`ProviderNotFoundError`), a duplicate or
 reserved id is `409` (`ProviderConflictError`), and an egress refusal is `403`
 (`ProviderEgressError`). Only the id `mock` is reserved. A provider id must start with a letter and contain only lowercase
-letters, digits, hyphens, or underscores (2-63 characters).
+letters, digits, dots, hyphens, or underscores (2-63 characters).
 
 One rule settles the base URL in the form and in the server
 (`src/shared/address.ts`): without a scheme it gets `https://`; `http://`, a
@@ -187,7 +173,9 @@ Only credential references are persisted:
 - A key typed in `apiKey` goes to the encrypted secret store and the row keeps
   its reference; a key with white space inside is refused with `400`. Key
   material is never written to a row, event, view, transcript, or log.
-- An update without `apiKey` keeps the stored key.
+- An update without `apiKey` keeps the stored key, except when the address moves to
+  another host: then the key has to be given again, and an update without it is
+  refused with `400`. A key never follows a provider to a host it was not typed for.
 
 Resolution happens at call time through the scoped credentials surface (the
 harness effective bindings / LLM credential resolver), and the resolved value
@@ -224,14 +212,13 @@ derived `/models` path; a caller can never supply an arbitrary URL.
 
 Disabling or uninstalling the plugin unwinds every registered effect:
 
-- the `/providers` page contribution is removed;
 - the `/providers` controller is unmounted, so its routes answer `404`;
 - the service detaches, every custom provider descriptor and override is
   removed from `LlmSelector` and the catalog, and the default-selection store
   is detached;
 - persisted rows are retained.
 
-Re-enabling the plugin re-registers the page and controller, replays the
+Re-enabling the plugin re-registers the controller, replays the
 persisted provider rows, and reloads the persisted default. Because the rows
 were never deleted, the custom providers and the default selection come back
 unchanged.

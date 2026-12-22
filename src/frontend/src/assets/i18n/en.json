@@ -433,6 +433,7 @@
         "baseUrlLabel": "Base URL",
         "baseUrlHint": "https only. A full endpoint is cut to its base.",
         "apiKeyHint": "Stored encrypted and never shown again. Leave empty to keep the saved key.",
+        "keyForNewHost": "The host changed: enter the API key again.",
         "fetchModels": "Fetch available models",
         "addModel": "Add model",
         "removeModel": "Remove model {model}",

@@ -120,7 +120,8 @@ describe("ProvidersService credential binding security", () => {
     delete process.env.BLOCKED_KEY;
   });
 
-  it("keeps the stored key of a disabled provider when a second create is refused", async () => {
+  /** Fake secret store and bindings for one provider; returns the keys of the requests sent. */
+  async function useFakeKeyStore(providerId: string): Promise<string[]> {
     const sent: string[] = [];
     const stored = new Map<string, string>();
     await service.attach({
@@ -140,14 +141,20 @@ describe("ProvidersService credential binding security", () => {
         }) as unknown as typeof fetch,
       },
     });
-    const name = "HARNESS_PROVIDER_647570_API_KEY";
-    const binding = { id: "b1", key: name, secretRef: `secretRef:${name}`, provider: "dup" };
+    const name = `HARNESS_PROVIDER_${Buffer.from(providerId).toString("hex").toUpperCase()}_API_KEY`;
+    const binding = { id: "b1", key: name, secretRef: `secretRef:${name}`, provider: providerId };
     jest.spyOn(service as any, "credentialBindings").mockReturnValue({
       list: async () => [],
       get: async () => binding,
       create: async () => binding,
+      delete: async () => ({ deleted: true }),
     });
     installBindings([{ name, binding }]);
+    return sent;
+  }
+
+  it("keeps the stored key of a disabled provider when a second create is refused", async () => {
+    const sent = await useFakeKeyStore("dup");
     await service.create(providerRequest({ id: "dup", enabled: false, apiKey: "fake-first" }));
 
     await expect(
@@ -157,6 +164,48 @@ describe("ProvidersService credential binding security", () => {
     sent.length = 0;
     await service.test("dup");
     expect(sent).toEqual(["Bearer fake-first"]);
+  });
+
+  it.each([
+    ["host", "https://93.184.216.35/v1"],
+    ["port", "https://93.184.216.34:8443/v1"],
+  ])("asks for the key again when the %s changes, and sends nothing without it", async (_part, baseUrl) => {
+    const sent = await useFakeKeyStore("dup");
+    await service.create(providerRequest({ id: "dup", apiKey: "fake-first" }));
+    sent.length = 0;
+
+    for (const patch of [{ baseUrl }, { baseUrl, apiKey: "  " }]) {
+      await expect(service.update("dup", patch)).rejects.toBeInstanceOf(ProviderValidationError);
+    }
+    await expect(
+      service.saveSettings({ providerId: "dup", values: { baseUrl } })
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+    expect(sent).toEqual([]);
+    expect((await service.get("dup")).baseUrl).toBe(BASE_URL);
+    await service.test("dup");
+    expect(sent).toEqual(["Bearer fake-first"]);
+
+    sent.length = 0;
+    const saved = await service.update("dup", { baseUrl, apiKey: "fake-second" });
+    expect(saved.baseUrl).toBe(baseUrl);
+    expect(sent).toEqual(["Bearer fake-second"]);
+  });
+
+  it("keeps the key for another path of the same host, and lets saveSettings clear it for a new one", async () => {
+    const sent = await useFakeKeyStore("dup");
+    await service.create(providerRequest({ id: "dup", apiKey: "fake-first" }));
+    sent.length = 0;
+
+    await service.update("dup", { baseUrl: "https://93.184.216.34/v2" });
+    expect(sent).toEqual(["Bearer fake-first"]);
+
+    const cleared = await service.saveSettings({
+      providerId: "dup",
+      values: { baseUrl: "https://93.184.216.35/v1", apiKey: "" },
+    });
+    expect(cleared.hasCredential).toBe(false);
+    const moved = await service.update("dup", { baseUrl: BASE_URL });
+    expect(moved.baseUrl).toBe(BASE_URL);
   });
 
   it("fails closed without egress when a request reference has no scoped binding", async () => {

@@ -48,3 +48,24 @@ export function providerAddress(value: unknown): ProviderAddress {
       url.origin + slashless(slashless(url.pathname).replace(ENDPOINT, "")),
   };
 }
+
+/**
+ * @description Whether an address moved to another origin: scheme, host or port
+ * @summary A stored key belongs to the origin it was saved with, so the server and the form ask for
+ * it again when this answers true. A changed path is the same origin.
+ * @param {string} saved - the address of the row.
+ * @param {string} next - the address that replaces it.
+ * @return {boolean} true when the origins differ, or one of two different addresses is not a URL.
+ * @function providerHostChanged
+ * @category Providers
+ */
+export function providerHostChanged(saved: string, next: string): boolean {
+  const origin = (address: string): string => {
+    try {
+      return new URL(address).origin;
+    } catch {
+      return address;
+    }
+  };
+  return origin(saved) !== origin(next);
+}

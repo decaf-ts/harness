@@ -225,6 +225,23 @@ describe('providers settings', () => {
     expect(input('apiKey').value).toBe('');
   });
 
+  it('asks for the key again, on its field, when the host changes', async () => {
+    await open(provider('acme'));
+    await click('provider-edit-acme');
+    await fill({ baseUrl: 'https://moved.test/v1' });
+    await submit();
+
+    const message = en['harness'].ai.providers.keyForNewHost;
+    await until(() => expect(input('apiKey').closest('ngx-decaf-col')?.textContent).toContain(message));
+    expect(pt['harness'].ai.providers.keyForNewHost).toBeTruthy();
+    expect(transport['update']).not.toHaveBeenCalled();
+
+    // Back to the saved host: the stored key stays and the save goes through.
+    await fill({ baseUrl: 'https://acme.test/v2' });
+    await submit();
+    await until(() => expect(transport['update']).toHaveBeenCalledOnce());
+  });
+
   it('keeps what was typed when the server refuses the save', async () => {
     transport['update'].mockRejectedValue(new Error('refused by the server'));
     await open(provider('acme'));
