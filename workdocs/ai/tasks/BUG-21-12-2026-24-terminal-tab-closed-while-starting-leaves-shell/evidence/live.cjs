@@ -1,0 +1,21 @@
+const { chromium } = require('/home/demerson/development/pdm/harness/node_modules/playwright');
+const { execSync } = require('child_process');
+const [,,ws,api,shot]=process.argv;const A='http://127.0.0.1:3611';
+const ids=async()=>{const r=await(await fetch(A+'/terminal/pty/sessions?owner=default')).json();return (Array.isArray(r)?r:r.sessions??r).map(s=>`${s.sessionId}:${s.status.kind}`)};
+const tree=()=>{const rows=execSync('ps -eo pid=,ppid=,comm=').toString().trim().split('\n').map(l=>l.trim().split(/\s+/));const set=new Set([api]);for(let n=0;n!==set.size;){n=set.size;for(const r of rows)if(set.has(r[1]))set.add(r[0])}return rows.filter(r=>r[0]!==api&&set.has(r[0])&&/bash|sh|script|python/.test(r[2])).map(r=>r[2]+' '+r[0])};
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});const c=await b.newContext({viewport:{width:1440,height:900}});
+await c.addInitScript(()=>{globalThis.HARNESS_API_BASE_URL='http://127.0.0.1:3611'});const p=await c.newPage();
+p.on('request',r=>/terminal\/pty/.test(r.url())&&r.method()==='POST'&&console.log('  request',r.url().replace(A,'')));
+p.on('pageerror',e=>console.log('  pageerror',e.message));
+let release;const gate=new Promise(r=>release=r);let served;const reached=new Promise(r=>served=r);
+await p.route(u=>u.pathname==='/terminal/pty/sessions',async route=>{if(route.request().method()!=='POST')return route.continue();const resp=await route.fetch();served();await gate;await route.fulfill({response:resp}).catch(e=>console.log('  fulfill',e.message))});
+console.log('before: sessions',await ids(),'shells',tree());
+await p.goto('http://127.0.0.1:4311/workspace/'+ws);await p.waitForTimeout(4000);
+await p.getByTestId('harness-right-panel-card-terminal.panel').click();await reached;
+console.log('status while open is in flight:',(await p.getByTestId('terminal-status').textContent()).trim(),'| New terminal button present:',await p.getByTestId('terminal-new').count());
+console.log('opening: sessions',await ids(),'shells',tree());
+if(shot)await p.screenshot({path:shot});
+await p.getByRole('button',{name:/^Close .*Terminal/i}).click();
+await p.getByTestId('terminal').waitFor({state:'detached'});console.log('tab closed, open response released');
+release();await p.waitForTimeout(3000);
+console.log('after: sessions',await ids(),'shells',tree());await b.close()})().catch(e=>{console.error(e);process.exit(1)})

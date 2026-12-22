@@ -1,0 +1,6 @@
+before: sessions [] shells []
+  request /terminal/pty/sessions?owner=default
+status while open is in flight: Starting terminal… | New terminal button present: 0
+opening: sessions [ 'pty-1-d294785b:running' ] shells [ 'bash 3331606' ]
+tab closed, open response released
+after: sessions [ 'pty-1-d294785b:running' ] shells [ 'bash 3331606' ]
