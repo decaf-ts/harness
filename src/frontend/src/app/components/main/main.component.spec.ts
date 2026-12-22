@@ -658,4 +658,27 @@ describe('settings form save', () => {
       expect(menuUrls()).toBeUndefined();
     });
   });
+
+  describe('focus of Update', () => {
+    const button = (): HTMLButtonElement => root().querySelector<HTMLButtonElement>('button[type="submit"]')!;
+
+    it.each([
+      ['returns to Update when it had it', true],
+      ['stays on a field focused meanwhile', false],
+    ])('%s', async (_name, expected) => {
+      const input = await open('branding', 'heroHeadline', 'Hello');
+      document.body.appendChild(fixture.nativeElement);
+      const save = deferred<void>();
+      preferences['saveBranding'].mockReturnValueOnce(save.promise);
+      button().focus();
+      submit();
+      await until(() => expect(button().disabled).toBe(true));
+      // The browser moves the focus to the body when the focused button is disabled; jsdom does not.
+      input.focus();
+      if (expected) input.blur();
+      save.resolve();
+      await until(() => expect(button().disabled).toBe(false));
+      await until(() => expect(document.activeElement).toBe(expected ? button() : input));
+    });
+  });
 });
