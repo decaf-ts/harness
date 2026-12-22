@@ -1823,7 +1823,8 @@
         "ungrouped": "Ungrouped"
       },
       "session": {
-        "new": "New Session"
+        "new": "New Session",
+        "forked": "Forked session"
       },
       "status": {
         "running": "Running",

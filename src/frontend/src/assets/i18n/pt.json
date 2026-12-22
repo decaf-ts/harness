@@ -1728,7 +1728,8 @@
         "ungrouped": "Desagrupado"
       },
       "session": {
-        "new": "Nova sessão"
+        "new": "Nova sessão",
+        "forked": "Sessão bifurcada"
       },
       "status": {
         "running": "Em execução",
