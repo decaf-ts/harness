@@ -588,4 +588,81 @@ describe('DcfHarnessPathInputComponent', () => {
       expect(press(fixture, 'Escape', byId(fixture, 'outside')!).defaultPrevented).toBe(false);
     });
   });
+
+  describe('S3 choosing a folder or a file', () => {
+    it('[C17] shows only folders and the use button for a folder', () => {
+      const { fixture } = mount();
+      browse(fixture);
+      expect(rowsOf(fixture).map(textOf)).toEqual(['a', 'b']);
+      expect(textOf(buttonOf(fixture, 'path-input-use'))).toBe('harness.pathInput.useFolder');
+    });
+
+    it.each([
+      ['absolute', '/w/docs'],
+      ['relative', 'docs'],
+    ])('[C18] writes the listed folder in %s mode, emits once and closes', (pickMode, written) => {
+      const { fixture, component, emitted } = mount({ startDir: '/w', pickMode });
+      listEntries.mockReturnValue(of({ path: '/w/docs', entries: [] }));
+      browse(fixture);
+      click(fixture, 'path-input-use');
+      expect(component.value()).toBe(written);
+      expect(emitted).toEqual([written]);
+      expect(byId(fixture, 'path-input-list')).toBeNull();
+    });
+
+    it('[C19] shows folders first, then files, and no use button for a file', () => {
+      const { fixture } = mount({ target: 'file' });
+      browse(fixture);
+      expect(rowsOf(fixture).map(textOf)).toEqual(['a', 'b', 'z.md', 'y.md']);
+      expect(rowsOf(fixture).map((row) => row.dataset['type'])).toEqual(['directory', 'directory', 'file', 'file']);
+      expect(byId(fixture, 'path-input-use')).toBeNull();
+    });
+
+    it.each([
+      ['absolute', '/w/z.md'],
+      ['relative', 'z.md'],
+    ])('[C20] writes the clicked file in %s mode, emits once and closes', (pickMode, written) => {
+      const { fixture, component, emitted } = mount({ target: 'file', startDir: '/w', pickMode });
+      browse(fixture);
+      enter(fixture, 'z.md');
+      expect(component.value()).toBe(written);
+      expect(emitted).toEqual([written]);
+      expect(byId(fixture, 'path-input-list')).toBeNull();
+      expect(listEntries).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['folder', 'file'])('[C21] never shows an entry of type other for a %s', (target) => {
+      const { fixture } = mount({ target });
+      browse(fixture);
+      expect(rowsOf(fixture).map(textOf)).not.toContain('pipe');
+    });
+
+    it.each([
+      ['relative', '/w/docs/wiki', 'docs/wiki'],
+      ['relative', '/w', ''],
+      ['absolute', '/w/docs/wiki', '/w/docs/wiki'],
+    ])('[C22] writes in %s mode: %s gives "%s"', (pickMode, path, written) => {
+      const { fixture, component } = mount({ value: '/w/typed', startDir: '/w', pickMode });
+      listEntries.mockReturnValue(of({ path, entries: [] }));
+      browse(fixture);
+      click(fixture, 'path-input-use');
+      expect(component.value()).toBe(written);
+    });
+
+    it('[C23] writes the absolute path for relative without startDir', () => {
+      const { fixture, component } = mount({ value: '/w/docs', pickMode: 'relative', target: 'file' });
+      browse(fixture);
+      enter(fixture, 'z.md');
+      expect(component.value()).toBe('/w/z.md');
+    });
+
+    it.each([
+      ['absolute', ['/w/a', '/w/b', '/w/z.md', '/w/y.md']],
+      ['relative', ['a', 'b', 'z.md', 'y.md']],
+    ])('[C24] gives each row the title it would write in %s mode', (pickMode, titles) => {
+      const { fixture } = mount({ target: 'file', startDir: '/w', pickMode });
+      browse(fixture);
+      expect(rowsOf(fixture).map((row) => row.title)).toEqual(titles);
+    });
+  });
 });
