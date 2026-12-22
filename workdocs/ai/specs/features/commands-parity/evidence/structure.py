@@ -77,8 +77,15 @@ def check(group):
     if group == "api":
         need(problems, "src/shared/index.ts", "./commands")
         need(problems, "src/plugins/builtin/profiles.ts", "commands.bundle")
-        if "fflate" not in json.loads(read("package.json")).get("dependencies", {}):
-            problems.append("package.json: fflate is not in dependencies")
+        manifest = json.loads(read("package.json"))
+        if "fflate" not in manifest.get("peerDependencies", {}):
+            problems.append("package.json: fflate is not in peerDependencies")
+        if manifest.get("peerDependenciesMeta", {}).get("fflate", {}).get("optional") is not True:
+            problems.append("package.json: fflate is not marked optional in peerDependenciesMeta")
+        if "fflate" not in manifest.get("devDependencies", {}):
+            problems.append("package.json: fflate is not in devDependencies")
+        if "fflate" in manifest.get("dependencies", {}):
+            problems.append("package.json: fflate must not be in dependencies")
         return problems
     for name, base in NEW_COMPONENTS.items():
         need(problems, f"{UI}/{name}/{name}.component.ts", f"export class Dcf{base}Component", f"ngx-decaf-{name}",

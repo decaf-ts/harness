@@ -179,3 +179,21 @@ required: the existing `task-routing-commands.test.ts` and `command-dispatcher-s
 ## Tokens
 
 - planner: not available
+- implementer (API lane): not available
+
+## Implementation — API lane
+
+S1 (`0911637`), S2 (`fb2047e`) and S3 (`0c4b98a`) are committed on `spec/terminal-plugin-owned-ui`.
+The full lane report with proof output, deviations, flagged decisions and documented symbols is in
+`evidence/API-REPORT.md`.
+
+- S1: shared `src/shared/commands` contract and parser, `command/run` + `command/done` lifecycle,
+  `POST /sessions/:id/commands { line }`, `GET /sessions/:id/commands`, `projectSessionCommands`.
+- S2: built-in `commands` bundle for `web`/`desktop` with the seven first-party handlers, `feedback/record`
+  and `recordFeedback`.
+- S3: `POST /sessions/:id/feedback` and `GET /sessions/:id/export`. Per the owner's amendment of
+  2026-12-22, `fflate` is an optional peer dependency loaded lazily; without it export answers 501
+  `SessionExportUnavailableError` and `/export` shows the install message. `plan.md` door 4 and OD-3
+  and `evidence/structure.py` were updated to match.
+- Remaining: S4–S6 (client lane). The full Build line currently fails only in the client lane's
+  uncommitted files (see `evidence/API-REPORT.md`).
