@@ -298,6 +298,11 @@ function buttonByTestId(el: HTMLElement, testId: string): HTMLButtonElement {
   return button as HTMLButtonElement;
 }
 
+/** Dispatch a page lifecycle event; `persisted` tells the back/forward cache is involved. */
+function dispatchPage(type: "pagehide" | "pageshow", persisted = false): void {
+  window.dispatchEvent(Object.assign(new Event(type), { persisted }));
+}
+
 function headersOf(call: RecordedCall | undefined): Record<string, string> {
   return (call?.init?.headers ?? {}) as Record<string, string>;
 }
@@ -972,5 +977,82 @@ describe("TerminalComponent", () => {
     open.reject(new HarnessTerminalClientError("open failed"));
     await settle(fixture);
     expect(transport.close).not.toHaveBeenCalled();
+  });
+
+  it("closes the session once when the page is left, also when it is destroyed later", async () => {
+    const transport = makeTransport();
+    const { fixture } = mount({ sessionId: "session-1", transport });
+    await settle(fixture);
+    dispatchPage("pagehide");
+    expect(transport.close.mock.calls).toEqual([["session-1", "pty-1"]]);
+    dispatchPage("pagehide");
+    destroyFixture(fixture);
+    dispatchPage("pagehide");
+    expect(transport.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes through the default client with a request that survives the page", async () => {
+    const calls = installFetch((url) =>
+      fakeResponse(url.includes("/close") ? stateFrame() : snapshot())
+    );
+    const { fixture } = mount({
+      sessionId: "session-1",
+      apiBaseUrl: "http://127.0.0.1:3999",
+      apiToken: "tok-123",
+    });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(statusText(fixture.nativeElement)).toBe("Connected");
+    });
+    dispatchPage("pagehide");
+    const closes = calls.filter((call) => call.url.includes("/close"));
+    expect(closes.map((call) => call.url)).toEqual([
+      "http://127.0.0.1:3999/terminal/pty/sessions/pty-1/close?owner=session-1",
+    ]);
+    expect(closes[0].init?.keepalive).toBe(true);
+    expect(headersOf(closes[0])["Authorization"]).toBe("Bearer tok-123");
+  });
+
+  it("opens a new session when the page returns from the back/forward cache", async () => {
+    const transport = makeTransport();
+    const { fixture, el } = mount({ sessionId: "session-1", transport });
+    await settle(fixture);
+    dispatchPage("pageshow");
+    expect(transport.open).toHaveBeenCalledTimes(1);
+
+    const reopened = deferred<TerminalPtySnapshotFrame>();
+    transport.open.mockReturnValueOnce(reopened.promise);
+    dispatchPage("pagehide", true);
+    dispatchPage("pageshow", true);
+    await settle(fixture);
+    expect(statusText(el)).toContain("Starting terminal");
+    expect(emulatorOf(fixture).writable()).toBe(false);
+    reopened.resolve(
+      snapshot({
+        info: {
+          sessionId: "pty-2",
+          type: "shell",
+          status: { kind: "running", state: "running" },
+        },
+      })
+    );
+    await settle(fixture);
+    expect(statusText(el)).toBe("Connected");
+    expect(transport.open).toHaveBeenCalledTimes(2);
+    expect(transport.close.mock.calls).toEqual([["session-1", "pty-1"]]);
+  });
+
+  it("closes nothing when the page is left while the session is opening", async () => {
+    const transport = makeTransport();
+    const open = deferred<TerminalPtySnapshotFrame>();
+    transport.open.mockReturnValue(open.promise);
+    const { fixture, el } = mount({ sessionId: "session-1", transport });
+    dispatchPage("pagehide", true);
+    dispatchPage("pageshow", true);
+    expect(transport.close).not.toHaveBeenCalled();
+    open.resolve(snapshot());
+    await settle(fixture);
+    expect(statusText(el)).toBe("Connected");
+    expect(transport.open).toHaveBeenCalledTimes(1);
   });
 });
