@@ -1,5 +1,11 @@
 # Commands parity
 
+**Approved**: 2026-12-21 - user: "commands-parity, hooks-parity, skills-parity e workspace-files-tab-parity pode aprovar" (team mode: plan review waived; verification is the team reviewer's)
+
+The owner approved the plan without answering the open questions one by one: the recommended option of
+each is applied. On the API part the owner said: "as que eu aprovei, sim, sao coisas novas", so the API
+slices are delivered too. Rebased on HEAD `01f5fe3` the same day; `REPORT.md` `## Drift` lists each correction.
+
 ## Problem
 
 The harness has a host command plane but the product chat does not use it. Today:
@@ -17,11 +23,11 @@ The harness has a host command plane but the product chat does not use it. Today
   command. There is no feedback domain and no session export.
 - The slash popover `DcfChatSlashCommandsComponent` (`src/ui/agent/components/chat-slash-commands/`)
   is mounted only inside `DcfAgentChatComponent`, which the frontend does not render. The live chat,
-  `harness-workspace-chat.component.html:172-236`, renders `ngx-decaf-chat-composer` with no slash
-  menu, so typing `/` sends the text to the model. `harness-api.client.ts:1661-1680` has
+  `harness-workspace-chat.component.html` (the `<ngx-decaf-chat-composer>` block), renders `ngx-decaf-chat-composer` with no slash
+  menu, so typing `/` sends the text to the model. `harness-api.client.ts:1677-1700` has
   `listCommands` and `dispatchCommand`, and nothing calls them.
 - The popover filters by plain prefix, has one flat list, no sections, no glyphs, no localized
-  titles and no aliases. It only inserts the name into the draft.
+  titles and no localized aliases. It only inserts the name into the draft.
 - The dispatcher records `command/dispatch`, `command/result` and `command/error`
   (`CommandDispatcherService.ts:293-348`). The command descriptor carries no input hint, no
   attachment flag and no first-party identity. A handler returns an untyped value instead of a
@@ -58,12 +64,15 @@ ordering, dispatch-kind resolution and every command grammar are pure functions,
 1. The user types `/` or presses `+` in `harness-workspace-chat` (exists). The composer reports the
    slash query and the menu opens.
 2. `DcfHarnessCommandDirectoryService` (new, `src/ui/agent/services/`) holds the per-session
-   catalogue fetched by `GET /sessions/:id/commands` (door 2). It is invalidated on SSE
-   `plugins/changed` and on reconnect. It reaches the server through the `AGENT_COMMAND_TRANSPORT`
-   injection token (new, beside `AGENT_CHAT_TRANSPORT` in `src/ui/agent/tokens/agent-chat.tokens.ts`;
-   interface in `src/shared/commands`), never through `harness-api.client.ts`: `src/ui` does not
-   import `src/frontend`. `src/frontend` provides the token with a client over
-   `harness-api.client.ts` (`listCommands`/`dispatchCommand` plus the new session routes).
+   catalogue fetched by `GET /sessions/:id/commands` (door 2). It is invalidated on the
+   `plugin.catalog` SSE channel (`GET /catalog/stream`, exists, no client consumer today) and on
+   reconnect. It reaches the server through the `AGENT_COMMAND_TRANSPORT` injection token and its
+   `AgentCommandTransport` interface (new, beside `AGENT_CHAT_TRANSPORT` in
+   `src/ui/agent/tokens/agent-chat.tokens.ts`; the wire types come from `src/shared/commands`), never
+   through `harness-api.client.ts`: `src/ui` does not import `src/frontend`. `src/frontend` provides the
+   token with `HarnessAgentCommandTransport` (new, `src/frontend/src/app/transport/`) over
+   `harness-api.client.ts`. A new conversation has no server session before its first send: there the
+   catalogue comes from `GET /commands`, and a dispatch creates the session first (AC 39).
 3. `DcfChatSlashCommandsComponent` (exists) renders the sections, rows and fuzzy matches.
    `resolveCommandKind` (new) picks one of four kinds per row:
    - `popupSelect`: Model and Permission open `DcfHarnessCommandPopupSelectComponent` (new,
@@ -72,21 +81,24 @@ ordering, dispatch-kind resolution and every command grammar are pure functions,
    - `leadingInput`: Goal and Feedback with text keep the claim in the draft.
    - `execute`: Compact and Export run at once.
 4. An `execute` or a submitted `leadingInput` goes to `POST /sessions/:id/commands` (exists,
-   extended) and then to `CommandDispatcherService.execute` (exists, extended). It parses the line
+   extended) and then to a new line entry point of `CommandDispatcherService` (exists, extended). It parses the line
    with `parseCommand` (new, `src/shared/commands`) and resolves the name or alias. It checks
    attachments, appends `command/run` (door 1), runs the handler, then appends `command/done`
    (door 1).
-5. The first-party handlers live in a new built-in commands bundle under `src/plugins/builtin`
-   (new). They call the existing domain services:
+5. The first-party handlers live in a new built-in bundle, `src/plugins/builtin/commands.bundle.ts`,
+   with the grammars in `src/plugins/commands/handlers/`. They call the existing domain services:
    - `goal` calls `GoalService`.
    - `plan` calls `PlanModeService.set`.
    - `compact` calls `CompactionService.compact`.
    - `permission` calls `PermissionPresetService`.
    - `feedback` appends `feedback/record` (door 3).
    - `export` returns a download reference to `GET /sessions/:id/export` (door 4).
-6. Out: the HTTP response `{ commandId, result: { kind, text?, sourceEventSeq? } }`. The transcript
-   projection (exists, `src/shared/session/projections.ts`) folds `command/run` and `command/done`
-   into one command row.
+6. Out: the HTTP response `{ commandId, result: { kind, text?, sourceEventSeq? } }`. `projectSessionCommands` (new,
+   in `src/shared/session/projections.ts`) folds `command/run` and `command/done` into one command row.
+   The visible transcript is built by `sessionTranscript`
+   (`src/ui/harness/workspaces/harness-session-transcript.ts`) and `agentChatMessagesFromUI`
+   (`src/ui/agent/services/AgentChatService.ts`), so both carry the row to the screen. The chat stream is
+   open only during a turn: after a dispatch `WorkspaceService` re-reads the history and appends the row.
 
 ```mermaid
 sequenceDiagram
@@ -115,8 +127,8 @@ sequenceDiagram
 | Front | What changes |
 | --- | --- |
 | domain | `CommandDescriptor` gains `name`, `definitionId?` and `input?: { hint, attachments? }`. `id` stays the plugin contribution id. The `dummy.echo` id keeps working. |
-| domain | A handler result is now `{ kind: 'success', text?, sourceEventSeq? }` or `{ kind: 'error', text }`. A legacy handler that returns another value is wrapped as `success` with its redacted JSON as `text`. Who branches on it today: `plugins/dummy`, `tests/unit/server/command-dispatcher-service.test.ts`. |
-| stored data | New events `command/run` and `command/done` replace `command/dispatch`, `command/result` and `command/error` for new writes. Old rows stay and project as before. Nothing is migrated (append-only log). |
+| domain | A handler result is now `{ kind: 'success', text?, sourceEventSeq? }` or `{ kind: 'error', text }`. A legacy handler that returns another value is wrapped as `success` with its redacted JSON as `text`. Who branches on it today: `plugins/dummy`, `tests/unit/server/command-dispatcher-service.test.ts`, `tests/integration/server/task-routing-commands.test.ts`. |
+| stored data | New events `command/run` and `command/done` replace `command/dispatch`, `command/result` and `command/error` for new writes. Old rows stay in the log and, as today, no projection shows them. Nothing is migrated (append-only log). |
 | readers | The transcript projection (command row), `PARITY.md` §1 (the `command/*` row moves from dropped to ported), the audit plugin (`plugins/audit`, reads core events), and `GET /commands` consumers (`harness-api.client.ts`, `src/ui/harness/command-palette`). |
 
 ```mermaid
@@ -149,7 +161,7 @@ stateDiagram-v2
 | Route | In | Out | Status | Who |
 | --- | --- | --- | --- | --- |
 | `GET /sessions/:id/commands` | path `id` | `CommandDescriptor[]` sorted by name, with `name`, `description`, `definitionId?` and `input?` | `200`, `404` unknown session | `RemoteMethodGuard` (same as every sessions route); others get its denial |
-| `POST /sessions/:id/commands` (extended) | `{ line: string, attachments?: CommandSubmitAttachment[] }`. The legacy `{ commandId, args }` body is still accepted | `{ commandId, result: { kind, text?, sourceEventSeq? } }`, kind `success` or `error` | `200` settled (success or error), `400` bad syntax, oversize line or bad attachment shape, `404` unknown session or command, `409` disabled plugin, `504` timeout | `RemoteMethodGuard`; others get its denial |
+| `POST /sessions/:id/commands` (extended) | `{ line: string, attachments?: CommandSubmitAttachment[] }`. The legacy `{ commandId, args }` body is still accepted, with its present response and statuses | `{ commandId, result: { kind, text?, sourceEventSeq? } }`, kind `success` or `error`; here `commandId` is the invocation UUID of door 1 | `200` settled (success or error), `400` bad syntax, oversize line or bad attachment shape, `403` command still registered by a disabled plugin, `404` unknown session or command (disabling a plugin normally removes its commands), `409` no handler, `504` timeout | `RemoteMethodGuard`; others get its denial |
 | `GET /sessions/:id/export` | path `id` | `application/zip`, `Content-Disposition: attachment` with the OD-7 file name | `200`, `404` unknown session, `413` over the export cap | `RemoteMethodGuard`; others get its denial |
 | `POST /sessions/:id/feedback` | `{ category?: FeedbackCategory, description?: string }` | `{ seq }` | `201`, `400` unknown category or description over 8000 chars, `404` unknown session | `RemoteMethodGuard`; others get its denial |
 
@@ -157,15 +169,19 @@ stateDiagram-v2
 
 | One-way door | Literal shape | Alternative rejected |
 | --- | --- | --- |
-| 1. Command lifecycle events | `command/run { commandId, name, definitionId?, rawInput? }` before the handler. `command/done { commandId, result: { kind, text?, sourceEventSeq? } }` after settlement. `commandId` is a UUID unique per session. `rawInput` is omitted when the definition has `recordInput: false`. | Keeping `command/dispatch/result/error`: three rows for one invocation, no pairing id and no `sourceEventSeq`, so the transcript cannot fold one row or link a domain event. |
-| 2. Command descriptor wire shape | `{ id, name, description, definitionId?, input?: { hint: string, attachments?: boolean }, pluginId?, enabled, available }`. `name` matches `^[a-z][a-z0-9-]{0,31}$`. | Name derived from `label` on the client: renames would break aliases and drafts that reload a claim. |
-| 3. Feedback event | `feedback/record { category?: 'task-result' \| 'instruction-following' \| 'product-interaction' \| <the rest of dsh's fixed 7 ids>, description?: string, source: 'command' \| 'dialog' }`. It is never projected to the model (`messageRole` unset). | A free-text category: dsh files every surface under one fixed taxonomy, and the ids become a reporting key. |
+| 1. Command lifecycle events | `command/run { commandId, name, definitionId?, rawInput? }` before the handler. `command/done { commandId, result: { kind, text?, sourceEventSeq? } }` after settlement. `commandId` is a UUID unique per session. `rawInput` is omitted when the definition has `recordInput: false`. `POST /commands/:id/dispatch` and the legacy body write the same events and keep answering the command id in `commandId`. | Keeping `command/dispatch/result/error`: three rows for one invocation, no pairing id and no `sourceEventSeq`, so the transcript cannot fold one row or link a domain event. |
+| 2. Command descriptor wire shape | `{ id, name, description, definitionId?, input?: { hint: string, attachments?: boolean }, pluginId?, enabled, available }`. `name` matches `^[a-z][a-z0-9-]{0,31}$`: the contribution declares it, or the server derives it from `id` (lowercase, each run of other characters becomes `-`: `dummy.echo` is `dummy-echo`). | Name derived from `label` on the client: renames would break aliases and drafts that reload a claim. |
+| 3. Feedback event | `feedback/record { category?: 'task-result' \| 'instruction-following' \| 'product-interaction' \| 'service-stability' \| 'resource-cost' \| 'security-privacy-permission' \| 'other', description?: string, source: 'command' \| 'dialog' }`. It is never projected to the model (`messageRole` unset). | A free-text category: dsh files every surface under one fixed taxonomy, and the ids become a reporting key. |
 | 4. Export archive layout | ZIP root `session.jsonl` (the event log, secrets redacted), `subagents/<id>.jsonl`, `attachments/<sha256>`. Built with `fflate` (new runtime dependency, as dsh uses). | Hand-written ZIP writer: a format with CRC and streaming that a dependency already proves. JSON-only download: dsh users get a ZIP that carries attachments. |
 | 5. First-party definition ids | `harness.command.goal`, `.plan`, `.feedback`, `.compact`, `.permission`, `.model`, `.export`. The client picks the localized face by id. | Selecting by name: a plugin that shadows `compact` would inherit first-party copy and aliases. |
+| 6. Command attachment reference | `CommandSubmitAttachment` is `{ id: string }`, the id answered by `POST /attachments`. The client uploads, then dispatches. | Inline file bytes: a second upload path with its own limits. The metadata that messages send today (`{ id, name, mime, size }` with a local id): the server cannot read the file from it. |
 
 - Nothing else in this change is hard to reverse.
 
 ## Criteria
+
+S1 to S5 below group the criteria. The delivery slices are S1 to S6 of `checks.md`, in another order; the AC
+numbers join the two.
 
 ### S1: Host command registry parity (P1)
 
@@ -222,13 +238,13 @@ The workspace composer opens the dsh menu with its sections, row faces, fuzzy ma
 13. WHEN the query is non-empty THEN the menu SHALL drop the section headings. It SHALL keep rows
     whose name, title or alias contains the query as an ordered, case-insensitive subsequence, with
     prefix matches first.
-    - `co` gives Compact before Commands-only fuzzy hits. `cpt` matches Compact. `xyz` gives the
+    - `co` gives Compact before fuzzy-only hits. `cpt` matches Compact. `xyz` gives the
       empty line `No matching commands`.
 14. WHILE the menu is open, `ArrowDown`/`ArrowUp` SHALL move the highlight with wrap-around,
     `Enter` and `Tab` SHALL accept the highlighted row, `Escape` and `Shift+Tab` SHALL close it and
     return focus to the composer, and `aria-activedescendant` SHALL name the highlighted option
 15. WHEN the user opens the menu THEN the system SHALL show it as in the dsh menu snapshot
-    `upstream/snapshots/web/lifecycle-chrome/command-menu.expected.md` (structural capture), with
+    `/home/demerson/development/saaskit/harness/upstream/snapshots/web/lifecycle-chrome/command-menu.expected.md` (structural capture), with
     dsh menu geometry: rows 6px radius, the `MenuSurface` popover shadow from `DESIGN.md`, and
     light and dark pairs
 
@@ -248,6 +264,8 @@ Every row does what its kind says, and its outcome lands in the conversation.
 18. WHEN the user accepts `Goal` or `Feedback` THEN the system SHALL replace the trigger token with
     a command claim chip in the draft that shows the input hint. Send SHALL dispatch the line
     instead of a message.
+    - Goal is claimed by Enter, Tab, a click, or Space after `/goal`. Feedback is claimed by Space after
+      `/feedback`; accepted bare from the menu it opens the dialog of AC 29, as in dsh.
 19. WHEN the user accepts `Compact` or `Export` THEN the system SHALL dispatch at once and clear
     the trigger token
 20. WHEN `command/done` arrives with `success` THEN the transcript SHALL show one command row
@@ -260,6 +278,9 @@ Every row does what its kind says, and its outcome lands in the conversation.
     dispatch it as a command and SHALL NOT send it as a model message
 24. IF the typed name resolves to no catalogue row THEN Send SHALL show `Unknown command: /<name>`
     and keep the draft. The line is never downgraded to a prompt.
+39. WHILE the conversation has no session on the server yet, the menu SHALL list the commands of
+    `GET /commands`, and a dispatch SHALL create the session before it posts the command. Opening the
+    menu alone SHALL NOT create a session.
 
 ### S4: First-party commands (P1)
 
@@ -340,35 +361,33 @@ Every new path is bounded and never reaches the model or the filesystem outside 
 
 | Assumption | Chosen default | Rationale | Confirmed? |
 | --- | --- | --- | --- |
-| Settings for commands | No settings screen. dsh's web commands have none: `command-feedback` "needs no configuration", and `ui-commands`, `command-goal` and `command-compact` declare no config. The only dsh command config is the IM plugin, which is out of scope. | Owner rule: settings follow dsh, and dsh has none here. The goal round cap belongs to the goal domain. | n |
-| Alias locales | `en` and `pt` spellings (the harness ships `en.json` and `pt.json`, no `zh`). pt: `objetivo`, `plano`, `feedback`, `compactar`, `permissao`, `modelo`, `exportar`. | dsh pairs en with its second shipped locale. | n |
-| Event names | Replace `command/dispatch/result/error` with `command/run` and `command/done` for new writes. Old rows still project. | dsh shape and the one-row fold. | n |
-| Export dependency | Add `fflate` | dsh uses it, and streaming ZIP with CRC is not worth hand-writing. | n |
-| Compact timeout | `compact` overrides the 30 s host cap with 120 s | Compaction calls the LLM. A 30 s cap fails real histories. | n |
-| Menu placement | The `+` button replaces the stand-alone attach button, and File moves into the menu | dsh composer: "The composer's `+` button and a typed `/` open the same menu". | n |
+| Settings for commands | No settings screen. dsh's web commands have none: `command-feedback` "needs no configuration", and `ui-commands`, `command-goal` and `command-compact` declare no config. The only dsh command config is the IM plugin, which is out of scope. | Owner rule: settings follow dsh, and dsh has none here. The goal round cap belongs to the goal domain. | plan approved, not individually |
+| Alias locales | `en` and `pt` spellings (the harness ships `en.json` and `pt.json`, no `zh`). pt: `objetivo`, `plano`, `feedback`, `compactar`, `permissao`, `modelo`, `exportar`. | dsh pairs en with its second shipped locale. | plan approved, not individually |
+| Event names | Replace `command/dispatch/result/error` with `command/run` and `command/done` for new writes. Old rows still project. | dsh shape and the one-row fold. | plan approved, not individually |
+| Export dependency | Add `fflate` | dsh uses it, and streaming ZIP with CRC is not worth hand-writing. | plan approved, not individually |
+| Compact timeout | `compact` overrides the 30 s host cap with 120 s | The basic strategy builds its summary without the LLM, but a strategy may call one, and long histories take time to read. | plan approved, not individually |
+| Menu placement | The `+` button replaces the stand-alone attach button, and File moves into the menu | dsh composer: "The composer's `+` button and a typed `/` open the same menu". | plan approved, not individually |
 
-**Open questions:**
+**Open questions: none** - the recommended option of each was applied on the approval of 2026-12-21:
 
-- open - OD-1: Alias locale set. Recommended `en` + `pt` as above. Add `zh` only if the harness ships
-  zh.
-- open - OD-2: Retire the legacy `command/dispatch/result/error` writes (recommended), or write both
-  for one release.
-- open - OD-3: Add the `fflate` runtime dependency for `/export` (recommended), or ship `/export` as
-  a JSONL-only download with no attachments.
-- open - OD-4: Agent-scoped command shadowing. Recommended: defer until a session hosts more than one
-  agent.
-- open - OD-5: No commands settings section, since dsh has none outside IM (recommended). The
-  alternative is a "Commands" section listing enabled commands.
-- open - OD-7: Export file name. Recommended `harness-session-<id>.zip` instead of dsh's
-  `dsh-session-<id>.zip`. This departs from the source, so the owner decides.
-- open - OD-6: Compact's 120 s handler bound above the 30 s host cap (recommended), or make compact
-  asynchronous with a progress row.
+- OD-1: aliases in `en` and `pt`. `zh` only if the harness ships it.
+- OD-2: `command/dispatch`, `command/result` and `command/error` are no longer written.
+- OD-3: `fflate` is a new runtime dependency.
+- OD-4: agent-scoped command shadowing is deferred until a session hosts more than one agent.
+- OD-5: no commands settings section.
+- OD-6: `compact` has a 120 s bound above the 30 s host cap.
+- OD-7: the export file is `harness-session-<id>.zip`.
 
 ## Differences from the source
 
-None - the product matches the source. OD-1 (pt instead of zh spellings) and OD-7 (ZIP name)
-propose departures that wait for the owner. Until they are answered, the build keeps the dsh
-behaviour where it can.
+| Source shows | Product shows | Confirmed |
+| --- | --- | --- |
+| Command aliases in `en` and `zh` | Aliases in `en` and `pt` | y - AD-044 (proposed in `REPORT.md` `## State entries`): OD-1, recommended option applied on the plan approval, not confirmed individually |
+| The export downloads `dsh-session-<id>.zip` | `harness-session-<id>.zip` | y - AD-045 (proposed in `REPORT.md` `## State entries`): OD-7, recommended option applied on the plan approval, not confirmed individually |
+
+Not confirmed yet: for `/feedback <text>` dsh also answers a second line, `Anonymous user: {userId}.` AC 28
+fixes a one-line answer and the harness has no such id, so the build follows AC 28. It was found in the
+rebase and is flagged in `REPORT.md` `## Decision`.
 
 ## Sources
 
@@ -381,7 +400,7 @@ behaviour where it can.
 - `upstream/packages/goal/command-goal/README.md`, `compaction/command-compact/README.md`,
   `feedback/command-feedback/README.md`, `session-query/session-log-export/README.md` - binding -
   grammar and copy of each command.
-- `upstream/snapshots/web/lifecycle-chrome/command-menu.expected.md` (and `-fuzzy`, `-zh`) -
+- `/home/demerson/development/saaskit/harness/upstream/snapshots/web/lifecycle-chrome/command-menu.expected.md` (and `-fuzzy`, `-zh`) -
   binding - menu structure.
 - `upstream/packages/experimental/im-session-commands/README.md` - non-binding - out of scope, cited
   for its settings.
@@ -394,15 +413,16 @@ no plugin owns it, so the new client pieces live in the core `src/ui/agent` entr
 | Slash menu (exists, evolved) | `src/ui/agent/components/chat-slash-commands/` | `DcfChatSlashCommandsComponent` (kept) |
 | Popup select (new) | `src/ui/agent/components/harness-command-popup-select/` | `DcfHarnessCommandPopupSelectComponent` |
 | Feedback dialog (new) | `src/ui/agent/components/harness-feedback-dialog/` | `DcfHarnessFeedbackDialogComponent` |
-| Command claim chip (new, if it is a component and not a composer template slot) | `src/ui/agent/components/harness-command-claim-chip/` | `DcfHarnessCommandClaimChipComponent` |
+| Command claim chip (new) | `src/ui/agent/components/harness-command-claim-chip/` | `DcfHarnessCommandClaimChipComponent` |
 | Catalogue (new) | `src/ui/agent/services/harness-command-directory.service.ts` | `DcfHarnessCommandDirectoryService` |
 | Workspace chat (exists) | `src/ui/harness/workspaces/harness-workspace-chat/` | kept |
 
 The feedback dialog posts `POST /sessions/:id/feedback` through the same `AGENT_COMMAND_TRANSPORT`
-token. Each new component and service is exported from `src/ui/agent/public-api.ts`.
-`src/frontend/tsconfig.spec.json` does not include `../ui/agent/**/*.spec.ts` today: add that glob
-(and the `@harness/agent` alias where the runner needs it) so the `Run fe` specs actually run, and
-check their names in the runner output.
+token and is built on `DcfHarnessModalComponent`. Each new component and service is exported from
+`src/ui/agent/index.ts`, the barrel that `public-api.ts` re-exports. `src/frontend/tsconfig.spec.json`
+and the `test` target of `src/frontend/angular.json` list `src/ui/agent` specs one by one today: add
+the folders of this spec to both. The general glob brings failures of other areas
+(`BUG-22-12-2026-11`) and lands with `TICKET-20-12-2026-04`.
 
 ## Skills
 

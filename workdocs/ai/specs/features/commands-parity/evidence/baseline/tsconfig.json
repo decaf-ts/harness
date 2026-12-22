@@ -1,0 +1,72 @@
+{
+  "extends": "../../../../../../../src/frontend/tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@decaf-ts/core/ram": [
+        "../../node_modules/@decaf-ts/core/lib/ram"
+      ],
+      "@decaf-ts/overrides/ui-decorators": [
+        "../../node_modules/@decaf-ts/ui-decorators/lib/esm/model/overrides.js"
+      ],
+      "@harness/ui": [
+        "../ui/harness/public-api.ts"
+      ],
+      "@harness/files": [
+        "../ui/files/public-api.ts"
+      ],
+      "@harness/slots": [
+        "../ui/slots/public-api.ts"
+      ],
+      "@harness/gen-ui": [
+        "../ui/gen-ui/public-api.ts"
+      ],
+      "@harness/agent": [
+        "../ui/agent/public-api.ts"
+      ],
+      "@decaf-ts/harness-browser/ui": [
+        "src/app/plugins/browser-ui.d.ts"
+      ],
+      "@decaf-ts/harness-terminal/ui": [
+        "../../plugins/terminal/src/ui/public-api.ts"
+      ],
+      "@decaf-ts/harness/shared": [
+        "../shared/index.ts"
+      ],
+      "@decaf-ts/harness-plugin-sdk": [
+        "../../harness-plugin-sdk/lib/types/index.d.mts"
+      ],
+      "@decaf-ts/harness-plugin-sdk/shared": [
+        "../../harness-plugin-sdk/lib/types/shared/index.d.mts"
+      ]
+    }
+  },
+  "include": [
+    "../../../../../../../node_modules/vitest/globals.d.ts",
+    "../../../../../../../src/frontend/src/**/*.d.ts",
+    "../../../../../../../src/frontend/src/**/*.spec.ts",
+    "../../../../../../../src/ui/harness/theme/**/*.spec.ts",
+    "../../../../../../../src/ui/harness/open-with/**/*.spec.ts",
+    "../../../../../../../src/ui/harness/modal/**/*.spec.ts",
+    "../../../../../../../src/ui/harness/path-input/**/*.spec.ts",
+    "../../../../../../../plugins/browser/src/ui/**/*.spec.ts",
+    "../../../../../../../plugins/terminal/src/ui/**/*.spec.ts",
+    "../../../../../../../src/ui/harness/workspaces/harness-workspace-topbar-host/**/*.spec.ts",
+    "../../../../../../../src/ui/harness/workspaces/harness-new-workspace-dialog/**/*.spec.ts",
+    "../../../../../../../src/ui/harness/workspaces/harness-workspaces-list/**/*.spec.ts",
+    "../../../../../../../src/ui/harness/workspaces/harness-workspace-sessions-list/**/*.spec.ts",
+    "../../../../../../../src/ui/harness/workspaces/workspace.service.spec.ts",
+    "../../../../../../../src/ui/harness/workspaces/harness-workspace-chat/**/*.spec.ts",
+    "../../../../../../../src/ui/agent/services/AgentChatService.spec.ts",
+    "../../../../../../../src/ui/agent/services/AgentChatLegacyChatTransportAdapter.spec.ts",
+    "../../../../../../../src/ui/agent/services/agentEnvelopeChunks.spec.ts",
+    "../../../../../../../src/frontend/src/test-setup.ts",
+    "../../../../../../../src/frontend/src/polyfills.ts",
+    "../../../../../../../src/frontend/src/zone-flags.ts",
+    "../../../../../../../node_modules/@decaf-ts/**/*.d.ts",
+    "../../../../../../../plugins/open-with/src/shared/**/*.ts",
+    "../../../../../../../src/ui/agent/**/*.spec.ts"
+  ]
+}
