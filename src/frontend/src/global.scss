@@ -208,6 +208,14 @@ ngx-decaf-checkbox
   justify-content: space-between;
 }
 
+// The library wraps the native box in a 20px flex slot; without the track size the slot shrinks
+// the switch to 20px and the checked knob slides outside it.
+ngx-decaf-checkbox div:has(> input[type="checkbox"]:not([role="switch"])) {
+  flex: none;
+  width: 2.75rem;
+  height: 1.5rem;
+}
+
 ngx-decaf-checkbox div > input[type="checkbox"]:not([role="switch"]) {
   appearance: none;
   position: relative;
