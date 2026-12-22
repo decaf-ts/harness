@@ -481,19 +481,22 @@ export const bundles = [{
       );
 
       await harness.loader.status();
-      const enabled = await harness.loader.enable(name);
+      // The digest includes the symlink mode: fix it, so the run's own flags do not matter.
+      const previousMode = process.env.NODE_PRESERVE_SYMLINKS;
+      process.env.NODE_PRESERVE_SYMLINKS = "1";
+      let enabled: Awaited<ReturnType<typeof harness.loader.enable>>;
+      try {
+        enabled = await harness.loader.enable(name);
+      } finally {
+        if (previousMode === undefined) delete process.env.NODE_PRESERVE_SYMLINKS;
+        else process.env.NODE_PRESERVE_SYMLINKS = previousMode;
+      }
       report.assertToBe(true, enabled.enabled, "plugin enabled");
       report.assertToBe("active", enabled.state, "plugin active");
       report.assertToBe(undefined, enabled.error, "plugin has no error");
 
-      // The loader keeps one snapshot per symlink mode, so the flag is part of the digest.
-      const mode = `${process.execArgv.join(" ")} ${process.env.NODE_OPTIONS ?? ""}`.includes(
-        "--preserve-symlinks"
-      )
-        ? "preserve-symlinks\n"
-        : "";
       const expectedDigest = createHash("sha256")
-        .update(`snapshot-v2\n${mode}${sourceDigest}`)
+        .update(`snapshot-v2\npreserve-symlinks\n${sourceDigest}`)
         .digest("hex");
       report.assertToBe(
         false,
