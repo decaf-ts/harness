@@ -73,8 +73,7 @@ required: the existing `harness-new-workspace-dialog.component.spec.ts` (18 test
 
 ## Implementation
 
-S1, S2 and S3 are built, plus the i18n part of S4. Still open: the `tsconfig.spec.json` line, the
-`PARITY.md` entry and the final gate that depends on them.
+S1 to S4 are built and all 36 checks pass.
 
 | Commit | Content |
 | --- | --- |
@@ -82,9 +81,12 @@ S1, S2 and S3 are built, plus the i18n part of S4. Still open: the `tsconfig.spe
 | `6855968` | S2: header, body, footer, headless, `DcfHarnessModalSectionComponent` |
 | `26ca189` | S3: presets, fullscreen, resize, component README |
 | `25afbbf` | S4, part: `harness.modal` keys in `en.json` and `pt.json` |
+| `75a4076`, `b6bd7f7` | This report, the keyboard-resize ticket, `src/ui/harness/README.md` |
+| `f580739` | S4: modal specs in `tsconfig.spec.json` and in the test target of `angular.json` |
+| `5a1728a` | S4: `PARITY.md` section 11 |
 
 **Files:** the 16 files of `src/ui/harness/modal/`, two lines in `src/ui/harness/public-api.ts`, the
-two catalogues, this folder's `checks.md` and `REPORT.md`, and
+two catalogues, `src/frontend/tsconfig.spec.json`, `src/frontend/angular.json`, `PARITY.md`, this folder's `checks.md` and `REPORT.md`, and
 `workdocs/ai/artifacts/TICKET-22-12-2026-02-harness-modal-resize-has-no-keyboard-way.md`.
 `src/ui/harness/README.md` names both components and lists the three new consumer-supplied keys.
 
@@ -92,16 +94,16 @@ two catalogues, this folder's `checks.md` and `REPORT.md`, and
 
 | Checks | Result |
 | --- | --- |
-| C1-C19, C21-C31 | pass with the interim spec config: 4 files, 53 tests |
+| C1-C19, C21-C31 | pass with the official `Run unit` command: 4 files, 53 tests |
 | C20 | pass (node one-liner, exit 0) |
 | C32, C33 | pass (both scripts exit 0) |
-| C34 | the four spec files are named by the runner under the interim config; the check's own command waits for the `tsconfig.spec.json` line |
+| C34 | pass: the official command names the four spec files |
 | C35 | pass: `harness-new-workspace-dialog`, 18 tests |
 | C36 | pass: probe build (10 s) and live scenario |
-| `tsc` app, `tsc` spec, `eslint` | no errors. The spec `tsc` does not cover the modal specs yet; the same command on the interim config is also clean |
-| `check_proofs.py` | not run: it uses `Run unit`, which needs the `tsconfig.spec.json` line |
+| `tsc` app, `tsc` spec, `eslint` | no errors, modal specs included |
+| `check_proofs.py` | 45 proofs pass, 0 fail at `4d4880c` (`proofs.md`). It exits 1 only because the tree was not clean: a neighbour's `AGENTS.md` edit and this spec's uncommitted `evidence/` |
 
-Interim run:
+Final `Run unit`:
 
 ```text
 ui/harness/modal/harness-modal-section/harness-modal-section.component.spec.ts
@@ -118,9 +120,6 @@ Regression (C35): 18 passed in the planner's baseline; after:
  Test Files  1 passed (1)
       Tests  18 passed (18)
 ```
-
-The interim run, the regression and both `tsc` commands were repeated at `75a4076`, after the terminal
-move (`29504db`) landed: same results.
 
 ### Live scenario
 
@@ -152,6 +151,7 @@ the probe page has no backend) and `favicon.ico`.
 
 ### Flagged decisions
 
+- `DECISION FLAGGED FOR REVIEW: src/frontend/angular.json changed, outside "Files to change" vs tsconfig.spec.json alone` - the `include` of the test target selects the specs of a run without arguments; the tsconfig only compiles them. `ng test --list-tests` now lists the four modal specs. The other `src/ui/harness` specs are still missing there (`TICKET-20-12-2026-04` covers `src/ui` specs left out of the suite).
 - `DECISION FLAGGED FOR REVIEW: slot presence is read from the root nodes of a never-attached view of each slot template vs marker directives or the fallback content of ng-content` - public Angular API, no caller import, and it follows a caller `@if` at runtime, which fallback content does not.
 - `DECISION FLAGGED FOR REVIEW: the icon buttons use a native title tooltip vs ngx-decaf-tooltip` - the directive forces `role="button"` on its host (`TICKET-21-12-2026-15`), which would nest two buttons. The directive is already used that way in `src/ui/harness/open-with/` (`limit: 0`), so the two differ now. The native tooltip does not show on keyboard focus.
 - `DECISION FLAGGED FOR REVIEW: returning from fullscreen restores the dragged size vs the preset` - AC 24 only says fullscreen ignores it; closing discards it (AC 11).
