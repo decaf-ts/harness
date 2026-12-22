@@ -15,6 +15,15 @@ interface CommandHandlerEntry {
   id: string;
   pluginId?: string;
   run: CommandHandler;
+  recordInput?: boolean;
+  timeoutMs?: number;
+}
+
+interface CommandEntrySummary {
+  id: string;
+  pluginId?: string;
+  recordInput?: boolean;
+  timeoutMs?: number;
 }
 
 function commandKey(id: string, pluginId?: string): string {
@@ -23,7 +32,12 @@ function commandKey(id: string, pluginId?: string): string {
 
 function validateRegistration(
   registration: CommandRegistration | undefined
-): { id: string; run: CommandHandler } {
+): {
+  id: string;
+  run: CommandHandler;
+  recordInput?: boolean;
+  timeoutMs?: number;
+} {
   if (!registration || typeof registration !== "object") {
     throw new HarnessError(
       "A command registration object is required",
@@ -53,7 +67,38 @@ function validateRegistration(
       400
     );
   }
-  return { id, run: registration.run };
+  if (
+    registration.recordInput !== undefined &&
+    typeof registration.recordInput !== "boolean"
+  ) {
+    throw new HarnessError(
+      `Command "${id}" recordInput must be a boolean`,
+      "CommandValidationError",
+      400
+    );
+  }
+  if (
+    registration.timeoutMs !== undefined &&
+    (typeof registration.timeoutMs !== "number" ||
+      !Number.isFinite(registration.timeoutMs) ||
+      registration.timeoutMs <= 0)
+  ) {
+    throw new HarnessError(
+      `Command "${id}" timeoutMs must be a positive number`,
+      "CommandValidationError",
+      400
+    );
+  }
+  return {
+    id,
+    run: registration.run,
+    ...(registration.recordInput !== undefined
+      ? { recordInput: registration.recordInput }
+      : {}),
+    ...(registration.timeoutMs !== undefined
+      ? { timeoutMs: registration.timeoutMs }
+      : {}),
+  };
 }
 
 /**
@@ -90,11 +135,18 @@ export class CommandRegistry {
     registration: CommandRegistration,
     options: CommandRegistrationOptions = {}
   ): () => void {
-    const { id, run } = validateRegistration(registration);
+    const { id, run, recordInput, timeoutMs } =
+      validateRegistration(registration);
     const pluginId = options.pluginId?.trim() || undefined;
     const key = commandKey(id, pluginId);
     const previous = this.handlers.get(key);
-    const entry: CommandHandlerEntry = { id, run, ...(pluginId ? { pluginId } : {}) };
+    const entry: CommandHandlerEntry = {
+      id,
+      run,
+      ...(pluginId ? { pluginId } : {}),
+      ...(recordInput !== undefined ? { recordInput } : {}),
+      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    };
     this.handlers.set(key, entry);
     let disposed = false;
     return () => {
@@ -149,12 +201,16 @@ export class CommandRegistry {
    * @param {string} [pluginId] - only handlers owned by this plugin.
    * @return {Array<object>} sorted entries, each `{ id, pluginId? }`.
    */
-  entries(pluginId?: string): Array<{ id: string; pluginId?: string }> {
+  entries(pluginId?: string): CommandEntrySummary[] {
     return [...this.handlers.values()]
       .filter((entry) => !pluginId || entry.pluginId === pluginId)
       .map((entry) => ({
         id: entry.id,
         ...(entry.pluginId ? { pluginId: entry.pluginId } : {}),
+        ...(entry.recordInput !== undefined
+          ? { recordInput: entry.recordInput }
+          : {}),
+        ...(entry.timeoutMs !== undefined ? { timeoutMs: entry.timeoutMs } : {}),
       }))
       .sort((left, right) => {
         if (left.pluginId !== right.pluginId) {

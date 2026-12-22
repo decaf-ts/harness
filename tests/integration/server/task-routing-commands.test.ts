@@ -411,14 +411,22 @@ describe("SAA-3628 task routing + plugin command dispatcher over the real harnes
     await flush();
     const events = await readEvents(sessionId);
     expect(events.map((event) => event.type)).toEqual(
-      expect.arrayContaining(["command/dispatch", "command/result"])
+      expect.arrayContaining(["command/run", "command/done"])
     );
+    const runEvent = events.find((event) => event.type === "command/run");
     const resultEvent = events.find(
-      (event) => event.type === "command/result"
+      (event) => event.type === "command/done"
     );
+    expect(runEvent?.payload).toMatchObject({
+      name: "dummy-echo",
+      rawInput: "hi",
+    });
     expect(resultEvent?.payload).toMatchObject({
-      commandId: "dummy.echo",
-      result: { echo: "hi", plugin: "dummy" },
+      commandId: runEvent?.payload.commandId,
+      result: {
+        kind: "success",
+        text: JSON.stringify({ echo: "hi", plugin: "dummy" }),
+      },
     });
 
     const viaCommand = await send<CommandDispatchResult>(
@@ -503,7 +511,7 @@ describe("SAA-3628 task routing + plugin command dispatcher over the real harnes
     expect(timedOut.status).toBe(504);
   });
 
-  it("SCENARIO 9 - redacts token-shaped and environment secrets from the HTTP response and command/result event", async () => {
+  it("SCENARIO 9 - redacts token-shaped and environment secrets from the HTTP response and command/done event", async () => {
     const session = await send<SessionView>("POST", `${baseUrl}/sessions`, {
       title: "Secret command conversation",
     });
@@ -529,12 +537,13 @@ describe("SAA-3628 task routing + plugin command dispatcher over the real harnes
     await flush();
     const events = await readEvents(sessionId);
     const resultEvent = events.find(
-      (event) => event.type === "command/result"
+      (event) => event.type === "command/done"
     );
     const eventText = JSON.stringify(resultEvent?.payload);
     expect(eventText).not.toContain(SECRET_TOKEN);
     expect(eventText).not.toContain(ENV_SECRET);
-    expect(resultEvent?.payload.result.echo).toBe(
+    expect(resultEvent?.payload.result.kind).toBe("success");
+    expect(JSON.parse(resultEvent?.payload.result.text).echo).toBe(
       "[REDACTED] [REDACTED]"
     );
   });
@@ -568,7 +577,7 @@ describe("SAA-3628 task routing + plugin command dispatcher over the real harnes
     expect(persisted.runId).toBeUndefined();
   });
 
-  it("SCENARIO 11 - redacts secrets from a thrown handler 500 body and the persisted command/error event", async () => {
+  it("SCENARIO 11 - redacts secrets from a thrown handler 500 body and the persisted command/done event", async () => {
     disposers.push(
       server.loader.commands.register({
         id: "dummy.secret-error",
@@ -597,14 +606,15 @@ describe("SAA-3628 task routing + plugin command dispatcher over the real harnes
 
     await flush();
     const events = await readEvents(sessionId);
-    const errorEvent = events.find((event) => event.type === "command/error");
+    const errorEvent = events.find((event) => event.type === "command/done");
     expect(errorEvent).toBeDefined();
+    expect(errorEvent?.payload.result).toMatchObject({ kind: "error" });
     const eventText = JSON.stringify(errorEvent?.payload);
     expect(eventText).not.toContain(SECRET_TOKEN);
     expect(eventText).not.toContain(ENV_SECRET);
   });
 
-  it("SCENARIO 12 - stores redacted args in the command/dispatch event", async () => {
+  it("SCENARIO 12 - stores redacted args in the command/run event", async () => {
     const session = await send<SessionView>("POST", `${baseUrl}/sessions`, {
       title: "Redacted args conversation",
     });
@@ -621,10 +631,10 @@ describe("SAA-3628 task routing + plugin command dispatcher over the real harnes
     await flush();
     const events = await readEvents(sessionId);
     const dispatchEvent = events.find(
-      (event) => event.type === "command/dispatch"
+      (event) => event.type === "command/run"
     );
     expect(dispatchEvent).toBeDefined();
-    expect(dispatchEvent?.payload.args).toBe("token=[REDACTED]");
+    expect(dispatchEvent?.payload.rawInput).toBe("token=[REDACTED]");
     const eventText = JSON.stringify(dispatchEvent?.payload);
     expect(eventText).not.toContain(SECRET_TOKEN);
   });
@@ -674,7 +684,7 @@ describe("SAA-3628 task routing + plugin command dispatcher over the real harnes
     expect(persisted.runId).toBeUndefined();
   });
 
-  it("SCENARIO 14 - redacts a thrown CommandError from the HTTP 500 body and the persisted command/error event", async () => {
+  it("SCENARIO 14 - redacts a thrown CommandError from the HTTP 500 body and the persisted command/done event", async () => {
     const token = `sk-${"f".repeat(24)}`;
     disposers.push(
       server.loader.commands.register({
@@ -701,8 +711,9 @@ describe("SAA-3628 task routing + plugin command dispatcher over the real harnes
 
     await flush();
     const events = await readEvents(sessionId);
-    const errorEvent = events.find((event) => event.type === "command/error");
+    const errorEvent = events.find((event) => event.type === "command/done");
     expect(errorEvent).toBeDefined();
+    expect(errorEvent?.payload.result).toMatchObject({ kind: "error" });
     expect(JSON.stringify(errorEvent?.payload)).not.toContain(token);
   });
 

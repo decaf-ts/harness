@@ -10,6 +10,7 @@
  */
 export * from "./errors";
 export * from "./constants";
+export * from "./commands";
 export * from "./session/models";
 export * from "./session/projections";
 export { projectSessionTurns, formatTurnDuration } from "./session/projections";

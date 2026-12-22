@@ -13,6 +13,20 @@ export class CommandError extends HarnessError {
 }
 
 /**
+ * @description Error (400) raised when a command line or request is invalid
+ * @summary Covers a line that is not a slash command, oversized bounds, and
+ * malformed attachment references.
+ * @class CommandValidationError
+ * @extends CommandError
+ * @category Plugins
+ */
+export class CommandValidationError extends CommandError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "CommandValidationError", 400);
+  }
+}
+
+/**
  * @description Error (404) raised when a command id is not in the catalogue.
  * @class UnknownCommandError
  * @extends CommandError

@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Query,
+  Res,
   Sse,
   UseGuards,
 } from "@nestjs/common";
@@ -39,6 +40,14 @@ import type {
   CommandDispatchRequest,
   CommandDispatchResult,
 } from "../../plugins/commands/types";
+import type {
+  CommandDescriptor,
+  CommandExecution,
+} from "../../shared/commands/types";
+
+interface StatusWriter {
+  status(code: number): unknown;
+}
 
 /**
  * @description HTTP surface for durable harness sessions
@@ -247,13 +256,30 @@ export class SessionsController {
   }
 
   /**
-   * @description Dispatch a plugin slash command inside this conversation
-   * @summary Runs the command with the session bound as its execution context,
-   * so `command/dispatch`, `command/result`, and `command/error` events append
-   * to this conversation and the result is returned to the caller.
+   * @description List the effective slash commands for this conversation
+   * @summary Returns the door-2 wire descriptors sorted by `name`, without
+   * palette fields, without handler metadata and without commands owned by a
+   * disabled plugin.
    * @param {string} id - the session id.
-   * @param {Object} body - the command id plus optional args/task/timeout.
-   * @return {Promise<CommandDispatchResult>} the redacted command result.
+   * @return {Promise<CommandDescriptor[]>} the sorted command catalogue.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Get(":id/commands")
+  listCommands(@Param("id") id: string): Promise<CommandDescriptor[]> {
+    return this.commands.listForSession(id, this.context);
+  }
+
+  /**
+   * @description Run a typed slash-command line or dispatch a command by id
+   * @summary A `{ line }` body answers HTTP 200 with the paired execution and
+   * its normalized result; the legacy `{ commandId, args }` body keeps its 201
+   * response and error statuses. Both paths append `command/run` and
+   * `command/done` events to this conversation.
+   * @param {string} id - the session id.
+   * @param {Object} body - `{ line, attachments? }` or the legacy command id plus optional args/task/timeout.
+   * @param {StatusWriter} response - response writer used to set 200 on the line path.
+   * @return {Promise<CommandExecution | CommandDispatchResult>} the command outcome.
    * @method
    * @memberOf SessionsController
    */
@@ -261,8 +287,30 @@ export class SessionsController {
   dispatchCommand(
     @Param("id") id: string,
     @Body()
-    body: CommandDispatchRequest & { commandId?: string; id?: string } = {}
-  ): Promise<CommandDispatchResult> {
+    body: CommandDispatchRequest & {
+      commandId?: string;
+      id?: string;
+      line?: unknown;
+      attachments?: unknown;
+    } = {},
+    @Res({ passthrough: true }) response?: StatusWriter
+  ): Promise<CommandExecution | CommandDispatchResult> {
+    if (body && typeof body === "object" && "line" in body) {
+      if (typeof body.line !== "string") {
+        throw new HarnessError(
+          "A command line must be a string",
+          "CommandValidationError",
+          400
+        );
+      }
+      response?.status(200);
+      return this.commands.executeLine(
+        id,
+        body.line,
+        body.attachments,
+        this.context
+      );
+    }
     const commandId = body?.commandId ?? body?.id;
     if (typeof commandId !== "string" || !commandId.trim().length) {
       throw new HarnessError(
