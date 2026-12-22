@@ -33,7 +33,8 @@ beside it, reached by its `*.spec.ts` through `npm run test:frontend`.
 1. a caller binds `[(value)]`, `target`, `pickMode`, `startDir` and the `listEntries` source ->
    `DcfHarnessPathInputComponent` (door 1) - renders the text input and the browse button
 2. the user opens the list -> `DcfHarnessPathInputComponent` (door 1) calls `listEntries(path?)`
-   (door 2) with the typed path, or `startDir`, or nothing so the source picks its root
+   (door 2) with the typed path (its parent folder when a file is picked), or `startDir`, or nothing
+   so the source picks its root
 3. `listEntries` source (door 2) - a caller adapter; in the harness `HarnessUiApi.workspacePickerList`
    (exists) - returns `{ path, entries: [{ name, type }] }`
 4. `DcfHarnessPathInputComponent` (door 1) - drops a response that is not the latest request,
@@ -108,7 +109,14 @@ The field is a normal text input, and the browse button opens the list where tod
 3. WHERE `disabled` is `true` the browse button SHALL be disabled and the list SHALL not open.
 4. WHEN the user activates the browse button while the list is closed THEN the component SHALL call
    `listEntries` once with the trimmed `value` when it is non-empty, else with `startDir` when it
-   is set, else with no argument.
+   is set, else with no argument. WHERE `target` is `file` and the value is not empty THEN it SHALL
+   call it with the parent folder of the value instead, unless the value ends in `/`, which names a
+   folder and is listed as it is. (Amended 2026-12-21; owner, asked whether reopening with a file
+   already chosen should open the list in that file's folder: "sim, na pasta dele". The `/` rule is
+   an implementation decision, not the owner's.)
+   - `target` `file`: value `/projeto/docs/leia.md` → `listEntries('/projeto/docs')`; `/leia.md` →
+     `listEntries('/')`; `/projeto/docs/` → `listEntries('/projeto/docs/')`; `docs/leia.md` with
+     `startDir` `/w` → `listEntries('/w/docs')`
    - value `' /srv/a '` → `listEntries('/srv/a')`; value `''` and `startDir` `/w` →
      `listEntries('/w')`; both empty → `listEntries()`
 5. WHEN the user activates the browse button while the list is open THEN the component SHALL close

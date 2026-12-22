@@ -41,6 +41,8 @@ contract as well.
 (`shell/harness-shell/`) follow the same contract.
 `DcfHarnessModalComponent` (`modal/harness-modal/`), the shared dialog frame, and
 `DcfHarnessModalSectionComponent` (`modal/harness-modal-section/`) follow the same contract.
+`DcfHarnessPathInputComponent` (`path-input/harness-path-input/`), the folder and file field, follows
+the same contract.
 The remaining screens keep **inline component styles** (deliberate, upstream
 parity — upstream styling is not ported beyond the shared `_tokens.scss`) until their own
 specs convert them.
@@ -200,6 +202,14 @@ harness.nav.studio
 harness.nav.terminal
 harness.nav.usage
 harness.nav.workspaces
+harness.pathInput.browse
+harness.pathInput.chooseOnDisk
+harness.pathInput.createFolder
+harness.pathInput.empty
+harness.pathInput.loading
+harness.pathInput.newFolder
+harness.pathInput.up
+harness.pathInput.useFolder
 harness.projects.visibility.
 harness.sessionPanel.activities
 harness.sessions.earlier

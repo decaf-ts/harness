@@ -1,0 +1,190 @@
+<div [ngClass]="[theme.root, className()]" data-testid="path-input">
+  @if (label()) {
+    <ngx-decaf-label [for]="inputId()" [label]="label()" [required]="required()"></ngx-decaf-label>
+  }
+  <div [ngClass]="theme.inputRow">
+    <div [ngClass]="theme.inputCell">
+      <ngx-decaf-input
+        [for]="inputId()"
+        [name]="inputId()"
+        type="text"
+        data-testid="path-input-field"
+        [value]="value()"
+        [placeholder]="placeholder()"
+        [required]="required()"
+        [error]="error()"
+        [ariaDescribedBy]="ariaDescribedBy()"
+        [disabled]="disabled()"
+        (valueChange)="handleValueChange($event)"
+      ></ngx-decaf-input>
+    </div>
+    <ngx-decaf-button
+      #browse
+      type="button"
+      color="default"
+      fill="outline"
+      data-testid="path-input-browse"
+      [disabled]="disabled()"
+      [ariaExpanded]="listOpen()"
+      [ariaControls]="listOpen() ? listId() : undefined"
+      (clickEvent)="handleToggleList()"
+    >
+      {{ 'harness.pathInput.browse' | translate }}
+    </ngx-decaf-button>
+    @if (pickPath() && !pickPathFailed()) {
+      <ngx-decaf-button
+        type="button"
+        color="default"
+        fill="outline"
+        data-testid="path-input-choose"
+        [disabled]="disabled()"
+        (clickEvent)="handlePickPath()"
+      >
+        {{ 'harness.pathInput.chooseOnDisk' | translate }}
+      </ngx-decaf-button>
+    }
+  </div>
+
+  @if (listOpen()) {
+    <section
+      #list
+      [ngClass]="theme.list"
+      [id]="listId()"
+      tabindex="-1"
+      data-testid="path-input-list"
+      [attr.aria-label]="'harness.pathInput.browse' | translate"
+      [attr.aria-busy]="loading() ? true : null"
+    >
+      <header [ngClass]="theme.header">
+        <span [title]="'harness.pathInput.up' | translate">
+          <ngx-decaf-button
+            type="button"
+            size="small"
+            color="default"
+            fill="outline"
+            data-testid="path-input-up"
+            [className]="theme.upButton"
+            [ariaLabel]="'harness.pathInput.up' | translate"
+            [disabled]="upDisabled()"
+            (clickEvent)="handleUp()"
+          >
+            <ngx-decaf-icon name="arrow-up" size="small" aria-hidden="true" />
+          </ngx-decaf-button>
+        </span>
+        <nav
+          [ngClass]="theme.trail"
+          data-testid="path-input-trail"
+          [attr.aria-label]="'harness.breadcrumb.label' | translate"
+        >
+          <ol [ngClass]="theme.trailList">
+            @for (segment of segments(); track segment.path; let last = $last) {
+              <li
+                [ngClass]="theme.trailItem"
+                data-testid="path-input-segment"
+                [title]="segment.path"
+                [attr.aria-current]="last ? 'location' : null"
+              >
+                @if (segment.inside) {
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.trailLink"
+                    (clickEvent)="handleSegment(segment.path)"
+                    >{{ segment.name }}</ngx-decaf-button
+                  >
+                } @else {
+                  <span [ngClass]="theme.trailText">{{ segment.name }}</span>
+                }
+                @if (!last && segment.path !== '/') {
+                  <span [ngClass]="theme.trailSeparator" aria-hidden="true">/</span>
+                }
+              </li>
+            }
+          </ol>
+        </nav>
+        @if (target() === 'folder') {
+          <ngx-decaf-button
+            type="button"
+            size="small"
+            color="default"
+            fill="outline"
+            data-testid="path-input-use"
+            [disabled]="!listedReady()"
+            (clickEvent)="handleUseFolder()"
+          >
+            {{ 'harness.pathInput.useFolder' | translate }}
+          </ngx-decaf-button>
+        }
+      </header>
+      @if (listError(); as message) {
+        <p [ngClass]="theme.error" role="alert" data-testid="path-input-list-error">{{ message }}</p>
+      } @else if (loading()) {
+        <p [ngClass]="theme.hint" role="status" data-testid="path-input-loading">
+          {{ 'harness.pathInput.loading' | translate }}
+        </p>
+      } @else if (!rows().length) {
+        <p [ngClass]="theme.hint" role="status" data-testid="path-input-empty">
+          {{ 'harness.pathInput.empty' | translate }}
+        </p>
+      }
+      @if (rows().length) {
+        <ul [ngClass]="theme.rows" role="list" data-testid="path-input-rows">
+          @for (row of rows(); track row.path) {
+            <li [title]="row.written" data-testid="path-input-row" [attr.data-type]="row.type">
+              <ngx-decaf-button
+                [ngClass]="theme.rowHost"
+                type="button"
+                size="small"
+                color="default"
+                fill="clear"
+                expand="full"
+                [className]="theme.row"
+                (clickEvent)="handleRow(row)"
+              >
+                <ngx-decaf-icon
+                  [name]="row.type === 'directory' ? 'folder' : 'file'"
+                  size="small"
+                  aria-hidden="true"
+                />
+                <span [ngClass]="theme.rowName">{{ row.name }}</span>
+              </ngx-decaf-button>
+            </li>
+          }
+        </ul>
+      }
+      @if (createFolder()) {
+        <div [ngClass]="theme.createRow">
+          <ngx-decaf-label
+            [for]="folderNameId()"
+            [label]="'harness.pathInput.newFolder' | translate"
+            className="sr-only"
+          ></ngx-decaf-label>
+          <div [ngClass]="theme.inputCell">
+            <ngx-decaf-input
+              [for]="folderNameId()"
+              [name]="folderNameId()"
+              type="text"
+              data-testid="path-input-folder-name"
+              [placeholder]="'harness.pathInput.newFolder' | translate"
+              [value]="folderName()"
+              (valueChange)="handleFolderNameChange($event)"
+            ></ngx-decaf-input>
+          </div>
+          <ngx-decaf-button
+            type="button"
+            color="default"
+            fill="outline"
+            data-testid="path-input-create"
+            [disabled]="!listedReady() || creating() || !folderName().trim()"
+            (clickEvent)="handleCreateFolder()"
+          >
+            {{ 'harness.pathInput.createFolder' | translate }}
+          </ngx-decaf-button>
+        </div>
+        @if (createError(); as message) {
+          <p [ngClass]="theme.error" role="alert" data-testid="path-input-create-error">{{ message }}</p>
+        }
+      }
+    </section>
+  }
+</div>

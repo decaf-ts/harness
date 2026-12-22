@@ -174,7 +174,8 @@
             "include": [
               "**/*.spec.ts",
               "../../../plugins/terminal/src/ui/**/*.spec.ts",
-              "../../ui/harness/modal/**/*.spec.ts"
+              "../../ui/harness/modal/**/*.spec.ts",
+              "../../ui/harness/path-input/**/*.spec.ts"
             ],
             "runnerConfig": "src/vitest.config.ts",
             "setupFiles": [

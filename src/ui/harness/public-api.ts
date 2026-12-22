@@ -293,6 +293,8 @@ export {
 } from "./projects/scoping-validation";
 export { DcfHarnessModalComponent } from "./modal/harness-modal/harness-modal.component";
 export { DcfHarnessModalSectionComponent } from "./modal/harness-modal-section/harness-modal-section.component";
+export { DcfHarnessPathInputComponent } from "./path-input/harness-path-input/harness-path-input.component";
+export type { IPathInputEntry, IPathInputListing, PathInputPickMode, PathInputTarget } from "./path-input/harness-path-input/theme";
 export { DcfHarnessNewWorkspaceDialogComponent } from "./workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component";
 export { HarnessWorkspacesPage } from "./workspaces/harness-workspaces-page/harness-workspaces-page.component";
 export { HarnessWorkspacesList } from "./workspaces/harness-workspaces-list/harness-workspaces-list.component";
