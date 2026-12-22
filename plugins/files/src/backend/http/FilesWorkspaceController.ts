@@ -1,12 +1,19 @@
 import "reflect-metadata";
-import { Controller, Get, Param, Query } from "@nestjs/common";
+import { Controller, Get, Param, Query, Sse } from "@nestjs/common";
+import type { MessageEvent } from "@nestjs/common";
+import { Observable } from "rxjs";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import type { WorkspaceFilesSearchResult } from "../../shared/workspace-files";
 import { FileSearchService } from "../services/FileSearchService";
+import { FileWatchService } from "../services/FileWatchService";
 
 function searchService(): FileSearchService {
   return Service.get<FileSearchService>("harness-files-search");
+}
+
+function watchService(): FileWatchService {
+  return Service.get<FileWatchService>("harness-files-watch");
 }
 
 /**
@@ -62,5 +69,43 @@ export class FilesWorkspaceController {
       { q, exclude, hidden, gitignore },
       this.context
     );
+  }
+
+  /**
+   * @description Stream change frames for the named workspace directories
+   * @summary Validates the `dir` values, resolves the workspace and checks
+   * every directory's confinement before the stream starts, so refusals keep
+   * their status codes (`400`, `403`, `404`, `429`). The stream sends `ready`
+   * once, then coalesced `change` frames `{ dirs }`. Closing the HTTP response
+   * unsubscribes every directory and closes the `fs.watch` handles whose last
+   * subscriber left.
+   * @param {string} workspaceId - registered workspace id.
+   * @param {unknown} dir - repeatable workspace-relative directories (`.` is the root).
+   * @returns {Promise<Observable<MessageEvent>>} the SSE frame stream.
+   * @throws {FilesValidationError} (400) for missing or invalid `dir` values.
+   * @throws {WorkspaceError} (404) for an unknown workspace.
+   * @throws {FilesForbiddenError} (403) when a directory escapes the workspace.
+   * @throws {FilesStreamLimitError} (429) when the workspace holds 8 streams.
+   */
+  @Sse(":workspaceId/files/changes")
+  async changes(
+    @Param("workspaceId") workspaceId: string,
+    @Query("dir") dir: unknown
+  ): Promise<Observable<MessageEvent>> {
+    const stream = await watchService().openChanges(
+      workspaceId,
+      dir,
+      this.context
+    );
+    return new Observable<MessageEvent>((subscriber) => {
+      subscriber.next({ type: "ready", data: {} });
+      const off = stream.onDirsChanged((dirs) => {
+        subscriber.next({ type: "change", data: { dirs: [...dirs] } });
+      });
+      return () => {
+        off();
+        stream.close();
+      };
+    });
   }
 }

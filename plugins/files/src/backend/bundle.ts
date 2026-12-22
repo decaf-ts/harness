@@ -14,11 +14,13 @@ import { FilesSettingsController } from "./http/FilesSettingsController";
 import { FilesWorkspaceController } from "./http/FilesWorkspaceController";
 import { FileOpenService } from "./services/FileOpenService";
 import { FileSearchService } from "./services/FileSearchService";
+import { FileWatchService } from "./services/FileWatchService";
 import { resolveSessionWorkspaceRoot } from "./workspace-root";
 import { FilesSettingsService } from "./services/FilesSettingsService";
 
 void FileOpenService;
 void FileSearchService;
+void FileWatchService;
 void FilesSettingsService;
 
 const log = Logging.for("HarnessFilesPlugin");
@@ -150,6 +152,8 @@ export const filesBundle: FilesHarnessBundle = {
     if (config.surface.enabled && ctx.registerController) {
       ctx.effect(ctx.registerController(FilesController));
       ctx.effect(ctx.registerController(FilesWorkspaceController));
+      const watch = Service.get<FileWatchService>("harness-files-watch");
+      ctx.effect(() => watch.closeAll(ctx.context));
     }
 
     log.info("Registered files harness bundle", {

@@ -116,6 +116,48 @@ export class FilesSearchError extends FilesError {
 }
 
 /**
+ * @description Raised when a workspace files request targets a path that escapes the workspace
+ * @summary Carries status code `403`; used by the change stream and download
+ * routes when a directory or file resolves outside the workspace root.
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class FilesForbiddenError
+ * @extends FilesError
+ * @category Plugins
+ * @example
+ * ```typescript
+ * import { FilesForbiddenError } from "@decaf-ts/harness-files";
+ *
+ * throw new FilesForbiddenError("The requested directory escapes the workspace");
+ * ```
+ */
+export class FilesForbiddenError extends FilesError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "FilesForbiddenError", 403);
+  }
+}
+
+/**
+ * @description Raised when a workspace holds too many concurrent change streams
+ * @summary Carries status code `429`; the change stream route answers it for a
+ * ninth simultaneous stream in one workspace.
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class FilesStreamLimitError
+ * @extends FilesError
+ * @category Plugins
+ * @example
+ * ```typescript
+ * import { FilesStreamLimitError } from "@decaf-ts/harness-files";
+ *
+ * throw new FilesStreamLimitError("Too many change streams for this workspace");
+ * ```
+ */
+export class FilesStreamLimitError extends FilesError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "FilesStreamLimitError", 429);
+  }
+}
+
+/**
  * @description Raised when a workspace search passes its time budget
  * @summary Carries status code `503` and the name `WorkspaceSearchTimeout`;
  * the search route answers it when the walk runs past `timeoutMs`.

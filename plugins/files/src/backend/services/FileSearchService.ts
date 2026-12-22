@@ -1,6 +1,5 @@
 import "reflect-metadata";
 import { resolve } from "node:path";
-import { BaseError } from "@decaf-ts/db-decorators";
 import {
   Service,
   service,
@@ -19,7 +18,10 @@ import {
 } from "../../shared/errors";
 import type { WorkspaceFilesSearchResult } from "../../shared/workspace-files";
 import { indexWorkspace } from "../files";
-import { resolveSessionWorkspaceRoot } from "../workspace-root";
+import {
+  resolveRegisteredWorkspaceRoot,
+  resolveSessionWorkspaceRoot,
+} from "../workspace-root";
 import {
   parseWorkspaceSearchParams,
   searchWorkspace,
@@ -193,7 +195,7 @@ export class FileSearchService extends Service {
       await this.logCtx(args, "workspaceSearch", true)
     ).for(this.workspaceSearch);
     const parsed = parseWorkspaceSearchParams(params);
-    const root = await this.requireWorkspaceRoot(workspaceId);
+    const root = await resolveRegisteredWorkspaceRoot(workspaceId);
     const result = await searchWorkspace(root, {
       ...parsed,
       warn: (message) => log.warn(message),
@@ -206,44 +208,6 @@ export class FileSearchService extends Service {
       incomplete: result.incomplete,
     });
     return result;
-  }
-
-  /**
-   * @description Resolve a registered workspace id to its canonical root
-   * @summary Calls `requireRoot` on `harness-workspace-registry`, which
-   * re-resolves the stored path with `realpath` and re-applies the allowed and
-   * forbidden root checks. An unknown id propagates the registry's 404.
-   * @param {string} workspaceId - registered workspace id.
-   * @returns {Promise<string>} the canonical absolute workspace root.
-   * @throws {WorkspaceError} when the id is unknown or the root is refused.
-   * @throws {FilesSearchError} when the workspace registry service is unavailable.
-   */
-  private async requireWorkspaceRoot(workspaceId: string): Promise<string> {
-    let registry: { requireRoot(id: string): Promise<string> };
-    try {
-      registry = Service.get("harness-workspace-registry") as unknown as {
-        requireRoot(id: string): Promise<string>;
-      };
-    } catch (error: unknown) {
-      throw asFilesError(
-        error,
-        "workspace search requires the workspace registry",
-        "FilesSearchError"
-      );
-    }
-    if (typeof workspaceId !== "string" || workspaceId.trim().length === 0) {
-      throw new FilesNotFoundError("A workspace id is required");
-    }
-    try {
-      return resolve(await registry.requireRoot(workspaceId.trim()));
-    } catch (error: unknown) {
-      if (error instanceof BaseError) throw error;
-      throw asFilesError(
-        error,
-        `Cannot resolve workspace "${workspaceId}"`,
-        "FilesSearchError"
-      );
-    }
   }
 
   /**

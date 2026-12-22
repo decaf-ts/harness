@@ -1,5 +1,54 @@
 import { resolve } from "node:path";
 import { Service } from "@decaf-ts/core";
+import { BaseError } from "@decaf-ts/db-decorators";
+import { asFilesError, FilesNotFoundError } from "../shared/errors";
+
+/**
+ * @description Resolve a registered workspace id to its canonical root
+ * @summary Looks the workspace up through `harness-workspace-registry` and
+ * calls `requireRoot`, which re-resolves the stored path with `realpath` and
+ * re-applies the allowed and forbidden root checks. An unknown id propagates
+ * the registry's `WORKSPACE_NOT_FOUND` (404); an empty id raises
+ * {@link FilesNotFoundError} (404); a missing registry service raises a
+ * `FilesSearchError`.
+ * @param {string} workspaceId - the registered workspace id.
+ * @returns {Promise<string>} the canonical absolute workspace root.
+ * @throws {WorkspaceError} when the workspace id is unknown or its root is refused.
+ * @throws {FilesNotFoundError} when the id is empty.
+ * @throws {FilesSearchError} when the workspace registry service is unavailable.
+ * @function resolveRegisteredWorkspaceRoot
+ * @category Plugins
+ * @memberOf module:harness-files
+ */
+export async function resolveRegisteredWorkspaceRoot(
+  workspaceId: string
+): Promise<string> {
+  let registry: { requireRoot(id: string): Promise<string> };
+  try {
+    registry = Service.get("harness-workspace-registry") as unknown as {
+      requireRoot(id: string): Promise<string>;
+    };
+  } catch (error: unknown) {
+    throw asFilesError(
+      error,
+      "workspace files requires the workspace registry",
+      "FilesSearchError"
+    );
+  }
+  if (typeof workspaceId !== "string" || workspaceId.trim().length === 0) {
+    throw new FilesNotFoundError("A workspace id is required");
+  }
+  try {
+    return resolve(await registry.requireRoot(workspaceId.trim()));
+  } catch (error: unknown) {
+    if (error instanceof BaseError) throw error;
+    throw asFilesError(
+      error,
+      `Cannot resolve workspace "${workspaceId}"`,
+      "FilesSearchError"
+    );
+  }
+}
 
 /**
  * @description Resolve the filesystem root for a session-scoped workspace.
