@@ -1,12 +1,12 @@
 import "reflect-metadata";
-import { TerminalError } from "../../../../plugins/terminal/src/errors";
-import { AskUserQuestionTool } from "../../../../plugins/terminal/src/tools/ask-user-question.tool";
-import { TerminalInteractionService } from "../../../../plugins/terminal/src/services/TerminalInteractionService";
+import { TerminalError } from "../../../../plugins/terminal/src/shared/errors";
+import { AskUserQuestionTool } from "../../../../plugins/terminal/src/backend/tools/ask-user-question.tool";
+import { TerminalInteractionService } from "../../../../plugins/terminal/src/backend/services/TerminalInteractionService";
 import {
   TerminalQuestionsService,
   tagVerifiedQuestionProvider,
   type TerminalQuestionProvider,
-} from "../../../../plugins/terminal/src/services/TerminalQuestionsService";
+} from "../../../../plugins/terminal/src/backend/services/TerminalQuestionsService";
 import { waitFor } from "../../core/tools/support";
 import {
   bootTerminalUnit,

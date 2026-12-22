@@ -2,9 +2,9 @@ import "reflect-metadata";
 import {
   ApprovalUnavailableError,
   TerminalError,
-} from "../../../../plugins/terminal/src/errors";
-import { TerminalApprovalService } from "../../../../plugins/terminal/src/services/TerminalApprovalService";
-import { TerminalInteractionService } from "../../../../plugins/terminal/src/services/TerminalInteractionService";
+} from "../../../../plugins/terminal/src/shared/errors";
+import { TerminalApprovalService } from "../../../../plugins/terminal/src/backend/services/TerminalApprovalService";
+import { TerminalInteractionService } from "../../../../plugins/terminal/src/backend/services/TerminalInteractionService";
 import { captureRejection, nextTick } from "../../core/helpers";
 import { waitFor } from "../../core/tools/support";
 import {

@@ -2,8 +2,8 @@ import "reflect-metadata";
 import {
   TerminalError,
   TerminalRequestCancelledError,
-} from "../../../../plugins/terminal/src/errors";
-import { TerminalInteractionService } from "../../../../plugins/terminal/src/services/TerminalInteractionService";
+} from "../../../../plugins/terminal/src/shared/errors";
+import { TerminalInteractionService } from "../../../../plugins/terminal/src/backend/services/TerminalInteractionService";
 import { captureRejection, nextTick } from "../../core/helpers";
 import {
   bootTerminalUnit,

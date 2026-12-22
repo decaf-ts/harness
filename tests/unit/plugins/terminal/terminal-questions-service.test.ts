@@ -2,18 +2,18 @@ import "reflect-metadata";
 import {
   QuestionSeatOccupiedError,
   TerminalRequestCancelledError,
-} from "../../../../plugins/terminal/src/errors";
+} from "../../../../plugins/terminal/src/shared/errors";
 import {
   TERMINAL_QUESTION_PROVIDER_ID,
   TerminalQuestionsService,
   tagVerifiedQuestionProvider,
   type TerminalQuestionProvider,
-} from "../../../../plugins/terminal/src/services/TerminalQuestionsService";
-import { TerminalInteractionService } from "../../../../plugins/terminal/src/services/TerminalInteractionService";
+} from "../../../../plugins/terminal/src/backend/services/TerminalQuestionsService";
+import { TerminalInteractionService } from "../../../../plugins/terminal/src/backend/services/TerminalInteractionService";
 import type {
   TerminalQuestionRequest,
   TerminalQuestionResult,
-} from "../../../../plugins/terminal/src/interactions";
+} from "../../../../plugins/terminal/src/shared/interactions";
 import { captureRejection, nextTick } from "../../core/helpers";
 import { waitFor } from "../../core/tools/support";
 import {
