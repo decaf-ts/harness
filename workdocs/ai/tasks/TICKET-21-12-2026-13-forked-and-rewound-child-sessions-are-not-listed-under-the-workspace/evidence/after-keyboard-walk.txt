@@ -1,0 +1,5 @@
+Tab 1: {"host":"sessions-list-sessions-toggle","name":"Sessions","current":null,"outline":"solid 2px"}
+Tab 2: {"host":"sessions-list-session-agent-chat-1797903948047-1","name":"First question after now","current":null,"outline":"solid 2px"}
+Enter -> http://127.0.0.1:4397/workspace/workspace-437cecc2-d010-4449-9873-e0efcda51a43?sessionId=agent-chat-1797903948047-1
+Tab 3: {"host":"sessions-list-session-19378db1-046e-4b44-871d-d171c5818702","name":"Forked session First question after now","current":null,"outline":"solid 2px"}
+Enter -> http://127.0.0.1:4397/workspace/workspace-437cecc2-d010-4449-9873-e0efcda51a43?sessionId=19378db1-046e-4b44-871d-d171c5818702

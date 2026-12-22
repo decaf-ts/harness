@@ -67,3 +67,149 @@ required: extend `tests/unit/core/session/rewind.test.ts` and `tests/integration
 ## Tokens
 
 - planner: not available
+- implementer: not available
+
+## Implementation
+
+**Base commit of the implementation:** `80fa333` (branch `spec/terminal-plugin-owned-ui`, in place). Between the
+planner's base `1b66775` and this one, the core session files, `SessionsApiService`, the rewind plugin, the sessions
+list and `workspace.service.ts` did not change, so every `file:line` of the decision held.
+
+### What was built
+
+- **Core** (`SessionLogService`): a new child of `forkSession` inherits `workspaceId`/`projectId`.
+  `updateSessionStatus` now copies the whole session and changes only `status` and `updatedAt`.
+- **Server** (`SessionsApiService`): `create` and `forkSession` share one best-effort `attachToWorkspace`.
+- **Sidebar**: `nestForkedRows` puts each fork directly below its source, recursively, in each list (all, pinned,
+  unpinned). A fork row has the `git-branch` icon, the hidden label and tooltip "Forked session" / "Sessão bifurcada",
+  16 px of indentation per level, `aria-level` and `data-depth`.
+- **Workspace service**: a rewind takes the tab of its source, in the same position; a fork opens its own tab. Both
+  reload the sessions first, so the tab has its title at once ("Untitled session" before).
+
+Data shape: `SessionSummary` + `parentSessionId?`, `origin?`; `IHarnessSessionRow` + `depth`, `forked`,
+`parentSessionId?` (forks only).
+
+### Commits
+
+| Commit | Slice |
+| --- | --- |
+| `0d6b3e9` | failing server tests |
+| `e35f101` | scope inheritance, status update, workspace attach |
+| `449d2cf` | i18n label (committed alone because the files are shared) |
+| `1a1a13d` | sidebar nesting, icon, model and component specs, README |
+| `7fb4159` | tab replacement, fork order, service spec, runner entries, PARITY |
+
+### Flagged decisions
+
+DECISION FLAGGED FOR REVIEW: the list also hides sessions with `status: "archived"` vs relying only on the archived ids of the workspace activity — a rewind child is not in the registry's `sessionIds`, so after a second rewind the first child would stay listed next to the second one. Only a rewind writes that status. Consequence: `POST /workspaces/sessions/:id/unarchive` does not reset the status, so a session archived by a rewind stays hidden after it.
+
+DECISION FLAGGED FOR REVIEW: nested forks do not count toward the 5-row limit and show or hide with their top-level row vs counting every row — counting them could hide a new fork behind "Show more" while its source is the last visible row.
+
+DECISION FLAGGED FOR REVIEW: a fork whose source is not in the list stays at the top level and keeps the icon vs no icon — it is still a fork.
+
+DECISION FLAGGED FOR REVIEW: the fork icon also shows in the search results vs only in the list — a fork has the title of its source, so the two results were identical.
+
+DECISION FLAGGED FOR REVIEW: the indentation stops growing at level 4 vs unlimited — a long chain would leave no room for the title in the sidebar.
+
+DECISION FLAGGED FOR REVIEW: files outside the list — `src/ui/harness/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component.ts` (`rowIndent`), `src/ui/harness/workspaces/workspace.service.spec.ts` (new: nothing covered the tab replacement), `src/frontend/angular.json` and `src/frontend/tsconfig.spec.json` (the specs now run in the official runner), `workdocs/ai/artifacts/BUG-22-12-2026-06-fork-and-rollback-fail-on-a-live-message.md` (found defect).
+
+### Points for the owner
+
+- **Fork and roll back fail on a message that has just arrived, until the page is reloaded.** The defect existed
+  before this task: see `BUG-22-12-2026-06`. The live scenario below reloads the page before each action.
+- Following the planner's rule, rewinding a forked session turns its row into an ordinary top-level row without the
+  icon, and forks of a session that is rewound move to the top level (their source is archived).
+- A rewind child does not show the running/waiting status in the sidebar, because the registry does not know it.
+- Forks created before this change have no workspace and are still not listed (no backfill, per the decision).
+
+### Difficulties
+
+- `harness-workspace-sessions-list.component.spec.ts` had never run in this checkout. Once enabled, 3 old tests failed
+  for reasons unrelated to this task; the tests were corrected, not the component: the closed dropdown host stays in
+  the DOM, the spinner has its own label, and the theme test did not mount some slots.
+- `npm run build` was replaced by `npx build-scripts --dev` (the same build without `prebuild`), so the shared
+  `environment.ts` was not regenerated. The API address was given to the page by the `HARNESS_API_BASE_URL` global.
+
+### Gates
+
+| Gate | Result |
+| --- | --- |
+| `npx tsc -p tsconfig.json --noEmit` | exit 0 |
+| `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` | 0 non-TS6059 errors |
+| `npx eslint <changed files> --no-warn-ignored` | exit 0 |
+| `npx build-scripts --dev` | exit 0 (35.5 s) |
+| `rewind.test.ts` + `session-data.test.ts` (unit) | 23 passed (3.2 s) |
+| `session-fork.test.ts` | 4 passed (5.0 s) |
+| `rewind-plugin.test.ts` | 6 passed (6.8 s) |
+| `session-context-graph.test.ts` + `session-default-model.test.ts` (consumers) | 11 passed |
+| `npm run test:frontend --` sessions list model, component and `workspace.service` specs | 3 files, 57 passed (26.7 s) |
+
+Before the fix:
+
+```
+Expected fork inherits workspace to be ws-1 and received undefined
+Expected rewind inherits workspace to be ws-1 and received undefined
+Expected fork inherits project to be project-1 and received undefined
+Tests:       1 failed, 9 passed, 10 total   (rewind.test.ts)
+✕ a workspace-scoped fork child inherits the scope and joins the workspace sessions
+✕ STEP 2b - a scoped source rewinds into a child with the same workspace or project
+Tests:       2 failed, 8 passed, 10 total   (session-fork.test.ts, rewind-plugin.test.ts)
+```
+
+After the fix:
+
+```
+✓ STEP 10 - fork and rewind children inherit the source workspace or project scope
+✓ a workspace-scoped fork child inherits the scope and joins the workspace sessions
+✓ STEP 2b - a scoped source rewinds into a child with the same workspace or project
+```
+
+The preservation of scope, provider and settings in `updateSessionStatus` already passed before the change (the
+repository merges the stored row on update); STEP 9 now guards it.
+
+### Live scenario: passed
+
+API on 3597 and web on 4397, isolated home and data, mock provider; both stopped by PID. Full state of each step:
+`evidence/before-live-scenario.txt`, `evidence/after-live-scenario.txt`, `evidence/after-keyboard-walk.txt`.
+
+| Step | Before | After |
+| --- | --- | --- |
+| Fork | child without `workspaceId`, no row, tab "Untitled session" | child in `sessionIds`, one row below its source, one icon, view and URL on the child |
+| Fork of the fork | not run | nested one level deeper |
+| Roll back | conversation has no row, second tab "Untitled session" | one row, one tab, truncated transcript, `origin: "rewind"`, source archived |
+| Second roll back | not run | still one row and one tab |
+| Keyboard | not run | Tab reaches the fork row (visible focus), Enter opens it, name "Forked session First question after" |
+
+Screenshots, paired `before-*` / `after-*` in `evidence/` (not committed): `fork` and `rewind`, `wide` and `390`,
+`light` and `dark`; plus `after-keyboard-focus.png`.
+
+### Reference Map
+
+- Target: `harness-workspace-sessions-list.component.html` template `sessionRow`; `workspace.service.ts`
+  `rollbackToMessage`, `forkFromMessage`.
+- Analog: the same `sessionRow` template; `src/ui/harness/studio/harness-agentic-run.page.html:155-187` for the
+  indentation by level (`ngStyle` `padding-inline-start`, `data-depth`, `aria-level`).
+- Icon: `src/ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.html:250`
+  (`ngx-decaf-icon name="git-branch"`, size 14).
+- Tokens: `--dcf-harness-fg-muted`, the colour of `sessionStatusSlot` in the same `theme.ts`.
+- Rules: `harness-ui-components` (core UI stays in `src/ui`), `decaf-angular-styling` (utilities in `theme.ts`).
+- Deviation from the analog: rows keep `role="listitem"` with `aria-level` instead of `tree`/`treeitem`, because the
+  list has no tree keyboard model.
+
+### Quality checklist
+
+| Item | State |
+| --- | --- |
+| No decoration beyond the one icon; tokens only | verified |
+| Loading, empty and error states unchanged | verified (component spec) |
+| Accessible name, visible focus, keyboard activation | verified (live) |
+| Light and dark, 1440 and 390 px | verified (screenshots) |
+| Contrast of the icon measured | not checked (same token as the existing muted icons) |
+| Screen reader run, axe | not checked (`axe-core` is not installed) |
+
+### Documented symbols
+
+`SessionLogService.forkSession`, `SessionLogService.updateSessionStatus`, `SessionsApiService.forkSession`,
+`SessionsApiService.attachToWorkspace`, `SessionSummary`, `IHarnessSessionRow` (new fields), `buildSessionRow`,
+`nestForkedRows`, `collapseSessionRows`, `deriveGroups`, `HarnessWorkspaceSessionsList.rowIndent`,
+`WorkspaceService.rollbackToMessage`, `WorkspaceService.forkFromMessage`, `WorkspaceService.replaceTab`.
