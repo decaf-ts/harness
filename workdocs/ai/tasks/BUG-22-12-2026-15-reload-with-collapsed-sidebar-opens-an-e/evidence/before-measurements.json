@@ -1,0 +1,753 @@
+{
+  "bug21-wide-light": {
+    "rootRect": {
+      "top": 104,
+      "bottom": 457,
+      "height": 353
+    },
+    "btn": {
+      "text": "Show 15 more sessions",
+      "top": 413,
+      "bottom": 441,
+      "hitIsButton": true,
+      "hitTag": "BUTTON",
+      "hitClass": "bg-transparent flex focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 focus-visible:outline-solid h-7 hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] items-center leading-[18px] outline-hidden pl-7 pr-3 rounded-lg text-[var(--dcf-harness-fg-muted)] text-left text-xs w-full",
+      "hitAria": null
+    },
+    "rows": [
+      {
+        "top": 246,
+        "bottom": 278,
+        "clickable": true
+      },
+      {
+        "top": 252,
+        "bottom": 272,
+        "clickable": true
+      },
+      {
+        "top": 279,
+        "bottom": 311,
+        "clickable": true
+      },
+      {
+        "top": 285,
+        "bottom": 305,
+        "clickable": true
+      },
+      {
+        "top": 312,
+        "bottom": 344,
+        "clickable": true
+      },
+      {
+        "top": 318,
+        "bottom": 338,
+        "clickable": true
+      },
+      {
+        "top": 345,
+        "bottom": 377,
+        "clickable": true
+      },
+      {
+        "top": 351,
+        "bottom": 371,
+        "clickable": true
+      },
+      {
+        "top": 378,
+        "bottom": 410,
+        "clickable": true
+      },
+      {
+        "top": 384,
+        "bottom": 404,
+        "clickable": true
+      }
+    ],
+    "scrollables": [
+      {
+        "cls": "[scrollbar-gutter:stable] flex flex-1 flex-col gap-[2px] min",
+        "clientHeight": 319,
+        "scrollHeight": 319,
+        "overflowY": "auto",
+        "top": 138,
+        "bottom": 457
+      }
+    ],
+    "chain": [
+      {
+        "tag": "div",
+        "cls": "dcf-harness-sessions-list flex flex-1 flex-col min-h-0 text-[var(--dcf",
+        "top": 104,
+        "bottom": 457,
+        "height": 353,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "ngx-decaf-harness-workspace-sessions-list",
+        "cls": "",
+        "top": 104,
+        "bottom": 457,
+        "height": 353,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "auto"
+      },
+      {
+        "tag": "div",
+        "cls": "flex flex-col max-h-[calc(100dvh_-_25rem)] min-h-0 w-full",
+        "top": 104,
+        "bottom": 457,
+        "height": 353,
+        "maxHeight": "500px",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "ngx-decaf-harness-workspace-sidebar",
+        "cls": "",
+        "top": 104,
+        "bottom": 457,
+        "height": 353,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "div",
+        "cls": "contents",
+        "top": 0,
+        "bottom": 0,
+        "height": 0,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "app-workspace-sidebar-host",
+        "cls": "",
+        "top": 104,
+        "bottom": 457,
+        "height": 353,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "auto"
+      }
+    ],
+    "errors": []
+  },
+  "bug15-wide-light": {
+    "beforeText": true,
+    "url": "http://127.0.0.1:4642/workspace/workspace-37a7e2a7-d5b7-45fa-9dc2-da170c39d60d?sessionId=56338d73-1df5-46bc-a898-84dbeda48173",
+    "collapsed": true,
+    "hasReply": false,
+    "hasEmptyPrompt": true,
+    "tabs": 0,
+    "textSample": "What do you want to work on?\nMessage\nAttach\nAttach a file\nSelect model\nAccept edits\nEnter to send, Shift+Enter for a new line\nSend\nNew tab\nOpen\nSession info\nSession info, model and usage.\nOpen\nFiles\nSelect a file from the navigation.\nOpen\nTerminal\nRun commands and view output.\nOpen\nBrowser\nBrowse we",
+    "errors": []
+  },
+  "bug21-wide-dark": {
+    "rootRect": {
+      "top": 104,
+      "bottom": 952,
+      "height": 848
+    },
+    "btn": {
+      "text": "Show less",
+      "top": 908,
+      "bottom": 936,
+      "hitIsButton": false
+    },
+    "rows": [
+      {
+        "top": 246,
+        "bottom": 278,
+        "clickable": true
+      },
+      {
+        "top": 252,
+        "bottom": 272,
+        "clickable": true
+      },
+      {
+        "top": 279,
+        "bottom": 311,
+        "clickable": true
+      },
+      {
+        "top": 285,
+        "bottom": 305,
+        "clickable": true
+      },
+      {
+        "top": 312,
+        "bottom": 344,
+        "clickable": true
+      },
+      {
+        "top": 318,
+        "bottom": 338,
+        "clickable": true
+      },
+      {
+        "top": 345,
+        "bottom": 377,
+        "clickable": true
+      },
+      {
+        "top": 351,
+        "bottom": 371,
+        "clickable": true
+      },
+      {
+        "top": 378,
+        "bottom": 410,
+        "clickable": true
+      },
+      {
+        "top": 384,
+        "bottom": 404,
+        "clickable": true
+      },
+      {
+        "top": 411,
+        "bottom": 443,
+        "clickable": true
+      },
+      {
+        "top": 417,
+        "bottom": 437,
+        "clickable": true
+      },
+      {
+        "top": 444,
+        "bottom": 476,
+        "clickable": true
+      },
+      {
+        "top": 450,
+        "bottom": 470,
+        "clickable": true
+      },
+      {
+        "top": 477,
+        "bottom": 509,
+        "clickable": true
+      },
+      {
+        "top": 483,
+        "bottom": 503,
+        "clickable": true
+      },
+      {
+        "top": 510,
+        "bottom": 542,
+        "clickable": true
+      },
+      {
+        "top": 516,
+        "bottom": 536,
+        "clickable": true
+      },
+      {
+        "top": 543,
+        "bottom": 575,
+        "clickable": true
+      },
+      {
+        "top": 549,
+        "bottom": 569,
+        "clickable": true
+      },
+      {
+        "top": 576,
+        "bottom": 608,
+        "clickable": true
+      },
+      {
+        "top": 582,
+        "bottom": 602,
+        "clickable": true
+      },
+      {
+        "top": 609,
+        "bottom": 641,
+        "clickable": false
+      },
+      {
+        "top": 615,
+        "bottom": 635,
+        "clickable": false
+      },
+      {
+        "top": 642,
+        "bottom": 674,
+        "clickable": false
+      },
+      {
+        "top": 648,
+        "bottom": 668,
+        "clickable": false
+      },
+      {
+        "top": 675,
+        "bottom": 707,
+        "clickable": false
+      },
+      {
+        "top": 681,
+        "bottom": 701,
+        "clickable": false
+      },
+      {
+        "top": 708,
+        "bottom": 740,
+        "clickable": false
+      },
+      {
+        "top": 714,
+        "bottom": 734,
+        "clickable": false
+      },
+      {
+        "top": 741,
+        "bottom": 773,
+        "clickable": false
+      },
+      {
+        "top": 747,
+        "bottom": 767,
+        "clickable": false
+      },
+      {
+        "top": 774,
+        "bottom": 806,
+        "clickable": false
+      },
+      {
+        "top": 780,
+        "bottom": 800,
+        "clickable": false
+      },
+      {
+        "top": 807,
+        "bottom": 839,
+        "clickable": false
+      },
+      {
+        "top": 813,
+        "bottom": 833,
+        "clickable": false
+      },
+      {
+        "top": 840,
+        "bottom": 872,
+        "clickable": false
+      },
+      {
+        "top": 846,
+        "bottom": 866,
+        "clickable": false
+      },
+      {
+        "top": 873,
+        "bottom": 905,
+        "clickable": false
+      },
+      {
+        "top": 879,
+        "bottom": 899,
+        "clickable": false
+      }
+    ],
+    "scrollables": [
+      {
+        "cls": "[scrollbar-gutter:stable] flex flex-1 flex-col gap-[2px] min",
+        "clientHeight": 814,
+        "scrollHeight": 814,
+        "overflowY": "auto",
+        "top": 138,
+        "bottom": 952
+      }
+    ],
+    "chain": [
+      {
+        "tag": "div",
+        "cls": "dcf-harness-sessions-list flex flex-1 flex-col min-h-0 text-[var(--dcf",
+        "top": 104,
+        "bottom": 952,
+        "height": 848,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "ngx-decaf-harness-workspace-sessions-list",
+        "cls": "dcf-palette-dark",
+        "top": 104,
+        "bottom": 952,
+        "height": 848,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "auto"
+      },
+      {
+        "tag": "div",
+        "cls": "flex flex-col max-h-[calc(100dvh_-_25rem)] min-h-0 w-full",
+        "top": 104,
+        "bottom": 604,
+        "height": 500,
+        "maxHeight": "500px",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "ngx-decaf-harness-workspace-sidebar",
+        "cls": "",
+        "top": 104,
+        "bottom": 604,
+        "height": 500,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "div",
+        "cls": "contents",
+        "top": 0,
+        "bottom": 0,
+        "height": 0,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "app-workspace-sidebar-host",
+        "cls": "",
+        "top": 104,
+        "bottom": 604,
+        "height": 500,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "auto"
+      }
+    ],
+    "errors": []
+  },
+  "bug15-wide-dark": {
+    "beforeText": true,
+    "url": "http://127.0.0.1:4642/workspace/workspace-37a7e2a7-d5b7-45fa-9dc2-da170c39d60d?sessionId=56338d73-1df5-46bc-a898-84dbeda48173",
+    "collapsed": true,
+    "hasReply": false,
+    "hasEmptyPrompt": true,
+    "tabs": 0,
+    "textSample": "What do you want to work on?\nMessage\nAttach\nAttach a file\nSelect model\nAccept edits\nEnter to send, Shift+Enter for a new line\nSend\nNew tab\nOpen\nSession info\nSession info, model and usage.\nOpen\nFiles\nSelect a file from the navigation.\nOpen\nTerminal\nRun commands and view output.\nOpen\nBrowser\nBrowse we",
+    "errors": []
+  },
+  "bug21-narrow390-light": {
+    "rootRect": {
+      "top": 0,
+      "bottom": 0,
+      "height": 0
+    },
+    "btn": {
+      "text": "Show 15 more sessions",
+      "top": 0,
+      "bottom": 0,
+      "hitIsButton": false,
+      "hitTag": "BUTTON",
+      "hitClass": "[&>span]:truncate border-b-2 border-primary-500 dark:border-primary-400 dark:text-primary-300 focus-visible:border-[var(--dcf-harness-color-border)] focus-visible:outline-none font-medium gap-2 h-[calc(var(--dcf-harness-size-session-topbar)-1px)] inline-flex items-center justify-center max-w-[var(--dcf-harness-size-shell-tab-max)] min-w-0 px-4 shrink-0 text-primary-700 text-sm transition-colors",
+      "hitAria": null
+    },
+    "rows": [
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      }
+    ],
+    "scrollables": [
+      {
+        "cls": "[scrollbar-gutter:stable] flex flex-1 flex-col gap-[2px] min",
+        "clientHeight": 0,
+        "scrollHeight": 0,
+        "overflowY": "auto",
+        "top": 0,
+        "bottom": 0
+      }
+    ],
+    "chain": [
+      {
+        "tag": "div",
+        "cls": "dcf-harness-sessions-list flex flex-1 flex-col min-h-0 text-[var(--dcf",
+        "top": 0,
+        "bottom": 0,
+        "height": 0,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "ngx-decaf-harness-workspace-sessions-list",
+        "cls": "",
+        "top": 0,
+        "bottom": 0,
+        "height": 0,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "div",
+        "cls": "flex flex-col max-h-[calc(100dvh_-_25rem)] min-h-0 w-full",
+        "top": 0,
+        "bottom": 0,
+        "height": 0,
+        "maxHeight": "444px",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "ngx-decaf-harness-workspace-sidebar",
+        "cls": "",
+        "top": 0,
+        "bottom": 0,
+        "height": 0,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "div",
+        "cls": "contents",
+        "top": 0,
+        "bottom": 0,
+        "height": 0,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "app-workspace-sidebar-host",
+        "cls": "",
+        "top": 0,
+        "bottom": 0,
+        "height": 0,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      }
+    ],
+    "errors": []
+  },
+  "bug15-narrow390-light": {
+    "beforeText": true,
+    "url": "http://127.0.0.1:4642/workspace/workspace-37a7e2a7-d5b7-45fa-9dc2-da170c39d60d?sessionId=56338d73-1df5-46bc-a898-84dbeda48173",
+    "collapsed": true,
+    "hasReply": true,
+    "hasEmptyPrompt": false,
+    "tabs": 0,
+    "textSample": "Session number 1\n\nHello live proof\n\n23:33\nCompleted in 1s\nCompleted\n\nMock response: Hello live proof\n\nRoll back to here\nFork\n23:33\nMessage\nAttach\nAttach a file\nmock-model\nAccept edits\nEnter to send, Shift+Enter for a new line\nSend\nproj-a\nTurns: 1\n1\nMock provider: answers are not real",
+    "errors": []
+  },
+  "bug21-narrow390-dark": {
+    "rootRect": {
+      "top": 0,
+      "bottom": 0,
+      "height": 0
+    },
+    "btn": {
+      "text": "Show 15 more sessions",
+      "top": 0,
+      "bottom": 0,
+      "hitIsButton": false,
+      "hitTag": "BUTTON",
+      "hitClass": "[&>span]:truncate border-b-2 border-primary-500 dark:border-primary-400 dark:text-primary-300 focus-visible:border-[var(--dcf-harness-color-border)] focus-visible:outline-none font-medium gap-2 h-[calc(var(--dcf-harness-size-session-topbar)-1px)] inline-flex items-center justify-center max-w-[var(--dcf-harness-size-shell-tab-max)] min-w-0 px-4 shrink-0 text-primary-700 text-sm transition-colors",
+      "hitAria": null
+    },
+    "rows": [
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      },
+      {
+        "top": 0,
+        "bottom": 0,
+        "clickable": false
+      }
+    ],
+    "scrollables": [
+      {
+        "cls": "[scrollbar-gutter:stable] flex flex-1 flex-col gap-[2px] min",
+        "clientHeight": 0,
+        "scrollHeight": 0,
+        "overflowY": "auto",
+        "top": 0,
+        "bottom": 0
+      }
+    ],
+    "chain": [
+      {
+        "tag": "div",
+        "cls": "dcf-harness-sessions-list flex flex-1 flex-col min-h-0 text-[var(--dcf",
+        "top": 0,
+        "bottom": 0,
+        "height": 0,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "ngx-decaf-harness-workspace-sessions-list",
+        "cls": "dcf-palette-dark",
+        "top": 0,
+        "bottom": 0,
+        "height": 0,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "div",
+        "cls": "flex flex-col max-h-[calc(100dvh_-_25rem)] min-h-0 w-full",
+        "top": 0,
+        "bottom": 0,
+        "height": 0,
+        "maxHeight": "444px",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "ngx-decaf-harness-workspace-sidebar",
+        "cls": "",
+        "top": 0,
+        "bottom": 0,
+        "height": 0,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "div",
+        "cls": "contents",
+        "top": 0,
+        "bottom": 0,
+        "height": 0,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      },
+      {
+        "tag": "app-workspace-sidebar-host",
+        "cls": "",
+        "top": 0,
+        "bottom": 0,
+        "height": 0,
+        "maxHeight": "none",
+        "overflow": "visible",
+        "minHeight": "0px"
+      }
+    ],
+    "errors": []
+  },
+  "bug15-narrow390-dark": {
+    "beforeText": true,
+    "url": "http://127.0.0.1:4642/workspace/workspace-37a7e2a7-d5b7-45fa-9dc2-da170c39d60d?sessionId=56338d73-1df5-46bc-a898-84dbeda48173",
+    "collapsed": true,
+    "hasReply": true,
+    "hasEmptyPrompt": false,
+    "tabs": 0,
+    "textSample": "Session number 1\n\nHello live proof\n\n23:33\nCompleted in 1s\nCompleted\n\nMock response: Hello live proof\n\nRoll back to here\nFork\n23:33\nMessage\nAttach\nAttach a file\nmock-model\nAccept edits\nEnter to send, Shift+Enter for a new line\nSend\nproj-a\nTurns: 1\n1\nMock provider: answers are not real",
+    "errors": []
+  }
+}
