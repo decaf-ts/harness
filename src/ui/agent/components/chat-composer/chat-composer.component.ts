@@ -74,6 +74,8 @@ export class DcfChatComposerComponent implements IDecafComponent {
   readonly enableDarkMode = input(true);
 
   readonly send = output<string>();
+  /** Emits the draft of Ctrl/Cmd+Enter while a run is active, for the behaviour Enter does not have. */
+  readonly sendAlternate = output<string>();
   readonly stop = output<void>();
   readonly valueChange = output<string>();
   readonly slashQuery = output<string | null>();
@@ -211,7 +213,18 @@ export class DcfChatComposerComponent implements IDecafComponent {
     }
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
     event.preventDefault();
-    this.submit();
+    if (event.ctrlKey || event.metaKey) this.submitAlternate();
+    else this.submit();
+  }
+
+  /**
+   * Ctrl/Cmd+Enter while a run is active: sends the draft the other way of the host (queue or
+   * interrupt). Outside a run it sends like Enter.
+   */
+  private submitAlternate(): void {
+    if (!this.running() || !this.queueWhileRunning()) return this.submit();
+    if (this.disabled() || this.draft().trim().length === 0) return;
+    this.emitDraft(true);
   }
 
   /** Stop button handler: always requests cancellation, never queues a draft. */
@@ -235,8 +248,8 @@ export class DcfChatComposerComponent implements IDecafComponent {
     this.emitDraft();
   }
 
-  private emitDraft(): void {
-    this.send.emit(this.draft().trim());
+  private emitDraft(alternate = false): void {
+    (alternate ? this.sendAlternate : this.send).emit(this.draft().trim());
     if (!this.clearOnSend()) return;
     this.draft.set('');
     this.valueChange.emit('');

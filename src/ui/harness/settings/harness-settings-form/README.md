@@ -7,7 +7,11 @@ drawn from a decorated model.
   the layout is new.
 - `MainComponent` gives it to `ngx-decaf-renderer` as `[tag]`, so the models keep
   `@uimodel("ngx-decaf-crud-form")` and change nothing.
-- Each field definition loses `label` and `helperText`, which go to its `harness-settings-item`. Any
+- `autosave` (off by default; the registry entry of a section turns it on): no Update button.
+  `commitEvent` says that a value is ready: a text or number when its field is left or on Enter, a
+  switch at once. `MainComponent` listens to the lists itself and does the saving.
+- Each field definition loses `label` and `helperText`, which go to its `harness-settings-item`
+  through `harness-settings-section`. Any
   tag works as a field, for example `ngx-decaf-harness-branding-asset-row`.
 - Not drawn: the `secondary` and `delete` buttons and the `helperText` of the form. No settings model
   uses them.

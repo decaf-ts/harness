@@ -10,7 +10,7 @@
  * @class MainComponent
  * @memberOf module:app/components/main/main.component
  */
-import { NgComponentOutlet } from "@angular/common";
+import { NgComponentOutlet, NgTemplateOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -20,6 +20,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -47,6 +48,7 @@ import {
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsFormComponent,
   DcfHarnessSettingsItemComponent,
+  DcfHarnessSettingsTabsComponent,
   HarnessPreferencesService,
 } from "@harness/ui";
 import {
@@ -54,6 +56,12 @@ import {
   validationFieldForMessage,
 } from "@decaf-ts/harness/shared";
 import { asError } from "../../utils/errors";
+import {
+  changedFields,
+  fromLeaves,
+  leafName,
+  leavesOf,
+} from "../../utils/settings-values";
 import { applyPluginStatuses } from "../../plugins/plugin-activity.provider";
 import { withinLimit } from "../settings-menu/settings-menu.component";
 import type {
@@ -67,6 +75,7 @@ import { mainTheme } from "./main.theme";
 /** Minimal FormControl contract used to refresh a row and attach server validation errors to it. */
 interface SettingsFieldControl {
   value: unknown;
+  readonly invalid: boolean;
   setValue(value: unknown): void;
   errors: Record<string, unknown> | null;
   setErrors(
@@ -85,6 +94,16 @@ const SAVING_BUTTONS = { submit: { icon: "loader-2" } };
 /** Page name holding the settings sections with a save in progress, by section key. */
 const SAVING = "settings-saving";
 
+/** Page name holding the values handed to a save (`running`) and those waiting for it (`next`). */
+const AUTOSAVE = "settings-autosave";
+
+/** Values of a section to save: a change made during a save waits for it, so none is lost. */
+interface AutosaveJob {
+  readonly save: SettingsSave;
+  readonly model: Model;
+  readonly values: Record<string, unknown>;
+}
+
 /** Page name holding the plugins with a toggle in progress, by plugin name. */
 const TOGGLING = "settings-toggling";
 
@@ -97,9 +116,16 @@ interface RendererSessionHost {
     }>;
     formGroup?: {
       get?(path: string): unknown;
+      controls?: Record<string, { get?(path: string): unknown }>;
       getRawValue?(): Record<string, unknown>;
     };
   };
+}
+
+/** One tab of the section on screen: its title and the page key of its content. */
+interface MainTab {
+  readonly title: string;
+  readonly page: string;
 }
 
 /** Reader of `@uielement` metadata that the decorators add to `Model` at run time. */
@@ -117,10 +143,12 @@ interface UiMetadata {
     DcfContainerComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
+    DcfHarnessSettingsTabsComponent,
     DcfRendererComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
     NgComponentOutlet,
+    NgTemplateOutlet,
   ],
   templateUrl: "./main.component.html",
   host: { "[attr.aria-busy]": "saving() || null" },
@@ -142,10 +170,17 @@ export class MainComponent {
   /** Form drawn for every settings model: one settings item per field. */
   protected readonly settingsForm = DcfHarnessSettingsFormComponent;
 
+  /** Whether each change is saved on its own, without an Update button. */
+  protected readonly autosave = computed<boolean>(() => {
+    const key = this.model();
+    return typeof key === "string" && !!this.pageService.select<boolean>(key, "autosave")();
+  });
+
   /** Render globals of the model renderer: an editable form. */
-  protected readonly renderGlobals: Record<string, unknown> = {
+  protected readonly renderGlobals = computed<Record<string, unknown>>(() => ({
     operation: "update",
-  };
+    autosave: this.autosave(),
+  }));
 
   /** Renderer event handlers: the submit action calls the page's save function. */
   protected readonly renderHandlers: Record<
@@ -175,6 +210,9 @@ export class MainComponent {
   readonly plugin = input<HarnessPluginStatus | string | undefined>();
 
   readonly page = input<string>("settings");
+
+  /** Whether it is the content of a tab: it draws neither the page container nor the card. */
+  readonly embedded = input(false);
 
   /** Host element, used to reach the submit button drawn by the library form. */
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -258,9 +296,40 @@ export class MainComponent {
     }
   );
 
-  /** Component drawn under a model-backed form (for example the Files extras), when the entry has one. */
+  /** Tabs of the section, when it has them: each one is an embedded `app-main`. */
+  protected readonly resolvedTabs = computed<readonly MainTab[] | undefined>(
+    () => {
+      const key = this.model();
+      return typeof key === "string"
+        ? this.pageService.select<readonly MainTab[]>(key, "tabs")()
+        : undefined;
+    }
+  );
+
+  /** Open tab: the one the route asks for, until the user picks another. */
+  protected readonly activeTab = linkedSignal<number>(() => {
+    const key = this.model();
+    this.resolvedTabs();
+    return typeof key === "string"
+      ? (this.pageService.select<number>(key, "activeTab")() ?? 0)
+      : 0;
+  });
+
+  /** Component drawn over a model-backed form, when the entry has one. */
+  protected readonly resolvedAbove = computed<Type<unknown> | undefined>(() => {
+    const key = this.model();
+    return typeof key === "string"
+      ? this.pageService.select<Type<unknown>>(key, "above")()
+      : undefined;
+  });
+
+  /**
+   * Component drawn under a model-backed form (for example the Files extras), when the entry has
+   * one and the plugin that serves it is on.
+   */
   protected readonly resolvedBelow = computed<Type<unknown> | undefined>(() => {
     const key = this.model();
+    if (this.resolvedPlugin()?.enabled === false) return undefined;
     return typeof key === "string"
       ? this.pageService.select<Type<unknown>>(key, "below")()
       : undefined;
@@ -316,12 +385,15 @@ export class MainComponent {
       : undefined;
   });
 
-  /** Last refresh published after a save, reading the page store by page key. */
-  private readonly resolvedRefresh = computed<SettingsRefresh | undefined>(
+  /** Last refresh written into the form. */
+  private lastRefresh: SettingsRefresh | undefined;
+
+  /** Latest refreshes published after a save, oldest first, reading the page store by page key. */
+  private readonly resolvedRefresh = computed<readonly SettingsRefresh[] | undefined>(
     () => {
       const key = this.model();
       return typeof key === "string"
-        ? this.pageService.select<SettingsRefresh>(key, "refreshed")()
+        ? this.pageService.select<readonly SettingsRefresh[]>(key, "refreshed")()
         : undefined;
     }
   );
@@ -364,8 +436,13 @@ export class MainComponent {
       this.submitError.set(null);
     });
     effect(() => {
-      const refresh = this.resolvedRefresh();
-      if (refresh) untracked(() => this.refreshFields(refresh));
+      const refreshes = this.resolvedRefresh();
+      if (!refreshes) return;
+      untracked(() => {
+        const applied = this.lastRefresh ? refreshes.indexOf(this.lastRefresh) : -1;
+        for (const refresh of refreshes.slice(applied + 1)) this.refreshFields(refresh);
+        this.lastRefresh = refreshes[refreshes.length - 1];
+      });
     });
     effect(() => {
       const toggle = this.resolvedToggle();
@@ -411,12 +488,21 @@ export class MainComponent {
       value?: unknown;
       event?: unknown;
     } | null;
+    if (payload?.name === "commitEvent") {
+      this.commit();
+      return;
+    }
     if (!payload || payload.name !== "changeEvent") return;
     const target = (
       payload.event as { target?: { name?: unknown } } | null | undefined
     )?.target;
     if (target?.name !== "enabled") {
       this.syncFieldVisibility();
+      // A list has no native change event that the form could hear. A text field has one, when it is left.
+      const typed =
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLInputElement && target.type !== "checkbox");
+      if (this.autosave() && !typed) this.commit();
       return;
     }
     const plugin = this.resolvedPlugin();
@@ -443,18 +529,70 @@ export class MainComponent {
     }
   }
 
+  /**
+   * Saves what changed in a section with `autosave`. An invalid field shows its error and keeps its
+   * last value in what is sent, so it does not hold the others. Values changed while a save is in
+   * progress are sent after it; they are read now, so leaving the page does not lose them.
+   * @returns {void}
+   */
+  protected commit(): void {
+    const save = this.resolvedSave();
+    const section = this.resolvedSection();
+    const model = this.resolvedModel();
+    if (!save || !section || !model) return;
+    const job = (name: string) =>
+      this.pageService.select<AutosaveJob>(AUTOSAVE, `${section}:${name}`)();
+    const before = (job("next") ?? job("running"))?.values ?? (model as unknown as Record<string, unknown>);
+    const leaves = leavesOf(before);
+    for (const path of Object.keys(leaves)) {
+      const control = this.fieldControl(path);
+      if (control?.invalid) control.markAsTouched();
+      else if (control) leaves[path] = control.value;
+    }
+    const values = fromLeaves(leaves);
+    if (!changedFields(values, before).length) {
+      if (!this.saving()) this.submitError.set(null);
+      return;
+    }
+    this.pageService.set(AUTOSAVE, { [`${section}:next`]: { save, model, values } });
+    if (!this.saving()) void this.runAutosave(section);
+  }
+
+  /** Runs the waiting saves of a section, one at a time and newest values last. */
+  private async runAutosave(section: string): Promise<void> {
+    const next = () =>
+      this.pageService.select<AutosaveJob>(AUTOSAVE, `${section}:next`)();
+    this.pageService.set(SAVING, { [section]: true });
+    try {
+      for (let job = next(); job; job = next()) {
+        this.pageService.set(AUTOSAVE, { [`${section}:running`]: job });
+        this.pageService.clear(AUTOSAVE, `${section}:next`);
+        await this.saveSection(section, job.save, job.values, job);
+      }
+    } finally {
+      this.pageService.clear(AUTOSAVE, `${section}:running`);
+      this.pageService.clear(SAVING, section);
+    }
+  }
+
   /** Runs one save and its refresh; every request in it is bounded, so it always settles. */
   private async saveSection(
     section: string,
     save: SettingsSave,
-    values: Record<string, unknown>
+    values: Record<string, unknown>,
+    job?: AutosaveJob
   ): Promise<void> {
-    const model = this.resolvedModel();
-    const submitted = this.fieldValues(Object.keys(model ?? {}));
-    this.clearServerFieldError();
-    this.submitError.set(null);
+    const model = job?.model ?? this.resolvedModel();
+    const submitted = job?.values ?? this.fieldValues(Object.keys(model ?? {}));
+    const changed = job && changedFields(values, model as unknown as Record<string, unknown>);
+    // With `autosave` an error stays until the value it is about is saved or changed.
+    if (!job) {
+      this.clearServerFieldError();
+      this.submitError.set(null);
+    }
     try {
-      await withinLimit(save(this.api, values, this.preferences));
+      await withinLimit(save(this.api, values, this.preferences, changed));
+      if (this.resolvedModel() === model) this.submitError.set(null);
     } catch (error) {
       const message = formatValidationError(error);
       // The user may have moved to another section meanwhile: its form does not own this error.
@@ -507,6 +645,7 @@ export class MainComponent {
    * unless the user focused something else meanwhile.
    */
   private gateSubmit(): void {
+    if (this.autosave()) return;
     const saving = this.saving();
     const button = this.host.nativeElement.querySelector<HTMLButtonElement>(
       'button[type="submit"]'
@@ -546,8 +685,8 @@ export class MainComponent {
    */
   private refreshFields({ model, previous, values }: SettingsRefresh): void {
     if (this.resolvedModel() !== model) return;
-    for (const [field, value] of Object.entries(values)) {
-      if (field === "enabled") continue;
+    for (const [field, value] of Object.entries(leavesOf(values))) {
+      if (leafName(field) === "enabled") continue;
       const control = this.fieldControl(field);
       // Compared as text: a rendered control may hold "" or "5" for an absent or numeric value.
       if (control && String(control.value ?? "") === String(previous[field] ?? ""))
@@ -563,7 +702,7 @@ export class MainComponent {
     // The library switch draws itself from its own `value` and ignores the control.
     const host = this.renderer() as unknown as RendererSessionHost | undefined;
     for (const { instance } of host?.ownedSession?.componentRefs ?? []) {
-      if (instance instanceof DcfCheckboxComponent && instance.name() === field)
+      if (instance instanceof DcfCheckboxComponent && leafName(instance.name()) === leafName(field))
         instance.value.set(value as never);
     }
   }
@@ -577,12 +716,22 @@ export class MainComponent {
     if (retry) void retry();
   }
 
-  /** Form control of one rendered settings field, or `null` while the form is unavailable. */
+  /**
+   * Form control of one rendered settings field, or `null` while the form is unavailable. A field of
+   * a nested model is found by its path or by its name, which the server errors use.
+   */
   private fieldControl(field: string): SettingsFieldControl | null {
     const host = this.renderer() as unknown as RendererSessionHost | undefined;
     const group = host?.ownedSession?.formGroup;
+    const inside = (): unknown => {
+      for (const nested of Object.values(group?.controls ?? {})) {
+        const found = nested.get?.(field);
+        if (found) return found;
+      }
+      return null;
+    };
     const control =
-      group && typeof group.get === "function" ? group.get(field) : null;
+      group && typeof group.get === "function" ? (group.get(field) ?? inside()) : null;
     return control && typeof (control as SettingsFieldControl).setErrors === "function"
       ? (control as SettingsFieldControl)
       : null;
@@ -673,5 +822,8 @@ export class MainComponent {
     }
     const toggled: SettingsToggle = { model, enabled: plugin.enabled };
     this.pageService.set(key, { plugin, toggled });
+    // One plugin among other groups of the form: its values could not be read while it was off.
+    if (plugin.enabled && this.pageService.select<boolean>(key, "switches")())
+      void this.resolvedReload()?.({});
   }
 }

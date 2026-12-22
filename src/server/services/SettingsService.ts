@@ -11,6 +11,7 @@ import { asHarnessError } from "../../shared/errors";
 import { env, resolveToolGuardMode } from "../../core/config";
 import {
   normalizeBrandingSettings,
+  normalizeGeneralPreferences,
   normalizeSkillPreferences,
   normalizeWorkspacePreferences,
   validateBrandingPatch,
@@ -93,7 +94,7 @@ export class SettingsService extends Service {
   /**
    * @description Merge a partial settings document into the stored values
    * @summary Shallow-merges the top-level keys of the patch into the stored
-   * values. When the patch carries the `workspace`, `branding` or `skills`
+   * values. When the patch carries the `workspace`, `preferences`, `branding` or `skills`
    * group, the group is validated with the shared settings rules; the stored
    * asset versions in `branding` always win over client-supplied values. A
    * valid `skills` group is pushed into the skill registry after it persists.
@@ -114,6 +115,9 @@ export class SettingsService extends Service {
       const incoming: Record<string, any> = { ...(patch ?? {}) };
       if (Object.prototype.hasOwnProperty.call(incoming, "workspace")) {
         incoming.workspace = normalizeWorkspacePreferences(incoming.workspace);
+      }
+      if (Object.prototype.hasOwnProperty.call(incoming, "preferences")) {
+        incoming.preferences = normalizeGeneralPreferences(incoming.preferences);
       }
       if (Object.prototype.hasOwnProperty.call(incoming, "branding")) {
         const stored = normalizeBrandingSettings(current.values?.branding);

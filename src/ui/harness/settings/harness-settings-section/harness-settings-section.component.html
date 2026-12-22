@@ -1,0 +1,39 @@
+<section
+  [class]="className()"
+  [attr.aria-labelledby]="label() ? titleId() : null"
+  data-testid="settings-section"
+>
+  @if (label(); as text) {
+    <h3 [id]="titleId()" [class]="resolvedTheme().title">
+      {{ text | translate }}
+    </h3>
+  }
+  @for (field of fields(); track field.key) {
+    @if (field.group) {
+      <ng-container
+        *ngTemplateOutlet="control; context: { $implicit: field.definition }"
+      />
+    } @else {
+      <ngx-decaf-harness-settings-item
+        [hidden]="closed() && field.key !== gate()"
+        [label]="field.label"
+        [helperText]="field.helperText"
+        [required]="field.required"
+      >
+        <ng-container
+          *ngTemplateOutlet="control; context: { $implicit: field.definition }"
+        />
+      </ngx-decaf-harness-settings-item>
+    }
+  }
+</section>
+
+<ng-template #control let-definition>
+  <ngx-decaf-renderer
+    [definition]="definition"
+    [session]="session()"
+    [operation]="operation()"
+    [parentForm]="parentForm()"
+    (listenEvent)="listenEvent.emit($event)"
+  />
+</ng-template>

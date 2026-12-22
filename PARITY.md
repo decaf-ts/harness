@@ -402,7 +402,7 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   imported as `@decaf-ts/harness-terminal/ui`), mounting the `@decaf-ts/for-angular/terminal` emulator over the plugin's
   `/terminal/live/:client` routes (one event stream per page, ordered input, replay on attach,
   park when the session or workspace leaves, reconnect each 2 s with three tries). Colours come from
-  the application theme (`src/shared/settings/theme-palettes.ts`, Settings > Appearance);
+  the application theme (`src/shared/settings/theme-palettes.ts`, Settings > General, tab Theme);
   Tab, copy, links (printed, wrapped and OSC 8) and zoom are applied to the emulator by
   `ui/helpers/emulator-access.ts` (`TICKET-21-12-2026-20`); Shift+Escape moves the focus to the tab
   of the panel. The older `/terminal/pty/sessions` routes stay on the server. Root
@@ -1381,7 +1381,7 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 
 ## 9. Theme presets and terminal colours
 
-- **Added:** Settings > Appearance with a palette preset and the System / Light / Dark mode (`src/ui/harness/theme/`, exported through `@harness/ui`; the app holds the settings registration, boot hook and i18n). `ThemeModeService` moved there from the app.
+- **Added:** Settings > Theme with a palette preset and the light / dark / system mode (`src/ui/harness/theme/`, exported through `@harness/ui`; the app holds the settings registration, boot hook and i18n). `ThemeModeService` moved there from the app.
 - **Changed:** the Workspace right-panel terminal screen takes `--dcf-harness-bg` / `--dcf-harness-fg` (both now hex) instead of the library grays.
 - **Gap:** ANSI colours cannot be set through the library emulator, and it re-reads its colours on a mode change only (TICKET-21-12-2026-20).
 
@@ -1439,3 +1439,13 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 - **Changed (client):** `RightPanelEntry` and the chat branch seat take `loadComponent`; the Files, Changes, diff, Terminal,
   Browser and branch components load with their first use (loading state, Retry). The shell reads each of those plugins
   through a light `ui/shell` entry (`@decaf-ts/harness-<id>/ui/shell`).
+
+## General settings
+
+- **Added:** Settings > General with the tabs General and Theme, in place of the Workspace, Files, Appearance and Branding
+  entries (their routes redirect). `GeneralSettings` nests the existing models; each one keeps its storage. The screen saves
+  each change on its own (`autosave` of the registry entry).
+- **Ported:** the upstream preferences as `GeneralPreferences` (`preferences` group of the settings row): default session
+  permission, language, conversation font size (shown in the Theme tab), work details and send behaviour while busy.
+- **Differs:** upstream *Steer* adds a message to the running turn. The agent loop here reads its input only at the start of a
+  turn, so the second behaviour is *Stop and send*. Work details has no *Compact* level: *Standard* already folds the tool calls.

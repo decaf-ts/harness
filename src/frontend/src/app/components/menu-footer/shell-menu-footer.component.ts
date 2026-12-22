@@ -3,7 +3,7 @@
  * @description Tools rendered in the root shell left menu footer.
  * @summary Renders the app-level controls in the fixed order: three-way theme preference
  * (`light`, `dark`, `system`), library language toggle, settings navigation and logout. Every
- * control is a library component; the theme preference lives in {@link ThemeModeService} and
+ * control is a library component; the theme preference lives in {@link DcfHarnessThemeModeComponent} and
  * the collapsed rail state is read from {@link NgxMenuService} so the footer switches to
  * icon-only controls when the menu rail collapses.
  * @class ShellMenuFooterComponent
@@ -25,14 +25,11 @@ import {
   DcfButtonComponent,
   DcfIconComponent,
   DcfLangToggleButtonComponent,
-  DcfTooltipDirective,
   NgxMenuService,
 } from "@decaf-ts/for-angular";
-import { ThemeModeService } from "@harness/ui";
-import type { ThemeMode } from "@harness/ui";
+import { DcfHarnessThemeModeComponent } from "@harness/ui";
 import type { IShellMenuFooterTheme } from "./theme";
 import {
-  SHELL_MENU_FOOTER_THEME_OPTIONS,
   shellMenuFooterLangToggleTheme,
   shellMenuFooterTheme,
 } from "./theme";
@@ -46,9 +43,9 @@ import {
   standalone: true,
   imports: [
     DcfButtonComponent,
+    DcfHarnessThemeModeComponent,
     DcfIconComponent,
     DcfLangToggleButtonComponent,
-    DcfTooltipDirective,
     TranslatePipe,
   ],
   templateUrl: "./shell-menu-footer.component.html",
@@ -60,10 +57,6 @@ export class ShellMenuFooterComponent {
   readonly theme: IShellMenuFooterTheme = shellMenuFooterTheme;
   /** Theme override for the library language toggle (drops the `!w-10 !h-10` icon classes). */
   readonly langToggleTheme = shellMenuFooterLangToggleTheme;
-  /** Theme options in display order. */
-  readonly themeOptions = SHELL_MENU_FOOTER_THEME_OPTIONS;
-  /** Three-way theme preference service. */
-  readonly themeMode = inject(ThemeModeService);
   /** Shared menu state; `collapsed()` drives the icon-only rail presentation. */
   private readonly menuService = inject(NgxMenuService);
   private readonly router = inject(Router);
@@ -110,30 +103,6 @@ export class ShellMenuFooterComponent {
 
   /** Emitted when the logout button is clicked. */
   readonly logoutEvent = output<void>();
-
-  /**
-   * @description Class list for one theme option button.
-   * @param {ThemeMode} mode - Option represented by the button.
-   * @return {string} Active or inactive class string for the current rail state.
-   */
-  protected themeOptionClass(mode: ThemeMode): string {
-    const active = this.themeMode.mode() === mode;
-    if (this.collapsed()) {
-      return active
-        ? this.theme.themeOptionActiveCollapsed
-        : this.theme.themeOptionCollapsed;
-    }
-    return active ? this.theme.themeOptionActive : this.theme.themeOption;
-  }
-
-  /**
-   * @description Applies the selected theme preference.
-   * @param {ThemeMode} mode - Target preference.
-   * @returns {void}
-   */
-  protected handleThemeMode(mode: ThemeMode): void {
-    void this.themeMode.setMode(mode);
-  }
 
   /**
    * @description Expands the rail before the language dropdown opens when collapsed.

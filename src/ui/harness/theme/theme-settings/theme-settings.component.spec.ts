@@ -38,11 +38,16 @@ describe("HarnessThemeSettingsComponent", () => {
     expect(document.documentElement.getAttribute(PALETTE_ATTRIBUTE)).toBe("nord");
     expect(trigger.textContent).toContain("Nord");
     expect(el.querySelector('[role="menu"]')).toBeNull();
-    // Both menus fill the control column of the row.
-    for (const menu of el.querySelectorAll("ngx-decaf-button")) {
-      expect(menu.getAttribute("expand")).toBe("block");
-      expect(menu.querySelector("button")!.classList).toContain("w-full");
-      expect(menu.parentElement!.classList).toContain("flex-1");
-    }
+    // One menu, then the mode buttons beside it.
+    expect(el.querySelectorAll("ngx-decaf-dropdown")).toHaveLength(1);
+    const controls = trigger.closest(".flex-1")!.parentElement!;
+    expect(controls.lastElementChild!.tagName).toBe("NGX-DECAF-HARNESS-THEME-MODE");
+
+    el.querySelector<HTMLButtonElement>(
+      '[data-testid="theme-mode-system"] button, button[data-testid="theme-mode-system"]'
+    )!.click();
+    await fixture.whenStable();
+    expect(document.documentElement.getAttribute(PALETTE_ATTRIBUTE)).toBeNull();
+    expect(trigger.textContent).not.toContain("Nord");
   });
 });

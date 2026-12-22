@@ -89,6 +89,7 @@
                   <ngx-decaf-chat-tool
                     variant="row"
                     [theme]="toolTheme()"
+                    [open]="toolDetail() === 'verbose'"
                     [name]="tool.name"
                     [state]="toolPartState(tool)"
                     [toolInput]="tool.input"
@@ -144,6 +145,7 @@
               <ngx-decaf-chat-tool
                 variant="row"
                 [theme]="toolTheme()"
+                [open]="toolDetail() === 'verbose'"
                 [name]="tool.name"
                 [state]="toolPartState(tool)"
                 [toolInput]="tool.input"

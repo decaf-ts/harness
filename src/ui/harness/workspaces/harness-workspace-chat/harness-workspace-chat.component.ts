@@ -62,6 +62,7 @@ import {
 } from "@harness/agent";
 import {
   CUSTOM_COMMAND_DEFINITION_ID,
+  DEFAULT_CONVERSATION_FONT_SIZE,
   resolveCommand,
 } from "@decaf-ts/harness/shared";
 import type { CommandDescriptor, CommandResult } from "@decaf-ts/harness/shared";
@@ -254,6 +255,15 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     }
     return inputs;
   });
+  /** Text size of the conversation, or `null` for the default one. */
+  protected readonly chatFontSize = computed(() => {
+    const { fontSize } = this.preferences.general();
+    return fontSize === DEFAULT_CONVERSATION_FONT_SIZE ? null : `${fontSize}px`;
+  });
+  /** How much of the tool calls the conversation shows. */
+  protected readonly workDetail = computed(
+    () => this.preferences.general().workDetail
+  );
   /** Non-empty hero headline overriding the greeting title, or `null`. */
   protected readonly greetingTitle = computed(() => {
     const headline = this.preferences.branding().heroHeadline;
@@ -316,6 +326,10 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   });
 
   constructor() {
+    effect(() => {
+      const mode = this.preferences.general().sessionPermission;
+      untracked(() => this.page.setNewSessionMode(mode || null));
+    });
     // Chips of a conversation without a session belong to the open workspace.
     effect(() => {
       const workspaceId = this.page.activeWorkspaceId?.() ?? "";
@@ -723,9 +737,11 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
    * clear only after a successful send, because the composer keeps them
    * (`clearOnSend` is off).
    * @param {string} message - trimmed composer draft.
+   * @param {boolean} [alternate] - Ctrl/Cmd+Enter: while a turn runs, the behaviour the
+   * "Send behaviour while busy" preference does not name.
    * @return {Promise<void>}
    */
-  async handleSend(message: string): Promise<void> {
+  async handleSend(message: string, alternate = false): Promise<void> {
     const text = (message ?? "").trim();
     const claimed = this.claim();
     if (claimed) {
@@ -739,7 +755,9 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
       await this.handleTypedCommand(text);
       return;
     }
-    await this.sendChatMessage(text);
+    const interrupt =
+      (this.preferences.general().busySend === "interrupt") !== alternate;
+    await this.sendChatMessage(text, interrupt);
   }
 
   /** Removes one reference chip of the open conversation. */
@@ -754,13 +772,13 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
    * Sends a chat message with the staged attachments and the block of each reference chip. A chip
    * goes only when the send succeeds, and only if nothing newer replaced it meanwhile.
    */
-  private async sendChatMessage(text: string): Promise<void> {
+  private async sendChatMessage(text: string, interrupt = false): Promise<void> {
     const staged = this.attachments();
     const key = this.page.activeSessionId() ?? "";
     const sent = this.composerInsert.readReferences(key);
     const blocks = [text, ...sent.map((chip) => chip.reference.text)];
     try {
-      await this.page.sendMessage(blocks.filter(Boolean).join("\n\n"), staged);
+      await this.page.sendMessage(blocks.filter(Boolean).join("\n\n"), staged, interrupt);
       for (const { writer, reference } of sent) {
         if (this.composerInsert.readReference(key, writer) !== reference) continue;
         reference.remove?.();

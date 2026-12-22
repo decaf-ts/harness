@@ -1,7 +1,7 @@
 /**
  * @module harness-ui/settings/harness-preferences.service
- * @description Root preferences store for the workspace and branding settings.
- * @summary Loads the `workspace` and `branding` groups from `GET /settings`
+ * @description Root preferences store for the general, workspace and branding settings.
+ * @summary Loads the `preferences`, `workspace` and `branding` groups from `GET /settings`
  * once at boot, saves whole groups through `PUT /settings`, stores the default
  * provider/model through `PUT /providers/default`, uploads and removes the
  * logo/favicon assets, and drives the document title and favicon link from
@@ -15,20 +15,28 @@ import {
   effect,
   inject,
   signal,
+  untracked,
 } from "@angular/core";
 import { Router } from "@angular/router";
 import type { NavigationEnd } from "@angular/router";
+import { DCF_LANG_STORAGE_KEY, NgxStorage } from "@decaf-ts/for-angular";
+import { TranslateService } from "@ngx-translate/core";
 import {
   DEFAULT_BRANDING_SETTINGS,
   DEFAULT_DOCUMENT_TITLE,
+  DEFAULT_GENERAL_PREFERENCES,
   DEFAULT_WORKSPACE_PREFERENCES,
+  INTERFACE_LANGUAGES,
   normalizeBrandingSettings,
+  normalizeGeneralPreferences,
   normalizeWorkspacePreferences,
   resolveBrandingDocumentTitle,
 } from "@decaf-ts/harness/shared";
 import type {
   BrandingSettings,
   BrandingTarget,
+  GeneralPreferencesValues,
+  InterfaceLanguage,
   WorkspacePreferences,
 } from "@decaf-ts/harness/shared";
 import { HARNESS_PREFERENCES_API } from "./harness-preferences-api";
@@ -47,12 +55,17 @@ export class HarnessPreferencesService {
   private readonly api = inject(HARNESS_PREFERENCES_API);
   private readonly router = inject(Router, { optional: true });
   private readonly destroyRef = inject(DestroyRef, { optional: true });
+  private readonly translate = inject(TranslateService, { optional: true });
 
   /** Current workspace preferences group. */
   readonly workspace = signal<WorkspacePreferences>({
     ...DEFAULT_WORKSPACE_PREFERENCES,
   });
   /** Current branding settings group. */
+  /** General preferences (`preferences` group of the settings). */
+  readonly general = signal<GeneralPreferencesValues>({
+    ...DEFAULT_GENERAL_PREFERENCES,
+  });
   readonly branding = signal<BrandingSettings>({
     ...DEFAULT_BRANDING_SETTINGS,
   });
@@ -70,6 +83,8 @@ export class HarnessPreferencesService {
     return version > 0 ? this.assetUrl("logo", version) : null;
   });
 
+  /** The server answered: from here on a language change is a choice of the user. */
+  private generalLoaded = false;
   private loadPromise: Promise<void> | null = null;
   private titleObserver: MutationObserver | null = null;
 
@@ -79,6 +94,19 @@ export class HarnessPreferencesService {
       const branding = this.branding();
       this.applyDocumentBranding(branding);
     });
+    effect(() => {
+      const { language } = this.general();
+      if (language) untracked(() => this.applyLanguage(language));
+    });
+    // The language button of the sidebar changes the same preference.
+    const languages = this.translate?.onLangChange?.subscribe(({ lang }) => {
+      if (!this.generalLoaded || lang === this.general().language) return;
+      if (!(INTERFACE_LANGUAGES as readonly string[]).includes(lang)) return;
+      void this.saveGeneral({ language: lang as InterfaceLanguage }).catch(
+        () => undefined
+      );
+    });
+    this.destroyRef?.onDestroy(() => languages?.unsubscribe());
     this.installTitleGuard();
     if (this.router) {
       const subscription = this.router.events.subscribe((event) => {
@@ -118,6 +146,10 @@ export class HarnessPreferencesService {
       this.branding.set(
         normalizeBrandingSettings(document?.values?.["branding"])
       );
+      this.general.set(
+        normalizeGeneralPreferences(document?.values?.["preferences"])
+      );
+      this.generalLoaded = true;
     } catch {
       // Settings unavailable: keep the defaults.
     }
@@ -157,6 +189,25 @@ export class HarnessPreferencesService {
       document?.values?.["workspace"] ?? payload
     );
     this.workspace.set(stored);
+    return stored;
+  }
+
+  /**
+   * @description Persist general preferences through `PUT /settings`
+   * @param {Partial<GeneralPreferencesValues>} values - fields to change.
+   * @return {Promise<GeneralPreferencesValues>} the stored group.
+   * @method
+   */
+  async saveGeneral(
+    values: Partial<GeneralPreferencesValues>
+  ): Promise<GeneralPreferencesValues> {
+    const preferences = { ...this.general(), ...values };
+    // The server validates the group; an invalid value rejects with 400 here.
+    const document = await this.api.updateSettings({ preferences });
+    const stored = normalizeGeneralPreferences(
+      document?.values?.["preferences"] ?? preferences
+    );
+    this.general.set(stored);
     return stored;
   }
 
@@ -248,6 +299,15 @@ export class HarnessPreferencesService {
       return this.api.brandingAssetUrl(target, version);
     }
     return `/branding/${target}?v=${version}`;
+  }
+
+  /** Uses the preferred language, and keeps it for the next start of the page. */
+  private applyLanguage(language: string): void {
+    if (!this.translate) return;
+    if (this.translate.currentLang !== language) this.translate.use(language);
+    void Promise.resolve(NgxStorage.set(DCF_LANG_STORAGE_KEY, language)).catch(
+      () => undefined
+    );
   }
 
   private patchVersion(target: BrandingTarget, version: number): void {

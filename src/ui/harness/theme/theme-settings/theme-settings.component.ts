@@ -1,6 +1,6 @@
 /**
  * @module ui/harness/theme/theme-settings
- * @description Settings row choosing the palette preset and the light/dark mode.
+ * @description Settings row choosing the palette preset and the light / dark / system mode.
  */
 import {
   ChangeDetectionStrategy,
@@ -18,14 +18,13 @@ import {
   Dynamic,
 } from "@decaf-ts/for-angular";
 import { THEME_PALETTES } from "@decaf-ts/harness/shared";
-import { ThemeModeService } from "../theme-mode.service";
-import type { ThemeMode } from "../theme-mode.service";
+import { DcfHarnessThemeModeComponent } from "../harness-theme-mode/harness-theme-mode.component";
 import { ThemePaletteService } from "../theme-palette.service";
 import { DcfHarnessSettingsItemComponent } from "../../settings/harness-settings-item/harness-settings-item.component";
 import { themeSettingsTheme } from "./theme";
 
 /**
- * @description Theme row: a palette menu with colour dots and a System / Light / Dark menu.
+ * @description Theme row: a palette menu with colour dots and, on its right, the light / dark / system buttons.
  * @class HarnessThemeSettingsComponent
  * @category HarnessSettings
  */
@@ -38,6 +37,7 @@ import { themeSettingsTheme } from "./theme";
     DcfDropdownComponent,
     DcfDropdownItemComponent,
     DcfHarnessSettingsItemComponent,
+    DcfHarnessThemeModeComponent,
     DcfIconComponent,
     TranslatePipe,
   ],
@@ -48,21 +48,11 @@ import { themeSettingsTheme } from "./theme";
 export class HarnessThemeSettingsComponent {
   readonly theme = themeSettingsTheme;
   protected readonly palettes = THEME_PALETTES;
-  protected readonly modes: readonly ThemeMode[] = ["system", "light", "dark"];
-  protected readonly themeMode = inject(ThemeModeService);
   protected readonly palette = inject(ThemePaletteService);
   /** Label of the applied preset. */
   protected readonly presetLabel = computed(
     () => THEME_PALETTES.find(({ id }) => id === this.palette.preset())?.label
   );
-  /** Which menu is open. */
-  protected readonly open = signal<"palette" | "mode" | null>(null);
-
-  protected handleToggle(menu: "palette" | "mode"): void {
-    this.open.update((open) => (open === menu ? null : menu));
-  }
-
-  protected handleClose(menu: "palette" | "mode"): void {
-    this.open.update((open) => (open === menu ? null : open));
-  }
+  /** Whether the palette menu is open. */
+  protected readonly open = signal(false);
 }

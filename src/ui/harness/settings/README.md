@@ -1,6 +1,6 @@
 # Harness settings UI (`src/ui/harness/settings`)
 
-Consumer-side state and components for the Workspace and Branding settings pages.
+Consumer-side state and components for the settings pages.
 
 ## Layout of every settings page
 
@@ -8,7 +8,9 @@ Consumer-side state and components for the Workspace and Branding settings pages
 |:--|:--|
 | [`harness-settings-card`](./harness-settings-card/README.md) | The card: title, edge-to-edge content, no clipping |
 | [`harness-settings-item`](./harness-settings-item/README.md) | One row: label and helper left, control right |
-| [`harness-settings-form`](./harness-settings-form/README.md) | One item per field of a decorated model |
+| [`harness-settings-form`](./harness-settings-form/README.md) | The form of a decorated model |
+| [`harness-settings-section`](./harness-settings-section/README.md) | One item per field; a titled group for a nested model |
+| [`harness-settings-tabs`](./harness-settings-tabs/README.md) | Tabs inside the card |
 
 A settings row is never laid out in `global.scss`, nor with own classes on a page: use the item.
 
@@ -21,9 +23,12 @@ A settings row is never laid out in `global.scss`, nor with own classes on a pag
   uses `useExisting: HarnessApiClient`).
 - `harness-preferences.service.ts` — `HarnessPreferencesService` root singleton
   (`providedIn: "root"`, injected at app boot by `AppComponent`). Signals:
-  `workspace`, `branding`, `defaultProvider`, `logoVersion`, `faviconVersion`, `logoUrl`.
-  Methods: `refresh`, `saveWorkspace`, `saveBranding`, `saveDefaultProvider`,
+  `general`, `workspace`, `branding`, `defaultProvider`, `logoVersion`, `faviconVersion`, `logoUrl`.
+  Methods: `refresh`, `saveGeneral`, `saveWorkspace`, `saveBranding`, `saveDefaultProvider`,
   `uploadBrandingAsset`, `removeBrandingAsset`, `assetUrl`.
+  - `saveGeneral` merges fields into the `preferences` group (`GeneralPreferences`). The language is
+    applied at once, and the language button of the sidebar writes the same preference; the browser
+    keeps a copy only for the first paint of the next start.
   - `saveWorkspace` sends the whole `workspace` group through `PUT /settings`; an invalid
     value rejects from the server so the UI can show the validation message. The stored
     group is normalised with `normalizeWorkspacePreferences`. It includes `turnRailThreshold`

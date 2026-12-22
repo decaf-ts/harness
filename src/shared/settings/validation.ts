@@ -21,6 +21,11 @@ const VALIDATION_FIELD_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ["excludedSkills", "excludedSkills"],
   ["customRoots", "customRoots"],
   ["watch", "watch"],
+  ["sessionPermission", "sessionPermission"],
+  ["language", "language"],
+  ["fontSize", "fontSize"],
+  ["workDetail", "workDetail"],
+  ["busySend", "busySend"],
 ];
 
 /**

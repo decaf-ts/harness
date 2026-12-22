@@ -69,6 +69,23 @@ describe("settings workspace and branding validation", () => {
     expect(read.body.values?.workspace?.sidebarCollapse).toBe("hidden");
   });
 
+  test("a preferences group round-trips next to the others, and an invalid one is refused", async () => {
+    const put = (preferences: Record<string, unknown>) =>
+      putJson<Record<string, any>>(`${baseUrl}/settings`, { values: { preferences } });
+    const updated = await put({ language: "pt", fontSize: 18, busySend: "interrupt" });
+    expect(updated.status).toBe(200);
+    expect((await put({ fontSize: 99 })).status).toBe(400);
+    const read = await request<Record<string, any>>(`${baseUrl}/settings`);
+    expect(read.body.values?.preferences).toEqual({
+      sessionPermission: "",
+      language: "pt",
+      fontSize: 18,
+      workDetail: "standard",
+      busySend: "interrupt",
+    });
+    expect(read.body.values?.workspace?.sidebarCollapse).toBe("hidden");
+  });
+
   test("C5 a workspace group with sidebarActions list round-trips through the settings row", async () => {
     const updated = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
       values: {

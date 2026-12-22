@@ -711,4 +711,22 @@ describe('DcfChatComposerComponent', () => {
       expect(fixture.componentInstance.draft()).toBe('look @\u2060src');
     });
   });
+
+  it('sends the other way with Ctrl or Cmd+Enter, only while a run is active', () => {
+    const fixture = mount({ queueWhileRunning: true, running: true });
+    const sent: string[] = [];
+    fixture.componentInstance.send.subscribe((text) => sent.push(`send:${text}`));
+    fixture.componentInstance.sendAlternate.subscribe((text) => sent.push(`other:${text}`));
+    const enter = (keys: KeyboardEventInit): void => {
+      typeInto(fixture, 'hi');
+      element(fixture).querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, ...keys }));
+      fixture.detectChanges();
+    };
+    enter({});
+    enter({ ctrlKey: true });
+    enter({ metaKey: true });
+    fixture.componentRef.setInput('running', false);
+    enter({ ctrlKey: true });
+    expect(sent).toEqual(['send:hi', 'other:hi', 'other:hi', 'send:hi']);
+  });
 });

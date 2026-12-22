@@ -269,6 +269,10 @@ export class WorkspaceService {
   private brokerApprovalIds = new Set<string>();
   /** Mode waiting for the approval token. */
   private pendingMode: { sessionId: string; mode: WorkspaceApprovalMode } | null = null;
+  /** Mode a new conversation starts in, or `null` for the one of the server. */
+  private newSessionMode: WorkspaceApprovalMode | null = null;
+  /** Conversations without a message whose mode the person did not choose. */
+  private readonly untouched = new Set<string>();
   /** Mode write in flight; a message waits for it. */
   private permissionWrite: Promise<void> | null = null;
   private permissionSeq = 0;
@@ -579,7 +583,9 @@ export class WorkspaceService {
       const view = await this.api.sessionPermission(sessionId);
       if (seq !== this.permissionSeq || sessionId !== this.composerSessionId()) return;
       this.permissionOf = sessionId;
-      this.approvalMode.set(view.mode);
+      this.approvalMode.set(
+        (this.untouched.has(sessionId) && this.newSessionMode) || view.mode
+      );
       this.sandboxEnforced.set(view.enforced);
     } catch {
       if (seq !== this.permissionSeq || sessionId !== this.composerSessionId()) return;
@@ -834,6 +840,7 @@ export class WorkspaceService {
   selectApprovalMode(mode: WorkspaceApprovalMode): void {
     const sessionId = this.composerSessionId();
     if (!sessionId) return;
+    this.untouched.delete(sessionId);
     const seq = ++this.permissionSeq;
     const write: Promise<void> = this.api.selectSessionPermission(sessionId, mode).then(
       (view) => {
@@ -849,6 +856,8 @@ export class WorkspaceService {
           if (sessionId !== this.composerSessionId()) return;
           this.pendingMode = { sessionId, mode };
           this.approvalTokenNeeded.set(true);
+          // The composer shows the mode that is really applied.
+          queueMicrotask(() => void this.loadPermission(sessionId));
           return;
         }
         this.chat.error.set(errorMessageOf(error));
@@ -857,6 +866,21 @@ export class WorkspaceService {
       if (this.permissionWrite === write) this.permissionWrite = null;
     });
     this.permissionWrite = write;
+  }
+
+  /**
+   * @description Set the mode new conversations start in
+   * @summary It is applied with the first message, through the same route as a choice in the
+   * composer: a mode wider than the one of the server still needs the approval token. Conversations
+   * that have a message, or whose mode was chosen, keep theirs.
+   * @param {WorkspaceApprovalMode | null} mode - the mode, or `null` for the one of the server.
+   * @return {void}
+   */
+  setNewSessionMode(mode: WorkspaceApprovalMode | null): void {
+    if (this.newSessionMode === mode) return;
+    this.newSessionMode = mode;
+    const sessionId = this.composerSessionId();
+    if (sessionId && this.untouched.has(sessionId)) void this.loadPermission(sessionId);
   }
 
   // FUTURE SPLIT -> WorkspaceSessionsService/WorkspaceSelectionService: session opening and selection
@@ -903,6 +927,7 @@ export class WorkspaceService {
       }
     }
     const sessionId = freshSessionId();
+    this.untouched.add(sessionId);
     this.activeSessionId.set(sessionId);
     this.addTab({ sessionId, title: '' });
     this.draftSessionId.set(null);
@@ -920,26 +945,33 @@ export class WorkspaceService {
    * @summary When idle and no session is active, adopts the chat's session id as the active
    * session, adds its tab and mirrors `?sessionId=` in the route before sending so a reload
    * reopens the conversation. A message sent while a turn runs is queued and persisted under
-   * the session-scoped queue key.
+   * the session-scoped queue key. With `interrupt` it goes to the head of the queue and the turn is
+   * stopped, so it is the next one sent.
    */
-  async sendMessage(message: string, attachments: AgentChatStagedAttachment[] = []): Promise<void> {
+  async sendMessage(
+    message: string,
+    attachments: AgentChatStagedAttachment[] = [],
+    interrupt = false
+  ): Promise<void> {
     if (this.chat.running()) {
-      const next = [
-        ...this.queued(),
-        {
-          id: `queued:${++this.queuedSequence}`,
-          text: message,
-          attachments,
-          ...(this.modelSelection() ? { modelSelection: this.modelSelection() } : {}),
-        },
-      ];
+      const entry: WorkspaceQueuedMessage = {
+        id: `queued:${++this.queuedSequence}`,
+        text: message,
+        attachments,
+        ...(this.modelSelection() ? { modelSelection: this.modelSelection() } : {}),
+      };
+      const next = interrupt ? [entry, ...this.queued()] : [...this.queued(), entry];
       const sessionId = this.activeSessionId() ?? this.chat.sessionId ?? null;
       if (sessionId) this.queuedSessionId = sessionId;
       this.queued.set(next);
       this.persistQueue(sessionId, next);
+      if (interrupt) await this.chat.cancel();
       return;
     }
-    await this.adoptSession();
+    const conversation = await this.adoptSession();
+    if (conversation && this.untouched.delete(conversation) && this.newSessionMode) {
+      this.selectApprovalMode(this.newSessionMode);
+    }
     // Only a pending write delays the message.
     if (this.permissionWrite) await this.permissionWrite;
     await this.chat.send(message, attachments, [], this.modelSelection());
@@ -1191,6 +1223,7 @@ export class WorkspaceService {
    */
   private startDraft(workspaceId: string): void {
     const sessionId = this.drafts.get(workspaceId) ?? freshSessionId();
+    if (!this.drafts.has(workspaceId)) this.untouched.add(sessionId);
     this.drafts.set(workspaceId, sessionId);
     this.draftSessionId.set(sessionId);
     // The composer files what is written for the unstarted conversation under the same id.

@@ -24,12 +24,13 @@ import type { Model } from '@decaf-ts/decorator-validation';
 import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
 import { HarnessError, pluginIcon } from '@decaf-ts/harness/shared';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
-import { PLUGIN_SETTINGS, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
+import { PLUGIN_SETTINGS, SETTINGS_ALIASES, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
 import { HarnessApiClient } from '../../services/harness-api.client';
 import type { HarnessPluginStatus } from '../../services/harness-api.client';
 import { MenuService } from '../../services/menu.service';
 import { PageService } from '../../services/page.service';
 import { asError } from '../../utils/errors';
+import { leavesOf } from '../../utils/settings-values';
 
 /** Page-store properties owned by the settings main slot. */
 const MAIN_PROPS = [
@@ -44,7 +45,12 @@ const MAIN_PROPS = [
   'retry',
   'component',
   'componentInputs',
+  'above',
+  'switches',
+  'autosave',
   'below',
+  'tabs',
+  'activeTab',
   'refreshed',
   'toggled',
   'about',
@@ -54,7 +60,7 @@ const MAIN_PROPS = [
 export interface SettingsRefresh {
   /** Model of the refreshed form. */
   readonly model: Model;
-  /** Values of the model before the refresh: a control that differs was edited by the user. */
+  /** Values of the model before the refresh, by control path: a control that differs was edited by the user. */
   readonly previous: Readonly<Record<string, unknown>>;
   /** Values read after the save. */
   readonly values: Readonly<Record<string, unknown>>;
@@ -94,6 +100,9 @@ export interface SettingsToggle {
 
 /** Page name used to publish the settings model. */
 const PAGE = 'settings';
+
+/** Page-store key of one tab of a section. */
+const tabPage = (key: string): string => `${PAGE}/${key}`;
 
 /** Plugin whose settings model is shown when no plugin is selected. */
 const DEFAULT_PLUGIN = 'memory';
@@ -144,12 +153,14 @@ export class SettingsMenuService {
     label: entry.label,
     title: entry.label,
     url: `${this.base}/${encodeURIComponent(entry.key)}`,
-    icon: pluginIcon(entry.key),
+    icon: entry.icon ?? pluginIcon(entry.key),
   }));
   /** Whether the sidebar currently shows the settings items. */
   private owns = false;
   /** Sequence guard for asynchronous plugin settings loads. */
   private mainSeq = 0;
+  /** Last load of each page-store key: a newer load of the same key replaces the one in flight. */
+  private readonly loads = new Map<string, number>();
 
   constructor() {
     this.router.events
@@ -189,10 +200,21 @@ export class SettingsMenuService {
     const plugin = pluginFromUrl(this.router.url);
     if (plugin === undefined) {
       this.mainSeq++;
-      this.pageService.clear(PAGE, ...MAIN_PROPS);
+      this.clearPages();
+      return;
+    }
+    const tab = plugin ? SETTINGS_ALIASES[plugin] : undefined;
+    if (tab) {
+      void this.router.navigateByUrl(`${this.base}/general#${tab}`, { replaceUrl: true });
       return;
     }
     void this.loadMain(plugin ?? DEFAULT_PLUGIN);
+  }
+
+  /** Drops what the section on screen published. */
+  private clearPages(): void {
+    const tabs = PLUGIN_SETTINGS.flatMap((entry) => entry.tabs ?? []).map(({ key }) => tabPage(key));
+    for (const page of [PAGE, ...tabs]) this.pageService.clear(page, ...MAIN_PROPS);
   }
 
   /**
@@ -203,28 +225,51 @@ export class SettingsMenuService {
    */
   private async loadMain(key: string): Promise<void> {
     const seq = ++this.mainSeq;
-    this.pageService.clear(PAGE, ...MAIN_PROPS);
-    this.pageService.set(PAGE, { state: 'loading' });
+    this.clearPages();
     const entry = findPluginSettings(key);
+    if (!entry?.tabs) return this.loadSection(entry, PAGE, seq);
+    const wanted = this.router.url.split('#')[1];
+    const activeTab = Math.max(0, entry.tabs.findIndex((tab) => tab.key === wanted));
+    this.pageService.set(PAGE, {
+      title: entry.label,
+      tabs: entry.tabs.map((tab) => ({ title: tab.label, page: tabPage(tab.key) })),
+      activeTab,
+    });
+    await Promise.all(entry.tabs.map((tab) => this.loadSection(tab, tabPage(tab.key), seq)));
+  }
+
+  /**
+   * Loads one section, or one tab of it, into its page-store key. A failed load is tried again only
+   * there, so the other tab keeps what was typed.
+   */
+  private async loadSection(
+    entry: PluginSettingsEntry | undefined,
+    page: string,
+    seq: number
+  ): Promise<void> {
+    const load = (this.loads.get(page) ?? 0) + 1;
+    this.loads.set(page, load);
+    const stale = (): boolean => seq !== this.mainSeq || load !== this.loads.get(page);
+    this.pageService.set(page, { state: 'loading' });
     if (!entry) {
-      this.pageService.set(PAGE, { state: 'notFound' });
+      this.pageService.set(page, { state: 'notFound' });
       return;
     }
     // Published while loading too: a save or a plugin toggle that ends now must restart this load,
     // which may have read the settings or the plugin status before it landed.
-    this.pageService.set(PAGE, {
+    this.pageService.set(page, {
       section: entry.key,
       save: entry.save,
-      reload: (saved: Record<string, unknown>) => this.refreshModel(entry, saved),
+      reload: (saved: Record<string, unknown>) => this.refreshModel(entry, saved, page),
     });
     try {
       // The status comes first: a plugin that is off serves none of the routes `load` reads.
       const statuses = await this.api.pluginStatuses().catch((): HarnessPluginStatus[] => []);
-      if (seq !== this.mainSeq) return;
-      const id = entry.plugin;
+      if (stale()) return;
+      const id = entry.plugin ?? entry.switches;
       const plugin = id ? statuses.find((status) => statusOfPlugin(status, id)) : undefined;
-      if (plugin && !plugin.enabled) {
-        this.pageService.set(PAGE, {
+      if (entry.plugin && plugin && !plugin.enabled) {
+        this.pageService.set(page, {
           state: 'off',
           about: `settings.off.about.${id}`,
           title: pluginTitle(entry),
@@ -233,10 +278,10 @@ export class SettingsMenuService {
         return;
       }
       const values = await (entry.load ? entry.load(this.api) : Promise.resolve({ id: entry.key }));
-      if (seq !== this.mainSeq) return;
-      this.pageService.clear(PAGE, 'state', 'error', 'retry');
+      if (stale()) return;
+      this.pageService.clear(page, 'state', 'error', 'retry');
       if (entry.component) {
-        this.pageService.set(PAGE, {
+        this.pageService.set(page, {
           component: entry.component,
           componentInputs: values,
           title: pluginTitle(entry),
@@ -245,23 +290,26 @@ export class SettingsMenuService {
         return;
       }
       if (!entry.model) {
-        this.pageService.set(PAGE, { state: 'notFound' });
+        this.pageService.set(page, { state: 'notFound' });
         return;
       }
       const model = new entry.model(values);
       Object.assign(model, values);
-      this.pageService.set(PAGE, {
+      this.pageService.set(page, {
         model,
+        above: entry.above,
+        switches: !!entry.switches,
+        autosave: entry.autosave === true,
         below: entry.below,
         title: pluginTitle(entry),
         plugin,
       });
     } catch (error) {
-      if (seq !== this.mainSeq) return;
-      this.pageService.set(PAGE, {
+      if (stale()) return;
+      this.pageService.set(page, {
         state: 'error',
         error: asError(error).message,
-        retry: () => this.loadMain(key),
+        retry: () => this.loadSection(entry, page, seq),
       });
     }
   }
@@ -277,18 +325,24 @@ export class SettingsMenuService {
    */
   private async refreshModel(
     entry: PluginSettingsEntry,
-    saved: Record<string, unknown>
+    saved: Record<string, unknown>,
+    page: string
   ): Promise<void> {
-    const model = this.pageService.select<Model>(PAGE, 'model')();
+    const model = this.pageService.select<Model>(page, 'model')();
     if (!model) {
-      void this.loadMain(entry.key);
+      void this.loadSection(entry, page, this.mainSeq);
       return;
     }
     const read = await (entry.load && withinLimit(entry.load(this.api)).catch(() => undefined));
     const values = { ...saved, ...read };
-    const previous = { ...model } as Record<string, unknown>;
+    // Read before the write below: the nested models are updated in place.
+    const previous = leavesOf(model as unknown as Record<string, unknown>);
     Object.assign(model, values);
-    this.pageService.set(PAGE, { refreshed: { model, previous, values } satisfies SettingsRefresh });
+    // A save and a plugin toggle can both refresh before `main` reads the first one: keep them in order.
+    const earlier = this.pageService.select<readonly SettingsRefresh[]>(page, 'refreshed')() ?? [];
+    this.pageService.set(page, {
+      refreshed: [...earlier.slice(-4), { model, previous, values }] satisfies SettingsRefresh[],
+    });
   }
 }
 

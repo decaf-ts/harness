@@ -213,8 +213,8 @@ export const harnessWorkspaceMessageTheme: Partial<IChatMessageTheme> = {
     pending: '',
   },
   content: 'flex min-w-0 flex-col',
-  text: 'm-0 whitespace-pre-wrap break-words text-sm leading-[22.12px] text-[var(--dcf-harness-fg)]',
-  textUser: 'm-0 whitespace-pre-wrap break-words text-sm leading-[1.55] text-[var(--dcf-harness-fg)]',
+  text: 'm-0 whitespace-pre-wrap break-words text-[length:var(--dcf-harness-chat-font-size,var(--text-sm))] leading-[1.58] text-[var(--dcf-harness-fg)]',
+  textUser: 'm-0 whitespace-pre-wrap break-words text-[length:var(--dcf-harness-chat-font-size,var(--text-sm))] leading-[1.55] text-[var(--dcf-harness-fg)]',
   toolGroup: 'group/toolgroup flex min-w-0 flex-col',
   toolGroupButton:
     'flex h-5 w-full min-w-0 items-center gap-2 rounded-[6px] border-0 bg-transparent py-0.5 pr-1 pl-0 text-left text-sm leading-4 text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)]',
@@ -246,12 +246,12 @@ export const harnessWorkspaceMessageActionsTheme: Partial<IChatMessageActionsThe
 
 /** Markdown theme override matching the reference conversation typography and block measures. */
 export const harnessWorkspaceMarkdownTheme: Partial<IChatMarkdownTheme> = {
-  root: 'dcf-chat-markdown flex min-w-0 flex-col text-sm leading-[22.12px] text-[var(--dcf-harness-fg)]',
+  root: 'dcf-chat-markdown flex min-w-0 flex-col text-[length:var(--dcf-harness-chat-font-size,var(--text-sm))] leading-[1.58] text-[var(--dcf-harness-fg)]',
   paragraph: 'my-2 break-words',
   heading: 'font-semibold text-[var(--dcf-harness-fg)]',
   heading1: 'mt-3.5 mb-1.5 text-[length:var(--dcf-harness-font-size-subtitle)] leading-snug',
-  heading2: 'mt-3 mb-1 text-sm leading-[22.12px]',
-  heading3: 'mt-3 mb-1 text-sm leading-[22.12px]',
+  heading2: 'mt-3 mb-1 text-[1em] leading-[1.58]',
+  heading3: 'mt-3 mb-1 text-[1em] leading-[1.58]',
   quote:
     'my-2.5 border-l border-[var(--dcf-harness-color-border)] pl-3 text-[var(--dcf-harness-fg-muted)]',
   list: 'my-2 flex min-w-0 flex-col gap-1',
@@ -261,14 +261,14 @@ export const harnessWorkspaceMarkdownTheme: Partial<IChatMarkdownTheme> = {
   nestedList: 'mt-1',
   tableWrap:
     'my-2 max-w-full overflow-x-auto rounded-[8px] border border-[var(--dcf-harness-color-border)]',
-  table: 'w-full border-collapse text-xs leading-4',
+  table: 'w-full border-collapse text-[0.857em] leading-[1.34]',
   tableRow: 'border-b border-[var(--dcf-harness-color-border)] last:border-b-0',
   tableHead:
     'px-2.5 py-1.5 text-left font-medium whitespace-nowrap text-[var(--dcf-harness-fg-muted)]',
   tableCell:
     'px-2.5 py-1.5 align-top whitespace-nowrap text-[var(--dcf-harness-fg)]',
   inlineCode:
-    'rounded-[4px] bg-[var(--dcf-harness-bg-1)] px-[5px] py-[2px] font-mono text-xs leading-4 text-[var(--dcf-harness-color-text-markdown-code)]',
+    'rounded-[4px] bg-[var(--dcf-harness-bg-1)] px-[5px] py-[2px] font-mono text-[0.857em] leading-[1.34] text-[var(--dcf-harness-color-text-markdown-code)]',
   strong: 'font-semibold',
   em: 'italic',
   link: 'cursor-pointer text-[var(--dcf-harness-color-text-markdown-link)] underline underline-offset-2 hover:text-[var(--dcf-harness-color-text-markdown-link-hover)]',
@@ -290,7 +290,7 @@ export const harnessWorkspaceCodeBlockTheme: Partial<IChatCodeBlockTheme> = {
   wrapActive: 'bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)]',
   pre: 'm-0 max-h-96 overflow-auto px-3 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]',
   preWrap: 'whitespace-pre-wrap break-words',
-  code: 'whitespace-pre font-mono text-xs leading-[22.12px] [tab-size:2] text-[var(--dcf-harness-fg)]',
+  code: 'whitespace-pre font-mono text-[0.857em] leading-[1.84] [tab-size:2] text-[var(--dcf-harness-fg)]',
   token: '',
   tokens: {
     plain: 'text-[var(--dcf-harness-fg)]',

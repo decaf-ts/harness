@@ -686,4 +686,25 @@ describe('DcfChatMessageComponent', () => {
       expect(html.querySelector('p[data-slot="text"]')?.textContent?.trim()).toBe('Just text');
     });
   });
+
+  it('shows the tool calls with the detail asked for, until the reader toggles a group', () => {
+    const parts = ['t1', 't2'].map((id): AgentChatMessagePart => ({
+      id, kind: 'tool', name: 'read', status: 'succeeded', input: { path: id }, output: 'text',
+    }));
+    const shown = (toolDetail: string): [number, number] => {
+      const host = element(mount({ groupTools: true, parts, toolDetail }));
+      return [
+        host.querySelectorAll('ngx-decaf-chat-tool').length,
+        host.querySelectorAll('ngx-decaf-chat-tool [aria-expanded="true"]').length,
+      ];
+    };
+    expect(shown('standard')).toEqual([0, 0]);
+    expect(shown('detailed')).toEqual([2, 0]);
+    expect(shown('verbose')).toEqual([2, 2]);
+
+    const fixture = mount({ groupTools: true, parts, toolDetail: 'detailed' });
+    element(fixture).querySelector<HTMLElement>('[data-slot="tool-group"] button')!.click();
+    fixture.detectChanges();
+    expect(element(fixture).querySelectorAll('ngx-decaf-chat-tool')).toHaveLength(0);
+  });
 });

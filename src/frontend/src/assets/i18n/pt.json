@@ -2498,10 +2498,6 @@
     "toggleFooter": "Alternar rodapé",
     "menuFooter": {
       "label": "Ferramentas do shell",
-      "theme": "Tema",
-      "themeLight": "Claro",
-      "themeDark": "Escuro",
-      "themeSystem": "Sistema",
       "settings": "Configurações",
       "logout": "Sair"
     },
@@ -2649,9 +2645,7 @@
       }
     },
     "menu": {
-      "appearance": "Aparência",
-      "workspace": "Workspace",
-      "branding": "Marca",
+      "general": "Geral",
       "skills": "Habilidades",
       "providers": "Fornecedores",
       "hooks": "Hooks",
@@ -2937,6 +2931,54 @@
         "commandFileUnreadable": "Não foi possível ler o arquivo do comando.",
         "tooLarge": "O comando tem mais de 100 kB.",
         "changedOnDisk": "O arquivo do comando mudou no disco. Atualize a lista e tente de novo."
+      }
+    },
+    "general": {
+      "tabs": {
+        "general": "Geral",
+        "theme": "Tema"
+      },
+      "sections": {
+        "preferences": "Globais",
+        "workspace": "Workspace",
+        "files": "Menções de arquivos"
+      }
+    },
+    "preferences": {
+      "sessionPermission": {
+        "label": "Permissão padrão da sessão",
+        "description": "Escolha o modo de permissão padrão das novas sessões",
+        "options": {
+          "server": "Padrão do servidor"
+        }
+      },
+      "language": {
+        "label": "Idioma",
+        "options": {
+          "en": "English",
+          "pt": "Português"
+        }
+      },
+      "fontSize": {
+        "label": "Tamanho da fonte",
+        "description": "Tamanho do texto em pixels. Afeta apenas o conteúdo da conversa."
+      },
+      "workDetail": {
+        "label": "Detalhes do trabalho",
+        "description": "Escolha quantos detalhes mostrar nas chamadas de ferramentas",
+        "options": {
+          "standard": "Padrão",
+          "detailed": "Detalhado",
+          "verbose": "Tudo aberto"
+        }
+      },
+      "busySend": {
+        "label": "Envio enquanto ocupado",
+        "description": "O que o Enter e o botão Enviar fazem enquanto o agente está rodando; Cmd/Ctrl+Enter faz o outro",
+        "options": {
+          "queue": "Colocar na fila",
+          "interrupt": "Parar e enviar"
+        }
       }
     }
   },

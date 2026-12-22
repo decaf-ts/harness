@@ -182,6 +182,11 @@ export class DcfChatMessageComponent implements IDecafComponent {
   readonly codeBlockTheme = input<Partial<IChatCodeBlockTheme>>();
   /** Opt-in: folds consecutive tool parts into a summary row and renders each tool as a row. */
   readonly groupTools = input<boolean>(false);
+  /**
+   * How much of the tool calls shows at first: `standard` folds settled groups, `detailed` lists
+   * their rows and `verbose` also opens each row. A group or row the reader toggles stays so.
+   */
+  readonly toolDetail = input<'standard' | 'detailed' | 'verbose'>('standard');
   /** Optional tool-row theme forwarded to the tool row components. */
   readonly toolTheme = input<Partial<IChatToolTheme>>();
   /** Avatar display mode. */
@@ -461,7 +466,7 @@ export class DcfChatMessageComponent implements IDecafComponent {
     if (parts.some((part) => part.status === 'queued' || part.status === 'running' || part.status === 'failed')) {
       return true;
     }
-    return this.openGroups()[key] === true;
+    return this.openGroups()[key] ?? this.toolDetail() !== 'standard';
   }
 
   /**

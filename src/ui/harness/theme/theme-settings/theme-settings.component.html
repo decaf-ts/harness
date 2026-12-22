@@ -1,4 +1,8 @@
-<ngx-decaf-harness-settings-item label="settings.theme.label" data-testid="theme-settings">
+<ngx-decaf-harness-settings-item
+  label="settings.theme.label"
+  [className]="theme.row"
+  data-testid="theme-settings"
+>
   <div [class]="theme.controls">
     <div [class]="theme.menu">
       <ngx-decaf-button
@@ -6,9 +10,9 @@
         [unstyled]="true"
         [className]="theme.trigger"
         [ariaLabel]="('settings.theme.palette' | translate) + ': ' + presetLabel()"
-        [aria-expanded]="open() === 'palette'"
+        [aria-expanded]="open()"
         data-testid="theme-palette-trigger"
-        (clickEvent)="handleToggle('palette')"
+        (clickEvent)="open.set(!open())"
       >
         <span [class]="theme.name">{{ presetLabel() }}</span>
         <span [class]="theme.swatch" [attr.data-dcf-swatch]="palette.preset()" aria-hidden="true">
@@ -19,11 +23,11 @@
         <ngx-decaf-icon name="chevron-down" [size]="14" aria-hidden="true" />
       </ngx-decaf-button>
       <ngx-decaf-dropdown
-        [isOpen]="open() === 'palette'"
+        [isOpen]="open()"
         [ariaLabel]="'settings.theme.palette' | translate"
         [baseClassName]="theme.panel"
         data-testid="theme-palette-menu"
-        (closeEvent)="handleClose('palette')"
+        (closeEvent)="open.set(false)"
       >
         @for (preset of palettes; track preset.id) {
           <ngx-decaf-dropdown-item
@@ -42,37 +46,6 @@
         }
       </ngx-decaf-dropdown>
     </div>
-    <div [class]="theme.menu">
-      <ngx-decaf-button
-        expand="block"
-        [unstyled]="true"
-        [className]="theme.trigger"
-        [ariaLabel]="('settings.theme.mode' | translate) + ': ' + ('settings.theme.' + themeMode.mode() | translate)"
-        [aria-expanded]="open() === 'mode'"
-        data-testid="theme-mode-trigger"
-        (clickEvent)="handleToggle('mode')"
-      >
-        <span [class]="theme.name">{{ "settings.theme." + themeMode.mode() | translate }}</span>
-        <ngx-decaf-icon name="chevron-down" [size]="14" aria-hidden="true" />
-      </ngx-decaf-button>
-      <ngx-decaf-dropdown
-        [isOpen]="open() === 'mode'"
-        [ariaLabel]="'settings.theme.mode' | translate"
-        [baseClassName]="theme.panel"
-        data-testid="theme-mode-menu"
-        (closeEvent)="handleClose('mode')"
-      >
-        @for (mode of modes; track mode) {
-          <ngx-decaf-dropdown-item
-            [baseClassName]="themeMode.mode() === mode ? theme.itemCurrent : theme.item"
-            [checked]="themeMode.mode() === mode"
-            [attr.data-testid]="'theme-mode-' + mode"
-            (clickEvent)="themeMode.setMode(mode)"
-          >
-            {{ "settings.theme." + mode | translate }}
-          </ngx-decaf-dropdown-item>
-        }
-      </ngx-decaf-dropdown>
-    </div>
+    <ngx-decaf-harness-theme-mode />
   </div>
 </ngx-decaf-harness-settings-item>

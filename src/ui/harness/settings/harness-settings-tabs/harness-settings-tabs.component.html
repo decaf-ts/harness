@@ -1,0 +1,12 @@
+<ngx-decaf-tab
+  [items]="items()"
+  [(activeIndex)]="activeIndex"
+  [theme]="tabTheme()"
+  [className]="className()"
+>
+  <ng-template let-index="index">
+    <ng-container
+      *ngTemplateOutlet="panel(); context: { $implicit: tabs()[index] }"
+    />
+  </ng-template>
+</ngx-decaf-tab>

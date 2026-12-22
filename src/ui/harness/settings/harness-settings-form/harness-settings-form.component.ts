@@ -1,22 +1,20 @@
 /**
  * @module ui/harness/settings/harness-settings-form
  * @description Form of the settings pages drawn from a decorated model.
- * @summary The library form with another layout: every field of the model is one
- * `ngx-decaf-harness-settings-item`. The row takes the label and the helper of the field, and the
- * library control is drawn without them. Values, validation, buttons and submit stay those of
+ * @summary The library form with another layout: the fields are the rows of a
+ * `ngx-decaf-harness-settings-section`. Values, validation, buttons and submit stay those of
  * `DcfCrudFormComponent`. The settings page gives it to the renderer as the tag of the model.
  */
-import { ChangeDetectionStrategy, Component, computed } from "@angular/core";
+import { ChangeDetectionStrategy, Component, input, output } from "@angular/core";
 import { ReactiveFormsModule } from "@angular/forms";
 import {
   DcfButtonComponent,
   DcfCrudFormComponent,
   DcfIconComponent,
-  DcfRendererComponent,
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsItemComponent } from "../harness-settings-item/harness-settings-item.component";
+import { DcfHarnessSettingsSectionComponent } from "../harness-settings-section/harness-settings-section.component";
 import { harnessSettingsFormTheme } from "./theme";
 
 /**
@@ -31,9 +29,8 @@ import { harnessSettingsFormTheme } from "./theme";
   standalone: true,
   imports: [
     DcfButtonComponent,
-    DcfHarnessSettingsItemComponent,
+    DcfHarnessSettingsSectionComponent,
     DcfIconComponent,
-    DcfRendererComponent,
     DcfTranslatePipe,
     ReactiveFormsModule,
   ],
@@ -45,18 +42,24 @@ export class DcfHarnessSettingsFormComponent extends DcfCrudFormComponent {
   /** Class slots of this layout; the inherited `theme` input is the one of the library form. */
   protected readonly formTheme = harnessSettingsFormTheme;
 
-  /** One row per field: its label and helper, and its definition without them. */
-  protected readonly fields = computed(() =>
-    this.decoratedChildren().map((definition, index) => {
-      const { label, helperText, ...props } = (definition.props ??
-        {}) as Record<string, unknown>;
-      return {
-        key: String(props["name"] ?? index),
-        label: String(label ?? ""),
-        helperText: helperText ? String(helperText) : undefined,
-        required: props["required"] === true,
-        definition: { ...definition, props } as typeof definition,
-      };
-    })
-  );
+  /**
+   * Whether each change is saved on its own, with no Update button. The settings page asks for it
+   * through the render globals, and the form says when a value is ready with a `commitEvent`.
+   */
+  readonly autosave = input(false);
+
+  /** A value is ready to be saved; the renderer reports it by the name of this output. */
+  readonly commitEvent = output<void>();
+
+  /** Reports that a value is ready to be saved. */
+  protected commit(event?: Event): void {
+    event?.preventDefault();
+    if (this.autosave()) this.commitEvent.emit();
+  }
+
+  /** Text and numbers are ready when the field is left or on Enter, not at each key; a switch, at once. */
+  protected commitText(event: Event): void {
+    if (event.type === "change" || event.target instanceof HTMLInputElement)
+      this.commit();
+  }
 }

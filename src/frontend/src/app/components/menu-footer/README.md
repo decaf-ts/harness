@@ -11,8 +11,8 @@ App-level tools projected by `AppComponent` into the root shell left menu footer
 ## Behavior
 
 - Fixed control order: theme, language, settings, logout (settings always above logout). Route rule: `/settings` shows only logout, `/workspace` shows theme, settings and logout (language hidden), every other route all four.
-- Theme is a three-way preference (`light`, `dark`, `system`; default `system`) backed by
-  `ThemeModeService` over `NgxMediaService`. Persistence is the library key
+- Theme is `ngx-decaf-harness-theme-mode` (`@harness/ui`), the same button group as in the settings:
+  `light`, `dark`, `system` (default). `system` also returns to the default palette. Persistence is the library key
   `dcf-color-scheme`; `system` is the absence of the key.
 - Language reuses the library `DcfLangToggleButtonComponent` (`mode="full"` expanded, `mode="icon"`
   collapsed; library key `dcf-lang`). The collapsed control receives a `theme` override

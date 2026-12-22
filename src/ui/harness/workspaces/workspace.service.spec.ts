@@ -89,6 +89,42 @@ describe('WorkspaceService fork and rewind', () => {
     expect(api.selectSessionPermission).toHaveBeenLastCalledWith('source', 'full');
   });
 
+  it('applies the default mode with the first message of a new conversation, and only there', async () => {
+    const chat = TestBed.inject(AgentChatService) as unknown as { send: ReturnType<typeof vi.fn>; sessionId?: string };
+    chat.send = vi.fn().mockResolvedValue(undefined);
+    api.selectSessionPermission.mockImplementation(async (_id: string, mode: string) => ({ mode, enforced: true }));
+    service.setNewSessionMode('agent');
+    await service.sendMessage('in a conversation that exists');
+    expect(api.selectSessionPermission).not.toHaveBeenCalled();
+
+    await service.newSession();
+    const id = service.activeSessionId()!;
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.approvalMode()).toBe('agent'));
+    expect(api.selectSessionPermission).not.toHaveBeenCalled();
+    await service.sendMessage('first');
+    expect(api.selectSessionPermission).toHaveBeenCalledExactlyOnceWith(id, 'agent');
+    await service.sendMessage('second');
+    expect(api.selectSessionPermission).toHaveBeenCalledTimes(1);
+
+    await service.newSession();
+    service.selectApprovalMode('auto');
+    await service.sendMessage('chosen by hand');
+    expect(api.selectSessionPermission).toHaveBeenLastCalledWith(service.activeSessionId(), 'auto');
+    expect(api.selectSessionPermission).toHaveBeenCalledTimes(2);
+  });
+
+  it('queues a message during a turn, or stops the turn and sends it next', async () => {
+    const chat = TestBed.inject(AgentChatService) as unknown as { cancel: ReturnType<typeof vi.fn>; running: ReturnType<typeof signal<boolean>> };
+    chat.cancel = vi.fn().mockResolvedValue(undefined);
+    chat.running.set(true);
+    await service.sendMessage('later');
+    expect(chat.cancel).not.toHaveBeenCalled();
+    await service.sendMessage('now', [], true);
+    expect(chat.cancel).toHaveBeenCalledTimes(1);
+    expect(service.queued().map(({ text }) => text)).toEqual(['now', 'later']);
+  });
+
   it('never applies the waiting mode to a conversation opened after the request', async () => {
     api.selectSessionPermission.mockRejectedValue({ code: 401 });
     service.selectApprovalMode('full');

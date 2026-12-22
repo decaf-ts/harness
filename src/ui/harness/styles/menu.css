@@ -55,10 +55,11 @@ ngx-decaf-imenu ion-menu.dcf-imenu.dcf-fixed .dcf-menu-panel {
   }
 }
 
-/* Mobile drawer uses the suggestion's mobile sidebar width. */
+/* Mobile drawer uses the suggestion's mobile sidebar width, for the ion-menu and its panel alike:
+   a narrower panel leaves a strip of the ion-menu background on its right. */
 @media (max-width: 1199.98px) {
-  ngx-decaf-imenu ion-menu.dcf-imenu {
-    --width: var(--dcf-harness-size-sidebar-mobile);
+  ngx-decaf-imenu {
+    --dcf-harness-size-sidebar-default: var(--dcf-harness-size-sidebar-mobile);
   }
 }
 

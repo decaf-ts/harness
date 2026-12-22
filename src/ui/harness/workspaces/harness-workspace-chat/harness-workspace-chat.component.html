@@ -4,7 +4,7 @@
       <div [class]="theme.error" role="alert" data-testid="workspace-chat-error">{{ message }}</div>
     }
   }
-  <div [class]="theme.transcriptArea">
+  <div [class]="theme.transcriptArea" [style.--dcf-harness-chat-font-size]="chatFontSize()">
     <ngx-decaf-chat-conversation
       [className]="theme.conversation"
       [theme]="conversationTheme"
@@ -92,6 +92,7 @@
               [codeBlockTheme]="codeBlockTheme"
               [groupTools]="true"
               [toolTheme]="toolTheme"
+              [toolDetail]="workDetail()"
               [sessionId]="sessionId"
             />
             <div [class]="message.role === 'user' ? theme.userActions : theme.assistantActions" data-slot="message-actions">
@@ -265,6 +266,7 @@
       [slashActiveDescendant]="menuActiveDescendant()"
       (valueChange)="handleDraftChange($event)"
       (send)="handleSend($event)"
+      (sendAlternate)="handleSend($event, true)"
       (stop)="handleStop()"
       (atQuery)="handleAtQuery($event)"
       (atNavigate)="handleAtNavigate($event)"

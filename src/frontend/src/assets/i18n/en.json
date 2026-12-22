@@ -2593,10 +2593,6 @@
     "toggleFooter": "Toggle footer",
     "menuFooter": {
       "label": "Shell tools",
-      "theme": "Theme",
-      "themeLight": "Light",
-      "themeDark": "Dark",
-      "themeSystem": "System",
       "settings": "Settings",
       "logout": "Log out"
     },
@@ -2744,9 +2740,7 @@
       }
     },
     "menu": {
-      "appearance": "Appearance",
-      "workspace": "Workspace",
-      "branding": "Branding",
+      "general": "General",
       "skills": "Skills",
       "providers": "Providers",
       "hooks": "Hooks",
@@ -3032,6 +3026,54 @@
         "commandFileUnreadable": "The command file could not be read.",
         "tooLarge": "The command is larger than 100 kB.",
         "changedOnDisk": "The command file changed on disk. Refresh the list and try again."
+      }
+    },
+    "general": {
+      "tabs": {
+        "general": "General",
+        "theme": "Theme"
+      },
+      "sections": {
+        "preferences": "Globals",
+        "workspace": "Workspace",
+        "files": "File mentions"
+      }
+    },
+    "preferences": {
+      "sessionPermission": {
+        "label": "Default session permission",
+        "description": "Choose the default permission mode for new sessions",
+        "options": {
+          "server": "Server default"
+        }
+      },
+      "language": {
+        "label": "Language",
+        "options": {
+          "en": "English",
+          "pt": "Português"
+        }
+      },
+      "fontSize": {
+        "label": "Font size",
+        "description": "Text size in pixels. It affects only the content of the conversation."
+      },
+      "workDetail": {
+        "label": "Work details",
+        "description": "Choose how much detail to show for tool calls",
+        "options": {
+          "standard": "Standard",
+          "detailed": "Detailed",
+          "verbose": "Verbose"
+        }
+      },
+      "busySend": {
+        "label": "Send behaviour while busy",
+        "description": "What Enter and the Send button do while the agent is running; Cmd/Ctrl+Enter does the other",
+        "options": {
+          "queue": "Queue",
+          "interrupt": "Stop and send"
+        }
       }
     }
   },

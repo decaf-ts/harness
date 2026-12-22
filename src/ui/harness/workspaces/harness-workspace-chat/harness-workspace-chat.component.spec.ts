@@ -12,7 +12,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NgxMediaService, NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BUILTIN_COMMAND_DEFINITION_IDS } from '@decaf-ts/harness/shared';
+import { BUILTIN_COMMAND_DEFINITION_IDS, DEFAULT_GENERAL_PREFERENCES } from '@decaf-ts/harness/shared';
 import type { CommandDescriptor, SkillCatalogEntry } from '@decaf-ts/harness/shared';
 import { WORKSPACE_FILES_CHAT } from '@decaf-ts/harness-files/ui';
 import { AGENT_COMMAND_TRANSPORT, AGENT_SKILL_TRANSPORT, AgentChatService, DcfHarnessClientCommandsService, agentChatMessagesFromUI } from '@harness/agent';
@@ -64,7 +64,7 @@ describe('HarnessWorkspaceChatComponent message ids', () => {
         provideRouter([]),
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: HARNESS_WORKSPACE_API, useValue: {} },
-        { provide: HarnessPreferencesService, useValue: {} },
+        { provide: HarnessPreferencesService, useValue: { general: signal({ ...DEFAULT_GENERAL_PREFERENCES }) } },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
         { provide: WorkspaceService, useValue: page },
         {
@@ -163,7 +163,7 @@ describe('HarnessWorkspaceChatComponent roll back against the session log', () =
         provideRouter([]),
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: HARNESS_WORKSPACE_API, useValue: api },
-        { provide: HarnessPreferencesService, useValue: {} },
+        { provide: HarnessPreferencesService, useValue: { general: signal({ ...DEFAULT_GENERAL_PREFERENCES }) } },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
         {
@@ -434,6 +434,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
           provide: HarnessPreferencesService,
           useValue: {
             branding: signal({ heroHeadline: '', heroBadge: '' }),
+            general: signal({ ...DEFAULT_GENERAL_PREFERENCES }),
             workspace: signal({ turnRailThreshold: 0 }),
           },
         },
@@ -1498,7 +1499,7 @@ describe('HarnessWorkspaceChatComponent composer reference', () => {
         provideRouter([]),
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: HARNESS_WORKSPACE_API, useValue: {} },
-        { provide: HarnessPreferencesService, useValue: {} },
+        { provide: HarnessPreferencesService, useValue: { general: signal({ ...DEFAULT_GENERAL_PREFERENCES }) } },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
         { provide: WorkspaceService, useValue: page },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
@@ -1515,12 +1516,12 @@ describe('HarnessWorkspaceChatComponent composer reference', () => {
 
   it('sends the block after the draft, or alone, and then drops the chip', async () => {
     await component.handleSend('look at this');
-    expect(page.sendMessage).toHaveBeenLastCalledWith('look at this\n\nBLOCK', []);
+    expect(page.sendMessage).toHaveBeenLastCalledWith('look at this\n\nBLOCK', [], false);
     expect(store.readReference('session-1')).toBeUndefined();
 
     store.writeReference('session-1', reference);
     await component.handleSend('');
-    expect(page.sendMessage).toHaveBeenLastCalledWith('BLOCK', []);
+    expect(page.sendMessage).toHaveBeenLastCalledWith('BLOCK', [], false);
   });
 
   it('keeps the chip when the send fails', async () => {
@@ -1535,7 +1536,7 @@ describe('HarnessWorkspaceChatComponent composer reference', () => {
   it('keeps the chip in its own conversation', async () => {
     page.activeSessionId.set('session-2');
     await component.handleSend('other');
-    expect(page.sendMessage).toHaveBeenLastCalledWith('other', []);
+    expect(page.sendMessage).toHaveBeenLastCalledWith('other', [], false);
     expect(store.readReference('session-1')).toBe(reference);
   });
 });
