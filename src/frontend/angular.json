@@ -173,22 +173,10 @@
             "tsConfig": "tsconfig.spec.json",
             "include": [
               "**/*.spec.ts",
-              "../../../plugins/browser/src/ui/**/*.spec.ts",
-              "../../../plugins/terminal/src/ui/**/*.spec.ts",
-              "../../ui/harness/workspaces/harness-workspace-sessions-list/**/*.spec.ts",
-              "../../ui/harness/workspaces/workspace.service.spec.ts",
-              "../../ui/harness/workspaces/harness-workspace-chat/**/*.spec.ts",
-              "../../ui/agent/services/AgentChatService.spec.ts",
-              "../../ui/agent/services/AgentChatLegacyChatTransportAdapter.spec.ts",
-              "../../ui/agent/services/agentEnvelopeChunks.spec.ts",
-              "../../ui/harness/modal/**/*.spec.ts",
-              "../../ui/harness/path-input/**/*.spec.ts",
-              "../../ui/agent/components/chat-skill-row/**/*.spec.ts",
-              "../../ui/agent/components/chat-reference-text/**/*.spec.ts",
-              "../../ui/agent/components/chat-message/**/*.spec.ts",
-              "../../ui/agent/components/harness-skill-source-preview/**/*.spec.ts",
-              "../../ui/harness/right-panel/**/*.spec.ts"
+              "../../ui/**/*.spec.ts",
+              "../../../plugins/*/src/ui/**/*.spec.ts"
             ],
+            "providersFile": "src/test-providers.ts",
             "runnerConfig": "src/vitest.config.ts",
             "setupFiles": [
               "src/test-setup.ts"

@@ -23,30 +23,16 @@
   "include": [
     "src/**/*.d.ts",
     "src/**/*.spec.ts",
-    "../ui/harness/theme/**/*.spec.ts",
-    "../ui/harness/open-with/**/*.spec.ts",
-    "../ui/harness/modal/**/*.spec.ts",
-    "../ui/harness/path-input/**/*.spec.ts",
-    "../../plugins/browser/src/ui/**/*.spec.ts",
-    "../../plugins/terminal/src/ui/**/*.spec.ts",
-    "../ui/harness/workspaces/harness-workspace-topbar-host/**/*.spec.ts",
-    "../ui/harness/workspaces/harness-new-workspace-dialog/**/*.spec.ts",
-    "../ui/harness/workspaces/harness-workspaces-list/**/*.spec.ts",
-    "../ui/harness/workspaces/harness-workspace-sessions-list/**/*.spec.ts",
-    "../ui/harness/workspaces/workspace.service.spec.ts",
-    "../ui/harness/workspaces/harness-workspace-chat/**/*.spec.ts",
-    "../ui/agent/services/AgentChatService.spec.ts",
-    "../ui/agent/services/AgentChatLegacyChatTransportAdapter.spec.ts",
-    "../ui/agent/services/agentEnvelopeChunks.spec.ts",
-    "../ui/agent/components/chat-skill-row/**/*.spec.ts",
-    "../ui/agent/components/chat-reference-text/**/*.spec.ts",
-    "../ui/agent/components/chat-message/**/*.spec.ts",
-    "../ui/agent/components/harness-skill-source-preview/**/*.spec.ts",
-    "../ui/harness/right-panel/**/*.spec.ts",
+    "../ui/**/*.spec.ts",
+    "../../plugins/*/src/ui/**/*.spec.ts",
+    "src/test-providers.ts",
+    "../../node_modules/vitest/globals.d.ts",
     "src/test-setup.ts",
     "src/polyfills.ts",
     "src/zone-flags.ts",
     "../../node_modules/@decaf-ts/**/*.d.ts",
     "../../plugins/open-with/src/shared/**/*.ts"
-  ]
+  ],
+  // node_modules links to plugins/*: a folder reached through the link is skipped when plugins/* is read.
+  "exclude": ["node_modules", "../../dist", "../../node_modules/@decaf-ts/harness-*"]
 }

@@ -19,6 +19,8 @@ export default defineConfig({
     },
   },
   test: {
+    // The axe and compiled-stylesheet specs take 1 to 5 s on a busy machine.
+    testTimeout: 20_000,
     server: {
       deps: {
         inline: [/@ionic\//, /@decaf-ts\/for-angular/],
