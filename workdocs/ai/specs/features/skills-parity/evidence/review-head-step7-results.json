@@ -1,0 +1,47 @@
+{
+  "beforeRestart": [
+    {
+      "id": "agent-chat-1797911105557-1:3",
+      "initial": true,
+      "complete": true,
+      "names": [
+        "only-model",
+        "review-pr"
+      ],
+      "digest": "8478f5794b21"
+    },
+    {
+      "id": "agent-chat-1797911105557-1:52",
+      "initial": false,
+      "complete": true,
+      "names": [
+        "only-model"
+      ],
+      "digest": "db93267a6b04"
+    }
+  ],
+  "afterRestart": [
+    {
+      "id": "agent-chat-1797911105557-1:3",
+      "initial": true,
+      "complete": true,
+      "names": [
+        "only-model",
+        "review-pr"
+      ],
+      "digest": "8478f5794b21"
+    },
+    {
+      "id": "agent-chat-1797911105557-1:52",
+      "initial": false,
+      "complete": true,
+      "names": [
+        "only-model"
+      ],
+      "digest": "db93267a6b04"
+    }
+  ],
+  "initialCountBefore": 1,
+  "initialCountAfter": 1,
+  "sameCatalogEvents": true
+}
