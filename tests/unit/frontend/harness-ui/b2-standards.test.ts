@@ -13,7 +13,18 @@ const B2_FOLDERS = [
   "src/ui/harness/projects/harness-workspace-picker",
   "src/ui/harness/workspaces/harness-workspace-sessions-list",
   "src/ui/harness/workspaces/harness-workspaces-page",
+  "src/ui/harness/workspaces/harness-new-workspace-dialog",
 ];
+
+/**
+ * Folders that received markup extracted from a B2 folder after the base commit. Their
+ * `data-testid` hooks count for the folder they came from, so a move is not read as a loss.
+ */
+const EXTRACTED_FOLDERS: Record<string, string[]> = {
+  "src/ui/harness/workspaces/harness-workspaces-page": [
+    "src/ui/harness/workspaces/harness-new-workspace-dialog",
+  ],
+};
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
 const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
@@ -115,13 +126,13 @@ describe("batch B2 standards and native elements", () => {
       const baseCount = baseFiles.reduce((total, file) => {
         return total + (git(["show", `${BASE_COMMIT}:${file}`]).match(/data-testid/g)?.length ?? 0);
       }, 0);
-      const currentFiles = walk(folder).filter(
-        (file) => /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts")
-      );
+      const currentFiles = [folder, ...(EXTRACTED_FOLDERS[folder] ?? [])]
+        .flatMap((current) => walk(current))
+        .filter((file) => /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const currentCount = currentFiles.reduce((total, file) => {
         return total + (read(file).match(/data-testid/g)?.length ?? 0);
       }, 0);
-      expect(currentCount).toBeGreaterThanOrEqual(baseCount);
+      expect({ folder, lost: Math.max(0, baseCount - currentCount) }).toEqual({ folder, lost: 0 });
     }
   });
 
