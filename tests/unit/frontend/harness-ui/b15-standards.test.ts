@@ -189,7 +189,7 @@ describe("batch B15 standards (agent chat message family)", () => {
     expect(message).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
     expect(message).toMatch(/pending:\s*'border-dashed'/);
     expect(message).not.toMatch(/opacity-\d/);
-    expect(message).toContain("succeeded: 'text-[var(--dcf-harness-color-success)]'");
+    expect(message).toContain("succeeded: 'text-[var(--dcf-harness-color-text-success)]'");
     expect(message).toContain("failed: 'text-[var(--dcf-harness-color-text-danger)]'");
     const nested = read("src/ui/agent/components/chat-nested-agent/theme.ts");
     expect(nested).toContain("border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)]");
@@ -203,7 +203,7 @@ describe("batch B15 standards (agent chat message family)", () => {
     expect(notification).toContain("border-[var(--dcf-harness-color-danger)]");
     const reasoning = read("src/ui/agent/components/chat-reasoning/theme.ts");
     expect(reasoning).toContain("text-[var(--dcf-harness-fg-muted)]");
-    expect(reasoning).toContain("text-[var(--dcf-harness-color-success)]");
+    expect(reasoning).toContain("text-[var(--dcf-harness-color-text-success)]");
     expect(reasoning).toContain("border-[var(--dcf-harness-color-border)] pl-3");
     expect(reasoning).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
     const reference = read("src/ui/agent/components/chat-reference-text/theme.ts");

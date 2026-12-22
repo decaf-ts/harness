@@ -45,7 +45,7 @@ export const chatNestedAgentTheme = {
     running:
       'border border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)]',
     success:
-      'border border-[var(--dcf-harness-color-success)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-success)]',
+      'border border-[var(--dcf-harness-color-success)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-text-success)]',
     failed:
       'border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-text-danger)]',
     suspended:

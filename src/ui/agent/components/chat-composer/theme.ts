@@ -40,7 +40,8 @@ export const chatComposerTheme = {
     primary: 'bg-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-color-primary-contrast)]',
     secondary: 'bg-secondary-light-500 text-white',
     tertiary: 'bg-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-color-primary-contrast)]',
-    success: 'bg-[var(--dcf-harness-color-success)] text-white',
+    success:
+      'bg-[var(--dcf-harness-color-success)] text-[var(--dcf-harness-fg)] dark:text-[var(--dcf-harness-bg)]',
     warning: 'bg-[var(--dcf-harness-color-warning)] text-white',
     info: 'bg-secondary-light-500 text-white',
     danger: 'bg-[var(--dcf-harness-color-danger)] text-[var(--dcf-harness-alias-text-on-danger)]',

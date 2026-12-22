@@ -342,7 +342,7 @@ describe('DcfChatTelemetryComponent', () => {
       );
     }
     expectSlot(element(mount({ roundtrips: [], open: true })), 'empty', chatTelemetryTheme.empty);
-    expect(chatTelemetryTheme.statusTone.succeeded).toBe('text-[var(--dcf-harness-color-success)]');
+    expect(chatTelemetryTheme.statusTone.succeeded).toBe('text-[var(--dcf-harness-color-text-success)]');
     expect(chatTelemetryTheme.trigger).toContain('focus-visible:outline-[var(--dcf-harness-alias-border-focus)]');
     expect(chatTelemetryTheme.json).toContain('focus-visible:outline-[var(--dcf-harness-alias-border-focus)]');
   });

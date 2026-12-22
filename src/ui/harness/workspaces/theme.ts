@@ -206,13 +206,13 @@ export const harnessWorkspaceSessionTheme = {
   pill:
     'inline-flex items-center rounded-full bg-[var(--dcf-harness-bg-2)] px-1.5 py-0.5 text-[0.68rem] font-semibold text-[var(--dcf-harness-fg)]',
   pillDone:
-    'inline-flex items-center rounded-full bg-[var(--dcf-harness-bg-2)] px-1.5 py-0.5 text-[0.68rem] font-semibold text-[var(--dcf-harness-color-success)]',
+    'inline-flex items-center rounded-full bg-[var(--dcf-harness-bg-2)] px-1.5 py-0.5 text-[0.68rem] font-semibold text-[var(--dcf-harness-color-text-success)]',
   pillError:
     'inline-flex items-center rounded-full bg-[var(--dcf-harness-bg-2)] px-1.5 py-0.5 text-[0.68rem] font-semibold text-[var(--dcf-harness-color-text-danger)]',
   pre: 'm-0 max-h-[220px] overflow-auto break-words whitespace-pre-wrap border-t border-[var(--dcf-harness-color-border)] p-2 font-mono text-[0.72rem]',
   diff: 'max-h-[240px] overflow-auto border-t border-[var(--dcf-harness-color-border)] font-mono text-[0.72rem]',
   diffRow: 'whitespace-pre px-2',
-  diffAdd: 'whitespace-pre bg-[var(--dcf-harness-bg-2)] px-2 text-[var(--dcf-harness-color-success)]',
+  diffAdd: 'whitespace-pre bg-[var(--dcf-harness-bg-2)] px-2 text-[var(--dcf-harness-color-text-success)]',
   diffDel: 'whitespace-pre bg-[var(--dcf-harness-bg-2)] px-2 text-[var(--dcf-harness-color-text-danger)]',
   diffFile: 'whitespace-pre px-2 font-semibold text-[var(--dcf-harness-fg-muted)]',
   pending: 'm-0 text-[0.78rem] text-[var(--dcf-harness-fg-muted)]',
@@ -224,7 +224,7 @@ export const harnessWorkspaceSessionTheme = {
   panel: 'flex min-h-0 flex-col gap-2 overflow-auto',
   changedRow: 'flex items-center gap-1.5 text-[0.78rem]',
   changedPath: 'flex-1 break-all font-mono',
-  countAdd: 'text-[var(--dcf-harness-color-success)]',
+  countAdd: 'text-[var(--dcf-harness-color-text-success)]',
   countDel: 'text-[var(--dcf-harness-color-text-danger)]',
   cost: 'flex items-center justify-between gap-1.5 text-[0.78rem]',
   costLabel: 'inline-flex items-baseline gap-1 font-medium',

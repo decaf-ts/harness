@@ -110,7 +110,7 @@ export const harnessDecisionsTheme = {
   status:
     'ml-auto rounded-[5px] bg-[var(--dcf-harness-bg-2)] px-[7px] text-[9.5px] font-[650] uppercase',
   statusTone: {
-    pass: 'text-[var(--dcf-harness-color-success)]',
+    pass: 'text-[var(--dcf-harness-color-text-success)]',
     fail: 'text-[var(--dcf-harness-color-text-danger)]',
   },
   accent: {

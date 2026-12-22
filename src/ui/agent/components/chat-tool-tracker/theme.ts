@@ -59,7 +59,7 @@ export const chatToolTrackerTheme = {
   description: 'mt-1 text-sm text-[var(--dcf-harness-fg-muted)]',
   stepState: {
     complete:
-      'border border-[var(--dcf-harness-color-success)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-success)]',
+      'border border-[var(--dcf-harness-color-success)] bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-text-success)]',
     active:
       'border border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)]',
     pending:

@@ -341,6 +341,7 @@
   --dcf-harness-color-text-settings-placeholder: oklch(0.48 0 0);
   --dcf-harness-color-text-settings-row: oklch(0.18 0 0);
   --dcf-harness-color-text-settings-title: oklch(0.18 0 0);
+  --dcf-harness-color-text-success: #166534;
   --dcf-harness-color-text-terminal: #3d3d3d;
   --dcf-harness-color-text-terminal-dim: #757575;
   --dcf-harness-color-text-topbar: oklch(0.18 0 0);
@@ -1070,6 +1071,7 @@
   --dcf-harness-color-text-settings-placeholder: oklch(0.72 0.002 250);
   --dcf-harness-color-text-settings-row: oklch(0.97 0.002 250);
   --dcf-harness-color-text-settings-title: oklch(0.97 0.002 250);
+  --dcf-harness-color-text-success: #4ade80;
   --dcf-harness-color-text-terminal: #d6d6d6;
   --dcf-harness-color-text-terminal-dim: #8e8e8e;
   --dcf-harness-color-text-topbar: oklch(0.97 0.002 250);

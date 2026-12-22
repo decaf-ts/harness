@@ -32,7 +32,7 @@ export const chatArtifactTheme = {
     image:
       'border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
     sheet:
-      'border-[var(--dcf-harness-color-success)] text-[var(--dcf-harness-color-success)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
+      'border-[var(--dcf-harness-color-success)] text-[var(--dcf-harness-color-text-success)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
   },
   icon: 'h-4 w-4 shrink-0',
   title: 'my-0 min-w-0 flex-1 truncate text-sm font-semibold',

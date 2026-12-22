@@ -127,7 +127,7 @@ export const chatMessageTheme = {
   meta: 'flex flex-wrap items-baseline gap-1.5',
   role: 'text-[0.68rem] uppercase tracking-widest text-[var(--dcf-harness-fg-muted)]',
   time: 'text-[0.66rem] text-[var(--dcf-harness-fg-muted)]',
-  streaming: 'text-[0.66rem] text-[var(--dcf-harness-color-success)]',
+  streaming: 'text-[0.66rem] text-[var(--dcf-harness-color-text-success)]',
   content: 'flex min-w-0 flex-col gap-1',
   text: 'm-0 whitespace-pre-wrap break-words text-sm leading-6',
   textUser: '',
@@ -179,7 +179,7 @@ export const chatMessageTheme = {
     pending: 'border-dashed',
   },
   toolState: {
-    succeeded: 'text-[var(--dcf-harness-color-success)]',
+    succeeded: 'text-[var(--dcf-harness-color-text-success)]',
     failed: 'text-[var(--dcf-harness-color-text-danger)]',
     running: 'text-[var(--dcf-harness-color-warning)]',
   },

@@ -43,9 +43,9 @@ export const chatProgressTheme = {
   row: 'flex min-w-0 items-center gap-2',
   icon: 'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--dcf-harness-color-warning)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-color-warning)] forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
   iconDone:
-    'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--dcf-harness-color-success)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-color-success)] forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
+    'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--dcf-harness-color-success)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-color-text-success)] forced-colors:border-[Highlight] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
   spinner: 'h-4 w-4',
-  doneIcon: 'h-4 w-4 text-[var(--dcf-harness-color-success)]',
+  doneIcon: 'h-4 w-4 text-[var(--dcf-harness-color-text-success)]',
   label: 'min-w-0 flex-1 break-words text-sm font-medium text-[var(--dcf-harness-fg)]',
   percent: 'ml-auto shrink-0 font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
   track:

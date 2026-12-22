@@ -80,7 +80,7 @@ export const chatTelemetryTheme = {
   statusTone: {
     queued: 'text-[var(--dcf-harness-fg-muted)]',
     running: 'text-[var(--dcf-harness-fg)]',
-    succeeded: 'text-[var(--dcf-harness-color-success)]',
+    succeeded: 'text-[var(--dcf-harness-color-text-success)]',
     failed: 'text-[var(--dcf-harness-color-text-danger)]',
   },
   turnRoot: 'dcf-chat-telemetry-turn min-w-0',

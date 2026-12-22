@@ -344,7 +344,7 @@ describe('DcfChatToolTrackerComponent', () => {
       }
     }
     expect([...renderedStates].sort()).toEqual(['active', 'cancelled', 'complete', 'pending']);
-    expect(chatToolTrackerTheme.stepState.complete).toContain('text-[var(--dcf-harness-color-success)]');
+    expect(chatToolTrackerTheme.stepState.complete).toContain('text-[var(--dcf-harness-color-text-success)]');
     expect(chatToolTrackerTheme.progress).toContain('focus-visible:outline-[var(--dcf-harness-alias-border-focus)]');
   });
 

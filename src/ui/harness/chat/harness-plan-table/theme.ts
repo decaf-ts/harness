@@ -83,7 +83,7 @@ export const harnessPlanTableTheme = {
   stateTone: {
     pending: 'text-[var(--dcf-harness-fg-muted)]',
     in_progress: 'text-[var(--dcf-harness-fg)]',
-    completed: 'text-[var(--dcf-harness-color-success)]',
+    completed: 'text-[var(--dcf-harness-color-text-success)]',
   },
   row: 'border-b border-[var(--dcf-harness-color-border)] last:border-b-0',
   cell: 'px-2.5 py-1.5 align-top',

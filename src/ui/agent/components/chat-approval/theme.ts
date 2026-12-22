@@ -49,7 +49,7 @@ export const chatApprovalTheme = {
   },
   statusChip: {
     pending: 'bg-[var(--dcf-harness-bg-1)] text-[var(--dcf-harness-color-warning)]',
-    approved: 'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-success)]',
+    approved: 'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-text-success)]',
     rejected: 'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-text-danger)]',
   },
 } as const satisfies IChatApprovalTheme;

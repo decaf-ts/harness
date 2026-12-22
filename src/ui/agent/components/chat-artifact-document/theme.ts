@@ -39,7 +39,7 @@ export const chatArtifactDocumentTheme = {
     loading:
       'border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
     succeeded:
-      'border-[var(--dcf-harness-color-success)] text-[var(--dcf-harness-color-success)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
+      'border-[var(--dcf-harness-color-success)] text-[var(--dcf-harness-color-text-success)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
     failed:
       'border-[var(--dcf-harness-color-danger)] text-[var(--dcf-harness-color-text-danger)] forced-colors:border-[Mark] forced-colors:text-[Mark]',
   },
@@ -59,7 +59,7 @@ export const chatArtifactDocumentTheme = {
     image:
       'border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
     sheet:
-      'border-[var(--dcf-harness-color-success)] text-[var(--dcf-harness-color-success)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
+      'border-[var(--dcf-harness-color-success)] text-[var(--dcf-harness-color-text-success)] forced-colors:border-[Highlight] forced-colors:text-[Highlight]',
   },
   title: 'my-0 min-w-0 flex-1 truncate text-sm font-semibold',
   version: 'shrink-0 text-xs text-[var(--dcf-harness-fg-muted)]',

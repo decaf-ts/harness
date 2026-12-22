@@ -196,7 +196,7 @@ describe("batch B16 standards", () => {
     expect(dialog).toContain("text-[var(--dcf-harness-fg-muted)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)]");
     expect(dialog).not.toContain("dark:hover:bg-teal-500");
     const telemetry = read("src/ui/agent/components/chat-telemetry/theme.ts");
-    expect(telemetry).toContain("succeeded: 'text-[var(--dcf-harness-color-success)]'");
+    expect(telemetry).toContain("succeeded: 'text-[var(--dcf-harness-color-text-success)]'");
     expect(telemetry).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
     const thinking = read("src/ui/agent/components/chat-thinking-message/theme.ts");
     expect(thinking).toContain("root: 'dcf-chat-thinking-message");
@@ -208,12 +208,12 @@ describe("batch B16 standards", () => {
     expect(thinkingScss).toContain("prefers-reduced-motion");
     expect(thinkingScss).toContain("[data-animated='true'] [data-slot='line']");
     const tool = read("src/ui/agent/components/chat-tool/theme.ts");
-    expect(tool).toContain("'output-available': 'text-[var(--dcf-harness-color-success)]'");
+    expect(tool).toContain("'output-available': 'text-[var(--dcf-harness-color-text-success)]'");
     expect(tool).toContain("'output-denied': 'text-[var(--dcf-harness-color-warning)]'");
     expect(tool).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
     expect(tool).not.toContain("status--busy");
     const tracker = read("src/ui/agent/components/chat-tool-tracker/theme.ts");
-    expect(tracker).toContain("text-[var(--dcf-harness-color-success)]");
+    expect(tracker).toContain("text-[var(--dcf-harness-color-text-success)]");
     expect(tracker).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
     expect(tracker).not.toContain("statusClass");
     const weather = read("src/ui/agent/components/chat-tool-weather/theme.ts");

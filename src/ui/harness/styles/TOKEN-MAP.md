@@ -238,7 +238,7 @@ Columns: `current-name` (current `--dcf-*` token in `tokens.css` before the S1 r
 | `--dcf-ease-out` | `--dcf-harness-alias-motion-ease` | `--dcf-alias-motion-ease` | `cubic-bezier(0.23, 1, 0.32, 1)` | `cubic-bezier(0.23, 1, 0.32, 1)` | `--dcf-ease-out` tokens.css:384 |
 | `--dcf-font-family-base` | `--dcf-harness-alias-font-family-text` | `--dcf-alias-font-family-text` | `"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif` | `"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif` | `--dcf-font-family-base` tokens.css:310 |
 
-## Table B — user-suggestion tokens with no for-angular role (new harness tokens, 434 rows)
+## Table B — user-suggestion tokens with no for-angular role (new harness tokens, 435 rows)
 
 Columns as Table A; the for-angular column is `— (new harness token)`.
 
@@ -425,6 +425,7 @@ Columns as Table A; the for-angular column is `— (new harness token)`.
 | `--dcf-color-text-command-muted` | `--dcf-harness-color-text-command-muted` | — (new harness token) | `oklch(0.48 0 0)` | `oklch(0.720 0.002 250)` | `--dcf-color-text-command-muted` tokens.css:204 |
 | `--dcf-color-text-command-placeholder` | `--dcf-harness-color-text-command-placeholder` | — (new harness token) | `oklch(0.48 0 0)` | `oklch(0.720 0.002 250)` | `--dcf-color-text-command-placeholder` tokens.css:205 |
 | `--dcf-color-text-danger` | `--dcf-harness-color-text-danger` | — (new harness token) | `#9d0006` | `#ff8a80` | `--dcf-color-text-danger` tokens.css:328, 1057 |
+| — (new harness token) | `--dcf-harness-color-text-success` | — (new harness token) | `#166534` | `#4ade80` | success text counterpart of `--dcf-color-text-danger` tokens.css:344, 1073 |
 | `--dcf-color-text-import-muted` | `--dcf-harness-color-text-import-muted` | — (new harness token) | `oklch(0.48 0 0)` | `oklch(0.720 0.002 250)` | `--dcf-color-text-import-muted` tokens.css:206 |
 | `--dcf-color-text-import-sep` | `--dcf-harness-color-text-import-sep` | — (new harness token) | `oklch(0.48 0 0)` | `oklch(0.720 0.002 250)` | `--dcf-color-text-import-sep` tokens.css:207 |
 | `--dcf-color-text-import-title` | `--dcf-harness-color-text-import-title` | — (new harness token) | `oklch(0.18 0 0)` | `oklch(0.970 0.002 250)` | `--dcf-color-text-import-title` tokens.css:208 |
@@ -706,5 +707,5 @@ values as the previous revision because the values did not change):
 | primary-foreground on danger (`--dcf-alias-text-on-danger` on `--dcf-color-danger`)                       | 7.90                       | 5.15                        | passes AA                                                                                                                          |
 | `--dcf-alias-state-*-strong` on background (success/danger/warning/working)                               | 7.18 / 13.25 / 7.63 / 9.54 | 12.29 / 8.23 / 7.26 / 10.35 | passes AA                                                                                                                          |
 | raw status tokens on background (warning, working)                                                        | 4.92 / 4.95                | 5.58 / 6.97                 | passes AA                                                                                                                          |
-| raw status tokens on background (success ready, in-review)                                                | 3.16 / 3.05                | 10.17 / 8.25                | **below 4.5 in light** — status text must use the `*-strong` variants or non-text indicators; reference palette ceiling documented |
+| raw status tokens on background (success ready, in-review)                                                | 3.16 / 3.05                | 10.17 / 8.25                | **below 4.5 in light** — status text uses `--dcf-harness-color-text-success` (`#166534` light, 6.26 on `bg-2`, 6.83 on `bg`) or the `*-strong` variants; raw status tokens stay non-text in light; reference palette ceiling documented |
 | `--dcf-alias-text-disabled` (`--dcf-harness-color-text-passive`) on background                            | 3.49                       | 2.71                        | below AA; inactive/disabled controls only (WCAG 1.4.3 exempts inactive components)                                                 |

@@ -319,7 +319,7 @@ describe('DcfChatToolComponent', () => {
       ...chatToolTheme.state['output-error'].matchAll(/(?:^|\s)(border-\[var\(--dcf-harness-color-[a-z-]+\)\])/g),
     ].map(([item]) => item.trim());
     expect(borderColors).toHaveLength(1);
-    expect(chatToolTheme.tone['output-available']).toContain('text-[var(--dcf-harness-color-success)]');
+    expect(chatToolTheme.tone['output-available']).toContain('text-[var(--dcf-harness-color-text-success)]');
     expect(chatToolTheme.tone['output-denied']).toContain('text-[var(--dcf-harness-color-warning)]');
     expect(chatToolTheme.trigger).toContain('focus-visible:outline-[var(--dcf-harness-alias-border-focus)]');
     style.remove();

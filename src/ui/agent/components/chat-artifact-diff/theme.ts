@@ -37,7 +37,7 @@ export const chatArtifactDiffTheme = {
   caption: 'min-w-0 flex-1 text-sm font-semibold',
   stats: 'inline-flex items-center gap-2',
   stat: 'inline-flex items-center gap-1 font-mono text-xs',
-  statAdded: 'text-[var(--dcf-harness-color-success)] forced-colors:text-[Highlight]',
+  statAdded: 'text-[var(--dcf-harness-color-text-success)] forced-colors:text-[Highlight]',
   statRemoved: 'text-[var(--dcf-harness-color-text-danger)] forced-colors:text-[Mark]',
   modes:
     'inline-flex items-center gap-1 rounded-lg border border-[var(--dcf-harness-color-border)] p-1 forced-colors:border-[CanvasText]',
@@ -55,7 +55,7 @@ export const chatArtifactDiffTheme = {
   lineState: {
     equal: 'text-[var(--dcf-harness-fg)] forced-colors:text-[CanvasText]',
     added:
-      'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-success)] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
+      'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-text-success)] forced-colors:bg-[Canvas] forced-colors:text-[Highlight]',
     removed:
       'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-text-danger)] forced-colors:bg-[Canvas] forced-colors:text-[Mark]',
     changed:

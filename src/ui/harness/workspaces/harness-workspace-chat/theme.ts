@@ -221,7 +221,7 @@ export const harnessWorkspaceMessageActionsTheme: Partial<IChatMessageActionsThe
   actionLabeled:
     'inline-flex h-7 min-h-0 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] border-0 bg-transparent px-2 text-[12px] leading-none text-[var(--dcf-harness-fg-muted)] transition-colors motion-reduce:duration-0! hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-logo)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none forced-colors:border-[ButtonText]',
   state: {
-    active: 'text-[var(--dcf-harness-color-success)]',
+    active: 'text-[var(--dcf-harness-color-text-success)]',
   },
   visibility: {
     always: '',
@@ -320,7 +320,7 @@ export const harnessWorkspaceToolTheme: Partial<IChatToolTheme> = {
     'flex items-center justify-between gap-2 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-3 py-1.5',
   diffPath: 'min-w-0 truncate font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
   diffCounts: 'shrink-0 whitespace-nowrap font-mono text-xs',
-  diffCountAdd: 'text-[var(--dcf-harness-color-success)]',
+  diffCountAdd: 'text-[var(--dcf-harness-color-text-success)]',
   diffCountRemove: 'text-[var(--dcf-harness-color-danger)]',
   diffLine: 'px-3 font-mono text-xs leading-5 whitespace-pre',
   diffAdd: 'bg-[var(--dcf-harness-alias-code-diff-added)] text-[var(--dcf-harness-fg)]',
