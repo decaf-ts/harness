@@ -142,6 +142,9 @@ describe("integration: pdm.ai connection test success with stored encrypted secr
       provider: "pdm.ai",
     });
 
+    // Saving the provider lists its models once, to detect the fast-tier ones.
+    expect(mockFetchImpl).toHaveBeenCalledTimes(1);
+    mockFetchImpl!.mockClear();
     bus.reset();
     const existsSpy = jest.spyOn(secrets, "exists");
     const retrieveSpy = jest.spyOn(secrets, "retrieve");

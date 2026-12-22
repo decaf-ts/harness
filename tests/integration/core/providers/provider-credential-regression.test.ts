@@ -21,6 +21,28 @@ import {
 } from "../../../../plugins/providers/tests/unit/support";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 
+// Saving a provider lists its models through the egress policy. Answer that request here, so the
+// suite never leaves the machine; a test that passes its own `fetchImpl` keeps it.
+jest.mock("@decaf-ts/integrations/web", () => {
+  const actual = jest.requireActual("@decaf-ts/integrations/web");
+  return {
+    ...actual,
+    egressFetch: (
+      input: string,
+      init: RequestInit = {},
+      options: Record<string, any> = {}
+    ) =>
+      actual.egressFetch(input, init, {
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ data: [] }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+        ...options,
+      }),
+  };
+});
+
 // Synthetic, non-secret canaries only. These values must never be real keys.
 const SECRET_A = "sk-test-provider-a-0000";
 const SECRET_B = "sk-test-provider-b-1111";
