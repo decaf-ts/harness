@@ -25,7 +25,7 @@ All routes answer 404 while the plugin is disabled, and use the authentication o
 
 | Route | Answer |
 | --- | --- |
-| `GET /browser/view/:viewId/stream?sessionId=` | Event stream of a view. Close codes: 4404 session gone, 4503 no browser, 1011 launch failed, 1012 browser restarted or closed, 1013 too many views |
+| `GET /browser/view/:viewId/stream?sessionId=` | Event stream of a view. Close codes: 4401 refused token, 4504 backend missing, 4404 session gone, 4503 no browser, 1011 launch failed, 1012 browser restarted or closed, 1013 too many views |
 | `POST /browser/view/:viewId/:command` | `{"ok": true}`; 404 without a stream, 409 too many views, 422 malformed command, 423 refused address |
 | `GET /browser/settings`, `PUT /browser/settings` | Settings with their defaults; 422 names the invalid field |
 | `GET /browser/chrome/status` | The browser found, or `no-chrome` with what was searched and how to install one |

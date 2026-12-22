@@ -114,8 +114,8 @@ interface IFeedConfig {
  * A backend-less dev fixture (`?browserFixture=1` or the `devFixture` input) is opt-in only and
  * never the default behaviour. The view is identified by its view id alone; `sessionId` is an
  * optional association passed to the backend when a session is open. With no feed source or a
- * missing backend route the panel renders a translated blocked notice (`unavailable`) instead of
- * an idle canvas.
+ * missing backend route, or with a token the server refuses, the panel renders a translated
+ * blocked notice (`unavailable` or `unauthorized`) instead of an idle canvas.
  * @class BrowserPanelComponent
  */
 @Dynamic()
