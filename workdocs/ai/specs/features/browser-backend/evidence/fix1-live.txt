@@ -1,0 +1,25 @@
+# Live check of fix round 1, server with a dummy HARNESS__AUTH__TOKEN, system Chrome, pretended download and libraries step (no download, no pkexec)
+# Frontend served from a copy of the committed tree without two export lines of src/ui/harness/public-api.ts: 6f516b0 exports a component that is not committed yet.
+no client token: stream 401
+after 12 s: stream requests 1 | panel: The server refused access to the browser Check the access token of this client, then open the panel again.
+focus after the libraries step: browser-check-again
+open at 0.9s frame 319x725 banner []
+reopen 1 at 1.1s frame 319x725 banner []
+reopen 2 at 1.4s frame 319x725 banner []
+reopen 3 at 1.6s frame 319x725 banner []
+reopen 4 at 1.8s frame 319x725 banner []
+reopen 5 at 2.1s frame 319x725 banner []
+reopen 6 at 2.3s frame 319x725 banner []
+reload 1 at 3.0s frame 319x725 banner []
+reload 2 at 3.5s frame 319x725 banner []
+reload 3 at 4.0s frame 319x725 banner []
+reload 4 at 4.6s frame 319x725 banner []
+reload 5 at 5.1s frame 319x725 banner []
+reload 6 at 5.6s frame 319x725 banner []
+14x GET /browser/view/ID/stream header=true tokenInUrl=false
+14x POST /browser/view/ID/open header=true tokenInUrl=false
+1x POST /browser/chrome/install header=true tokenInUrl=false
+1x GET /browser/chrome/install header=true tokenInUrl=false
+1x POST /browser/view/ID/resize header=true tokenInUrl=false
+1x POST /browser/view/ID/live header=true tokenInUrl=false
+refused answers: []
