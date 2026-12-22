@@ -62,6 +62,7 @@ describe('settings form save', () => {
       pluginStatuses: vi.fn().mockResolvedValue([]),
       setPluginEnabled: vi.fn(),
       aiProviders: vi.fn().mockResolvedValue([]),
+      listCustomProviders: vi.fn().mockResolvedValue([]),
       saveProviderSettings: vi.fn().mockResolvedValue({}),
     };
     preferences = { branding: vi.fn().mockReturnValue({}), saveBranding: vi.fn().mockResolvedValue(undefined) };
@@ -662,9 +663,9 @@ describe('settings form save', () => {
   });
 
   describe('providers settings', () => {
-    const provider = {
-      id: 'openai',
-      label: 'OpenAI',
+    const provider = (id = 'openai') => ({
+      id,
+      label: id === 'openai' ? 'OpenAI' : id,
       models: ['gpt-5-mini'],
       defaultModel: 'gpt-5-mini',
       baseUrl: 'https://api.openai.com/v1',
@@ -678,24 +679,61 @@ describe('settings form save', () => {
           },
         ],
       },
-    };
+    });
 
-    it('sends the entered settings to the providers endpoint when the form is saved', async () => {
-      api['aiProviders'].mockResolvedValue([provider]);
+    async function openProviders(): Promise<void> {
       await TestBed.inject(Router).navigateByUrl('/settings/providers');
       fixture = TestBed.createComponent(SettingsHostComponent);
       await until(() => expect(root().querySelector('[data-slot="settings-form"]')).not.toBeNull());
-      const form = root().querySelector<HTMLFormElement>('[data-slot="settings-form"]')!;
-      const input = form.querySelector<HTMLInputElement>('[name="baseUrl"]')!;
-      expect(input).toBeTruthy();
-      input.value = 'https://example.test/v1';
-      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    }
+
+    const providerForm = (): HTMLFormElement => root().querySelector<HTMLFormElement>('[data-slot="settings-form"]')!;
+    const providerSave = (): HTMLButtonElement | null =>
+      root().querySelector<HTMLButtonElement>('[data-testid="provider-settings-save"] button');
+
+    function submitProviderForm(value: string): void {
+      const input = providerForm().querySelector<HTMLInputElement>('[name="baseUrl"]')!;
+      input.value = value;
+      providerForm().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       fixture.detectChanges();
+    }
+
+    it('renders a built-in provider settings form read-only and hides the dead management buttons', async () => {
+      api['aiProviders'].mockResolvedValue([provider()]);
+      await openProviders();
+
+      expect(root().querySelector('[data-slot="settings-readonly"]')).not.toBeNull();
+      expect(providerForm().querySelector<HTMLInputElement>('[name="baseUrl"]')?.disabled).toBe(true);
+      expect(providerSave()).toBeNull();
+      expect(root().querySelector('[data-testid="providers-import"]')).toBeNull();
+      expect(root().querySelector('[data-testid="providers-add"]')).toBeNull();
+
+      submitProviderForm('https://example.test/v1');
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(api['saveProviderSettings']).not.toHaveBeenCalled();
+    });
+
+    it('saves a user-managed provider once at a time and releases the pending state', async () => {
+      api['listCustomProviders'].mockResolvedValue([{ id: 'custom-openai', models: ['gpt-5-mini'] }]);
+      api['aiProviders'].mockResolvedValue([provider('custom-openai')]);
+      const pending = deferred<unknown>();
+      api['saveProviderSettings'].mockReturnValue(pending.promise);
+      await openProviders();
+      await until(() => expect(providerSave()).not.toBeNull());
+
+      submitProviderForm('https://example.test/v1');
       await until(() =>
-        expect(api['saveProviderSettings']).toHaveBeenCalledWith('openai', {
+        expect(api['saveProviderSettings']).toHaveBeenCalledWith('custom-openai', {
           baseUrl: 'https://example.test/v1',
         })
       );
+      expect(providerSave()?.disabled).toBe(true);
+      submitProviderForm('https://second.test/v1');
+      expect(api['saveProviderSettings']).toHaveBeenCalledTimes(1);
+
+      pending.resolve({ id: 'custom-openai' });
+      await until(() => expect(success).toHaveBeenCalled());
+      await until(() => expect(providerSave()?.disabled).toBe(false));
     });
   });
 

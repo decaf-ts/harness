@@ -317,6 +317,35 @@ describe('HarnessProvidersPage', () => {
     expect(secret.value).toBe('');
   });
 
+  it('renders non-editable provider settings read-only with a note and no save action', () => {
+    const fixture = mount({ modelProviders: [SETTINGS_PROVIDER], settingsEditableIds: [] });
+    const emitted: HarnessProviderSettingsSave[] = [];
+    fixture.componentInstance.settingsSave.subscribe((event) => emitted.push(event));
+
+    const note = root(fixture).querySelector('[data-slot="settings-readonly"]');
+    expect(normalize(note?.textContent)).toBe(resolve(en, 'harness.ai.providers.settingsReadOnly'));
+    expect(fieldByName<HTMLInputElement>(fixture, 'region').disabled).toBe(true);
+    expect(form(fixture).querySelector('button[type="submit"]')).toBeNull();
+
+    form(fixture).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(emitted).toHaveLength(0);
+  });
+
+  it('disables Save with a loader while settingsSaving and keeps the fields editable', () => {
+    const fixture = mount({
+      modelProviders: [SETTINGS_PROVIDER],
+      settingsEditableIds: [SETTINGS_PROVIDER.id],
+      settingsSaving: true,
+    });
+    const save = root(fixture).querySelector('[data-testid="provider-settings-save"]');
+
+    expect(save).not.toBeNull();
+    expect(save!.querySelector('button')?.disabled).toBe(true);
+    expect(save!.querySelector('ngx-decaf-spinner')).not.toBeNull();
+    expect(normalize(save!.textContent)).toContain(resolve(en, 'harness.ai.providers.saving'));
+    expect(fieldByName<HTMLInputElement>(fixture, 'region').disabled).toBe(false);
+  });
+
   // -------------------------------------------------------------------------
   // Budget chip, per-provider spend meters, catalog filters and import action
   // (SAA-3982 rev 11 / SAA-4137).
@@ -524,8 +553,15 @@ describe('HarnessProvidersPage', () => {
     expect(normalize(bodyRows[0].textContent)).toBe(resolve(en, 'harness.ai.providers.catalogFilterEmpty'));
   });
 
-  it('emits importConfig when the import-config button is clicked', () => {
+  it('hides Import config and Add provider while provider management is off', () => {
     const fixture = mount({ catalog: BUDGET_CATALOG });
+
+    expect(root(fixture).querySelector('[data-testid="providers-import"]')).toBeNull();
+    expect(root(fixture).querySelector('[data-testid="providers-add"]')).toBeNull();
+  });
+
+  it('emits importConfig when the import-config button is clicked', () => {
+    const fixture = mount({ catalog: BUDGET_CATALOG, providerManagement: true });
     let emitted = 0;
     fixture.componentInstance.importConfig.subscribe(() => {
       emitted += 1;
