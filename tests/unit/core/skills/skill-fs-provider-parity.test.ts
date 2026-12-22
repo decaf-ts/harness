@@ -13,7 +13,7 @@ import {
   type SkillContent,
 } from "../../../../src/core/skills/SkillRegistryService";
 import { normalizeSkillPreferences } from "../../../../src/shared/settings";
-import { removeDir, tempDir } from "../tools/support";
+import { removeDir, tempDir, waitFor, waitForFsWatch } from "../tools/support";
 
 async function writeSkill(
   root: string,
@@ -264,6 +264,170 @@ describe("SkillFsProvider discovery parity", () => {
       expect(skippedWarnings).toHaveLength(3);
     } finally {
       warn.mockRestore();
+    }
+  });
+
+  it("loads and saves skills through symlinked project, user and custom roots while refusing an escaping symlink inside a symlinked root", async () => {
+    const home = join(base, "home");
+    process.env.HOME = home;
+    const realWorkspace = join(base, "real-workspace");
+    const realProjectSkills = join(base, "real-project-skills");
+    await mkdir(join(realWorkspace, ".harness"), { recursive: true });
+    await mkdir(realProjectSkills, { recursive: true });
+    await writeSkill(
+      realProjectSkills,
+      "project-linked",
+      "---\nname: project-linked\ndescription: project linked\n---\n\nPROJECT LINKED\n"
+    );
+    await symlink(realProjectSkills, join(realWorkspace, ".harness", "skills"));
+    const linkedWorkspace = join(base, "workspace-link");
+    await symlink(realWorkspace, linkedWorkspace);
+
+    const realUserHarness = join(base, "real-user-harness-skills");
+    const realUserAgents = join(base, "real-user-agents-skills");
+    await mkdir(realUserHarness, { recursive: true });
+    await mkdir(realUserAgents, { recursive: true });
+    await mkdir(join(home, ".decaf-harness"), { recursive: true });
+    await mkdir(join(home, ".agents"), { recursive: true });
+    await writeSkill(
+      realUserHarness,
+      "user-linked",
+      "---\nname: user-linked\ndescription: user linked\n---\n\nUSER LINKED\n"
+    );
+    await writeSkill(
+      realUserAgents,
+      "user-agents-linked",
+      "---\nname: user-agents-linked\ndescription: user agents linked\n---\n\nUSER AGENTS LINKED\n"
+    );
+    await symlink(realUserHarness, join(home, ".decaf-harness", "skills"));
+    await symlink(realUserAgents, join(home, ".agents", "skills"));
+
+    const realCustom = join(base, "real-custom-skills");
+    await mkdir(realCustom, { recursive: true });
+    await writeSkill(
+      realCustom,
+      "custom-linked",
+      "---\nname: custom-linked\ndescription: custom linked\n---\n\nCUSTOM LINKED\n"
+    );
+    const linkedCustom = join(base, "custom-link");
+    await symlink(realCustom, linkedCustom);
+
+    const outside = join(base, "outside");
+    await mkdir(outside, { recursive: true });
+    await writeSkill(
+      outside,
+      "escape",
+      "---\nname: escape\ndescription: escape\n---\n\nESCAPE\n"
+    );
+    await symlink(join(outside, "escape"), join(realProjectSkills, "escape"));
+
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const registry = new SkillRegistryService();
+      const provider = new SkillFsProvider({
+        workspaceRoot: linkedWorkspace,
+        customRoots: [linkedCustom],
+        watch: false,
+      });
+      providers.push(registry.registerProvider(provider));
+      registry.configure(
+        normalizeSkillPreferences({
+          customRoots: [linkedCustom],
+          watch: false,
+        })
+      );
+
+      const snapshot = await registry.snapshot();
+      expect(snapshot.complete).toBe(true);
+      const byName = new Map(snapshot.skills.map((entry) => [entry.name, entry]));
+      expect([...byName.keys()].sort()).toEqual([
+        "custom-linked",
+        "project-linked",
+        "user-agents-linked",
+        "user-linked",
+      ]);
+      expect(byName.get("project-linked")?.source).toBe("project");
+      expect(byName.get("user-linked")?.source).toBe("user");
+      expect(byName.get("user-agents-linked")?.source).toBe("user-agents");
+      expect(byName.get("custom-linked")?.source).toBe("custom");
+      expect(byName.has("escape")).toBe(false);
+      for (const [name, expected] of [
+        ["project-linked", "PROJECT LINKED"],
+        ["user-linked", "USER LINKED"],
+        ["user-agents-linked", "USER AGENTS LINKED"],
+        ["custom-linked", "CUSTOM LINKED"],
+      ] as const) {
+        const loaded = await registry.load(name);
+        expect({ name, content: loaded.content }).toEqual({
+          name,
+          content: expect.stringContaining(expected),
+        });
+      }
+      await expect(registry.load("escape")).rejects.toThrow(/SKILL_NOT_FOUND/);
+
+      await registry.save("saved-through-link", "Saved body.", "custom");
+      expect(
+        existsSync(join(realCustom, "saved-through-link", "SKILL.md"))
+      ).toBe(true);
+      expect((await registry.load("saved-through-link")).content).toBe(
+        "Saved body."
+      );
+      expect(
+        provider.observeMutation(
+          join(realProjectSkills, "project-linked", "SKILL.md")
+        )
+      ).toBe(true);
+      expect(
+        provider.observeMutation(join(outside, "escape", "SKILL.md"))
+      ).toBe(false);
+
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("watches a symlinked root and notifies on a change inside the linked target", async () => {
+    const realRoot = join(base, "real-watched-skills");
+    await mkdir(realRoot, { recursive: true });
+    await writeSkill(
+      realRoot,
+      "first-skill",
+      "---\nname: first-skill\ndescription: first\n---\n\nFIRST\n"
+    );
+    const linkedRoot = join(base, "watched-link");
+    await symlink(realRoot, linkedRoot);
+    await waitForFsWatch([realRoot]);
+
+    const provider = new SkillFsProvider({
+      projectRoots: [linkedRoot],
+      projectAgentRoots: [],
+      userRoots: [],
+      userAgentRoots: [],
+      watch: true,
+      debounceMs: 20,
+    });
+    let changes = 0;
+    const dispose = provider.watch(() => {
+      changes += 1;
+    });
+    providers.push(dispose);
+    try {
+      await waitFor(
+        async () => {
+          await writeSkill(
+            realRoot,
+            `watched-${changes}`,
+            `---\nname: watched-${changes}\ndescription: watched\n---\n\nWATCHED\n`
+          );
+          return changes;
+        },
+        (count) => count > 0
+      );
+      expect(changes).toBeGreaterThan(0);
+      const loaded = await provider.load("first-skill");
+      expect(loaded?.content).toContain("FIRST");
+    } finally {
+      dispose();
     }
   });
 

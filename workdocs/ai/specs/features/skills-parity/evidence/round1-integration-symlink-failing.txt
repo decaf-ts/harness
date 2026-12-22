@@ -1,0 +1,654 @@
+  console.log
+    INFO HarnessServerBootstrap - Booting harness persistence {"adapter":"fs","alias":"skills-parity","root":"/tmp/harness-skills-parity-data-fX4HeW"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ram adapter - Created fs persistence adapter (ram) persistence adapter
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+          at Array.map (<anonymous>)
+
+(node:1389460) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+  console.log
+    INFO DecafCoreModule.bootPersistence - persistence layer created successfully!
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO DeepSeekLlmService.initialize - Initializing deepseek LLM service {"model":"deepseek-flash","baseUrl":"https://api.deepseek.com/","hasApiKey":false,"hasCredentialReference":false}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO MockLlmService.initialize - Initializing mock LLM service {"model":"mock-model","baseUrl":"mock://llm","hasApiKey":false,"hasCredentialReference":false}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO OpenAiCompatibleLlmService.initialize - Initializing openai-compatible LLM service {"model":"","baseUrl":"","hasApiKey":false,"hasCredentialReference":false}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO MockLlmService.initialize - Initializing mock LLM service {"model":"mock-model","baseUrl":"mock://llm","hasApiKey":false,"hasCredentialReference":false}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO LlmSelector.initialize - Selected mock LLM provider {"model":"mock-model","responses":0}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO OpenAiLlmService.initialize - Initializing openai LLM service {"model":"gpt-5-mini","baseUrl":"https://api.openai.com/v1","hasApiKey":true,"hasCredentialReference":false}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SessionLogService.initialize - Initializing harness session log {"adapter":"ram","alias":"fs"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    create ram adapter.anonymous - {"model":"Settings","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SkillRegistryService.configure - Configured skill preferences {"customRoots":0,"excludedSkills":0,"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO HarnessServerBootstrap - Mounting harness profile "web" {"bundles":["base","llm-provider","ai","web-app","commands","host-app"]}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ToolRegistry.configure - Configured harness tool registry {"guardMode":"auto","workspaceRoot":"/tmp/harness-skills-parity-ws-buq6OO","maxConcurrent":1}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SandboxPolicyService.configure - Configured harness sandbox policy {"mode":"read-only","workspaceRoot":"/tmp/harness-skills-parity-ws-buq6OO","additionalWritableRoots":[]}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SpillStore.initialize - Initialized harness spill store {"root":"/tmp/harness-skills-parity-ws-buq6OO/.harness/spill","retentionDays":30,"previewChars":240}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SkillCatalogPublisher.initialize - Skill catalog publisher subscribed to skills/change
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SkillInvocationService.initialize - Skill invocation handler registered on user/message (emit)
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO TokenMeterService.initialize - Token meter subscribed to session/event
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO BasicCompactionService.initialize - Initialized harness compaction service {"strategy":"basic","enabled":true,"keepRecentMessages":6}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SpillPolicy.initialize - Initialized harness spill policy {"enabled":true,"maxInlineTokens":12500}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ToolResultPruner.initialize - Initialized harness tool-result pruner {"enabled":true,"trigger":"compaction","thresholdChars":8192,"headChars":4096,"tailChars":1024}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SubagentService.initialize - Initialized subagent seam {"providers":["spawn","fork"],"maxDepth":1,"defaultProvider":"spawn"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PlanModeService.initialize - Initialized harness plan mode {"sectionChars":406}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO GoalService.initialize - Initialized harness goal service {"defaultMaxGoalRounds":256}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO GoalRoundDriverService.initialize - Initialized harness goal-round driver
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PresetRegistry.initialize - Initialized the harness preset registry {"presets":2,"default":"standard"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ram adapter - Created harness-schedule-bf0a6412-1944-413a-8aab-121a8a04408e persistence adapter (ram) persistence adapter
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    create ram adapter.anonymous - {"model":"WorkspaceRegistryState","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO LlmRoutingService.initialize - LLM routing subscribed
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO CostService.initialize - Cost service subscribed to session/event
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SseBridgeService.enable - SSE bridge enabled
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ToolRegistry.configure - Configured harness tool registry {"guardMode":"auto","workspaceRoot":"/tmp/harness-skills-parity-ws-buq6OO","maxConcurrent":1}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.initialize - Configured harness plugin loader {"loadingMode":"source","sourceRoots":[],"npmRoots":["/home/demerson/development/pdm/harness/node_modules","/tmp/harness-skills-parity-home-RrQNeV/plugins"],"enabled":[],"disabled":["@decaf-ts/harness-genui"],"patchEnabled":[],"patchDisabled":[],"uninstalled":[],"harnessVersion":"0.5.0","trustModel":"process"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.discover - Discovered 30 harness plugin(s)
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-audit" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-audit","version":"0.2.0","directory":"/home/demerson/development/pdm/harness/plugins/audit","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-board" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-board","version":"0.3.0","directory":"/home/demerson/development/pdm/harness/plugins/board","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-board-github" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-board-github","version":"0.3.0","directory":"/home/demerson/development/pdm/harness/plugins/board-github","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-board-jira" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-board-jira","version":"0.3.0","directory":"/home/demerson/development/pdm/harness/plugins/board-jira","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-browser" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-browser","version":"0.1.0","directory":"/home/demerson/development/pdm/harness/plugins/browser","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-cost" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-cost","version":"0.3.0","directory":"/home/demerson/development/pdm/harness/plugins/cost","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-creator" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-creator","version":"0.4.0","directory":"/home/demerson/development/pdm/harness/plugins/creator","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-dummy" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-dummy","version":"0.3.0","directory":"/home/demerson/development/pdm/harness/plugins/dummy","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-evals" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-evals","version":"0.2.0","directory":"/home/demerson/development/pdm/harness/plugins/evals","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-extensions-marketplace" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-extensions-marketplace","version":"0.3.0","directory":"/home/demerson/development/pdm/harness/plugins/extensions-marketplace","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-files" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-files","version":"0.2.0","directory":"/home/demerson/development/pdm/harness/plugins/files","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-genui" is disabled by configuration or the patch overlay
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-hooks" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-hooks","version":"0.1.0","directory":"/home/demerson/development/pdm/harness/plugins/hooks","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-inbox" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-inbox","version":"0.3.0","directory":"/home/demerson/development/pdm/harness/plugins/inbox","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-memory" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-memory","version":"0.3.0","directory":"/home/demerson/development/pdm/harness/plugins/memory","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-modlens" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-modlens","version":"0.2.0","directory":"/home/demerson/development/pdm/harness/plugins/modlens","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-office" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-office","version":"0.2.0","directory":"/home/demerson/development/pdm/harness/plugins/office","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-open-with" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-open-with","version":"0.1.0","directory":"/home/demerson/development/pdm/harness/plugins/open-with","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-projects" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-projects","version":"0.3.0","directory":"/home/demerson/development/pdm/harness/plugins/projects","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-providers" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-providers","version":"0.4.0","directory":"/home/demerson/development/pdm/harness/plugins/providers","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-rewind" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-rewind","version":"0.2.0","directory":"/home/demerson/development/pdm/harness/plugins/rewind","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-runners" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-runners","version":"0.3.0","directory":"/home/demerson/development/pdm/harness/plugins/runners","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-sandbox-bwrap" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-sandbox-bwrap","version":"0.2.0","directory":"/home/demerson/development/pdm/harness/plugins/sandbox-bwrap","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-session-auto-resume" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-session-auto-resume","version":"0.1.0","directory":"/home/demerson/development/pdm/harness/plugins/session-auto-resume","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-studio-agents" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-studio-agents","version":"0.3.0","directory":"/home/demerson/development/pdm/harness/plugins/studio-agents","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-studio-workflows" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-studio-workflows","version":"0.3.0","directory":"/home/demerson/development/pdm/harness/plugins/studio-workflows","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-terminal" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-terminal","version":"0.2.0","directory":"/home/demerson/development/pdm/harness/plugins/terminal","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-webhook" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-webhook","version":"0.1.0","directory":"/home/demerson/development/pdm/harness/plugins/webhook","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-workflow" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-workflow","version":"0.4.0","directory":"/home/demerson/development/pdm/harness/plugins/workflow","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.activateAll - Plugin "@decaf-ts/harness-workspaces" is not allowlisted; skipping activation {"plugin":"@decaf-ts/harness-workspaces","version":"0.3.0","directory":"/home/demerson/development/pdm/harness/plugins/workspaces","loadingMode":"source"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.discover - Discovered 30 harness plugin(s)
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO DecafModelModule.ram.forRoot - Generating controllers for flavour...
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO DecafModelModule.ram.forRoot - Generated 6 controllers
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO HarnessServerBootstrap - Harness server listening on http://127.0.0.1:0 {"profile":"web"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    read ram adapter.anonymous - {"model":"Settings","operation":"read","id":"global"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    update ram adapter.anonymous - {"model":"Settings","operation":"update"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SkillRegistryService.configure - Configured skill preferences {"customRoots":0,"excludedSkills":0,"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SettingsService.update - Updated harness settings {"keys":["skills"]}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    read ram adapter.anonymous - {"model":"Settings","operation":"read","id":"global"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    update ram adapter.anonymous - {"model":"Settings","operation":"update"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SkillRegistryService.configure - Configured skill preferences {"customRoots":1,"excludedSkills":0,"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SettingsService.update - Updated harness settings {"keys":["skills"]}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.warn
+    WARN HarnessSkillFsProvider - Skipping skill entry "/tmp/harness-skills-parity-data-fX4HeW/linked-custom/escape-linked": symlink leaves its root
+
+      368 |             }
+      369 |             if (!isInside(realRoot, realEntry)) {
+    > 370 |               log.warn(
+          |                   ^
+      371 |                 `Skipping skill entry "${entryPath}": symlink leaves its root`
+      372 |               );
+      373 |               continue;
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+      at Proxy.emit (node_modules/@decaf-ts/logging/lib/cjs/logging.js:463:14)
+      at Proxy.log (node_modules/@decaf-ts/logging/lib/cjs/logging.js:477:14)
+      at Proxy.warn (node_modules/@decaf-ts/logging/lib/cjs/logging.js:610:14)
+      at SkillFsProvider.discover (src/core/skills/SkillFsProvider.ts:370:19)
+      at SkillRegistryService.resolveWinners (src/core/skills/SkillRegistryService.ts:703:28)
+      at SkillRegistryService.snapshot (src/core/skills/SkillRegistryService.ts:518:22)
+      at SkillCatalogPublisher.buildSnapshot (src/core/skills/SkillCatalogPublisher.ts:517:22)
+      at SkillCatalogPublisher.refreshAll (src/core/skills/SkillCatalogPublisher.ts:414:22)
+
+  console.warn
+    WARN HarnessSkillFsProvider - Skipping skill entry "/tmp/harness-skills-parity-data-fX4HeW/linked-custom/escape-linked": symlink leaves its root
+
+      368 |             }
+      369 |             if (!isInside(realRoot, realEntry)) {
+    > 370 |               log.warn(
+          |                   ^
+      371 |                 `Skipping skill entry "${entryPath}": symlink leaves its root`
+      372 |               );
+      373 |               continue;
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+      at Proxy.emit (node_modules/@decaf-ts/logging/lib/cjs/logging.js:463:14)
+      at Proxy.log (node_modules/@decaf-ts/logging/lib/cjs/logging.js:477:14)
+      at Proxy.warn (node_modules/@decaf-ts/logging/lib/cjs/logging.js:610:14)
+      at SkillFsProvider.discover (src/core/skills/SkillFsProvider.ts:370:19)
+      at SkillRegistryService.resolveWinners (src/core/skills/SkillRegistryService.ts:703:28)
+      at SkillRegistryService.snapshot (src/core/skills/SkillRegistryService.ts:518:22)
+      at SkillRegistryService.catalog (src/core/skills/SkillRegistryService.ts:540:22)
+      at SkillsApiService.catalog (src/server/services/SkillsApiService.ts:71:21)
+      at node_modules/@nestjs/core/router/router-execution-context.js:97:48
+
+  console.log
+    create ram adapter.anonymous - {"model":"SkillRecord","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    create ram adapter.anonymous - {"model":"SkillRecord","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    create ram adapter.anonymous - {"model":"SkillRecord","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    create ram adapter.anonymous - {"model":"SkillRecord","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    create ram adapter.anonymous - {"model":"SkillRecord","operation":"create"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.warn
+    WARN HarnessSkillFsProvider - Skipping skill entry "/tmp/harness-skills-parity-data-fX4HeW/linked-custom/escape-linked": symlink leaves its root
+
+      368 |             }
+      369 |             if (!isInside(realRoot, realEntry)) {
+    > 370 |               log.warn(
+          |                   ^
+      371 |                 `Skipping skill entry "${entryPath}": symlink leaves its root`
+      372 |               );
+      373 |               continue;
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+      at Proxy.emit (node_modules/@decaf-ts/logging/lib/cjs/logging.js:463:14)
+      at Proxy.log (node_modules/@decaf-ts/logging/lib/cjs/logging.js:477:14)
+      at Proxy.warn (node_modules/@decaf-ts/logging/lib/cjs/logging.js:610:14)
+      at SkillFsProvider.discover (src/core/skills/SkillFsProvider.ts:370:19)
+      at SkillFsProvider.load (src/core/skills/SkillFsProvider.ts:427:36)
+      at SkillRegistryService.loadInternal (src/core/skills/SkillRegistryService.ts:603:21)
+      at SkillsApiService.source (src/server/services/SkillsApiService.ts:148:19)
+      at node_modules/@nestjs/core/router/router-execution-context.js:97:48
+
+  console.error
+    ERROR - Unhandled error on GET /skills/linked-custom/source | Unhandled error on GET /skills/linked-custom/source - Stack trace:
+    Error: [SKILL_NOT_FOUND][404] Skill "linked-custom" disappeared while loading
+     at SkillRegistryService.loadInternal (/home/demerson/development/pdm/harness/src/core/skills/SkillRegistryService.ts:605:13)
+     at SkillsApiService.source (/home/demerson/development/pdm/harness/src/server/services/SkillsApiService.ts:148:19)
+     at /home/demerson/development/pdm/harness/node_modules/@nestjs/core/router/router-execution-context.js:97:48
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+      at Proxy.emit (node_modules/@decaf-ts/logging/lib/cjs/logging.js:463:14)
+      at Proxy.log (node_modules/@decaf-ts/logging/lib/cjs/logging.js:477:14)
+      at Proxy.error (node_modules/@decaf-ts/logging/lib/cjs/logging.js:600:14)
+      at HarnessExceptionFilter.logError (node_modules/@decaf-ts/for-nest/lib/cjs/factory/exceptions/DecafErrorFilter.js:118:17)
+      at HarnessExceptionFilter.catch (node_modules/@decaf-ts/for-nest/lib/cjs/factory/exceptions/DecafErrorFilter.js:76:9)
+
+  console.log
+    read ram adapter.anonymous - {"model":"Settings","operation":"read","id":"global"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    update ram adapter.anonymous - {"model":"Settings","operation":"update"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SkillRegistryService.configure - Configured skill preferences {"customRoots":0,"excludedSkills":0,"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SettingsService.update - Updated harness settings {"keys":["skills"]}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO PluginLoaderService.discover - Discovered 30 harness plugin(s)
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ToolRegistry.configure - Configured harness tool registry {"guardMode":"auto","workspaceRoot":"/tmp/harness-skills-parity-ws-buq6OO","maxConcurrent":1}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO SseBridgeService.disable - SSE bridge disabled
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ram adapter.shutdown - Shutting down...
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO ram adapter.shutdown - attempting to gracefully shutdown task runner
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.warn
+    WARN TaskEngine<harness-schedule-bf0a6412-1944-413a-8aab-121a8a04408e>.stop - stop method called when task engine was not running
+
+      716 |     if (taskSvc) {
+      717 |       try {
+    > 718 |         await taskSvc.shutdown();
+          |         ^
+      719 |       } catch {
+      720 |         // Best-effort shutdown; the adapter is still released below.
+      721 |       }
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+      at Proxy.emit (node_modules/@decaf-ts/logging/lib/cjs/logging.js:463:14)
+      at Proxy.log (node_modules/@decaf-ts/logging/lib/cjs/logging.js:477:14)
+      at Proxy.warn (node_modules/@decaf-ts/logging/lib/cjs/logging.js:610:14)
+      at TaskEngine.stop (node_modules/@decaf-ts/core/lib/cjs/tasks/tasks/TaskEngine.js:224:17)
+      at TaskService.shutdown (node_modules/@decaf-ts/core/lib/cjs/tasks/tasks/TaskService.js:183:9)
+      at ScheduleService.dispose (src/core/schedule/ScheduleService.ts:718:9)
+
+  console.log
+    INFO TaskEngine<harness-schedule-bf0a6412-1944-413a-8aab-121a8a04408e>.stop - Graceful shutdown completed before expiry. concluded 0 tasks
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO DecafCoreModule.onApplicationShutdown - Shutting down ram adapter
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO OpenAiLlmService.shutdown - Shutting down...
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO MemoryBlobStoreService.shutdown - Shutting down...
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO LocalBlobStoreService.shutdown - Shutting down...
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO MockLlmService.shutdown - Shutting down...
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO LlmSelector.shutdown - Shutting down...
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO OpenAiCompatibleLlmService.shutdown - Shutting down...
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO MockLlmService.shutdown - Shutting down...
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO DeepSeekLlmService.shutdown - Shutting down...
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO HarnessServerBootstrap - Harness server stopped
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+FAIL tests/integration/server/skills-parity.test.ts
+  harness server integration: skills parity
+    ✕ [C24b] serves source and saves through a symlinked custom root and still refuses an escaping entry (323 ms)
+    ○ skipped [C21] invalid skills settings give 400 ValidationError and leave the stored document unchanged
+    ○ skipped [C22] saving excludedSkills and a description cap changes the next catalog without restart and survives a server restart
+    ○ skipped [C30] saving over 256 KiB and saving to a read-only layer are rejected with 400 ValidationError and write nothing
+    ○ skipped [C32] customRoots lists and drops roots live and watch false stops change events
+    ○ skipped [C24] GET /skills/:name/source returns raw text and cuts a provider-listed 300 KiB file to 256 KiB of valid UTF-8
+    ○ skipped [C25] source endpoint rejects invalid names with 400 and unknown or excluded names with 404
+    ○ skipped [C26] foreign Host and Origin requests are refused and GET responses carry no CORS header
+    ○ skipped [C28] GET /skills carries invocation for every skill
+    ○ skipped [C6] the first request is preceded by one initial catalog and later turns or a restart append none
+    ○ skipped [C10] complete discovery with zero model-invocable skills appends no catalog, and removing every skill appends an empty catalog
+    ○ skipped [C12] /review-pr now sends the literal text plus one durable user-role skill_content block that stays on later turns
+    ○ skipped [C14] /nope, an excluded name and a user-invocable false skill each send plain text with no injection
+    ○ skipped [C5] an excluded name is absent from the catalog and GET /skills, the skill tool returns unknown, and /name injects nothing
+
+  ● harness server integration: skills parity › [C24b] serves source and saves through a symlinked custom root and still refuses an escaping entry
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 200
+    Received: 404
+
+      556 |         `${baseUrl}/skills/linked-custom/source`
+      557 |       );
+    > 558 |       expect(source.status).toBe(200);
+          |                             ^
+      559 |       expect(source.body.path).toBe(
+      560 |         join(linkedCustom, "linked-custom", "SKILL.md")
+      561 |       );
+
+      at Object.<anonymous> (tests/integration/server/skills-parity.test.ts:558:29)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 13 skipped, 14 total
+Snapshots:   0 total
+Time:        2.752 s
+Ran all test suites matching tests/integration/server/skills-parity.test.ts with tests matching "C24b".

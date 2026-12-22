@@ -1,5 +1,12 @@
 import "reflect-metadata";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HarnessServer } from "../../../src/server/bootstrap";
@@ -502,6 +509,76 @@ describe("harness server integration: skills parity", () => {
       expect(cut.body.content.endsWith("é")).toBe(true);
     } finally {
       dispose();
+    }
+  });
+
+  it("[C24b] serves source and saves through a symlinked custom root and still refuses an escaping entry", async () => {
+    await resetSkills();
+    const realCustom = join(dataRoot, "real-symlink-custom");
+    const linkedCustom = join(dataRoot, "linked-custom");
+    const outside = join(dataRoot, "outside-symlink");
+    mkdirSync(realCustom, { recursive: true });
+    mkdirSync(outside, { recursive: true });
+    writeSkill(
+      realCustom,
+      "linked-custom",
+      "description: Linked custom skill.\n",
+      "LINKED BODY"
+    );
+    writeSkill(
+      outside,
+      "escape-linked",
+      "description: Escape linked.\n",
+      "ESCAPE BODY"
+    );
+    symlinkSync(join(outside, "escape-linked"), join(realCustom, "escape-linked"));
+    symlinkSync(realCustom, linkedCustom, "dir");
+    try {
+      await saveSkills({
+        catalogDescriptionMaxLength: 500,
+        excludedSkills: [],
+        customRoots: [linkedCustom],
+        watch: true,
+      });
+      const catalog = await waitFor(
+        () => request<Array<Record<string, any>>>(`${baseUrl}/skills`),
+        (response) =>
+          response.status === 200 &&
+          response.body.some((entry) => entry.name === "linked-custom"),
+        8000,
+        25
+      );
+      expect(
+        catalog.body.some((entry) => entry.name === "escape-linked")
+      ).toBe(false);
+
+      const source = await request<Record<string, any>>(
+        `${baseUrl}/skills/linked-custom/source`
+      );
+      expect(source.status).toBe(200);
+      expect(source.body.path).toBe(
+        join(linkedCustom, "linked-custom", "SKILL.md")
+      );
+      expect(source.body.content).toContain("LINKED BODY");
+
+      const saved = await postJson<Record<string, any>>(
+        `${baseUrl}/skills/saved-through-link`,
+        { content: "Saved through symlink.", layer: "custom" }
+      );
+      expect(saved.status).toBe(201);
+      expect(
+        existsSync(join(realCustom, "saved-through-link", "SKILL.md"))
+      ).toBe(true);
+      const savedSource = await request<Record<string, any>>(
+        `${baseUrl}/skills/saved-through-link/source`
+      );
+      expect(savedSource.status).toBe(200);
+      expect(savedSource.body.content).toBe("Saved through symlink.");
+    } finally {
+      rmSync(linkedCustom, { recursive: true, force: true });
+      rmSync(realCustom, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+      await resetSkills();
     }
   });
 

@@ -1,0 +1,97 @@
+  console.log
+    INFO [2026-12-22T04:03:39.645Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:39.659Z] SkillRegistryService.configure - Configured skill preferences {"customRoots":1,"excludedSkills":0,"watch":false}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:39.669Z] SkillRegistryService.load - Loaded skill "review" {"source":"project","provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:39.671Z] SkillRegistryService.save - Saved skill "written-skill" to the project layer {"provider":"filesystem"}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:39.675Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:39.675Z] SkillRegistryService.registerProvider - Registered skill provider "plain" {"layers":["project","project-agents","custom","user","user-agents"],"watch":false}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:39.683Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:39.684Z] SkillRegistryService.configure - Configured skill preferences {"customRoots":1,"excludedSkills":0,"watch":false}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:39.719Z] SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-22T04:03:39.721Z] SkillRegistryService.registerProvider - Registered skill provider "throwing" {"layers":["project","project-agents","custom","user","user-agents"],"watch":false}
+
+      at Proxy.write (node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+FAIL tests/unit/core/skills/skill-fs-provider-parity.test.ts
+  SkillFsProvider discovery parity
+    ✓ [C1] scans the five filesystem roots by rank and keeps the workspace .harness root the write target (33 ms)
+    ✓ [C2] parses invocation keys into all four combinations and defaults omitted policies (4 ms)
+    ✓ [C3] skips an oversized file, an escaping symlink and a bad name with one warning each while a sibling loads (3 ms)
+    ✕ loads and saves skills through symlinked project, user and custom roots while refusing an escaping symlink inside a symlinked root (6 ms)
+    ✕ watches a symlinked root and notifies on a change inside the linked target (30 ms)
+    ✓ [C4] reports an unreadable root as incomplete, lists other roots, retries the next read and marks a throwing provider incomplete (5 ms)
+
+  ● SkillFsProvider discovery parity › loads and saves skills through symlinked project, user and custom roots while refusing an escaping symlink inside a symlinked root
+
+    [SKILL_NOT_FOUND][404] Skill "project-linked" disappeared while loading
+
+      603 |     const content = await winning.provider.load(name);
+      604 |     if (!content) {
+    > 605 |       throw new SkillError(
+          |             ^
+      606 |         `Skill "${name}" disappeared while loading`,
+      607 |         "SKILL_NOT_FOUND",
+      608 |         404
+
+      at SkillRegistryService.loadInternal (src/core/skills/SkillRegistryService.ts:605:13)
+      at Object.<anonymous> (tests/unit/core/skills/skill-fs-provider-parity.test.ts:360:24)
+
+  ● SkillFsProvider discovery parity › watches a symlinked root and notifies on a change inside the linked target
+
+    expect(received).toContain(expected) // indexOf
+
+    Matcher error: received value must not be null nor undefined
+
+    Received has value: undefined
+
+      426 |       expect(changes).toBeGreaterThan(0);
+      427 |       const loaded = await provider.load("first-skill");
+    > 428 |       expect(loaded?.content).toContain("FIRST");
+          |                               ^
+      429 |     } finally {
+      430 |       dispose();
+      431 |     }
+
+      at Object.<anonymous> (tests/unit/core/skills/skill-fs-provider-parity.test.ts:428:31)
+
+Test Suites: 1 failed, 1 total
+Tests:       2 failed, 4 passed, 6 total
+Snapshots:   0 total
+Time:        0.701 s
+Ran all test suites matching tests/unit/core/skills/skill-fs-provider-parity.test.ts.
