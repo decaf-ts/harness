@@ -156,6 +156,12 @@ ngx-decaf-imenu[data-menu-instant] aside.dcf-menu-panel {
   }
 }
 
+// Every other element that pairs the solid primary fill with white text (unstyled buttons, avatars):
+// the dark primary is a pale fill, so the text takes the contrast token.
+.text-white:is(.bg-primary-500, .bg-primary-600) {
+  color: var(--dcf-harness-color-primary-contrast);
+}
+
 // Field row layout: label on the left, control on the right.
 .dcf-crud-field > :is(ngx-decaf-input, ngx-decaf-select, ngx-decaf-textarea) {
   display: flex;
