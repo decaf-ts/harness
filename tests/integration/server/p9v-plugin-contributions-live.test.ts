@@ -268,9 +268,10 @@ const CONTROLLER_ROUTES: Record<
     enabled: [200, 201, 400],
     disabled: [404],
   },
+  // `/files/settings` belongs to FilesSettingsController, which stays served while disabled.
   FilesController: {
     method: "GET",
-    path: "/files/settings",
+    path: "/files/search",
     enabled: [200],
     disabled: [404],
   },
