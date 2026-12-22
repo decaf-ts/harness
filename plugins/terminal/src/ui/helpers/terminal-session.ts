@@ -1,84 +1,21 @@
 /**
- * @module ui/terminal/terminal-session
+ * @module harness-terminal/ui/helpers/terminal-session
  * @description Pure session state helpers for the terminal panel.
  * @summary Owns the PTY owner resolution, snapshot line normalization, status derivation from
  * backend frames and the state transitions the {@link TerminalComponent} renders. No
  * Angular or DOM dependency so the rules stay unit-testable through the Angular test runner.
  */
+import type {
+  TerminalPtySnapshotFrame,
+  TerminalPtyStateFrame,
+  TerminalPtyStatus,
+} from "../../shared/contracts";
 
 /** Default PTY owner when the host has no active session. */
 export const DEFAULT_PTY_OWNER = "default";
 
 /** Delay between reconnect snapshot polls while a PTY session is running. */
 export const TERMINAL_POLL_INTERVAL_MS = 700;
-
-/** Status of one PTY process as reported by the backend `info.status`. */
-export type TerminalPtyProcessStatus =
-  | { kind: "running"; state: "running" }
-  | {
-      kind: "exited";
-      state: "exited" | "failed";
-      exitCode: number | null;
-      signal?: string | null;
-    };
-
-/** Owner-visible metadata carried by PTY snapshot and state frames. */
-export interface TerminalPtyInfo {
-  /** Backend PTY session id. */
-  sessionId: string;
-  /** Session type reported by the PTY runtime. */
-  type?: string;
-  /** Optional human-readable session name. */
-  name?: string;
-  /** Optional process id. */
-  pid?: number;
-  /** Current process status. */
-  status: TerminalPtyProcessStatus;
-}
-
-/** Complete rendered screen returned by the open and reconnect routes. */
-export interface TerminalPtySnapshotFrame {
-  /** Frame discriminator. */
-  type: "snapshot";
-  /** Monotonic screen revision used to skip unchanged polls. */
-  sequence: number;
-  /** Last rendered screen text reported by the runtime. */
-  screen: string;
-  /** Rendered screen lines; joined with CRLF before an emulator reset. */
-  lines: readonly string[];
-  /** Total scrollback line count reported by the runtime. */
-  totalLines?: number;
-  /** Session metadata and process status. */
-  info: TerminalPtyInfo;
-  /** Whether the backend accepts input for the session. */
-  writable: boolean;
-  /** Optional message of the day included by `open`. */
-  motd?: string;
-}
-
-/** State frame returned by resize and close requests. */
-export interface TerminalPtyStateFrame {
-  /** Frame discriminator. */
-  type: "state";
-  /** Session metadata and process status. */
-  info: TerminalPtyInfo;
-  /** Whether the backend accepts input for the session. */
-  writable: boolean;
-}
-
-/** Acknowledgement frame returned by input requests. */
-export interface TerminalPtyAckFrame {
-  /** Frame discriminator. */
-  type: "ack";
-  /** Session the input was written to. */
-  sessionId: string;
-  /** Whether the backend accepted the write. */
-  accepted: boolean;
-  /** Optional signal echoed by the runtime. */
-  signal?: string;
-  /** Optional target process group echoed by the runtime. */
-  targetPgid?: number;
-}
 
 /** Render status of the terminal panel. */
 export type TerminalSessionStatus =
@@ -102,62 +39,6 @@ export interface TerminalSessionState {
   exitCode: number | null;
   /** Last transport failure message, or `null`. */
   error: string | null;
-}
-
-/** Transport seam used by the terminal panel to drive the PTY REST routes. */
-export interface TerminalPtyTransport {
-  /**
-   * Open a new persistent PTY session for one owner.
-   * @param {string} owner - PTY owner resolved from the host session id.
-   * @param {object} [request] - Optional spawn request body; sent as `{}` when absent.
-   * @returns {Promise<TerminalPtySnapshotFrame>} Initial snapshot frame.
-   */
-  open(
-    owner: string,
-    request?: Record<string, unknown>
-  ): Promise<TerminalPtySnapshotFrame>;
-  /**
-   * Read the current rendered screen of a session.
-   * @param {string} owner - PTY owner.
-   * @param {string} id - Backend PTY session id.
-   * @returns {Promise<TerminalPtySnapshotFrame>} Current snapshot frame.
-   */
-  reconnect(owner: string, id: string): Promise<TerminalPtySnapshotFrame>;
-  /**
-   * Write raw input to a session.
-   * @param {string} owner - PTY owner.
-   * @param {string} id - Backend PTY session id.
-   * @param {string} data - Raw bytes from the emulator data event.
-   * @param {boolean} [submit] - Whether the backend appends a newline; defaults to `false`.
-   * @returns {Promise<TerminalPtyAckFrame>} Acknowledgement frame.
-   */
-  input(
-    owner: string,
-    id: string,
-    data: string,
-    submit?: boolean
-  ): Promise<TerminalPtyAckFrame>;
-  /**
-   * Resize the PTY screen grid.
-   * @param {string} owner - PTY owner.
-   * @param {string} id - Backend PTY session id.
-   * @param {number} cols - Integer column count.
-   * @param {number} rows - Integer row count.
-   * @returns {Promise<TerminalPtyStateFrame>} State frame after the resize.
-   */
-  resize(
-    owner: string,
-    id: string,
-    cols: number,
-    rows: number
-  ): Promise<TerminalPtyStateFrame>;
-  /**
-   * Close a session and terminate its process.
-   * @param {string} owner - PTY owner.
-   * @param {string} id - Backend PTY session id.
-   * @returns {Promise<TerminalPtyStateFrame>} Exited state frame.
-   */
-  close(owner: string, id: string): Promise<TerminalPtyStateFrame>;
 }
 
 /**
@@ -205,12 +86,12 @@ export function createTerminalSessionState(): TerminalSessionState {
  * @description Derive the panel status from a backend process status
  * @summary A running process maps to `connected`; an exited process with failed state maps to
  * `failed`; a normally exited process maps to `exited`.
- * @param {TerminalPtyProcessStatus} status - Process status from a snapshot or state frame.
+ * @param {TerminalPtyStatus} status - Process status from a snapshot or state frame.
  * @return {TerminalSessionStatus} Derived panel status.
  * @function sessionStatusOf
  */
 export function sessionStatusOf(
-  status: TerminalPtyProcessStatus
+  status: TerminalPtyStatus
 ): TerminalSessionStatus {
   if (status.kind === "running") return "connected";
   return status.state === "failed" ? "failed" : "exited";
@@ -218,11 +99,11 @@ export function sessionStatusOf(
 
 /**
  * @description Extract the exit code from a process status
- * @param {TerminalPtyProcessStatus} status - Process status from a snapshot or state frame.
+ * @param {TerminalPtyStatus} status - Process status from a snapshot or state frame.
  * @return {number | null} Exit code for an exited process, `null` while running or unknown.
  * @function exitCodeOf
  */
-export function exitCodeOf(status: TerminalPtyProcessStatus): number | null {
+export function exitCodeOf(status: TerminalPtyStatus): number | null {
   return status.kind === "exited" ? (status.exitCode ?? null) : null;
 }
 

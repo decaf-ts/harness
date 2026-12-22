@@ -13,7 +13,7 @@ import {
 import type {
   TerminalPtySnapshotFrame,
   TerminalPtyStateFrame,
-} from "./terminal-session";
+} from "../../shared/contracts";
 
 function snapshot(
   overrides: Partial<TerminalPtySnapshotFrame> = {}

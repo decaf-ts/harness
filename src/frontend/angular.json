@@ -171,6 +171,10 @@
           "options": {
             "buildTarget": "harness-client:test-build",
             "tsConfig": "tsconfig.spec.json",
+            "include": [
+              "**/*.spec.ts",
+              "../../../plugins/terminal/src/ui/**/*.spec.ts"
+            ],
             "runnerConfig": "src/vitest.config.ts",
             "setupFiles": [
               "src/test-setup.ts"

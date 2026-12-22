@@ -1,5 +1,5 @@
 /**
- * @module ui/terminal/terminal.component
+ * @module harness-terminal/ui/components/terminal/terminal.component
  * @description terminal panel panel.
  * @summary Mounts the for-angular `TerminalEmulatorComponent` and drives one persistent PTY
  * session through {@link TerminalPtyClient}: opens a session on mount with the owner resolved from
@@ -8,7 +8,7 @@
  * in a notice with a `role="alert"` and Reconnect or New terminal (the status line is screen-reader
  * only while healthy), and closes the session once on destroy.
  * @class TerminalComponent
- * @memberOf module:ui/terminal/terminal.component
+ * @memberOf module:harness-terminal/ui/components/terminal/terminal.component
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -34,7 +34,7 @@ import type {
   TerminalEmulatorResizeEvent,
   TerminalEmulatorSnapshot,
 } from "@decaf-ts/for-angular/terminal";
-import { TerminalPtyClient } from "./terminal-pty.client";
+import { TerminalPtyClient } from "../../transport/terminal-pty.client";
 import {
   DEFAULT_PTY_OWNER,
   TERMINAL_POLL_INTERVAL_MS,
@@ -44,13 +44,15 @@ import {
   resolveOwner,
   shouldResetEmulator,
   snapshotScreen,
-} from "./terminal-session";
+} from "../../helpers/terminal-session";
+import type {
+  TerminalSessionState,
+  TerminalSessionStatus,
+} from "../../helpers/terminal-session";
 import type {
   TerminalPtySnapshotFrame,
   TerminalPtyTransport,
-  TerminalSessionState,
-  TerminalSessionStatus,
-} from "./terminal-session";
+} from "../../../shared/contracts";
 import { terminalTheme } from "./theme";
 import type { ITerminalTheme } from "./theme";
 

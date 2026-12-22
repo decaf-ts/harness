@@ -7,7 +7,7 @@
  */
 import { registerRightPanelEntry } from "@harness/ui";
 import type { RightPanelEntry } from "@harness/ui";
-import { TerminalComponent } from "@harness/terminal";
+import { TerminalComponent } from "@decaf-ts/harness-terminal/ui";
 
 export { TerminalComponent };
 

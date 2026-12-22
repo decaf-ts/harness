@@ -11,11 +11,11 @@
       ],
       "@harness/ui": ["../ui/harness/public-api.ts"],
       "@harness/files": ["../ui/files/public-api.ts"],
-      "@harness/terminal": ["../ui/terminal/public-api.ts"],
       "@harness/slots": ["../ui/slots/public-api.ts"],
       "@harness/gen-ui": ["../ui/gen-ui/public-api.ts"],
       "@harness/agent": ["../ui/agent/public-api.ts"],
       "@decaf-ts/harness-browser/ui": ["../../plugins/browser/src/ui/index.ts"],
+      "@decaf-ts/harness-terminal/ui": ["../../plugins/terminal/src/ui/public-api.ts"],
       "@decaf-ts/harness/shared": ["../shared/index.ts"],
       "@decaf-ts/harness-plugin-sdk": ["../../harness-plugin-sdk/lib/types/index.d.mts"],
       "@decaf-ts/harness-plugin-sdk/shared": ["../../harness-plugin-sdk/lib/types/shared/index.d.mts"]
@@ -27,9 +27,12 @@
     "../../../../../node_modules/@decaf-ts/**/*.d.ts",
     "../../../../../plugins/browser/src/ui/**/*.ts",
     "../../../../../plugins/browser/src/shared/**/*.ts",
-    "../../../../../plugins/open-with/src/shared/**/*.ts"
+    "../../../../../plugins/open-with/src/shared/**/*.ts",
+    "../../../../../plugins/terminal/src/ui/**/*.ts",
+    "../../../../../plugins/terminal/src/shared/**/*.ts"
   ],
   "exclude": [
-    "../../../../../plugins/browser/src/ui/**/*.spec.ts"
+    "../../../../../plugins/browser/src/ui/**/*.spec.ts",
+    "../../../../../plugins/terminal/src/ui/**/*.spec.ts"
   ]
 }

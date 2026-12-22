@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Terminal as StubTerminal } from "./xterm.stub";
+import { Terminal as StubTerminal } from "../../testing/xterm.stub";
 import type { Provider } from "@angular/core";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
@@ -8,15 +8,15 @@ import { provideRouter } from "@angular/router";
 import { provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { TerminalEmulatorComponent } from "@decaf-ts/for-angular/terminal";
 import { TerminalComponent } from "./terminal.component";
-import { HarnessTerminalClientError } from "./terminal-pty.client";
+import { HarnessTerminalClientError } from "../../transport/terminal-pty.client";
 import type {
   TerminalPtySnapshotFrame,
   TerminalPtyStateFrame,
   TerminalPtyTransport,
-} from "./terminal-session";
+} from "../../../shared/contracts";
 
-vi.mock("@xterm/xterm", async () => await import("./xterm.stub"));
-vi.mock("@xterm/addon-fit", async () => await import("./xterm.stub"));
+vi.mock("@xterm/xterm", async () => await import("../../testing/xterm.stub"));
+vi.mock("@xterm/addon-fit", async () => await import("../../testing/xterm.stub"));
 
 const TERMINAL_TRANSLATIONS = {
   harness: {

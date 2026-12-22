@@ -1,5 +1,5 @@
 /**
- * @module ui/terminal/theme
+ * @module harness-terminal/ui/components/terminal/theme
  * @description Tailwind class map of the terminal panel.
  * @summary Utility-first class slots of the terminal status line, recovery notice, alert and emulator
  * wrapper. Every colour utility uses the harness tokens; labels never wrap and the New terminal /

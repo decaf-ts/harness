@@ -13,8 +13,8 @@ import {
   TerminalComponent,
 } from "./terminal-panel.registration";
 
-vi.mock("@xterm/xterm", async () => await import("../../../../ui/terminal/xterm.stub"));
-vi.mock("@xterm/addon-fit", async () => await import("../../../../ui/terminal/xterm.stub"));
+vi.mock("@xterm/xterm", async () => await import("../../../../../plugins/terminal/src/ui/testing/xterm.stub"));
+vi.mock("@xterm/addon-fit", async () => await import("../../../../../plugins/terminal/src/ui/testing/xterm.stub"));
 
 const STATE = {
   type: "state",

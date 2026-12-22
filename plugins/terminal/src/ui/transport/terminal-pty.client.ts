@@ -1,5 +1,5 @@
 /**
- * @module ui/terminal/terminal-pty.client
+ * @module harness-terminal/ui/transport/terminal-pty.client
  * @description Fetch client for the harness terminal plugin PTY REST surface.
  * @summary Implements {@link TerminalPtyTransport} over the existing `/terminal/pty/*` routes:
  * opens a session, polls reconnect snapshots, writes raw input with `submit: false`, resizes the
@@ -13,7 +13,7 @@ import type {
   TerminalPtySnapshotFrame,
   TerminalPtyStateFrame,
   TerminalPtyTransport,
-} from "./terminal-session";
+} from "../../shared/contracts";
 
 /** Optional overrides for {@link TerminalPtyClient}. */
 export interface TerminalPtyClientOptions {

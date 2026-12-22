@@ -8,7 +8,6 @@ export default defineConfig({
     preserveSymlinks: true,
     alias: {
       '@harness/ui': new URL('../../ui/harness/public-api.ts', import.meta.url).pathname,
-      '@harness/terminal': new URL('../../ui/terminal/public-api.ts', import.meta.url).pathname,
       '@xterm/xterm': rootModule('@xterm/xterm'),
       '@xterm/addon-fit': rootModule('@xterm/addon-fit'),
       echarts: rootModule('echarts'),
