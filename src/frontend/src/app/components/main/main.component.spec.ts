@@ -1,6 +1,6 @@
 /**
  * @module app/components/main/main.component.spec
- * @summary Save contract of the settings form: {@link SettingsMenuComponent} publishes the section and
+ * @summary Save contract of the settings form: {@link SettingsMenuService} publishes the section and
  * {@link MainComponent} renders it. A save keeps the form elements mounted and refreshes only their
  * values; the loading state belongs to section changes.
  */
