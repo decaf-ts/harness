@@ -15,13 +15,6 @@ import {
 } from '@angular/core';
 import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import {
-  buildEChartPresetOption,
-  buildEChartThemeDefaults,
-  resolveEChartRuntime,
-  resolveEChartThemeColors,
-  withEChartThemeDefaults,
-} from '@decaf-ts/for-angular/charts';
 import type { EChartPresetInput, EChartsInstance } from '@decaf-ts/for-angular/charts';
 import { GenuiAssetLoaderService } from '../../genui-asset-loader.service';
 import { GenuiI18nService } from '../../i18n/genui-i18n';
@@ -34,6 +27,7 @@ import { genuiEchartTheme } from './theme';
  * @description Renders charts through the lazily loaded ECharts engine
  * @summary Expands a named preset (or accepts a raw `option`) into an ECharts
  * option through `buildEChartPresetOption` from `@decaf-ts/for-angular/charts`,
+ * loaded with the first chart because that entry carries the ECharts engine,
  * which also sanitizes raw options, and re-renders when the node changes.
  * Theme-aware defaults only fill the tokens a preset or the author left unset,
  * so authored styles always win. On a theme change the component replays an
@@ -120,7 +114,10 @@ export class GenuiEchartComponent implements IDecafComponent, OnInit, OnDestroy 
   /** Stable loader source; the charts runtime resolves it once per instance. */
   private readonly runtimeSource = (): Promise<unknown> => this.assets.load('echarts');
 
+  /** Charts entry, set by the first render: a value import would put it in the first download. */
+  private charts: typeof import('@decaf-ts/for-angular/charts') | null = null;
   private instance: EChartsInstance | null = null;
+  private destroyed = false;
   private lastNode: GenuiNode | null = null;
   private observer: MutationObserver | null = null;
 
@@ -161,6 +158,7 @@ export class GenuiEchartComponent implements IDecafComponent, OnInit, OnDestroy 
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.observer?.disconnect();
     this.observer = null;
     this.instance?.dispose();
@@ -178,10 +176,11 @@ export class GenuiEchartComponent implements IDecafComponent, OnInit, OnDestroy 
   private applyTheme(): void {
     const element = this.host()?.nativeElement;
     const node = this.lastNode;
-    if (element === undefined || this.instance === null || node === null) return;
-    const option = buildEChartPresetOption(node as unknown as EChartPresetInput);
-    const colors = resolveEChartThemeColors(element, this.doc.defaultView);
-    const patch = withEChartThemeDefaults(option, buildEChartThemeDefaults(option, colors), true);
+    const charts = this.charts;
+    if (element === undefined || charts === null || this.instance === null || node === null) return;
+    const option = charts.buildEChartPresetOption(node as unknown as EChartPresetInput);
+    const colors = charts.resolveEChartThemeColors(element, this.doc.defaultView);
+    const patch = charts.withEChartThemeDefaults(option, charts.buildEChartThemeDefaults(option, colors), true);
     if (Object.keys(patch).length === 0) return;
     try {
       this.instance.setOption(patch, false);
@@ -199,11 +198,16 @@ export class GenuiEchartComponent implements IDecafComponent, OnInit, OnDestroy 
   private async render(element: HTMLElement, node: GenuiNode): Promise<void> {
     this.lastNode = node;
     try {
-      const echarts = await resolveEChartRuntime(this.runtimeSource);
+      const charts = (this.charts ??= await import('@decaf-ts/for-angular/charts'));
+      const echarts = await charts.resolveEChartRuntime(this.runtimeSource);
+      if (this.destroyed) return;
       if (this.instance === null) this.instance = echarts.init(element);
-      const option = buildEChartPresetOption(node as unknown as EChartPresetInput);
-      const colors = resolveEChartThemeColors(element, this.doc.defaultView);
-      this.instance.setOption(withEChartThemeDefaults(option, buildEChartThemeDefaults(option, colors), false), true);
+      const option = charts.buildEChartPresetOption(node as unknown as EChartPresetInput);
+      const colors = charts.resolveEChartThemeColors(element, this.doc.defaultView);
+      this.instance.setOption(
+        charts.withEChartThemeDefaults(option, charts.buildEChartThemeDefaults(option, colors), false),
+        true
+      );
       this.instance.resize();
       this.failed.set(false);
     } catch {

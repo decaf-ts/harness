@@ -26,7 +26,7 @@ const LOADED = new Map<string, Promise<unknown>>();
  * @description Loads heavy rendering engines on demand from the harness plugin
  * @summary Fetches each engine *asset* (Mermaid, ECharts, Three.js, MapLibre)
  * as a script; the ECharts option layer itself comes from the `charts` entry,
- * which imports the `echarts` package statically.
+ * which imports the `echarts` package statically and is loaded with the first chart.
  * Each engine is fetched once from {@link GenuiConfig.assetBaseUrl} as a script,
  * the promise is cached, and the registered global is returned. Concurrent
  * callers share the same load.

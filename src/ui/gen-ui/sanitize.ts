@@ -189,16 +189,6 @@ export function sanitizeSvg(markup: unknown): string {
 }
 
 /**
- * @description Sanitize a raw ECharts option before handing it to the engine
- * @summary Re-exported from `@decaf-ts/for-angular/charts`, which owns the
- * allowlist rules (dangerous keys, URL/script payloads, depth and array caps,
- * forced rich-text tooltip). The gen-ui entry keeps the export so existing
- * importers of `./sanitize` keep working.
- * @memberOf module:gen-ui
- */
-export { sanitizeEChartOption } from '@decaf-ts/for-angular/charts';
-
-/**
  * @description Remove secret field values from a submission payload
  * @summary Filters top-level keys listed in `secretIds` and recurses into a
  * nested `fields` object, which is the shape used by form submissions. Other

@@ -16,7 +16,8 @@ media service's dark palette; its stylesheet keeps only the host geometry and co
 The option work itself belongs to `@decaf-ts/for-angular/charts`: `buildEChartPresetOption`
 builds the preset option or sanitizes a raw `option`, `resolveEChartThemeColors`,
 `buildEChartThemeDefaults` and `withEChartThemeDefaults` resolve and merge the palette,
-and `resolveEChartRuntime` types and resolves the engine. This folder keeps only the
+and `resolveEChartRuntime` types and resolves the engine. That entry imports the `echarts` package, so the
+component loads it with the first chart; never add a value import of it to `src/ui`. This folder keeps only the
 Angular shell and holds no local preset switch, sanitizer or token chain.
 
 ## Consumer API
@@ -51,10 +52,11 @@ Angular shell and holds no local preset switch, sanitizer or token chain.
   `chart.failed` paragraph.
 - A raw `option` passes `sanitizeEChartOption` from `@decaf-ts/for-angular/charts`
   (allowlist sanitizer, forced `tooltip.renderMode: "richText"`); the `GENUI_LIMITS`
-  caps apply unchanged. `src/gen-ui/sanitize.ts` re-exports it for existing importers.
+  caps apply unchanged.
 - Presets: `bar` (default), `line`, `area`, `bigline`, `pie`, `scatter`, `funnel`,
   `gauge`, `radar`, `sankey`, `graph`, `heatmap`, `treemap`, `wordCloud` — the names
-  come from `ECHART_PRESET_NAMES`, which `ECHART_PRESETS` (`schema.ts`) derives from.
+  are those of `ECHART_PRESET_NAMES`; `ECHART_PRESETS` (`schema.ts`) repeats them and `schema.spec.ts`
+  keeps the two equal.
 - `heatmap` emits category axes, a `visualMap` and `[xIndex, 0, value]` data; `wordCloud`
   emits one axis-less `type: 'wordCloud'` series (BUG-16-12-2026-02). The wordCloud
   series needs the `echarts-wordcloud` extension registered by the consumer; without it

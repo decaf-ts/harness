@@ -5,6 +5,7 @@ import type { WritableSignal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import type { ComponentFixture } from "@angular/core/testing";
 import { NgxMediaService } from "@decaf-ts/for-angular";
+import * as charts from "@decaf-ts/for-angular/charts";
 import {
   buildEChartPresetOption,
   buildEChartThemeDefaults,
@@ -31,6 +32,7 @@ interface FakeInstance {
 }
 
 interface Harness {
+  charts: typeof charts;
   doc: { defaultView: EChartStyleReader | null };
   host: () => { nativeElement: unknown };
   lastNode: unknown;
@@ -78,6 +80,7 @@ function makeHarness(
   tokens = TOKENS
 ): Harness {
   return {
+    charts,
     doc: { defaultView: reader(tokens) },
     host: () => ({ nativeElement: {} }),
     lastNode: null,

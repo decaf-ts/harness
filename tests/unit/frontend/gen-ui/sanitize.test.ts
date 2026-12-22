@@ -5,9 +5,9 @@ import "@angular/compiler";
 import {
   safeHref,
   safeMediaSrc,
-  sanitizeEChartOption,
   sanitizeSvg,
 } from "@harness/gen-ui";
+import { sanitizeEChartOption } from "@decaf-ts/for-angular/charts";
 
 function parseSvgDocument(markup: string): Document {
   return new DOMParser().parseFromString(markup, "image/svg+xml");

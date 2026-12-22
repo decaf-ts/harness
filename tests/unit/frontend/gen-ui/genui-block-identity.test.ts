@@ -1,5 +1,3 @@
-jest.mock("@decaf-ts/for-angular/charts", () => ({ ECHART_PRESET_NAMES: [] }));
-
 import { genuiTextBlockId } from "../../../../src/ui/gen-ui/fence";
 
 const fence = (payload: Record<string, unknown>, language = "decaf-ui"): string =>

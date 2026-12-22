@@ -1,4 +1,5 @@
-import { safeHref, safeMediaSrc, sanitizeEChartOption, sanitizeSvg, stripSecretFields } from './sanitize';
+import { safeHref, safeMediaSrc, sanitizeSvg, stripSecretFields } from './sanitize';
+import { sanitizeEChartOption } from '@decaf-ts/for-angular/charts';
 
 /**
  * SAA-2026 A-1 binding regression.
