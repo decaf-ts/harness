@@ -547,8 +547,6 @@ export const baseBundle: HarnessBundle = {
 
     const provider = new SkillFsProvider({
       workspaceRoot,
-      projectRoots: [join(workspaceRoot, ".harness", "skills")],
-      userRoots: [join(homedir(), ".decaf-harness", "skills")],
       watch: true,
     });
     ctx.effect(ctx.skills.registerProvider(provider, ctx.context));

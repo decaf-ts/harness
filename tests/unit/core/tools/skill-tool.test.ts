@@ -36,11 +36,13 @@ const CATALOG: SkillSummary[] = [
     description: "Handles <alpha> & \"quoted\" work",
     source: "project",
     path: "/skills/alpha-skill/SKILL.md",
+    invocation: { modelInvocable: true, userInvocable: true },
   },
   {
     name: "beta-skill",
     description: "Beta helper",
     source: "user",
+    invocation: { modelInvocable: true, userInvocable: true },
   },
 ];
 

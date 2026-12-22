@@ -1,34 +1,76 @@
-import { watch as watchFs, type FSWatcher } from "node:fs";
-import { access, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { existsSync, watch as watchFs, type FSWatcher } from "node:fs";
+import {
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from "node:path";
+import { Logging } from "@decaf-ts/logging";
+import {
+  DEFAULT_SKILL_INVOCATION_POLICY,
+  isSkillName,
+  type SkillInvocationPolicy,
+} from "../../shared/skills";
+import type { SkillPreferences } from "../../shared/settings";
 import {
   SKILL_LAYERS,
   SkillError,
+  isWritableSkillLayer,
   type SkillCandidate,
   type SkillContent,
+  type SkillDiscoveryResult,
   type SkillLayer,
   type SkillProvider,
 } from "./SkillRegistryService";
 
+const log = Logging.for("HarnessSkillFsProvider");
+
+/**
+ * @description Maximum size in bytes of one skill file
+ * @summary Files larger than 256 KiB are skipped during discovery and load with
+ * one warning. The source endpoint also reads at most this many bytes.
+ * @const SKILL_FILE_MAX_BYTES
+ * @category Skills
+ */
+export const SKILL_FILE_MAX_BYTES = 256 * 1024;
+
 /**
  * @description Configuration for the filesystem skill provider
  * @summary Overrides the default roots per layer and controls watching. Roots
- * are checked in array order; the first root of a layer is the write target.
+ * are checked in layer order; the first root of a layer is the write target.
  * `projectRoots` and `userRoots` replace the defaults from
- * {@link defaultSkillRoots}; `customRoots` defaults to no roots.
+ * {@link defaultSkillRoots}. When an explicit `projectRoots` or `userRoots`
+ * array is supplied, the corresponding new agents root family
+ * (`projectAgentRoots` / `userAgentRoots`) defaults to empty unless supplied,
+ * keeping isolated test providers limited to their configured roots.
+ * `customRoots` defaults to no roots.
  * @interface SkillFsProviderConfig
  * @category Skills
  */
 export interface SkillFsProviderConfig {
-  /** Workspace used to derive default project and user roots. */
+  /** Workspace used to derive the default project and user roots. */
   workspaceRoot?: string;
-  /** Project-layer roots; defaults to `<workspaceRoot>/harness/.harness/skills`. */
+  /** Project-harness-layer roots; defaults to `<projectRoot>/.harness/skills` (and `<workspace>/.harness/skills` first when they differ). */
   projectRoots?: string[];
+  /** Project-agents-layer roots; defaults to `<projectRoot>/.agents/skills`. */
+  projectAgentRoots?: string[];
   /** Custom-layer roots; defaults to an empty list. */
   customRoots?: string[];
-  /** User-layer roots; defaults to `~/.decaf-harness/skills`. */
+  /** User-harness-layer roots; defaults to `~/.decaf-harness/skills`. */
   userRoots?: string[];
+  /** User-agents-layer roots; defaults to `~/.agents/skills`. */
+  userAgentRoots?: string[];
   /** Whether to watch roots for changes; defaults to `true`. */
   watch?: boolean;
   /** Debounce window in milliseconds for watch events; defaults to `50`. */
@@ -48,22 +90,74 @@ export const DEFAULT_SKILL_FS_CONFIG = {
 };
 
 /**
- * @description Compute the default project and user skill roots
- * @summary The project root is `<workspaceRoot>/harness/.harness/skills` and
- * the user root is `<homedir>/.decaf-harness/skills`. The workspace root is
- * resolved to an absolute path; `process.cwd()` is used when omitted.
- * @param {string} [workspaceRoot] - workspace root used for the project skill directory.
- * @return {Object} an object with `project` and `user` root arrays.
+ * @description Default roots for the five filesystem skill sources
+ * @summary Returned by {@link defaultSkillRoots}.
+ * @interface SkillDefaultRoots
+ * @category Skills
+ */
+export interface SkillDefaultRoots {
+  /** Project-harness roots (`project`, rank 100). */
+  project: string[];
+  /** Project-agents roots (`project-agents`, rank 200). */
+  projectAgents: string[];
+  /** Custom roots (`custom`, rank 300). */
+  custom: string[];
+  /** User-harness roots (`user`, rank 400). */
+  user: string[];
+  /** User-agents roots (`user-agents`, rank 500). */
+  userAgents: string[];
+}
+
+/**
+ * @description Find the nearest ancestor of a workspace containing `.git`
+ * @summary Uses a synchronous existence check so default roots can be computed
+ * in the provider constructor. Falls back to the workspace root itself.
+ * @param {string} workspaceRoot - absolute workspace root.
+ * @return {string} the project root.
+ * @function findSkillProjectRoot
+ * @category Skills
+ */
+export function findSkillProjectRoot(workspaceRoot: string): string {
+  let current = resolve(workspaceRoot);
+  for (;;) {
+    if (existsSync(join(current, ".git"))) return current;
+    const parent = dirname(current);
+    if (parent === current) return resolve(workspaceRoot);
+    current = parent;
+  }
+}
+
+/**
+ * @description Compute the default filesystem skill roots
+ * @summary The project root is the nearest `.git` ancestor of `workspaceRoot`,
+ * else `workspaceRoot`. `project` scans `<workspace>/.harness/skills` first
+ * (the write target) and `<projectRoot>/.harness/skills` next when they differ;
+ * `project-agents` scans `<projectRoot>/.agents/skills`; `custom` is empty;
+ * `user` scans `~/.decaf-harness/skills`; `user-agents` scans
+ * `~/.agents/skills` (`~` is `HOME` when set, else `homedir()`). The workspace
+ * root is resolved to an absolute path; `process.cwd()` is used when omitted.
+ * @param {string} [workspaceRoot] - workspace root used for the project roots.
+ * @return {SkillDefaultRoots} the default roots per layer.
  * @function defaultSkillRoots
  * @category Skills
  */
-export function defaultSkillRoots(workspaceRoot: string = process.cwd()): {
-  project: string[];
-  user: string[];
-} {
+export function defaultSkillRoots(
+  workspaceRoot: string = process.cwd()
+): SkillDefaultRoots {
+  const workspace = resolve(workspaceRoot);
+  const projectRoot = findSkillProjectRoot(workspace);
+  const workspaceHarness = join(workspace, ".harness", "skills");
+  const projectHarness = join(projectRoot, ".harness", "skills");
+  const home = process.env.HOME?.trim() || homedir();
   return {
-    project: [join(resolve(workspaceRoot), "harness", ".harness", "skills")],
-    user: [join(homedir(), ".decaf-harness", "skills")],
+    project:
+      workspaceHarness === projectHarness
+        ? [workspaceHarness]
+        : [workspaceHarness, projectHarness],
+    projectAgents: [join(projectRoot, ".agents", "skills")],
+    custom: [],
+    user: [join(home, ".decaf-harness", "skills")],
+    userAgents: [join(home, ".agents", "skills")],
   };
 }
 
@@ -71,6 +165,7 @@ interface ParsedSkill {
   name: string;
   description: string;
   content: string;
+  invocation: SkillInvocationPolicy;
 }
 
 function parseFrontmatter(raw: string): {
@@ -98,6 +193,23 @@ function parseFrontmatter(raw: string): {
   return { data, body: normalized.slice(end + 4).replace(/^\n+/, "") };
 }
 
+function parseInvocation(
+  data: Record<string, string>
+): SkillInvocationPolicy {
+  const disableModel = data["disable-model-invocation"]?.trim().toLowerCase();
+  const userInvocable = data["user-invocable"]?.trim().toLowerCase();
+  return {
+    modelInvocable:
+      disableModel === "true"
+        ? false
+        : DEFAULT_SKILL_INVOCATION_POLICY.modelInvocable,
+    userInvocable:
+      userInvocable === "false"
+        ? false
+        : DEFAULT_SKILL_INVOCATION_POLICY.userInvocable,
+  };
+}
+
 function firstParagraph(body: string): string {
   for (const line of body.split("\n")) {
     const text = line.trim();
@@ -113,29 +225,38 @@ function parseSkillFile(raw: string, fallbackName: string): ParsedSkill {
     name: data.name || fallbackName,
     description: data.description || firstParagraph(body),
     content: body,
+    invocation: parseInvocation(data),
   };
 }
 
 /**
  * @description Filesystem-backed skill provider
- * @summary Reads skills from project, custom, and user roots. A skill is either
- * a directory containing `SKILL.md` or a top-level `*.md` file; optional YAML
- * frontmatter supplies `name` and `description`, with the directory or file
- * name as the name fallback and the first non-heading body line (truncated to
- * 300 characters) as the description fallback.
+ * @summary Reads skills from the five ranked filesystem sources: project
+ * `.harness/skills`, project `.agents/skills`, custom roots, user
+ * `~/.decaf-harness/skills`, and user `~/.agents/skills`. A skill is either a
+ * directory containing `SKILL.md` or a top-level `*.md` file; optional YAML
+ * frontmatter supplies `name`, `description`, `disable-model-invocation` and
+ * `user-invocable`, with the directory or file name as the name fallback and
+ * the first non-heading body line (truncated to 300 characters) as the
+ * description fallback.
+ *
+ * Files larger than 256 KiB, names that are not kebab-case, and symlinks whose
+ * real path leaves their root are skipped with one warning each. A root that
+ * cannot be read sets `complete: false` while the other roots still load.
  *
  * `save` writes `<root>/<name>/SKILL.md` under the first configured root of the
- * requested layer and schedules a change notification. When watching is
- * enabled, roots that already exist are watched recursively (falling back to a
- * non-recursive watch) and changes are debounced before invoking the callback.
+ * requested writable layer and schedules a change notification. When watching
+ * is enabled, roots that already exist are watched recursively (falling back to
+ * a non-recursive watch) and changes are debounced before invoking the
+ * callback. {@link configure} applies custom roots and watching live.
  * @class SkillFsProvider
  * @category Skills
  * @implements SkillProvider
  * @example
  * ```typescript
  * const provider = new SkillFsProvider({ watch: false });
- * const candidates = await provider.discover();
- * const skill = await provider.load(candidates[0].name);
+ * const discovery = await provider.discover();
+ * const skill = await provider.load(discovery.skills[0].name);
  * ```
  */
 export class SkillFsProvider implements SkillProvider {
@@ -153,7 +274,7 @@ export class SkillFsProvider implements SkillProvider {
   readonly layers = SKILL_LAYERS;
 
   private readonly roots: Record<SkillLayer, string[]>;
-  private readonly watchEnabled: boolean;
+  private watchEnabled: boolean;
   private readonly debounceMs: number;
   private readonly watchers = new Map<string, FSWatcher>();
   private readonly ancestorWatchers = new Map<
@@ -167,8 +288,9 @@ export class SkillFsProvider implements SkillProvider {
   /**
    * @description Create a filesystem skill provider
    * @summary Resolves roots and watch settings, applying defaults for omitted
-   * fields. The constructor performs no filesystem access and starts no
-   * watchers; use {@link watch} to begin watching.
+   * fields. The constructor performs no filesystem access beyond checking the
+   * `.git` ancestors for the default project root and starts no watchers; use
+   * {@link watch} to begin watching.
    * @param {SkillFsProviderConfig} [config] - root overrides and watch settings.
    * @category Skills
    */
@@ -176,8 +298,14 @@ export class SkillFsProvider implements SkillProvider {
     const defaults = defaultSkillRoots(config.workspaceRoot);
     this.roots = {
       project: config.projectRoots ?? defaults.project,
-      custom: config.customRoots ?? [],
+      "project-agents":
+        config.projectAgentRoots ??
+        (config.projectRoots === undefined ? defaults.projectAgents : []),
+      custom: [...(config.customRoots ?? [])],
       user: config.userRoots ?? defaults.user,
+      "user-agents":
+        config.userAgentRoots ??
+        (config.userRoots === undefined ? defaults.userAgents : []),
     };
     this.watchEnabled = config.watch ?? DEFAULT_SKILL_FS_CONFIG.watch;
     this.debounceMs = config.debounceMs ?? DEFAULT_SKILL_FS_CONFIG.debounceMs;
@@ -187,81 +315,181 @@ export class SkillFsProvider implements SkillProvider {
    * @description Discover skills across every configured root and layer
    * @summary Scans roots in layer order, reading `SKILL.md` from skill
    * directories and standalone `*.md` files. Missing roots are skipped; a root
-   * that exists but cannot be read aborts discovery. Entries that fail the
-   * existence check are skipped individually.
-   * @return {Promise<Array<SkillCandidate>>} candidates with name, description, layer, and path.
-   * @throws {SkillError} with `SKILL_ROOT_ERROR` when a skill root cannot be read for a reason other than `ENOENT`.
+   * that exists but cannot be read marks the result incomplete while the other
+   * roots still load. Files over 256 KiB, symlinks leaving their root, and
+   * non-kebab-case names are skipped with one warning each.
+   * @return {Promise<SkillDiscoveryResult>} candidates and whether every root could be read.
    * @category Skills
    */
-  async discover(): Promise<SkillCandidate[]> {
+  async discover(): Promise<SkillDiscoveryResult> {
     const candidates: SkillCandidate[] = [];
+    let complete = true;
     for (const layer of SKILL_LAYERS) {
       for (const root of this.roots[layer]) {
         let entries;
         try {
           entries = await readdir(root, { withFileTypes: true });
         } catch (error: unknown) {
-          if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-          throw new SkillError(
+          const code = (error as NodeJS.ErrnoException).code;
+          if (code === "ENOENT") continue;
+          complete = false;
+          log.warn(
             `Failed to read skill root "${root}": ${
               error instanceof Error ? error.message : String(error)
-            }`,
-            "SKILL_ROOT_ERROR"
+            }`
           );
+          continue;
+        }
+        let realRoot: string;
+        try {
+          realRoot = await realpath(root);
+        } catch (error: unknown) {
+          complete = false;
+          log.warn(
+            `Failed to resolve skill root "${root}": ${
+              error instanceof Error ? error.message : String(error)
+            }`
+          );
+          continue;
         }
         for (const entry of entries) {
-          const path = entry.isDirectory()
-            ? join(root, entry.name, "SKILL.md")
-            : entry.isFile() && entry.name.endsWith(".md")
-            ? join(root, entry.name)
+          const entryPath = join(root, entry.name);
+          let isDirectory = entry.isDirectory();
+          let isFile = entry.isFile();
+          if (entry.isSymbolicLink()) {
+            let realEntry: string;
+            try {
+              realEntry = await realpath(entryPath);
+            } catch {
+              log.warn(`Skipping skill entry "${entryPath}": broken symlink`);
+              continue;
+            }
+            if (!isInside(realRoot, realEntry)) {
+              log.warn(
+                `Skipping skill entry "${entryPath}": symlink leaves its root`
+              );
+              continue;
+            }
+            try {
+              const target = await stat(realEntry);
+              isDirectory = target.isDirectory();
+              isFile = target.isFile();
+            } catch {
+              log.warn(`Skipping skill entry "${entryPath}": unreadable symlink`);
+              continue;
+            }
+          }
+          const path = isDirectory
+            ? join(entryPath, "SKILL.md")
+            : isFile && entry.name.endsWith(".md")
+            ? entryPath
             : undefined;
           if (!path) continue;
-          try {
-            await access(path);
-          } catch {
-            continue;
-          }
-          const raw = await readFile(path, "utf8");
-          const fallbackName = entry.isDirectory()
+          const raw = await this.readSkillFile(realRoot, path, true);
+          if (raw === undefined) continue;
+          const fallbackName = isDirectory
             ? entry.name
             : basename(entry.name, ".md");
           const parsed = parseSkillFile(raw, fallbackName);
+          if (!isSkillName(parsed.name)) {
+            log.warn(
+              `Skipping skill "${path}": name "${parsed.name}" is not kebab-case`
+            );
+            continue;
+          }
           candidates.push({
             name: parsed.name,
             description: parsed.description,
             source: layer,
             path,
+            invocation: parsed.invocation,
           });
         }
       }
     }
-    return candidates;
+    return { skills: candidates, complete };
   }
 
   /**
    * @description Load one skill's content from the filesystem
    * @summary Re-discovers all candidates and selects the first candidate with
    * the requested name, so the provider's own layer order determines the match.
-   * The file is read again and re-parsed; the returned entry uses the requested
-   * name and carries the parsed body as `content`.
+   * The file is read again under the same size and symlink rules as discovery;
+   * the returned entry uses the requested name and carries the parsed body as
+   * `content`.
    * @param {string} name - the skill name to load.
    * @return {Promise<SkillContent | undefined>} the skill content, or `undefined` when no candidate matches.
    * @category Skills
    */
   async load(name: string): Promise<SkillContent | undefined> {
-    const candidates = await this.discover();
+    const { skills: candidates } = await this.discover();
     const candidate = candidates.find((entry) => entry.name === name);
     if (!candidate?.path) return undefined;
-    const raw = await readFile(candidate.path, "utf8");
-    const fallbackName = basename(candidate.path) === "SKILL.md"
-      ? basename(join(candidate.path, ".."))
-      : basename(candidate.path, ".md");
+    let rootReal: string | undefined;
+    for (const layer of SKILL_LAYERS) {
+      for (const root of this.roots[layer]) {
+        try {
+          const resolvedRoot = await realpath(root);
+          if (isInside(resolvedRoot, candidate.path)) {
+            rootReal = resolvedRoot;
+            break;
+          }
+        } catch {
+          // Root missing or unreadable; try the next root.
+        }
+      }
+      if (rootReal) break;
+    }
+    if (!rootReal) return undefined;
+    const raw = await this.readSkillFile(rootReal, candidate.path, true);
+    if (raw === undefined) return undefined;
+    const fallbackName =
+      basename(candidate.path) === "SKILL.md"
+        ? basename(join(candidate.path, ".."))
+        : basename(candidate.path, ".md");
     const parsed = parseSkillFile(raw, fallbackName);
+    if (!isSkillName(parsed.name)) return undefined;
     return {
       ...candidate,
       name,
+      invocation: parsed.invocation,
       content: parsed.content,
     };
+  }
+
+  /**
+   * @description Apply skill preferences live on this provider
+   * @summary Replaces the custom roots and the watching flag on the same
+   * instance. Watching stops all watches when disabled and starts them for the
+   * current roots when enabled; removed roots lose their watcher.
+   * @param {SkillPreferences} preferences - the validated skills group.
+   * @return {void}
+   * @category Skills
+   */
+  configure(preferences: SkillPreferences): void {
+    if (this.disposed) return;
+    const nextCustom = [...preferences.customRoots];
+    const removed = this.roots.custom.filter(
+      (root) => !nextCustom.includes(root)
+    );
+    this.roots.custom = nextCustom;
+    this.watchEnabled = preferences.watch;
+    for (const root of removed) {
+      this.closeWatcher(root);
+      this.closeAncestor(root);
+    }
+    if (!this.watchEnabled) {
+      for (const watcher of this.watchers.values()) watcher.close();
+      this.watchers.clear();
+      for (const entry of this.ancestorWatchers.values()) entry.watcher.close();
+      this.ancestorWatchers.clear();
+      if (this.timer) {
+        clearTimeout(this.timer);
+        this.timer = undefined;
+      }
+      return;
+    }
+    this.startWatchers();
   }
 
   /**
@@ -269,12 +497,13 @@ export class SkillFsProvider implements SkillProvider {
    * @summary Creates `<root>/<name>` if needed, writes the raw content to
    * `SKILL.md`, starts watching that root when watching is enabled, and
    * schedules a debounced change notification. Other roots of the same layer are
-   * not written.
+   * not written. Only the writable layers (`project`, `custom`, `user`) accept
+   * writes.
    * @param {string} name - the skill name; used as the directory name.
    * @param {string} content - the skill file content, including optional frontmatter.
    * @param {SkillLayer} layer - the layer whose first root receives the file.
    * @return {Promise<void>} resolves after the file and directory are written.
-   * @throws {SkillError} with `SKILL_SAVE_UNAVAILABLE` (501) when the layer has no configured root.
+   * @throws {SkillError} with `SKILL_SAVE_UNAVAILABLE` (501) when the layer is not writable or has no configured root.
    * @category Skills
    */
   async save(
@@ -282,6 +511,13 @@ export class SkillFsProvider implements SkillProvider {
     content: string,
     layer: SkillLayer
   ): Promise<void> {
+    if (!isWritableSkillLayer(layer)) {
+      throw new SkillError(
+        `The "${layer}" skill layer is read-only`,
+        "SKILL_SAVE_UNAVAILABLE",
+        501
+      );
+    }
     const root = this.roots[layer][0];
     if (!root) {
       throw new SkillError(
@@ -293,7 +529,7 @@ export class SkillFsProvider implements SkillProvider {
     const directory = join(root, name);
     await mkdir(directory, { recursive: true });
     await writeFile(join(directory, "SKILL.md"), content, "utf8");
-    void this.ensureWatched(root);
+    if (this.watchEnabled) void this.ensureWatched(root);
     this.schedule();
   }
 
@@ -331,14 +567,77 @@ export class SkillFsProvider implements SkillProvider {
    */
   watch(onChange: () => void): () => void {
     this.onChange = onChange;
-    if (this.watchEnabled) {
-      for (const layer of SKILL_LAYERS) {
-        for (const root of this.roots[layer]) {
-          void this.ensureWatched(root);
-        }
+    if (this.watchEnabled) this.startWatchers();
+    return () => this.dispose();
+  }
+
+  private startWatchers(): void {
+    for (const layer of SKILL_LAYERS) {
+      for (const root of this.roots[layer]) {
+        void this.ensureWatched(root);
       }
     }
-    return () => this.dispose();
+  }
+
+  /**
+   * Read one skill file after checking its size and that its real path stays
+   * inside `realRoot`. Returns `undefined` (and logs one warning when the
+   * problem is not a missing file) when the file is skipped.
+   */
+  private async readSkillFile(
+    realRoot: string,
+    path: string,
+    warn: boolean
+  ): Promise<string | undefined> {
+    let info;
+    try {
+      info = await stat(path);
+    } catch (error: unknown) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "ENOENT" || code === "ENOTDIR") return undefined;
+      if (warn) {
+        log.warn(
+          `Skipping skill "${path}": ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      }
+      return undefined;
+    }
+    if (!info.isFile()) return undefined;
+    let realPath: string;
+    try {
+      realPath = await realpath(path);
+    } catch {
+      if (warn) log.warn(`Skipping skill "${path}": unreadable symlink`);
+      return undefined;
+    }
+    if (!isInside(realRoot, realPath)) {
+      if (warn) {
+        log.warn(`Skipping skill "${path}": symlink leaves its root`);
+      }
+      return undefined;
+    }
+    if (info.size > SKILL_FILE_MAX_BYTES) {
+      if (warn) {
+        log.warn(
+          `Skipping skill "${path}": ${info.size} bytes exceeds ${SKILL_FILE_MAX_BYTES} bytes`
+        );
+      }
+      return undefined;
+    }
+    try {
+      return await readFile(path, "utf8");
+    } catch (error: unknown) {
+      if (warn) {
+        log.warn(
+          `Skipping skill "${path}": ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      }
+      return undefined;
+    }
   }
 
   private async ensureWatched(root: string): Promise<void> {

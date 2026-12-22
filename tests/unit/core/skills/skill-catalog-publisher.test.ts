@@ -8,6 +8,7 @@ describe("renderSkillCatalogUpdate escaping (F3)", () => {
         name: "<script>alert(1)</script>",
         description: "safe description",
         source: "project",
+        invocation: { modelInvocable: true, userInvocable: true },
       },
     ]);
 
@@ -21,6 +22,7 @@ describe("renderSkillCatalogUpdate escaping (F3)", () => {
         name: "safe-name",
         description: "<img src=x onerror=alert(1)>",
         source: "project",
+        invocation: { modelInvocable: true, userInvocable: true },
       },
     ]);
 
