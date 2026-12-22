@@ -5,6 +5,10 @@ date: 2026-12-22
 
 # TICKET: bug - `harness_plugins` changes pass the workspace-write sandbox
 
+## Resolution: not applicable (false finding)
+
+workspace-write bounds what the agent's file and command tools write: it keeps them inside the user's workspace. The plugin store belongs to the harness, not to any workspace, and it is written by the harness's own plugin loader when harness_plugins manages a plugin, not by a file or command tool. The workspace boundary therefore does not apply to it; install, remove and update passing in workspace-write is the expected behaviour.
+
 Found by review, by reading; not reproduced.
 
 `harness_plugins` `install`, `remove` and `update` call the shared write decision with an empty target
