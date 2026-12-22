@@ -78,6 +78,7 @@ describe('settings form save', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     fixture?.destroy();
     vi.restoreAllMocks();
   });
@@ -193,6 +194,78 @@ describe('settings form save', () => {
       expect(field('ignoreFiles')).toBe(input);
       expect(input.value).toBe('unsaved');
       expect(api['setPluginEnabled']).toHaveBeenCalledTimes(1);
+    });
+
+    const go = async (section: string, name: string, value: string): Promise<void> => {
+      await TestBed.inject(Router).navigateByUrl(`/settings/${section}`);
+      await until(() => expect(field(name)?.value).toBe(value));
+    };
+
+    it.each([
+      ['succeeds', false],
+      ['fails', true],
+    ])('shows the resulting status on the form returned to while the toggle was pending: %s', async (_name, enabled) => {
+      await open('files', 'ignoreFiles', 'dist');
+      const pending = deferred<unknown>();
+      api['setPluginEnabled'].mockReturnValue(pending.promise);
+      toggle().click();
+      await go('workflow', 'budget', '100');
+      await go('files', 'ignoreFiles', 'dist');
+      const returned = field('ignoreFiles')!;
+      type(returned, 'unsaved');
+      toggle().click();
+      expect(api['setPluginEnabled']).toHaveBeenCalledTimes(1);
+
+      if (enabled) pending.reject(new Error('toggle refused'));
+      else {
+        api['pluginStatuses'].mockResolvedValue([status(false)]);
+        pending.resolve(status(false));
+      }
+      await until(() => expect(enabled ? failure : success).toHaveBeenCalledTimes(1));
+      await until(() => expect(toggle().checked).toBe(enabled));
+      expect(field('ignoreFiles')).toBe(returned);
+      expect(returned.value).toBe('unsaved');
+    });
+
+    it('does not show the status read before the toggle when the section is still loading', async () => {
+      await open('files', 'ignoreFiles', 'dist');
+      const pending = deferred<unknown>();
+      const stale = deferred<unknown>();
+      api['setPluginEnabled'].mockReturnValue(pending.promise);
+      toggle().click();
+      await go('workflow', 'budget', '100');
+      api['pluginStatuses'].mockReturnValueOnce(stale.promise).mockResolvedValue([status(false)]);
+      await TestBed.inject(Router).navigateByUrl('/settings/files');
+      await until(() => expect(loading()).not.toBeNull());
+      pending.resolve(status(false));
+      await until(() => expect(success).toHaveBeenCalledTimes(1));
+      stale.resolve([status(true)]);
+      await until(() => expect(field('ignoreFiles')?.value).toBe('dist'));
+      expect(toggle().checked).toBe(false);
+    });
+
+    it('leaves another section alone when the toggle ends', async () => {
+      await open('files', 'ignoreFiles', 'dist');
+      const pending = deferred<unknown>();
+      api['setPluginEnabled'].mockReturnValue(pending.promise);
+      toggle().click();
+      await go('workflow', 'budget', '100');
+      const budget = field('budget')!;
+      type(budget, '250');
+      pending.resolve(status(false));
+      await until(() => expect(success).toHaveBeenCalledTimes(1));
+      expect(field('budget')).toBe(budget);
+      expect(budget.value).toBe('250');
+    });
+
+    it('moves the switch back when the toggle never answers', async () => {
+      await open('files', 'ignoreFiles', 'dist');
+      api['setPluginEnabled'].mockReturnValue(deferred<unknown>().promise);
+      vi.useFakeTimers();
+      toggle().click();
+      await vi.advanceTimersByTimeAsync(30_000);
+      await until(() => expect(failure).toHaveBeenCalledTimes(1));
+      await until(() => expect(toggle().checked).toBe(true));
     });
 
     it('shows the plugin status, not the settings document, when the section opens', async () => {
@@ -387,8 +460,6 @@ describe('settings form save', () => {
       await TestBed.inject(Router).navigateByUrl(`/settings/${section}`);
       await until(() => expect(field(name)?.value).toBe(value));
     };
-
-    afterEach(() => vi.useRealTimers());
 
     it('never puts an older value back when the refresh of a first save arrives late', async () => {
       const input = await open('branding', 'heroHeadline', 'Hello');
