@@ -1,6 +1,8 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import type { HarnessBundle, BundleContext } from "../types";
+import type { PermissionPresetService } from "../../core/interaction/PermissionPresetService";
+import type { SandboxPolicyService } from "../../core/tools/SandboxPolicy";
 import type { ApprovalBrokerService } from "../../core/tools/ApprovalBrokerService";
 
 function approvalBrokerEnabled(
@@ -25,6 +27,18 @@ export const webAppBundle: HarnessBundle = {
   register(ctx: BundleContext): void {
     if (ctx.enableSse) {
       ctx.effect(ctx.enableSse());
+    }
+    const presets = Service.get<PermissionPresetService>("harness-permissions");
+    presets.humanWidening = true;
+    ctx.effect(() => {
+      presets.humanWidening = false;
+    });
+    // A web conversation can edit its workspace unless the deployment says otherwise.
+    if (!process.env.HARNESS__SANDBOX__MODE) {
+      Service.get<SandboxPolicyService>("harness-sandbox-policy").configure({
+        defaultMode: "workspace-write",
+      });
+      presets.setDefaultPreset("workspace-write");
     }
     if (approvalBrokerEnabled()) {
       const broker = Service.get<ApprovalBrokerService>(

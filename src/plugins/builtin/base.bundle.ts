@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { COMMAND_NAME_PATTERN } from "../../shared/commands/parse-command";
-import { Service } from "@decaf-ts/core";
+import { Adapter, Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
@@ -534,10 +534,18 @@ export const baseBundle: HarnessBundle = {
     );
 
     const sandbox = Service.get<SandboxPolicyService>("harness-sandbox-policy");
+    // The data of the server holds the modes and the session log: no confined
+    // tool or command writes it. The RAM adapter has no folder.
+    const dataRoot = (
+      Adapter.get(ctx.sessions.adapterAlias as string) as
+        | { rootDir?: string }
+        | undefined
+    )?.rootDir;
     sandbox.configure(
       {
         defaultMode: resolveSandboxMode(),
         workspaceRoot,
+        ...(dataRoot ? { protectedRoots: [resolve(dataRoot)] } : {}),
       },
       ctx.context
     );
@@ -593,6 +601,8 @@ export const baseBundle: HarnessBundle = {
       workspaceRoot,
       allowedCommands: settings.tools.shell.allowedCommands,
     };
+    // A running job keeps the process alive: end them when the server closes.
+    ctx.effect(() => jobs.dispose());
     ctx.effect(
       tools.register(new JobCreateTool(jobs, jobToolsConfig), ctx.context)
     );
@@ -853,6 +863,21 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       "harness-permissions"
     );
     ctx.effect(registerInteractionEventTypes());
+    // One default for the sandbox and the presets; selections are stored by the
+    // adapter of the session log.
+    await permissionPresets.initialize(
+      {
+        alias: ctx.sessions.adapterAlias,
+        defaultPreset: resolveSandboxMode(),
+      }
+    );
+    tools.configure(
+      { approvalPolicy: (payload) => permissionPresets.authorize(payload) },
+      ctx.context
+    );
+    ctx.effect(() =>
+      tools.configure({ approvalPolicy: undefined }, ctx.context)
+    );
     ctx.effect(
       tools.register(new PermissionPresetTool(permissionPresets), ctx.context)
     );
@@ -901,7 +926,14 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     const schedules = new ScheduleService();
     ctx.effect(
       schedules.initialize(
-        { sessions: ctx.sessions },
+        {
+          sessions: ctx.sessions,
+          widerThan: async (target, creator) =>
+            permissionPresets.widens(
+              creator,
+              (await permissionPresets.effective(target)).preset
+            ),
+        },
         // the booted adapter and its persistence root, so schedules survive a restart
         { autoStart: true, alias: ctx.sessions.adapterAlias },
         ctx.context

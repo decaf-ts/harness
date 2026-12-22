@@ -23,7 +23,8 @@ import { DeepSeekLlmService } from "./DeepSeekLlmService";
 import { MockLlmService } from "./MockLlmService";
 import { OpenAiCompatibleLlmService } from "./OpenAiCompatibleLlmService";
 import { HarnessError, LlmServiceError } from "../../shared/errors";
-import { DEFAULT_MODEL_FOR, LLM_MODEL_CATALOG } from "../../shared/llm/models";
+import {
+  REASONING_EFFORTS, DEFAULT_MODEL_FOR, LLM_MODEL_CATALOG } from "../../shared/llm/models";
 import { containsCredentialReference } from "../credentials";
 import { withHarnessContext } from "../context";
 import { envCredentialNames } from "../credentials/secretStore";
@@ -106,9 +107,11 @@ function publicDescriptor(
 ): LlmProviderDescriptor {
   const baseUrl = override?.baseUrl ?? entry.baseUrl;
   const defaultModel = override?.defaultModel ?? entry.defaultModel;
+  const efforts = REASONING_EFFORTS[entry.id];
   return {
     id: entry.id,
     models: [...entry.models],
+    ...(efforts ? { efforts: [...efforts] } : {}),
     ...(entry.fastModels ? { fastModels: [...entry.fastModels] } : {}),
     ...(entry.label ? { label: entry.label } : {}),
     ...(defaultModel ? { defaultModel } : {}),
@@ -809,6 +812,119 @@ export class LlmSelector extends ClientBasedService<
   }
 
   /**
+   * @description Whether a runtime override (an address or a key) applies to a provider
+   * @param {string} providerId - the provider id.
+   * @return {boolean} true when an override is set.
+   * @method
+   */
+  hasOverride(providerId: string): boolean {
+    return this.providerOverrides.has(providerId);
+  }
+
+  /**
+   * @description Whether a provider has a key or an address of its own
+   * @summary True with a saved override, a key or an address from the
+   * environment or the booted configuration, or a contributed provider that
+   * needs no key. A built-in default address alone does not count. `mock` needs
+   * neither, so it counts only when it was chosen.
+   * @param {string} providerId - the provider id.
+   * @return {boolean} true when the provider can be used.
+   * @method
+   */
+  isConfigured(providerId: string): boolean {
+    this.refreshCustomProvider();
+    const entry = this.providersById.get((providerId ?? "").trim());
+    if (!entry) return false;
+    const override = this.providerOverrides.get(entry.id);
+    if (override?.baseUrl || override?.apiKeyReference) return true;
+    const active =
+      this.ready && this.config.provider === entry.id ? this.config : undefined;
+    if (entry.id === "mock") {
+      return (
+        !!active ||
+        resolveConfiguredLlmProvider() === "mock" ||
+        this.defaultSelection?.provider === "mock"
+      );
+    }
+    const env = resolveLlmConfig(entry.id);
+    if (entry.id === "custom") return !!(active?.baseUrl || env.baseUrl);
+    const own = (url?: string): boolean =>
+      !!url && url !== DEFAULT_LLM_BASE_URLS[entry.id];
+    if (active?.apiKey || active?.responses?.length || env.apiKey) return true;
+    if (own(env.baseUrl) || (!entry.create && own(active?.baseUrl))) return true;
+    const needsKey = entry.settings?.fields.some(
+      (field) => field.type === "secret" && field.required
+    );
+    return (
+      !entry.create &&
+      entry.id !== "deepseek" &&
+      !needsKey &&
+      !!(entry.baseUrl || entry.service)
+    );
+  }
+
+  /**
+   * @description The providers a user can run a turn on
+   * @return {LlmProviderDescriptor[]} {@link LlmSelector.providers} without the
+   * ones that have no key and no address.
+   * @method
+   */
+  configuredProviders(): LlmProviderDescriptor[] {
+    return this.providers().filter((provider) => this.isConfigured(provider.id));
+  }
+
+  /**
+   * @description The client that serves one turn on a given provider
+   * @summary Returns the active client for the active provider when no override
+   * applies to it. Otherwise a separate service is booted with that provider's own
+   * address and key, so one session choosing it never switches the others.
+   * @param {string} providerId - the provider of the turn.
+   * @param {string} model - the model of the turn.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<BaseLlmService>} the booted provider service.
+   * @throws {LlmServiceError} when the provider is unknown.
+   * @method
+   */
+  async clientFor(
+    providerId: string,
+    model: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<BaseLlmService> {
+    if (providerId === this.config.provider && !this.hasOverride(providerId)) {
+      return this.client;
+    }
+    const { log } = (await this.logCtx(args, "clientFor", true)).for(
+      this.clientFor
+    );
+    this.refreshCustomProvider();
+    const registered = this.providersById.get(providerId);
+    if (!registered) {
+      throw new LlmServiceError(`Unknown LLM provider "${providerId}"`);
+    }
+    const explicit = { provider: providerId, model } as LlmServiceConfig;
+    const config = this.applyProviderOverride(
+      providerId,
+      registered,
+      { ...resolveLlmConfig(providerId, explicit), provider: providerId },
+      explicit
+    );
+    // A saved address wins, then the operator's own (a proxy of the key), then
+    // the provider's: never the built-in default over either.
+    const chosen =
+      this.providerOverrides.get(providerId)?.baseUrl ||
+      (config.baseUrl !== DEFAULT_LLM_BASE_URLS[providerId] && config.baseUrl);
+    config.baseUrl = chosen || registered.baseUrl || config.baseUrl;
+    const service = this.createProviderService(
+      providerId,
+      registered,
+      log,
+      config.baseUrl
+    );
+    await service.boot(config);
+    return service;
+  }
+
+  /**
    * @description Switch the active provider and model at runtime
    * @summary Shuts the current provider down, boots the requested provider with
    * the optional model/configuration override, and returns its public
@@ -896,6 +1012,15 @@ export class LlmSelector extends ClientBasedService<
       next.apiKey = override.apiKeyReference;
       next.credentialProvider =
         override.credentialProvider ?? providerId;
+    } else if (
+      !explicit?.apiKey &&
+      override.baseUrl &&
+      override.baseUrl !== DEFAULT_LLM_BASE_URLS[providerId] &&
+      override.baseUrl !== resolveLlmConfig(providerId).baseUrl
+    ) {
+      // Neither the vendor's nor the operator's address: no environment key.
+      delete next.apiKey;
+      next.noEnvironmentKey = true;
     }
     if (override.defaultModel && !explicit?.model) {
       next.model = override.defaultModel;

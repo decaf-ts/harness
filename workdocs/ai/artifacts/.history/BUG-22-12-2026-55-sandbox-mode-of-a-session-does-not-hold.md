@@ -22,3 +22,5 @@ Found while fixing `BUG-22-12-2026-52`, by reading the code; none of these was r
 ## Expected
 
 Widening a mode needs approval; the selected mode is applied again after a restart and inherited by children.
+
+Resolved 22-12-2026 (DECAF-895): the model widening asks; the mode is re-applied after a restart and inherited by children; open shells end on a change; one default; git_worktree fails closed.

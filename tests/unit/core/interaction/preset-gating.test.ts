@@ -29,11 +29,15 @@ describe("PermissionPresetService gate (preset modes)", () => {
     await presets.dispose();
   });
 
-  it("exposes the three built-in presets", () => {
+  it("exposes the built-in presets", () => {
     const catalog = presets.catalog();
     expect(catalog.defaultPreset).toBe("workspace-write");
     expect(catalog.options.map((option) => option.value)).toEqual([
-      ...PRESETS,
+      "read-only",
+      "ask",
+      "workspace-write",
+      "auto",
+      "danger-full-access",
     ]);
   });
 

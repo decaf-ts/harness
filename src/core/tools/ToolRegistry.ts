@@ -13,6 +13,7 @@ import {
   TOOL_POST_EXECUTE_EVENT,
   TOOL_PRE_EXECUTE_EVENT,
   type ToolApprovalHandler,
+  type ToolApprovalPolicy,
   type ToolDeadline,
   type ToolGuardMode,
   type ToolPipelineContext,
@@ -23,6 +24,7 @@ import type {
   Tool,
   ToolCall,
   ToolDefinition,
+  ToolExecutionContext,
   ToolErrorInfo,
   ToolResult,
 } from "./Tool";
@@ -140,6 +142,8 @@ export interface ToolRegistryConfig {
   guardMode: ToolGuardMode;
   workspaceRoot: string;
   approvalHandler?: ToolApprovalHandler;
+  /** Per-session verdict asked before the guard mode applies. */
+  approvalPolicy?: ToolApprovalPolicy;
   maxConcurrent: number;
 }
 
@@ -481,6 +485,7 @@ export class ToolRegistry extends Service {
     const started = Date.now();
     const tool = this.tools.get(call.name);
     let result: ToolResult;
+    let granted: ToolExecutionContext["sandboxGrant"];
     const definition: ToolDefinition =
       tool?.definition() ?? {
         name: call.name,
@@ -514,6 +519,8 @@ export class ToolRegistry extends Service {
         let decision = pre?.decision;
         if (pre?.ask && decision?.kind !== "deny") {
           decision = await resolvePendingAsk(pre, this.config.approvalHandler);
+          // The wider mode is granted by the answer to this very prompt.
+          if (!decision) granted = pre.escalation?.mode;
         }
         result =
           decision && decision.kind === "deny"
@@ -525,6 +532,7 @@ export class ToolRegistry extends Service {
                 timeoutMs,
                 pre?.deadline,
                 batchSignal,
+                granted,
                 ...args
               );
       } catch (error: unknown) {
@@ -535,7 +543,13 @@ export class ToolRegistry extends Service {
     try {
       const post = await this.bus.dispatch<ToolPostExecutionContext>(
         TOOL_POST_EXECUTE_EVENT,
-        { call, tool: definition, result, sessionId },
+        {
+          call,
+          tool: definition,
+          result,
+          sessionId,
+          ...(granted ? { sandboxGrant: granted } : {}),
+        },
         ...args
       );
       if (post?.result) result = post.result;
@@ -554,6 +568,7 @@ export class ToolRegistry extends Service {
     timeoutMs: number | undefined,
     deadline: ToolDeadline | undefined,
     batchSignal: AbortSignal | undefined,
+    sandboxGrant: ToolExecutionContext["sandboxGrant"],
     ...args: MaybeContextualArg<any>[]
   ): Promise<ToolResult> {
     const started = Date.now();
@@ -569,6 +584,7 @@ export class ToolRegistry extends Service {
       workspaceRoot,
       workingDirectory: this.sessionWorkingDirectory(sessionId, workspaceRoot),
       signal,
+      ...(sandboxGrant ? { sandboxGrant } : {}),
     };
     const effectiveTimeout = deadline?.timeoutMs ?? timeoutMs;
     try {
@@ -718,7 +734,11 @@ export class ToolRegistry extends Service {
     this.guardDisposer = this.bus.register(
       TOOL_PRE_EXECUTE_EVENT,
       "bail",
-      createGuardListener(this.config.guardMode, this.config.approvalHandler)
+      createGuardListener(
+        this.config.guardMode,
+        this.config.approvalHandler,
+        this.config.approvalPolicy
+      )
     );
   }
 

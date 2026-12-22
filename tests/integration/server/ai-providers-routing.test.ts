@@ -20,6 +20,9 @@ const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-ai-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-ai-home-"));
 
 process.env.HARNESS__LLM__PROVIDER = "mock";
+// a provider is listed only when it has a key
+process.env.DEEPSEEK_API_KEY = "fixture-key";
+process.env.OPENAI_API_KEY = "fixture-key";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;

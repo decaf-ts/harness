@@ -50,12 +50,12 @@ import { harnessProviderManagerTheme } from "./theme";
 export const PROVIDER_ID_PATTERN = /^[a-z][a-z0-9._-]{1,62}$/;
 /**
  * @description Provider ids a custom provider may not claim.
- * @summary Reserved for the built-in providers so a custom entry cannot shadow
- * or replace them.
+ * @summary `mock` is the built-in offline provider. `deepseek` is free: a user
+ * adds it with their own key like any other.
  * @const {string[]} RESERVED_PROVIDER_IDS
  * @memberOf module:for-angular/harness-ui/providers/harness-provider-manager
  */
-export const RESERVED_PROVIDER_IDS: readonly string[] = ["deepseek", "mock"];
+export const RESERVED_PROVIDER_IDS: readonly string[] = ["mock"];
 
 const CREDENTIAL_TOKEN = /^\$\{credential:[^}\s]+\}$/;
 const LEGACY_CREDENTIAL_TOKEN = /^secretRef:([^\s]+)$/i;

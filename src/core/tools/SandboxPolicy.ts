@@ -60,6 +60,11 @@ export interface SandboxPolicyConfig {
   defaultMode?: SandboxMode;
   workspaceRoot?: string;
   additionalWritableRoots?: ReadonlyArray<string>;
+  /**
+   * Directories no confined mode writes, even inside a writable root: the data
+   * of the server. A writable root nested inside one stays writable.
+   */
+  protectedRoots?: ReadonlyArray<string>;
 }
 
 /**
@@ -90,6 +95,8 @@ export interface SandboxExecutionPolicy {
   mode: SandboxMode;
   workspaceRoot: string;
   additionalWritableRoots?: ReadonlyArray<string>;
+  /** See {@link SandboxPolicyConfig.protectedRoots}. */
+  protectedRoots?: ReadonlyArray<string>;
   sessionId?: string;
   profile?: "standard" | "build";
   network?: "none" | "host";
@@ -658,10 +665,15 @@ export class SandboxPolicyService extends Service {
       config.additionalWritableRoots !== undefined
         ? normalizeAdditionalRoots(config.additionalWritableRoots)
         : this.config.additionalWritableRoots;
+    const protectedRoots =
+      config.protectedRoots !== undefined
+        ? normalizeAdditionalRoots(config.protectedRoots)
+        : this.config.protectedRoots;
     this.config = {
       defaultMode: mode,
       workspaceRoot,
       additionalWritableRoots,
+      protectedRoots,
     };
     this.configured = true;
     log.info("Configured harness sandbox policy", {
@@ -669,6 +681,16 @@ export class SandboxPolicyService extends Service {
       workspaceRoot,
       additionalWritableRoots: additionalWritableRoots ?? [],
     });
+  }
+
+  /**
+   * @description Whether a registered runner confines commands at OS level
+   * @return {boolean} `false` while only the logical policy applies.
+   * @method isEnforced
+   * @memberOf SandboxPolicyService
+   */
+  isEnforced(): boolean {
+    return this.registeredProviders.size > 0;
   }
 
   /**
@@ -784,6 +806,9 @@ export class SandboxPolicyService extends Service {
       ...(additionalWritableRoots === undefined
         ? {}
         : { additionalWritableRoots }),
+      ...(this.config.protectedRoots === undefined
+        ? {}
+        : { protectedRoots: this.config.protectedRoots }),
       ...(request.sessionId === undefined
         ? {}
         : { sessionId: request.sessionId }),
@@ -872,7 +897,11 @@ export class SandboxPolicyService extends Service {
     return async (payload: ToolPostExecutionContext): Promise<void> => {
       if (!payload?.sessionId) return;
       try {
-        const policy = this.resolve({ sessionId: payload.sessionId });
+        const policy = this.resolve({
+          sessionId: payload.sessionId,
+          // What ran, not what the session asks for.
+          ...(payload.sandboxGrant ? { mode: payload.sandboxGrant } : {}),
+        });
         await this.record(payload.sessionId, policy, {
           callId: payload.call?.id,
           toolName: payload.tool?.name,

@@ -333,6 +333,10 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     terminalInteractions: vi.fn(),
     answerTerminalInteraction: vi.fn(),
     cancelTerminalInteraction: vi.fn(),
+    sessionPermission: vi.fn(),
+    selectSessionPermission: vi.fn(),
+    sessionApprovals: vi.fn(),
+    respondApproval: vi.fn(),
   };
 
   const transport = {
@@ -398,6 +402,12 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     api.filesSettings.mockResolvedValue({ enabled: false });
     api.terminalInteractions.mockResolvedValue([]);
     api.answerTerminalInteraction.mockResolvedValue({});
+    api.sessionPermission.mockResolvedValue({ mode: 'edits', enforced: true });
+    api.selectSessionPermission.mockImplementation(async (_id: string, mode: string) => ({
+      mode,
+      enforced: true,
+    }));
+    api.sessionApprovals.mockResolvedValue([]);
     api.branch.mockResolvedValue({ branch: null });
     skillCatalog = [];
     sdkMessages.set([]);
@@ -657,6 +667,56 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     await flushAll();
     expect(page.approvalMode()).toBe('auto');
     expect(textarea().value).toBe('/');
+  });
+
+  it('says that an approval widens one call, and whether it runs unconfined', async () => {
+    api.sessionApprovals.mockResolvedValue([
+      {
+        id: 'wider',
+        tool: 'shell',
+        args: {
+          argv: ['ls'],
+          sandbox_permissions: 'danger-full-access',
+          justification: 'no sandbox runner',
+        },
+        createdAt: 1,
+      },
+    ]);
+    page.activeSessionId.set('source');
+    const warning = () =>
+      root().querySelector('[data-testid="workspace-approval-escalation"]');
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(warning()).not.toBeNull();
+    });
+    expect(warning()?.getAttribute('role')).toBe('alert');
+    expect(warning()?.textContent).toContain('without isolation');
+    expect(warning()?.textContent).toContain('no sandbox runner');
+  });
+
+  it('warns the same way when the terminal plugin holds the approval', async () => {
+    api.terminalInteractions.mockResolvedValue([
+      {
+        id: 'terminal-wider',
+        sessionId: 'source',
+        kind: 'approval',
+        status: 'pending',
+        payload: {
+          toolName: 'shell',
+          arguments: { argv: ['mkdir', 'x'], sandbox_permissions: 'danger-full-access', justification: 'needed' },
+        },
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ]);
+    page.activeSessionId.set('source');
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(
+        root().querySelector('[data-testid="workspace-approval-escalation"]')?.textContent
+      ).toContain('without isolation');
+    });
+    expect(root().querySelector('[data-testid="workspace-approval-dock"]')?.textContent).toContain('mkdir');
   });
 
   it('C17 File opens the picker and Plan toggles plan mode', async () => {

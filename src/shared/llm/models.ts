@@ -60,6 +60,19 @@ export const DEFAULT_MODEL_FOR: Readonly<Record<string, string>> = Object.freeze
 );
 
 /**
+ * @description Reasoning efforts each provider accepts, by provider id
+ * @summary The one list the server validates against and the composer offers
+ * (`efforts` of `GET /ai/providers`). A provider not listed takes no effort.
+ * @const REASONING_EFFORTS
+ * @category Llm
+ */
+export const REASONING_EFFORTS: Readonly<Record<string, readonly string[]>> =
+  Object.freeze({
+    deepseek: Object.freeze(["high", "max"]),
+    openai: Object.freeze(["minimal", "low", "medium", "high"]),
+  });
+
+/**
  * @description Look up a catalog entry by model id
  * @param {string} [id] - the model identifier to find.
  * @returns {LlmCatalogModel | undefined} the catalog entry, or undefined when

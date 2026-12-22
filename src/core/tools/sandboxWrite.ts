@@ -60,7 +60,8 @@ async function realTarget(target: string): Promise<string> {
  * @summary Called before anything is written, with every target of the call, so
  * a multi-file operation is refused whole. `read-only` refuses even with no
  * target; `workspace-write` requires each target, and what its links resolve to,
- * inside the writable roots; `danger-full-access` and an unconfigured sandbox
+ * inside the writable roots and outside the data of the server
+ * (`protectedRoots`); `danger-full-access` and an unconfigured sandbox
  * allow. Without `targets` (the tool cannot tell what it would touch) a confined
  * mode refuses.
  * @param {SandboxPolicyResolver | undefined} sandbox - the tool's resolver;
@@ -97,6 +98,9 @@ export async function assertSandboxWrite(
     ...(policy.additionalWritableRoots ?? []),
   ];
   const realRoots = await Promise.all(roots.map(realTarget));
+  const kept = await Promise.all(
+    (policy.protectedRoots ?? []).map(realTarget)
+  );
   for (const target of targets) {
     const outside = `${target.subject} resolves outside the writable workspace`;
     if (!roots.some((root) => isPathInside(root, target.path))) {
@@ -109,6 +113,24 @@ export async function assertSandboxWrite(
         `${sandboxDenialMarker("workspace-write")} ${outside}`,
         { path: target.path, root: policy.workspaceRoot },
         403
+      );
+    }
+    // The server's data stays out of reach, unless the writable root itself
+    // sits inside it.
+    const isData = kept.some(
+      (data) =>
+        isPathInside(data, real) &&
+        !realRoots.some(
+          (root) =>
+            root !== data &&
+            isPathInside(data, root) &&
+            isPathInside(root, real)
+        )
+    );
+    if (isData) {
+      throw denied(
+        "workspace-write",
+        `${target.subject} is data of the server and is not writable`
       );
     }
   }

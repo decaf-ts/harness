@@ -30,6 +30,8 @@ export interface TerminalApprovalGuardRequest {
   tool: { name: string; description?: string };
   /** Durable session that owns the call; required to obtain an approval. */
   sessionId?: string;
+  /** Reason to show with the prompt, for example that the call runs without isolation. */
+  reason?: string;
 }
 
 /**
@@ -202,8 +204,9 @@ export class TerminalApprovalService extends Service {
   /**
    * @description Tool-guard approval handler
    * @summary Adapts a {@link TerminalApprovalGuardRequest} to
-   * {@link request}, forwarding the tool name, description, and shell command
-   * argument. A request without a session id or with disabled approvals raises
+   * {@link request}, forwarding the tool name, description, every argument of
+   * the call and, when the registry gives one, its reason: the person has to
+   * read what really runs and why it asks. A request without a session id or with disabled approvals raises
    * {@link ApprovalUnavailableError} so the guard denies the call.
    * @param {TerminalApprovalGuardRequest} request - the guard request.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
@@ -226,15 +229,14 @@ export class TerminalApprovalService extends Service {
       );
     }
     log.debug(`Tool "${request.tool.name}" is waiting for interactive approval`);
-    const command = request.call?.args?.command;
     return this.request(
       request.sessionId,
       {
         toolName: request.tool.name,
         toolDescription: request.tool.description,
-        arguments: typeof command === "string" ? { command } : {},
+        arguments: request.call?.args ?? {},
         sessionId: request.sessionId,
-        reason: `tool "${request.tool.name}" requires approval`,
+        reason: request.reason || `tool "${request.tool.name}" requires approval`,
       },
       {},
       ...args

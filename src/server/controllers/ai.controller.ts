@@ -30,11 +30,11 @@ export class AiController {
   constructor(private readonly context: DecafRequestContext) {}
 
   /**
-   * @description List registered model providers and their models.
+   * @description List the configured model providers (a key or an address) and their models.
    */
   @Get("providers")
   providers() {
-    return llm().providers();
+    return llm().configuredProviders();
   }
 
   /**

@@ -165,6 +165,8 @@ export class PersistentBashTool extends Tool {
   private readonly configuredShell?: string;
   private readonly sandbox: SandboxPolicyResolver | undefined;
   private readonly sessions = new Map<string, string>();
+  /** Sandbox mode each shell was confined with. */
+  private readonly modes = new Map<string, string>();
   private readonly sessionRoots = new Map<string, string>();
   private readonly queues = new Map<string, Promise<unknown>>();
   private descriptorCache: ShellDescriptor | undefined;
@@ -509,7 +511,17 @@ export class PersistentBashTool extends Tool {
         (item) =>
           item.sessionId === existing && item.status.kind === "running"
       );
-      if (live !== undefined) return live;
+      // A shell keeps the confinement it started with: end it when the mode changed.
+      const mode = resolveConfiguredSandbox(this.sandbox)?.resolve({
+        sessionId: owner,
+        workspaceRoot: this.effectiveRoot(context),
+      }).mode;
+      if (live !== undefined && mode === this.modes.get(owner)) return live;
+      if (live !== undefined) {
+        await this.pty
+          .kill(owner, existing, "bash_persistent sandbox mode changed")
+          .catch(() => false);
+      }
       this.sessions.delete(owner);
     }
     const retained = this.shell.state(owner);
@@ -537,6 +549,7 @@ export class PersistentBashTool extends Tool {
       );
       assertSandboxEnforced(policy, confined);
       spawnArgv = [...confined.argv];
+      this.modes.set(owner, policy.mode);
     }
     const spawned = await this.pty.spawn(owner, {
       type: "shell",

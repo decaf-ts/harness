@@ -43,6 +43,8 @@ export interface HarnessSession {
   model: string;
   /** Provider id associated with the session when known. */
   provider?: string;
+  /** Reasoning effort of the last message, when one was chosen. */
+  reasoningEffort?: string;
   status: string;
   /** Project scope when the session belongs to a project. */
   projectId?: string;
@@ -52,6 +54,22 @@ export interface HarnessSession {
   rootTaskId?: string;
   /** Session-specific settings; absent when the session has none. */
   settings?: Record<string, unknown>;
+}
+
+/** Approval mode the server applies; `read-only` comes from a command or the deployment. */
+export interface WorkspaceSessionPermission {
+  mode: 'agent' | 'edits' | 'auto' | 'full' | 'read-only';
+  /** `false` when no OS sandbox confines commands on the server. */
+  enforced: boolean;
+}
+
+/** One tool call waiting for a human, as `GET /sessions/:id/approvals` returns it. */
+export interface WorkspaceApprovalRequest {
+  id: string;
+  tool: string;
+  args?: unknown;
+  sessionId?: string;
+  createdAt: number;
 }
 
 /** One durable session event as returned by `GET /sessions/:id/events`. */
@@ -207,6 +225,17 @@ export interface HarnessWorkspaceApi {
     sessionId: string,
     request: WorkspaceForkRequest
   ): Promise<WorkspaceForkResult>;
+  /** Read the approval mode of a session, started or not. */
+  sessionPermission(sessionId: string): Promise<WorkspaceSessionPermission>;
+  /** Choose the approval mode; widening rejects with status 401 without the human credential. */
+  selectSessionPermission(
+    sessionId: string,
+    mode: 'agent' | 'edits' | 'auto' | 'full'
+  ): Promise<WorkspaceSessionPermission>;
+  /** Pending tool approvals of a session and of its children. */
+  sessionApprovals(sessionId: string): Promise<WorkspaceApprovalRequest[]>;
+  /** Approve or deny one tool call; needs the human credential. */
+  respondApproval(id: string, body: { approved: boolean }): Promise<unknown>;
   /** List the pending terminal interactions, optionally for one session. */
   terminalInteractions(
     sessionId?: string,

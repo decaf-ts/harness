@@ -206,16 +206,24 @@
           "agent": "Usar permissões do agente",
           "edits": "Aceitar edições",
           "auto": "Aprovação automática",
-          "full": "Ignorar permissões"
+          "full": "Ignorar permissões",
+          "read-only": "Somente leitura"
         },
         "description": {
           "agent": "Segue as permissões configuradas do próprio agente",
           "edits": "Aplica edições de arquivo sem perguntar",
           "auto": "Aprova ações rotineiras e pergunta sobre as arriscadas",
-          "full": "Nunca pergunta antes de agir"
+          "full": "Nunca pergunta antes de agir",
+          "read-only": "Os arquivos podem ser lidos, não alterados."
         },
         "allow_once": "Permitir uma vez",
-        "deny": "Negar"
+        "deny": "Negar",
+        "unenforced": "Os comandos não são isolados neste servidor: os modos confinados os recusam. O agente pode pedir para rodar uma chamada sem isolamento.",
+        "escalation_unconfined": "Esta chamada vai rodar sem isolamento, com acesso total. Aprovar vale só para esta chamada.",
+        "escalation_wider": "Esta chamada vai rodar em um modo mais amplo. Aprovar vale só para esta chamada.",
+        "escalation_reason": "Justificativa dada pelo modelo:",
+        "token_label": "Token de aprovação impresso pelo servidor ao iniciar",
+        "token_save": "Salvar token"
       },
       "inspector": {
         "title": "Informação da sessão",
@@ -392,6 +400,8 @@
         "error_unknown": "O turno terminou sem resultado.",
         "retry": "Tentar novamente"
       },
+      "no_provider": "Nenhum provedor de IA está configurado.",
+      "no_provider_link": "Adicionar provedor",
       "mock_notice": "Provedor mock: as respostas não são reais",
       "footer": {
         "branch": "Branch",

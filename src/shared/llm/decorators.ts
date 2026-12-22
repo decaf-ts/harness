@@ -50,6 +50,8 @@ export interface LlmProviderDescriptor {
   models: string[];
   /** Model ids that advertise a faster service tier; the Fast mode row shows only for these. */
   fastModels?: string[];
+  /** Reasoning efforts the provider accepts; absent when it takes none. */
+  efforts?: string[];
   label?: string;
   description?: string;
   defaultModel?: string;

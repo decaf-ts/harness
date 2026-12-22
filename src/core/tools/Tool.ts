@@ -126,6 +126,11 @@ export interface ToolExecutionContext {
   workspaceRoot: string;
   workingDirectory: string;
   signal?: AbortSignal;
+  /**
+   * Wider sandbox mode the user approved for this call alone. Only the registry
+   * sets it.
+   */
+  sandboxGrant?: "read-only" | "workspace-write" | "danger-full-access";
 }
 
 /**

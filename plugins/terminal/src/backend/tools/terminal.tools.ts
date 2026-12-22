@@ -69,6 +69,21 @@ function configuredSandbox(): SandboxLike | undefined {
   return undefined;
 }
 
+/**
+ * @description Sandbox mode each agent terminal was opened with
+ * @summary Kept per live table, which every tool of the set shares. A terminal
+ * keeps the confinement it was spawned with, whatever the session does later.
+ */
+const spawnModes = new WeakMap<TerminalLiveService, Map<string, string>>();
+
+/** The sandbox mode of the calling session now; `undefined` without a sandbox. */
+function sandboxModeOf(context: TerminalExecution): string | undefined {
+  return configuredSandbox()?.resolve({
+    sessionId: context.sessionId,
+    workspaceRoot: context.workspaceRoot,
+  }).mode;
+}
+
 async function confineCreateArgv(
   argv: string[],
   context: TerminalExecution
@@ -244,6 +259,7 @@ export class TerminalCreateTool extends AgentTerminalToolBase {
       );
     }
     const baseArgv = await this.live.resolveShellArgv();
+    const mode = sandboxModeOf(context);
     const argv = await confineCreateArgv(baseArgv, context);
     const info = await this.live.createAgentTerminal(context.sessionId, {
       title: args.title,
@@ -251,6 +267,10 @@ export class TerminalCreateTool extends AgentTerminalToolBase {
       argv,
       workspaceRoot: context.workspaceRoot,
     });
+    if (mode) {
+      const modes = spawnModes.get(this.live) ?? new Map<string, string>();
+      spawnModes.set(this.live, modes.set(info.id, mode));
+    }
     return {
       content: `Opened terminal "${info.title}" (uuid: ${info.id}). The panel tab appears automatically; use terminal_read to see output and terminal_send (with submit=true) to run more commands.`,
       meta: { uuid: info.id, title: info.title },
@@ -335,6 +355,17 @@ export class TerminalSendTool extends AgentTerminalToolBase {
         "terminal_send requires a text string",
         "TerminalValidationError",
         400
+      );
+    }
+    const spawned = spawnModes.get(this.live)?.get(uuid);
+    const current = sandboxModeOf(context);
+    if (spawned && current && spawned !== current) {
+      await this.live.agentClose(context.sessionId, uuid);
+      spawnModes.get(this.live)?.delete(uuid);
+      throw new TerminalError(
+        `terminal ${uuid} was closed: the sandbox mode changed; open a new one`,
+        "TerminalSandboxModeChangedError",
+        409
       );
     }
     const bytes = await this.live.agentSend(

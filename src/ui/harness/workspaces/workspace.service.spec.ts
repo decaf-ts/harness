@@ -33,6 +33,10 @@ describe('WorkspaceService fork and rewind', () => {
     history: vi.fn(),
     branch: vi.fn(),
     terminalInteractions: vi.fn(),
+    sessionPermission: vi.fn(),
+    selectSessionPermission: vi.fn(),
+    sessionApprovals: vi.fn(),
+    respondApproval: vi.fn(),
     forkSession: vi.fn(),
     rewindSession: vi.fn(),
   };
@@ -48,6 +52,10 @@ describe('WorkspaceService fork and rewind', () => {
     ]);
     api.branch.mockReset().mockResolvedValue({ branch: null });
     api.terminalInteractions.mockReset().mockResolvedValue([]);
+    api.sessionPermission.mockReset().mockResolvedValue({ mode: 'edits', enforced: true });
+    api.selectSessionPermission.mockReset();
+    api.sessionApprovals.mockReset().mockResolvedValue([]);
+    api.respondApproval.mockReset().mockResolvedValue({});
     api.forkSession.mockReset().mockResolvedValue({ sessionId: 'child' });
     api.rewindSession.mockReset().mockResolvedValue({ childSessionId: 'child' });
     error = signal<string | null>(null);
@@ -67,6 +75,95 @@ describe('WorkspaceService fork and rewind', () => {
     service.activeWorkspaceId.set('ws-1');
     service.activeSessionId.set('source');
     service.openTabs.set(TABS);
+  });
+
+  it('shows the mode the server applies, and asks for the token to widen it', async () => {
+    api.selectSessionPermission.mockRejectedValueOnce({ code: 401 });
+    service.selectApprovalMode('full');
+    await vi.waitFor(() => expect(service.approvalTokenNeeded()).toBe(true));
+    expect(service.approvalMode()).toBe('edits');
+
+    api.selectSessionPermission.mockResolvedValueOnce({ mode: 'full', enforced: false });
+    service.submitApprovalToken('secret');
+    await vi.waitFor(() => expect(service.approvalMode()).toBe('full'));
+    expect(api.selectSessionPermission).toHaveBeenLastCalledWith('source', 'full');
+  });
+
+  it('never applies the waiting mode to a conversation opened after the request', async () => {
+    api.selectSessionPermission.mockRejectedValue({ code: 401 });
+    service.selectApprovalMode('full');
+    await vi.waitFor(() => expect(service.approvalTokenNeeded()).toBe(true));
+    api.selectSessionPermission.mockClear();
+
+    service.activeSessionId.set('child');
+    service.submitApprovalToken('secret');
+    expect(api.selectSessionPermission).not.toHaveBeenCalled();
+    TestBed.tick();
+    expect(service.approvalTokenNeeded()).toBe(false);
+
+    service.activeSessionId.set('source');
+    service.selectApprovalMode('full');
+    service.activeSessionId.set('child');
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(service.approvalTokenNeeded()).toBe(false);
+  });
+
+  it('keeps the answer of a selection when the mode is read while it is on its way', async () => {
+    await service.selectWorkspace('ws-1');
+    service.activeSessionId.set('source');
+    TestBed.tick();
+    let answer!: (view: { mode: string; enforced: boolean }) => void;
+    api.selectSessionPermission.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    service.selectApprovalMode('agent');
+    // The server still answers the old mode until the selection is stored.
+    const chat = TestBed.inject(AgentChatService);
+    (chat.running as ReturnType<typeof signal<boolean>>).set(true);
+    TestBed.tick();
+    (chat.running as ReturnType<typeof signal<boolean>>).set(false);
+    TestBed.tick();
+    api.sessionPermission.mockResolvedValue({ mode: 'agent', enforced: true });
+    answer({ mode: 'agent', enforced: true });
+    await vi.waitFor(() => expect(service.approvalMode()).toBe('agent'));
+  });
+
+  it('never shows the mode of the previous conversation as the one of the next', async () => {
+    api.sessionPermission.mockResolvedValue({ mode: 'full', enforced: true });
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.approvalMode()).toBe('full'));
+    api.sessionPermission.mockRejectedValueOnce(new Error('offline'));
+    api.sessionPermission.mockResolvedValue({ mode: 'agent', enforced: true });
+    service.activeSessionId.set('child');
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.approvalMode()).toBe('edits'));
+    // Read again by the next poll.
+    await vi.waitFor(() => expect(service.approvalMode()).toBe('agent'), { timeout: 4000 });
+  });
+
+  it('stops polling the terminal plugin once it answers 404', async () => {
+    api.terminalInteractions.mockRejectedValue({ code: 404 });
+    TestBed.tick();
+    await vi.waitFor(() => expect(api.sessionApprovals.mock.calls.length).toBeGreaterThan(1), { timeout: 4000 });
+    expect(api.terminalInteractions).toHaveBeenCalledTimes(1);
+    // The next conversation asks again: the plugin may have been turned on.
+    service.activeSessionId.set('child');
+    TestBed.tick();
+    await vi.waitFor(() => expect(api.terminalInteractions).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps polling the terminal plugin after any other failure', async () => {
+    api.terminalInteractions.mockRejectedValue({ code: 500 });
+    TestBed.tick();
+    await vi.waitFor(() => expect(api.terminalInteractions.mock.calls.length).toBeGreaterThan(1), { timeout: 4000 });
+  });
+
+  it('shows and answers the approval a tool is waiting for', async () => {
+    api.sessionApprovals.mockResolvedValue([{ id: 'a1', tool: 'shell', args: {}, createdAt: 1 }]);
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.pendingApproval()?.id).toBe('a1'));
+
+    api.sessionApprovals.mockResolvedValue([]);
+    await expect(service.answerApproval('a1', true)).resolves.toBe(true);
+    expect(api.respondApproval).toHaveBeenCalledWith('a1', { approved: true });
   });
 
   it('opens a fork in its own tab and switches to it', async () => {
@@ -131,5 +228,32 @@ describe('WorkspaceService fork and rewind', () => {
     } finally {
       dispose();
     }
+  });
+
+  it('shows the model a session last ran on, and a queued message keeps its own', async () => {
+    const alpha = { id: 'alpha', name: 'alpha', provider: 'P', providerId: 'p' };
+    const beta = { id: 'beta', name: 'beta', provider: 'P', providerId: 'p' };
+    service.models.set([alpha, beta]);
+    service.sessions.set([{ ...row('source', 'Conversation'), provider: 'p', model: 'beta' } as never]);
+    TestBed.tick();
+    expect(service.selectedModel()).toEqual(beta);
+
+    const chat = TestBed.inject(AgentChatService);
+    (chat.running as ReturnType<typeof signal<boolean>>).set(true);
+    await service.sendMessage('later');
+    service.selectModel(alpha);
+    expect(service.queued()[0].modelSelection).toEqual({ provider: 'p', model: 'beta' });
+  });
+
+  it('keeps a model picked before a new conversation reaches the list', () => {
+    const alpha = { id: 'alpha', name: 'alpha', provider: 'P', providerId: 'p' };
+    const beta = { id: 'beta', name: 'beta', provider: 'P', providerId: 'p' };
+    service.models.set([alpha, beta]);
+    service.activeSessionId.set('fresh');
+    TestBed.tick();
+    service.selectModel(beta);
+    service.sessions.set([{ ...row('fresh', 'New'), provider: 'p', model: 'alpha' } as never]);
+    TestBed.tick();
+    expect(service.selectedModel()).toEqual(beta);
   });
 });

@@ -20,6 +20,7 @@ export interface IHarnessWorkspaceApprovalSelectorTheme {
   readonly itemDescription: string;
   readonly itemDescriptionDanger: string;
   readonly itemCheck: string;
+  readonly note: string;
   readonly glyphHand: string;
   readonly glyphPencilLine: string;
   readonly glyphShieldCheck: string;
@@ -54,6 +55,7 @@ export const harnessWorkspaceApprovalSelectorTheme = {
   itemDescription: 'text-[11px] leading-snug text-[var(--dcf-harness-fg-muted)]',
   itemDescriptionDanger: 'text-[11px] leading-snug text-[var(--dcf-harness-color-text-danger)]',
   itemCheck: `mt-0.5 size-3.5 text-[var(--dcf-harness-fg)] ${GLYPH_BASE} [mask-image:url(/assets/harness/icons/check.svg)]`,
+  note: 'px-2 py-1 text-[11px] leading-snug text-[var(--dcf-harness-fg-muted)]',
   glyphHand: `size-4 ${GLYPH_BASE} [mask-image:url(/assets/harness/icons/hand.svg)]`,
   glyphPencilLine: `size-4 ${GLYPH_BASE} [mask-image:url(/assets/harness/icons/pencil-line.svg)]`,
   glyphShieldCheck: `size-4 ${GLYPH_BASE} [mask-image:url(/assets/harness/icons/shield-check.svg)]`,

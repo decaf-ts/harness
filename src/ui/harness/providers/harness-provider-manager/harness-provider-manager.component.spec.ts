@@ -130,13 +130,13 @@ describe('provider draft helpers', () => {
 
     it('validates the id pattern, reserved names and duplicates', () => {
       expect(PROVIDER_ID_PATTERN.test('custom-openai')).toBe(true);
-      expect(RESERVED_PROVIDER_IDS).toEqual(['deepseek', 'mock']);
+      expect(RESERVED_PROVIDER_IDS).toEqual(['mock']);
 
       expect(validateProviderDraft(draft({ id: '' })).id).toBe('id.required');
       expect(validateProviderDraft(draft({ id: '1abc' })).id).toBe('id.invalid');
       expect(validateProviderDraft(draft({ id: 'A' })).id).toBe('id.invalid');
       expect(validateProviderDraft(draft({ id: 'a' })).id).toBe('id.invalid');
-      expect(validateProviderDraft(draft({ id: 'deepseek' })).id).toBe('id.invalid');
+      expect(validateProviderDraft(draft({ id: 'deepseek' })).id).toBeUndefined();
       expect(validateProviderDraft(draft({ id: 'mock' })).id).toBe('id.invalid');
       expect(
         validateProviderDraft(draft({ id: 'taken' }), {

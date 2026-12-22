@@ -10,6 +10,7 @@ import type {
   LlmServiceLike,
 } from "../agent/AgentLoopService";
 import type { LlmResponse } from "../llm/LlmService";
+import type { Session } from "../../shared/session/models";
 import { SubagentError } from "./errors";
 import {
   registerSubagentEventTypes,
@@ -307,8 +308,15 @@ export class SubagentService extends Service {
       await this.sessionLog.createSession(
         {
           sessionId: childSessionId,
+          // The child is never wider than its parent.
+          parentSessionId,
+          origin: "subagent",
           title: label,
           model: childModel ?? "",
+          ...(parent.provider ? { provider: parent.provider } : {}),
+          ...(parent.reasoningEffort
+            ? { reasoningEffort: parent.reasoningEffort }
+            : {}),
           status: "active",
         },
         ...args
@@ -368,8 +376,7 @@ export class SubagentService extends Service {
 
     try {
       const options: AgentTurnOptions = { signal: controller.signal };
-      if (request.model !== undefined) options.model = request.model;
-      else if (childModel) options.model = childModel;
+      this.inherit(options, parent, request.model, childModel);
       if (this.llmRef) options.llm = this.llmRef;
       const maxSteps = request.maxSteps ?? this.maxStepsRef;
       if (maxSteps !== undefined) options.maxSteps = maxSteps;
@@ -507,6 +514,7 @@ export class SubagentService extends Service {
 
     let childModel = modelIdOf(request.model);
     let childExists = false;
+    let child: Session | undefined;
     const controller = new AbortController();
     const detach = this.linkSignal(request.signal, controller);
     this.active.set(childSessionId, {
@@ -523,7 +531,7 @@ export class SubagentService extends Service {
 
     try {
       try {
-        const child = await this.sessionLog.getSession(
+        child = await this.sessionLog.getSession(
           childSessionId,
           ...args
         );
@@ -538,8 +546,7 @@ export class SubagentService extends Service {
       }
 
       const options: AgentTurnOptions = { signal: controller.signal };
-      if (request.model !== undefined) options.model = request.model;
-      else if (childModel) options.model = childModel;
+      this.inherit(options, child, request.model, childModel);
       if (request.llm) options.llm = request.llm;
       else if (this.llmRef) options.llm = this.llmRef;
       const maxSteps = request.maxSteps ?? this.maxStepsRef;
@@ -687,6 +694,37 @@ export class SubagentService extends Service {
   ): Promise<number> {
     const descriptor = await this.descriptorOf(sessionId, ...args);
     return descriptor?.depth ?? 0;
+  }
+
+  /**
+   * @description Run a child turn on its session's provider, model and effort
+   * @summary `source` is the parent at the start of a child and the child itself
+   * when it continues. A model named by the request stays on that provider
+   * unless it names one; with no requested model the agent loop reads the
+   * child's stored pair.
+   * @param {AgentTurnOptions} options - the turn options, completed in place.
+   * @param {Object | undefined} source - the session the choice comes from.
+   * @param {string | AgentModelSelection} [requested] - the model of the request.
+   * @param {string} [childModel] - the model of the child, when known.
+   * @return {void}
+   * @private
+   */
+  private inherit(
+    options: AgentTurnOptions,
+    source: { provider?: string; reasoningEffort?: string } | undefined,
+    requested: string | AgentModelSelection | undefined,
+    childModel: string | undefined
+  ): void {
+    if (source?.reasoningEffort) {
+      options.reasoningEffort = source.reasoningEffort as never;
+    }
+    if (typeof requested === "string" && source?.provider) {
+      options.model = { provider: source.provider, model: requested };
+    } else if (requested !== undefined) {
+      options.model = requested;
+    } else if (childModel && !source?.provider) {
+      options.model = childModel;
+    }
   }
 
   private expectProviderName(name: string): SubagentProvider {

@@ -98,10 +98,14 @@ export interface CreateScheduleRequest {
   timing: ScheduleTiming;
   /** Defaults to the creating session when supplied by the caller. */
   target?: ScheduleTarget;
+  /** Session whose tool call creates the schedule. */
+  createdBySessionId?: string;
 }
 
 /** Input accepted by {@link ScheduleService.edit}. */
 export interface EditScheduleRequest {
+  /** Session whose tool call edits the schedule. */
+  createdBySessionId?: string;
   title?: string;
   prompt?: string;
   timing?: ScheduleTiming;
@@ -204,6 +208,11 @@ export interface ScheduleServiceConfig {
 export interface ScheduleServiceDependencies {
   /** Durable session log used to deliver instructions. */
   sessions?: ScheduleServiceSessionLog;
+  /**
+   * Whether `target` allows more without asking than `creator`. When set, a
+   * schedule a session wrote never reaches such a conversation.
+   */
+  widerThan?: (target: string, creator: string) => Promise<boolean>;
 }
 
 /** Minimal session-log shape the schedule runtime needs. */
@@ -215,7 +224,13 @@ export interface ScheduleServiceSessionLog {
     ...args: any[]
   ): Promise<{ id: string } & Record<string, any>>;
   createSession(
-    input?: { sessionId?: string; title?: string; model?: string },
+    input?: {
+      sessionId?: string;
+      title?: string;
+      model?: string;
+      parentSessionId?: string;
+      origin?: string;
+    },
     ...args: any[]
   ): Promise<{ sessionId: string } & Record<string, any>>;
   getSession?(
@@ -231,6 +246,7 @@ export type ScheduleErrorCode =
   | "SCHEDULE_INVALID_TIME_ZONE"
   | "SCHEDULE_INVALID_TARGET"
   | "SCHEDULE_NOT_FOUND"
+  | "SCHEDULE_TARGET_WIDER"
   | "SCHEDULE_STALE_REVISION"
   | "SCHEDULE_DELIVERY_FAILED"
   | "SCHEDULE_NOT_READY";

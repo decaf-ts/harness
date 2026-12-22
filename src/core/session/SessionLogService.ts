@@ -110,6 +110,8 @@ export interface CreateSessionInput {
   model?: string;
   /** Provider id backing {@link model}. */
   provider?: string;
+  /** Reasoning effort of the session; unset keeps the provider's default. */
+  reasoningEffort?: string;
   /** Context project the session belongs to, when scoped to a project. */
   projectId?: string;
   /** Context workspace the session belongs to, when scoped to a workspace. */
@@ -140,6 +142,8 @@ export interface UpdateSessionInput {
   model?: string;
   /** Replacement provider id backing {@link model}. */
   provider?: string;
+  /** Replacement reasoning effort; pass an empty string to clear it. */
+  reasoningEffort?: string;
   /** Replacement context project id; pass an empty string to clear it. */
   projectId?: string;
   /** Replacement context workspace id; pass an empty string to clear it. */
@@ -372,6 +376,10 @@ export class SessionLogService extends Service {
       model: patch.model === undefined ? current.model : patch.model,
       provider:
         patch.provider === undefined ? current.provider : patch.provider,
+      reasoningEffort:
+        patch.reasoningEffort === undefined
+          ? current.reasoningEffort
+          : patch.reasoningEffort || undefined,
       projectId:
         patch.projectId === undefined ? current.projectId : patch.projectId,
       workspaceId:
@@ -817,6 +825,8 @@ export class SessionLogService extends Service {
           sessionId: childId,
           title: input.title ?? source.title,
           model: source.model,
+          provider: source.provider,
+          reasoningEffort: source.reasoningEffort,
           projectId: source.projectId,
           workspaceId: source.workspaceId,
           status: "active",
@@ -1257,6 +1267,7 @@ export class SessionLogService extends Service {
       updatedAt: now,
       model: input.model ?? "",
       provider: input.provider,
+      reasoningEffort: input.reasoningEffort,
       projectId: input.projectId,
       workspaceId: input.workspaceId,
       settings: input.settings,

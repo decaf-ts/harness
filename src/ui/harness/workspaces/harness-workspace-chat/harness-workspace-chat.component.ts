@@ -1305,6 +1305,25 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     return typeof toolName === "string" && toolName.trim().length > 0 ? toolName : null;
   }
 
+  /**
+   * Warning of a call that asks for a wider sandbox mode, `null` for any other approval.
+   * @summary The text of the server is chosen here; the justification is the model's own.
+   */
+  protected approvalEscalation(
+    interaction: TerminalInteractionSnapshot
+  ): { key: string; justification: string } | null {
+    const tool = this.approvalToolName(interaction);
+    if (tool !== "shell" && tool !== "job_create") return null;
+    const args = (interaction.payload?.["arguments"] ?? {}) as Record<string, unknown>;
+    const mode = args["sandbox_permissions"];
+    if (typeof mode !== "string") return null;
+    const kind = mode === "danger-full-access" ? "unconfined" : "wider";
+    return {
+      key: `harness.workspace.approval.escalation_${kind}`,
+      justification: String(args["justification"] ?? ""),
+    };
+  }
+
   /** Request payload shown in the approval dock: the tool arguments when present, else the payload. */
   protected approvalPayload(interaction: TerminalInteractionSnapshot): unknown {
     const payload = interaction.payload ?? {};

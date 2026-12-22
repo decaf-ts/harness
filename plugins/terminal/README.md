@@ -126,7 +126,9 @@ as the `ToolRegistry` approval handler (restoring the previous handler on
 disable). Guarded-tool approvals therefore surface as approval-kind interactions
 here rather than on the approval broker's `POST /approvals/:id`; the broker
 remains mounted when enabled but receives no guarded-tool requests while the
-terminal handler is active.
+terminal handler is active. The interaction carries every argument of the call
+and the reason the registry gives, which for a call asking for a wider sandbox
+mode says that it runs without isolation.
 
 Live and replayable events are appended to the session log with
 `type` values `terminal/question`, `terminal/approval`, `terminal/answer`, and
@@ -156,7 +158,8 @@ on the pipes.
   `terminal_wait_for`, `terminal_resize`, `terminal_signal`, `terminal_close` exist only while
   `agentTools` is on; turning it off closes agent terminals. `terminal_create` and
   `terminal_send` require approval and `terminal_create` is confined by the sandbox policy or
-  refuses with `SANDBOX_UNAVAILABLE`. Terminals of the agent and ended terminals do not count
+  refuses with `SANDBOX_UNAVAILABLE`. A terminal keeps the confinement it was opened with: once
+  the sandbox mode of the session changes, `terminal_send` closes it and refuses. Terminals of the agent and ended terminals do not count
   against the per-session limit; archived sessions and plugin disposal close their terminals.
 
 ### What a shell does not receive

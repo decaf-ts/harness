@@ -5,7 +5,7 @@
  * Runs `bin/harness.cjs`, so it needs the built `lib` and plugin `dist`.
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -137,5 +137,35 @@ describe("harness server integration: shutdown with open event streams", () => {
     expect(await within(exited, 20000, "exit")).toBe("code 0");
     expect(output).toContain("harness: stopped");
     socket.destroy();
+  });
+  it("kills the background jobs and exits", async () => {
+    const { port, exited } = await start();
+    const pidFile = join(directory, "job.pid");
+    const script = `require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000);`;
+    const created = await fetch(`http://127.0.0.1:${port}/jobs`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ argv: [process.execPath, "-e", script] }),
+    });
+    expect(created.status).toBe(201);
+    while (!existsSync(pidFile) || !readFileSync(pidFile, "utf8")) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const pid = Number(readFileSync(pidFile, "utf8"));
+    const alive = (): boolean => {
+      try {
+        return process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    try {
+      child!.kill("SIGTERM");
+
+      expect(await within(exited, 20000, "exit")).toBe("code 0");
+      expect(alive()).toBe(false);
+    } finally {
+      if (alive()) process.kill(pid, "SIGKILL");
+    }
   });
 });

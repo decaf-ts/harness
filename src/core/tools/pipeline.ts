@@ -83,6 +83,15 @@ export interface ToolPipelineContext {
    * registry asks once the channel settled, see {@link resolvePendingAsk}.
    */
   ask?: { reason?: string };
+  /**
+   * Wider sandbox mode the pending ask is for. It reaches the tool only when
+   * that ask is approved. Its reason is always part of the prompt, also when a
+   * later listener replaces `ask`.
+   */
+  escalation?: {
+    mode: "read-only" | "workspace-write" | "danger-full-access";
+    reason: string;
+  };
 }
 
 /**
@@ -96,6 +105,8 @@ export interface ToolPostExecutionContext {
   call: ToolCall;
   tool: ToolDefinition;
   result: ToolResult;
+  /** Wider sandbox mode approved for this call, when it ran with one. */
+  sandboxGrant?: "read-only" | "workspace-write" | "danger-full-access";
   /**
    * Owning session, when the caller supplies it. The registry does not set this
    * today, so a listener must be able to attribute the call another way.
@@ -172,6 +183,15 @@ export type ToolApprovalHandler = (
 ) => ToolApprovalAnswer | Promise<ToolApprovalAnswer>;
 
 /**
+ * @description Per-session verdict consulted before the guard mode
+ * @typedef ToolApprovalPolicy
+ * @category Tools
+ */
+export type ToolApprovalPolicy = (
+  payload: ToolPipelineContext
+) => Promise<"allow" | "ask" | { deny: string } | undefined>;
+
+/**
  * @description Narrow an unknown value to a guard mode
  * @param {unknown} value - the value to inspect.
  * @returns {boolean} true when the value is `auto`, `ask`, or `never`.
@@ -196,25 +216,58 @@ export function isToolGuardMode(value: unknown): value is ToolGuardMode {
  * registry, so the user is prompted once.
  * @param {ToolGuardMode} mode - the approval policy to enforce.
  * @param {ToolApprovalHandler} [approvalHandler] - required for `ask` mode.
+ * @param {ToolApprovalPolicy} [approvalPolicy] - per-session verdict, asked for
+ * every call: `ask` forces a prompt even under `auto`, `allow` skips the prompt
+ * under `ask` and leaves the call to the later listeners, `{ deny }` refuses it
+ * without a prompt. A throwing policy denies the call.
  * @returns {EventHandler<ToolPipelineContext>} an async bail handler.
  * @function createGuardListener
  * @category Tools
  */
 export function createGuardListener(
   mode: ToolGuardMode,
-  approvalHandler?: ToolApprovalHandler
+  approvalHandler?: ToolApprovalHandler,
+  approvalPolicy?: ToolApprovalPolicy
 ): EventHandler<ToolPipelineContext> {
   return async (payload) => {
+    let verdict: Awaited<ReturnType<ToolApprovalPolicy>>;
+    try {
+      verdict = await approvalPolicy?.(payload);
+    } catch (error: unknown) {
+      const reason = error instanceof Error ? error.message : String(error);
+      return {
+        ...payload,
+        decision: {
+          kind: "deny",
+          reason: `approval unavailable: ${reason}`,
+          code: "APPROVAL_UNAVAILABLE",
+        },
+      };
+    }
+    if (typeof verdict === "object") {
+      return {
+        ...payload,
+        decision: {
+          kind: "deny",
+          reason: verdict.deny,
+          code: "SANDBOX_ESCALATION_REFUSED",
+        },
+      };
+    }
     const needsApproval =
-      typeof payload.tool.requiresApprovalFor === "function"
+      verdict === "ask"
+        ? true
+        : typeof payload.tool.requiresApprovalFor === "function"
         ? payload.tool.requiresApprovalFor(
             payload.call.args ?? {},
             payload.context
           )
         : payload.tool.requiresApproval === true;
     if (!needsApproval) return;
+    // No decision: a later listener (read-only, hooks) may still deny.
+    if (verdict === "allow" && mode === "ask") return;
 
-    if (mode === "auto") {
+    if (mode === "auto" && verdict !== "ask") {
       return {
         ...payload,
         decision: { kind: "allow", reason: "guard mode auto" },
@@ -300,7 +353,12 @@ export async function resolvePendingAsk(
   payload: ToolPipelineContext,
   approvalHandler?: ToolApprovalHandler
 ): Promise<ToolGuardDecision | undefined> {
-  const reason = payload.ask?.reason;
+  const asked = payload.ask?.reason;
+  const widening = payload.escalation?.reason;
+  const reason =
+    widening && asked !== widening
+      ? [widening, asked].filter(Boolean).join(" ")
+      : asked;
   if (!approvalHandler) {
     return {
       kind: "deny",

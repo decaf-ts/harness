@@ -123,14 +123,14 @@ export interface LlmFimRequest {
 
 /**
  * @description Reasoning-effort hint for providers that support it
- * @summary Only DeepSeek requests forward `effort` (and only when it is not
- * `off`) as `reasoning_effort`; `enabled` is accepted in the vocabulary but is
+ * @summary Only DeepSeek and OpenAI requests forward `effort` (and only when it
+ * is not `off`) as `reasoning_effort`; `enabled` is accepted in the vocabulary but is
  * not translated by the request builder in this module.
  * @interface LlmReasoningRequest
  * @category Llm
  */
 export interface LlmReasoningRequest {
-  effort?: "off" | "low" | "high" | "max";
+  effort?: "off" | "minimal" | "low" | "medium" | "high" | "max";
   enabled?: boolean;
 }
 
@@ -269,6 +269,13 @@ export interface LlmServiceConfig {
   responses?: LlmOfflineResponse[];
   credentialResolver?: LlmCredentialResolver;
   credentialProvider?: string;
+  /**
+   * @description Use `apiKey` only, never a key of the environment
+   * @summary Set when a saved setting chose the address, so no environment key
+   * is sent there.
+   * @type {boolean}
+   */
+  noEnvironmentKey?: boolean;
 }
 
 /**
@@ -554,19 +561,24 @@ export function resolveLlmConfig(
   const harness = env.harness?.llm;
   const legacy = env.llm;
   const envProviderValue = envProvider(harness?.provider);
+  // The generic key and address belong to the configured provider (and to the
+  // env-only `custom` one): another provider must never be sent that key.
+  const generic =
+    !envProviderValue || envProviderValue === provider || provider === "custom";
   return {
     provider,
     baseUrl:
       envString(explicit?.baseUrl) ??
-      envString(harness?.baseUrl) ??
-      envString(legacy?.baseUrl) ??
+      (generic ? envString(harness?.baseUrl) ?? envString(legacy?.baseUrl) : undefined) ??
       DEFAULT_LLM_BASE_URLS[provider] ??
       "",
     apiKey:
       envString(explicit?.apiKey) ??
-      envString(harness?.apiKey) ??
-      envString(legacy?.apiKey) ??
-      envString(process.env[DEFAULT_LLM_API_KEY_ENV[provider] ?? ""]),
+      (explicit?.noEnvironmentKey
+        ? undefined
+        : (generic ? envString(harness?.apiKey) ?? envString(legacy?.apiKey) : undefined) ??
+          envString(process.env[DEFAULT_LLM_API_KEY_ENV[provider] ?? ""])),
+    ...(explicit?.noEnvironmentKey ? { noEnvironmentKey: true } : {}),
     model:
       envString(explicit?.model) ??
       (envProviderValue === provider ? envString(harness?.model) : undefined) ??
@@ -713,8 +725,8 @@ function serializeMessage(
  * `tool_call_id`; assistant messages keep tool calls and, when requested,
  * `reasoning_content`; `prefix` is forwarded for every non-tool role),
  * maps `tools`/`toolChoice`, and forwards sampling, stop, and logprob options.
- * `reasoning_effort` is emitted only for the DeepSeek provider and only when
- * `effort` is set and not `"off"`. `extra` is spread last and can override any
+ * `reasoning_effort` is emitted only for the DeepSeek and OpenAI providers and
+ * only when `effort` is set and not `"off"`. `extra` is spread last and can override any
  * generated field. Undefined fields are dropped from the returned object.
  * @param {LlmServiceConfig} config - the resolved provider configuration.
  * @param {LlmRequest} request - the caller request.
@@ -775,7 +787,9 @@ export function buildOpenAiRequestBody(
     top_logprobs: request.logprobs ? request.topLogprobs : undefined,
     prefix: request.prefix === true ? true : undefined,
     reasoning_effort:
-      config.provider === "deepseek" && effort && effort !== "off"
+      (config.provider === "deepseek" || config.provider === "openai") &&
+      effort &&
+      effort !== "off"
         ? effort
         : undefined,
     ...(request.extra ?? {}),

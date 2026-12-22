@@ -690,6 +690,7 @@ export class SessionsApiService extends Service {
           attachments?: readonly unknown[];
           provider?: string;
           model?: string;
+          reasoningEffort?: string;
         },
     ...args: MaybeContextualArg<any>
   ): Promise<EnqueuedMessage> {
@@ -717,36 +718,32 @@ export class SessionsApiService extends Service {
       );
     }
     const session = await this.sessions.getSession(sessionId, ...args);
-    let resolved = this.llm.resolveSelection({
+    const resolved = this.llm.resolveSelection({
       ...(session.provider ? { provider: session.provider } : {}),
       ...(session.model ? { model: session.model } : {}),
     });
-    let model = session.model || resolved.model;
+    const model = session.model || resolved.model;
     const picked = typeof input === "string" ? undefined : input;
-    // Only a pick into or out of mock is honoured here; a pick between real
-    // providers is TICKET-20-12-2026-01.
-    if (
-      picked?.provider &&
-      (picked.provider === "mock" || resolved.provider === "mock")
-    ) {
-      resolved = this.llm.resolveSelection({
-        provider: picked.provider,
-        // no model for mock: an unknown one would resolve to the default provider
-        ...(picked.provider !== "mock" && picked.model
-          ? { model: picked.model }
-          : {}),
-      });
-      model = resolved.model;
-    }
-    const selection = { provider: resolved.provider, model };
+    const selection = this.usableSelection(
+      picked?.provider || picked?.model
+        ? this.pickedSelection(picked, session, { provider: resolved.provider, model })
+        : { provider: resolved.provider, model },
+      !!picked?.provider
+    );
+    const reasoningEffort = this.effortOf(picked, session, selection.provider);
     if (
       selection.provider !== session.provider ||
-      selection.model !== session.model
+      selection.model !== session.model ||
+      reasoningEffort !== session.reasoningEffort
     ) {
       try {
         await this.sessions.updateSession(
           sessionId,
-          { provider: selection.provider, model: selection.model },
+          {
+            provider: selection.provider,
+            model: selection.model,
+            reasoningEffort: reasoningEffort ?? "",
+          },
           ...args
         );
       } catch {
@@ -760,7 +757,14 @@ export class SessionsApiService extends Service {
     const controller = new AbortController();
     this.turns.set(messageId, { sessionId, controller });
     const run = () =>
-      this.runTurn(sessionId, message, selection, controller, log, ctx);
+      this.runTurn(
+        sessionId,
+        message,
+        { ...selection, ...(reasoningEffort ? { reasoningEffort } : {}) },
+        controller,
+        log,
+        ctx
+      );
     const turn = previous.then(run, run);
     const tail = turn.then(
       () => undefined,
@@ -772,6 +776,122 @@ export class SessionsApiService extends Service {
     });
     log.info(`Enqueued user message for session "${sessionId}"`);
     return { sessionId, accepted: true, queuedAt: Date.now(), messageId };
+  }
+
+  /**
+   * @description The reasoning effort of a message
+   * @summary A message that picks a provider, model or effort states the effort
+   * of the turn (none is the provider's default). One that picks nothing keeps
+   * the session's, while its provider still offers it.
+   * @param {Object | undefined} picked - the choices of the message.
+   * @param {Session} session - the session the message goes to.
+   * @param {string} provider - the provider of the turn.
+   * @return {string | undefined} the effort, or undefined for the default.
+   * @throws {HarnessError} `400` for an effort the provider does not offer.
+   * @private
+   */
+  private effortOf(
+    picked:
+      | { provider?: string; model?: string; reasoningEffort?: string }
+      | undefined,
+    session: Session,
+    provider: string
+  ): string | undefined {
+    const offered = this.llm.providerDescriptor(provider)?.efforts ?? [];
+    const named = picked?.reasoningEffort;
+    if (named && !offered.includes(named)) {
+      throw new HarnessError(
+        `The provider "${provider}" has no reasoning effort "${named}"`,
+        "ValidationError",
+        400
+      );
+    }
+    if (picked?.provider || picked?.model || named) return named;
+    const stored = session.reasoningEffort;
+    return stored && offered.includes(stored) ? stored : undefined;
+  }
+
+  /**
+   * @description Keep a turn off a provider that has no key and no address
+   * @summary A message that names no provider moves to the first configured
+   * one. `mock` needs nothing and is always usable.
+   * @param {Object} selection - the `{ provider, model }` about to run.
+   * @param {boolean} named - whether the message named the provider.
+   * @return {Object} the `{ provider, model }` of the turn.
+   * @throws {HarnessError} `400` when the named provider, or every provider, is
+   * not configured.
+   * @private
+   */
+  private usableSelection(
+    selection: { provider: string; model: string },
+    named: boolean
+  ): { provider: string; model: string } {
+    if (selection.provider === "mock" || this.llm.isConfigured(selection.provider)) {
+      return selection;
+    }
+    const first = named ? undefined : this.llm.configuredProviders()[0];
+    if (!first) {
+      throw new HarnessError(
+        named
+          ? `The AI provider "${selection.provider}" is not configured. Add its key in Settings, AI providers.`
+          : "No AI provider is configured. Add one in Settings, AI providers.",
+        "ValidationError",
+        400
+      );
+    }
+    return {
+      provider: first.id,
+      model: first.defaultModel ?? first.models[0] ?? "",
+    };
+  }
+
+  /**
+   * @description The provider and model a message names, validated
+   * @summary A missing half is taken from the current selection (or the named
+   * provider's default model). `mock` ignores the model: it has only its own.
+   * The pair the session or the server already runs on is accepted even when
+   * the catalogue does not list it (a model set by the environment).
+   * @param {Object} picked - the `provider` and/or `model` of the message.
+   * @param {Session} session - the session the message goes to.
+   * @param {Object} current - the selection a message without a pick would run on.
+   * @return {Object} the `{ provider, model }` of the turn.
+   * @throws {HarnessError} `400` for an unknown provider or model.
+   * @private
+   */
+  private pickedSelection(
+    picked: { provider?: string; model?: string },
+    session: Session,
+    current: { provider: string; model: string }
+  ): { provider: string; model: string } {
+    const provider = picked.provider || current.provider;
+    const descriptor = this.llm.providerDescriptor(provider);
+    if (!descriptor) {
+      throw new HarnessError(
+        `Unknown AI provider "${provider}"`,
+        "ValidationError",
+        400
+      );
+    }
+    const fallback =
+      provider === current.provider
+        ? current.model
+        : descriptor.defaultModel ?? descriptor.models[0] ?? "";
+    if (provider === "mock") return { provider, model: fallback };
+    const model = picked.model || fallback;
+    const running = [current, session].some(
+      (entry) => entry.provider === provider && entry.model === model
+    );
+    const problem = running
+      ? undefined
+      : this.llm.defaultSelectionProblem(provider, model);
+    if (problem) {
+      throw new HarnessError(
+        `The model cannot be used: ${problem}`,
+        "ValidationError",
+        400
+      );
+    }
+    return { provider, model };
   }
 
   /**
@@ -861,7 +981,7 @@ export class SessionsApiService extends Service {
    * is recorded on the session and logged instead of escaping the queue.
    * @param {string} sessionId - the session running the turn.
    * @param {string} content - the user input.
-   * @param {Object} selection - the resolved `{provider, model}` selection.
+   * @param {Object} selection - the resolved `{provider, model, reasoningEffort?}` selection.
    * @param {AbortController} controller - the turn's controller.
    * @param {object} log - the scoped logger.
    * @param {unknown} ctx - the request context, when present.
@@ -872,7 +992,7 @@ export class SessionsApiService extends Service {
   private async runTurn(
     sessionId: string,
     message: { id: string; content: string },
-    selection: { provider: string; model: string },
+    selection: { provider: string; model: string; reasoningEffort?: string },
     controller: AbortController,
     log: { error: (message: string, error: unknown) => void },
     ctx: unknown
@@ -890,6 +1010,9 @@ export class SessionsApiService extends Service {
         message,
         {
           model: { provider: selection.provider, model: selection.model },
+          ...(selection.reasoningEffort
+            ? { reasoningEffort: selection.reasoningEffort as never }
+            : {}),
           signal: controller.signal,
         },
         ...(ctx ? [ctx as any] : [])

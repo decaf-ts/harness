@@ -34,6 +34,9 @@ export interface IHarnessWorkspaceChatTheme {
   readonly queuedBubble: string;
   readonly approvalDock: string;
   readonly approvalCard: string;
+  readonly approvalWarning: string;
+  readonly tokenForm: string;
+  readonly tokenInput: string;
   readonly errorBlock: string;
   readonly errorTitleRow: string;
   readonly errorTitle: string;
@@ -60,6 +63,7 @@ export interface IHarnessWorkspaceChatTheme {
   readonly footerCounterValue: string;
   readonly footerBranch: string;
   readonly mockNotice: string;
+  readonly noProvider: string;
 }
 
 export const harnessWorkspaceChatTheme = {
@@ -83,6 +87,12 @@ export const harnessWorkspaceChatTheme = {
   approvalDock:
     'mx-auto w-full min-w-0 max-w-[744px] rounded-[14px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)]/85 px-1 py-[2px] backdrop-blur-sm',
   approvalCard: 'bg-transparent! dark:bg-transparent! shadow-none!',
+  approvalWarning:
+    'flex flex-col gap-1 break-words px-3 py-2 text-sm text-[var(--dcf-harness-color-danger)]',
+  tokenForm:
+    'mx-auto flex w-full min-w-0 max-w-[744px] flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-200',
+  tokenInput:
+    'min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-gray-900 focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100',
   errorBlock: 'mt-[-6px] flex w-full min-w-0 flex-col items-start gap-1.5',
   errorTitleRow: 'inline-flex items-center gap-1.5 text-[var(--dcf-harness-color-danger)]',
   errorTitle: 'text-xs font-medium leading-4',
@@ -118,6 +128,8 @@ export const harnessWorkspaceChatTheme = {
   footerBranch: 'min-w-0 overflow-hidden whitespace-nowrap',
   // In flow below the footer, so it never covers it; the empty live region cancels the column gap.
   mockNotice: 'flex w-full justify-end empty:-mt-2',
+  noProvider:
+    'flex w-full flex-wrap items-center justify-end gap-2 text-sm text-gray-600 empty:-mt-2 dark:text-gray-300',
 } as const satisfies IHarnessWorkspaceChatTheme;
 
 /**

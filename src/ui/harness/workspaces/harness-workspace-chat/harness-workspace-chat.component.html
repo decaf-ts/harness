@@ -210,6 +210,12 @@
     }
     @if (pendingApproval(); as approval) {
       <div [class]="theme.approvalDock" data-testid="workspace-approval-dock">
+        @if (approvalEscalation(approval); as escalation) {
+          <div [class]="theme.approvalWarning" role="alert" data-testid="workspace-approval-escalation">
+            <p>{{ escalation.key | translate }}</p>
+            <p>{{ 'harness.workspace.approval.escalation_reason' | translate }} {{ escalation.justification }}</p>
+          </div>
+        }
         <ngx-decaf-chat-approval
           [runId]="approval.id"
           [toolName]="approvalToolName(approval)"
@@ -221,6 +227,23 @@
           (reject)="handleApprovalDecision(false)"
         />
       </div>
+    }
+    @if (page.approvalTokenNeeded()) {
+      <form
+        [class]="theme.tokenForm"
+        data-testid="workspace-approval-token"
+        (submit)="$event.preventDefault(); page.submitApprovalToken(tokenInput.value)"
+      >
+        <label for="workspace-approval-token" role="alert">{{ 'harness.workspace.approval.token_label' | translate }}</label>
+        <input
+          #tokenInput
+          id="workspace-approval-token"
+          type="password"
+          autocomplete="off"
+          [class]="theme.tokenInput"
+        />
+        <ngx-decaf-button type="submit" size="small">{{ 'harness.workspace.approval.token_save' | translate }}</ngx-decaf-button>
+      </form>
     }
     <ngx-decaf-chat-composer
       #composer
@@ -363,6 +386,17 @@
         }
       </div>
     }
+    <div [class]="theme.noProvider" role="status" data-testid="workspace-no-provider">
+      @if (page.noProvider()) {
+        <span>{{ 'harness.workspace.no_provider' | translate }}</span>
+        <ngx-decaf-button
+          fill="clear"
+          size="small"
+          data-testid="workspace-no-provider-settings"
+          (clickEvent)="handleManageProviders()"
+        >{{ 'harness.workspace.no_provider_link' | translate }}</ngx-decaf-button>
+      }
+    </div>
     <div [class]="theme.mockNotice" role="status" data-testid="workspace-mock-notice">
       @if (selectedModel()?.providerId === 'mock') {
         <ngx-decaf-badge size="small" shape="rounded" fill="light" color="warning">{{ 'harness.workspace.mock_notice' | translate }}</ngx-decaf-badge>

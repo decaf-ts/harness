@@ -87,7 +87,10 @@ export class DeepSeekLlmService extends BaseLlmService {
     const resolved = resolveLlmConfig("deepseek", explicit);
     const apiKey = containsCredentialReference(resolved.apiKey)
       ? resolved.apiKey
-      : resolveDeepSeekApiKey(resolved.apiKey);
+      : resolveDeepSeekApiKey(
+          resolved.apiKey,
+          resolved.noEnvironmentKey ? {} : process.env
+        );
     return {
       ...resolved,
       provider: "deepseek",

@@ -29,6 +29,8 @@ export interface SandboxBwrapPolicy {
   mode: SandboxBwrapMode;
   workspaceRoot: string;
   additionalWritableRoots?: ReadonlyArray<string>;
+  /** Canonical directories kept read-only inside a writable root. */
+  protectedRoots?: ReadonlyArray<string>;
   sessionId?: string;
   /** Hardened profile selector. `build` uses the minimal-root, network-off profile. */
   profile?: "standard" | "build";
@@ -206,6 +208,42 @@ function writableRootsOf(policy: SandboxBwrapPolicy): string[] {
 }
 
 /**
+ * @description Mounts that keep protected directories read-only
+ * @summary For each protected directory inside a writable root: every directory
+ * between the two is bound onto itself, which makes it a mount point that cannot
+ * be renamed away, then the protected one is bound read-only. A writable root
+ * nested inside a protected directory is bound writable again. They go after
+ * the writable binds.
+ * @param {SandboxBwrapPolicy} policy - the policy, with canonical paths.
+ * @return {string[]} profile arguments.
+ * @function protectedMounts
+ * @category Plugins
+ */
+function protectedMounts(policy: SandboxBwrapPolicy): string[] {
+  const roots = writableRootsOf(policy);
+  const inside = (parent: string, child: string): boolean =>
+    child === parent || child.startsWith(`${parent.replace(/\/$/, "")}/`);
+  const args: string[] = [];
+  for (const kept of policy.protectedRoots ?? []) {
+    const root = roots.find((entry) => inside(entry, kept));
+    if (!root) continue;
+    const parts = kept.slice(root.length).split("/").filter(Boolean);
+    let path = root.replace(/\/$/, "");
+    for (const part of parts.slice(0, -1)) {
+      path = `${path}/${part}`;
+      args.push("--bind-try", path, path);
+    }
+    args.push("--ro-bind-try", kept, kept);
+    for (const nested of roots) {
+      if (nested !== kept && inside(kept, nested)) {
+        args.push("--bind", nested, nested);
+      }
+    }
+  }
+  return args;
+}
+
+/**
  * @description Build the Bubblewrap profile arguments for one policy
  * @summary A read-only host root, a fresh `/dev`, a private PID namespace with
  * `/proc`, and `--die-with-parent` form the base profile. `workspace-write`
@@ -238,6 +276,7 @@ export function bwrapProfileArgs(policy: SandboxBwrapPolicy): string[] {
     for (const root of writableRootsOf(policy)) {
       args.push("--bind", root, root);
     }
+    args.push(...protectedMounts(policy));
   }
   return args;
 }
@@ -309,6 +348,7 @@ export function bwrapBuildProfileArgs(
     for (const root of writableRootsOf(policy)) {
       args.push("--bind", root, root);
     }
+    args.push(...protectedMounts(policy));
   }
   return args;
 }

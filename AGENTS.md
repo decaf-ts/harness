@@ -28,7 +28,11 @@ design; update it with every token or menu change.
    and requires `HARNESS__LLM__MODEL`), `OpenAiLlmService` (`openai`, contributed
    by the built-in provider bundle), and `MockLlmService` (`mock`); they are
    selected by `env.harness.llm.provider`, and an unknown id with a configured
-   base URL also falls back to the OpenAI-compatible service.
+   base URL also falls back to the OpenAI-compatible service. A provider is
+   listed (`GET /ai/providers`) and runs a web message only when it has a key or
+   an address (`LlmSelector.isConfigured`); none is listed out of the box.
+   DeepSeek is added in the settings like any other. A message runs on the
+   provider and model it names, which the session stores.
 3. Persistence: `SessionEvent` log through decaf `ModelService`; fs adapter by
    default, RAM for unit tests, CouchDB switchable by config. A plugin with settings
    has **one** settings model (`@table`); a new option is a field of it. Rules:
@@ -57,6 +61,21 @@ design; update it with every token or menu change.
     by any agent, build, or tooling. `PARITY.md` records the upstream→decaf
     transformation map and is kept updated on every harness change (see
     Upstream reference).
+15. The approval mode of a session is server state (`PermissionPresetService`):
+    `agent`/`edits`/`auto`/`full` map to the presets `ask`, `workspace-write`,
+    `auto` and `danger-full-access`, re-applied before every tool call. A web
+    conversation starts in `edits` (`HARNESS__SANDBOX__MODE` sets another
+    default, which alone never skips a command prompt). A child session is never
+    wider than its parent, and a schedule a session wrote never reaches a wider
+    conversation; widening takes the human approval credential, or an
+    approval when the model asks. With no credential configured the server
+    prints a token when it starts. In a confined mode no tool or sandboxed
+    command writes the persistence root, also when it sits inside the
+    workspace. Without a usable sandbox runner a confined command stays
+    refused; `shell` and `job_create` may ask (`sandbox_permissions`,
+    `justification`) to run that one call wider. That always prompts, in every
+    mode and guard mode, never passes to a later call, never takes a child above
+    its parent, and says when the call runs without isolation.
 
 ## Upstream reference
 

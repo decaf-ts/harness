@@ -53,3 +53,5 @@ Allow once) has nothing to answer.
    and render the approval dock from `approval/request` frames.
 
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same change that completes it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.
+
+Resolved 22-12-2026 (DECAF-895): the four composer modes are applied, stored and read by the server; the page answers broker approvals.

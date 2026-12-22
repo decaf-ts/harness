@@ -24,6 +24,7 @@ import type { LlmSelection } from "../ai/models";
 import type {
   LlmChunkHandler,
   LlmFinishReason,
+  LlmReasoningRequest,
   LlmRequest,
   LlmResponse,
   LlmServiceConfig,
@@ -117,6 +118,12 @@ export interface AgentTurnOptions {
    * @type {string | AgentModelSelection}
    */
   model?: string | AgentModelSelection;
+  /**
+   * @description Reasoning effort of every request of the turn; absent keeps the
+   * provider's default
+   * @type {string}
+   */
+  reasoningEffort?: LlmReasoningRequest["effort"];
   /**
    * @description Maximum number of LLM steps for this turn
    * @type {number}
@@ -577,11 +584,17 @@ export class AgentLoopService extends Service {
     }
 
     const session = await this.ensureSession(sessionId, options, ...args);
+    // Without an override the turn runs where the session does: a resumed or
+    // delegated turn must not move to the booted provider.
+    const stored =
+      session.provider && session.model && this.llm?.hasProvider(session.provider)
+        ? { provider: session.provider, model: session.model }
+        : undefined;
     const agent = this.createAgent(
       {
         id: options.agentId,
         sessionId,
-        model: options.model ?? session.model,
+        model: options.model ?? stored ?? session.model,
       },
       ...args
     );
@@ -589,7 +602,7 @@ export class AgentLoopService extends Service {
     const entry = agent.enqueue(input);
     const llm = await this.resolveLlm(options, ...args);
     const model = this.normalizeModel(
-      options.model ?? agent.model ?? session.model ?? llm.modelName
+      options.model ?? stored ?? agent.model ?? session.model ?? llm.modelName
     );
     if (!model) {
       throw new HarnessError(
@@ -701,6 +714,9 @@ export class AgentLoopService extends Service {
           tools: assembly.tools,
           sessionId,
           signal: options.signal,
+          ...(options.reasoningEffort
+            ? { reasoning: { effort: options.reasoningEffort } }
+            : {}),
           ...(credentialScope ? { credentialScope } : {}),
         };
         const preStep = await this.bus.dispatch<StepPrePayload>(
@@ -1165,11 +1181,20 @@ export class AgentLoopService extends Service {
         selection: primary,
       };
     }
+    // A turn that names another provider than the booted one (or one whose
+    // saved settings changed) is sent through that provider's own client.
+    const direct =
+      llm instanceof LlmSelector &&
+      llm.ready &&
+      llm.hasProvider(primary.provider) &&
+      (primary.provider !== llm.provider || llm.hasOverride(primary.provider))
+        ? await llm.clientFor(primary.provider, primary.model, ...args)
+        : llm;
     const routing = this.routing;
     if (!routing) {
       await recordHeader(primary, request);
       return {
-        response: await llm.stream(request, onChunk, ...args),
+        response: await direct.stream(request, onChunk, ...args),
         selection: primary,
       };
     }
@@ -1179,7 +1204,7 @@ export class AgentLoopService extends Service {
     } catch {
       await recordHeader(primary, request);
       return {
-        response: await llm.stream(request, onChunk, ...args),
+        response: await direct.stream(request, onChunk, ...args),
         selection: primary,
       };
     }
@@ -1187,7 +1212,7 @@ export class AgentLoopService extends Service {
       const scoped: LlmRequest = { ...request, model: primary.model };
       await recordHeader(primary, scoped);
       return {
-        response: await llm.stream(scoped, onChunk, ...args),
+        response: await direct.stream(scoped, onChunk, ...args),
         selection: primary,
       };
     }

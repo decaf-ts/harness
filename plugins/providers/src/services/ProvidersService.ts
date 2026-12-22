@@ -52,7 +52,7 @@ import { testProviderConnection } from "./connection-test";
 /** Organization id used by the single-organization scoped credential store. */
 const DEFAULT_ORGANIZATION_ID = "organization";
 /** Reserved built-in provider ids that cannot be user-managed. */
-const RESERVED_PROVIDER_IDS = new Set(["deepseek", "mock"]);
+const RESERVED_PROVIDER_IDS = new Set(["mock"]);
 const PROVIDER_ID_PATTERN = /^[a-z][a-z0-9._-]{1,62}$/;
 const SECRET_REF_PREFIX = "secretRef:";
 // A save waits for the model listing of the host.
@@ -434,7 +434,11 @@ export class ProvidersService extends Service {
         `"${id}" is a built-in provider and cannot be user-managed`
       );
     }
-    if (this.deps.llm?.providers?.().some((entry) => entry.id === id)) {
+    // A user may add DeepSeek with their own key: it replaces the built-in entry.
+    if (
+      id !== "deepseek" &&
+      this.deps.llm?.providers?.().some((entry) => entry.id === id)
+    ) {
       throw new ProviderConflictError(`LLM provider "${id}" already exists`);
     }
     const now = Date.now();
