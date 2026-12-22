@@ -13,9 +13,10 @@ import { NgxMediaService, NgxTranslateService, getNgxToast } from '@decaf-ts/for
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUILTIN_COMMAND_DEFINITION_IDS } from '@decaf-ts/harness/shared';
-import type { CommandDescriptor } from '@decaf-ts/harness/shared';
+import type { CommandDescriptor, SkillCatalogEntry } from '@decaf-ts/harness/shared';
 import { WORKSPACE_FILES_CHAT } from '@decaf-ts/harness-files/ui';
-import { AGENT_COMMAND_TRANSPORT, AgentChatService, agentChatMessagesFromUI } from '@harness/agent';
+import { AGENT_COMMAND_TRANSPORT, AGENT_SKILL_TRANSPORT, AgentChatService, agentChatMessagesFromUI } from '@harness/agent';
+import { DcfHarnessCommandDirectoryService } from '@harness/agent';
 import type { AgentChatMessageView } from '@harness/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HarnessPreferencesService } from '../../settings/harness-preferences.service';
@@ -328,6 +329,8 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     onCatalogChange: vi.fn(),
   };
 
+  let skillCatalog: SkillCatalogEntry[] = [];
+
   const sdkMessages = signal<any[]>([]);
   const chat = {
     messages: computed(() => agentChatMessagesFromUI(sdkMessages() as any)),
@@ -381,6 +384,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     api.terminalInteractions.mockResolvedValue([]);
     api.answerTerminalInteraction.mockResolvedValue({});
     api.branch.mockResolvedValue({ branch: null });
+    skillCatalog = [];
     sdkMessages.set([]);
     chat.running.set(false);
     chat.error.set(null);
@@ -391,6 +395,13 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
         { provide: HARNESS_WORKSPACE_API, useValue: api },
         { provide: WORKSPACE_FILES_CHAT, useExisting: DcfHarnessComposerInsertService },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: transport },
+        {
+          provide: AGENT_SKILL_TRANSPORT,
+          useValue: {
+            catalog: vi.fn(async () => skillCatalog),
+            source: vi.fn(),
+          },
+        },
         { provide: AgentChatService, useValue: chat },
         {
           provide: HarnessPreferencesService,
@@ -859,6 +870,53 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     expect(textarea().value).toBe('/nope ');
     expect(transport.execute).not.toHaveBeenCalled();
     expect(chat.send).not.toHaveBeenCalled();
+  });
+
+  it('C15 the Skills section lists user-invocable skills and a skill row sends a message', async () => {
+    skillCatalog = [
+      { name: 'review-pr', description: 'Review a pull request', source: 'workspace', invocation: { modelInvocable: true, userInvocable: true } },
+      { name: 'only-user', description: 'Manual checklist', source: 'workspace', invocation: { modelInvocable: false, userInvocable: true } },
+      { name: 'only-model', description: 'Hidden from users', source: 'workspace', invocation: { modelInvocable: true, userInvocable: false } },
+      { name: 'goal', description: 'Shadowed skill', source: 'workspace', invocation: { modelInvocable: true, userInvocable: true } },
+    ];
+    await TestBed.inject(DcfHarnessCommandDirectoryService).load('new-session');
+    await openMenuWithSlash();
+    const options = Array.from(root().querySelectorAll('[data-command-index]'));
+    const names = options.map((option) => option.getAttribute('data-command'));
+    expect(names).toContain('review-pr');
+    expect(names).toContain('only-user');
+    expect(names).not.toContain('only-model');
+    expect(names.filter((name) => name === 'goal')).toHaveLength(1);
+    expect(root().textContent).toContain('Skills');
+    const onlyUser = optionButton('only-user');
+    expect(onlyUser.textContent).toContain('[user only]');
+    expect(onlyUser.textContent).toContain('Manual checklist');
+
+    optionButton('review-pr').click();
+    await flushAll();
+    expect(textarea().value).toBe('/review-pr ');
+    expect(transport.execute).not.toHaveBeenCalled();
+    expect(chat.send).not.toHaveBeenCalled();
+
+    sendButton().click();
+    await flushAll();
+    expect(chat.send).toHaveBeenCalledWith('/review-pr', [], expect.anything(), expect.anything());
+    expect(transport.execute).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
+
+    typeInto('/review-pr now');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    expect(chat.send).toHaveBeenNthCalledWith(2, '/review-pr now', [], expect.anything(), expect.anything());
+    expect(transport.execute).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
+
+    typeInto('/goal ship it');
+    await flushAll();
+    pressKey('Enter');
+    await flushAll();
+    expect(transport.execute).toHaveBeenCalledWith('new-session', { line: '/goal ship it' });
   });
 
   it('C29 bare feedback opens the dialog and submits', async () => {

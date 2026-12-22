@@ -369,8 +369,10 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   protected readonly commandMenuOpen = signal(false);
   /** Display-ready menu rows built from the effective command catalogue. */
   protected readonly menuCommands = computed<CommandMenuRow[]>(() =>
-    buildCommandMenuRows(this.directory.commands(), (key, params) =>
-      this.translateText(key, params)
+    buildCommandMenuRows(
+      this.directory.commands(),
+      (key, params) => this.translateText(key, params),
+      this.directory.skills()
     )
   );
   /** Listbox id the composer textarea points at while the menu is open. */
@@ -585,6 +587,10 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   protected handleCommandSelect(command: AgentChatSlashCommand): void {
     this.commandMenuOpen.set(false);
     const row = command as CommandMenuRow;
+    if (row.skill === true) {
+      this.applySkillPick(row);
+      return;
+    }
     const kind = row.kind ?? "execute";
     if (row.capability === "file" || command.name === "file") {
       this.attachmentInput()?.openPicker(new Event("click"));
@@ -662,6 +668,10 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
       );
       return;
     }
+    if (row.skill === true) {
+      await this.sendSkillMessage(trimmed);
+      return;
+    }
     const bare = args.length === 0;
     if (row.capability === "feedback" && bare) {
       this.openFeedbackDialog();
@@ -693,6 +703,26 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
       ) => CommandDescriptor | undefined,
       this.directory.commands()
     );
+  }
+
+  /** Accepts a skill row as chat text: writes `/<name> ` into the composer draft. */
+  private applySkillPick(row: CommandMenuRow): void {
+    const text = `/${row.name} `;
+    this.draft.set(text);
+    this.composer()?.setDraft(text);
+    this.slashQuery.set(null);
+    this.composer()?.focus();
+  }
+
+  /** Sends a typed `/skill-name …` line as a chat message, never as a command. */
+  private async sendSkillMessage(text: string): Promise<void> {
+    const staged = this.attachments();
+    try {
+      await this.page.sendMessage(text, staged);
+      this.clearComposer();
+    } catch (error) {
+      this.showCommandError(errorMessageOf(error));
+    }
   }
 
   /** Claims a leading-input row into the draft and consumes the trigger token. */

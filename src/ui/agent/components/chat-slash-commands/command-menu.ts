@@ -8,7 +8,11 @@
  * prefix matches first and no section headings.
  */
 import { builtinCommandName } from '@decaf-ts/harness/shared';
-import type { BuiltinCommandName, CommandDescriptor } from '@decaf-ts/harness/shared';
+import type {
+  BuiltinCommandName,
+  CommandDescriptor,
+  SkillCatalogEntry,
+} from '@decaf-ts/harness/shared';
 import type {
   AgentChatCommandKind,
   AgentChatCommandSection,
@@ -46,6 +50,8 @@ export interface CommandMenuRow extends AgentChatSlashCommand {
   readonly alias: string | null;
   /** First-party capability face selected by identity, when recognized. */
   readonly capability?: BuiltinCommandName | 'file';
+  /** True for a user-invocable skill row; accepting or sending it sends a message. */
+  readonly skill?: boolean;
 }
 
 /** Registered name of the client-only File row (it owns no host command). */
@@ -85,7 +91,11 @@ export const COMMAND_SECTIONS: Readonly<
 > = {
   add: ['file', 'goal', 'plan', 'feedback'],
   commands: ['compact', 'permission', 'model', 'export'],
+  skills: [],
 };
+
+/** Glyph of a user-invocable skill row. */
+export const SKILL_MENU_GLYPH = 'sparkles';
 
 /** Default glyph of a plugin row that declares no icon. */
 const PLUGIN_GLYPH = 'terminal';
@@ -263,16 +273,22 @@ function menuRowFromDescriptor(
  * Plan and Feedback, then Compact, Permission, Model and Export in Commands,
  * then any other row (plugin commands) sorted by name. Rows sharing a name are
  * deduplicated in catalogue order, so the first keeps the visible name. A
- * catalogue row named `file` is hidden behind the client File row.
+ * catalogue row named `file` is hidden behind the client File row. User-invocable
+ * skills close the menu as the Skills section, sorted by name; a skill whose name
+ * matches a host command is dropped, because a host command always wins. A skill
+ * with `modelInvocable: false` carries the localized user-only prefix in its
+ * description.
  * @param {readonly CommandDescriptor[]} descriptors - effective catalogue rows.
  * @param {CommandTranslate} t - localized copy lookup.
+ * @param {readonly SkillCatalogEntry[]} [skills=[]] - merged skill catalog rows.
  * @return {CommandMenuRow[]} the ordered rows, each carrying its section.
  * @function buildCommandMenuRows
  * @memberOf module:agent/components/chat-slash-commands/command-menu
  */
 export function buildCommandMenuRows(
   descriptors: readonly CommandDescriptor[],
-  t: CommandTranslate
+  t: CommandTranslate,
+  skills: readonly SkillCatalogEntry[] = []
 ): CommandMenuRow[] {
   const rows: CommandMenuRow[] = [];
   const seen = new Set<string>();
@@ -315,7 +331,32 @@ export function buildCommandMenuRows(
   const commands = [...pick(COMMAND_SECTIONS.commands), ...plugins].map(
     (row) => ({ ...row, section: 'commands' as const })
   );
-  return [...add, ...commands];
+  const skillRows: CommandMenuRow[] = [];
+  const skillNames = new Set<string>();
+  for (const skill of skills ?? []) {
+    if (!skill || typeof skill.name !== 'string') continue;
+    const name = skill.name.trim();
+    if (name.length === 0 || name === FILE_COMMAND_NAME) continue;
+    if (seen.has(name) || skillNames.has(name)) continue;
+    if (skill.invocation?.userInvocable === false) continue;
+    skillNames.add(name);
+    const description = String(skill.description ?? '').trim();
+    const userOnly = skill.invocation?.modelInvocable === false;
+    skillRows.push({
+      name,
+      title: name,
+      description: userOnly
+        ? `${t('harness.commands.skill.userOnly')}${description ? ` · ${description}` : ''}`
+        : description,
+      glyph: SKILL_MENU_GLYPH,
+      section: 'skills',
+      kind: 'execute',
+      alias: null,
+      skill: true,
+    });
+  }
+  skillRows.sort((left, right) => left.name.localeCompare(right.name));
+  return [...add, ...commands, ...skillRows];
 }
 
 /**

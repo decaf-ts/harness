@@ -8,8 +8,13 @@
  */
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { resolveCommand } from '@decaf-ts/harness/shared';
-import type { CommandDescriptor } from '@decaf-ts/harness/shared';
+import type {
+  CommandDescriptor,
+  SkillCatalogEntry,
+  SkillTransport,
+} from '@decaf-ts/harness/shared';
 import { AGENT_COMMAND_TRANSPORT } from '../tokens/agent-chat.tokens';
+import { AGENT_SKILL_TRANSPORT } from '../tokens/agent-skill.tokens';
 
 /** Load lifecycle of the cached command catalogue. */
 export type HarnessCommandDirectoryStatus =
@@ -29,8 +34,13 @@ export type HarnessCommandDirectoryStatus =
 @Injectable({ providedIn: 'root' })
 export class DcfHarnessCommandDirectoryService {
   private readonly transport = inject(AGENT_COMMAND_TRANSPORT);
+  private readonly skillTransport = inject<SkillTransport | null>(
+    AGENT_SKILL_TRANSPORT,
+    { optional: true }
+  );
   private readonly destroyRef = inject(DestroyRef);
   private readonly rows = signal<readonly CommandDescriptor[]>([]);
+  private readonly skillRows = signal<readonly SkillCatalogEntry[]>([]);
   private readonly state = signal<HarnessCommandDirectoryStatus>('cold');
   private sessionId: string | undefined;
   private epoch = 0;
@@ -41,6 +51,8 @@ export class DcfHarnessCommandDirectoryService {
 
   /** Current catalogue rows, sorted as the server returned them. */
   readonly commands = this.rows.asReadonly();
+  /** Merged skill catalog read with the catalogue, or empty without a skill transport. */
+  readonly skills = this.skillRows.asReadonly();
   /** Current load lifecycle state. */
   readonly status = this.state.asReadonly();
 
@@ -74,24 +86,33 @@ export class DcfHarnessCommandDirectoryService {
   }
 
   /**
-   * @description Reload the catalogue for the current conversation key
-   * @summary Only the latest pull publishes its outcome; a failed pull leaves
-   * an empty catalogue without throwing.
+   * @description Reload the catalogue and the merged skill catalog for the current conversation key
+   * @summary Only the latest pull publishes its outcome; a failed command pull
+   * leaves an empty catalogue with status `failed`, while a failed skill read
+   * leaves the skill list empty without hiding the commands. Without a skill
+   * transport the skill list stays empty.
    * @return {Promise<readonly CommandDescriptor[]>} the current rows.
    */
   async refresh(): Promise<readonly CommandDescriptor[]> {
     const epoch = ++this.epoch;
     if (this.state() !== 'ready') this.state.set('pending');
-    try {
-      const rows = await this.transport.list(this.sessionId);
-      if (epoch !== this.epoch) return this.rows();
-      this.rows.set(Array.isArray(rows) ? rows : []);
-      this.state.set('ready');
-    } catch {
-      if (epoch !== this.epoch) return this.rows();
-      this.rows.set([]);
-      this.state.set('failed');
-    }
+    const loadCommands = this.transport.list(this.sessionId).then(
+      (rows) => ({ ok: true as const, rows }),
+      () => ({ ok: false as const, rows: [] as CommandDescriptor[] })
+    );
+    const loadSkills: Promise<{
+      rows: readonly SkillCatalogEntry[];
+    }> = this.skillTransport
+      ? this.skillTransport.catalog().then(
+          (rows) => ({ rows: Array.isArray(rows) ? rows : [] }),
+          () => ({ rows: [] as SkillCatalogEntry[] })
+        )
+      : Promise.resolve({ rows: [] as SkillCatalogEntry[] });
+    const [commands, skills] = await Promise.all([loadCommands, loadSkills]);
+    if (epoch !== this.epoch) return this.rows();
+    this.rows.set(Array.isArray(commands.rows) ? commands.rows : []);
+    this.skillRows.set(Array.isArray(skills.rows) ? skills.rows : []);
+    this.state.set(commands.ok ? 'ready' : 'failed');
     return this.rows();
   }
 
@@ -105,6 +126,7 @@ export class DcfHarnessCommandDirectoryService {
     this.epoch += 1;
     this.sessionId = undefined;
     this.rows.set([]);
+    this.skillRows.set([]);
     this.state.set('cold');
   }
 

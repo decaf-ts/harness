@@ -79,7 +79,11 @@
       },
       "section": {
         "add": "Add",
-        "commands": "Commands"
+        "commands": "Commands",
+        "skills": "Skills"
+      },
+      "skill": {
+        "userOnly": "[user only]"
       },
       "label": {
         "file": "File",

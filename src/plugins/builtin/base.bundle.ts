@@ -22,6 +22,10 @@ import {
 import { SkillFsProvider } from "../../core/skills/SkillFsProvider";
 import { SkillInvocationService } from "../../core/skills/SkillInvocationService";
 import {
+  builtinCommandName,
+  builtinCommandTokens,
+} from "../../shared/commands/builtin";
+import {
   FsEditTool,
   FsListTool,
   FsMetaTool,
@@ -135,6 +139,110 @@ function workspaceRootOf(ctx: BundleContext): string {
     return resolve(configured);
   }
   return resolve(HarnessToolsEnvironment.harness.tools.workspaceRoot);
+}
+
+/** Valid command name pattern, matching the door-2 rule of the command plane. */
+const HOST_COMMAND_NAME_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
+
+/** Derive a command name from a command id, mirroring the dispatcher rule. */
+function hostCommandNameOf(id: string): string {
+  let name = String(id ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!/^[a-z]/.test(name)) name = name.length ? `c-${name}` : "command";
+  return name.slice(0, 32).replace(/-+$/g, "") || "command";
+}
+
+/**
+ * @description Resolve the host command names visible in one bundle context
+ * @summary Joins the `command` contributions with the registered handlers, the
+ * same way the command dispatcher resolves its effective catalogue: a declared
+ * `name` wins over the name derived from the contribution id, first-party
+ * definition ids also expose their `en` and `pt` aliases, and a handler-only
+ * registration keeps the name derived from its id. The returned predicate is
+ * used by {@link SkillInvocationService} so a host command always wins over a
+ * skill of the same name.
+ * @param {BundleContext} ctx - bundle context holding the contributions and handlers.
+ * @return {function(string): boolean | undefined} predicate matching a typed `/name` token, when command handlers exist.
+ * @function hostCommandMatcher
+ * @category Plugins
+ */
+function hostCommandMatcher(
+  ctx: BundleContext
+): ((name: string) => boolean) | undefined {
+  if (!ctx.commands) return undefined;
+  return (name: string) =>
+    collectHostCommandNames(ctx).has(String(name ?? "").trim().toLowerCase());
+}
+
+/** Collect the effective host command names of one bundle context. */
+function collectHostCommandNames(ctx: BundleContext): Set<string> {
+  const names = new Set<string>();
+  if (!ctx.commands) return names;
+  const contributions = new Map<
+    string,
+    { id: string; pluginId?: string; name?: string; definitionId?: string }
+  >();
+  for (const value of ctx.contributions?.contributionsOfKind("command") ??
+    []) {
+    const record = (value ?? {}) as Record<string, any>;
+    const data = (record["data"] ?? {}) as Record<string, any>;
+    const id = typeof record["id"] === "string" ? record["id"].trim() : "";
+    if (!id) continue;
+    const pluginId =
+      typeof record["pluginId"] === "string" && record["pluginId"].length > 0
+        ? record["pluginId"]
+        : undefined;
+    const declaredName =
+      typeof record["name"] === "string"
+        ? record["name"].trim()
+        : typeof data["name"] === "string"
+          ? data["name"].trim()
+          : "";
+    const definitionId =
+      typeof record["definitionId"] === "string"
+        ? record["definitionId"]
+        : typeof data["definitionId"] === "string"
+          ? data["definitionId"]
+          : undefined;
+    contributions.set(`${pluginId ?? ""}\u0000${id}`, {
+      id,
+      ...(pluginId ? { pluginId } : {}),
+      ...(declaredName ? { name: declaredName } : {}),
+      ...(definitionId ? { definitionId } : {}),
+    });
+  }
+  const addName = (name: string): void => {
+    const token = String(name ?? "").trim().toLowerCase();
+    if (HOST_COMMAND_NAME_PATTERN.test(token)) names.add(token);
+  };
+  const addAliases = (definitionId?: string): void => {
+    if (!definitionId) return;
+    const capability = builtinCommandName({ definitionId });
+    if (!capability) return;
+    addName(builtinCommandTokens.en[capability]);
+    addName(builtinCommandTokens.pt[capability]);
+  };
+  const effectiveName = (entry: {
+    id: string;
+    name?: string;
+  }): string =>
+    entry.name && HOST_COMMAND_NAME_PATTERN.test(entry.name.toLowerCase())
+      ? entry.name.toLowerCase()
+      : hostCommandNameOf(entry.id);
+  for (const handler of ctx.commands.entries()) {
+    const key = `${handler.pluginId ?? ""}\u0000${handler.id}`;
+    const contribution = contributions.get(key);
+    contributions.delete(key);
+    addName(effectiveName({ id: handler.id, name: contribution?.name }));
+    addAliases(contribution?.definitionId);
+  }
+  for (const contribution of contributions.values()) {
+    addName(effectiveName(contribution));
+    addAliases(contribution.definitionId);
+  }
+  return names;
 }
 
 /**
@@ -611,15 +719,14 @@ export const baseBundle: HarnessBundle = {
     }
 
     const skillInvocation = new SkillInvocationService();
+    const isHostCommand = hostCommandMatcher(ctx);
     ctx.effect(
       skillInvocation.initialize(
         {
           bus: ctx.bus,
           sessions: ctx.sessions,
           skills: ctx.skills,
-          ...(ctx.commands
-            ? { isHostCommand: (name: string) => ctx.commands!.has(name) }
-            : {}),
+          ...(isHostCommand ? { isHostCommand } : {}),
         },
         ctx.context
       )

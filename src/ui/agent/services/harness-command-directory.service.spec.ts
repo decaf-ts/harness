@@ -6,9 +6,10 @@
  */
 import { TestBed } from '@angular/core/testing';
 import { BUILTIN_COMMAND_DEFINITION_IDS } from '@decaf-ts/harness/shared';
-import type { CommandDescriptor } from '@decaf-ts/harness/shared';
+import type { CommandDescriptor, SkillCatalogEntry } from '@decaf-ts/harness/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { AGENT_COMMAND_TRANSPORT } from '../tokens/agent-chat.tokens';
+import { AGENT_SKILL_TRANSPORT } from '../tokens/agent-skill.tokens';
 import type { AgentCommandTransport } from '../tokens/agent-chat.tokens';
 import { DcfHarnessCommandDirectoryService } from './harness-command-directory.service';
 
@@ -31,7 +32,10 @@ const GOAL: CommandDescriptor = {
   available: true,
 };
 
-function setup(list: AgentCommandTransport['list']) {
+function setup(
+  list: AgentCommandTransport['list'],
+  catalog?: () => Promise<SkillCatalogEntry[]>
+) {
   let listener: (() => void) | null = null;
   const unsubscribe = vi.fn();
   const transport: AgentCommandTransport = {
@@ -45,7 +49,17 @@ function setup(list: AgentCommandTransport['list']) {
     }),
   };
   TestBed.configureTestingModule({
-    providers: [{ provide: AGENT_COMMAND_TRANSPORT, useValue: transport }],
+    providers: [
+      { provide: AGENT_COMMAND_TRANSPORT, useValue: transport },
+      ...(catalog
+        ? [
+            {
+              provide: AGENT_SKILL_TRANSPORT,
+              useValue: { catalog: vi.fn(catalog), source: vi.fn() },
+            },
+          ]
+        : []),
+    ],
   });
   const service = TestBed.inject(DcfHarnessCommandDirectoryService);
   return { service, transport, notify: () => listener?.(), unsubscribe };
@@ -98,5 +112,45 @@ describe('DcfHarnessCommandDirectoryService', () => {
     });
     await expect(service.load('session-1')).resolves.toEqual([]);
     expect(service.status()).toBe('failed');
+  });
+
+  it('reads the skill catalog alongside the command catalogue', async () => {
+    const skills: SkillCatalogEntry[] = [
+      {
+        name: 'review-pr',
+        description: 'Review the PR',
+        source: 'project',
+        invocation: { modelInvocable: true, userInvocable: true },
+      },
+      {
+        name: 'only-model',
+        description: 'Model only',
+        source: 'project',
+        invocation: { modelInvocable: true, userInvocable: false },
+      },
+    ];
+    const { service } = setup(async () => [COMPACT], async () => skills);
+    await service.load('session-1');
+
+    expect(service.commands().map((row) => row.name)).toEqual(['compact']);
+    expect(service.skills().map((row) => row.name)).toEqual(['review-pr', 'only-model']);
+  });
+
+  it('keeps the commands when the skill catalog fails and exposes no skills without a skill transport', async () => {
+    const failing = setup(
+      async () => [COMPACT],
+      async () => {
+        throw new Error('skills offline');
+      }
+    );
+    await failing.service.load('session-1');
+    expect(failing.service.commands().map((row) => row.name)).toEqual(['compact']);
+    expect(failing.service.skills()).toEqual([]);
+    expect(failing.service.status()).toBe('ready');
+
+    TestBed.resetTestingModule();
+    const absent = setup(async () => [COMPACT]);
+    await absent.service.load('session-1');
+    expect(absent.service.skills()).toEqual([]);
   });
 });

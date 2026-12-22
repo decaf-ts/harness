@@ -79,7 +79,11 @@
       },
       "section": {
         "add": "Adicionar",
-        "commands": "Comandos"
+        "commands": "Comandos",
+        "skills": "Habilidades"
+      },
+      "skill": {
+        "userOnly": "[apenas usuário]"
       },
       "label": {
         "file": "Arquivo",

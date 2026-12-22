@@ -142,7 +142,7 @@ export interface AgentChatAttachmentRejection {
 export type AgentChatCommandKind = 'popupSelect' | 'action' | 'leadingInput' | 'execute';
 
 /** Section a slash-command menu row belongs to on an empty query. */
-export type AgentChatCommandSection = 'add' | 'commands';
+export type AgentChatCommandSection = 'add' | 'commands' | 'skills';
 
 /** A slash command offered by the composer's slash-command popover. */
 export interface AgentChatSlashCommand {

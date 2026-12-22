@@ -3,7 +3,7 @@
  * @summary Pure menu model of the slash-command plane: faces, section order,
  * fuzzy ranking and dispatch-kind resolution.
  */
-import type { CommandDescriptor } from '@decaf-ts/harness/shared';
+import type { CommandDescriptor, SkillCatalogEntry } from '@decaf-ts/harness/shared';
 import { BUILTIN_COMMAND_DEFINITION_IDS } from '@decaf-ts/harness/shared';
 import { describe, expect, it } from 'vitest';
 import {
@@ -143,6 +143,60 @@ describe('command menu model', () => {
     expect(filterCommandMenuRows(rows, '').map((row) => row.name)).toEqual(
       rows.map((row) => row.name)
     );
+  });
+
+  it('appends user-invocable skills as the Skills section sorted by name', () => {
+    const skills: SkillCatalogEntry[] = [
+      {
+        name: 'zskill',
+        description: 'Zeta skill',
+        source: 'project',
+        invocation: { modelInvocable: true, userInvocable: true },
+      },
+      {
+        name: 'askill',
+        description: 'Alpha skill',
+        source: 'user',
+        invocation: { modelInvocable: false, userInvocable: true },
+      },
+      {
+        name: 'model-only',
+        description: 'Model only',
+        source: 'project',
+        invocation: { modelInvocable: true, userInvocable: false },
+      },
+    ];
+    const rows = buildCommandMenuRows(catalogue(), t, skills);
+    const skillRows = rows.filter((row) => row.section === 'skills');
+    expect(skillRows.map((row) => row.name)).toEqual(['askill', 'zskill']);
+    expect(skillRows.every((row) => row.skill === true && row.glyph === 'sparkles')).toBe(true);
+    expect(skillRows[0].description).toMatch(/^.* · Alpha skill$/);
+    expect(skillRows[0].description.startsWith('harness.commands.skill.userOnly')).toBe(true);
+    expect(skillRows[1].description).toBe('Zeta skill');
+    expect(rows.map((row) => row.name)).not.toContain('model-only');
+  });
+
+  it('keeps host commands ahead of skills with the same name', () => {
+    const skills: SkillCatalogEntry[] = [
+      {
+        name: 'goal',
+        description: 'Skill shadowed by the command',
+        source: 'project',
+        invocation: { modelInvocable: true, userInvocable: true },
+      },
+      {
+        name: 'helper',
+        description: 'Helper skill',
+        source: 'project',
+        invocation: { modelInvocable: true, userInvocable: true },
+      },
+    ];
+    const rows = buildCommandMenuRows(catalogue(), t, skills);
+    expect(rows.filter((row) => row.name === 'goal')).toHaveLength(1);
+    expect(rows.find((row) => row.name === 'goal')?.section).toBe('add');
+    expect(rows.filter((row) => row.section === 'skills').map((row) => row.name)).toEqual([
+      'helper',
+    ]);
   });
 
   it('matches the localized title and the /name alias of a typed query', () => {
