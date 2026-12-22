@@ -188,6 +188,30 @@ describe("install job", () => {
     expect(existsSync(directory)).toBe(true);
   });
 
+  it("[C53] treats a search that answers after the cancel as cancelled", async () => {
+    let found!: (value: object) => void;
+    const searching = new Promise<object>((resolve) => (found = resolve));
+    let called!: () => void;
+    const started = new Promise<void>((resolve) => (called = resolve));
+    const { service, installer, directory } = setup({
+      chrome: {
+        resolve: () => {
+          called();
+          return searching;
+        },
+        invalidate: jest.fn(),
+      },
+    });
+    const starting = service.start();
+    await started;
+    found({});
+    const cancelling = service.cancel();
+    const [answer] = await Promise.all([starting, cancelling]);
+    expect(answer).toEqual({ started: false, event: { t: "install", state: "idle" } });
+    expect(service.current).toEqual({ t: "install", state: "idle" });
+    expect([installer.runs.length, existsSync(directory)]).toEqual([0, false]);
+  });
+
   it.each(["dispose", "cancel"] as const)("[C53] downloads nothing after a %s during the search", async (how) => {
     let found: () => void = () => undefined;
     const searching = new Promise<object>((resolve) => (found = () => resolve({})));
