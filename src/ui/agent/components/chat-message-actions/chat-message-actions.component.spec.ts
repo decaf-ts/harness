@@ -656,5 +656,66 @@ describe('DcfChatMessageActionsComponent', () => {
         resetModalLayers();
       }
     });
+
+    it('lets a second Escape close the enclosing modal after the menu closes', () => {
+      resetModalLayers();
+      const showPopover = vi.fn();
+      (HTMLElement.prototype as unknown as { showPopover: () => void }).showPopover = showPopover;
+      const rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+      const fixture = TestBed.createComponent(ModalMessageActionsHostComponent);
+      document.body.appendChild(fixture.nativeElement);
+      fixture.detectChanges();
+      try {
+        const trigger = fixture.nativeElement.querySelector("button[data-action='more']") as HTMLButtonElement;
+        trigger.click();
+        fixture.detectChanges();
+        trigger.focus();
+        trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector("[data-testid='chat-message-actions-menu']")).toBeNull();
+        expect(fixture.componentInstance.closed()).toBe(0);
+
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        trigger.dispatchEvent(event);
+        fixture.detectChanges();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(fixture.componentInstance.closed()).toBe(1);
+        expect(fixture.nativeElement.querySelector("[data-testid='modal-dialog']")).toBeNull();
+      } finally {
+        fixture.destroy();
+        fixture.nativeElement.remove();
+        delete (HTMLElement.prototype as unknown as { showPopover?: () => void }).showPopover;
+        rects.mockRestore();
+        resetModalLayers();
+      }
+    });
+
+    it('lets Escape close the enclosing modal when the menu was never opened', () => {
+      resetModalLayers();
+      const showPopover = vi.fn();
+      (HTMLElement.prototype as unknown as { showPopover: () => void }).showPopover = showPopover;
+      const rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+      const fixture = TestBed.createComponent(ModalMessageActionsHostComponent);
+      document.body.appendChild(fixture.nativeElement);
+      fixture.detectChanges();
+      try {
+        const trigger = fixture.nativeElement.querySelector("button[data-action='more']") as HTMLButtonElement;
+        trigger.focus();
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        trigger.dispatchEvent(event);
+        fixture.detectChanges();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(fixture.componentInstance.closed()).toBe(1);
+        expect(fixture.nativeElement.querySelector("[data-testid='modal-dialog']")).toBeNull();
+      } finally {
+        fixture.destroy();
+        fixture.nativeElement.remove();
+        delete (HTMLElement.prototype as unknown as { showPopover?: () => void }).showPopover;
+        rects.mockRestore();
+        resetModalLayers();
+      }
+    });
   });
 });
