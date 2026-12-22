@@ -165,6 +165,16 @@ describe("harness_plugins: local install round-trip without a registry", () => {
       FIXTURE_SECTION
     );
 
+    expect({
+      installed: installed.bundles,
+      enabled: enabled.bundles,
+      disabled: disabled.bundles,
+    }).toEqual({
+      installed: [],
+      enabled: ["harness-self-managed-fixture-bundle"],
+      disabled: [],
+    });
+
     const removed = await loader.remove("harness-self-managed-fixture");
     expect(removed.enabled).toBe(false);
     expect(removed.bundles).toEqual([]);
