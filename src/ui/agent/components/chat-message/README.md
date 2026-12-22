@@ -76,7 +76,7 @@ instead of throwing.
   call reads as `running`.
 - The attachment and action chips use the `warning` palette scale (`border-warning-300
   bg-warning-50 text-warning-900` with their dark counterparts), never an `amber-*` family.
-- The tool JSON surface is the permanent `bg-neutral-950 text-neutral-100` code surface; the
+- The tool JSON surface uses the `alias-code-bg` and `alias-code-text` tokens and follows the palette; the
   streaming caret pulses through `animate-pulse` and stops under `motion-reduce`.
 - The dark palette class is synchronized from `NgxMediaService` and can be disabled per instance.
 - Presentation lives only in `theme.ts` (palette utilities with `dark:` pairs); the stylesheet

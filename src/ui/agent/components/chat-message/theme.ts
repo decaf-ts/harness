@@ -14,8 +14,8 @@ import type { AgentChatRole, AgentChatToolPartStatus } from '../../types';
  * @summary Every slot is a plain Tailwind class string; only the root carries the stable
  * `dcf-chat-message` hook, while structure is exposed to templates and tests through
  * `data-slot` attributes. Palette-dependent surfaces carry their `dark:` counterparts in the
- * same string, so light and dark never drift apart. The permanent code surface (`toolJson`)
- * keeps the same fill in both palettes, as the code block does.
+ * same string, so light and dark never drift apart. The code surface (`toolJson`) uses the
+ * `alias-code-bg` and `alias-code-text` tokens, so it follows the palette, as the code block does.
  * @property {string} root - Root article classes (layout and base text colour).
  * @property {string} avatar - Decorative role avatar surface classes.
  * @property {string} body - Default body bubble classes (layout, surface, border and width);
@@ -38,7 +38,7 @@ import type { AgentChatRole, AgentChatToolPartStatus } from '../../types';
  * @property {string} toolError - Tool error paragraph classes.
  * @property {string} toolDetails - Tool details disclosure classes.
  * @property {string} toolSummary - Tool details summary classes (24px target, muted).
- * @property {string} toolJson - Tool input/output JSON classes (permanent code surface).
+ * @property {string} toolJson - Tool input/output JSON classes (palette code surface).
  * @property {string} attachment - Attachment chip classes (warning surface and border).
  * @property {string} attachmentMeta - Attachment meta classes (muted small text).
  * @property {string} attachments - Attachment list classes.
