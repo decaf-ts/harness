@@ -17,10 +17,13 @@ import {
 } from "./workflow-server-support";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-workflow-skills-"));
+const homeRoot = mkdtempSync(join(tmpdir(), "harness-workflow-skills-home-"));
+const previousHome = process.env.HOME;
 
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
+process.env.HOME = homeRoot;
 
 jest.setTimeout(45000);
 
@@ -118,6 +121,9 @@ describe("harness server integration: workflow skill catalog completeness", () =
   afterAll(async () => {
     await server?.close();
     await removeDir(workspaceRoot);
+    await removeDir(homeRoot);
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
   });
 
   void itReportsOnFailure(

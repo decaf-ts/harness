@@ -30,6 +30,8 @@ import {
 
 const SECRET_BODY = "HIDDEN_FILE_BODY_DO_NOT_LEAK";
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-files-boot-"));
+const homeRoot = mkdtempSync(join(tmpdir(), "harness-files-boot-home-"));
+const previousHome = process.env.HOME;
 mkdirSync(join(workspaceRoot, "src"), { recursive: true });
 mkdirSync(join(workspaceRoot, "assets"), { recursive: true });
 writeFileSync(join(workspaceRoot, "README.md"), "workspace readme", "utf8");
@@ -44,6 +46,7 @@ writeFileSync(join(workspaceRoot, "assets", "logo.svg"), "<svg />", "utf8");
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
+process.env.HOME = homeRoot;
 
 jest.setTimeout(60000);
 
@@ -81,6 +84,9 @@ describe("harness server integration: files plugin activation, search, settings 
     disposeObserver?.();
     await server?.close();
     await removeDir(workspaceRoot);
+    await removeDir(homeRoot);
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
   });
 
   void itReportsOnFailure(

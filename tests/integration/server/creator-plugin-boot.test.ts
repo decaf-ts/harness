@@ -20,8 +20,10 @@ const harnessHome = mkdtempSync(join(tmpdir(), "harness-creator-boot-home-"));
 
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
+const previousHome = process.env.HOME;
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
+process.env.HOME = harnessHome;
 
 // An ambient ENCRYPTION_KEY (the org secret, exported in developer shells)
 // unlocks the gated decaf subset at boot, while these steps assert the locked
@@ -163,6 +165,8 @@ describe("harness server integration: creator plugin boot and gated decaf subset
     await server?.close();
     await removeDir(workspaceRoot);
     await removeDir(harnessHome);
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
     if (previousWithAiEnabled === undefined) {
       delete process.env[CREATOR_WITH_AI_ENABLED_ENV];
     } else {
