@@ -635,6 +635,23 @@ describe('DcfHarnessPathInputComponent', () => {
       expect(fixture.componentInstance.open()).toBe(false);
     });
 
+    it('[C40] closes the list before the modal after the clear button of the field', async () => {
+      const fixture = TestBed.createComponent(ModalHostComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      type(fixture, '/srv');
+      browse(fixture);
+      const clear = inputOf(fixture).parentElement!.querySelector('button')!;
+      clear.focus();
+      clear.click();
+      fixture.detectChanges();
+      expect(inputOf(fixture).value).toBe('');
+      expect(document.activeElement).toBe(inputOf(fixture));
+      press(fixture, 'Escape');
+      expect(byId(fixture, 'path-input-list')).toBeNull();
+      expect(fixture.componentInstance.open()).toBe(true);
+    });
+
     it('[C40] leaves an Escape pressed in a dialog that does not hold the field', () => {
       const { fixture } = mount();
       browse(fixture);
@@ -804,6 +821,34 @@ describe('DcfHarnessPathInputComponent', () => {
       expect(listEntries.mock.calls).toEqual([['/srv'], ['/srv/a']]);
       expect(component.creating()).toBe(false);
       expect(inputOf(fixture, 'path-input-folder-name').value).toBe('');
+    });
+
+    it('[C27] keeps a name typed for another folder when a late answer arrives', () => {
+      const created = new Subject<string>();
+      const { fixture } = mount({ value: '/srv', createFolder: () => created });
+      browse(fixture);
+      type(fixture, 'new', 'path-input-folder-name');
+      click(fixture, 'path-input-create');
+      enter(fixture, 'a');
+      type(fixture, 'other', 'path-input-folder-name');
+      created.next('/srv/new');
+      fixture.detectChanges();
+      expect(inputOf(fixture, 'path-input-folder-name').value).toBe('other');
+    });
+
+    it('[C27] shows the new folder to a user who came back to its parent before the answer', () => {
+      const created = new Subject<string>();
+      const { fixture, component } = mount({ value: '/srv', createFolder: () => created });
+      browse(fixture);
+      type(fixture, 'new', 'path-input-folder-name');
+      click(fixture, 'path-input-create');
+      enter(fixture, 'a');
+      click(fixture, 'path-input-up');
+      listEntries.mockReturnValueOnce(of({ path: '/srv', entries: [directory('new')] }));
+      created.next('/srv/new');
+      fixture.detectChanges();
+      expect(component.currentPath()).toBe('/srv');
+      expect(rowsOf(fixture).map(textOf)).toEqual(['new']);
     });
 
     it('[C27] empties the name with the clear button of its input, and only the name', () => {
