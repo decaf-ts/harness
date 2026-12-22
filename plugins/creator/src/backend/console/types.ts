@@ -354,7 +354,7 @@ export interface CreatorApplyPlugin {
   version: string;
   /** Whether the plugin is enabled after apply; installation never auto-enables. */
   enabled: boolean;
-  /** Bundle entrypoints exposed by the plugin. */
+  /** Bundle names registered by the plugin; empty while it is not enabled. */
   bundles: string[];
   /** Optional trust model reported by the loader. */
   trustModel?: string;
@@ -570,7 +570,7 @@ export interface CreatorPluginStatus {
   version: string;
   /** Installed package directory. */
   directory: string;
-  /** Bundle entrypoints exposed by the plugin. */
+  /** Bundle names registered by the plugin; empty while it is not enabled. */
   bundles: readonly string[];
   /** Whether the plugin is enabled. */
   enabled: boolean;
