@@ -60,6 +60,11 @@ export interface SandboxPolicyConfig {
   defaultMode?: SandboxMode;
   workspaceRoot?: string;
   additionalWritableRoots?: ReadonlyArray<string>;
+  /**
+   * Directories no confined mode writes, even inside a writable root: the data
+   * of the server. A writable root nested inside one stays writable.
+   */
+  protectedRoots?: ReadonlyArray<string>;
 }
 
 /**
@@ -90,6 +95,8 @@ export interface SandboxExecutionPolicy {
   mode: SandboxMode;
   workspaceRoot: string;
   additionalWritableRoots?: ReadonlyArray<string>;
+  /** See {@link SandboxPolicyConfig.protectedRoots}. */
+  protectedRoots?: ReadonlyArray<string>;
   sessionId?: string;
   profile?: "standard" | "build";
   network?: "none" | "host";
@@ -658,10 +665,15 @@ export class SandboxPolicyService extends Service {
       config.additionalWritableRoots !== undefined
         ? normalizeAdditionalRoots(config.additionalWritableRoots)
         : this.config.additionalWritableRoots;
+    const protectedRoots =
+      config.protectedRoots !== undefined
+        ? normalizeAdditionalRoots(config.protectedRoots)
+        : this.config.protectedRoots;
     this.config = {
       defaultMode: mode,
       workspaceRoot,
       additionalWritableRoots,
+      protectedRoots,
     };
     this.configured = true;
     log.info("Configured harness sandbox policy", {
@@ -794,6 +806,9 @@ export class SandboxPolicyService extends Service {
       ...(additionalWritableRoots === undefined
         ? {}
         : { additionalWritableRoots }),
+      ...(this.config.protectedRoots === undefined
+        ? {}
+        : { protectedRoots: this.config.protectedRoots }),
       ...(request.sessionId === undefined
         ? {}
         : { sessionId: request.sessionId }),

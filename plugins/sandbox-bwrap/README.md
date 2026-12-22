@@ -73,6 +73,11 @@ adds an ephemeral `/tmp` and a writable bind for the canonical workspace root
 and each validated additional writable root. Symlinked writable grants are
 rejected; pass the physical directory.
 
+A protected directory of the policy (the harness data) inside a writable root is
+mounted read-only after the writable binds, and every directory between the two
+is bound onto itself so that a command cannot rename it away. A writable root
+nested inside a protected directory stays writable.
+
 The runner is fail-closed at every step:
 
 - A host that cannot run Bubblewrap (missing binary, unusable user namespaces,

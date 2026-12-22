@@ -186,3 +186,25 @@ describe("SAA-4357-T - sandbox-bwrap profile and classification", () => {
     }
   );
 });
+
+describe("protected directories in a writable root", () => {
+  it("mounts them read-only after the binds and keeps a nested root writable", () => {
+    const args = bwrapProfileArgs({
+      mode: "workspace-write",
+      workspaceRoot: "/w",
+      additionalWritableRoots: ["/w/a/data/own"],
+      protectedRoots: ["/w/a/data", "/elsewhere"],
+    });
+    expect(args.slice(args.indexOf("--bind-try"))).toEqual([
+      "--bind-try",
+      "/w/a",
+      "/w/a",
+      "--ro-bind-try",
+      "/w/a/data",
+      "/w/a/data",
+      "--bind",
+      "/w/a/data/own",
+      "/w/a/data/own",
+    ]);
+  });
+});

@@ -67,7 +67,9 @@ design; update it with every token or menu change.
     wider than its parent, and a schedule a session wrote never reaches a wider
     conversation; widening takes the human approval credential, or an
     approval when the model asks. With no credential configured the server
-    prints a token when it starts.
+    prints a token when it starts. In a confined mode no tool or sandboxed
+    command writes the persistence root, also when it sits inside the
+    workspace.
 
 ## Upstream reference
 

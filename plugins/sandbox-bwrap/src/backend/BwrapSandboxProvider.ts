@@ -232,8 +232,12 @@ export class BwrapSandboxProvider implements SandboxBwrapProviderContract {
       policy.mode === "workspace-write"
         ? (policy.additionalWritableRoots ?? []).map(canonicalWritableRoot)
         : undefined;
+    const protectedRoots = (policy.protectedRoots ?? []).map((root) =>
+      existsSync(root) ? canonicalPath(root) : root
+    );
     const normalized: SandboxBwrapPolicy = {
       ...policy,
+      ...(protectedRoots.length ? { protectedRoots } : {}),
       workspaceRoot,
       ...(additionalWritableRoots === undefined ||
       additionalWritableRoots.length === 0

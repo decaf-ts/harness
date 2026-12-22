@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { COMMAND_NAME_PATTERN } from "../../shared/commands/parse-command";
-import { Service } from "@decaf-ts/core";
+import { Adapter, Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
@@ -534,10 +534,18 @@ export const baseBundle: HarnessBundle = {
     );
 
     const sandbox = Service.get<SandboxPolicyService>("harness-sandbox-policy");
+    // The data of the server holds the modes and the session log: no confined
+    // tool or command writes it. The RAM adapter has no folder.
+    const dataRoot = (
+      Adapter.get(ctx.sessions.adapterAlias as string) as
+        | { rootDir?: string }
+        | undefined
+    )?.rootDir;
     sandbox.configure(
       {
         defaultMode: resolveSandboxMode(),
         workspaceRoot,
+        ...(dataRoot ? { protectedRoots: [resolve(dataRoot)] } : {}),
       },
       ctx.context
     );
