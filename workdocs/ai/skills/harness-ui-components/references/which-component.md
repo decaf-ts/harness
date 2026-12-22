@@ -19,8 +19,7 @@ grep -rln 'ngx-decaf-dropdown' src/ui plugins/*/src/ui --include=*.html   # who 
    input that is not there does not exist.
 
 Similar is enough: if the element is the same and only the content changes, use it. Read its template
-and `theme.ts` to see what it already does before saying that it does not serve. A component of
-another plugin's `ui/` cannot be imported (except `@decaf-ts/harness-settings/ui`, the settings components): copy its pattern, or propose moving it to `src/ui`.
+and `theme.ts` to see what it already does before saying that it does not serve.
 
 ## What serves for what
 

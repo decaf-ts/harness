@@ -22,13 +22,13 @@ function importsOf(source: string): string[] {
 }
 
 describe("C2 git and files keep their boundaries", () => {
-  it("C2 plugins/git/src/ui imports neither backend nor another plugin", () => {
+  it("C2 plugins/git/src/ui imports no backend", () => {
     for (const file of sourceFiles(join(SRC, "ui"))) {
       const source = read(file);
       for (const specifier of importsOf(source)) {
         expect(specifier).not.toMatch(/^\.\.\/\.\.\/backend/);
         expect(specifier).not.toMatch(/^\.\.\/backend/);
-        expect(specifier).not.toMatch(/^@decaf-ts\/harness-(?!git)/);
+        expect(specifier).not.toMatch(/^@decaf-ts\/harness-[^/]+\/backend/);
       }
     }
   });

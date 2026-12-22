@@ -176,7 +176,7 @@ export const harnessWorkspaceFilesTabTheme = {
   rowIcon: 'shrink-0',
   rowLabel: 'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left',
   rowMark:
-    'rounded-[2px] bg-[var(--dcf-harness-color-primary-tint)] px-0 text-[var(--dcf-harness-fg)] dark:bg-[color-mix(in_oklch,var(--dcf-harness-color-primary)_16%,transparent)] dark:text-[var(--dcf-harness-fg)]',
+    'rounded-[2px] bg-[color-mix(in_oklch,var(--dcf-harness-color-primary)_12%,transparent)] px-0 text-[var(--dcf-harness-fg)] dark:bg-[color-mix(in_oklch,var(--dcf-harness-color-primary)_16%,transparent)] dark:text-[var(--dcf-harness-fg)]',
   levelState:
     'm-0 list-none px-[10px] py-[5px] text-[0.78rem] text-[var(--dcf-harness-fg-muted)] dark:text-[var(--dcf-harness-fg-muted)]',
   levelNote:

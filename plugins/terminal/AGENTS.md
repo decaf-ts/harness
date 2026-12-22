@@ -30,7 +30,7 @@ SAA-2194): nothing here imports or reads it at runtime.
   `TerminalLiveConnection`), `helpers/` (colours, font, keys, links and the emulator access) and `testing/` (xterm stub). It also re-exports the shared
   decorated models. It imports `../shared`, `@decaf-ts/harness/shared`, the core
   `@harness/*` entries, Angular, `@ngx-translate/core` and
-  `@decaf-ts/for-angular`; never `../backend`, another plugin or `src/frontend`.
+  `@decaf-ts/for-angular`; never `../backend` or `src/frontend`.
 - `src/index.ts` is the only root file. There are no re-export shims: import from
   `shared/` or `backend/`, or from the package subpaths.
 - `@decaf-ts/for-angular/terminal` (for-angular subpath export, compiled into

@@ -14,8 +14,7 @@ Client entry of the terminal plugin, imported as `@decaf-ts/harness-terminal/ui`
 precedence and the plugin README an example.
 
 This folder imports `../shared`, `@decaf-ts/harness/shared`, the core
-`@harness/*` entries, Angular, `@ngx-translate/core` and `@decaf-ts/for-angular`; never `../backend`
-and never another plugin.
+`@harness/*` entries, Angular, `@ngx-translate/core` and `@decaf-ts/for-angular`; never `../backend`.
 
 The plugin `tsc` build excludes this folder. The harness client compiles it from source through the
 `@decaf-ts/harness-terminal/ui` path of its TypeScript configs; until the ng-packagr build exists the

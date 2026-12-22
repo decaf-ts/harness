@@ -17,7 +17,7 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
   whose change stream is one per browser and connects again after it closes. A
   late answer of a workspace or checkout left behind is dropped, and a
   destructive action checks the branch again after its question. It imports only
-  `../shared` and the harness UI entries, never `../backend` or another plugin.
+  `../shared` and the harness UI entries, never `../backend`.
 - Every git command runs through `GitRunner`: no shell, the limits of the
   plugin contracts, inherited `GIT_*` variables removed, read commands without
   repository hooks, external diff or text conversion.
