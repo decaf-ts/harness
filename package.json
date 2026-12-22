@@ -41,6 +41,17 @@
       },
       "default": "./lib/esm/sdk/index.js"
     },
+    "./llm": {
+      "import": {
+        "types": "./lib/types/core/llm/public.d.mts",
+        "default": "./lib/esm/core/llm/public.js"
+      },
+      "require": {
+        "types": "./lib/types/core/llm/public.d.cts",
+        "default": "./lib/cjs/core/llm/public.cjs"
+      },
+      "default": "./lib/esm/core/llm/public.js"
+    },
     "./shared": {
       "import": {
         "types": "./lib/types/shared/index.d.mts",
@@ -82,11 +93,12 @@
     "start:web": "npm run patch-env && cd src/frontend && ng serve --port 4220",
     "start:creator": "PLUGINS__ENABLED__0=@decaf-ts/harness-creator CREATOR__WITH_AI__KEY=\"$(cat .with-ai 2>/dev/null)\" npm run start",
     "mmpm": "node ./bin/mmpm.cjs",
+    "prebuild:plugins": "test -f lib/types/core/llm/public.d.mts || (npm --prefix harness-plugin-sdk run build && npm run build)",
     "build:plugins": "for d in harness-plugin-sdk plugins/audit plugins/board plugins/board-github plugins/board-jira plugins/browser plugins/cost plugins/creator plugins/dummy plugins/evals plugins/extensions-marketplace plugins/git plugins/files plugins/gen-ui plugins/hooks plugins/inbox plugins/memory plugins/modlens plugins/office plugins/open-with plugins/projects plugins/providers plugins/rewind plugins/runners plugins/sandbox-bwrap plugins/session-auto-resume plugins/studio-agents plugins/studio-workflows plugins/terminal plugins/webhook plugins/workflow plugins/workspaces; do if [ -f \"$d/package.json\" ]; then npm --prefix \"$d\" run build || exit 1; fi; done",
     "prebuild": "npm run patch-env",
     "build": "build-scripts --dev",
     "prebuild:prod": "npm run patch-env",
-    "build:prod": "npm run build:plugins && build-scripts --prod",
+    "build:prod": "npm --prefix harness-plugin-sdk run build && build-scripts --prod && npm run build:plugins",
     "cli": "node ./bin/harness.cjs",
     "test": "npm run test:all",
     "test:unit": "NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=8192\" jest --testPathPatterns=\"(/tests/unit|/src/frontend/src/)\" --passWithNoTests --detectOpenHandles",

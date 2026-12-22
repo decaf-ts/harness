@@ -76,6 +76,7 @@ const KEY_CAPABILITIES: Readonly<
   agents: ["services"],
   secrets: ["services"],
   llm: ["llm", "services"],
+  llmCore: ["llm"],
   plugins: ["services"],
   pluginWatcher: ["services"],
   services: ["services"],

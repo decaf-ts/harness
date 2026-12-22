@@ -17,6 +17,7 @@ jest.mock("@nestjs/common", () => {
 
 jest.mock("@decaf-ts/for-nest", () => ({
   DecafRequestContext: class DecafRequestContext {},
+  expose: () => () => undefined,
 }));
 
 import "reflect-metadata";
@@ -28,9 +29,9 @@ import {
   bundles,
   providersBundle,
 } from "../../src/index.js";
-import { HarnessProviderSettings } from "../../src/models/provider.model";
-import { HarnessProviderDefault } from "../../src/models/provider-default.model";
-import { ProvidersController } from "../../src/http/ProvidersController";
+import { CustomProvider } from "../../src/shared/models/CustomProvider";
+import { ProviderDefault } from "../../src/shared/models/ProviderDefault";
+import { ProvidersController } from "../../src/backend/http/ProvidersController";
 import {
   FakeBus,
   FakeSessions,
@@ -187,7 +188,7 @@ describe("providers plugin bundle", () => {
       id: PROVIDERS_PAGE_ID,
       path: "/providers",
       title: "Providers",
-      component: "HarnessProvidersPage",
+      component: "DcfHarnessProvidersPage",
       order: 20,
     });
 
@@ -202,7 +203,7 @@ describe("providers plugin bundle", () => {
 
       await providersBundle.register(ctx as never);
 
-      expect(ctx.models).toEqual([HarnessProviderSettings, HarnessProviderDefault]);
+      expect(ctx.models).toEqual([CustomProvider, ProviderDefault]);
       expect(ctx.controllers).toEqual([ProvidersController]);
       expect(ctx.registered.map((entry) => entry.kind)).toEqual(["page"]);
       expect(ctx.effects.length).toBeGreaterThan(0);

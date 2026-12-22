@@ -69,6 +69,8 @@ export interface LlmProviderDescriptor {
 export interface LlmProviderContribution extends LlmProviderDescriptor {
   kind: typeof LLM_PROVIDER_CONTRIBUTION_KIND;
   service?: LlmProviderServiceConstructor;
+  /** Context window in tokens of the models that declare one, by model id. */
+  contextWindows?: Record<string, number>;
 }
 
 export type LlmProviderOptions = Omit<LlmProviderDescriptor, "pluginId" | "active">;

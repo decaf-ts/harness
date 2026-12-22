@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
   BaseLlmService,
-  DEFAULT_LLM_MODELS,
+  MOCK_LLM_MODEL,
   MockLlmClient,
   resolveLlmConfig,
   type LlmClient,
@@ -46,7 +46,7 @@ export class MockLlmService extends BaseLlmService {
     return {
       ...resolved,
       provider: "mock",
-      model: resolved.model || DEFAULT_LLM_MODELS.mock,
+      model: resolved.model || MOCK_LLM_MODEL,
     };
   }
 

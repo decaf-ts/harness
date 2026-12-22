@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { inspect } from "node:util";
 import { CredentialResolver } from "@decaf-ts/integrations/secrets";
-import { DeepSeekLlmService } from "../../../../src/core/llm/DeepSeekLlmService";
+import { DeepSeekLlmService } from "../../../support/llm-adapters";
 import {
   LLM_STREAM_CHANNEL,
   type LlmStreamChunk,

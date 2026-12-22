@@ -42,7 +42,7 @@ describe("providers are listed only when configured", () => {
       (provider) => provider.id
     );
 
-  it("lists none out of the box, and a message says so", async () => {
+  it("[C1] lists none out of the box, and a message says so", async () => {
     expect(await listed()).toEqual([]);
     const session = await postJson<{ sessionId: string }>(`${baseUrl}/sessions`, {});
     const answer = await postJson<{ message?: string }>(
@@ -53,9 +53,25 @@ describe("providers are listed only when configured", () => {
     expect(JSON.stringify(answer.body)).toContain("No AI provider is configured");
   });
 
-  it("lists DeepSeek alone once it has a key", async () => {
-    process.env.DEEPSEEK_API_KEY = "a-key";
-    expect(await listed()).toEqual(["deepseek"]);
-    delete process.env.DEEPSEEK_API_KEY;
+  it.each([
+    ["C4-custom", "custom"],
+    ["C4-deepseek", "deepseek"],
+    ["C4-other", "acme-router"],
+  ])("[%s] lists %s once it has an address and a model", async (_tag, provider) => {
+    process.env.HARNESS__LLM__PROVIDER = provider;
+    process.env.HARNESS__LLM__BASE_URL = "http://127.0.0.1:1/v1";
+    process.env.HARNESS__LLM__MODEL = "alpha";
+    const body = (await request<Array<Record<string, unknown>>>(`${baseUrl}/ai/providers`)).body;
+    expect(body).toMatchObject([{ id: provider, models: ["alpha"] }]);
+    expect(body).toHaveLength(1);
+  });
+
+  it("[C4-no-base-url] lists none with a provider, a model and a key alone", async () => {
+    process.env.HARNESS__LLM__API_KEY = "a-key";
+    delete process.env.HARNESS__LLM__BASE_URL;
+    for (const provider of ["custom", "deepseek", "acme-router"]) {
+      process.env.HARNESS__LLM__PROVIDER = provider;
+      expect(await listed()).toEqual([]);
+    }
   });
 });

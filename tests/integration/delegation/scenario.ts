@@ -40,7 +40,7 @@ import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
 import { AgentLoopService } from "../../../src/core/agent/AgentLoopService";
 import { LlmSelector } from "../../../src/core/llm/LlmSelector";
 import { MockLlmService } from "../../../src/core/llm/MockLlmService";
-import { DeepSeekLlmService } from "../../../src/core/llm/DeepSeekLlmService";
+import { DeepSeekLlmService } from "../../support/llm-adapters";
 import { SubagentService } from "../../../src/core/subagent/SubagentService";
 import {
   registerSubagentTools,
@@ -321,7 +321,7 @@ export async function runDelegationParityScenario(): Promise<DelegationParityTra
   let mcpBridge: McpToolBridge | undefined;
   let lspBundle: ReturnType<typeof registerLspBundle> | undefined;
   let webService: WebService | undefined;
-  let deepseek: DeepSeekLlmService | undefined;
+  let deepseek: InstanceType<typeof DeepSeekLlmService> | undefined;
 
   try {
     const parent = await sessions.createSession({

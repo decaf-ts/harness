@@ -15,6 +15,7 @@ import type { EventBus } from "../core/events/EventBus";
 import type { LlmProviderContribution } from "../shared/llm/decorators";
 import type { ProviderSecretStoreLike } from "../core/credentials/types";
 import type { LlmSelector } from "../core/llm/LlmSelector";
+import type { LlmCore } from "../core/llm/public";
 import type { SystemPromptService } from "../core/prompt/SystemPromptService";
 import type { HarnessRegistry } from "../core/registry/HarnessRegistry";
 import type { SessionLogService } from "../core/session/SessionLogService";
@@ -137,6 +138,12 @@ export interface BundleContext extends HarnessServerSurface {
   readonly skillCatalog?: SkillCatalogPublisher;
   readonly agents: AgentLoopService;
   readonly llm: LlmSelector;
+  /**
+   * The host's own LLM core module (`@decaf-ts/harness/llm`), for a plugin that
+   * builds LLM adapters: a built plugin cannot import it by value, and a second
+   * copy would have its own credential resolver.
+   */
+  readonly llmCore?: LlmCore;
   /** Encrypted provider credential store, when the server wired one. */
   readonly secrets?: ProviderSecretStoreLike;
   readonly plugin: InstalledPlugin;

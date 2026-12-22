@@ -3,11 +3,11 @@ import { Adapter, ModelService } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import type { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { ProvidersService } from "../../src/services/ProvidersService";
-import { testProviderConnection } from "../../src/services/connection-test";
-import { ProviderValidationError } from "../../src/errors";
-import { HarnessProviderSettings } from "../../src/models/provider.model";
-import type { ProviderWriteRequest } from "../../src/contracts";
+import { ProvidersService } from "../../src/backend/services/ProvidersService";
+import { testProviderConnection } from "../../src/backend/services/connection-test";
+import { ProviderValidationError } from "../../src/shared/errors";
+import { CustomProvider } from "../../src/shared/models/CustomProvider";
+import type { ProviderWriteRequest } from "../../src/shared/contracts";
 import {
   FakeBus,
   bootRam,
@@ -180,9 +180,9 @@ describe("ProvidersService credential binding security", () => {
     );
     expect(created.hasCredential).toBe(true);
 
-    const row = (await ModelService.forModel(HarnessProviderSettings).read(
+    const row = (await ModelService.forModel(CustomProvider).read(
       "bound-provider"
-    )) as HarnessProviderSettings;
+    )) as CustomProvider;
     expect(row.credentialBindingId).toBe("binding-1");
 
     const secret = await (
@@ -287,7 +287,7 @@ describe("ProvidersService credential binding security", () => {
       )
     ).rejects.toBeInstanceOf(ProviderValidationError);
 
-    const row = new HarnessProviderSettings({
+    const row = new CustomProvider({
       id: "provider-b2",
       label: "Provider B2",
       baseUrl: BASE_URL,
@@ -298,7 +298,7 @@ describe("ProvidersService credential binding security", () => {
       createdAt: Date.now(),
       updatedAt: Date.now(),
     });
-    await ModelService.forModel(HarnessProviderSettings).create(row);
+    await ModelService.forModel(CustomProvider).create(row);
 
     await expect(service.test("provider-b2")).rejects.toBeInstanceOf(
       ProviderValidationError

@@ -111,7 +111,7 @@ describe("AI plugin bundles (unit)", () => {
       const byId = Object.fromEntries(pages.map((page) => [page.id, page]));
       expect(byId.providers).toMatchObject({
         path: "/providers",
-        component: "HarnessProvidersPage",
+        component: "DcfHarnessProvidersPage",
         pluginId: "providers",
       });
       expect(byId.runners).toMatchObject({

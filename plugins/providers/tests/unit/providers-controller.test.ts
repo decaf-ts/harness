@@ -22,16 +22,16 @@ jest.mock("@decaf-ts/for-nest", () => ({
 import "reflect-metadata";
 import { Adapter, Context, ModelService, Service } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
-import { ProvidersController } from "../../src/http/ProvidersController";
-import "../../src/services/ProvidersService";
-import { ProvidersService } from "../../src/services/ProvidersService";
-import { HarnessProviderSettings } from "../../src/models/provider.model";
+import { ProvidersController } from "../../src/backend/http/ProvidersController";
+import "../../src/backend/services/ProvidersService";
+import { ProvidersService } from "../../src/backend/services/ProvidersService";
+import { CustomProvider } from "../../src/shared/models/CustomProvider";
 import {
   ProviderEgressError,
   ProviderNotFoundError,
   ProviderValidationError,
-} from "../../src/errors";
-import { PROVIDER_TEST_ALLOWLIST_ENV } from "../../src/services/connection-test";
+} from "../../src/shared/errors";
+import { PROVIDER_TEST_ALLOWLIST_ENV } from "../../src/backend/services/connection-test";
 import {
   FakeBus,
   FakeSessions,
@@ -55,9 +55,9 @@ function request(overrides: Record<string, unknown> = {}): Record<string, unknow
 
 async function seedRow(
   overrides: Record<string, unknown>
-): Promise<HarnessProviderSettings> {
-  return ModelService.forModel(HarnessProviderSettings).create(
-    new HarnessProviderSettings({
+): Promise<CustomProvider> {
+  return ModelService.forModel(CustomProvider).create(
+    new CustomProvider({
       label: "Seeded",
       baseUrl: BASE_URL,
       models: ["model-a"],
@@ -67,7 +67,7 @@ async function seedRow(
       updatedAt: Date.now(),
       ...overrides,
     } as any)
-  ) as Promise<HarnessProviderSettings>;
+  ) as Promise<CustomProvider>;
 }
 
 describe("ProvidersController route surface", () => {

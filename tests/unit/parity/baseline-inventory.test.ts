@@ -25,8 +25,10 @@ import {
 } from "../../../src/shared/session/models";
 import { SessionLogService } from "../../../src/core/session/SessionLogService";
 import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { DeepSeekLlmService } from "../../../src/core/llm/DeepSeekLlmService";
-import { OpenAiLlmService } from "../../../src/core/llm/OpenAiLlmService";
+import {
+  DeepSeekLlmService,
+  OpenAiCompatibleLlmService,
+} from "../../support/llm-adapters";
 import { MockLlmService } from "../../../src/core/llm/MockLlmService";
 import { LlmSelector } from "../../../src/core/llm/LlmSelector";
 import { isLlmService } from "../../../src/core/llm/LlmService";
@@ -51,7 +53,6 @@ import {
   sdkAppBundle,
   webAppBundle,
 } from "../../../src/plugins/builtin/profiles";
-import { providerBundle } from "../../../src/plugins/builtin/provider.bundle";
 
 const HARNESS_ROOT = join(__dirname, "..", "..", "..");
 const TESTS_ROOT = join(HARNESS_ROOT, "tests");
@@ -154,15 +155,14 @@ const CAPABILITIES: readonly Capability[] = [
     id: "llm",
     name: "LLM services (DeepSeek/OpenAI/mock seam)",
     sources: [
-      "src/core/llm/DeepSeekLlmService.ts",
-      "src/core/llm/OpenAiLlmService.ts",
+      "plugins/providers/src/backend/adapters.ts",
       "src/core/llm/MockLlmService.ts",
       "src/core/llm/LlmSelector.ts",
       "src/core/llm/LlmService.ts",
     ],
     testTokens: [
       "DeepSeekLlmService",
-      "OpenAiLlmService",
+      "OpenAiCompatibleLlmService",
       "MockLlmService",
       "LlmSelector",
     ],
@@ -384,7 +384,7 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
 
   it("llm: exposes the DeepSeek, OpenAI and mock services behind a selector seam", () => {
     expect(typeof DeepSeekLlmService).toBe("function");
-    expect(typeof OpenAiLlmService).toBe("function");
+    expect(typeof OpenAiCompatibleLlmService).toBe("function");
     expect(typeof MockLlmService).toBe("function");
     expect(typeof LlmSelector).toBe("function");
     expect(typeof isLlmService).toBe("function");
@@ -432,9 +432,8 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     expect(HARNESS_SETTINGS_ID).toBe("global");
   });
 
-  it("bundles: exposes base, provider, web-app, sdk-app, acp-app and host-app bundles and the base/headless/web/desktop/sdk/acp/acp-app profiles", () => {
+  it("bundles: exposes base, web-app, sdk-app, acp-app and host-app bundles and the base/headless/web/desktop/sdk/acp/acp-app profiles", () => {
     expect(baseBundle.name).toBe("base");
-    expect(providerBundle.name).toBe("llm-provider");
     expect(webAppBundle.name).toBe("web-app");
     expect(sdkAppBundle.name).toBe("sdk-app");
     expect(hostAppBundle.name).toBe("host-app");
@@ -449,17 +448,14 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     ]);
     expect(resolveProfile("base").bundles).toEqual([
       "base",
-      "llm-provider",
       "ai",
     ]);
     expect(resolveProfile("headless").bundles).toEqual([
       "base",
-      "llm-provider",
       "ai",
     ]);
     expect(resolveProfile("web").bundles).toEqual([
       "base",
-      "llm-provider",
       "ai",
       "web-app",
       "commands",
@@ -468,7 +464,6 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     expect(resolveProfile("web").bundles).toContain("host-app");
     expect(resolveProfile("desktop").bundles).toEqual([
       "base",
-      "llm-provider",
       "ai",
       "web-app",
       "commands",
@@ -476,7 +471,6 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     ]);
     expect(resolveProfile("sdk").bundles).toEqual([
       "base",
-      "llm-provider",
       "ai",
       "sdk-app",
     ]);

@@ -1,21 +1,21 @@
 import "reflect-metadata";
 import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
 import { MockLlmService } from "../../../../src/core/llm/MockLlmService";
-import { DeepSeekLlmService } from "../../../../src/core/llm/DeepSeekLlmService";
-import { OpenAiCompatibleLlmService } from "../../../../src/core/llm/OpenAiCompatibleLlmService";
 import {
-  DEFAULT_LLM_BASE_URLS,
-  DEFAULT_LLM_MODELS,
+  DeepSeekLlmService,
+  OpenAiCompatibleLlmService,
+  registerAdapters,
+} from "../../../support/llm-adapters";
+import {
   DEFAULT_LLM_TIMEOUT_MS,
+  MOCK_LLM_BASE_URL,
+  MOCK_LLM_MODEL,
   resolveConfiguredLlmProvider,
   resolveLlmConfig,
   type LlmStreamChunk,
 } from "../../../../src/core/llm/LlmService";
 import { LlmServiceError } from "../../../../src/shared/errors";
-import {
-  DEFAULT_MODEL_FOR,
-  LLM_MODEL_CATALOG,
-} from "../../../../src/shared/llm/models";
+import { LLM_MODEL_CATALOG } from "../../../../src/shared/llm/models";
 import { LLM_PROVIDER_CONTRIBUTION_KIND } from "../../../../src/shared/llm/decorators";
 
 const ENV_KEYS = [
@@ -40,10 +40,14 @@ function restoreEnv(previous: Record<string, string | undefined>): void {
 
 describe("LlmSelector", () => {
   let selector: LlmSelector;
+  let disposeAdapters: () => void;
 
   beforeEach(() => {
     selector = new LlmSelector();
+    disposeAdapters = registerAdapters(selector);
   });
+
+  afterEach(() => disposeAdapters());
 
   it("selects the mock provider from explicit configuration", async () => {
     await selector.boot({
@@ -63,7 +67,7 @@ describe("LlmSelector", () => {
       provider: "deepseek",
       baseUrl: "http://127.0.0.1:1",
       apiKey: "test-key",
-      model: DEFAULT_LLM_MODELS.deepseek,
+      model: "deepseek-flash",
     });
 
     expect(selector.provider).toBe("deepseek");
@@ -97,43 +101,19 @@ describe("LlmSelector", () => {
     expect(selector.providerService).toBeInstanceOf(OpenAiCompatibleLlmService);
   });
 
-  it("fails at boot for an unknown provider without a base URL", async () => {
+  it("boots an unknown provider without a base URL, and fails its turns", async () => {
+    await selector.boot({
+      provider: "acme-router",
+      baseUrl: "",
+      model: "acme-model",
+    });
+
+    expect(selector.bound).toBe(false);
     const failure = await selector
-      .boot({
-        provider: "acme-router",
-        baseUrl: "",
-        model: "acme-model",
-      })
+      .stream({ messages: [] }, () => undefined)
       .catch((error) => error);
-
     expect(failure).toBeInstanceOf(LlmServiceError);
-    expect(String(failure?.message ?? "")).toContain(
-      'LLM provider "acme-router" has no service implementation'
-    );
-  });
-
-  it("sources the deepseek model list from the shared catalog and custom from configuration", async () => {
-    const previous = saveEnv();
-    delete process.env.HARNESS__LLM__PROVIDER;
-    delete process.env.HARNESS__LLM__MODEL;
-    delete process.env.LLM__MODEL;
-    try {
-      await jest.isolateModulesAsync(async () => {
-        const { LlmSelector: Fresh } = await import(
-          "../../../../src/core/llm/LlmSelector"
-        );
-        const catalogIds = LLM_MODEL_CATALOG.map((model) => model.id);
-        const fresh = new Fresh();
-        expect(DEFAULT_LLM_MODELS.deepseek).toBe(DEFAULT_MODEL_FOR.deepseek);
-        expect(DEFAULT_MODEL_FOR.custom).toBeUndefined();
-        expect(DEFAULT_LLM_MODELS.custom).toBeUndefined();
-        expect(fresh.models("deepseek")).toEqual(catalogIds);
-        expect(fresh.models("custom")).toEqual([]);
-        expect(fresh.providerDescriptor("custom")?.defaultModel).toBeUndefined();
-      });
-    } finally {
-      restoreEnv(previous);
-    }
+    expect(String(failure?.message ?? "")).toContain("@decaf-ts/harness-providers");
   });
 
   it("custom provider lists the configured model with active true and no catalogue models", async () => {
@@ -288,8 +268,6 @@ describe("LlmSelector", () => {
     delete process.env.HARNESS__LLM__MODEL;
     delete process.env.LLM__MODEL;
     try {
-      expect(DEFAULT_MODEL_FOR.custom).toBeUndefined();
-      expect(DEFAULT_LLM_MODELS.custom).toBeUndefined();
       await jest.isolateModulesAsync(async () => {
         const { LlmSelector: Fresh } = await import(
           "../../../../src/core/llm/LlmSelector"
@@ -341,24 +319,21 @@ describe("LlmSelector", () => {
 
     expect(selector.provider).toBe(expectedProvider);
     expect(selector.modelName).toBe(expected.model);
-    expect(selector.providerService).toBeInstanceOf(
-      expectedProvider === "mock" ? MockLlmService : DeepSeekLlmService
-    );
   });
 
-  it("resolves deterministic provider defaults when nothing overrides them", () => {
+  it("gives defaults to mock only", () => {
     expect(resolveLlmConfig("mock")).toMatchObject({
       provider: "mock",
-      baseUrl: DEFAULT_LLM_BASE_URLS.mock,
-      model: DEFAULT_LLM_MODELS.mock,
+      baseUrl: MOCK_LLM_BASE_URL,
+      model: MOCK_LLM_MODEL,
       timeoutMs: DEFAULT_LLM_TIMEOUT_MS,
       chatPath: "/chat/completions",
       fimPath: "/beta/completions",
     });
     expect(resolveLlmConfig("deepseek")).toMatchObject({
       provider: "deepseek",
-      baseUrl: DEFAULT_LLM_BASE_URLS.deepseek,
-      model: DEFAULT_LLM_MODELS.deepseek,
+      baseUrl: "",
+      apiKey: undefined,
       timeoutMs: DEFAULT_LLM_TIMEOUT_MS,
     });
   });

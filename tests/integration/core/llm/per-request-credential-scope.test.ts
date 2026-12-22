@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { inspect } from "node:util";
-import { DeepSeekLlmService } from "../../../../src/core/llm/DeepSeekLlmService";
+import { DeepSeekLlmService } from "../../../support/llm-adapters";
 import { LlmCredentialError } from "../../../../src/core/credentials";
 import { EventBus } from "../../../../src/core/events/EventBus";
 import {
@@ -144,7 +144,7 @@ describe("per-request LLM credential scope (DeepSeek provider + real scoping)", 
   async function bootService(
     fetchImpl: typeof fetch = recordingFetch(calls)
   ): Promise<{
-    service: DeepSeekLlmService;
+    service: InstanceType<typeof DeepSeekLlmService>;
     resolver: ReturnType<typeof environmentPerRequestScopedCredentialResolver>;
   }> {
     const fallback = environmentScopedCredentialResolver(

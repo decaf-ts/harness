@@ -14,7 +14,6 @@ import "../core/skills/SkillFsProvider";
 import "../core/skills/SkillCatalogPublisher";
 import "../core/agent/AgentLoopService";
 import "../core/llm/LlmSelector";
-import "../core/llm/DeepSeekLlmService";
 import "../core/llm/MockLlmService";
 import "../core/tools/ToolRegistry";
 import "../core/tools/ApprovalBrokerService";
@@ -86,6 +85,7 @@ import {
   type SkillPreferences,
 } from "../shared/settings";
 import { LlmSelector } from "../core/llm/LlmSelector";
+import * as llmCore from "../core/llm/public";
 import { setDefaultLlmCredentialResolver } from "../core/credentials";
 import {
   HarnessCredentialStore,
@@ -1857,6 +1857,7 @@ export async function bootstrapHarnessServer(
       skillCatalog,
       agents,
       llm,
+      llmCore,
       secrets: secretStore,
       plugins: loader,
       pluginWatcher,
@@ -1954,6 +1955,7 @@ export async function bootstrapHarnessServer(
       "plugin",
       "context",
       "registry",
+      "llmCore",
       "plugins",
       "contributions",
       "pluginHttp",
@@ -2086,6 +2088,8 @@ export async function bootstrapHarnessServer(
     registry
   );
   await loader.activateAll();
+  // The boot ran before the plugins: bind the provider an adapter now serves.
+  await llm.rebind(context);
 
   let patchPromptDisposers: Array<() => void> = [];
   if (patch) {

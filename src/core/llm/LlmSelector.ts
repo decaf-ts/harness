@@ -7,24 +7,21 @@ import {
 } from "@decaf-ts/core";
 import {
   BaseLlmService,
-  DEFAULT_LLM_API_KEY_ENV,
-  DEFAULT_LLM_BASE_URLS,
-  DEFAULT_LLM_MODELS,
+  MOCK_LLM_BASE_URL,
+  MOCK_LLM_MODEL,
   findLlmConfig,
   resolveConfiguredLlmProvider,
   resolveLlmConfig,
   type LlmChunkHandler,
+  type LlmClient,
   type LlmProvider,
   type LlmRequest,
   type LlmResponse,
   type LlmServiceConfig,
 } from "./LlmService";
-import { DeepSeekLlmService } from "./DeepSeekLlmService";
 import { MockLlmService } from "./MockLlmService";
-import { OpenAiCompatibleLlmService } from "./OpenAiCompatibleLlmService";
 import { HarnessError, LlmServiceError } from "../../shared/errors";
-import {
-  REASONING_EFFORTS, DEFAULT_MODEL_FOR, LLM_MODEL_CATALOG } from "../../shared/llm/models";
+import { REASONING_EFFORTS } from "../../shared/llm/models";
 import { containsCredentialReference } from "../credentials";
 import { withHarnessContext } from "../context";
 import { envCredentialNames } from "../credentials/secretStore";
@@ -37,7 +34,54 @@ import {
 
 interface RegisteredProvider extends LlmProviderDescriptor {
   service?: LlmProviderServiceConstructor;
-  create?: () => BaseLlmService;
+  /** Context window of a model on this provider, by model id. */
+  contextWindows?: Record<string, number>;
+  /** `mock` and `custom`: always known, never removable, listed only when chosen. */
+  builtin?: boolean;
+}
+
+/** Adapter id that serves every provider without an adapter of its own. */
+export const ANY_PROVIDER_ADAPTER = "*";
+
+/** Package that owns the adapters of the user's providers. */
+const PROVIDERS_PLUGIN = "@decaf-ts/harness-providers";
+
+/**
+ * Vendor-named key variables kept out of child processes. The harness never
+ * reads them as a credential.
+ */
+const SCRUBBED_KEY_VARIABLES = ["DEEPSEEK_API_KEY", "OPENAI_API_KEY"] as const;
+
+/**
+ * @description Service bound while no adapter can serve the configured provider
+ * @summary Lets the boot succeed: every turn fails with an error naming the
+ * plugin that owns the adapters, and no request leaves.
+ * @class UnboundLlmService
+ * @category Llm
+ * @extends {BaseLlmService}
+ */
+export class UnboundLlmService extends BaseLlmService {
+  protected readonly providerId: LlmProvider = "unbound";
+
+  protected resolveConfig(explicit?: LlmServiceConfig): LlmServiceConfig {
+    // No key is held here: nothing is ever sent.
+    return {
+      ...(explicit ?? resolveLlmConfig(resolveConfiguredLlmProvider())),
+      apiKey: undefined,
+    };
+  }
+
+  protected createClient(config: LlmServiceConfig): LlmClient {
+    return {
+      provider: config.provider,
+      // eslint-disable-next-line require-yield
+      async *stream(): AsyncGenerator<string> {
+        throw new LlmServiceError(
+          `The AI provider "${config.provider}" cannot run: enable the plugin ${PROVIDERS_PLUGIN} and add the provider in Settings, AI providers, or set HARNESS__LLM__BASE_URL`
+        );
+      },
+    };
+  }
 }
 
 /**
@@ -71,32 +115,22 @@ export interface LlmDefaultSelectionStore {
 }
 
 function builtinProviders(): RegisteredProvider[] {
-  const catalogModels = LLM_MODEL_CATALOG.map((model) => model.id);
   return [
-    {
-      id: "deepseek",
-      label: "DeepSeek",
-      models: catalogModels,
-      defaultModel: DEFAULT_MODEL_FOR.deepseek,
-      baseUrl: DEFAULT_LLM_BASE_URLS.deepseek,
-      order: 0,
-      create: () => new DeepSeekLlmService(),
-    },
     {
       id: "mock",
       label: "Mock",
-      models: [DEFAULT_LLM_MODELS.mock],
-      defaultModel: DEFAULT_LLM_MODELS.mock,
-      baseUrl: DEFAULT_LLM_BASE_URLS.mock,
+      models: [MOCK_LLM_MODEL],
+      defaultModel: MOCK_LLM_MODEL,
+      baseUrl: MOCK_LLM_BASE_URL,
       order: 1,
-      create: () => new MockLlmService(),
+      builtin: true,
     },
     {
       id: "custom",
       label: "Custom",
       models: [],
       order: 2,
-      create: () => new OpenAiCompatibleLlmService(),
+      builtin: true,
     },
   ];
 }
@@ -140,10 +174,12 @@ function orderedProviders(
 /**
  * @description LLM provider selector and delegation service
  * @summary Decaf service `harness-llm`. At boot it resolves the provider from
- * explicit configuration or `harness.llm.provider`, instantiates the matching
- * {@link MockLlmService}, {@link DeepSeekLlmService}, or
- * {@link OpenAiCompatibleLlmService} (`custom`), boots it, and keeps it as its
- * client. Streaming and model selection then delegate to that provider.
+ * explicit configuration or `harness.llm.provider`, instantiates the service of
+ * a contribution, {@link MockLlmService}, or the adapter a plugin registered
+ * with {@link LlmSelector.registerAdapter}, boots it, and keeps it as its client.
+ * Without any of them it binds {@link UnboundLlmService}, so the boot succeeds
+ * and {@link LlmSelector.rebind} binds the provider once its adapter arrives.
+ * Streaming and model selection then delegate to that provider.
  * @class LlmSelector
  * @category Llm
  * @extends {ClientBasedService}
@@ -155,6 +191,11 @@ export class LlmSelector extends ClientBasedService<
 > {
   private readonly providersById = new Map<string, RegisteredProvider>();
   private readonly providerOverrides = new Map<string, LlmProviderOverride>();
+  private readonly adapters = new Map<string, LlmProviderServiceConstructor>();
+  /** Explicit configuration of the boot; `undefined` means the environment. */
+  private bootConfig?: LlmServiceConfig;
+  /** Configurations made by {@link LlmSelector.selectProvider}, which are not the boot's. */
+  private readonly selected = new WeakSet<object>();
   private defaultSelection?: { provider: string; model: string };
   private defaultSelectionStore?: LlmDefaultSelectionStore;
 
@@ -189,6 +230,105 @@ export class LlmSelector extends ClientBasedService<
       if (previous) this.providersById.set(entry.id, previous);
       else this.providersById.delete(entry.id);
     };
+  }
+
+  /**
+   * @description Register the service that serves a provider id, without listing it
+   * @summary The adapter runs a registered provider, or the one configured with a
+   * base URL, when no contribution brings its own service. `"*"` serves every id
+   * without an adapter of its own. Nothing is added to
+   * {@link LlmSelector.providers}. When the adapter that is in use is disposed the
+   * selector goes back to the boot configuration, unbound.
+   * @param {string} providerId - the provider id, or `"*"`.
+   * @param {LlmProviderServiceConstructor} adapter - constructor of a `BaseLlmService`.
+   * @return {function(): void} an idempotent disposer.
+   * @throws {LlmServiceError} when the id is empty or the adapter is not a constructor.
+   * @method
+   */
+  registerAdapter(
+    providerId: string,
+    adapter: LlmProviderServiceConstructor
+  ): () => void {
+    const id = (providerId ?? "").trim();
+    if (!id || typeof adapter !== "function") {
+      throw new LlmServiceError(
+        "An LLM adapter requires a provider id and a service constructor"
+      );
+    }
+    const previous = this.adapters.get(id);
+    this.adapters.set(id, adapter);
+    let disposed = false;
+    return () => {
+      if (disposed) return;
+      disposed = true;
+      if (this.adapters.get(id) === adapter) {
+        if (previous) this.adapters.set(id, previous);
+        else this.adapters.delete(id);
+      }
+      if (this._client instanceof adapter) this.unbind();
+    };
+  }
+
+  /**
+   * @description Bind the boot provider when it has none bound
+   * @summary Called after a plugin registered its adapters. A selector that
+   * already has a provider, or that was never booted, is left as it is.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<void>}
+   * @method
+   */
+  async rebind(...args: MaybeContextualArg<any>): Promise<void> {
+    if (!this.ready || this.bound) return;
+    const { config, client } = await this.initialize(
+      ...([...(this.bootConfig ? [this.bootConfig] : []), ...args] as any)
+    );
+    this._config = config;
+    this._client = client;
+  }
+
+  /**
+   * @description Whether a provider that can run a turn is bound
+   * @return {boolean} false before the boot and while no adapter serves the provider.
+   */
+  get bound(): boolean {
+    return this.ready && !(this._client instanceof UnboundLlmService);
+  }
+
+  private unbind(): void {
+    const provider =
+      this.bootConfig?.provider ?? resolveConfiguredLlmProvider();
+    const config = this.configFor(provider, this.bootConfig);
+    const service = new UnboundLlmService();
+    this._config = config;
+    this._client = service;
+    // The service has nothing to connect to; booting only gives it its config.
+    void service.boot(config);
+  }
+
+  /**
+   * @description The entry of a provider: a registered one, or the one the environment configures
+   * @summary The environment names a provider with `HARNESS__LLM__PROVIDER`,
+   * `HARNESS__LLM__BASE_URL` and `HARNESS__LLM__MODEL`; it needs all of them.
+   */
+  private entryOf(providerId: string): RegisteredProvider | undefined {
+    const id = (providerId ?? "").trim();
+    return (
+      this.providersById.get(id) ??
+      this.entries().find((entry) => entry.id === id)
+    );
+  }
+
+  private entries(): RegisteredProvider[] {
+    this.refreshCustomProvider();
+    const entries = [...this.providersById.values()];
+    const id = resolveConfiguredLlmProvider();
+    if (this.providersById.has(id)) return entries;
+    const { baseUrl, model } = resolveLlmConfig(id);
+    if (!baseUrl || !model) return entries;
+    return [
+      ...entries,
+      { id, label: id, models: [model], defaultModel: model, baseUrl, order: 3 },
+    ];
   }
 
   /**
@@ -230,7 +370,7 @@ export class LlmSelector extends ClientBasedService<
 
   /**
    * @description Remove a contributed provider
-   * @summary Built-in `deepseek`, `custom`, and `mock` providers cannot be
+   * @summary Built-in `custom` and `mock` providers cannot be
    * removed. Any override recorded for the provider is cleared with it.
    * @param {string} providerId - the provider to remove.
    * @return {void}
@@ -243,7 +383,7 @@ export class LlmSelector extends ClientBasedService<
     if (!current) {
       throw new LlmServiceError(`Unknown LLM provider "${id}"`);
     }
-    if (id === "deepseek" || id === "mock" || current.create) {
+    if (current.builtin) {
       throw new LlmServiceError(
         `The built-in LLM provider "${id}" cannot be removed`
       );
@@ -268,7 +408,7 @@ export class LlmSelector extends ClientBasedService<
     override: LlmProviderOverride
   ): void {
     const id = (providerId ?? "").trim();
-    if (!this.providersById.has(id)) {
+    if (!this.entryOf(id)) {
       throw new LlmServiceError(`Unknown LLM provider "${id}"`);
     }
     const next: LlmProviderOverride = { ...override };
@@ -369,6 +509,9 @@ export class LlmSelector extends ClientBasedService<
     return {
       id,
       models: [...new Set(models)],
+      ...(contribution.contextWindows
+        ? { contextWindows: { ...contribution.contextWindows } }
+        : {}),
       ...(Array.isArray(contribution.fastModels)
         ? {
             fastModels: contribution.fastModels.filter(
@@ -404,7 +547,7 @@ export class LlmSelector extends ClientBasedService<
    */
   private refreshCustomProvider(): void {
     const entry = this.providersById.get("custom");
-    if (!entry || !entry.create) return;
+    if (!entry?.builtin) return;
     const models: string[] = [];
     const seen = new Set<string>();
     const add = (value: unknown): void => {
@@ -432,7 +575,8 @@ export class LlmSelector extends ClientBasedService<
 
   /**
    * @description List selectable providers and their models
-   * @summary Built-in `deepseek`, `custom`, and `mock` are always present;
+   * @summary Built-in `custom` and `mock` are always present, and so is the
+   * provider the environment fully configures;
    * contributed providers are added by plugin activation and removed on unload.
    * The built-in `custom` catalogue is refreshed from configuration before the
    * list is built, and the active provider descriptor carries `active: true`
@@ -440,12 +584,11 @@ export class LlmSelector extends ClientBasedService<
    * @return {LlmProviderDescriptor[]} the available provider descriptors.
    */
   providers(): LlmProviderDescriptor[] {
-    this.refreshCustomProvider();
     const activeProvider = this.ready
       ? this.config.provider
       : resolveConfiguredLlmProvider();
     return orderedProviders(
-      this.providersById.values(),
+      this.entries(),
       this.providerOverrides
     ).map((descriptor) =>
       descriptor.id === activeProvider
@@ -456,8 +599,8 @@ export class LlmSelector extends ClientBasedService<
 
   /**
    * @description The environment variables the configuration names as credentials, right now
-   * @summary The names in `HARNESS__PROVIDERS__ENV_CREDENTIALS`, the built-in default key
-   * variables, and for each registered provider its conventional `<ID>_API_KEY` and every
+   * @summary The names in `HARNESS__PROVIDERS__ENV_CREDENTIALS`, the two vendor-named key
+   * variables the harness never reads, and for each registered provider its conventional `<ID>_API_KEY` and every
    * variable it declares for a setting. A child process is kept from these.
    * @param {Record<string, string | undefined>} env - environment holding the list.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
@@ -470,7 +613,7 @@ export class LlmSelector extends ClientBasedService<
   ): string[] {
     this.logCtx(withHarnessContext(args), this.credentialEnvNames);
     const names = new Set<string>([
-      ...Object.values(DEFAULT_LLM_API_KEY_ENV),
+      ...SCRUBBED_KEY_VARIABLES,
       ...envCredentialNames(env),
     ]);
     for (const provider of this.providers()) {
@@ -489,7 +632,7 @@ export class LlmSelector extends ClientBasedService<
    * @method
    */
   hasProvider(providerId: string): boolean {
-    return this.providersById.has((providerId ?? "").trim());
+    return !!this.entryOf(providerId);
   }
 
   /**
@@ -500,7 +643,7 @@ export class LlmSelector extends ClientBasedService<
    */
   providerDescriptor(providerId: string): LlmProviderDescriptor | undefined {
     this.refreshCustomProvider();
-    const entry = this.providersById.get((providerId ?? "").trim());
+    const entry = this.entryOf(providerId);
     return entry
       ? publicDescriptor(entry, this.providerOverrides.get(entry.id))
       : undefined;
@@ -515,14 +658,8 @@ export class LlmSelector extends ClientBasedService<
    */
   models(providerId?: string): string[] {
     this.refreshCustomProvider();
-    if (providerId) {
-      return [...(this.providersById.get(providerId)?.models ?? [])];
-    }
-    return [
-      ...new Set(
-        [...this.providersById.values()].flatMap((entry) => entry.models)
-      ),
-    ];
+    if (providerId) return [...(this.entryOf(providerId)?.models ?? [])];
+    return [...new Set(this.entries().flatMap((entry) => entry.models))];
   }
 
   /**
@@ -550,7 +687,7 @@ export class LlmSelector extends ClientBasedService<
     }
     const providerId =
       provider || (this.ready ? this.config.provider : resolveConfiguredLlmProvider());
-    const registered = this.providersById.get(providerId);
+    const registered = this.entryOf(providerId);
     if (!registered) {
       throw new HarnessError(
         `Unknown LLM provider "${providerId}" for the default model; available providers: ${this.providers()
@@ -693,7 +830,7 @@ export class LlmSelector extends ClientBasedService<
     for (const attempt of attempts) {
       const provider = (attempt.provider ?? configuredProvider).trim();
       if (!provider) continue;
-      const registered = this.providersById.get(provider);
+      const registered = this.entryOf(provider);
       if (!registered) continue;
       const useActiveModel =
         !attempt.model && activeModel.length > 0 && provider === activeProvider;
@@ -719,7 +856,7 @@ export class LlmSelector extends ClientBasedService<
       }
       return { provider, model, source: attempt.source };
     }
-    const registered = this.providersById.get(configuredProvider);
+    const registered = this.entryOf(configuredProvider);
     const fallbackActiveModel =
       configuredProvider === activeProvider ? activeModel : "";
     return {
@@ -743,7 +880,7 @@ export class LlmSelector extends ClientBasedService<
    */
   defaultSelectionProblem(provider: string, model: string): string | undefined {
     this.refreshCustomProvider();
-    const registered = this.providersById.get(provider);
+    const registered = this.entryOf(provider);
     if (!registered) {
       return `unknown LLM provider "${provider}"`;
     }
@@ -761,10 +898,9 @@ export class LlmSelector extends ClientBasedService<
    * @description Select, configure, and boot the configured LLM provider
    * @summary Prefers an explicit `LlmServiceConfig` found in the contextual
    * arguments, otherwise reads the environment provider. The chosen provider
-   * service is booted before being returned as the client. An unknown provider
-   * id with a configured base URL falls back to
-   * {@link OpenAiCompatibleLlmService}; without one it keeps the fatal
-   * "no service implementation" error.
+   * service is booted before being returned as the client. Without an adapter or
+   * an address for it the client is an {@link UnboundLlmService}: the boot
+   * succeeds and the turns fail.
    * @param {...ContextualArgs} args - contextual arguments that may carry an explicit config.
    * @return {Promise<Object>} resolves to `{ config, client }` with the resolved
    * configuration and the booted provider service.
@@ -777,38 +913,57 @@ export class LlmSelector extends ClientBasedService<
       this.initialize
     );
     const explicit = findLlmConfig(args);
+    if (!explicit || !this.selected.has(explicit)) this.bootConfig = explicit;
     const provider: LlmProvider =
       explicit?.provider ?? resolveConfiguredLlmProvider();
-    this.refreshCustomProvider();
-    const registered = this.providersById.get(provider);
-    const config = this.applyProviderOverride(
-      provider,
-      registered,
-      {
-        ...resolveLlmConfig(provider, explicit),
-        provider,
-      },
-      explicit
-    );
-    if (!config.baseUrl) {
-      config.baseUrl = registered?.baseUrl ?? "";
-    }
-    if (!config.model) {
-      config.model =
-        registered?.defaultModel ?? registered?.models?.[0] ?? "";
-    }
-    const service = this.createProviderService(
-      provider,
-      registered,
-      log,
-      config.baseUrl
-    );
-    await service.boot(config);
+    const config = this.configFor(provider, explicit);
+    const client = this.createProviderService(provider, log, config.baseUrl);
+    await client.boot(config);
     log.info(`Selected ${provider} LLM provider`, {
       model: config.model,
       responses: config.responses?.length ?? 0,
     });
-    return { config, client: service };
+    return { config, client };
+  }
+
+  /**
+   * @description The configuration one provider runs with
+   * @summary The address is settled first, because the environment key may go
+   * only to the environment's own address: the explicit one, the saved one, the
+   * operator's, then the one the contribution declares. A saved address never
+   * receives the environment key. An explicit key wins over the saved reference.
+   * @param {LlmProvider} provider - the provider id.
+   * @param {Partial<LlmServiceConfig>} [explicit] - values chosen by the caller.
+   * @return {LlmServiceConfig} the configuration.
+   */
+  private configFor(
+    provider: LlmProvider,
+    explicit?: Partial<LlmServiceConfig>
+  ): LlmServiceConfig {
+    const registered = this.entryOf(provider);
+    const override = this.providerOverrides.get(provider);
+    const saved = !explicit?.apiKey && override?.apiKeyReference;
+    const config = resolveLlmConfig(provider, {
+      ...explicit,
+      baseUrl:
+        explicit?.baseUrl ||
+        override?.baseUrl ||
+        resolveLlmConfig(provider).baseUrl ||
+        registered?.baseUrl ||
+        "",
+      model: explicit?.model || override?.defaultModel || "",
+      ...(override?.baseUrl ? { noEnvironmentKey: true } : {}),
+      ...(saved
+        ? {
+            apiKey: saved,
+            credentialProvider: override.credentialProvider ?? provider,
+          }
+        : {}),
+    });
+    if (!config.model) {
+      config.model = registered?.defaultModel ?? registered?.models[0] ?? "";
+    }
+    return config;
   }
 
   /**
@@ -823,17 +978,17 @@ export class LlmSelector extends ClientBasedService<
 
   /**
    * @description Whether a provider has a key or an address of its own
-   * @summary True with a saved override, a key or an address from the
-   * environment or the booted configuration, or a contributed provider that
-   * needs no key. A built-in default address alone does not count. `mock` needs
-   * neither, so it counts only when it was chosen.
+   * @summary True with a saved override, for the provider the environment names
+   * with an address and a model, for one booted with a key, and for a contributed
+   * provider that needs no key. A vendor-named key variable never counts. `mock`
+   * needs neither, so it counts only when it was chosen.
    * @param {string} providerId - the provider id.
    * @return {boolean} true when the provider can be used.
    * @method
    */
   isConfigured(providerId: string): boolean {
     this.refreshCustomProvider();
-    const entry = this.providersById.get((providerId ?? "").trim());
+    const entry = this.entryOf(providerId);
     if (!entry) return false;
     const override = this.providerOverrides.get(entry.id);
     if (override?.baseUrl || override?.apiKeyReference) return true;
@@ -847,20 +1002,14 @@ export class LlmSelector extends ClientBasedService<
       );
     }
     const env = resolveLlmConfig(entry.id);
-    if (entry.id === "custom") return !!(active?.baseUrl || env.baseUrl);
-    const own = (url?: string): boolean =>
-      !!url && url !== DEFAULT_LLM_BASE_URLS[entry.id];
-    if (active?.apiKey || active?.responses?.length || env.apiKey) return true;
-    if (own(env.baseUrl) || (!entry.create && own(active?.baseUrl))) return true;
+    if (entry.id === "custom") {
+      return entry.models.length > 0 && !!(active?.baseUrl || env.baseUrl);
+    }
+    if (active?.apiKey || active?.responses?.length || env.baseUrl) return true;
     const needsKey = entry.settings?.fields.some(
       (field) => field.type === "secret" && field.required
     );
-    return (
-      !entry.create &&
-      entry.id !== "deepseek" &&
-      !needsKey &&
-      !!(entry.baseUrl || entry.service)
-    );
+    return !needsKey && !!(entry.baseUrl || entry.service);
   }
 
   /**
@@ -896,30 +1045,11 @@ export class LlmSelector extends ClientBasedService<
     const { log } = (await this.logCtx(args, "clientFor", true)).for(
       this.clientFor
     );
-    this.refreshCustomProvider();
-    const registered = this.providersById.get(providerId);
-    if (!registered) {
+    if (!this.entryOf(providerId)) {
       throw new LlmServiceError(`Unknown LLM provider "${providerId}"`);
     }
-    const explicit = { provider: providerId, model } as LlmServiceConfig;
-    const config = this.applyProviderOverride(
-      providerId,
-      registered,
-      { ...resolveLlmConfig(providerId, explicit), provider: providerId },
-      explicit
-    );
-    // A saved address wins, then the operator's own (a proxy of the key), then
-    // the provider's: never the built-in default over either.
-    const chosen =
-      this.providerOverrides.get(providerId)?.baseUrl ||
-      (config.baseUrl !== DEFAULT_LLM_BASE_URLS[providerId] && config.baseUrl);
-    config.baseUrl = chosen || registered.baseUrl || config.baseUrl;
-    const service = this.createProviderService(
-      providerId,
-      registered,
-      log,
-      config.baseUrl
-    );
+    const config = this.configFor(providerId, { model });
+    const service = this.createProviderService(providerId, log, config.baseUrl);
     await service.boot(config);
     return service;
   }
@@ -943,8 +1073,7 @@ export class LlmSelector extends ClientBasedService<
     const { log } = (await this.logCtx(args, "selectProvider", true)).for(
       this.selectProvider
     );
-    this.refreshCustomProvider();
-    const registered = this.providersById.get(providerId);
+    const registered = this.entryOf(providerId);
     if (!registered) {
       throw new LlmServiceError(
         `Unknown LLM provider "${providerId}"; available providers: ${this.providers()
@@ -963,28 +1092,8 @@ export class LlmSelector extends ClientBasedService<
         );
       }
     }
-    const explicit = {
-      provider: providerId,
-      ...options,
-    } as LlmServiceConfig;
-    const config: LlmServiceConfig = this.applyProviderOverride(
-      providerId,
-      registered,
-      {
-        ...resolveLlmConfig(providerId, explicit),
-        provider: providerId,
-      },
-      explicit
-    );
-    if (!config.baseUrl) config.baseUrl = registered.baseUrl ?? "";
-    if (!config.model) {
-      config.model =
-        options.model ??
-        this.providerOverrides.get(providerId)?.defaultModel ??
-        registered.defaultModel ??
-        registered.models[0] ??
-        "";
-    }
+    const config = this.configFor(providerId, options);
+    this.selected.add(config);
     await this.boot(config, ...args);
     log.info(`Switched LLM provider`, {
       provider: providerId,
@@ -996,90 +1105,32 @@ export class LlmSelector extends ClientBasedService<
     );
   }
 
-  private applyProviderOverride(
-    providerId: string,
-    registered: RegisteredProvider | undefined,
-    config: LlmServiceConfig,
-    explicit?: Partial<LlmServiceConfig>
-  ): LlmServiceConfig {
-    const override = this.providerOverrides.get(providerId);
-    if (!override) return config;
-    const next: LlmServiceConfig = { ...config };
-    if (override.baseUrl && !explicit?.baseUrl) {
-      next.baseUrl = override.baseUrl;
-    }
-    if (override.apiKeyReference && !explicit?.apiKey) {
-      next.apiKey = override.apiKeyReference;
-      next.credentialProvider =
-        override.credentialProvider ?? providerId;
-    } else if (
-      !explicit?.apiKey &&
-      override.baseUrl &&
-      override.baseUrl !== DEFAULT_LLM_BASE_URLS[providerId] &&
-      override.baseUrl !== resolveLlmConfig(providerId).baseUrl
-    ) {
-      // Neither the vendor's nor the operator's address: no environment key.
-      delete next.apiKey;
-      next.noEnvironmentKey = true;
-    }
-    if (override.defaultModel && !explicit?.model) {
-      next.model = override.defaultModel;
-    }
-    if (!next.baseUrl && registered?.baseUrl) {
-      next.baseUrl = registered.baseUrl;
-    }
-    return next;
-  }
-
   /**
    * @description Instantiate the service that backs a provider id
-   * @summary Registered services and built-in providers win first. A
-   * descriptor-only registration and an unknown provider id with a configured
-   * base URL both use {@link OpenAiCompatibleLlmService}: a route is a key, an
-   * endpoint, and a protocol, not a closed provider-name list. An unknown id
-   * without a base URL has no route and fails the boot.
+   * @summary In order: the service of a contribution, `mock`, the adapter
+   * registered for the id, the adapter for any id, and {@link UnboundLlmService}.
+   * An adapter needs an address, since it has no default one.
    * @param {LlmProvider} provider - the provider id being booted.
-   * @param {RegisteredProvider | undefined} registered - the registered entry, if any.
    * @param {Object} log - logger exposing `warn`.
-   * @param {string} [baseUrl] - the resolved provider base URL.
+   * @param {string} baseUrl - the resolved provider address.
    * @return {BaseLlmService} the provider service instance.
-   * @throws {LlmServiceError} when no service or route can serve the provider id.
    * @method
    */
   private createProviderService(
     provider: LlmProvider,
-    registered: RegisteredProvider | undefined,
     log: { warn: (message: string) => void },
-    baseUrl?: string
+    baseUrl: string
   ): BaseLlmService {
-    if (registered?.service) {
-      return new registered.service();
-    }
-    if (registered?.create) {
-      return registered.create();
-    }
+    const service = this.providersById.get(provider)?.service;
+    if (service) return new service();
     if (provider === "mock") return new MockLlmService();
-    if (provider === "deepseek") return new DeepSeekLlmService();
-    if (registered) {
-      // User-managed providers register descriptor-only; the generic service
-      // consumes the provider id, base URL, model, and credential reference
-      // from the resolved config.
-      return new OpenAiCompatibleLlmService();
-    }
-    if (baseUrl && baseUrl.trim().length) {
-      log.warn(
-        `LLM provider "${provider}" is not registered; using the OpenAI-compatible service with the configured base URL`
-      );
-      return new OpenAiCompatibleLlmService();
-    }
+    const adapter =
+      this.adapters.get(provider) ?? this.adapters.get(ANY_PROVIDER_ADAPTER);
+    if (adapter && baseUrl.trim()) return new adapter();
     log.warn(
-      `LLM provider "${provider}" has no service implementation; available providers: ${this.providers()
-        .map((entry) => entry.id)
-        .join(", ")}`
+      `LLM provider "${provider}" has ${adapter ? "no address" : "no adapter"} yet; its turns fail until it is configured`
     );
-    throw new LlmServiceError(
-      `LLM provider "${provider}" has no service implementation`
-    );
+    return new UnboundLlmService();
   }
 
   /**

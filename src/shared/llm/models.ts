@@ -1,13 +1,13 @@
 /**
  * @module shared/llm/models
- * @description Framework-free catalog of the models the harness offers by default
- * @summary Shared by the core LLM selector, the server defaults, and the Angular
- * settings surface so provider model ids and display names are declared once.
+ * @description Framework-free metadata of known models
+ * @summary Context windows and reasoning efforts by id. It describes models; it
+ * never registers a provider nor offers a model.
  * Pure TypeScript only: no `node:*`, no `@nestjs/*`, no `@angular/*`.
  */
 
 /**
- * @description One model offered by the default provider catalog
+ * @description What is known of one model
  * @summary `contextWindow` is the model's advertised context size, used by the
  * token projections when a session reports one of these model ids.
  * @interface LlmCatalogModel
@@ -23,11 +23,9 @@ export interface LlmCatalogModel {
 const OFFICIAL_CONTEXT_WINDOW = 1_048_576;
 
 /**
- * @description Default DeepSeek model catalog
- * @summary Mirrors the upstream `llm-deepseek` catalog verbatim: `deepseek-flash`
- * is the default agent model and `deepseek-v4-pro` the quality-critical route.
- * The catalog is frozen; deployments change the selected model through
- * configuration instead of mutating the list.
+ * @description Context windows of known models
+ * @summary Read by the token projections when a session runs one of these ids on
+ * a provider that declares no window. The list is frozen and feeds no provider.
  * @const LLM_MODEL_CATALOG
  * @category Llm
  */
@@ -43,21 +41,6 @@ export const LLM_MODEL_CATALOG: readonly LlmCatalogModel[] = Object.freeze([
     contextWindow: OFFICIAL_CONTEXT_WINDOW,
   }),
 ]);
-
-/**
- * @description Default model id per first-class provider
- * @summary `deepseek` defaults to the flash model; `custom` is an arbitrary
- * OpenAI-compatible endpoint with no catalogue default and requires
- * `HARNESS__LLM__MODEL`; `mock` keeps its deterministic offline model in the
- * core service.
- * @const DEFAULT_MODEL_FOR
- * @category Llm
- */
-export const DEFAULT_MODEL_FOR: Readonly<Record<string, string>> = Object.freeze(
-  {
-    deepseek: "deepseek-flash",
-  }
-);
 
 /**
  * @description Reasoning efforts each provider accepts, by provider id

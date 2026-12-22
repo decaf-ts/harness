@@ -5,13 +5,13 @@ import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
 import { HarnessSecretStore } from "../../../../src/core/credentials/secretStore";
 import type { CredentialBindingService } from "../../../../src/core/scoping/CredentialBindingService";
 import { providerSecretName } from "../../../../src/core/scoping/providerSecretNamespace";
-import { ProvidersService } from "../../../../plugins/providers/src/services/ProvidersService";
-import { HarnessProviderSettings } from "../../../../plugins/providers/src/models/provider.model";
+import { ProvidersService } from "../../../../plugins/providers/src/backend/services/ProvidersService";
+import { CustomProvider } from "../../../../plugins/providers/src/shared/models/CustomProvider";
 import type {
   ProviderUpdateRequest,
   ProviderWriteRequest,
-} from "../../../../plugins/providers/src/contracts";
-import { ProviderValidationError } from "../../../../plugins/providers/src/errors";
+} from "../../../../plugins/providers/src/shared/contracts";
+import { ProviderValidationError } from "../../../../plugins/providers/src/shared/errors";
 import {
   FakeBus,
   resetProviderPersistenceCaches,
@@ -68,10 +68,10 @@ async function bootProviders(): Promise<ValidationHarness> {
   return { unit, credentials, secrets, llm, bus, service };
 }
 
-async function storedRow(id: string): Promise<HarnessProviderSettings> {
-  return (await ModelService.forModel(HarnessProviderSettings).read(
+async function storedRow(id: string): Promise<CustomProvider> {
+  return (await ModelService.forModel(CustomProvider).read(
     id
-  )) as HarnessProviderSettings;
+  )) as CustomProvider;
 }
 
 function spyCredentialWrites(harness: ValidationHarness) {
@@ -136,7 +136,7 @@ describe("integration: provider validation happens before credential provisionin
 
       expectNoCredentialWrites(spies);
       await expect(
-        ModelService.forModel(HarnessProviderSettings).select().execute()
+        ModelService.forModel(CustomProvider).select().execute()
       ).resolves.toEqual([]);
       expect(harness.bus.events).toEqual([]);
     },
@@ -156,7 +156,7 @@ describe("integration: provider validation happens before credential provisionin
 
     expectNoCredentialWrites(spies);
     await expect(
-      ModelService.forModel(HarnessProviderSettings).select().execute()
+      ModelService.forModel(CustomProvider).select().execute()
     ).resolves.toEqual([]);
   });
 

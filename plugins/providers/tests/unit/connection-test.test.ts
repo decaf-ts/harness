@@ -6,11 +6,11 @@ import {
   providerTestAllowlist,
   testProviderConnection,
   validateProviderBaseUrl,
-} from "../../src/services/connection-test";
+} from "../../src/backend/services/connection-test";
 import {
   ProviderEgressError,
   ProviderValidationError,
-} from "../../src/errors";
+} from "../../src/shared/errors";
 
 interface CapturedCall {
   url: string;

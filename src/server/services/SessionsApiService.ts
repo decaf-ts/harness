@@ -867,7 +867,7 @@ export class SessionsApiService extends Service {
     const descriptor = this.llm.providerDescriptor(provider);
     if (!descriptor) {
       throw new HarnessError(
-        `Unknown AI provider "${provider}"`,
+        `The AI provider "${provider}" is not configured. Add it in Settings, AI providers.`,
         "ValidationError",
         400
       );

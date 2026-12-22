@@ -1,15 +1,10 @@
 /**
  * @module harness-providers
- * @description User-managed OpenAI-compatible LLM providers for the decaf harness
- * @summary Contributes the `/providers` page and, on a server-enabled context,
- * the plugin-owned {@link HarnessProviderSettings} and
- * {@link HarnessProviderDefault} models, the `/providers` REST controller, and
- * the {@link ProvidersService} that persists custom providers, replays enabled
- * rows into `LlmSelector`, persists the default selection, and runs the
- * SSRF-guarded connection test. Credentials are stored only as
- * `${credential:NAME}` references and resolved at call time. The package entry
- * exports the shared contracts, errors, and events plus the `providersBundle`
- * registration.
+ * @description The user's LLM providers for the decaf harness
+ * @summary Owns everything about them: the stored {@link CustomProvider} and
+ * {@link ProviderDefault} rows, the LLM adapters that run them, the `/providers`
+ * REST routes and the settings screen (`src/ui`). The package entry exports the
+ * shared contracts and the `providersBundle` registration.
  * @category Plugins
  */
 import "reflect-metadata";
@@ -18,12 +13,10 @@ import type {
   HarnessBundleContext,
   PluginContributionLike,
   ProvidersBundleContext,
-} from "./contracts";
-import { ProvidersError } from "./errors";
+} from "./shared/contracts";
+import { ProvidersError } from "./shared/errors";
 
-export * from "./contracts";
-export * from "./errors";
-export * from "./events";
+export * from "./shared";
 
 /**
  * @description Register one contribution and record its disposer on the bundle
@@ -86,13 +79,13 @@ export const providersBundle: HarnessBundle = {
       path: "/providers",
       title: "Providers",
       description: "Configure LLM providers, models, and credentials.",
-      component: "HarnessProvidersPage",
+      component: "DcfHarnessProvidersPage",
       order: 20,
     });
 
     const backend = ctx as ProvidersBundleContext;
     if (typeof backend.registerModel !== "function") return;
-    return import("./backend").then((backendModule) =>
+    return import("./backend/index").then((backendModule) =>
       backendModule.registerProvidersBackend(ctx, backend)
     );
   },

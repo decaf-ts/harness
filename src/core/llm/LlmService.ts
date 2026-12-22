@@ -18,17 +18,17 @@ import {
   type LlmCredentialScope,
 } from "../credentials";
 import { redactUrl } from "./redaction";
-import { DEFAULT_MODEL_FOR } from "../../shared/llm/models";
+import { REASONING_EFFORTS } from "../../shared/llm/models";
 
 /**
  * @description Supported LLM provider identifiers
  * @summary Selects the provider implementation behind {@link BaseLlmService}.
- * `deepseek` targets the DeepSeek OpenAI-compatible HTTP API; `mock` is the
- * deterministic offline provider.
+ * `mock` is the deterministic offline provider and `custom` the one configured
+ * only through `HARNESS__LLM__*`; every other id names a registered provider.
  * @typedef LlmProvider
  * @category Llm
  */
-export type BuiltinLlmProvider = "deepseek" | "mock";
+export type BuiltinLlmProvider = "custom" | "mock";
 
 export type LlmProvider = BuiltinLlmProvider | (string & {});
 
@@ -123,7 +123,7 @@ export interface LlmFimRequest {
 
 /**
  * @description Reasoning-effort hint for providers that support it
- * @summary Only DeepSeek and OpenAI requests forward `effort` (and only when it
+ * @summary Only providers that take an effort receive `effort` (and only when it
  * is not `off`) as `reasoning_effort`; `enabled` is accepted in the vocabulary but is
  * not translated by the request builder in this module.
  * @interface LlmReasoningRequest
@@ -270,9 +270,9 @@ export interface LlmServiceConfig {
   credentialResolver?: LlmCredentialResolver;
   credentialProvider?: string;
   /**
-   * @description Use `apiKey` only, never a key of the environment
-   * @summary Set when a saved setting chose the address, so no environment key
-   * is sent there.
+   * @description Use `apiKey` only, never the key of the environment
+   * @summary Set when a saved setting chose the address, so the environment key
+   * is not sent there even when both addresses are equal.
    * @type {boolean}
    */
   noEnvironmentKey?: boolean;
@@ -368,7 +368,7 @@ export interface LlmEnvironmentShape {
 /**
  * @description Accumulated process-wide LLM configuration
  * @summary Reads the `HARNESS__LLM__*` group into `harness.llm` and the legacy
- * `LLM__*` group into `llm`, with empty strings and the DeepSeek provider as
+ * `LLM__*` group into `llm`, with empty strings and the `custom` provider as
  * defaults. {@link resolveLlmConfig} and {@link resolveConfiguredLlmProvider}
  * read it; it is intentionally not typed as mutable configuration.
  * @const LlmEnvironment
@@ -377,7 +377,7 @@ export interface LlmEnvironmentShape {
 export const LlmEnvironment = Environment.accumulate({
   harness: {
     llm: {
-      provider: "deepseek" as LlmProvider,
+      provider: "custom" as LlmProvider,
       baseUrl: "",
       apiKey: "",
       model: "",
@@ -402,50 +402,24 @@ export const LlmEnvironment = Environment.accumulate({
 export const LLM_STREAM_CHANNEL = "llm/stream";
 
 /**
- * @description Default provider origins used when no base URL is configured
- * @summary Keyed by {@link LlmProvider}; the mock entry is a synthetic URL and
- * is never dialed.
- * @const DEFAULT_LLM_BASE_URLS
+ * @description Address of the offline mock provider
+ * @summary A synthetic URL that is never dialed.
+ * @const MOCK_LLM_BASE_URL
  * @category Llm
  */
-export const DEFAULT_LLM_BASE_URLS: Record<string, string> = {
-  deepseek: "https://api.deepseek.com",
-  mock: "mock://llm",
-  openai: "https://api.openai.com/v1",
-};
+export const MOCK_LLM_BASE_URL = "mock://llm";
 
 /**
- * @description Default model ids used when no model is configured
- * @summary Keyed by {@link LlmProvider}; provider services fall back to their
- * own entry when the resolved model is empty. `deepseek` sources its default
- * from {@link DEFAULT_MODEL_FOR}, the shared catalog's flash model
- * (`deepseek-flash`); `custom` has no catalogue default and requires
- * `HARNESS__LLM__MODEL`.
- * @const DEFAULT_LLM_MODELS
+ * @description Model id of the offline mock provider when none is configured
+ * @const MOCK_LLM_MODEL
  * @category Llm
  */
-export const DEFAULT_LLM_MODELS: Record<string, string> = {
-  deepseek: DEFAULT_MODEL_FOR.deepseek,
-  mock: "mock-model",
-  openai: "gpt-5-mini",
-};
-
-/**
- * @description Environment variable consulted for a provider API key
- * @summary Used as the last fallback by {@link resolveLlmConfig} so each
- * provider reads the conventional variable instead of a single hard-coded one.
- * @const DEFAULT_LLM_API_KEY_ENV
- * @category Llm
- */
-export const DEFAULT_LLM_API_KEY_ENV: Record<string, string> = {
-  deepseek: "DEEPSEEK_API_KEY",
-  openai: "OPENAI_API_KEY",
-};
+export const MOCK_LLM_MODEL = "mock-model";
 
 /**
  * @description Default request timeout in milliseconds (60 000)
  * @summary Applied by {@link resolveLlmConfig} and by
- * {@link DeepSeekHttpClient.stream} to abort a stalled HTTP request.
+ * {@link ChatCompletionsClient.stream} to abort a stalled HTTP request.
  * @const DEFAULT_LLM_TIMEOUT_MS
  * @category Llm
  */
@@ -460,7 +434,7 @@ export const DEFAULT_LLM_TIMEOUT_MS = 60_000;
 export const DEFAULT_CHAT_PATH = "/chat/completions";
 
 /**
- * @description Default DeepSeek fill-in-the-middle path
+ * @description Default fill-in-the-middle path
  * @summary Appended to the provider base URL for requests carrying a
  * {@link LlmFimRequest} when `fimPath` is not configured.
  * @const DEFAULT_FIM_PATH
@@ -534,57 +508,62 @@ function resolveReferenceForProvider(
   return resolver.resolve(value);
 }
 
+/** Whether two provider addresses are the same one, ignoring trailing slashes. */
+function sameAddress(left: string, right: string): boolean {
+  const plain = (value: string): string => value.trim().replace(/\/+$/, "");
+  return plain(left) === plain(right);
+}
+
 /**
  * @description Resolve a provider configuration from explicit values and the environment
  * @summary Applies a fixed precedence per field: the explicit configuration,
- * then `harness.llm`, then the legacy `llm` group, then the built-in default
- * for the provider. The `harness.llm.model` value is honored only when the
- * environment's configured provider matches the requested `provider`, so a
- * stale model from another provider cannot leak. `apiKey` finally falls back
- * to `process.env.DEEPSEEK_API_KEY`. `timeoutMs` is in milliseconds,
- * `chatPath`/`fimPath` default to {@link DEFAULT_CHAT_PATH} and
+ * then `harness.llm`, then the legacy `llm` group. The environment address,
+ * key and `harness.llm.model` belong only to the provider the environment
+ * names. The environment key is used only when the resolved address is the
+ * environment's own address: without a configured address, or with another one,
+ * no key is taken from the environment. No vendor address, model or key
+ * variable is a default; only `mock` has its own. `timeoutMs` is in
+ * milliseconds, `chatPath`/`fimPath` default to {@link DEFAULT_CHAT_PATH} and
  * {@link DEFAULT_FIM_PATH}, and `responses`/`headers`/`fetch` are taken from
  * the explicit configuration only. `credentialResolver` falls back to the
  * process-wide resolver registered by `setDefaultLlmCredentialResolver`, which
  * bootstrap points at the scoped credential-binding hierarchy.
  * @param {LlmProvider} provider - the provider being resolved.
- * @param {LlmServiceConfig} [explicit] - the caller-supplied configuration.
+ * @param {Partial<LlmServiceConfig>} [explicit] - the caller-supplied configuration.
  * @returns {LlmServiceConfig} a fully populated configuration; it never throws.
  * @function resolveLlmConfig
  * @category Llm
  */
 export function resolveLlmConfig(
   provider: LlmProvider,
-  explicit?: LlmServiceConfig
+  explicit?: Partial<LlmServiceConfig>
 ): LlmServiceConfig {
-  const env = LlmEnvironment;
-  const harness = env.harness?.llm;
-  const legacy = env.llm;
-  const envProviderValue = envProvider(harness?.provider);
-  // The generic key and address belong to the configured provider (and to the
-  // env-only `custom` one): another provider must never be sent that key.
-  const generic =
-    !envProviderValue || envProviderValue === provider || provider === "custom";
+  const harness = LlmEnvironment.harness?.llm;
+  const legacy = LlmEnvironment.llm;
+  const named = resolveConfiguredLlmProvider() === provider;
+  const environmentUrl = named
+    ? envString(harness?.baseUrl) ?? envString(legacy?.baseUrl)
+    : undefined;
+  const baseUrl =
+    envString(explicit?.baseUrl) ??
+    environmentUrl ??
+    (provider === "mock" ? MOCK_LLM_BASE_URL : "");
+  const environmentKey =
+    environmentUrl &&
+    !explicit?.noEnvironmentKey &&
+    sameAddress(baseUrl, environmentUrl)
+      ? envString(harness?.apiKey) ?? envString(legacy?.apiKey)
+      : undefined;
   return {
     provider,
-    baseUrl:
-      envString(explicit?.baseUrl) ??
-      (generic ? envString(harness?.baseUrl) ?? envString(legacy?.baseUrl) : undefined) ??
-      DEFAULT_LLM_BASE_URLS[provider] ??
-      "",
-    apiKey:
-      envString(explicit?.apiKey) ??
-      (explicit?.noEnvironmentKey
-        ? undefined
-        : (generic ? envString(harness?.apiKey) ?? envString(legacy?.apiKey) : undefined) ??
-          envString(process.env[DEFAULT_LLM_API_KEY_ENV[provider] ?? ""])),
+    baseUrl,
+    apiKey: envString(explicit?.apiKey) ?? environmentKey,
     ...(explicit?.noEnvironmentKey ? { noEnvironmentKey: true } : {}),
     model:
       envString(explicit?.model) ??
-      (envProviderValue === provider ? envString(harness?.model) : undefined) ??
+      (named ? envString(harness?.model) : undefined) ??
       envString(legacy?.model) ??
-      DEFAULT_LLM_MODELS[provider] ??
-      "",
+      (provider === "mock" ? MOCK_LLM_MODEL : ""),
     timeoutMs:
       envNumber(explicit?.timeoutMs) ??
       envNumber(harness?.timeoutMs) ??
@@ -601,16 +580,15 @@ export function resolveLlmConfig(
 }
 
 /**
- * @description Provider selected by the environment
- * @summary Reads `harness.llm.provider` and returns it when it is a known
- * {@link LlmProvider}; otherwise falls back to `deepseek`. Used at boot to
- * choose between the DeepSeek and mock services.
+ * @description Provider named by the environment
+ * @summary Reads `harness.llm.provider`; without one it is `custom`, which has
+ * no address until `HARNESS__LLM__BASE_URL` gives it one.
  * @returns {LlmProvider} the configured provider identifier.
  * @function resolveConfiguredLlmProvider
  * @category Llm
  */
 export function resolveConfiguredLlmProvider(): LlmProvider {
-  return envProvider(LlmEnvironment.harness?.llm?.provider) ?? "deepseek";
+  return envProvider(LlmEnvironment.harness?.llm?.provider) ?? "custom";
 }
 
 function compact(
@@ -725,7 +703,7 @@ function serializeMessage(
  * `tool_call_id`; assistant messages keep tool calls and, when requested,
  * `reasoning_content`; `prefix` is forwarded for every non-tool role),
  * maps `tools`/`toolChoice`, and forwards sampling, stop, and logprob options.
- * `reasoning_effort` is emitted only for the DeepSeek and OpenAI providers and
+ * `reasoning_effort` is emitted only for the providers of {@link REASONING_EFFORTS} and
  * only when `effort` is set and not `"off"`. `extra` is spread last and can override any
  * generated field. Undefined fields are dropped from the returned object.
  * @param {LlmServiceConfig} config - the resolved provider configuration.
@@ -787,7 +765,7 @@ export function buildOpenAiRequestBody(
     top_logprobs: request.logprobs ? request.topLogprobs : undefined,
     prefix: request.prefix === true ? true : undefined,
     reasoning_effort:
-      (config.provider === "deepseek" || config.provider === "openai") &&
+      REASONING_EFFORTS[config.provider] &&
       effort &&
       effort !== "off"
         ? effort
@@ -1164,24 +1142,24 @@ async function* parseSseBody(
 }
 
 /**
- * @description HTTP client for the DeepSeek OpenAI-compatible streaming API
+ * @description HTTP client for an OpenAI-compatible chat completions API
  * @summary Posts JSON to `baseUrl` + `chatPath` (or a per-call path), requests
  * `text/event-stream`, and yields each SSE `data:` payload string in order.
  * A configured `timeoutMs` aborts the request, and the caller's signal is
  * combined with the timeout signal. Missing credentials, non-2xx statuses, and
  * empty bodies surface as {@link LlmServiceError}. All failures are reported,
  * never silently retried.
- * @class DeepSeekHttpClient
+ * @class ChatCompletionsClient
  * @category Llm
  * @example
  * ```typescript
- * const client = new DeepSeekHttpClient(config);
+ * const client = new ChatCompletionsClient(config);
  * for await (const frame of client.stream(body, { signal })) {
  *   // frame is a raw SSE data payload
  * }
  * ```
  */
-export class DeepSeekHttpClient implements LlmClient {
+export class ChatCompletionsClient implements LlmClient {
   /**
    * @description Create a client bound to a resolved configuration
    * @summary The configuration is retained by reference; `apiKey`, `baseUrl`,
@@ -1192,7 +1170,7 @@ export class DeepSeekHttpClient implements LlmClient {
 
   /**
    * @description The provider this client serves
-   * @returns {string} the configured provider identifier (`deepseek`).
+   * @returns {string} the configured provider identifier .
    */
   get provider(): string {
     return this.config.provider;

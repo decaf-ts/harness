@@ -10,7 +10,7 @@
 import { llmProvider } from "../../../../../../lib/esm/shared/llm/decorators.js";
 import {
   BaseLlmService,
-  DeepSeekHttpClient,
+  ChatCompletionsClient,
   resolveLlmConfig,
 } from "../../../../../../lib/esm/core/llm/LlmService.js";
 
@@ -30,7 +30,7 @@ export class FixtureContributedLlmService extends BaseLlmService {
   }
 
   createClient(config) {
-    return new DeepSeekHttpClient(config);
+    return new ChatCompletionsClient(config);
   }
 }
 

@@ -1,0 +1,235 @@
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { postJson, request } from "./server-support";
+import { removeDir, waitFor } from "../../unit/core/tools/support";
+import {
+  cleanEnvironment,
+  fakeProvider,
+  startServer,
+  type FakeProvider,
+  type ServerLife,
+} from "./providers-driver-support";
+
+jest.setTimeout(120000);
+
+/** Every file under a folder, with its content. */
+function contents(folder: string): Record<string, string> {
+  return Object.assign(
+    {},
+    ...readdirSync(folder).map((name) => {
+      const path = join(folder, name);
+      return statSync(path).isDirectory()
+        ? contents(path)
+        : { [path]: readFileSync(path, "utf8") };
+    })
+  );
+}
+
+describe("the built server runs only the providers the user registered", () => {
+  let fake: FakeProvider;
+  let plain: FakeProvider;
+  let root: string;
+  let server: ServerLife | undefined;
+  let life: Record<string, string>;
+
+  beforeAll(async () => {
+    [fake, plain] = await Promise.all([fakeProvider(), fakeProvider(true)]);
+  });
+  afterAll(() => {
+    fake.close();
+    plain.close();
+  });
+
+  const fresh = (): void => {
+    root = mkdtempSync(join(tmpdir(), "harness-registered-"));
+    mkdirSync(join(root, "home"));
+  };
+  const start = async (overrides: Record<string, string> = {}): Promise<void> => {
+    life = {
+      NODE_EXTRA_CA_CERTS: fake.certificate!,
+      HARNESS__PROVIDERS__ALLOWED_HOSTS: "127.0.0.1",
+      ...overrides,
+    };
+    server = await startServer(root, life);
+  };
+  const stop = async (): Promise<void> => {
+    await server?.close();
+    server = undefined;
+  };
+  const restart = async (): Promise<void> => {
+    await stop();
+    await start(life);
+  };
+  const listed = async () =>
+    (await request<Array<{ id: string; models: string[] }>>(`${server!.url}/ai/providers`)).body;
+  const newSession = async () =>
+    (await postJson<{ sessionId: string }>(`${server!.url}/sessions`, {})).body.sessionId;
+  const send = (id: string, body: Record<string, unknown> = {}) =>
+    postJson<{ message?: string }>(`${server!.url}/sessions/${id}/messages`, {
+      content: "hello",
+      ...body,
+    });
+  const turns = () => fake.seen.filter((entry) => entry.url.endsWith("/chat/completions"));
+  /** Sends a message and returns the request the provider received for it. */
+  const turn = async (body: Record<string, unknown> = {}) => {
+    const before = turns().length;
+    const answer = await send(await newSession(), body);
+    expect(answer.status).toBe(201);
+    return (await waitFor(async () => turns(), (list) => list.length > before, 20000))[before];
+  };
+  /** Sends a message whose turn fails, and returns why. */
+  const failedTurn = async (body: Record<string, unknown> = {}): Promise<string> => {
+    const id = await newSession();
+    expect((await send(id, body)).status).toBe(201);
+    return waitFor(() => server!.ask<string>("failureOf", { sessionId: id }), Boolean, 20000);
+  };
+  const toggle = (action: "enable" | "disable") =>
+    postJson(`${server!.url}/plugins/${encodeURIComponent("@decaf-ts/harness-providers")}/${action}`, {});
+  const row = (id: string, more: Record<string, unknown> = {}) => ({
+    id,
+    label: id,
+    baseUrl: fake.url,
+    models: ["alpha", "beta"],
+    apiKey: `key-of-${id}`,
+    ...more,
+  });
+
+  describe("with rows", () => {
+    beforeAll(async () => {
+      fresh();
+      await start({ DEEPSEEK_API_KEY: "vendor-key", OPENAI_API_KEY: "vendor-key" });
+    });
+    afterAll(async () => {
+      await stop();
+      await removeDir(root);
+    });
+
+    it("[C2] lists nothing with only the vendor key variables, and requests nothing", async () => {
+      expect(await listed()).toEqual([]);
+      expect((await send(await newSession())).status).toBe(400);
+      expect(await server!.ask("outbound")).toEqual([]);
+      expect(fake.seen).toEqual([]);
+    });
+
+    it("[C5] creates providers with the ids the built-in ones had", async () => {
+      for (const body of [row("openai"), row("deepseek", { enabled: false })]) {
+        expect((await postJson(`${server!.url}/providers`, body)).status).toBe(201);
+      }
+    });
+
+    it("[C3] lists an enabled row with exactly its models, and no disabled one", async () => {
+      expect((await listed()).map(({ id, models }) => [id, models])).toEqual([
+        ["openai", ["alpha", "beta"]],
+      ]);
+    });
+
+    it("[C10] runs a turn on a saved row with its key, after a restart", async () => {
+      await restart();
+      expect(await turn({ provider: "openai", model: "beta" })).toMatchObject({
+        auth: "Bearer key-of-openai",
+        body: { model: "beta" },
+      });
+      expect(await server!.ask("outbound")).toEqual([]);
+    });
+
+    it("[C11] is on by default; off, its routes answer 404 and no row is listed", async () => {
+      expect((await request(`${server!.url}/providers`)).status).toBe(200);
+      expect((await toggle("disable")).status).toBeLessThan(300);
+      expect((await request(`${server!.url}/providers`)).status).toBe(404);
+      expect(await listed()).toEqual([]);
+      await toggle("enable");
+      expect((await listed()).map((provider) => provider.id)).toEqual(["openai"]);
+    });
+  });
+
+  describe("with the provider of the environment", () => {
+    const operator = () => ({
+      HARNESS__LLM__PROVIDER: "acme",
+      HARNESS__LLM__BASE_URL: fake.url,
+      HARNESS__LLM__MODEL: "alpha",
+      HARNESS__LLM__API_KEY: "operator-key",
+    });
+    beforeEach(fresh);
+    afterEach(async () => {
+      await stop();
+      await removeDir(root);
+    });
+
+    it("[C9] boots without the plugin, and the turn names it", async () => {
+      await start({ ...operator(), PLUGINS__DISABLED__0: "@decaf-ts/harness-providers" });
+      expect(await failedTurn()).toContain("@decaf-ts/harness-providers");
+    });
+
+    it("[C25] fails while the plugin is off and runs once it is on, with no restart", async () => {
+      await start(operator());
+      expect(await turn()).toMatchObject({ auth: "Bearer operator-key" });
+      await toggle("disable");
+      expect(await failedTurn()).toContain("@decaf-ts/harness-providers");
+      await toggle("enable");
+      expect(await turn()).toMatchObject({ auth: "Bearer operator-key" });
+    });
+
+    it("[C8] streams a command line run through the plugin's adapter", async () => {
+      const run = spawn(
+        process.execPath,
+        ["bin/harness.cjs", "run", "hi", "--json", "--persistence", "ram"],
+        {
+          cwd: process.cwd(),
+          env: cleanEnvironment(root, {
+            ...operator(),
+            HARNESS__LLM__BASE_URL: plain.url,
+          }),
+        }
+      );
+      let output = "";
+      run.stdout.on("data", (chunk) => (output += chunk));
+      run.stderr.on("data", (chunk) => (output += chunk));
+      const code = await new Promise((resolve) => run.once("close", resolve));
+      expect([code, output]).toEqual([0, expect.stringContaining('"ok"')]);
+      expect(plain.seen).toEqual([
+        expect.objectContaining({
+          url: "/v1/chat/completions",
+          auth: "Bearer operator-key",
+        }),
+      ]);
+    });
+  });
+
+  it("[C23] leaves a saved default and a session of a provider nobody registered", async () => {
+    fresh();
+    try {
+      await start();
+      const id = await newSession();
+      await server!.ask("storeSelection", { sessionId: id, provider: "openai", model: "gpt-5" });
+      await stop();
+      const data = join(root, "data");
+      const folder = join(data, "providers", "harness_provider_defaults");
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(
+        join(folder, "default.json"),
+        JSON.stringify({
+          id: { type: "string", value: "default" },
+          record: { id: "default", provider: "openai", model: "gpt-5", updatedAt: 1 },
+        })
+      );
+      const saved = () =>
+        Object.entries(contents(data)).filter(
+          ([path, text]) => path.includes("provider_defaults/default") || text.includes("gpt-5")
+        );
+      const before = saved();
+      expect(before.length).toBeGreaterThan(1);
+
+      await start();
+      const answer = await send(id, { provider: "openai", model: "gpt-5" });
+      expect(answer.status).toBe(400);
+      expect(JSON.stringify(answer.body)).toContain("is not configured");
+      await stop();
+      expect(saved()).toEqual(before);
+    } finally {
+      await stop();
+      await removeDir(root);
+    }
+  });
+});

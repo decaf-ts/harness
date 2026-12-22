@@ -9,25 +9,25 @@ import { Adapter, ModelService } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { FilesystemAdapter } from "@decaf-ts/core/fs";
 import type { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { ProvidersService } from "../../src/services/ProvidersService";
+import { ProvidersService } from "../../src/backend/services/ProvidersService";
 import {
   ProviderConflictError,
   ProviderNotFoundError,
   ProviderValidationError,
-} from "../../src/errors";
+} from "../../src/shared/errors";
 import {
   PROVIDER_ADDED_EVENT,
   PROVIDER_CATALOG_CHANGED_EVENT,
   PROVIDER_DEFAULT_CHANGED_EVENT,
   PROVIDER_REMOVED_EVENT,
   PROVIDER_UPDATED_EVENT,
-} from "../../src/events";
-import { HarnessProviderSettings } from "../../src/models/provider.model";
+} from "../../src/shared/events";
+import { CustomProvider } from "../../src/shared/models/CustomProvider";
 import {
-  HarnessProviderDefault,
+  ProviderDefault,
   PROVIDER_DEFAULT_ID,
-} from "../../src/models/provider-default.model";
-import type { ProviderWriteRequest } from "../../src/contracts";
+} from "../../src/shared/models/ProviderDefault";
+import type { ProviderWriteRequest } from "../../src/shared/contracts";
 import {
   FakeBus,
   FakeSessions,
@@ -49,15 +49,15 @@ function request(overrides: Partial<ProviderWriteRequest> = {}): ProviderWriteRe
   };
 }
 
-async function rawRow(id: string): Promise<HarnessProviderSettings> {
-  return ModelService.forModel(HarnessProviderSettings).read(id) as Promise<HarnessProviderSettings>;
+async function rawRow(id: string): Promise<CustomProvider> {
+  return ModelService.forModel(CustomProvider).read(id) as Promise<CustomProvider>;
 }
 
-async function rawDefault(): Promise<HarnessProviderDefault | undefined> {
+async function rawDefault(): Promise<ProviderDefault | undefined> {
   try {
-    return (await ModelService.forModel(HarnessProviderDefault).read(
+    return (await ModelService.forModel(ProviderDefault).read(
       PROVIDER_DEFAULT_ID
-    )) as HarnessProviderDefault;
+    )) as ProviderDefault;
   } catch {
     return undefined;
   }
@@ -325,8 +325,8 @@ describe("ProvidersService descriptor validation and CRUD", () => {
       expect(sockets.length).toBe(1);
 
       const row = await rawRow("custom-openai");
-      await ModelService.forModel(HarnessProviderSettings).update(
-        new HarnessProviderSettings({ ...row, fastModels: ["model-a"] })
+      await ModelService.forModel(CustomProvider).update(
+        new CustomProvider({ ...row, fastModels: ["model-a"] })
       );
       await service.update("custom-openai", { label: "Renamed" });
       expect((await rawRow("custom-openai")).fastModels).toEqual(["model-a"]);
@@ -471,7 +471,7 @@ describe("ProvidersService secret redaction", () => {
       expect(views).toContain("${credential:PROVIDERS_UNIT_SECRET}");
 
       const persisted = JSON.stringify(
-        (await ModelService.forModel(HarnessProviderSettings)
+        (await ModelService.forModel(CustomProvider)
           .select()
           .execute()) as unknown[]
       );
@@ -574,8 +574,8 @@ describe("ProvidersService default selection", () => {
 
   it("clears an invalid persisted default safely on boot and accepts a new one", async () => {
     service.dispose();
-    await ModelService.forModel(HarnessProviderDefault).create(
-      new HarnessProviderDefault({
+    await ModelService.forModel(ProviderDefault).create(
+      new ProviderDefault({
         id: PROVIDER_DEFAULT_ID,
         provider: "ghost",
         model: "model-x",

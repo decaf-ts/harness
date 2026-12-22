@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { DeepSeekLlmService } from "../../../../src/core/llm/DeepSeekLlmService";
+import { DeepSeekLlmService } from "../../../support/llm-adapters";
 import type {
   LlmRequest,
   LlmResponse,
@@ -46,7 +46,7 @@ function request(model: string): LlmRequest {
 }
 
 liveDescribe("live DeepSeek smoke (budgeted)", () => {
-  let service: DeepSeekLlmService;
+  let service: InstanceType<typeof DeepSeekLlmService>;
 
   beforeEach(async () => {
     service = new DeepSeekLlmService();

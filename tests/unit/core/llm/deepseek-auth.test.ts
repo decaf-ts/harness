@@ -1,12 +1,9 @@
 import "reflect-metadata";
-import {
-  DEEPSEEK_API_KEY_ENV,
-  DeepSeekLlmService,
-  normalizeDeepSeekApiKey,
-  resolveDeepSeekApiKey,
-} from "../../../../src/core/llm/DeepSeekLlmService";
+import { DeepSeekLlmService } from "../../../support/llm-adapters";
+import { normalizeDeepSeekApiKey } from "../../../../plugins/providers/src/backend/adapters";
 import { LlmServiceError } from "../../../../src/shared/errors";
 
+const DEEPSEEK_API_KEY_ENV = "DEEPSEEK_API_KEY";
 const savedEnv: Record<string, string | undefined> = {};
 
 function clearKeyEnv(): void {
@@ -89,36 +86,6 @@ describe("DeepSeek API-key sourcing", () => {
     expect(normalizeDeepSeekApiKey("changeme")).toBeUndefined();
     expect(normalizeDeepSeekApiKey(undefined)).toBeUndefined();
   });
-
-  it("returns undefined when no key is configured", () => {
-    expect(resolveDeepSeekApiKey(undefined, {})).toBeUndefined();
-    expect(resolveDeepSeekApiKey("", {})).toBeUndefined();
-    expect(resolveDeepSeekApiKey("   ", {})).toBeUndefined();
-  });
-
-  it("prefers an explicit key and normalizes it", () => {
-    expect(resolveDeepSeekApiKey("  sk-explicit ", {})).toBe("sk-explicit");
-  });
-
-  it("falls back to the environment variable", () => {
-    expect(
-      resolveDeepSeekApiKey(undefined, { [DEEPSEEK_API_KEY_ENV]: "sk-env" })
-    ).toBe("sk-env");
-  });
-
-  it("fails closed on an invalid explicit key instead of falling back", () => {
-    expect(() =>
-      resolveDeepSeekApiKey("sk-invalid key", {
-        [DEEPSEEK_API_KEY_ENV]: "sk-env",
-      })
-    ).toThrow(LlmServiceError);
-  });
-
-  it("fails closed on an invalid environment key", () => {
-    expect(() =>
-      resolveDeepSeekApiKey(undefined, { [DEEPSEEK_API_KEY_ENV]: "changeme" })
-    ).toThrow(LlmServiceError);
-  });
 });
 
 describe("DeepSeekLlmService auth wiring", () => {
@@ -150,26 +117,8 @@ describe("DeepSeekLlmService auth wiring", () => {
     expect(requests[0].authorization).toBe("Bearer sk-explicit-secret");
   });
 
-  it("sources the key from the environment when no explicit key is provided", async () => {
+  it("fails closed without sending a request when only the vendor variable has a key", async () => {
     process.env[DEEPSEEK_API_KEY_ENV] = "sk-env-secret";
-    const requests: CapturedRequest[] = [];
-    const service = new DeepSeekLlmService();
-    await service.boot({
-      provider: "deepseek",
-      baseUrl: "https://api.deepseek.test",
-      model: "deepseek-chat",
-      fetch: recordingFetch(requests),
-    });
-
-    await service.stream(
-      { messages: [{ id: "u1", role: "user", content: "hi" }] },
-      () => undefined
-    );
-
-    expect(requests[0].authorization).toBe("Bearer sk-env-secret");
-  });
-
-  it("fails closed without sending a request when the key is missing", async () => {
     const requests: CapturedRequest[] = [];
     const service = new DeepSeekLlmService();
     await service.boot({

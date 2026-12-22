@@ -18,8 +18,8 @@ import type {
   ProviderSettingsView,
   ProviderUpdateRequest,
   ProviderWriteRequest,
-} from "../contracts";
-import { ProviderValidationError } from "../errors";
+} from "../../shared/contracts";
+import { ProviderValidationError } from "../../shared/errors";
 import { ProvidersService } from "../services/ProvidersService";
 
 function providers(): ProvidersService {

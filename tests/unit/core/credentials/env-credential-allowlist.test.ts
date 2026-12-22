@@ -5,7 +5,7 @@ import {
   scopedCredentialResolver,
   type EffectiveCredentialSource,
 } from "../../../../src/core/scoping/ScopedCredentialResolver";
-import { DeepSeekLlmService } from "../../../../src/core/llm/DeepSeekLlmService";
+import { DeepSeekLlmService } from "../../../support/llm-adapters";
 
 const ALLOWLIST_ENV = "HARNESS__PROVIDERS__ENV_CREDENTIALS";
 const ENV_NAME = "PAPERCLIP_API_KEY";

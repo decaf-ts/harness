@@ -8,6 +8,7 @@ import {
   required,
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
+import { CUSTOM_PROVIDER_TABLE } from "../constants/tables";
 
 /**
  * @description Persisted user-managed provider configuration
@@ -15,17 +16,17 @@ import { prop } from "@decaf-ts/decoration";
  * credential reference (`credentialRef`), never key material; the referenced
  * secret lives in the scoped credentials surface and is resolved at call time.
  * Built-in providers are not persisted here.
- * @class HarnessProviderSettings
+ * @class CustomProvider
  * @extends Model
  * @category Providers
  */
-@table("harness_provider_settings")
+@table(CUSTOM_PROVIDER_TABLE)
 @model()
-export class HarnessProviderSettings extends Model {
+export class CustomProvider extends Model {
   static readonly description =
     "Persisted user-managed LLM provider configuration.";
 
-  constructor(data?: ModelArg<HarnessProviderSettings>) {
+  constructor(data?: ModelArg<CustomProvider>) {
     super(data);
   }
 

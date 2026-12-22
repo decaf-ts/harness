@@ -7,6 +7,7 @@ import {
   required,
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
+import { PROVIDER_DEFAULT_TABLE } from "../constants/tables";
 
 /**
  * @description Identifier of the singleton default-selection row
@@ -19,17 +20,17 @@ export const PROVIDER_DEFAULT_ID = "default";
  * @description Persisted default provider/model selection
  * @summary A settings-scoped default validated against the registered provider
  * catalog. In-session overrides never write this row.
- * @class HarnessProviderDefault
+ * @class ProviderDefault
  * @extends Model
  * @category Providers
  */
-@table("harness_provider_defaults")
+@table(PROVIDER_DEFAULT_TABLE)
 @model()
-export class HarnessProviderDefault extends Model {
+export class ProviderDefault extends Model {
   static readonly description =
     "Persisted default LLM provider and model selection.";
 
-  constructor(data?: ModelArg<HarnessProviderDefault>) {
+  constructor(data?: ModelArg<ProviderDefault>) {
     super(data);
   }
 

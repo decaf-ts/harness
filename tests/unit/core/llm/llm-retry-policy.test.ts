@@ -10,7 +10,7 @@ import {
   type RetryPolicyConfig,
 } from "../../../../src/core/llm/LlmRetryPolicy";
 import { HarnessError } from "../../../../src/shared/errors";
-import { DeepSeekLlmService } from "../../../../src/core/llm/DeepSeekLlmService";
+import { DeepSeekLlmService } from "../../../support/llm-adapters";
 
 describe("resolveRetryPolicy", () => {
   it("resolves immutable normal defaults", () => {

@@ -309,6 +309,13 @@ export interface ProviderContributionLike extends ProviderDescriptorLike {
  */
 export interface LlmSelectorLike {
   providers(): ProviderDescriptorLike[];
+  /** Registers the service that runs a provider id (`"*"`: any), listing nothing. */
+  registerAdapter?(
+    providerId: string,
+    adapter: new (...args: any[]) => unknown
+  ): () => void;
+  /** Binds the boot provider when it had no adapter until now. */
+  rebind?(...args: any[]): Promise<void>;
   registerProvider(contribution: ProviderContributionLike): () => void;
   addProvider?(contribution: ProviderContributionLike): () => void;
   removeProvider?(providerId: string): void;
@@ -391,6 +398,8 @@ export interface ProvidersBundleContext extends HarnessBundleContext {
   readonly context?: unknown;
   readonly bus?: EventBusLike;
   readonly llm?: LlmSelectorLike;
+  /** The host's LLM core module, the base of the plugin's adapters. */
+  readonly llmCore?: unknown;
   readonly sessions?: SessionLogLike;
   /** Encrypted secret store used to provision raw provider credentials. */
   readonly secrets?: ProviderSecretStoreLike;

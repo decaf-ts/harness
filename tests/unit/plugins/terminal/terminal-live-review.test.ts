@@ -238,7 +238,7 @@ describe("terminal live review", () => {
     }
   };
 
-  it("C2 the user's shell keeps the user's tokens; the agent's does not", () => {
+  it("[C7-child-env] C2 the user's shell keeps the user's tokens; the agent's does not", () => {
     const source = {
       PATH: "/bin",
       GH_TOKEN: "gh-user-token-123",

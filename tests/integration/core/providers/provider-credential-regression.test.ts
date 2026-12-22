@@ -8,13 +8,13 @@ import { ScopeError } from "../../../../src/core/scoping/errors";
 import { CredentialBinding } from "../../../../src/core/scoping/models";
 import { providerSecretName } from "../../../../src/core/scoping/providerSecretNamespace";
 import { ScopedCredentialResolver } from "../../../../src/core/scoping/ScopedCredentialResolver";
-import { ProvidersService } from "../../../../plugins/providers/src/services/ProvidersService";
-import { testProviderConnection } from "../../../../plugins/providers/src/services/connection-test";
-import { HarnessProviderSettings } from "../../../../plugins/providers/src/models/provider.model";
+import { ProvidersService } from "../../../../plugins/providers/src/backend/services/ProvidersService";
+import { testProviderConnection } from "../../../../plugins/providers/src/backend/services/connection-test";
+import { CustomProvider } from "../../../../plugins/providers/src/shared/models/CustomProvider";
 import {
   ProviderValidationError,
   ProvidersError,
-} from "../../../../plugins/providers/src/errors";
+} from "../../../../plugins/providers/src/shared/errors";
 import {
   FakeBus,
   resetProviderPersistenceCaches,
@@ -96,9 +96,9 @@ function request(overrides: ProviderRequestLike): ProviderRequestLike {
   };
 }
 
-function oldRow(id: string, credentialRef: string): HarnessProviderSettings {
+function oldRow(id: string, credentialRef: string): CustomProvider {
   const now = Date.now();
-  return new HarnessProviderSettings({
+  return new CustomProvider({
     id,
     label: id,
     baseUrl: BASE_URL,
@@ -172,10 +172,10 @@ function resetServiceSingleton(key: string): void {
   }
 }
 
-async function storedRow(id: string): Promise<HarnessProviderSettings> {
-  return (await ModelService.forModel(HarnessProviderSettings).read(
+async function storedRow(id: string): Promise<CustomProvider> {
+  return (await ModelService.forModel(CustomProvider).read(
     id
-  )) as HarnessProviderSettings;
+  )) as CustomProvider;
 }
 
 async function bootProviders(): Promise<RegressionHarness> {
@@ -218,7 +218,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
 
       // Provider B persists a reference to A's future, predictable secret name
       // before A ever onboards. The name alone must never authorize a read.
-      await ModelService.forModel(HarnessProviderSettings).create(
+      await ModelService.forModel(CustomProvider).create(
         oldRow("provider-b", token(PREDICTABLE_A_NAME))
       );
 
@@ -263,7 +263,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
         organizationId: OTHER_ORGANIZATION,
       });
       expect(foreign.organizationId).toBe(OTHER_ORGANIZATION);
-      await ModelService.forModel(HarnessProviderSettings).create(
+      await ModelService.forModel(CustomProvider).create(
         oldRow("provider-b", token(name))
       );
 
@@ -284,7 +284,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
       ).rejects.toBeInstanceOf(ProviderValidationError);
 
       const rows = await ModelService.forModel(
-        HarnessProviderSettings
+        CustomProvider
       ).select().execute();
       expect(rows.find((row) => row.id === "provider-d")).toBeUndefined();
     });
@@ -415,10 +415,10 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
         key: collisionName,
         secretRef: `secretRef:${collisionName}`,
       });
-      await ModelService.forModel(HarnessProviderSettings).create(
+      await ModelService.forModel(CustomProvider).create(
         oldRow("pdm.ai", token(ownerName))
       );
-      await ModelService.forModel(HarnessProviderSettings).create(
+      await ModelService.forModel(CustomProvider).create(
         oldRow("pdm-ai", token(collisionName))
       );
       const existsSpy = jest.spyOn(secrets, "exists");

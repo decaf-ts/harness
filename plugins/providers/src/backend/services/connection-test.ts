@@ -5,11 +5,11 @@ import {
   type EgressPolicy,
 } from "@decaf-ts/integrations/web";
 import { extractCredentialReferences } from "@decaf-ts/integrations/secrets";
-import type { ProviderConnectionTestResult } from "../contracts";
+import type { ProviderConnectionTestResult } from "../../shared/contracts";
 import {
   ProviderEgressError,
   ProviderValidationError,
-} from "../errors";
+} from "../../shared/errors";
 
 /** Env var holding the comma-separated host allowlist for dev endpoints. */
 export const PROVIDER_TEST_ALLOWLIST_ENV =

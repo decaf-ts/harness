@@ -61,6 +61,7 @@
     // "baseUrl": "./",                             /* Base directory to resolve non-absolute module names. */
     "paths": {
       "@decaf-ts/harness/shared": ["./src/shared/index.ts"],
+      "@decaf-ts/harness/llm": ["./src/core/llm/public.ts"],
       "@decaf-ts/harness-plugin-sdk": ["./harness-plugin-sdk/lib/types/index.d.mts"],
       "@decaf-ts/harness-plugin-sdk/skills": ["./harness-plugin-sdk/lib/types/skills/index.d.mts"],
       "@decaf-ts/harness-plugin-sdk/shared": ["./harness-plugin-sdk/lib/types/shared/index.d.mts"],

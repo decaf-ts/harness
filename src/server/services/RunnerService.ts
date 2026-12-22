@@ -1,7 +1,6 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { HarnessError } from "../../shared/errors";
-import { DEFAULT_LLM_API_KEY_ENV } from "../../core/llm/LlmService";
 import type { CredentialBindingService } from "../../core/scoping/CredentialBindingService";
 import {
   DEFAULT_ORGANIZATION_ID,
@@ -399,9 +398,7 @@ export class RunnerService {
       : [];
     if (!capabilities.includes("llm")) return [];
     if (!provider || normalized(provider) === "mock") return [];
-    const key =
-      DEFAULT_LLM_API_KEY_ENV[provider] ??
-      `${provider.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_API_KEY`;
+    const key = `${provider.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_API_KEY`;
     return [{ provider, key }];
   }
 

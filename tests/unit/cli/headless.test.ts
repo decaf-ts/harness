@@ -9,7 +9,6 @@ import {
   includesWebSurface,
   resolveProfile,
 } from "../../../src/plugins/builtin/profiles";
-import { providerBundle } from "../../../src/plugins/builtin/provider.bundle";
 import { aiBundle } from "../../../src/plugins/builtin/ai.bundle";
 
 jest.setTimeout(120000);
@@ -41,7 +40,6 @@ describe("unit: headless one-shot profile", () => {
     expect(profile.name).toBe("headless");
     expect(profile.bundles).toEqual([
       baseBundle.name,
-      providerBundle.name,
       aiBundle.name,
     ]);
 

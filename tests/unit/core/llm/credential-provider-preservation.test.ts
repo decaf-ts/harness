@@ -3,8 +3,7 @@ import {
   resolveLlmConfig,
   type LlmServiceConfig,
 } from "../../../../src/core/llm/LlmService";
-import { DeepSeekLlmService } from "../../../../src/core/llm/DeepSeekLlmService";
-import { OpenAiCompatibleLlmService } from "../../../../src/core/llm/OpenAiCompatibleLlmService";
+import { DeepSeekLlmService, OpenAiCompatibleLlmService } from "../../../support/llm-adapters";
 import {
   LlmCredentialError,
   type LlmCredentialResolver,

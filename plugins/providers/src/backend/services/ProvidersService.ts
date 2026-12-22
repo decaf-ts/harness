@@ -25,13 +25,13 @@ import type {
   ProviderUpdateRequest,
   ProviderWriteRequest,
   SessionLogLike,
-} from "../contracts";
+} from "../../shared/contracts";
 import {
   ProviderConflictError,
   ProviderNotFoundError,
   ProviderValidationError,
   ProvidersError,
-} from "../errors";
+} from "../../shared/errors";
 import {
   PROVIDER_ADDED_EVENT,
   PROVIDER_CATALOG_CHANGED_EVENT,
@@ -39,14 +39,14 @@ import {
   PROVIDER_REMOVED_EVENT,
   PROVIDER_TESTED_EVENT,
   PROVIDER_UPDATED_EVENT,
-} from "../events";
+} from "../../shared/events";
 import {
-  HarnessProviderSettings,
-} from "../models/provider.model";
+  CustomProvider,
+} from "../../shared/models/CustomProvider";
 import {
-  HarnessProviderDefault,
+  ProviderDefault,
   PROVIDER_DEFAULT_ID,
-} from "../models/provider-default.model";
+} from "../../shared/models/ProviderDefault";
 import { testProviderConnection } from "./connection-test";
 
 /** Organization id used by the single-organization scoped credential store. */
@@ -243,8 +243,8 @@ function coerceOrder(value: unknown): number | undefined {
  */
 @service("harness-providers")
 export class ProvidersService extends Service {
-  private persistence?: ModelService<HarnessProviderSettings>;
-  private defaultsPersistence?: ModelService<HarnessProviderDefault>;
+  private persistence?: ModelService<CustomProvider>;
+  private defaultsPersistence?: ModelService<ProviderDefault>;
   private deps: ProvidersAttachOptions = {};
   private readonly disposers = new Map<string, () => void>();
 
@@ -252,22 +252,22 @@ export class ProvidersService extends Service {
     super();
   }
 
-  private repo(): ModelService<HarnessProviderSettings> {
+  private repo(): ModelService<CustomProvider> {
     if (!this.persistence) {
       this.persistence = ModelService.forModel<
-        HarnessProviderSettings,
-        ModelService<HarnessProviderSettings>
-      >(HarnessProviderSettings);
+        CustomProvider,
+        ModelService<CustomProvider>
+      >(CustomProvider);
     }
     return this.persistence;
   }
 
-  private defaultsRepo(): ModelService<HarnessProviderDefault> {
+  private defaultsRepo(): ModelService<ProviderDefault> {
     if (!this.defaultsPersistence) {
       this.defaultsPersistence = ModelService.forModel<
-        HarnessProviderDefault,
-        ModelService<HarnessProviderDefault>
-      >(HarnessProviderDefault);
+        ProviderDefault,
+        ModelService<ProviderDefault>
+      >(ProviderDefault);
     }
     return this.defaultsPersistence;
   }
@@ -479,7 +479,7 @@ export class ProvidersService extends Service {
       credentialRef,
       credentialBindingId
     );
-    const row = new HarnessProviderSettings({
+    const row = new CustomProvider({
       id,
       label,
       baseUrl,
@@ -614,7 +614,7 @@ export class ProvidersService extends Service {
       persistedRef,
       persistedBindingId
     );
-    const next = new HarnessProviderSettings({
+    const next = new CustomProvider({
       id: current.id,
       label,
       baseUrl,
@@ -867,7 +867,7 @@ export class ProvidersService extends Service {
         detected.length !== current.length ||
         detected.some((model, index) => model !== current[index])
       ) {
-        const next = new HarnessProviderSettings({
+        const next = new CustomProvider({
           id: row.id,
           label: row.label,
           baseUrl: row.baseUrl,
@@ -936,7 +936,7 @@ export class ProvidersService extends Service {
     }
   }
 
-  private register(row: HarnessProviderSettings): void {
+  private register(row: CustomProvider): void {
     const llm = this.deps.llm;
     if (!llm) return;
     this.unregister(row.id);
@@ -1004,7 +1004,7 @@ export class ProvidersService extends Service {
   }
 
   private async alignDefaultSelection(
-    provider: HarnessProviderSettings
+    provider: CustomProvider
   ): Promise<void> {
     const snapshot = this.deps.llm?.defaultSelectionSnapshot;
     if (!snapshot || snapshot.provider !== provider.id) return;
@@ -1014,7 +1014,7 @@ export class ProvidersService extends Service {
   }
 
   private async pinnedSessions(
-    provider: HarnessProviderSettings,
+    provider: CustomProvider,
     ...args: MaybeContextualArg<any>
   ): Promise<ProviderPinnedSession[]> {
     const sessions = this.deps.sessions;
@@ -1097,7 +1097,7 @@ export class ProvidersService extends Service {
     return model;
   }
 
-  private view(row: HarnessProviderSettings): ProviderSettingsView {
+  private view(row: CustomProvider): ProviderSettingsView {
     return {
       id: row.id,
       label: row.label,
@@ -1124,14 +1124,14 @@ export class ProvidersService extends Service {
 
   private async listRows(
     ...args: MaybeContextualArg<any>
-  ): Promise<HarnessProviderSettings[]> {
-    return (await this.repo().select().execute(...args)) as HarnessProviderSettings[];
+  ): Promise<CustomProvider[]> {
+    return (await this.repo().select().execute(...args)) as CustomProvider[];
   }
 
   private async requireRow(
     providerId: string,
     ...args: MaybeContextualArg<any>
-  ): Promise<HarnessProviderSettings> {
+  ): Promise<CustomProvider> {
     const id = typeof providerId === "string" ? providerId.trim() : "";
     if (!id) {
       throw new ProviderValidationError("A provider id is required");
@@ -1152,7 +1152,7 @@ export class ProvidersService extends Service {
 
   private async readDefaultRow(
     ...args: MaybeContextualArg<any>
-  ): Promise<HarnessProviderDefault | undefined> {
+  ): Promise<ProviderDefault | undefined> {
     try {
       return await this.defaultsRepo().read(PROVIDER_DEFAULT_ID, ...args);
     } catch (error: unknown) {
@@ -1178,7 +1178,7 @@ export class ProvidersService extends Service {
       if (existing) await this.defaultsRepo().delete(PROVIDER_DEFAULT_ID);
       return;
     }
-    const row = new HarnessProviderDefault({
+    const row = new ProviderDefault({
       id: PROVIDER_DEFAULT_ID,
       provider: selection.provider,
       model: selection.model,

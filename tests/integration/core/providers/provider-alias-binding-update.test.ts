@@ -6,8 +6,8 @@ import { HarnessSecretStore } from "../../../../src/core/credentials/secretStore
 import type { CredentialBindingService } from "../../../../src/core/scoping/CredentialBindingService";
 import { ScopeError } from "../../../../src/core/scoping/errors";
 import { providerSecretName } from "../../../../src/core/scoping/providerSecretNamespace";
-import { ProvidersService } from "../../../../plugins/providers/src/services/ProvidersService";
-import { HarnessProviderSettings } from "../../../../plugins/providers/src/models/provider.model";
+import { ProvidersService } from "../../../../plugins/providers/src/backend/services/ProvidersService";
+import { CustomProvider } from "../../../../plugins/providers/src/shared/models/CustomProvider";
 import {
   FakeBus,
   resetProviderPersistenceCaches,
@@ -74,10 +74,10 @@ function resetServiceSingleton(key: string): void {
   }
 }
 
-async function storedRow(id: string): Promise<HarnessProviderSettings> {
-  return (await ModelService.forModel(HarnessProviderSettings).read(
+async function storedRow(id: string): Promise<CustomProvider> {
+  return (await ModelService.forModel(CustomProvider).read(
     id
-  )) as HarnessProviderSettings;
+  )) as CustomProvider;
 }
 
 async function bootProviders(): Promise<AliasRegressionHarness> {
@@ -196,7 +196,7 @@ describe("integration: SAA-4605 B1 alias-binding -> raw apiKey provider update r
   });
 
   function awaitsRows(): Promise<unknown> {
-    return ModelService.forModel(HarnessProviderSettings)
+    return ModelService.forModel(CustomProvider)
       .select()
       .execute() as Promise<unknown>;
   }

@@ -9,6 +9,7 @@ const config = {
     // The frontend compiles, and its specs run, against the package subpath;
     // no self-link exists in node_modules, so resolve it to the source tree.
     "^@decaf-ts/harness/shared$": "<rootDir>/src/shared/index.ts",
+    "^@decaf-ts/harness/llm$": "<rootDir>/src/core/llm/public.ts",
     // Frontend `@harness/*` aliases mirroring `src/frontend/tsconfig.json`.
     "^@harness/ui$": "<rootDir>/src/ui/harness/public-api.ts",
     "^@harness/files$": "<rootDir>/src/ui/files/public-api.ts",

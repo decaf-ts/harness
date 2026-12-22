@@ -17,16 +17,38 @@
       },
       "default": "./lib/esm/index.js"
     },
-    "./backend": {
+    "./shared": {
       "import": {
-        "types": "./lib/types/backend.d.mts",
-        "default": "./lib/esm/backend.js"
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
       },
       "require": {
-        "types": "./lib/types/backend.d.cts",
-        "default": "./lib/cjs/backend.cjs"
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
       },
-      "default": "./lib/esm/backend.js"
+      "default": "./lib/esm/shared/index.js"
+    },
+    "./backend": {
+      "import": {
+        "types": "./lib/types/backend/index.d.mts",
+        "default": "./lib/esm/backend/index.js"
+      },
+      "require": {
+        "types": "./lib/types/backend/index.d.cts",
+        "default": "./lib/cjs/backend/index.cjs"
+      },
+      "default": "./lib/esm/backend/index.js"
+    },
+    "./ui": {
+      "import": {
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
+      },
+      "default": "./lib/esm/shared/index.js"
     },
     "./package.json": "./package.json"
   },

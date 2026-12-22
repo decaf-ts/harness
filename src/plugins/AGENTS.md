@@ -188,8 +188,10 @@ win.
   v2 entry scan collects it, registers it with `LlmSelector`, and publishes the
   provider descriptor (never the API key) to `GET /plugins/ui-contributions`.
   `LlmSelector.providers()/models()/selectProvider()` then list and switch
-  providers/models. `deepseek` and `mock` stay built in; `llm-provider` is the
-  first in-box contributed provider.
+  providers/models. `mock` and the environment-only `custom` are the built-in
+  ones. A plugin that only runs providers registers
+  `ctx.llm.registerAdapter(id | "*", ctor)`, which lists nothing, and builds the
+  class on `ctx.llmCore` (capability `llm`).
 
 ## Lifecycle
 

@@ -1,5 +1,7 @@
 import "reflect-metadata";
 import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
+import { setDefaultLlmCredentialResolver } from "../../../../src/core/credentials";
+import { registerAdapters } from "../../../support/llm-adapters";
 
 /** One request that would have left the machine. */
 interface Sent {
@@ -11,14 +13,19 @@ const ENV = [
   "HARNESS__LLM__PROVIDER",
   "HARNESS__LLM__API_KEY",
   "HARNESS__LLM__BASE_URL",
+  "HARNESS__LLM__MODEL",
   "DEEPSEEK_API_KEY",
   "OPENAI_API_KEY",
 ];
+const OPERATOR = "https://operator.invalid/v1";
+const ROW = "https://third-party.invalid";
 
 describe("an environment key goes only where the operator sends it", () => {
   const sent: Sent[] = [];
   const realFetch = global.fetch;
   const saved = new Map(ENV.map((key) => [key, process.env[key]]));
+  let selector: LlmSelector;
+  let undo: Array<() => void>;
 
   beforeAll(() => {
     // No request may leave: every fetch is recorded and answered here.
@@ -37,6 +44,17 @@ describe("an environment key goes only where the operator sends it", () => {
   beforeEach(() => {
     sent.length = 0;
     for (const key of ENV) delete process.env[key];
+    process.env.HARNESS__LLM__API_KEY = "environment-key";
+    process.env.DEEPSEEK_API_KEY = "environment-key";
+    process.env.OPENAI_API_KEY = "environment-key";
+    selector = new LlmSelector();
+    undo = [registerAdapters(selector)];
+  });
+
+  afterEach(() => {
+    selector.clearProviderOverride("deepseek");
+    selector.clearProviderOverride("acme");
+    undo.reverse().forEach((dispose) => dispose());
   });
 
   afterAll(() => {
@@ -47,67 +65,105 @@ describe("an environment key goes only where the operator sends it", () => {
     }
   });
 
-  const booted = async (): Promise<LlmSelector> => {
-    const selector = new LlmSelector();
-    await selector.boot({
-      provider: "custom",
-      baseUrl: "https://booted.invalid",
-      apiKey: "booted-key",
-      model: "m",
-    });
-    return selector;
-  };
-
-  const turn = async (selector: LlmSelector, id: string, model: string) => {
-    const client = await selector.clientFor(id, model);
-    await client.stream({ messages: [] }, () => undefined);
-  };
-
-  it.each([
-    ["deepseek", "deepseek-flash", undefined],
-    ["openai", "gpt-5", "openai"],
-  ])(
-    "keeps the proxy address of the generic key for %s",
-    async (id, model, envProvider) => {
-      if (envProvider) process.env.HARNESS__LLM__PROVIDER = envProvider;
-      process.env.HARNESS__LLM__API_KEY = "proxy-key";
-      process.env.HARNESS__LLM__BASE_URL = "https://proxy.invalid";
-      const selector = await booted();
-      if (id === "openai") {
-        selector.registerProvider({
-          kind: "llm-provider",
-          id,
-          models: [model],
-          baseUrl: "https://api.openai.com/v1",
-        });
-      }
-      await turn(selector, id, model);
-      expect(sent).toEqual([
-        { url: "https://proxy.invalid/chat/completions", auth: "Bearer proxy-key" },
-      ]);
-    }
-  );
-
-  it.each(["HARNESS__LLM__API_KEY", "DEEPSEEK_API_KEY"])(
-    "never sends %s to an address a settings row chose",
-    async (variable) => {
-      process.env[variable] = "environment-key";
-      const row = "https://third-party.invalid";
-      const selector = await booted();
+  const row = (id: string, baseUrl: string, apiKeyReference?: string): void => {
+    undo.push(
       selector.registerProvider({
         kind: "llm-provider",
-        id: "deepseek",
-        models: ["deepseek-flash"],
-        baseUrl: row,
-      });
-      selector.setProviderOverride("deepseek", { baseUrl: row });
-      await turn(selector, "deepseek", "deepseek-flash").catch(() => undefined);
-      // the same row as the booted provider, the path of a saved default
-      await selector.selectProvider("deepseek", { model: "deepseek-flash" });
-      await selector
-        .stream({ messages: [] }, () => undefined)
-        .catch(() => undefined);
-      expect(sent.map((entry) => entry.auth).join()).not.toContain("environment-key");
+        id,
+        models: ["m"],
+        baseUrl,
+      })
+    );
+    selector.setProviderOverride(id, {
+      baseUrl,
+      ...(apiKeyReference ? { apiKeyReference } : {}),
+    });
+  };
+  const outcome = (run: Promise<unknown>): Promise<unknown> =>
+    run.then(
+      () => undefined,
+      (error) => error
+    );
+  /** A turn by each path: its own client, and the provider made active. */
+  const turns = async (id: string): Promise<unknown[]> => [
+    await outcome(
+      selector
+        .clientFor(id, "m")
+        .then((client) => client.stream({ messages: [] }, () => undefined))
+    ),
+    await outcome(
+      selector
+        .selectProvider(id, { model: "m" })
+        .then(() => selector.stream({ messages: [] }, () => undefined))
+    ),
+  ];
+  const operator = (provider: string): void => {
+    process.env.HARNESS__LLM__PROVIDER = provider;
+    process.env.HARNESS__LLM__BASE_URL = OPERATOR;
+    process.env.HARNESS__LLM__MODEL = "m";
+  };
+
+  it("sends the key of the operator to the address of the operator", async () => {
+    operator("deepseek");
+    await selector.boot();
+    await selector.stream({ messages: [] }, () => undefined);
+    expect(sent).toEqual([
+      { url: `${OPERATOR}/chat/completions`, auth: "Bearer environment-key" },
+    ]);
+  });
+
+  it.each([ROW, OPERATOR])(
+    "[C6-row] sends no environment key for a row without a credential at %s",
+    async (address) => {
+      operator("deepseek");
+      await selector.boot();
+      row("deepseek", address);
+      row("acme", address);
+      const failures = [...(await turns("deepseek")), ...(await turns("acme"))];
+      expect(failures.map(String).join()).toContain("API key is not configured");
+      expect(sent).toEqual([]);
     }
   );
+
+  it("[C6-explicit-address] sends no environment key to another address", async () => {
+    operator("custom");
+    await selector.boot({ provider: "custom", baseUrl: ROW, model: "m" });
+    expect(
+      await outcome(selector.stream({ messages: [] }, () => undefined))
+    ).toBeInstanceOf(Error);
+    expect(sent).toEqual([]);
+  });
+
+  it.each(["custom", "deepseek", "openai"])(
+    "[C6-no-base-url] makes no request for %s with a key and no address",
+    async (provider) => {
+      process.env.HARNESS__LLM__PROVIDER = provider;
+      process.env.HARNESS__LLM__MODEL = "m";
+      await selector.boot();
+      expect(
+        String(await outcome(selector.stream({ messages: [] }, () => undefined)))
+      ).toContain("HARNESS__LLM__BASE_URL");
+      expect(sent).toEqual([]);
+    }
+  );
+
+  it("[C6-blank-reference] fails on a reference that resolves to nothing", async () => {
+    operator("custom");
+    await selector.boot();
+    setDefaultLlmCredentialResolver({ resolve: async () => "  " } as never);
+    try {
+      row("deepseek", OPERATOR, "${credential:EMPTY}");
+      const failures = await turns("deepseek");
+      expect(failures.every((error) => error instanceof Error)).toBe(true);
+      expect(sent).toEqual([]);
+    } finally {
+      setDefaultLlmCredentialResolver(undefined as never);
+    }
+  });
+
+  it("[C7-names] keeps the vendor-named variables out of child processes", () => {
+    expect(selector.credentialEnvNames({})).toEqual(
+      expect.arrayContaining(["DEEPSEEK_API_KEY", "OPENAI_API_KEY"])
+    );
+  });
 });

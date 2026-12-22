@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { Adapter, ModelService, Repository } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { HarnessProviderSettings } from "../../src/models/provider.model";
-import { HarnessProviderDefault } from "../../src/models/provider-default.model";
+import { CustomProvider } from "../../src/shared/models/CustomProvider";
+import { ProviderDefault } from "../../src/shared/models/ProviderDefault";
 
 /**
  * Structural event bus used to capture the lifecycle events the providers
@@ -78,7 +78,7 @@ export function resetProviderPersistenceCaches(): void {
   for (const key of Object.keys(repositories ?? {})) {
     delete repositories[key];
   }
-  for (const model of [HarnessProviderSettings, HarnessProviderDefault]) {
+  for (const model of [CustomProvider, ProviderDefault]) {
     try {
       const service = ModelService.forModel(model);
       (service as unknown as { _repository?: unknown })._repository = undefined;

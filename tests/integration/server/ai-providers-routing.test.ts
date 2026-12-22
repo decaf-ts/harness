@@ -20,9 +20,6 @@ const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-ai-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-ai-home-"));
 
 process.env.HARNESS__LLM__PROVIDER = "mock";
-// a provider is listed only when it has a key
-process.env.DEEPSEEK_API_KEY = "fixture-key";
-process.env.OPENAI_API_KEY = "fixture-key";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
@@ -69,7 +66,7 @@ describe("harness server integration: AI providers and routing", () => {
   });
 
   void itReportsOnFailure(
-    "STEP 1 - GET /ai/providers lists deepseek, mock, and the built-in openai provider",
+    "STEP 1 - GET /ai/providers lists the chosen mock provider and no vendor",
     async () => {
       const report = newReport();
       const response = await request<ProviderView[]>(
@@ -78,18 +75,8 @@ describe("harness server integration: AI providers and routing", () => {
       report.assertToBe(200, response.status, "providers status");
       report.assertToBe(true, Array.isArray(response.body), "providers array");
       const ids = response.body.map((entry) => entry.id).sort();
-      report.assertToContain(ids, "deepseek", "deepseek provider listed");
-      report.assertToContain(ids, "mock", "mock provider listed");
-      report.assertToContain(ids, "openai", "openai provider listed");
+      report.assertToEqual(["mock"], ids, "only the chosen provider is listed");
       for (const provider of response.body) {
-        if (provider.id === "custom") {
-          report.assertToBe(
-            true,
-            Array.isArray(provider.models) && provider.models.length === 0,
-            "custom exposes no catalogue models when unconfigured"
-          );
-          continue;
-        }
         report.assertToBe(
           true,
           Array.isArray(provider.models) && provider.models.length > 0,

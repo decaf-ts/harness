@@ -113,34 +113,15 @@ describe("harness server integration: @llmProvider loader v2 scan and selection"
     await removeDir(harnessHome);
   });
 
-  it("registers the built-in openai provider and both models on a default-profile boot", async () => {
+  it("contributes no provider of its own on a default-profile boot", async () => {
     const catalog = await request<CatalogBody>(
       `${baseUrl}/plugins/ui-contributions`
     );
     expect(catalog.status).toBe(200);
-    expect(Array.isArray(catalog.body.llmProviders)).toBe(true);
-
-    const openai = catalog.body.llmProviders!.find(
-      (entry) => entry.id === "openai"
-    );
-    expect(openai).toBeDefined();
-    expect(openai?.models).toEqual(["gpt-5-mini", "gpt-5"]);
-    expect(openai?.label).toBe("OpenAI");
-    expect(openai?.defaultModel).toBe("gpt-5-mini");
-    expect(openai).not.toHaveProperty("service");
-    expect(hasFunction(openai)).toBe(false);
-    expect(selector.models("openai")).toEqual(["gpt-5-mini", "gpt-5"]);
-
-    const listed = selector
-      .providers()
-      .find((entry) => entry.id === "openai");
-    expect(listed).toMatchObject({
-      id: "openai",
-      models: ["gpt-5-mini", "gpt-5"],
-      defaultModel: "gpt-5-mini",
-      baseUrl: "https://api.openai.com/v1",
-    });
-    expect(listed).not.toHaveProperty("service");
+    expect(catalog.body.llmProviders?.map((entry) => entry.id)).toEqual([
+      LLM_PROVIDER_FIXTURE_ID,
+    ]);
+    expect(selector.models("openai")).toEqual([]);
   });
 
   it("activates the v2 fixture and exposes its decorated provider in the selector and catalog", async () => {
@@ -262,7 +243,7 @@ describe("harness server integration: @llmProvider loader v2 scan and selection"
     );
   });
 
-  it("keeps the built-in deepseek and mock providers selectable", async () => {
+  it("keeps the built-in mock provider selectable", async () => {
     await selector.selectProvider("mock", {
       responses: [{ text: "mock still works", finishReason: "stop" }],
     });
@@ -273,21 +254,8 @@ describe("harness server integration: @llmProvider loader v2 scan and selection"
     );
     expect(response.message.content).toBe("mock still works");
 
-    await selector.selectProvider("deepseek", {
-      baseUrl: "https://api.deepseek.com",
-      apiKey: "deepseek-key",
-      model: "deepseek-chat",
-    });
-    expect(selector.provider).toBe("deepseek");
-    expect(selector.modelName).toBe("deepseek-chat");
-
     expect(selector.providers().map((entry) => entry.id)).toEqual(
-      expect.arrayContaining([
-        "deepseek",
-        "mock",
-        "openai",
-        LLM_PROVIDER_FIXTURE_ID,
-      ])
+      expect.arrayContaining(["mock", LLM_PROVIDER_FIXTURE_ID])
     );
   });
 

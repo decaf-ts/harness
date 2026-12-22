@@ -10,6 +10,7 @@ import type { LlmSelector } from "../../../src/core/llm/LlmSelector";
 import type { HarnessServer } from "../../../src/server/bootstrap";
 import { bootHarness, postJson, request, serverUrl } from "./server-support";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
+import { OpenAiCompatibleLlmService, registerAdapters } from "../../support/llm-adapters";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-composer-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-composer-home-"));
@@ -77,14 +78,22 @@ describe("the composer's model reaches the turn", () => {
       enabledPlugins: [],
     });
     baseUrl = serverUrl(server);
-    process.env.DEEPSEEK_API_KEY = "second-key";
-    // An override only takes https, so the entry itself points at the fixture.
-    Service.get<LlmSelector>("harness-llm").registerProvider({
+    const llm = Service.get<LlmSelector>("harness-llm");
+    registerAdapters(llm);
+    await llm.rebind();
+    // An override only takes https, so the entry itself points at the fixture and has the key.
+    class SecondService extends (OpenAiCompatibleLlmService as new () => any) {
+      resolveConfig(explicit: any): any {
+        return { ...super.resolveConfig(explicit), apiKey: "second-key" };
+      }
+    }
+    llm.registerProvider({
       kind: "llm-provider",
       id: "deepseek",
       models: ["deepseek-flash", "deepseek-v4-pro"],
       defaultModel: "deepseek-flash",
       baseUrl: secondUrl,
+      service: SecondService,
     });
   });
 
@@ -122,7 +131,7 @@ describe("the composer's model reaches the turn", () => {
     let [turn] = await turnRequests(1);
     expect([turn.host, turn.body.model]).toEqual(["second", "deepseek-v4-pro"]);
     // the generic key belongs to the configured provider only
-    expect(turn.auth).not.toContain("first-key");
+    expect(turn.auth).toBe("Bearer second-key");
     expect(await session(id)).toMatchObject({ provider: "deepseek", model: "deepseek-v4-pro" });
 
     expect((await send(id, { provider: "custom", model: "alpha" })).status).toBe(201);

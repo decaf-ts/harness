@@ -4,9 +4,9 @@ import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
 import { HarnessSecretStore } from "../../../../src/core/credentials/secretStore";
 import type { CredentialBindingService } from "../../../../src/core/scoping/CredentialBindingService";
 import { providerSecretName } from "../../../../src/core/scoping/providerSecretNamespace";
-import { ProvidersService } from "../../../../plugins/providers/src/services/ProvidersService";
-import { PROVIDER_TESTED_EVENT } from "../../../../plugins/providers/src/events";
-import { HarnessProviderSettings } from "../../../../plugins/providers/src/models/provider.model";
+import { ProvidersService } from "../../../../plugins/providers/src/backend/services/ProvidersService";
+import { PROVIDER_TESTED_EVENT } from "../../../../plugins/providers/src/shared/events";
+import { CustomProvider } from "../../../../plugins/providers/src/shared/models/CustomProvider";
 import {
   FakeBus,
   resetProviderPersistenceCaches,
@@ -65,10 +65,10 @@ async function bootProviders(): Promise<ProviderHarness> {
   return { unit, credentials, secrets, llm, bus, service };
 }
 
-async function storedRow(id: string): Promise<HarnessProviderSettings> {
-  return (await ModelService.forModel(HarnessProviderSettings).read(
+async function storedRow(id: string): Promise<CustomProvider> {
+  return (await ModelService.forModel(CustomProvider).read(
     id
-  )) as HarnessProviderSettings;
+  )) as CustomProvider;
 }
 
 describe("integration: pdm.ai connection test success with stored encrypted secret", () => {

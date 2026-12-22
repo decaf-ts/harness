@@ -471,7 +471,7 @@ export function readSearchConfig(
   }
   const baseURL =
     env.HARNESS__WEB__SEARCH__BASE_URL ?? env.DEEPSEEK_SEARCH_BASE_URL;
-  const apiKey = env.HARNESS__WEB__SEARCH__API_KEY ?? env.DEEPSEEK_API_KEY;
+  const apiKey = env.HARNESS__WEB__SEARCH__API_KEY;
   return {
     ...(baseURL !== undefined && baseURL.length > 0 ? { baseURL } : {}),
     ...(apiKey !== undefined && apiKey.length > 0 ? { apiKey } : {}),

@@ -34,7 +34,8 @@ export type HarnessPersistenceAdapter = "fs" | "ram";
  * `PLUGINS__ENABLED__0=my-harness-plugin`. `plugins.enabled` is the boot
  * allowlist; `plugins.disabled` is the kill-switch and wins over it.
  * `DEFAULT_ENABLED_PLUGINS` (`@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`,
- * `@decaf-ts/harness-files`, `@decaf-ts/harness-git`) are always added on top of `plugins.enabled`, so `PLUGINS__ENABLED__N` entries only add plugins
+ * `@decaf-ts/harness-files`, `@decaf-ts/harness-git`,
+ * `@decaf-ts/harness-providers`) are always added on top of `plugins.enabled`, so `PLUGINS__ENABLED__N` entries only add plugins
  * and `PLUGINS__DISABLED__N` is the only way to turn a default off. An explicit
  * `enabledPlugins` boot option replaces defaults and environment alike.
  * `harness.auth.token` (empty by default) is the bearer token required by the
@@ -131,7 +132,7 @@ export const HarnessServerEnvironment =
       port: 3080,
       profile: "web",
       llm: {
-        provider: "deepseek",
+        provider: "custom",
         baseUrl: "",
         apiKey: "",
         model: "",
@@ -271,7 +272,8 @@ export function envStringArray(value: unknown): string[] {
 /**
  * @description Plugin packages enabled on every boot unless disabled
  * @summary Ships `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`,
- * `@decaf-ts/harness-files` and `@decaf-ts/harness-git`.
+ * `@decaf-ts/harness-files`, `@decaf-ts/harness-git`
+ * and `@decaf-ts/harness-providers`.
  * The default plugin layer is applied by `resolveEnabledPlugins`, so
  * seeded values never live inside the `plugins.enabled` environment array and
  * cannot be erased by an indexed `PLUGINS__ENABLED__0` override. Operators turn
@@ -285,6 +287,7 @@ export const DEFAULT_ENABLED_PLUGINS: readonly string[] = [
   "@decaf-ts/harness-open-with",
   "@decaf-ts/harness-files",
   "@decaf-ts/harness-git",
+  "@decaf-ts/harness-providers",
 ];
 
 /**

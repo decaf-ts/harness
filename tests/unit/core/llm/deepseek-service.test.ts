@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { createServer, type IncomingHttpHeaders, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { inspect } from "node:util";
-import { DeepSeekLlmService } from "../../../../src/core/llm/DeepSeekLlmService";
+import { DeepSeekLlmService } from "../../../support/llm-adapters";
 import {
   LLM_STREAM_CHANNEL,
   type LlmStreamChunk,
@@ -115,7 +115,7 @@ describe("DeepSeekLlmService wire contract (real HTTP loopback)", () => {
   const model = "deepseek-chat";
 
   let bus: EventBus;
-  let service: DeepSeekLlmService;
+  let service: InstanceType<typeof DeepSeekLlmService>;
   let loopback: LoopbackServer | undefined;
 
   const boot = async (baseUrl: string): Promise<void> => {
