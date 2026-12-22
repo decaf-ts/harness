@@ -9,10 +9,11 @@
  * `memory`) and publishes the model instance, the component-backed section, or the not-found or
  * error state with its retry closure. The published `reload` refreshes the values of the model in
  * place after a save, so the form stays mounted.
- * @class SettingsMenuComponent
+ * {@link SettingsMenuService} does the work, once for the application; {@link SettingsMenuComponent}
+ * is mounted by each settings page and only starts it.
  * @memberOf module:app/components/settings-menu
  */
-import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -126,14 +127,14 @@ function statusMatchesKey(status: HarnessPluginStatus, key: string): boolean {
   );
 }
 
-@Dynamic()
-@Component({
-  selector: 'app-settings-menu',
-  standalone: true,
-  templateUrl: './settings-menu.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-})
-export class SettingsMenuComponent {
+/**
+ * Producer of the settings menu and of the section shown by `main`. There is one for the application
+ * because what it writes, the sidebar items and the page store, is shared: the router outlet keeps the
+ * page left behind mounted, so with one producer per page every navigation loaded the section twice,
+ * in no order, and a destroyed page removed the menu of the page on screen.
+ */
+@Injectable({ providedIn: 'root' })
+export class SettingsMenuService {
   private readonly menuService = inject(MenuService);
   private readonly pageService = inject(PageService);
   private readonly api = inject(HarnessApiClient);
@@ -147,15 +148,12 @@ export class SettingsMenuComponent {
     url: `${this.base}/${encodeURIComponent(entry.key)}`,
     icon: pluginIcon(entry.key),
   }));
-  /** Whether this instance currently owns the sidebar items. */
+  /** Whether the sidebar currently shows the settings items. */
   private owns = false;
   /** Sequence guard for asynchronous plugin settings loads. */
   private mainSeq = 0;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => {
-      if (this.owns) this.menuService.clear();
-    });
     this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd), takeUntilDestroyed())
       .subscribe(() => {
@@ -282,5 +280,19 @@ export class SettingsMenuComponent {
     const previous = { ...model } as Record<string, unknown>;
     Object.assign(model, values);
     this.pageService.set(PAGE, { refreshed: { model, previous, values } satisfies SettingsRefresh });
+  }
+}
+
+/** Starts {@link SettingsMenuService} when a settings page is first mounted; it renders nothing. */
+@Dynamic()
+@Component({
+  selector: 'app-settings-menu',
+  standalone: true,
+  templateUrl: './settings-menu.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class SettingsMenuComponent {
+  constructor() {
+    inject(SettingsMenuService);
   }
 }
