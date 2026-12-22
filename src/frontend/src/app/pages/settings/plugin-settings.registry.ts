@@ -27,11 +27,12 @@ import {
   type SkillPreferences,
 } from "@decaf-ts/harness/shared";
 import type { HarnessPreferencesService } from "@harness/ui";
-import { HarnessProvidersPage, HarnessThemeSettingsComponent } from "@harness/ui";
+import { HarnessThemeSettingsComponent } from "@harness/ui";
 import type { WorkspacePreferences } from "@decaf-ts/harness/shared";
 import type { HarnessApiClient } from "../../services/harness-api.client";
 import { FilesSettings } from "../../models/FilesSettings";
 import { BrandingSettings } from "../../models/BrandingSettings";
+import { ProvidersSettingsComponent } from "./providers-settings.component";
 import {
   SkillPreferencesSettings,
   parseSkillListText,
@@ -218,7 +219,7 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
   {
     key: "providers",
     label: "settings.menu.providers",
-    component: HarnessProvidersPage,
+    component: ProvidersSettingsComponent,
     load: async (api) => ({
       modelProviders: await api.aiProviders().catch(() => []),
       providerManagement: false,
