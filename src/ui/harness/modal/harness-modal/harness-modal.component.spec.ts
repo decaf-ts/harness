@@ -672,6 +672,39 @@ describe('DcfHarnessModalComponent', () => {
       expect(inlineSize(fixture)).toEqual(['510px', '410px']);
     });
 
+    it.each([
+      ['fullscreen', (f: ComponentFixture<DcfHarnessModalComponent>): void => f.componentInstance.handleToggleFullscreen()],
+      ['size="full"', (f: ComponentFixture<DcfHarnessModalComponent>): void => f.componentRef.setInput('size', 'full')],
+      ['resizable off', (f: ComponentFixture<DcfHarnessModalComponent>): void => f.componentRef.setInput('resizable', false)],
+      ['headless', (f: ComponentFixture<DcfHarnessModalComponent>): void => f.componentRef.setInput('headless', true)],
+    ])('[C27] ends a drag whose handle is removed by %s, and accepts the next one', (_name, interrupt) => {
+      const { fixture } = mount({ resizable: true });
+      layout(fixture);
+      pointer(fixture, 'pointerdown');
+      pointer(fixture, 'pointermove', 20, 20);
+      interrupt(fixture);
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'modal-resize-handle')).toBeNull();
+      expect(dialogOf(fixture)!.hasAttribute('data-resizing')).toBe(false);
+
+      // The release never reached the removed handle.
+      fixture.componentInstance.fullscreen.set(false);
+      fixture.componentRef.setInput('size', 'default');
+      fixture.componentRef.setInput('resizable', true);
+      fixture.componentRef.setInput('headless', false);
+      fixture.detectChanges();
+      expect(dialogOf(fixture)!.hasAttribute('data-resizing')).toBe(false);
+      pointer(fixture, 'pointermove', 90, 90);
+      expect(inlineSize(fixture)).toEqual(['520px', '420px']);
+
+      pointer(fixture, 'pointerdown', 10, 10, { pointerId: 2 });
+      expect(dialogOf(fixture)!.hasAttribute('data-resizing')).toBe(true);
+      pointer(fixture, 'pointermove', 90, 60, { pointerId: 2 });
+      pointer(fixture, 'pointerup', 90, 60, { pointerId: 2 });
+      expect(inlineSize(fixture)).toEqual(['580px', '450px']);
+      expect(dialogOf(fixture)!.hasAttribute('data-resizing')).toBe(false);
+    });
+
     it('[C30] stays open when a drag is released over the mask', () => {
       const { fixture, closed } = mount({ resizable: true });
       layout(fixture);
