@@ -258,6 +258,8 @@ export class BrowserInstallService extends Service {
       if (signal.aborted) return false;
       throw error;
     }
+    // The cancel or the end of the plugin may have come while the search answered.
+    if (signal.aborted) return false;
     if (found.chrome === undefined) this.emit({ t: "install", state: "downloading", progress: 0 });
     else if (this.event.state !== "ready") this.emit({ t: "install", state: "ready" });
     return found.chrome === undefined;
