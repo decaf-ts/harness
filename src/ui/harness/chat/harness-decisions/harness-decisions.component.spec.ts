@@ -3,7 +3,7 @@
  * @summary Unit and contract coverage for {@link HarnessDecisionsComponent}: the empty state,
  * the pending/settled card rules, the A/B/C badges, both outputs, every `theme.ts` slot and map
  * key through the DOM, the single-state cascade over the base slots (chosen surface and active
- * badge read from the compiled `src/assets/core.css`), the `IDecafComponent` surface and the
+ * badge checked against the compiled application stylesheet, see `hasUtility`), the `IDecafComponent` surface and the
  * dark palette reaction.
  */
 
@@ -21,15 +21,6 @@ import { HarnessDecisionsComponent } from './harness-decisions.component';
 import type { HarnessDecision } from './harness-decisions.component';
 import { harnessDecisionsTheme } from './theme';
 
-/** Compiled library utilities the cascade proof reads (`npm run build:lib-css` output). */
-/**
- * @description Compiled declaration of one Tailwind utility.
- * @summary Mirrors the repository cascade-proof pattern: find the utility selector in the
- * compiled `core.css` and return the requested property value.
- * @param {string} className - Utility class name (`dark:bg-primary-400`).
- * @param {string} property - CSS property to read (`background-color`).
- * @return {string} The compiled value, or an empty string when absent.
- */
 function setupTranslations(): void {
   const translate = TestBed.inject(TranslateService);
   translate.setDefaultLang('en');
