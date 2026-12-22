@@ -1,3 +1,4 @@
+import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -10,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 
-import type { AgentChatAttachment, AgentChatMessagePart, AgentChatRole } from '../../types';
+import type { AgentChatAttachment, AgentChatMessagePart, AgentChatRole, AgentChatToolPart } from '../../types';
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { DcfChatMessageComponent } from './chat-message.component';
 import { DcfChatCodeBlockComponent } from '../chat-code-block/chat-code-block.component';
@@ -358,6 +359,67 @@ describe('DcfChatMessageComponent', () => {
     expect(withoutAvatar.nativeElement.querySelector('[data-slot="avatar"]')).toBeNull();
     expect(withoutAvatar.nativeElement.querySelector('.projected-content')).not.toBeNull();
     expect(withoutAvatar.nativeElement.querySelector('ngx-decaf-chat-icon')).toBeNull();
+  });
+
+  it('[C33] renders a skill call as the skill row before, between and after grouped tools and excludes it from the group count', () => {
+    const tool = (id: string, name: string): AgentChatMessagePart => ({
+      id,
+      kind: 'tool',
+      name,
+      status: 'succeeded',
+    });
+    const skill = (id: string): AgentChatMessagePart => ({
+      id,
+      kind: 'tool',
+      name: 'skill',
+      status: 'succeeded',
+      input: { name: 'review-pr' },
+      output: 'Instructions',
+    });
+    const parts: AgentChatMessagePart[] = [
+      skill('s1'),
+      tool('t1', 'read'),
+      tool('t2', 'grep'),
+      skill('s2'),
+      tool('t3', 'edit'),
+      tool('t4', 'write'),
+      skill('s3'),
+    ];
+    const fixture = mount({ groupTools: true, parts });
+    const host = element(fixture);
+    const rows = Array.from(
+      host.querySelectorAll('[data-slot="tool-group"], ngx-decaf-chat-skill-row')
+    ) as HTMLElement[];
+
+    expect(rows.map((row) => row.tagName.toLowerCase())).toEqual([
+      'ngx-decaf-chat-skill-row',
+      'div',
+      'ngx-decaf-chat-skill-row',
+      'div',
+      'ngx-decaf-chat-skill-row',
+    ]);
+    const groups = rows.filter((row) => row.getAttribute('data-slot') === 'tool-group');
+    expect(groups).toHaveLength(2);
+    for (const group of groups) {
+      expect(group.querySelector('[data-slot="tool-group-label"]')?.textContent?.trim()).toBe(
+        'Ran 2 tool calls'
+      );
+    }
+    const rendered = fixture.componentInstance.renderedParts();
+    expect(rendered.map((row) => row.kind)).toEqual([
+      'part',
+      'toolGroup',
+      'part',
+      'toolGroup',
+      'part',
+    ]);
+    const grouped = rendered
+      .filter((row) => row.kind === 'toolGroup')
+      .map((row) => row.parts.map((part) => (part as AgentChatToolPart).name));
+    expect(grouped).toEqual([
+      ['read', 'grep'],
+      ['edit', 'write'],
+    ]);
   });
 
   it('exposes the upstream inputs and outputs and the IDecafComponent members as signals', () => {

@@ -24,31 +24,17 @@
     <span
       [ngClass]="theme.separator"
       aria-hidden="true"
+      data-slot="separator"
     >
       ·
     </span>
     <span
-      [ngClass]="[theme.name, running() ? theme.nameRunning : '']"
+      [ngClass]="[view().state === 'error' ? theme.nameError : theme.name, running() ? theme.highlight : '']"
       [attr.data-running]="running() ? 'true' : null"
+      [attr.data-error]="view().state === 'error' ? 'true' : null"
       data-slot="name"
     >
-      {{ view().title }}
-    </span>
-    <span
-      [ngClass]="theme.status"
-      [attr.aria-hidden]="view().state === 'ok' ? 'true' : null"
-      data-slot="status"
-    >
-      <ngx-decaf-chat-icon
-        [name]="statusIcon()"
-        [size]="13"
-      />
-      <span data-slot="state">
-        {{
-          'agent.chat.skill.state.' + view().state
-            | translateFallback: view().state
-        }}
-      </span>
+      {{ summary() }}
     </span>
     @if (view().expandable) {
       <ngx-decaf-chat-icon
@@ -60,25 +46,35 @@
     }
   </ngx-decaf-button>
 
-  @if (view().errorSummary) {
-    <p [ngClass]="theme.error" role="alert" aria-live="assertive" data-slot="error">
-      {{ view().errorSummary }}
-    </p>
+  @if (view().state === 'running' || view().state === 'error') {
+    <span [ngClass]="theme.status" data-slot="status">
+      {{
+        'agent.chat.skill.state.' + view().state
+          | translateFallback: view().state
+      }}
+    </span>
   }
 
   @if (expanded() && view().expandable) {
     <div
-      [ngClass]="[theme.instructions, view().state === 'error' ? theme.instructionsError : '']"
+      [ngClass]="theme.instructions"
       [id]="contentId()"
       role="region"
       data-slot="instructions"
       [attr.aria-label]="
         'agent.chat.skill.instructions'
-          | translateFallback: 'Skill instructions'
+          | translateFallback: 'Instructions'
       "
       [attr.data-state]="view().state"
     >
-      <pre [ngClass]="theme.body" data-slot="body">{{ view().instructions }}</pre>
+      <div [ngClass]="theme.instructionsHeader" data-slot="instructions-header">
+        {{ 'agent.chat.skill.instructions' | translateFallback: 'Instructions' }}
+      </div>
+      <pre
+        [ngClass]="view().state === 'error' ? theme.bodyError : theme.body"
+        data-slot="body"
+        tabindex="0"
+      >{{ view().instructions }}</pre>
     </div>
   }
 </section>

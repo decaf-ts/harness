@@ -128,7 +128,7 @@
           }
           @case ("tool") {
             @let tool = asTool(part);
-            @if (isSkill(tool) && !groupTools()) {
+            @if (isSkill(tool)) {
               <ngx-decaf-chat-skill-row
                 [name]="tool.name"
                 [status]="tool.status"

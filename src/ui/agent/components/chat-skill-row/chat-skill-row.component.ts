@@ -29,12 +29,13 @@ import { resolveSkillRowView } from './skill-row.model';
 
 /**
  * @description Dedicated chat row for a `skill` tool invocation
- * @summary Collapses a skill call to an accent summary ("Skill · <name>") with a
- * keyboard-operable disclosure that reveals the injected skill instructions. The
- * view model is derived only from the durable call slice, so replay renders the
- * same row. The trigger is an unstyled library `ngx-decaf-button`, which keeps
- * native Enter/Space activation and forwards `aria-expanded`/`aria-controls` to
- * its inner button.
+ * @summary Collapses a skill call to one line (skill icon, `Skill` title, separator and the
+ * skill name, or the first error line on failure) with a keyboard-operable disclosure that
+ * reveals the bounded `Instructions` card holding the exact tool output. While running the
+ * name carries the reduced-motion-aware highlight. The view model is derived only from the
+ * durable call slice, so replay renders the same row. The trigger is an unstyled library
+ * `ngx-decaf-button`, which keeps native Enter/Space activation and forwards
+ * `aria-expanded`/`aria-controls` to its inner button.
  * @class DcfChatSkillRowComponent
  * @example
  * ```html
@@ -118,18 +119,15 @@ export class DcfChatSkillRowComponent implements IDecafComponent {
   /** Whether the row is currently running. */
   readonly running = computed(() => this.view().state === 'running');
 
-  /** Icon name derived from the lifecycle state. */
-  readonly statusIcon = computed(() => {
-    switch (this.view().state) {
-      case 'ok':
-        return 'check';
-      case 'error':
-        return 'x';
-      case 'stopped':
-        return 'stop';
-      default:
-        return 'loader';
-    }
+  /**
+   * @description Summary shown beside the `Skill` title
+   * @summary The skill name normally; in the error state the first error line replaces the
+   * name, falling back to the name when the call carried no error text or output.
+   * @type {Signal<string>}
+   */
+  readonly summary = computed(() => {
+    const view = this.view();
+    return view.state === 'error' && view.errorSummary ? view.errorSummary : view.title;
   });
 
   /** Sets the expanded state and emits the change. */

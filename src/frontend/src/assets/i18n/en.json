@@ -1967,6 +1967,16 @@
         "trigger": "Select model",
         "search": "Search models…",
         "empty": "No models match your search."
+      },
+      "skill": {
+        "title": "Skill",
+        "instructions": "Instructions",
+        "state": {
+          "running": "Running",
+          "ok": "Completed",
+          "error": "Failed",
+          "stopped": "Stopped"
+        }
       }
     }
   },

@@ -210,7 +210,10 @@ export class DcfChatMessageComponent implements IDecafComponent {
   readonly hasParts = computed(() => this.parts().length > 0);
   /** Open state of each folded tool group, keyed by the group key. */
   readonly openGroups = signal<Record<string, boolean>>({});
-  /** Parts with consecutive tool calls folded when `groupTools` is on. */
+  /**
+   * Parts with consecutive non-skill tool calls folded when `groupTools` is on; a `skill`
+   * call stays its own row and breaks the surrounding group.
+   */
   readonly renderedParts = computed<Array<ChatMessageRenderRow>>(() => {
     const parts = this.parts();
     if (!this.groupTools()) {
@@ -224,10 +227,14 @@ export class DcfChatMessageComponent implements IDecafComponent {
     let index = 0;
     while (index < parts.length) {
       const part = parts[index];
-      if (part.kind === 'tool') {
+      if (part.kind === 'tool' && !this.isSkill(part as AgentChatToolPart)) {
         const group: AgentChatToolPart[] = [];
         let cursor = index;
-        while (cursor < parts.length && parts[cursor].kind === 'tool') {
+        while (
+          cursor < parts.length &&
+          parts[cursor].kind === 'tool' &&
+          !this.isSkill(parts[cursor] as AgentChatToolPart)
+        ) {
           group.push(parts[cursor] as AgentChatToolPart);
           cursor += 1;
         }
@@ -353,7 +360,9 @@ export class DcfChatMessageComponent implements IDecafComponent {
   /**
    * @description Whether a tool part is a skill invocation
    * @summary A `skill` call gets the dedicated, keyboard-operable skill row
-   * instead of the generic tool card.
+   * instead of the generic tool card, and it always renders as its own row even when
+   * `groupTools` folds the surrounding tool calls: it is never counted in a tool group
+   * and ends any group it sits between.
    * @param {AgentChatToolPart} tool The tool part.
    * @returns {boolean} `true` for a skill invocation.
    */

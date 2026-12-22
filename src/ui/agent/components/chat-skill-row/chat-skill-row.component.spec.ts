@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideTranslateService } from '@ngx-translate/core';
 import { Component, ElementRef, isSignal, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
+import { provideTranslateService } from '@ngx-translate/core';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 
 import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
@@ -49,9 +50,13 @@ function triggerOf(fixture: ComponentFixture<DcfChatSkillRowComponent>): HTMLBut
   return element(fixture).querySelector('ngx-decaf-button[data-action="trigger"] button') as HTMLButtonElement;
 }
 
-function statusIconOf(fixture: ComponentFixture<DcfChatSkillRowComponent>): DcfChatIconComponent {
-  const status = fixture.debugElement.query(By.css('[data-slot="status"]'));
-  return status.query(By.directive(DcfChatIconComponent)).componentInstance as DcfChatIconComponent;
+/** Simulates the browser's native button activation for Enter and Space in jsdom. */
+function pressKey(fixture: ComponentFixture<DcfChatSkillRowComponent>, key: 'Enter' | ' '): void {
+  const button = triggerOf(fixture);
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  const allowed = button.dispatchEvent(event);
+  if (allowed && (key === 'Enter' || key === ' ')) button.click();
+  fixture.detectChanges();
 }
 
 /**
@@ -144,31 +149,103 @@ describe('DcfChatSkillRowComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('renders the label, the resolved skill name and the collapsed state text', () => {
-    const fixture = mount({ toolInput: { name: 'summarize-release' } });
+  it('[C16] renders the skill icon, the Skill title and the requested name when collapsed', () => {
+    const fixture = mount({ toolInput: { name: 'review-pr' } });
     const host = element(fixture);
+    const icons = fixture.debugElement
+      .queryAll(By.directive(DcfChatIconComponent))
+      .map((icon) => (icon.componentInstance as DcfChatIconComponent).name());
 
+    expect(icons).toContain('sparkles');
     expect(host.querySelector('[data-slot="label"]')?.textContent?.trim()).toBe('Skill');
-    expect(host.querySelector('[data-slot="name"]')?.textContent?.trim()).toBe('summarize-release');
-    expect(host.querySelector('[data-slot="state"]')?.textContent?.trim()).toBe('running');
+    expect(host.querySelector('[data-slot="name"]')?.textContent?.trim()).toBe('review-pr');
     expect(host.querySelector('section')?.getAttribute('data-state')).toBe('running');
   });
 
-  it('renders the status icon and the state text of every reachable state', () => {
-    const cases = [
-      { status: 'queued', state: 'running', icon: 'loader' },
-      { status: 'running', state: 'running', icon: 'loader' },
-      { status: 'succeeded', state: 'ok', icon: 'check' },
-      { status: 'failed', state: 'error', icon: 'x' },
-    ] as const;
+  it('[C16] adds the running highlight class only while the call is running', () => {
+    const fixture = mount({ status: 'running', toolInput: { name: 'review-pr' } });
+    const name = element(fixture).querySelector('[data-slot="name"]') as HTMLElement;
+    const highlight = chatSkillRowTheme.highlight.split(/\s+/).filter(Boolean);
 
-    for (const entry of cases) {
-      const fixture = mount({ status: entry.status });
-      expect(statusIconOf(fixture).name()).toBe(entry.icon);
-      expect(element(fixture).querySelector('[data-slot="state"]')?.textContent?.trim()).toBe(entry.state);
-      expect(element(fixture).querySelector('section')?.getAttribute('data-state')).toBe(entry.state);
-      fixture.destroy();
+    for (const token of highlight) expect(name.classList.contains(token), token).toBe(true);
+    expect(name.getAttribute('data-running')).toBe('true');
+    expect(chatSkillRowTheme.highlight).toContain('motion-reduce:animate-none');
+
+    fixture.componentRef.setInput('status', 'succeeded');
+    fixture.detectChanges();
+    for (const token of highlight) expect(name.classList.contains(token), token).toBe(false);
+    expect(name.getAttribute('data-running')).toBeNull();
+  });
+
+  it('[C16] shows the first error line instead of the name on failure', () => {
+    const fixture = mount({
+      status: 'failed',
+      toolInput: { name: 'review-pr' },
+      error: 'boom\nstack',
+    });
+    const host = element(fixture);
+    const name = host.querySelector('[data-slot="name"]') as HTMLElement;
+
+    expect(name.textContent?.trim()).toBe('boom');
+    expect(host.textContent).not.toContain('review-pr');
+    for (const token of chatSkillRowTheme.nameError.split(/\s+/).filter(Boolean)) {
+      expect(name.classList.contains(token), token).toBe(true);
     }
+    expect(host.querySelector('[data-slot="status"]')?.textContent?.trim()).toBe('error');
+  });
+
+  it('[C17] expands a settled row into an Instructions card with the exact output in a scroll container', () => {
+    const output = '# Release checklist\n\n- Run the tests.\n- Tag the release.';
+    const fixture = mount({
+      status: 'succeeded',
+      toolInput: { name: 'review-pr' },
+      toolOutput: output,
+    });
+    const trigger = triggerOf(fixture);
+
+    trigger.click();
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const host = element(fixture);
+    const card = host.querySelector('[data-slot="instructions"]') as HTMLElement;
+    const header = card?.querySelector('[data-slot="instructions-header"]') as HTMLElement;
+    const body = card?.querySelector('[data-slot="body"]') as HTMLElement;
+
+    expect(card).not.toBeNull();
+    expect(card.getAttribute('role')).toBe('region');
+    expect(card.getAttribute('aria-label')).toBe('Instructions');
+    expect(card.id).toBe(fixture.componentInstance.contentId());
+    expect(header?.textContent?.trim()).toBe('Instructions');
+    expect(body?.textContent).toBe(output);
+    expect(card.classList.contains('max-h-[260px]')).toBe(true);
+    expect(body.classList.contains('max-h-72')).toBe(true);
+    expect(body.classList.contains('overflow-auto')).toBe(true);
+  });
+
+  it('[C19] toggles with the mouse, Enter and Space and flips aria-expanded', () => {
+    const fixture = mount({ status: 'succeeded', toolOutput: 'Instructions body' });
+    const events: boolean[] = [];
+    fixture.componentInstance.toggle.subscribe((value) => events.push(value));
+    const trigger = triggerOf(fixture);
+
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.getAttribute('aria-controls')).toBe(fixture.componentInstance.contentId());
+
+    trigger.click();
+    fixture.detectChanges();
+    expect(events).toEqual([true]);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(element(fixture).querySelector('[data-slot="instructions"]')).not.toBeNull();
+
+    pressKey(fixture, 'Enter');
+    expect(events).toEqual([true, false]);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(element(fixture).querySelector('[data-slot="instructions"]')).toBeNull();
+
+    pressKey(fixture, ' ');
+    expect(events).toEqual([true, false, true]);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('disables the trigger and renders no chevron or disclosure region without output', () => {
@@ -181,64 +258,6 @@ describe('DcfChatSkillRowComponent', () => {
     expect(trigger.getAttribute('aria-controls')).toBeNull();
     expect(host.querySelector('[data-slot="chevron"]')).toBeNull();
     expect(host.querySelector('[data-slot="instructions"]')).toBeNull();
-  });
-
-  it('expands the instructions region with the generated content id', () => {
-    const fixture = mount({ toolOutput: 'Use the release checklist.', open: true });
-    const host = element(fixture);
-    const trigger = triggerOf(fixture);
-    const region = host.querySelector('[data-slot="instructions"]') as HTMLElement;
-
-    expect(region).not.toBeNull();
-    expect(region.id).toBe(fixture.componentInstance.contentId());
-    expect(region.getAttribute('role')).toBe('region');
-    expect(region.getAttribute('data-state')).toBe('running');
-    expect(region.querySelector('[data-slot="body"]')?.textContent).toContain('Use the release checklist.');
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(trigger.getAttribute('aria-controls')).toBe(fixture.componentInstance.contentId());
-    expect(host.querySelector('[data-slot="chevron"]')).not.toBeNull();
-  });
-
-  it('renders the first error line with role alert in the error state', () => {
-    const fixture = mount({
-      status: 'failed',
-      error: 'Skill timed out after 30s\nsecond line',
-    });
-    const error = element(fixture).querySelector('[data-slot="error"]') as HTMLElement;
-
-    expect(error).not.toBeNull();
-    expect(error.getAttribute('role')).toBe('alert');
-    expect(error.textContent?.trim()).toBe('Skill timed out after 30s');
-  });
-
-  it('emits the toggle output on trigger activation and expands on the caller side', () => {
-    const fixture = mount({ toolOutput: 'Instructions' });
-    const events: boolean[] = [];
-    fixture.componentInstance.toggle.subscribe((value) => events.push(value));
-    const trigger = triggerOf(fixture);
-
-    trigger.click();
-    fixture.detectChanges();
-    expect(events).toEqual([true]);
-    expect(fixture.componentInstance.expanded()).toBe(true);
-    expect(element(fixture).querySelector('[data-slot="instructions"]')).not.toBeNull();
-
-    trigger.click();
-    fixture.detectChanges();
-    expect(events).toEqual([true, false]);
-    expect(element(fixture).querySelector('[data-slot="instructions"]')).toBeNull();
-  });
-
-  it('marks the running name while a call is in flight', () => {
-    const fixture = mount({ status: 'running' });
-    const name = element(fixture).querySelector('[data-slot="name"]') as HTMLElement;
-    expect(name.classList.contains('opacity-75')).toBe(true);
-    expect(name.getAttribute('data-running')).toBe('true');
-
-    fixture.componentRef.setInput('status', 'succeeded');
-    fixture.detectChanges();
-    expect(name.classList.contains('opacity-75')).toBe(false);
-    expect(name.getAttribute('data-running')).toBeNull();
   });
 
   it('joins the theme root with the caller className in elementClass', () => {
@@ -263,24 +282,34 @@ describe('DcfChatSkillRowComponent', () => {
   });
 
   it('renders every theme slot through the DOM', () => {
-    const open = element(mount({ toolInput: { name: 'review-changes' }, toolOutput: 'Check the files.', open: true }));
+    const open = element(
+      mount({
+        status: 'succeeded',
+        toolInput: { name: 'review-pr' },
+        toolOutput: 'Check the files.',
+        open: true,
+      })
+    );
     for (const [slot, classes] of Object.entries({
       root: chatSkillRowTheme.root,
       trigger: chatSkillRowTheme.trigger,
       label: chatSkillRowTheme.label,
       separator: chatSkillRowTheme.separator,
       name: chatSkillRowTheme.name,
-      nameRunning: chatSkillRowTheme.nameRunning,
-      status: chatSkillRowTheme.status,
       chevron: chatSkillRowTheme.chevron,
       instructions: chatSkillRowTheme.instructions,
+      instructionsHeader: chatSkillRowTheme.instructionsHeader,
       body: chatSkillRowTheme.body,
     }))
       expectSlotRendered(open, classes, slot);
 
+    const running = element(mount({ status: 'running' }));
+    expectSlotRendered(running, chatSkillRowTheme.highlight, 'highlight');
+    expectSlotRendered(running, chatSkillRowTheme.status, 'status');
+
     const failed = element(mount({ status: 'failed', error: 'boom', toolOutput: 'x', open: true }));
-    expectSlotRendered(failed, chatSkillRowTheme.error, 'error');
-    expectSlotRendered(failed, chatSkillRowTheme.instructionsError, 'instructionsError');
+    expectSlotRendered(failed, chatSkillRowTheme.nameError, 'nameError');
+    expectSlotRendered(failed, chatSkillRowTheme.bodyError, 'bodyError');
   });
 
   it('renders every state accent through the DOM', () => {
