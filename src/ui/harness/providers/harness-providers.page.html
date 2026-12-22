@@ -29,15 +29,17 @@
           {{ 'harness.ai.providers.mtd' | translate }}
         </span>
       }
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.button + ' ' + theme.importButton"
-        data-testid="providers-import"
-        (clickEvent)="importConfig.emit()"
-      >
-        {{ 'harness.ai.providers.importConfig' | translate }}
-      </ngx-decaf-button>
+      @if (providerManagement()) {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.button + ' ' + theme.importButton"
+          data-testid="providers-import"
+          (clickEvent)="importConfig.emit()"
+        >
+          {{ 'harness.ai.providers.importConfig' | translate }}
+        </ngx-decaf-button>
+      }
       <span [class]="theme.count">
         <span class="sr-only">
           {{ 'harness.ai.providers.count' | translate }}
@@ -147,6 +149,11 @@
                     <summary [class]="theme.settingsSummary">
                       {{ 'harness.ai.providers.settings' | translate }}
                     </summary>
+                    @if (!providerSettingsEditable(provider)) {
+                      <p [class]="theme.fieldHint" data-slot="settings-readonly" role="note">
+                        {{ 'harness.ai.providers.settingsReadOnly' | translate }}
+                      </p>
+                    }
                     <form novalidate [class]="theme.settingsForm" data-slot="settings-form" (submit)="saveSettings(provider, $event)">
                       <div
                         [class]="theme.fieldset"
@@ -184,6 +191,7 @@
                                   [value]="settingValue(provider, field)"
                                   [translatable]="false"
                                   [placeholder]="field.label"
+                                  [disabled]="!providerSettingsEditable(provider)"
                                   [ariaDescribedBy]="
                                     field.description ? descriptionId(index, field.key) : ''
                                   "
@@ -196,6 +204,7 @@
                                   [name]="field.key"
                                   [className]="theme.checkbox"
                                   [checked]="field.default === true"
+                                  [disabled]="!providerSettingsEditable(provider)"
                                   [ariaDescribedBy]="
                                     field.description ? descriptionId(index, field.key) : ''
                                   "
@@ -210,6 +219,7 @@
                                   [className]="theme.input"
                                   [value]="''"
                                   [placeholder]="'harness.ai.providers.secretPlaceholder'"
+                                  [disabled]="!providerSettingsEditable(provider)"
                                   [ariaDescribedBy]="secretHintId(index, field.key)"
                                 ></ngx-decaf-password-field>
                                 <p [class]="theme.fieldHint" [id]="secretHintId(index, field.key)">
@@ -224,6 +234,7 @@
                                   [className]="theme.input"
                                   [placeholder]="field.placeholder || ''"
                                   [value]="defaultText(field)"
+                                  [disabled]="!providerSettingsEditable(provider)"
                                   [ariaDescribedBy]="
                                     field.description ? descriptionId(index, field.key) : ''
                                   "
@@ -245,13 +256,30 @@
                           </div>
                         }
                       </div>
-                      <ngx-decaf-button
-                        type="submit"
-                        [unstyled]="true"
-                        [className]="theme.button"
-                      >
-                        {{ 'harness.ai.providers.save' | translate }}
-                      </ngx-decaf-button>
+                      @if (providerSettingsEditable(provider)) {
+                        <ngx-decaf-button
+                          type="submit"
+                          [unstyled]="true"
+                          [className]="theme.button"
+                          data-testid="provider-settings-save"
+                          [disabled]="settingsSaving()"
+                        >
+                          @if (settingsSaving()) {
+                            <ngx-decaf-spinner
+                              name="crescent"
+                              size="small"
+                              aria-hidden="true"
+                              [label]="'harness.ai.providers.saving' | translate"
+                            ></ngx-decaf-spinner>
+                          }
+                          {{
+                            (settingsSaving()
+                              ? 'harness.ai.providers.saving'
+                              : 'harness.ai.providers.save'
+                            ) | translate
+                          }}
+                        </ngx-decaf-button>
+                      }
                     </form>
                   </details>
                 }
@@ -504,15 +532,17 @@
           {{ 'harness.ai.providers.routingNote' | translate }}
         </p>
 
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="theme.button + ' ' + theme.addButton"
-          data-testid="providers-add"
-          (clickEvent)="addProvider.emit()"
-        >
-          {{ 'harness.ai.providers.addProvider' | translate }}
-        </ngx-decaf-button>
+        @if (providerManagement()) {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.button + ' ' + theme.addButton"
+            data-testid="providers-add"
+            (clickEvent)="addProvider.emit()"
+          >
+            {{ 'harness.ai.providers.addProvider' | translate }}
+          </ngx-decaf-button>
+        }
 
         @if (providerManagement()) {
           <ngx-decaf-harness-provider-manager

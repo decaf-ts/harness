@@ -1,5 +1,7 @@
 <ngx-decaf-harness-providers-page
   [modelProviders]="providers()"
   [providerManagement]="providerManagement()"
+  [settingsEditableIds]="editableProviderIds()"
+  [settingsSaving]="saving()"
   (settingsSave)="handleSettingsSave($event)"
 />

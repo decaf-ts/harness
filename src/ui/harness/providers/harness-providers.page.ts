@@ -15,6 +15,7 @@ import {
   DcfPasswordFieldComponent,
   DcfProgressComponent,
   DcfSelectComponent,
+  DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
@@ -160,7 +161,13 @@ let nextProvidersId = 0;
  * secret inputs are cleared from the DOM after emitting, and secret
  * (`type: "secret"`) fields always render the
  * `harness.ai.providers.secretPlaceholder` i18n placeholder, ignoring any
- * provider-supplied `field.placeholder`.
+ * provider-supplied `field.placeholder`. Providers not listed in
+ * {@link HarnessProvidersPage.settingsEditableIds} render their settings
+ * read-only with a translated note and no Save action; while
+ * {@link HarnessProvidersPage.settingsSaving} is true the Save button is
+ * disabled with a loader while the fields stay editable. The Import config and
+ * Add provider actions render only with
+ * {@link HarnessProvidersPage.providerManagement} on.
  *
  * @example
  * ```html
@@ -186,6 +193,7 @@ let nextProvidersId = 0;
     DcfPasswordFieldComponent,
     DcfProgressComponent,
     DcfSelectComponent,
+    DcfSpinnerComponent,
     DcfTranslatePipe,
     HarnessProviderManagerComponent,
   ],
@@ -222,11 +230,23 @@ export class HarnessProvidersPage {
   readonly budget = input<HarnessProvidersBudget | null>(null);
   /**
    * Whether to render the embedded {@link HarnessProviderManagerComponent}
-   * add/edit/remove/test/set-default surface. Defaults to `false`; a host turns
-   * it on only when the `providers` plugin is enabled so a disabled plugin shows
-   * no management controls.
+   * add/edit/remove/test/set-default surface and the Import config and Add
+   * provider actions. Defaults to `false`; a host turns it on only when the
+   * `providers` plugin is enabled so a disabled plugin shows no management
+   * controls.
    */
   readonly providerManagement = input(false);
+  /**
+   * Ids of the providers whose settings form can be saved. `null` keeps every
+   * provider editable; an empty list or a list without the provider id renders
+   * that provider's settings read-only with the translated note.
+   */
+  readonly settingsEditableIds = input<readonly string[] | null>(null);
+  /**
+   * Whether a provider settings save is in flight: the Save button is disabled
+   * with a loader while the fields stay editable.
+   */
+  readonly settingsSaving = input(false);
   /** Persisted provider records rendered by the manager. */
   readonly providerRecords = input<readonly HarnessProviderView[]>([]);
   /** Current default provider/model, used to badge and preselect the manager. */
@@ -694,17 +714,32 @@ export class HarnessProvidersPage {
   }
 
   /**
+   * @description Whether one provider's settings form is editable.
+   * @summary `true` when {@link HarnessProvidersPage.settingsEditableIds} is
+   * `null` or lists the provider id; otherwise the form renders read-only.
+   * @param {HarnessModelProvider} provider - the provider being configured.
+   * @returns {boolean} `true` when the settings form accepts a save.
+   */
+  providerSettingsEditable(provider: HarnessModelProvider): boolean {
+    const ids = this.settingsEditableIds();
+    return ids === null || ids.includes(provider.id);
+  }
+
+  /**
    * @description Read a submitted settings form and emit the coerced values.
-   * @summary Prevents the native submit, coerces each declared field according
-   * to its type (booleans from presence, numbers from finite parsing, secrets
-   * only when non-empty), clears password inputs from the DOM, and emits
-   * {@link HarnessProvidersPage.settingsSave}.
+   * @summary Prevents the native submit, ignores read-only providers and
+   * submits while {@link HarnessProvidersPage.settingsSaving} is true, coerces
+   * each declared field according to its type (booleans from presence, numbers
+   * from finite parsing, secrets only when non-empty), clears password inputs
+   * from the DOM, and emits {@link HarnessProvidersPage.settingsSave}.
    * @param {HarnessModelProvider} provider - the provider being configured.
    * @param {Event} event - the form submit event.
    * @returns {void}
    */
   saveSettings(provider: HarnessModelProvider, event: Event): void {
     event.preventDefault();
+    if (!this.providerSettingsEditable(provider) || this.settingsSaving())
+      return;
     const form = event.target as HTMLFormElement | null;
     if (!form) return;
     const data = new FormData(form);

@@ -377,6 +377,10 @@
       }
     },
     "ai": {
+      "providers": {
+        "settingsReadOnly": "Estas definições pertencem à configuração do fornecedor e não podem ser alteradas aqui.",
+        "saving": "A guardar…"
+      },
       "budget": {
         "title": "Orçamentos e limites",
         "subtitle": "Defina o limite de gasto, os limites de aviso e de paragem e os limites por fornecedor. O medidor de utilização lê o orçamento persistido no servidor.",

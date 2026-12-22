@@ -377,6 +377,10 @@
       }
     },
     "ai": {
+      "providers": {
+        "settingsReadOnly": "These settings come from the provider configuration and cannot be changed here.",
+        "saving": "Saving…"
+      },
       "budget": {
         "title": "Budgets & caps",
         "subtitle": "Set the spend limit, warning and hard-stop thresholds, and per-provider caps. The usage meter reads the persisted budget from the server.",

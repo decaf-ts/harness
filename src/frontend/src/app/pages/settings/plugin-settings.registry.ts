@@ -223,6 +223,9 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
     load: async (api) => ({
       modelProviders: await api.aiProviders().catch(() => []),
       providerManagement: false,
+      editableProviderIds: (
+        await api.listCustomProviders().catch(() => [])
+      ).map((provider) => provider.id),
     }),
   },
   {

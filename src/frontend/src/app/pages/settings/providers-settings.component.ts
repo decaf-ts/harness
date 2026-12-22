@@ -1,11 +1,13 @@
 /**
  * @module app/pages/settings/providers-settings.component
  * @description Host of the providers settings section for the settings page.
- * @summary Renders the presentational `HarnessProvidersPage` and handles its `settingsSave`
- * output: a save calls `PUT /providers/:id/settings`, then re-reads the provider catalogue and
- * shows a success or error toast. The other page outputs (`addProvider`, `importConfig` and the
- * provider-management events) are not handled here; the settings page mounts the catalogue with
- * `providerManagement` false, so those events have no subscriber.
+ * @summary Renders the presentational `HarnessProvidersPage` with the loaded catalogue, marks
+ * only user-managed provider ids as settings-editable (built-in provider settings render
+ * read-only because no API persists them), and handles its `settingsSave` output one save at a
+ * time: a save calls `PUT /providers/:id/settings`, keeps the Save button disabled with a loader
+ * while the fields stay editable, then re-reads the provider catalogue and shows a success or
+ * error toast. The other page outputs (`addProvider`, `importConfig` and the provider-management
+ * events) are hidden while `providerManagement` is false, so they have no subscriber here.
  * @class ProvidersSettingsComponent
  * @memberOf module:app/pages/settings/providers-settings.component
  */
@@ -32,6 +34,7 @@ import { asError } from "../../utils/errors";
   standalone: true,
   imports: [HarnessProvidersPage],
   templateUrl: "./providers-settings.component.html",
+  host: { "[attr.aria-busy]": "saving() || null" },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProvidersSettingsComponent {
@@ -43,6 +46,14 @@ export class ProvidersSettingsComponent {
   readonly modelProviders = input<readonly unknown[]>([]);
   /** Whether to render the embedded provider management surface. */
   readonly providerManagement = input(false);
+  /**
+   * Ids of the user-managed providers whose settings can be saved through
+   * `PUT /providers/:id/settings`; every other provider renders read-only.
+   */
+  readonly editableProviderIds = input<readonly string[]>([]);
+
+  /** Whether one provider settings save is in flight. */
+  readonly saving = signal(false);
 
   /** Catalogue re-read after a settings save; `null` until one succeeds. */
   private readonly refreshed = signal<readonly unknown[] | null>(null);
@@ -58,12 +69,16 @@ export class ProvidersSettingsComponent {
 
   /**
    * @description Persist one provider settings form through the providers endpoint.
-   * @summary Sends the emitted provider id and values to `PUT /providers/:id/settings`; on
-   * success re-reads the catalogue and shows a success toast, on failure shows an error toast.
+   * @summary Accepts one save at a time: a submit while {@link saving} is true is ignored. Sends
+   * the emitted provider id and values to `PUT /providers/:id/settings` within the settings
+   * request bound; on success re-reads the catalogue and shows a success toast, on failure shows
+   * an error toast. The pending state releases in every outcome.
    * @param {HarnessProviderSettingsSave} event - Provider id and coerced settings values.
    * @returns {Promise<void>} Resolves when the request and its refresh settle.
    */
   async handleSettingsSave(event: HarnessProviderSettingsSave): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
     try {
       await withinLimit(
         this.api.saveProviderSettings(event.providerId, event.values)
@@ -81,6 +96,8 @@ export class ProvidersSettingsComponent {
       void getNgxToast().error(
         `${this.translate.instant("main.settingsSaveError")} ${asError(error).message}`
       );
+    } finally {
+      if (!this.destroyed()) this.saving.set(false);
     }
   }
 }
