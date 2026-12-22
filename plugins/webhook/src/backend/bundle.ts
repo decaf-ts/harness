@@ -1,23 +1,31 @@
 /**
  * @module harness-webhook/backend/bundle
  * @description Bundle registration of the webhook plugin.
- * @summary Initializes the `harness-webhooks` runtime with the host session,
+ * @summary Registers the stored settings model, initializes the `harness-webhooks` runtime with the host session,
  * agent, workspace and preset services, registers the raw GitHub ingress route
  * (`POST /webhooks/github/:segment`) and the local-only settings controller,
- * and keeps the live configuration updated through `onConfigChange`.
+ * The deployment's configuration and `onConfigChange` set only the values used while no
+ * settings row exists.
  */
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { defineBundle } from "@decaf-ts/integrations/plugins/sdk";
+import { expose } from "@decaf-ts/for-nest";
 import type { PluginContext } from "@decaf-ts/ui-decorators/plugin";
 import type { WebhookSettings } from "../shared/contracts.js";
-import { normalizeWebhookSettings } from "../shared/settings.js";
+import { WebhookSettingsForm } from "../shared/models/WebhookSettingsForm.js";
+import { WebhookSettingsService } from "./services/WebhookSettingsService.js";
 import { GithubWebhookController } from "./github/GithubWebhookController.js";
 import { WebhookSettingsController } from "./http/WebhookSettingsController.js";
 import { WebhookRuntimeService } from "./services/WebhookRuntimeService.js";
 
+// The row decides what may enter: no generated route. Applied here, as `shared/` cannot import
+// for-nest.
+expose("never")(WebhookSettingsForm);
+
 interface WebhookBundleContext {
+  registerModel(model: unknown): () => void;
   config?: Readonly<Record<string, unknown>>;
   onConfigChange?: (
     handler: (
@@ -76,14 +84,12 @@ export const webhookBundle = defineBundle({
   name: "webhook",
   async register(context: PluginContext): Promise<void> {
     const ctx = context as unknown as WebhookBundleContext;
-    let currentSettings: WebhookSettings = normalizeWebhookSettings(ctx.config);
-    const getSettings = (): WebhookSettings => currentSettings;
+    ctx.effect(ctx.registerModel(WebhookSettingsForm));
+    const settings = Service.get<WebhookSettingsService>("harness-webhook-settings");
+    await settings.configure(ctx.config, ctx.context as any);
+    const getSettings = (): WebhookSettings => settings.snapshot();
     if (typeof ctx.onConfigChange === "function") {
-      ctx.effect(
-        ctx.onConfigChange((config) => {
-          currentSettings = normalizeWebhookSettings(config);
-        })
-      );
+      ctx.effect(ctx.onConfigChange((config) => settings.configureSeed(config)));
     }
     const runtime = Service.get<WebhookRuntimeService>("harness-webhooks");
     const disposeRuntime = runtime.initialize({

@@ -178,6 +178,10 @@ export class GitClient implements IGitTransport {
     return this.get(workspaceId, "config");
   }
 
+  setRedaction(workspaceId: string, redactDiff: boolean): Promise<unknown> {
+    return this.post(workspaceId, "redaction", { redactDiff });
+  }
+
   subscribeChanges(workspaceId: string, onChange: () => void): () => void {
     const headers: Record<string, string> = {};
     if (this.options.token) headers["Authorization"] = `Bearer ${this.options.token}`;

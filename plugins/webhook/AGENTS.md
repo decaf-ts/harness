@@ -5,13 +5,19 @@
 
 ## Boundaries
 
-- `src/shared/` holds pure, isomorphic contracts and settings validation. It
+- `src/shared/` holds pure, isomorphic contracts, settings validation and the
+  settings model `WebhookSettingsForm` (form of the page and stored row). It
   never imports `node:*` or Nest.
 - `src/backend/` holds signature verification, the raw-body GitHub ingress
-  controller, the always-served settings controller, and the fire-and-forget
-  `WebhookRuntimeService` (`harness-webhooks`).
-- `src/ui/` holds the Angular Webhooks settings section and its transport. It
-  imports only `../shared` and never `../backend`.
+  controller, the always-served settings controller, `WebhookSettingsService`
+  (`harness-webhook-settings`), and the fire-and-forget `WebhookRuntimeService`
+  (`harness-webhooks`).
+- Settings are one row (`harness_webhook_settings`), read with
+  `GET /webhooks/settings` and saved with `POST /webhooks/settings`; a save
+  applies at once. The plugin configuration is only the value while no row
+  exists. The model is `@expose("never")`.
+- `src/ui/` holds the settings HTTP client; the settings card draws the page
+  from the shared model. It imports only `../shared` and never `../backend`.
 - Do not import host internals. Use `@decaf-ts/integrations/plugins/sdk`,
   `@decaf-ts/ui-decorators/plugin`, and host `BundleContext` services.
 - Every registration is disposable through the host context.

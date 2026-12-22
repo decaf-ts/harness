@@ -25,11 +25,15 @@ set `HARNESS__AUTH__TOKEN`, and send a `Host` header the server accepts.
 
 ## Settings
 
-Configure **Settings > Webhooks** (or the plugin config route): `Enable GitHub
+Configure **Settings > Webhooks**: `Enable GitHub
 webhook`, `Source id`, `Path` (`/webhooks/github/<segment>`), `Secret
 environment variable` (the secret value itself is never shown or stored) and
 `Max body (bytes)` (1 024-26 214 400). Registered rule ids are listed read
 only.
+
+A save goes to `POST /webhooks/settings`, applies without a restart and is kept
+in the harness persistence (`harness_webhook_settings`, one row, no generated
+route). The plugin configuration is only the initial value while no row exists.
 
 ## Model tools and the local-user boundary
 
@@ -38,14 +42,14 @@ The manifest marks this plugin `localUserOnly: true`. The model-facing
 `remove` and `update_config` for it with a 403 `PluginLocalOnlyError`, and
 non-local peers get 403 from its settings and config routes. The configured
 secret is read from the named environment variable at request time and is never
-stored or returned; the environment variable name itself is not a secret and is
-listed in the plugin config status.
+stored or returned; the environment variable name itself is not a secret.
 
 Because the model may still have an unsandboxed shell as the same OS user, the
 following stay open and are not closable by this plugin:
 
 - direct file writes by that shell to the harness plugin config store under
-  `HARNESS__HOME`; `fs_write` is workspace-confined, an unsandboxed shell is not;
+  `HARNESS__HOME` or to the settings row under the persistence root (file
+  adapter); `fs_write` is workspace-confined, an unsandboxed shell is not;
 - loopback HTTP calls from that shell to the plugin config, enable/disable and
   settings routes when the server has no `HARNESS__AUTH__TOKEN` configured,
   because the peer-address check cannot distinguish the model's shell from the

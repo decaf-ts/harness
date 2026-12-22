@@ -68,6 +68,47 @@ describe("DcfHarnessGitDiffComponent", () => {
     await until(() => expect(kinds()).toEqual(["added"]));
   });
 
+  it("applies the saved redaction choice, and a choice made on the page wins over a late one", async () => {
+    const transport = fakeTransport();
+    const answers: ((config: unknown) => void)[] = [];
+    transport.config.mockImplementation((() => new Promise((resolve) => answers.push(resolve))) as never);
+    await TestBed.configureTestingModule({
+      imports: [DcfHarnessGitDiffComponent, TranslateModule.forRoot()],
+    }).compileComponents();
+    const op = { id: "1", callId: "c1", kind: "write", path: "a.ts", time: 0, running: false, isError: false, content: "password: hunter2" };
+    const saved = { autoIsolate: false, autoBaseline: "current", worktreesHome: "/w", redactDiff: false };
+    const mount = () => {
+      const fixture = TestBed.createComponent(DcfHarnessGitDiffComponent);
+      fixture.componentRef.setInput("transport", transport);
+      fixture.componentRef.setInput("workspaceId", "w1");
+      fixture.componentRef.setInput("target", { kind: "op", op });
+      return fixture;
+    };
+    const text = (fixture: ReturnType<typeof mount>) => (fixture.nativeElement as HTMLElement).textContent;
+    const until = (fixture: ReturnType<typeof mount>, assert: () => void) =>
+      vi.waitFor(() => {
+        fixture.detectChanges();
+        assert();
+      });
+
+    const first = mount();
+    await until(first, () => expect(answers).toHaveLength(1));
+    expect(text(first)).not.toContain("hunter2");
+    answers[0](saved);
+    await until(first, () => expect(text(first)).toContain("hunter2"));
+
+    const second = mount();
+    await until(second, () => expect(answers).toHaveLength(2));
+    const toggle = (second.nativeElement as HTMLElement).querySelector('[data-testid="git-diff-redaction"]') as HTMLElement;
+    const press = () => (toggle.querySelector("button") ?? toggle).click();
+    press();
+    press();
+    answers[1](saved);
+    await second.whenStable();
+    second.detectChanges();
+    expect(text(second)).not.toContain("hunter2");
+  });
+
   it("says that an untracked binary file is binary", async () => {
     const transport = fakeTransport();
     transport.diff.mockResolvedValue({ diff: "" });

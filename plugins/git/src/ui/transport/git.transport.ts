@@ -89,6 +89,8 @@ export interface IGitTransport {
     target?: GitTarget
   ): Promise<GitWorktreeRemoveResult>;
   config(workspaceId: string): Promise<GitFeatureConfig>;
+  /** Saves whether the diff viewer masks secrets. */
+  setRedaction(workspaceId: string, redactDiff: boolean): Promise<unknown>;
   /** Live branch-state changes of one workspace (SSE `change`); returns the disposer. */
   subscribeChanges(workspaceId: string, onChange: () => void): () => void;
   suggestInfo(workspaceId: string): Promise<GitSuggestInfo>;

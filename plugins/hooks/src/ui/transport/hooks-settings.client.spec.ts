@@ -128,10 +128,7 @@ describe("HooksSettingsClient", () => {
       ],
       ["http://127.0.0.1:3999/hooks/trust", "POST"],
       ["http://127.0.0.1:3999/hooks/trust", "DELETE"],
-      [
-        `http://127.0.0.1:3999/plugins/${encodeURIComponent(HOOKS_PLUGIN_PACKAGE)}/config`,
-        "POST",
-      ],
+      ["http://127.0.0.1:3999/hooks/settings", "POST"],
       [
         `http://127.0.0.1:3999/plugins/${encodeURIComponent(HOOKS_PLUGIN_PACKAGE)}/enable`,
         "POST",
@@ -147,9 +144,7 @@ describe("HooksSettingsClient", () => {
       workspace: "/tmp/ws",
       sourceId: "project",
     });
-    expect(JSON.parse(String(calls[3].init?.body))).toEqual({
-      config: SETTINGS,
-    });
+    expect(JSON.parse(String(calls[3].init?.body))).toEqual(SETTINGS);
     expect(calls[4].init?.body).toBeUndefined();
     for (const call of calls) {
       expect(headersOf(call)["Authorization"]).toBe("Bearer tok-123");

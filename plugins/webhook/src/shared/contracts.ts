@@ -4,7 +4,7 @@
  * the Webhooks settings section.
  */
 
-/** Persisted webhook plugin configuration. The secret value is never stored. */
+/** Webhook plugin settings. The secret value is never stored. */
 export interface WebhookSettings {
   /** Master switch: while false the ingress answers 404. */
   enabled: boolean;
@@ -100,8 +100,8 @@ export interface WebhookPluginStatus {
 export interface WebhookSettingsTransport {
   /** Read the effective settings and registered rule ids. */
   settings(): Promise<WebhookSettingsResponse>;
-  /** Save the plugin configuration through the config route. */
-  saveConfig(config: WebhookSettings): Promise<WebhookPluginStatus>;
+  /** Save the settings; they apply without a restart. */
+  saveConfig(config: WebhookSettings): Promise<WebhookSettingsResponse>;
   /** Enable the webhook plugin (used when the toggle turns it on while off). */
   enablePlugin(): Promise<WebhookPluginStatus>;
   /** Read the webhook plugin status, including its saved configuration. */

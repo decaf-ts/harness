@@ -4,7 +4,7 @@ import { autoIsolationTarget } from "./auto-isolation";
 describe("autoIsolationTarget", () => {
   const setup = (autoIsolate = true) => {
     const transport = fakeTransport();
-    transport.config.mockResolvedValue({ autoIsolate, autoBaseline: "current", worktreesHome: "/w/.trees" });
+    transport.config.mockResolvedValue({ autoIsolate, autoBaseline: "current", worktreesHome: "/w/.trees", redactDiff: true });
     const createWorkspace = vi.fn(async () => "w2");
     return {
       transport,

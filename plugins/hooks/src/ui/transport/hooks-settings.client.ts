@@ -2,8 +2,8 @@
  * @module harness-hooks/ui/transport/hooks-settings.client
  * @description Fetch client for the hooks plugin REST surface.
  * @summary Implements {@link HooksSettingsTransport} over `GET /hooks/sources`,
- * `POST`/`DELETE /hooks/trust`, the plugin config and enable routes, and
- * `GET /plugins` for the saved plugin status. Every request carries the bearer
+ * `POST`/`DELETE /hooks/trust`, `POST /hooks/settings`, the plugin enable route,
+ * and `GET /plugins` for the plugin status. Every request carries the bearer
  * token when one is configured; failures surface as harness errors.
  */
 import { HarnessError } from "@decaf-ts/harness/shared";
@@ -157,17 +157,12 @@ export class HooksSettingsClient implements HooksSettingsTransport {
   }
 
   /**
-   * @description Save the hooks plugin configuration
+   * @description Save the hooks settings
    * @param {HooksSettings} config - full settings document.
-   * @return {Promise<HookPluginStatus>} the updated plugin status.
+   * @return {Promise<object>} `{ settings }` as saved.
    */
-  async saveConfig(config: HooksSettings): Promise<HookPluginStatus> {
-    const payload = await this.request(
-      "POST",
-      `/plugins/${encodeURIComponent(HOOKS_PLUGIN_PACKAGE)}/config`,
-      { config }
-    );
-    return mapPluginStatus(payload) ?? { enabled: config.enabled };
+  async saveConfig(config: HooksSettings): Promise<{ settings: HooksSettings }> {
+    return (await this.request("POST", "/hooks/settings", config)) as { settings: HooksSettings };
   }
 
   /**

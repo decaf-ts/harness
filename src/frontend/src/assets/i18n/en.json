@@ -2970,14 +2970,6 @@
       }
     },
     "webhooks": {
-      "title": "Webhooks",
-      "hint": "Configure the signed GitHub webhook ingress and inspect the registered rule ids.",
-      "loading": "Loading webhooks settings...",
-      "loadError": "Could not load webhooks settings: {message}",
-      "retry": "Retry",
-      "offHint": "The webhook plugin is off. Enable it to open the GitHub ingress route and list rules.",
-      "saveError": "Could not save webhooks settings: {message}",
-      "saved": "Webhook settings saved.",
       "enabled": "Enable GitHub webhook",
       "source": "Source id",
       "sourceHint": "Adapter instance id carried to rules.",
@@ -2987,16 +2979,7 @@
       "secretEnvHint": "Name of the server environment variable holding the shared secret. The value is never stored or shown.",
       "maxBodyBytes": "Max body (bytes)",
       "maxBodyHint": "Raw body ceiling from 1024 to 26214400 bytes.",
-      "rulesTitle": "Registered rules",
-      "noRules": "No rules registered.",
-      "save": "Save",
-      "errors": {
-        "invalid-boolean": "Must be a checkbox value.",
-        "invalid-source": "Use letters, digits, dots, underscores or dashes.",
-        "invalid-path": "Use /webhooks/github/ and one segment of letters, digits, dot, underscore or dash.",
-        "invalid-secret-env": "Use an uppercase environment variable name.",
-        "invalid-max-body": "Use a whole number from 1024 to 26214400."
-      }
+      "rulesTitle": "Registered rules"
     },
     "commands": {
       "title": "Commands",

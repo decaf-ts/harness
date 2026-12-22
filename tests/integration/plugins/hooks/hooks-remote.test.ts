@@ -125,6 +125,12 @@ describe("hooks routes remote caller integration", () => {
     expect(remoteWebhookSettings.status).toBe(403);
     expect(remoteWebhookSettings.text).toContain("local machine");
 
+    for (const path of ["/hooks/settings", "/webhooks/settings"]) {
+      const save = await postJson(`${remoteBase}${path}`, { enabled: true }, bearer);
+      expect(save.status).toBe(403);
+      expect(save.text).toContain("local machine");
+    }
+
     const localSources = await request(`${loopbackBase}/hooks/sources`, {
       headers: bearer,
     });

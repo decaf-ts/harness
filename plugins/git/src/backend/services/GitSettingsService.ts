@@ -79,6 +79,7 @@ export class GitSettingsService extends Service {
     const row = defaultGitSettingsRow({
       id: GIT_SETTINGS_ID,
       ...values,
+      redactDiff: current.redactDiff !== false,
       updatedAt: Date.now(),
     });
     const saved = await this.repo().update(row, ...ctxArgs);
@@ -112,11 +113,39 @@ export class GitSettingsService extends Service {
     const row = defaultGitSettingsRow({
       id: GIT_SETTINGS_ID,
       ...values,
+      redactDiff: current.redactDiff !== false,
       updatedAt: Date.now(),
     });
     const saved = await this.repo().update(row, ...ctxArgs);
     log.info("Updated git settings");
     return this.project(saved);
+  }
+
+  /**
+   * @description Whether the diff viewer masks secrets
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<boolean>} true unless the person chose to show them.
+   * @method
+   */
+  async redactDiff(...args: MaybeContextualArg<any>): Promise<boolean> {
+    await this.logCtx(args, "redactDiff", true);
+    return (await this.ensure(...args)).redactDiff !== false;
+  }
+
+  /**
+   * @description Save whether the diff viewer masks secrets
+   * @param {boolean} redactDiff - true to mask them.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<boolean>} the saved choice.
+   * @method
+   */
+  async setRedactDiff(redactDiff: boolean, ...args: MaybeContextualArg<any>): Promise<boolean> {
+    const { log, ctxArgs } = (await this.logCtx(args, "setRedactDiff", true)).for(this.setRedactDiff);
+    const current = await this.ensure(...args);
+    const row = new GitSettings({ ...current, redactDiff, updatedAt: Date.now() });
+    const saved = await this.repo().update(row, ...ctxArgs);
+    log.info("Saved the diff redaction choice", { redactDiff });
+    return saved.redactDiff !== false;
   }
 
   private project(row: GitSettings): GitSettingsValues {

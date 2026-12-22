@@ -1,0 +1,140 @@
+/**
+ * One server life of the restart suite, in a process of its own, so that nothing survives between
+ * two lives except the data root. Run as `node restart-driver.mjs <save|read|legacy> <workspaceDir>`
+ * with `PERSISTENCE__ROOT`, `HOME` and `HARNESS__HOME` on temporary folders; prints one JSON line.
+ */
+import "reflect-metadata";
+import process from "node:process";
+import { ModelService } from "@decaf-ts/core";
+import { bootstrapHarnessServer } from "../../../../lib/esm/server/bootstrap.js";
+
+const [phase, workspaceDir] = process.argv.slice(2);
+const server = await bootstrapHarnessServer({
+  persistence: { adapter: "fs", alias: "restart" },
+  port: 0,
+  host: "127.0.0.1",
+  patchPath: false,
+  pluginRoots: [],
+  enabledPlugins: ["webhook", "hooks", "git"].map((id) => `@decaf-ts/harness-${id}`),
+});
+await server.listen();
+const base = `http://127.0.0.1:${server.app.getHttpServer().address().port}`;
+
+async function call(path, method = "GET", body) {
+  const response = await fetch(base + path, {
+    method,
+    headers: { "content-type": "application/json" },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = undefined;
+  }
+  return { status: response.status, body: json };
+}
+
+const WEBHOOK = {
+  enabled: true,
+  source: "kept",
+  path: "/webhooks/github/kept",
+  secretEnv: "KEPT_SECRET_ENV",
+  maxBodyBytes: 2048,
+};
+const HOOKS = {
+  enabled: true,
+  defaultTimeoutSec: 42,
+  stderrSummaryMaxChars: 321,
+  maxStopContinuations: 2,
+  envPassthrough: ["KEPT_NAME"],
+  projectDir: "",
+  pluginRoot: "",
+  sources: [{ id: "mine", scope: "user", dialect: "codex", path: "~/kept.json" }],
+};
+const SKILLS = {
+  catalogDescriptionMaxLength: 123,
+  excludedSkills: ["left-out"],
+  customRoots: ["/tmp/a,b"],
+  watch: false,
+};
+
+async function writeOldGroup(catalogDescriptionMaxLength) {
+  const { HARNESS_SETTINGS_ID, Settings } = await import("../../../../lib/esm/server/models/Settings.js");
+  const general = ModelService.forModel(Settings);
+  const row = await general.read(HARNESS_SETTINGS_ID);
+  const skills = { ...SKILLS, catalogDescriptionMaxLength };
+  await general.update(new Settings({ id: row.id, values: { ...row.values, skills }, updatedAt: new Date() }));
+}
+
+const out = {};
+async function item(name, task) {
+  try {
+    out[name] = await task();
+  } catch (error) {
+    out[name] = { error: String(error?.stack ?? error) };
+  }
+}
+
+const workspaceId =
+  (await call("/workspaces", "POST", { path: workspaceDir })).body?.workspace?.workspaceId;
+const git = `/workspaces/${workspaceId}/git`;
+
+if (phase === "save") {
+  await item("webhook", async () => ({
+    invalid: (await call("/webhooks/settings", "POST", { ...WEBHOOK, secretEnv: "not a name" })).status,
+    unknown: (await call("/webhooks/settings", "POST", { ...WEBHOOK, secret: "value" })).status,
+    saved: (await call("/webhooks/settings", "POST", WEBHOOK)).status,
+    // Applied without a restart: the new path is served (400 for the missing headers, not 404).
+    ingress: (await call(WEBHOOK.path, "POST", {})).status,
+  }));
+  await item("hooks", async () => ({
+    invalid: (await call("/hooks/settings", "POST", { ...HOOKS, defaultTimeoutSec: "42" })).status,
+    saved: (await call("/hooks/settings", "POST", HOOKS)).status,
+    live: (await call("/hooks/sources")).body?.settings,
+  }));
+  await item("skills", async () => (await call("/settings", "PUT", { skills: SKILLS })).status);
+  await item("git", async () => {
+    const before = (await call(`${git}/config`)).body?.redactDiff;
+    const saved = (await call(`${git}/redaction`, "POST", { redactDiff: false })).status;
+    // The settings page saves the other fields through the plugin configuration.
+    const page = (await call("/plugins/git/config", "POST", { config: { autoIsolate: true }, merge: true })).status;
+    return { before, saved, page };
+  });
+}
+
+if (phase === "read") {
+  await item("webhook", async () => (await call("/webhooks/settings")).body?.settings);
+  await item("hooks", async () => (await call("/hooks/sources")).body?.settings);
+  await item("skills", async () => (await call("/settings")).body?.values?.skills);
+  await item("git", async () => (await call(`${git}/config`)).body?.redactDiff);
+  await item("generated", async () => {
+    const status = async (path) => (await call(path)).status;
+    return {
+      control: await status("/harness-git-settings/git"),
+      webhook: await status("/harness-webhook-settings/webhook"),
+      hooks: await status("/harness-hooks-settings/hooks"),
+      skills: await status("/harness-skill-settings/skills"),
+    };
+  });
+  // What an earlier version left: the group inside the general row, and no row of its own.
+  await item("seedLegacy", async () => {
+    const { SkillSettings } = await import("../../../../lib/esm/shared/settings/SkillSettings.js");
+    await ModelService.forModel(SkillSettings).delete("skills");
+    await writeOldGroup(77);
+    return true;
+  });
+}
+
+if (phase === "legacy") {
+  await item("skills", async () => (await call("/settings")).body?.values?.skills);
+  // Moved once: what the general row says from now on is ignored.
+  await item("after", async () => {
+    await writeOldGroup(5);
+    return (await call("/settings")).body?.values?.skills;
+  });
+}
+
+await server.close();
+process.stdout.write(`\nRESULT ${JSON.stringify(out)}\n`, () => process.exit(0));

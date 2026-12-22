@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GitSettings, getGitCommitModelOptions } from '@decaf-ts/harness-git/ui';
+import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
 import type { HarnessApiClient } from '../../services/harness-api.client';
 import { findPluginSettings } from './plugin-settings.registry';
 
@@ -54,5 +55,30 @@ describe('git settings section', () => {
     // The plugin routes give the reason as `error`.
     vi.stubGlobal('fetch', async () => new Response('{"error":"bad folder"}', { status: 400 }));
     await expect(entry.save!(api, values)).rejects.toThrow('bad folder');
+  });
+});
+
+describe('webhooks settings section', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('maps the ingress switch to `enabled` and never sends the rules', async () => {
+    const entry = findPluginSettings('webhooks')!;
+    expect(entry.model).toBe(WebhookSettingsForm);
+    const settings = { enabled: false, source: 'primary', path: '/webhooks/github/primary', secretEnv: 'HOOK', maxBodyBytes: 2048 };
+    const send = vi.fn(async (..._args: unknown[]) => new Response(JSON.stringify({ settings, rules: ['r1', 'r2'] })));
+    vi.stubGlobal('fetch', send);
+    const api = { baseUrl: 'http://x' } as unknown as HarnessApiClient;
+    const values = await entry.load!(api);
+    expect(values).toMatchObject({ ingress: false, source: 'primary', rules: 'r1, r2' });
+    // The name `enabled` belongs to the switch of the plugin.
+    expect(values).not.toHaveProperty('enabled');
+
+    await entry.save!(api, { ...values, ingress: true, maxBodyBytes: '4096' });
+    expect(send.mock.calls[1][0]).toBe('http://x/webhooks/settings');
+    expect(JSON.parse((send.mock.calls[1][1] as RequestInit).body as string)).toEqual({
+      ...settings,
+      enabled: true,
+      maxBodyBytes: 4096,
+    });
   });
 });

@@ -2875,14 +2875,6 @@
       }
     },
     "webhooks": {
-      "title": "Webhooks",
-      "hint": "Configure a entrada de webhooks assinados do GitHub e veja os ids das regras registradas.",
-      "loading": "Carregando configurações de webhooks...",
-      "loadError": "Não foi possível carregar as configurações de webhooks: {message}",
-      "retry": "Tentar novamente",
-      "offHint": "O plugin de webhook está desligado. Ative-o para abrir a rota de entrada do GitHub e listar as regras.",
-      "saveError": "Não foi possível salvar as configurações de webhooks: {message}",
-      "saved": "Configurações de webhooks salvas.",
       "enabled": "Ativar webhook do GitHub",
       "source": "Id da fonte",
       "sourceHint": "Id da instância do adaptador levado às regras.",
@@ -2892,16 +2884,7 @@
       "secretEnvHint": "Nome da variável de ambiente do servidor que guarda o segredo compartilhado. O valor nunca é armazenado ou exibido.",
       "maxBodyBytes": "Corpo máximo (bytes)",
       "maxBodyHint": "Limite do corpo bruto de 1024 a 26214400 bytes.",
-      "rulesTitle": "Regras registradas",
-      "noRules": "Nenhuma regra registrada.",
-      "save": "Salvar",
-      "errors": {
-        "invalid-boolean": "Deve ser um valor de caixa de seleção.",
-        "invalid-source": "Use letras, dígitos, pontos, sublinhados ou hífens.",
-        "invalid-path": "Use /webhooks/github/ e um segmento de letras, dígitos, ponto, sublinhado ou hífen.",
-        "invalid-secret-env": "Use um nome de variável de ambiente em maiúsculas.",
-        "invalid-max-body": "Use um número inteiro de 1024 a 26214400."
-      }
+      "rulesTitle": "Regras registradas"
     },
     "commands": {
       "title": "Comandos",

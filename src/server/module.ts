@@ -27,6 +27,7 @@ import {
   SseController,
 } from "./controllers/events.controller";
 import { Settings } from "./models/Settings";
+import { SkillSettings } from "../shared/settings/SkillSettings";
 import { SkillRecord } from "./models/SkillRecord";
 import { CustomCommandRecord } from "./models/CustomCommandRecord";
 import { SkillImport } from "./models/SkillImport";
@@ -132,6 +133,7 @@ export const HARNESS_SERVER_MODELS = [
   Session,
   SessionEvent,
   Settings,
+  SkillSettings,
   SkillRecord,
   SkillImport,
   CustomCommandRecord,
@@ -281,6 +283,7 @@ export function resolveHarnessControllerExposure(
     Session: false,
     SessionEvent: false,
     Settings: false,
+    SkillSettings: false,
     SkillRecord: false,
     SkillImport: false,
     CustomCommandRecord: false,

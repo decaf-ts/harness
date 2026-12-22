@@ -252,9 +252,11 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
       const status = await transport.pluginStatus();
       const on = status?.enabled === true;
       const data = on ? await transport.entries(this.scope()) : null;
+      // The saved settings are served by the plugin, so only while it is on.
+      const saved = on ? (await transport.sources()).settings : status?.config;
       if (sequence !== this.sequence) return;
       this.pluginOn.set(on);
-      this.hooksOn.set(normalizeHooksSettings(status?.config).enabled);
+      this.hooksOn.set(normalizeHooksSettings(saved).enabled);
       this.data.set(data);
     } catch {
       if (sequence === this.sequence) this.failed.set(true);
@@ -272,8 +274,10 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
     await this.act("turn-on", "turnedOn", async () => {
       const transport = this.transport();
       const status = await transport.pluginStatus();
-      await transport.saveConfig({ ...normalizeHooksSettings(status?.config), enabled: true });
+      // The settings route exists only while the plugin is on.
       if (!status?.enabled) await transport.enablePlugin();
+      const { settings } = await transport.sources();
+      await transport.saveConfig({ ...normalizeHooksSettings(settings), enabled: true });
     });
   }
 

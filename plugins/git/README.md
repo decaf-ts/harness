@@ -37,4 +37,6 @@ Manifest config defaults: `autoIsolate` false, `autoBaseline` `current`,
 `worktreesPath` `.harness/worktrees`, `agentTool` false, `commitAiEnabled`
 true, `commitModel` empty. Runtime settings are the `GitSettings` singleton row
 (`harness_git_settings`) kept through decaf persistence; updates arrive through
-the plugin config route and take effect without a restart.
+the plugin config route and take effect without a restart. Whether the diff viewer masks
+secrets (`redactDiff`, default true) is a field of the same row, saved through
+`POST /workspaces/:workspaceId/git/redaction`.

@@ -363,7 +363,7 @@ export class GitController {
   /**
    * @description Effective feature configuration and managed worktree home
    * @param {string} workspaceId - registered workspace id.
-   * @return {Promise<GitFeatureConfig>} auto-isolation flags and worktree home.
+   * @return {Promise<GitFeatureConfig>} auto-isolation flags, worktree home and diff masking.
    * @method
    */
   @Get("config")
@@ -376,7 +376,28 @@ export class GitController {
       autoIsolate: live.autoIsolate,
       autoBaseline: live.autoBaseline,
       worktreesHome: worktreesHome(root ?? undefined, live.worktreesPath),
+      redactDiff: await settings().redactDiff(this.context),
     };
+  }
+
+  /**
+   * @description Save whether the diff viewer masks secrets
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying the `redactDiff` boolean.
+   * @return {Promise<{ redactDiff: boolean }>} the saved choice.
+   * @method
+   */
+  @Post("redaction")
+  async redaction(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<{ redactDiff: boolean }> {
+    requireLocal(request);
+    const { redactDiff } = objectBody(request);
+    if (typeof redactDiff !== "boolean") {
+      throw new GitValidationError("redactDiff must be a boolean");
+    }
+    return { redactDiff: await settings().setRedactDiff(redactDiff, this.context) };
   }
 
   /**

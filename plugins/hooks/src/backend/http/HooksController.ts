@@ -2,7 +2,7 @@
  * @module harness-hooks/backend/http/HooksController
  * @description REST surface of the hooks plugin.
  * @summary Serves the local-only hooks routes: `GET /hooks/sources` (resolved
- * sources plus the live settings), `POST /hooks/trust` (trust a project source
+ * sources plus the live settings), `POST /hooks/settings` (save the settings), `POST /hooks/trust` (trust a project source
  * at its shown sha256), `DELETE /hooks/trust` (remove the trust), the managed
  * hook routes under `/hooks/entries` and `POST /hooks/import`. Every route
  * answers 403 to a non-local peer.
@@ -22,7 +22,7 @@ import {
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { resolve } from "node:path";
-import type { HookSourcesResponse, HookTrustResponse } from "../../shared/contracts.js";
+import type { HookSourcesResponse, HookTrustResponse, HooksSettings } from "../../shared/contracts.js";
 import {
   HooksForbiddenError,
   HooksNotFoundError,
@@ -31,6 +31,7 @@ import {
 import { HookBridgeService } from "../services/HookBridgeService.js";
 import { HookTrustStore } from "../services/HookTrustStore.js";
 import { HookStore, type HookStoreResult, type HookTarget } from "../services/HookStore.js";
+import { HooksSettingsService } from "../services/HooksSettingsService.js";
 import { scanLegacyHooks } from "../sources/legacy-hooks.js";
 import {
   PROJECT_HOOK_FILES,
@@ -160,6 +161,23 @@ export class HooksController {
   ): Promise<HookSourcesResponse> {
     this.assertLocal(request);
     return bridgeService().sources(workspace, this.context as any);
+  }
+
+  /**
+   * @description Save the hooks settings
+   * @param {unknown} body - a whole settings document.
+   * @param {HookHttpRequest} [request] - request carrying the peer socket address.
+   * @return {Promise<object>} `{ settings }` as saved.
+   * @method saveSettings
+   */
+  @Post("settings")
+  async saveSettings(
+    @Body() body: unknown,
+    @Req() request: HookHttpRequest
+  ): Promise<{ settings: HooksSettings }> {
+    this.assertLocal(request);
+    const service = Service.get<HooksSettingsService>("harness-hooks-settings");
+    return { settings: await service.save(body, this.context) };
   }
 
   /**

@@ -5,11 +5,11 @@ import {
   service,
   type MaybeContextualArg,
 } from "@decaf-ts/core";
+import { expose } from "@decaf-ts/for-nest";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { asHarnessError } from "../../shared/errors";
 import { env, resolveToolGuardMode } from "../../core/config";
 import {
-  DEFAULT_SKILL_PREFERENCES,
   normalizeBrandingSettings,
   normalizeSkillPreferences,
   normalizeWorkspacePreferences,
@@ -23,13 +23,22 @@ import {
   Settings,
   type HarnessSettingsDocument,
 } from "../models/Settings";
+import { SkillSettings } from "../../shared/settings/SkillSettings";
+
+// The row names folders whose skills are loaded: no generated route. Applied here, as `shared/`
+// cannot import for-nest.
+expose("never")(SkillSettings);
+
+/** Fixed id of the only skill settings row. */
+const SKILL_SETTINGS_ID = "skills";
 
 /**
  * @description Durable settings access for the harness server
  * @summary Owns the singleton {@link Settings} row. `get()` materializes the
  * row from the environment defaults on first read, and `update()` merges a
  * partial document into the stored values so callers never have to round-trip
- * the whole object.
+ * the whole object. The `skills` group lives in its own {@link SkillSettings} row: it is composed
+ * into every answer and never written to the general row.
  * @class SettingsService
  * @category Server
  * @example
@@ -51,6 +60,8 @@ export class SettingsService extends Service {
 
   private persistence?: ModelService<Settings>;
 
+  private skillPersistence?: ModelService<SkillSettings>;
+
   private writes: Promise<unknown> = Promise.resolve();
 
   constructor() {
@@ -59,8 +70,8 @@ export class SettingsService extends Service {
 
   /**
    * @description Read the current settings document
-   * @summary A stored document without a `skills` group reads with the
-   * default skills preferences filled in.
+   * @summary `values.skills` comes from the skill settings row; without one, the group an earlier
+   * version kept in the general row is moved there once, and defaults apply when there is none.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<HarnessSettingsDocument>} the persisted settings.
    * @method
@@ -74,7 +85,7 @@ export class SettingsService extends Service {
     log.debug("Read harness settings", { id: row.id });
     return {
       id: row.id,
-      values: this.withSkillDefaults(row.values),
+      values: await this.withSkills(row.values, ...args),
       updatedAt: row.updatedAt,
     };
   }
@@ -119,7 +130,12 @@ export class SettingsService extends Service {
         skillPreferences = normalizeSkillPreferences(incoming.skills);
         incoming.skills = skillPreferences;
       }
-      const values = { ...(current.values ?? {}), ...incoming };
+      // The old group leaves the general row only after its own row holds it.
+      if (skillPreferences) await this.saveSkills(skillPreferences, ...args);
+      else await this.skillsOf(current.values, ...args);
+      delete incoming.skills;
+      const values = await this.withoutSkills(current.values, ...args);
+      Object.assign(values, incoming);
       const updated = await this.repo().update(
         new Settings({
           id: current.id,
@@ -136,7 +152,7 @@ export class SettingsService extends Service {
       });
       return {
         id: updated.id,
-        values: this.withSkillDefaults(updated.values),
+        values: await this.withSkills(updated.values, ...args),
         updatedAt: updated.updatedAt,
       };
     });
@@ -171,7 +187,7 @@ export class SettingsService extends Service {
           ? { logoVersion: version }
           : { faviconVersion: version }),
       };
-      const values = { ...(current.values ?? {}), branding };
+      const values = { ...(await this.withoutSkills(current.values, ...args)), branding };
       const updated = await this.repo().update(
         new Settings({
           id: current.id,
@@ -183,7 +199,7 @@ export class SettingsService extends Service {
       log.info("Updated branding asset version", { target, version });
       return {
         id: updated.id,
-        values: this.withSkillDefaults(updated.values),
+        values: await this.withSkills(updated.values, ...args),
         updatedAt: updated.updatedAt,
       };
     });
@@ -212,27 +228,85 @@ export class SettingsService extends Service {
       logging: { level: env.logging.level, style: env.logging.style },
       persistence: { adapter: env.persistence.adapter },
       profile: env.harness.profile,
-      skills: {
-        ...DEFAULT_SKILL_PREFERENCES,
-        excludedSkills: [],
-        customRoots: [],
-      },
     };
   }
 
-  private withSkillDefaults(
-    values: Record<string, any> | undefined
-  ): Record<string, any> {
-    const stored = values ?? {};
-    if (stored["skills"] !== undefined) return stored;
-    return {
-      ...stored,
-      skills: {
-        ...DEFAULT_SKILL_PREFERENCES,
-        excludedSkills: [],
-        customRoots: [],
-      },
-    };
+  private async withSkills(
+    values: Record<string, any> | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Record<string, any>> {
+    return { ...(values ?? {}), skills: await this.skillsOf(values, ...args) };
+  }
+
+  /** The general values without the old group, once the skill row exists to hold it. */
+  private async withoutSkills(
+    values: Record<string, any> | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Record<string, any>> {
+    const rest = { ...(values ?? {}) };
+    if (await this.skillRow(...args)) delete rest["skills"];
+    return rest;
+  }
+
+  /**
+   * The skills group: its row, else the group of the general row, moved into a row of its own.
+   * An invalid old group is answered as it is and left where it was.
+   */
+  private async skillsOf(
+    values: Record<string, any> | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SkillPreferences> {
+    const row = await this.skillRow(...args);
+    if (row) {
+      return {
+        catalogDescriptionMaxLength: row.catalogDescriptionMaxLength,
+        excludedSkills: [...(row.excludedSkills ?? [])],
+        customRoots: [...((row.customRoots as string[]) ?? [])],
+        watch: row.watch,
+      };
+    }
+    const old = values?.["skills"];
+    if (old === undefined) return normalizeSkillPreferences(undefined);
+    let preferences: SkillPreferences;
+    try {
+      preferences = normalizeSkillPreferences(old);
+    } catch {
+      return old as SkillPreferences;
+    }
+    await this.saveSkills(preferences, ...args);
+    return preferences;
+  }
+
+  private async saveSkills(
+    preferences: SkillPreferences,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const next = new SkillSettings({
+      id: SKILL_SETTINGS_ID,
+      ...preferences,
+      updatedAt: Date.now(),
+    });
+    if (await this.skillRow(...args)) await this.skillRepo().update(next, ...args);
+    else await this.skillRepo().create(next, ...args);
+  }
+
+  private async skillRow(
+    ...args: MaybeContextualArg<any>
+  ): Promise<SkillSettings | undefined> {
+    try {
+      return await this.skillRepo().read(SKILL_SETTINGS_ID, ...args);
+    } catch (error) {
+      if (error instanceof NotFoundError) return undefined;
+      throw asHarnessError(error, "Failed to read skill settings", "SettingsReadError");
+    }
+  }
+
+  private skillRepo(): ModelService<SkillSettings> {
+    this.skillPersistence ??= ModelService.forModel<
+      SkillSettings,
+      ModelService<SkillSettings>
+    >(SkillSettings);
+    return this.skillPersistence;
   }
 
   private repo(): ModelService<Settings> {

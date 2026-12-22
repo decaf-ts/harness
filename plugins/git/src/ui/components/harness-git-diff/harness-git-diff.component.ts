@@ -48,8 +48,6 @@ import { GitPluginError } from "../../../shared/index";
 import { harnessGitDiffTheme } from "./theme";
 import type { IHarnessGitDiffTheme } from "./theme";
 
-/** Browser key of the choice to mask secrets. */
-const REDACTION_KEY = "dcf-git-redaction";
 const MIN_HEIGHT = 140;
 /** Rows of one file drawn before the user asks for the rest. */
 const MAX_ROWS = 600;
@@ -70,14 +68,6 @@ interface FileView {
 
 /** How an operation is shown besides its diff. */
 type RenderMode = "reading" | "html" | "pdf";
-
-function storedRedaction(): boolean {
-  try {
-    return localStorage.getItem(REDACTION_KEY) !== "0";
-  } catch {
-    return true;
-  }
-}
 
 function view(key: string, file: DiffFile): FileView {
   const segments = unifiedSegments(file);
@@ -187,7 +177,10 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
   private readonly failedFolds = signal<ReadonlySet<string>>(new Set());
   private readonly uncapped = signal<ReadonlySet<string>>(new Set());
 
-  protected readonly redacting = signal(storedRedaction());
+  /** Hidden until the saved choice says otherwise. */
+  protected readonly redacting = signal(true);
+  /** Choice made on this page; it wins over any answer of the server. */
+  private chosenRedaction: boolean | undefined;
   protected readonly mode = signal<RenderMode | undefined>(undefined);
   protected readonly frame = signal<SafeResourceUrl | undefined>(undefined);
   private blobUrl: string | undefined;
@@ -446,11 +439,10 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
   protected toggleRedaction(): void {
     const next = !this.redacting();
     this.redacting.set(next);
-    try {
-      localStorage.setItem(REDACTION_KEY, next ? "1" : "0");
-    } catch {
-      // Storage blocked: the choice lasts as long as the page.
-    }
+    this.chosenRedaction = next;
+    const workspaceId = this.workspaceId();
+    // A failed save keeps the choice for as long as the page.
+    if (workspaceId) void this.api().setRedaction(workspaceId, next).catch(() => undefined);
   }
 
   protected async toggleMode(mode: RenderMode): Promise<void> {
@@ -516,6 +508,16 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
     return this.client;
   }
 
+  /** The saved choice; secrets stay hidden when it cannot be read. */
+  private async loadRedaction(workspaceId: string): Promise<void> {
+    try {
+      const { redactDiff } = await this.api().config(workspaceId);
+      this.redacting.set(this.chosenRedaction ?? redactDiff !== false);
+    } catch {
+      this.redacting.set(this.chosenRedaction ?? true);
+    }
+  }
+
   private async load(): Promise<void> {
     const generation = ++this.generation;
     this.toggled.set(new Set());
@@ -529,6 +531,8 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
     this.releaseBlob();
     const ref = this.ref();
     const workspaceId = this.workspaceId();
+    // Only a session operation is masked, and it has no change to read.
+    if (this.op() && workspaceId) void this.loadRedaction(workspaceId);
     if (!ref || !workspaceId) return this.loading.set(false);
     this.loading.set(true);
     try {

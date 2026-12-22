@@ -12,7 +12,8 @@ import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { defineBundle } from "@decaf-ts/integrations/plugins/sdk";
 import type { PluginContext } from "@decaf-ts/ui-decorators/plugin";
-import { normalizeHooksSettings } from "../shared/settings.js";
+import { HooksSettingsRecord } from "./models/HooksSettingsRecord.js";
+import { HooksSettingsService } from "./services/HooksSettingsService.js";
 import type { HooksSettings } from "../shared/contracts.js";
 import {
   HookBridgeService,
@@ -75,14 +76,12 @@ export const hooksBundle = defineBundle({
   name: "hooks",
   async register(context: PluginContext): Promise<void> {
     const ctx = context as unknown as HooksBundleContext;
-    let currentSettings: HooksSettings = normalizeHooksSettings(ctx.config);
-    const getSettings = (): HooksSettings => currentSettings;
+    ctx.effect(ctx.registerModel(HooksSettingsRecord));
+    const settings = Service.get<HooksSettingsService>("harness-hooks-settings");
+    await settings.configure(ctx.config, ctx.context as any);
+    const getSettings = (): HooksSettings => settings.snapshot();
     if (typeof ctx.onConfigChange === "function") {
-      ctx.effect(
-        ctx.onConfigChange((config) => {
-          currentSettings = normalizeHooksSettings(config);
-        })
-      );
+      ctx.effect(ctx.onConfigChange((config) => settings.configureSeed(config)));
     }
     // Binds the models to the adapter; their `@expose` keeps them off REST.
     ctx.effect(ctx.registerModel(UserHookRecord));

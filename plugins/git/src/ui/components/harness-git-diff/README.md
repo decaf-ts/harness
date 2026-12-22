@@ -18,7 +18,8 @@ Contracts:
 - Source files start open; tests, documents and generated files closed.
 - An empty asked side shows the other; an untracked file shows as added; a fold whose sides cannot
   be read says so.
-- Operations mask secrets until the user turns it off; the choice stays in this browser.
+- Operations mask secrets until the user turns it off; the server keeps the choice (`GitSettings.redactDiff`) and
+  secrets stay hidden while it cannot be read.
 - The HTML frame keeps its static `sandbox` attribute; never bind it.
 
 Spec: `harness-git-diff.component.spec.ts`.

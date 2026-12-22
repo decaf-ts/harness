@@ -1,10 +1,14 @@
 /**
  * @module harness-webhook/ui
  * @description Client entry of the webhook plugin (`@decaf-ts/harness-webhook/ui`).
- * @summary Exports the Webhooks settings component, the default HTTP client,
- * the injection token and helper that replace it, and the shared contracts.
+ * @summary Exports the form model of the Webhooks settings page, the HTTP client
+ * and the shared contracts. The shared settings card draws the page.
  */
-export { DcfHarnessWebhookSettingsComponent } from "./components/harness-webhook-settings/harness-webhook-settings.component";
+export {
+  WebhookSettingsForm,
+  webhookFormValues,
+  webhookSettingsFromValues,
+} from "../shared/models/WebhookSettingsForm";
 export {
   HarnessWebhookClientError,
   HarnessWebhookHttpError,
@@ -13,10 +17,6 @@ export {
   WEBHOOK_PLUGIN_PACKAGE,
 } from "./transport/webhook-settings.client";
 export type { WebhookSettingsClientOptions } from "./transport/webhook-settings.client";
-export {
-  WEBHOOK_SETTINGS_TRANSPORT,
-  provideWebhookSettingsTransport,
-} from "./transport/webhook-settings.transport";
 export type {
   GitHubWebhookEvent,
   VerifiedWebhookDelivery,

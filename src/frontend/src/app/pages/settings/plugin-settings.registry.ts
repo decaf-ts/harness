@@ -12,7 +12,12 @@ import type { Model } from "@decaf-ts/decorator-validation";
 import { BrowserSettings } from "@decaf-ts/harness-browser/ui";
 import { GenuiSettings } from "@decaf-ts/harness-genui/ui";
 import { DcfHarnessHooksSettingsComponent } from "@decaf-ts/harness-hooks/ui";
-import { DcfHarnessWebhookSettingsComponent } from "@decaf-ts/harness-webhook/ui";
+import {
+  WebhookSettingsClient,
+  WebhookSettingsForm,
+  webhookFormValues,
+  webhookSettingsFromValues,
+} from "@decaf-ts/harness-webhook/ui";
 import { MemorySettings } from "@decaf-ts/harness-memory/ui";
 import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
 import {
@@ -136,11 +141,18 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
     key: "webhooks",
     plugin: "webhook",
     label: "settings.menu.webhooks",
-    component: DcfHarnessWebhookSettingsComponent,
-    load: async (api) => ({
-      apiBaseUrl: api.baseUrl,
-      apiToken: resolveHarnessApiToken(),
-    }),
+    model: WebhookSettingsForm as unknown as PluginSettingsModel,
+    load: async (api) =>
+      webhookFormValues(
+        await new WebhookSettingsClient(api.baseUrl, {
+          token: resolveHarnessApiToken(),
+        }).settings()
+      ),
+    save: async (api, values) => {
+      await new WebhookSettingsClient(api.baseUrl, {
+        token: resolveHarnessApiToken(),
+      }).saveConfig(webhookSettingsFromValues(values));
+    },
   },
   {
     key: "appearance",

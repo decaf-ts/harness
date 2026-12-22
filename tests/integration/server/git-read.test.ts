@@ -273,6 +273,7 @@ describe("harness server integration: git plugin reads", () => {
       autoIsolate: false,
       autoBaseline: "current",
       worktreesHome: join(repo, ".harness", "worktrees"),
+      redactDiff: true,
     });
 
     const noToken = await request<Record<string, any>>(url("status"));

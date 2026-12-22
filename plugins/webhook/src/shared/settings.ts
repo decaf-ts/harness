@@ -20,6 +20,10 @@ export const WEBHOOK_SECRET_ENV_PATTERN = /^[A-Z_][A-Z0-9_]*$/;
 export const WEBHOOK_MIN_BODY_BYTES = 1024;
 /** Largest accepted body ceiling in bytes. */
 export const WEBHOOK_MAX_BODY_BYTES = 26_214_400;
+/** Longest accepted source id and secret variable name. */
+export const WEBHOOK_MAX_NAME_LENGTH = 128;
+/** Longest accepted route path. */
+export const WEBHOOK_MAX_PATH_LENGTH = 256;
 
 /** Marker the server uses for redacted values in config snapshots. */
 export const WEBHOOK_REDACTED_VALUE = "***redacted***";
@@ -118,16 +122,18 @@ export function validateWebhookSettings(value: unknown): WebhookValidationResult
   }
   if (
     typeof value['source'] !== "string" ||
-    !WEBHOOK_SOURCE_PATTERN.test(value['source'])
+    !WEBHOOK_SOURCE_PATTERN.test(value['source']) ||
+    value['source'].length > WEBHOOK_MAX_NAME_LENGTH
   ) {
     errors["source"] = "invalid-source";
   }
-  if (typeof value['path'] !== "string" || !isWebhookPath(value['path'])) {
+  if (typeof value['path'] !== "string" || !isWebhookPath(value['path']) || value['path'].length > WEBHOOK_MAX_PATH_LENGTH) {
     errors["path"] = "invalid-path";
   }
   if (
     typeof value['secretEnv'] !== "string" ||
-    !WEBHOOK_SECRET_ENV_PATTERN.test(value['secretEnv'])
+    !WEBHOOK_SECRET_ENV_PATTERN.test(value['secretEnv']) ||
+    value['secretEnv'].length > WEBHOOK_MAX_NAME_LENGTH
   ) {
     errors["secretEnv"] = "invalid-secret-env";
   }

@@ -339,7 +339,7 @@ export class DcfHarnessHooksAdvancedComponent
   }
 
   /**
-   * @description Save the settings, enable the plugin when turned on, and reload
+   * @description Turn the plugin on when it is off, save the settings, and reload
    * @return {Promise<void>} resolves once the save and reload finish.
    * @method save
    */
@@ -351,11 +351,12 @@ export class DcfHarnessHooksAdvancedComponent
     try {
       const transport = this.transport();
       const settings = this.candidateSettings();
-      await transport.saveConfig(settings);
-      if (settings.enabled && !this.pluginEnabled()) {
+      // The settings route exists only while the plugin is on.
+      if (!this.pluginEnabled()) {
         await transport.enablePlugin();
         this.pluginEnabled.set(true);
       }
+      await transport.saveConfig(settings);
       await this.load();
       if (!this.loadError()) this.saved.set(true);
       this.changed.emit();

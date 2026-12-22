@@ -7,4 +7,5 @@ export * from "./theme-palettes";
 export * from "./workspace-preferences";
 export * from "./branding";
 export * from "./skill-preferences";
+export * from "./SkillSettings";
 export * from "./validation";

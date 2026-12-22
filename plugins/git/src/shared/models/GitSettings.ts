@@ -162,6 +162,13 @@ export class GitSettings extends Model {
   })
   commitModel!: string;
 
+  /**
+   * Mask secrets in the diff viewer. Switched from the diff itself, so it is neither a field of
+   * the settings form nor of the plugin configuration; absent (an older row) means hidden.
+   */
+  @prop()
+  redactDiff!: boolean;
+
   /** Millisecond timestamp of the last update. */
   @prop()
   updatedAt!: number;
@@ -179,6 +186,7 @@ export function defaultGitSettingsRow(
   return new GitSettings({
     id: GIT_SETTINGS_ID,
     enabled: true,
+    redactDiff: true,
     ...DEFAULT_GIT_SETTINGS,
     updatedAt: Date.now(),
     ...overrides,

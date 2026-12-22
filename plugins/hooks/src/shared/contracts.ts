@@ -110,7 +110,7 @@ export interface HookSourceConfig {
 }
 
 /**
- * @description Persisted hooks plugin configuration
+ * @description Hooks plugin settings
  * @interface HooksSettings
  * @category Hooks
  */
@@ -230,8 +230,8 @@ export interface HooksSettingsTransport {
   trust(request: HookTrustRequest): Promise<HookTrustResponse>;
   /** Remove the trust of a project source file. */
   untrust(request: HookUntrustRequest): Promise<HookTrustResponse>;
-  /** Save the plugin configuration through the config route. */
-  saveConfig(config: HooksSettings): Promise<HookPluginStatus>;
+  /** Save the settings; they apply without a restart. */
+  saveConfig(config: HooksSettings): Promise<{ settings: HooksSettings }>;
   /** Enable the hooks plugin (used when the toggle turns it on while off). */
   enablePlugin(): Promise<HookPluginStatus>;
   /** Read the hooks plugin status, including its saved configuration. */

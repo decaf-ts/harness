@@ -2,8 +2,8 @@
  * @module harness-webhook/ui/transport/webhook-settings.client
  * @description Fetch client for the webhook plugin REST surface.
  * @summary Implements {@link WebhookSettingsTransport} over
- * `GET /webhooks/settings`, the plugin config and enable routes, and
- * `GET /plugins` for the saved plugin status. Every request carries the bearer
+ * `GET`/`POST /webhooks/settings`, the plugin enable route, and
+ * `GET /plugins` for the plugin status. Every request carries the bearer
  * token when one is configured; failures surface as harness errors.
  */
 import { HarnessError } from "@decaf-ts/harness/shared";
@@ -122,17 +122,13 @@ export class WebhookSettingsClient implements WebhookSettingsTransport {
   }
 
   /**
-   * @description Save the webhook plugin configuration
+   * @description Save the webhook settings
    * @param {WebhookSettings} config - full settings document.
-   * @return {Promise<WebhookPluginStatus>} the updated plugin status.
+   * @return {Promise<WebhookSettingsResponse>} the saved settings and rule ids.
+   * @throws {HarnessWebhookHttpError} on a non-2xx response.
    */
-  async saveConfig(config: WebhookSettings): Promise<WebhookPluginStatus> {
-    const payload = await this.request(
-      "POST",
-      `/plugins/${encodeURIComponent(WEBHOOK_PLUGIN_PACKAGE)}/config`,
-      { config }
-    );
-    return mapPluginStatus(payload) ?? { enabled: config.enabled };
+  async saveConfig(config: WebhookSettings): Promise<WebhookSettingsResponse> {
+    return (await this.request("POST", "/webhooks/settings", config)) as WebhookSettingsResponse;
   }
 
   /**

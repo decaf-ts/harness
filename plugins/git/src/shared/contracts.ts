@@ -201,6 +201,8 @@ export interface GitFeatureConfig {
   autoIsolate: boolean;
   autoBaseline: "current" | "default";
   worktreesHome: string;
+  /** Whether the diff viewer masks secrets. */
+  redactDiff: boolean;
 }
 
 /** Stable rejection codes of branch and worktree operations. */

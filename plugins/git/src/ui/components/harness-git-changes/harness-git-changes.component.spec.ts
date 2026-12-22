@@ -180,8 +180,7 @@ describe("DcfHarnessGitChangesComponent", () => {
     expect(one("git-diff").textContent).not.toContain("hunter2");
     press("git-diff-redaction");
     await until(() => expect(one("git-diff").textContent).toContain("hunter2"));
-    expect(localStorage.getItem("dcf-git-redaction")).toBe("0");
-    localStorage.removeItem("dcf-git-redaction");
+    expect(transport.setRedaction).toHaveBeenCalledWith("w1", false);
   });
 
   it("C31 history and graph page through commits", async () => {

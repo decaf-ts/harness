@@ -8,8 +8,9 @@ harness (v2 plugin, id `hooks`, off by default).
 - `src/shared/` holds pure, isomorphic contracts, settings validation, and the
   hook protocol (parse, matcher, codec, merge, substitution, tool names). It
   never imports `node:*` or Nest.
-- `src/backend/` holds the two persisted models (`UserHookRecord`,
-  `HookTrustRecord`, both `@expose("never")`), the sandboxed runner, the trust
+- `src/backend/` holds the three persisted models (`UserHookRecord`,
+  `HookTrustRecord` and `HooksSettingsRecord`, all `@expose("never")`),
+  `HooksSettingsService` (`harness-hooks-settings`), the sandboxed runner, the trust
   store, the source loader, `HookBridgeService`, `HookStore` (user and project managed hooks),
   the read-only import scan, and the `HooksController` REST surface.
 - `src/ui/` holds the Angular Hooks settings section and its transport. It
@@ -17,6 +18,9 @@ harness (v2 plugin, id `hooks`, off by default).
 - Do not import host internals. Use `@decaf-ts/integrations/plugins/sdk`,
   `@decaf-ts/ui-decorators/plugin`, and the host `BundleContext` services
   (`harness-subprocess`, `harness-redaction`, `harness-sandbox-policy`).
+- Settings are one row (`harness_hooks_settings`), saved with
+  `POST /hooks/settings` and applied at once. The plugin configuration is only
+  the value while no row exists.
 - Every registration is disposable through the host context.
 - Failures are `BaseError` subclasses; never raw `Error`, never `console.*`.
 

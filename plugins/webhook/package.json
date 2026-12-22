@@ -34,6 +34,7 @@
       "localUserOnly": true,
       "capabilities": [
         "controllers",
+        "models",
         "services",
         "events"
       ],

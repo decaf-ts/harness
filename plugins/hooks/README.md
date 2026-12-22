@@ -5,7 +5,10 @@ manage hooks in **Settings > Hooks**: create, edit, switch per hook, and import
 (switched off) what Claude Code and Codex keep. User hooks and project trust
 are records in the harness persistence, project hooks stay in
 `<workspace>/.harness/settings[.local].json`, and configured hook files stay
-supported. The plugin runs `type: "command"` hooks at the session start,
+supported. The settings are kept there too (`harness_hooks_settings`, one row):
+they are saved through `POST /hooks/settings`, apply without a restart, and the
+plugin configuration is only the initial value while no row exists. The plugin
+runs `type: "command"` hooks at the session start,
 prompt-submit, pre/post-tool, stop and subagent points.
 
 ## Events
@@ -60,8 +63,8 @@ non-local peers get 403 from its settings/config routes.
 Because the model may still have an unsandboxed shell as the same OS user, the
 following stay open and are not closable by this plugin:
 
-- direct file writes to the harness plugin config store, to the hook and trust
-  records under the persistence root (file adapter) and to user hook source
+- direct file writes to the harness plugin config store, to the hook, trust and
+  settings records under the persistence root (file adapter) and to user hook source
   files (including
   `~/.claude/...`);
 - loopback HTTP calls from that shell to the plugin config, enable/disable and
