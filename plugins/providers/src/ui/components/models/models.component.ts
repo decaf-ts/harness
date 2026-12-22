@@ -206,7 +206,9 @@ export class DcfHarnessProvidersModelsComponent {
 
   /**
    * Asks the provider for its models, with the address, the protocol and the key of the form. The id
-   * lets the server use the key it already has, only for the address it was saved with.
+   * lets the server use the key it already has, only for the address it was saved with. An answer
+   * that arrives after the form moved to another provider, or after the address, the protocol or the
+   * key changed, is dropped.
    */
   protected async fetch(): Promise<void> {
     if (this.loading() || !this.hasAddress()) return;
@@ -221,6 +223,7 @@ export class DcfHarnessProvidersModelsComponent {
     this.loading.set(true);
     this.notice.set(null);
     const [id, apiKey] = [this.valueOf("id"), this.valueOf("apiKey")];
+    const asked = this.asked();
     try {
       const result = await this.transport.models({
         baseUrl: address,
@@ -228,6 +231,7 @@ export class DcfHarnessProvidersModelsComponent {
         ...(id ? { id } : {}),
         ...(apiKey ? { apiKey } : {}),
       });
+      if (asked !== this.asked()) return;
       if (result.models.length) {
         this.listed.set(result.models);
         this.picking.set(true);
@@ -239,6 +243,7 @@ export class DcfHarnessProvidersModelsComponent {
         );
       }
     } catch (error) {
+      if (asked !== this.asked()) return;
       this.notice.set({ key: "harness.ai.providers.fetchFailed", reason: reasonOf(error) });
     } finally {
       this.loading.set(false);
@@ -293,6 +298,11 @@ export class DcfHarnessProvidersModelsComponent {
     this.written = JSON.stringify(records);
     control?.setValue(records);
     control?.markAsDirty();
+  }
+
+  /** What a listing depends on, as the form holds it now. */
+  private asked(): string {
+    return JSON.stringify(["id", "baseUrl", "protocol", "apiKey"].map((field) => this.valueOf(field)));
   }
 
   private valueOf(field: string): string {

@@ -291,6 +291,11 @@ async function requestListing(
         "The configured provider credential did not resolve to a value"
       );
     }
+    if (/\s/.test(key.trim())) {
+      throw new ProviderEgressError(
+        "The configured provider credential is not valid: it has white space inside"
+      );
+    }
     headers.authorization = `Bearer ${key.trim()}`;
   }
 

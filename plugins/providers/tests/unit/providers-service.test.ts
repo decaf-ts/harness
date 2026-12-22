@@ -185,6 +185,15 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     }
   );
 
+  it("refuses an id that names an object member, on create and on delete", async () => {
+    await expect(service.create(request({ id: "constructor" }))).rejects.toBeInstanceOf(
+      ProviderValidationError
+    );
+    await expect(service.remove("constructor")).rejects.toBeInstanceOf(
+      ProviderValidationError
+    );
+  });
+
   it("rejects a duplicate enabled provider id with a conflict", async () => {
     await service.create(request());
     await expect(service.create(request())).rejects.toBeInstanceOf(

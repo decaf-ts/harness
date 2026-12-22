@@ -5,6 +5,7 @@ import {
   providerModelsEndpoint,
   providerTestAllowlist,
   testProviderConnection,
+  listProviderModels,
   requireProviderAddress,
 } from "../../src/backend/services/connection-test";
 import {
@@ -307,4 +308,24 @@ describe("connection-test credential handling", () => {
     ).rejects.toBeInstanceOf(ProviderEgressError);
     expect(calls).toHaveLength(0);
   });
+
+  it.each(["sk-invalid key", "sk-a\nb"])(
+    "[C36-send] refuses the referenced key %j on test and on listing without a request",
+    async (key) => {
+      const { fetchImpl, calls } = captureFetch(async () => jsonResponse({}));
+      const options = {
+        providerId: "p",
+        baseUrl: PUBLIC_BASE,
+        credentialRef: "${credential:PROVIDER_TEST_KEY}",
+        resolveCredential: async () => key,
+        fetchImpl,
+        env: {} as NodeJS.ProcessEnv,
+      };
+
+      for (const request of [testProviderConnection, listProviderModels]) {
+        await expect(request(options)).rejects.toBeInstanceOf(ProviderEgressError);
+      }
+      expect(calls).toHaveLength(0);
+    }
+  );
 });

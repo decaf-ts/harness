@@ -5,7 +5,7 @@ import { RamAdapter } from "@decaf-ts/core/ram";
 import type { LlmSelector } from "../../../../src/core/llm/LlmSelector";
 import { ProvidersService } from "../../src/backend/services/ProvidersService";
 import { testProviderConnection } from "../../src/backend/services/connection-test";
-import { ProviderValidationError } from "../../src/shared/errors";
+import { ProviderConflictError, ProviderValidationError } from "../../src/shared/errors";
 import { CustomProvider } from "../../src/shared/models/CustomProvider";
 import { CustomProviderModel } from "../../src/shared/models/CustomProviderModel";
 import type { ProviderWriteRequest } from "../../src/shared/contracts";
@@ -118,6 +118,45 @@ describe("ProvidersService credential binding security", () => {
     delete process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS;
     delete process.env.ALLOWED_KEY;
     delete process.env.BLOCKED_KEY;
+  });
+
+  it("keeps the stored key of a disabled provider when a second create is refused", async () => {
+    const sent: string[] = [];
+    const stored = new Map<string, string>();
+    await service.attach({
+      llm,
+      bus,
+      secrets: {
+        exists: async (name: string) => stored.has(name),
+        store: async (name: string, value: string) => void stored.set(name, value),
+        retrieve: async (name: string) => stored.get(name) as string,
+        delete: async (name: string) => void stored.delete(name),
+      },
+      egress: {
+        env: {} as NodeJS.ProcessEnv,
+        fetchImpl: (async (_url: unknown, init: RequestInit = {}) => {
+          sent.push((init.headers as Record<string, string>).authorization);
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }) as unknown as typeof fetch,
+      },
+    });
+    const name = "HARNESS_PROVIDER_647570_API_KEY";
+    const binding = { id: "b1", key: name, secretRef: `secretRef:${name}`, provider: "dup" };
+    jest.spyOn(service as any, "credentialBindings").mockReturnValue({
+      list: async () => [],
+      get: async () => binding,
+      create: async () => binding,
+    });
+    installBindings([{ name, binding }]);
+    await service.create(providerRequest({ id: "dup", enabled: false, apiKey: "fake-first" }));
+
+    await expect(
+      service.create(providerRequest({ id: "dup", apiKey: "fake-second" }))
+    ).rejects.toBeInstanceOf(ProviderConflictError);
+
+    sent.length = 0;
+    await service.test("dup");
+    expect(sent).toEqual(["Bearer fake-first"]);
   });
 
   it("fails closed without egress when a request reference has no scoped binding", async () => {

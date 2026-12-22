@@ -78,6 +78,16 @@ const SAVE_LISTING_TIMEOUT_MS = 1_500;
  */
 const ENV_CREDENTIAL_ALLOWLIST_ENV = "HARNESS__PROVIDERS__ENV_CREDENTIALS";
 
+/**
+ * The persistence keys its index in a plain object, where a name such as
+ * `constructor` finds the member of the object and the write fails.
+ */
+function refuseObjectMemberId(id: string): void {
+  if (id in Object.prototype) {
+    throw new ProviderValidationError(`"${id}" cannot be used as a provider id`);
+  }
+}
+
 function credentialToken(name: string): string {
   return `\${credential:${name}}`;
 }
@@ -498,6 +508,10 @@ export class ProvidersService extends Service {
       );
     }
     if (this.deps.llm?.providers?.().some((entry) => entry.id === id)) {
+      throw new ProviderConflictError(`LLM provider "${id}" already exists`);
+    }
+    // The selector does not hold disabled rows, and the key is stored before the row.
+    if ((await this.listRows(...args)).some((row) => row.id === id)) {
       throw new ProviderConflictError(`LLM provider "${id}" already exists`);
     }
     const now = Date.now();
@@ -1184,6 +1198,7 @@ export class ProvidersService extends Service {
         "A provider id must start with a letter and contain only lowercase letters, digits, dots, hyphens, or underscores (2-63 characters)"
       );
     }
+    refuseObjectMemberId(id);
     return id;
   }
 
@@ -1265,6 +1280,7 @@ export class ProvidersService extends Service {
     if (!id) {
       throw new ProviderValidationError("A provider id is required");
     }
+    refuseObjectMemberId(id);
     try {
       return this.current(await this.repo().read(id, ...args));
     } catch (error: unknown) {

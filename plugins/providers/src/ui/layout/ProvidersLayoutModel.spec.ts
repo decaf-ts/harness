@@ -265,6 +265,24 @@ describe('providers settings', () => {
   });
 
   describe('fetching the models', () => {
+    it.each([
+      ['the address', () => fill({ baseUrl: 'https://moved.test/v1' })],
+      ['the key', () => fill({ apiKey: 'other-key' })],
+      ['the provider', () => click('provider-edit-other')],
+    ])('drops a listing that answers after %s changed', async (_what, move) => {
+      let answer!: (result: unknown) => void;
+      transport['models'].mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+      await open(provider('acme'), provider('other'));
+      await click('provider-edit-acme');
+      await click('provider-models-fetch');
+      await move();
+
+      answer({ supported: true, models: [{ id: 'stale' }] });
+      await settle();
+
+      expect(boxes()).toEqual([]);
+    });
+
     const listing = [
       { id: 'alpha', name: 'Listed alpha', contextWindow: 9 },
       { id: 'gamma', contextWindow: 32000 },
