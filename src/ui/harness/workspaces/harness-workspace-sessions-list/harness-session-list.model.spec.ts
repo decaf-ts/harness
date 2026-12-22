@@ -325,7 +325,7 @@ describe('harness-session-list.model', () => {
       expect(rows.map((row) => row.sessionId).sort()).toEqual(['a', 'b', 'self']);
     });
 
-    it('shows only the last child of a chain of rewinds, as an ordinary top-level row', () => {
+    it('shows only the last child of a chain of rewinds, in the place of the first source', () => {
       const rewound = { origin: 'rewind', workspaceId: 'ws' };
       const group = derive([
         session('source', { workspaceId: 'ws', status: 'archived' }),
@@ -333,6 +333,69 @@ describe('harness-session-list.model', () => {
         session('second', { ...rewound, parentSessionId: 'first', status: 'active' }),
       ]);
       expect(shape(group.rows)).toEqual([['second', 0, false]]);
+    });
+
+    describe('after a rewind', () => {
+      const archived = (row: IHarnessSessionListSession): IHarnessSessionListSession => ({ ...row, status: 'archived' });
+      const rewind = (id: string, parentSessionId: string, updatedAt = NOW): IHarnessSessionListSession =>
+        session(id, { parentSessionId, origin: 'rewind', workspaceId: 'ws', status: 'active', updatedAt });
+
+      it('keeps a rewound fork below its source, with the fork mark', () => {
+        const group = derive([
+          rewind('fork-2', 'fork-1'),
+          archived(rewind('fork-1', 'fork')),
+          archived(fork('fork', 'source')),
+          root('source', NOW - 1000),
+        ]);
+        expect(shape(group.rows)).toEqual([
+          ['source', 0, false],
+          ['fork-2', 1, true],
+        ]);
+      });
+
+      it('nests the forks of a rewound source below its live continuation', () => {
+        const group = derive([
+          rewind('source-2', 'source-1', NOW - 3000),
+          archived(rewind('source-1', 'source')),
+          archived(root('source', NOW)),
+          fork('fork-of-source', 'source', NOW - 1000),
+          fork('fork-of-rewind', 'source-1', NOW - 2000),
+        ]);
+        expect(shape(group.rows)).toEqual([
+          ['source-2', 0, false],
+          ['fork-of-source', 1, true],
+          ['fork-of-rewind', 1, true],
+        ]);
+      });
+
+      it('keeps every level when a source, its fork and the fork of that fork were all rewound', () => {
+        const group = derive([
+          rewind('grandchild-1', 'grandchild'),
+          archived(fork('grandchild', 'fork')),
+          rewind('fork-1', 'fork'),
+          archived(fork('fork', 'source')),
+          rewind('source-1', 'source'),
+          archived(root('source', NOW)),
+        ]);
+        expect(shape(group.rows)).toEqual([
+          ['source-1', 0, false],
+          ['fork-1', 1, true],
+          ['grandchild-1', 2, true],
+        ]);
+      });
+
+      it('prefers the exact source when it is listed next to a rewind of it', () => {
+        const group = derive([
+          rewind('source-1', 'source'),
+          root('source', NOW - 1000),
+          fork('fork', 'source', NOW - 2000),
+        ]);
+        expect(shape(group.rows)).toEqual([
+          ['source-1', 0, false],
+          ['source', 0, false],
+          ['fork', 1, true],
+        ]);
+      });
     });
 
     it('keeps a fork next to its source when the group collapses', () => {
