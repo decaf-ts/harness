@@ -4,3 +4,5 @@
 @source "../../../plugins/files/src/ui/**/*.{html,ts}";
 @source "../../../plugins/terminal/src/ui/**/*.{html,ts}";
 @source "../../../plugins/browser/src/ui/**/*.{html,ts}";
+@source "../../../plugins/hooks/src/ui/**/*.{html,ts}";
+@source "../../../plugins/webhook/src/ui/**/*.{html,ts}";

@@ -56,24 +56,24 @@ export function normalizeWebhookSettings(raw: unknown): WebhookSettings {
   const record = isPlainObject(raw) ? raw : {};
   return {
     enabled:
-      typeof record.enabled === "boolean"
-        ? record.enabled
+      typeof record['enabled'] === "boolean"
+        ? record['enabled']
         : DEFAULT_WEBHOOK_SETTINGS.enabled,
     source:
-      typeof record.source === "string"
-        ? record.source
+      typeof record['source'] === "string"
+        ? record['source']
         : DEFAULT_WEBHOOK_SETTINGS.source,
     path:
-      typeof record.path === "string"
-        ? record.path
+      typeof record['path'] === "string"
+        ? record['path']
         : DEFAULT_WEBHOOK_SETTINGS.path,
     secretEnv:
-      typeof record.secretEnv === "string"
-        ? record.secretEnv
+      typeof record['secretEnv'] === "string"
+        ? record['secretEnv']
         : DEFAULT_WEBHOOK_SETTINGS.secretEnv,
     maxBodyBytes:
-      typeof record.maxBodyBytes === "number"
-        ? record.maxBodyBytes
+      typeof record['maxBodyBytes'] === "number"
+        ? record['maxBodyBytes']
         : DEFAULT_WEBHOOK_SETTINGS.maxBodyBytes,
   };
 }
@@ -96,29 +96,29 @@ export function validateWebhookSettings(value: unknown): WebhookValidationResult
   if (!isPlainObject(value)) {
     return { valid: false, errors: { settings: "invalid-source" } };
   }
-  if (typeof value.enabled !== "boolean") {
+  if (typeof value['enabled'] !== "boolean") {
     errors["enabled"] = "invalid-boolean";
   }
   if (
-    typeof value.source !== "string" ||
-    !WEBHOOK_SOURCE_PATTERN.test(value.source)
+    typeof value['source'] !== "string" ||
+    !WEBHOOK_SOURCE_PATTERN.test(value['source'])
   ) {
     errors["source"] = "invalid-source";
   }
-  if (typeof value.path !== "string" || !WEBHOOK_PATH_PATTERN.test(value.path)) {
+  if (typeof value['path'] !== "string" || !WEBHOOK_PATH_PATTERN.test(value['path'])) {
     errors["path"] = "invalid-path";
   }
   if (
-    typeof value.secretEnv !== "string" ||
-    !WEBHOOK_SECRET_ENV_PATTERN.test(value.secretEnv)
+    typeof value['secretEnv'] !== "string" ||
+    !WEBHOOK_SECRET_ENV_PATTERN.test(value['secretEnv'])
   ) {
     errors["secretEnv"] = "invalid-secret-env";
   }
   if (
-    typeof value.maxBodyBytes !== "number" ||
-    !Number.isInteger(value.maxBodyBytes) ||
-    value.maxBodyBytes < WEBHOOK_MIN_BODY_BYTES ||
-    value.maxBodyBytes > WEBHOOK_MAX_BODY_BYTES
+    typeof value['maxBodyBytes'] !== "number" ||
+    !Number.isInteger(value['maxBodyBytes']) ||
+    value['maxBodyBytes'] < WEBHOOK_MIN_BODY_BYTES ||
+    value['maxBodyBytes'] > WEBHOOK_MAX_BODY_BYTES
   ) {
     errors["maxBodyBytes"] = "invalid-max-body";
   }

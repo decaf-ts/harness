@@ -119,6 +119,9 @@ is dropped (§3).
 | `shell/tool-bash-persistent` (persistent Bash) | `bash_persistent` tool (`src/core/tools/builtin/bash.tool.ts`, `PersistentBashTool`) over the retained `shell` service state | One confined interactive shell per session; cwd and exported environment persist across calls. A timeout sends `SIGINT` to the whole shell process group, abandons that session, and the next call spawns a fresh shell that restores the retained cwd/exported environment, so a late interrupt cannot land on the next command; a write to a shell that died between the liveness check and the write (for example `EPIPE`) is recovered once by discarding and respawning that session instead of failing the whole call. Diverges deliberately from upstream `tool-bash-persistent` "reset, never repair": decaf restores retained cwd/env rather than resetting to a fresh workspace state. `reset` discards the session explicitly (`bash_persistent reset`). |
 | `terminal/*` (persistent PTY capability family), `experimental/tool-terminal` | `pty` tool (`src/core/tools/builtin/pty.tool.ts`, `PtyTool`) + `HarnessPtyService` (`src/core/tools/builtin/pty.service.ts`) | Owner-isolated persistent interactive shell/REPL sessions: `open`/`write`/`read`/`screen`/`signal`/`resize`/`close`/`list`, bounded newest-relative scrollback pages, and signals delivered to the foreground process group. Sessions are in-process only and do not survive a restart. Distinct from the third-party `plugins/terminal` dsh-tui port in §4.1. |
 | `todo/tool-todo` | `src/core/tools/builtin/todo.tool.ts` | `todo_write`/`todo_read` built-in tools |
+| `experimental/hook-protocol`, `experimental/hooks-claude-code`, `experimental/hooks-codex` | `plugins/hooks` (`@decaf-ts/harness-hooks`) — shared protocol (`src/shared/protocol/*`), `HookBridgeService`, `HookTrustStore`, sandboxed runner | Seven Claude Code events (`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`, `SubagentStart`, `SubagentStop`) and five Codex events, command handlers only with the other handler types skipped, matcher/substitution/merge rules, exit-code and JSON codec, per-workspace sha256 trust and the door 5 environment allowlist; settings section in `plugins/hooks/src/ui` |
+| `experimental/webhook`, `experimental/webhook-github` | `plugins/webhook` (`@decaf-ts/harness-webhook`) — `WebhookRuntimeService`, `GithubWebhookController` | Fire-and-forget rule runtime and the signed `POST /webhooks/github/<segment>` ingress: HMAC-SHA256 over the raw body before JSON parse, bounded body, 202 first, `hook/*` trust-bound session creation; settings section in `plugins/webhook/src/ui` |
+
 | `web/tool-web`, `web/web-fetch-http` | `src/core/tools/builtin/web-fetch.tool.ts` | Host allowlist; `web-search-deepseek` dropped |
 | `skill/tool-skill`, skill loading | `src/core/skills/` — `SkillRegistryService.ts` (`harness-skills`), `SkillFsProvider.ts`, `SkillCatalogPublisher.ts` (`harness-skill-catalog`), `SkillInvocationService.ts` (`harness-skill-invocation`), `BundledSkillProvider.ts`, `tools/builtin/skill.tool.ts` | Five ranked filesystem roots (`project` 100 `<workspace>/.harness/skills` and `<projectRoot>/.harness/skills`, `project-agents` 200 `.agents/skills`, `custom` 300 `skills.customRoots`, `user` 400 `~/.decaf-harness/skills`, `user-agents` 500 `~/.agents/skills`; bundled providers keep their own rank), `SKILL.md` frontmatter with invocation keys `disable-model-invocation` and `user-invocable` (omitted = invocable), skip of files over 256 KiB, escaping symlinks and non-kebab names with one warning, `complete` discovery snapshot and incomplete-discovery warning, live `values.skills` preferences (`catalogDescriptionMaxLength`, `excludedSkills`, `customRoots`, `watch`), self-update `save()`. Catalog invalidation is mutation-triggered: `SkillFsProvider` watches each root, covering a not-yet-existing root with a watcher on its nearest existing ancestor that is promoted once the root appears, and the base bundle observes `tools/post-execute` for `fs_write`/`fs_edit` inside skill roots (`observeMutation`), so a first-time `SKILL.md` written by a tool refreshes the catalog without a restart. `SkillCatalogPublisher` mirrors the upstream available-skills replacement in-session: it appends one initial `skills/catalog-update` (user-role message carrying the model-invocable catalog, capped descriptions, completeness) before the first request of each agent session, then durable replacement catalogs whenever the digest changes. `SkillInvocationService` resolves a leading `/name` naming a user-invocable, non-excluded skill (and no host command) by appending a durable `developer/message` with the rendered `<skill_content>` block |
 | `core/system-prompt` | `src/core/prompt/SystemPromptService.ts` (`harness-prompts`) | Ordered sections, dynamic contexts, tool-schema admission/ordering, waterfall assemble |
@@ -212,7 +215,8 @@ registry):
 | Upstream event groups now ported: `compaction/*`, `goal/*`, `job/*`, `permission/preset`, `plan/mode`, `sandbox/mode`, `schedule/change`, `subagent/*`, `team/*`, `tool-workflow/*`, `web/*`, `working-directory/change`, `workspace/*`, `agent-preset/selected`, `deliverables/presented` | Emitted by the corresponding `src/core/**` service and its event definitions (`core/session/compaction.ts`, `core/events/job-events.ts`, `core/events/interaction-events.ts`, `core/subagent/events.ts`, `core/plan/`, `core/schedule/`, `core/goal/`, `core/team/`, `plugins/workflow`, `core/tools/SandboxPolicy.ts`, `core/workspace/`, `core/preset/`, `core/deliverables/`) | Ported in the phases named in §2 |
 | `command/*` | `command/run`, `command/done` (AD-040) | trace-only — log-only; one pair per invocation sharing `commandId`, a successful result may link an earlier domain event through `sourceEventSeq`; `command/dispatch`, `command/result` and `command/error` are no longer written |
 | `feedback/*` | `feedback/record` (AD-042) | trace-only — log-only remark `{ category?, description?, source }` with the seven fixed feedback categories; never reaches the model |
-| `feedback/message-feedback`, `hook/*`, `image/offload`, `tool/ptc-*`, `agent/inbox/spliced`, `session-log-deepseek/delivery-accepted`, `session-telemetry(-otel)`, `session-turn-outline` | **Dropped** with their upstream areas (§3) | — |
+| `hook/*` | `hook/invoked`, `hook/result` | trace-only — log-only pair sharing `handlerId` inside an open turn, payloads redacted through the session redaction service, never message-projected (`plugins/hooks`) |
+| `feedback/message-feedback`, `image/offload`, `tool/ptc-*`, `agent/inbox/spliced`, `session-log-deepseek/delivery-accepted`, `session-telemetry(-otel)`, `session-turn-outline` | **Dropped** with their upstream areas (§3) | — |
 
 Additive turn-activity fields: `system/message.payload.sections?: Array<{ name: string; text: string }>` carries the rendered prompt sections the model received (door 1); live agent SSE frames carry `ts` equal to the appended event timestamp or `Date.now()` for emit-only frames (door 3); `projectSessionTurns(events, options)` in `src/shared/session/projections.ts`, exported from `@decaf-ts/harness/shared`, folds live and reopened turns into `SessionTurnProjection` / `TurnPanelEntry` (door 4).
 
@@ -691,6 +695,52 @@ isolation for agents (§5.4); untrusted-text framing and redacted failure texts
 (§5.5, §5.7); no runtime `undici` and no install lifecycle scripts (§5.8).
 Deliberate parity gaps: no attachment ids, no borrowed logins, no remote URL
 pass-through to a vendor fetcher, no quota cooldown, and no CLI launcher.
+
+### hooks (`@decaf-ts/harness-hooks`) — dsh hook-protocol + hooks-claude-code + hooks-codex
+
+- Source: upstream `experimental/hook-protocol`, `experimental/hooks-claude-code`,
+  `experimental/hooks-codex` (vendored reference only; no runtime import).
+- Package: `plugins/hooks` (`@decaf-ts/harness-hooks`, manifest id `hooks`), a v2
+  plugin with `src/shared` (pure contracts, settings and protocol helpers),
+  `src/backend` (sandboxed command runner through `harness-subprocess`,
+  lifecycle bridge, sha256 trust store, local-only REST routes) and `src/ui`
+  (`DcfHarnessHooksSettingsComponent`, transport token and HTTP client).
+- Ported behavior: the seven Claude Code events and five Codex events on the
+  core seams `agent/created`, `agent/pre-step` (step 0 input), `tools/pre-execute`,
+  `tools/post-execute`, `agent/turn-stop-decision` and `session/event`
+  subagent records; command-only handlers, matcher modes, single-quoted
+  substitution, `deny > ask > allow` merge, first `continue: false` sticky,
+  exit-2 blocks with trimmed stderr, non-blocking failures, 1 MiB output cap,
+  10 000-character context cap, door 11 Claude tool-name table
+  (`plugins/hooks/src/shared/protocol/tool-names.ts`), door 5 env allowlist and
+  denylist, door 3 trust keyed by workspace and file sha256, redacted
+  `hook/invoked`/`hook/result` events.
+- Deliberate gaps: unsupported handler types (`http`, `mcp_tool`, `prompt`,
+  `agent`) are skipped with a warning; `updatedInput`, `systemMessage` and
+  `continue: false` are recorded only; `PreToolUse` `allow` never bypasses the
+  tool guard; no managed/policy hook layer.
+
+### webhook (`@decaf-ts/harness-webhook`) — dsh webhook + webhook-github
+
+- Source: upstream `experimental/webhook`, `experimental/webhook-github`
+  (vendored reference only; no runtime import).
+- Package: `plugins/webhook` (`@decaf-ts/harness-webhook`, manifest id
+  `webhook`), a v2 plugin with `src/shared` (contracts, settings, shared
+  validator), `src/backend` (`WebhookRuntimeService`, `GithubWebhookController`,
+  signature helpers, local-only settings route) and `src/ui`
+  (`DcfHarnessWebhookSettingsComponent`, transport token and HTTP client).
+- Ported behavior: one exact `POST /webhooks/github/<segment>` ingress exempt
+  from the bearer and JSON-parser gates while the plugin is enabled, raw-body
+  HMAC-SHA256 verification before JSON parse with `timingSafeEqual`, 400/401/403/404/413/415/503
+  statuses, 202 fire-and-forget dispatch to frozen delivery snapshots, trusted
+  code rules registered through `WebhookRuntimeService.register`, session
+  creation via the workspace/session/permission/preset seams with
+  `user/message.source.kind = "webhook"` (door 7), rule failure isolation, and
+  secret-free logging.
+- Deliberate gaps: no built-in rule ships in the plugin (rules are trusted
+  trusted code registered by other plugins/embedders); the configured secret is
+  read from the named environment variable at request time and never stored or
+  returned.
 
 ## 4.2 Parity + demo CI gates (phase 8)
 

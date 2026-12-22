@@ -16,6 +16,8 @@
       "@decaf-ts/harness-browser/ui": ["src/app/plugins/browser-ui.d.ts"],
       "@decaf-ts/harness-files/ui": ["../../plugins/files/src/ui/index.ts"],
       "@decaf-ts/harness-terminal/ui": ["../../plugins/terminal/src/ui/public-api.ts"],
+      "@decaf-ts/harness-hooks/ui": ["../../plugins/hooks/src/ui/public-api.ts"],
+      "@decaf-ts/harness-webhook/ui": ["../../plugins/webhook/src/ui/public-api.ts"],
       "@decaf-ts/harness/shared": ["../shared/index.ts"],
       "@decaf-ts/harness-plugin-sdk": ["../../harness-plugin-sdk/lib/types/index.d.mts"],
       "@decaf-ts/harness-plugin-sdk/shared": ["../../harness-plugin-sdk/lib/types/shared/index.d.mts"]
@@ -26,6 +28,8 @@
     "src/**/*.spec.ts",
     "../ui/**/*.spec.ts",
     "../../plugins/*/src/ui/**/*.spec.ts",
+    "../../plugins/hooks/src/ui/**/*.spec.ts",
+    "../../plugins/webhook/src/ui/**/*.spec.ts",
     "../../plugins/files/src/shared/**/*.ts",
     "src/test-providers.ts",
     "../../node_modules/vitest/globals.d.ts",

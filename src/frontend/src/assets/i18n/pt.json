@@ -2120,7 +2120,9 @@
       "workspace": "Workspace",
       "branding": "Marca",
       "skills": "Habilidades",
-      "providers": "Fornecedores"
+      "providers": "Fornecedores",
+      "hooks": "Hooks",
+      "webhooks": "Webhooks"
     },
     "workspace": {
       "defaultEditor": {
@@ -2186,6 +2188,98 @@
         "preview": "Pré-visualização do favicon atual"
       },
       "uploadError": "Não foi possível carregar a imagem."
+    },
+    "hooks": {
+      "title": "Hooks",
+      "hint": "Execute hooks de comando do Claude Code e do Codex nos eventos do ciclo de vida do harness.",
+      "loading": "Carregando configurações de hooks...",
+      "loadError": "Não foi possível carregar as configurações de hooks: {message}",
+      "retry": "Tentar novamente",
+      "offHint": "Os hooks estão desligados. Os arquivos de hooks são verificados quando os hooks forem ativados.",
+      "saveError": "Não foi possível salvar as configurações de hooks: {message}",
+      "saved": "Configurações de hooks salvas.",
+      "enabled": "Ativar hooks",
+      "timeout": "Tempo limite padrão (segundos)",
+      "timeoutHint": "Número inteiro de 1 a 600 segundos.",
+      "stderrCap": "Resumo de stderr (caracteres)",
+      "stderrCapHint": "Número inteiro de 100 a 10000 caracteres.",
+      "continuations": "Continuações máximas de stop",
+      "continuationsHint": "Número inteiro de 0 a 10.",
+      "passthrough": "Repasse de ambiente",
+      "passthroughHint": "Nomes de variáveis em maiúsculas, um por linha ou separados por vírgula. Variáveis HARNESS__, chaves, tokens, segredos e senhas são recusados.",
+      "projectDir": "Diretório do projeto",
+      "projectDirHint": "Diretório para ${CLAUDE_PROJECT_DIR}; vazio usa o diretório da sessão.",
+      "pluginRoot": "Raiz do plugin",
+      "pluginRootHint": "Diretório para ${CLAUDE_PLUGIN_ROOT}; vazio deixa sem valor.",
+      "sourcesTitle": "Fontes de hooks",
+      "addSource": "Adicionar fonte",
+      "cancel": "Cancelar",
+      "scopeLabel": "Escopo",
+      "dialectLabel": "Dialeto",
+      "pathLabel": "Caminho",
+      "pathHint": "Caminho do arquivo de hooks, com os marcadores ~ ou <workspace>.",
+      "empty": "Nenhuma fonte de hooks. Adicione um arquivo de hooks do Claude Code ou do Codex.",
+      "trust": "Confiar neste arquivo",
+      "remove": "Remover",
+      "removeQuestion": "Remover esta fonte de hooks?",
+      "commandsLabel": "Comandos neste arquivo",
+      "eventsCount": "{count} eventos",
+      "skippedCount": "{count} ignorados",
+      "sourceError": "Erro na fonte: {message}",
+      "save": "Salvar",
+      "scope": {
+        "user": "Usuário",
+        "project": "Projeto"
+      },
+      "dialect": {
+        "claudeCode": "Claude Code",
+        "codex": "Codex"
+      },
+      "status": {
+        "loaded": "Carregada",
+        "untrusted": "Não confiável",
+        "missing": "Ausente",
+        "invalid": "Inválida"
+      },
+      "errors": {
+        "invalid-boolean": "Deve ser um valor de caixa de seleção.",
+        "invalid-timeout": "Use um número inteiro de 1 a 600.",
+        "invalid-stderr-cap": "Use um número inteiro de 100 a 10000.",
+        "invalid-continuations": "Use um número inteiro de 0 a 10.",
+        "invalid-passthrough": "Use nomes de variáveis de ambiente em maiúsculas; variáveis HARNESS__, chaves, tokens, segredos e senhas são recusados.",
+        "invalid-path": "Use um caminho não vazio sem caracteres de controle.",
+        "invalid-source": "Cada fonte precisa de id, escopo, dialeto e caminho válido.",
+        "invalid-sources": "Cada fonte precisa de id, escopo, dialeto e caminho válidos."
+      }
+    },
+    "webhooks": {
+      "title": "Webhooks",
+      "hint": "Configure a entrada de webhooks assinados do GitHub e veja os ids das regras registradas.",
+      "loading": "Carregando configurações de webhooks...",
+      "loadError": "Não foi possível carregar as configurações de webhooks: {message}",
+      "retry": "Tentar novamente",
+      "offHint": "O plugin de webhook está desligado. Ative-o para abrir a rota de entrada do GitHub e listar as regras.",
+      "saveError": "Não foi possível salvar as configurações de webhooks: {message}",
+      "saved": "Configurações de webhooks salvas.",
+      "enabled": "Ativar webhook do GitHub",
+      "source": "Id da fonte",
+      "sourceHint": "Id da instância do adaptador levado às regras.",
+      "path": "Caminho",
+      "pathHint": "Caminho exato da rota com um segmento após /webhooks/github/.",
+      "secretEnv": "Variável de ambiente do segredo",
+      "secretEnvHint": "Nome da variável de ambiente do servidor que guarda o segredo compartilhado. O valor nunca é armazenado ou exibido.",
+      "maxBodyBytes": "Corpo máximo (bytes)",
+      "maxBodyHint": "Limite do corpo bruto de 1024 a 26214400 bytes.",
+      "rulesTitle": "Regras registradas",
+      "noRules": "Nenhuma regra registrada.",
+      "save": "Salvar",
+      "errors": {
+        "invalid-boolean": "Deve ser um valor de caixa de seleção.",
+        "invalid-source": "Use letras, dígitos, pontos, sublinhados ou hífens.",
+        "invalid-path": "Use /webhooks/github/ e um segmento de letras, dígitos, ponto, sublinhado ou hífen.",
+        "invalid-secret-env": "Use um nome de variável de ambiente em maiúsculas.",
+        "invalid-max-body": "Use um número inteiro de 1024 a 26214400."
+      }
     }
   },
   "main": {

@@ -11,6 +11,8 @@ import type { Type } from "@angular/core";
 import type { Model } from "@decaf-ts/decorator-validation";
 import { BrowserSettings } from "@decaf-ts/harness-browser/ui";
 import { GenuiSettings } from "@decaf-ts/harness-genui/ui";
+import { DcfHarnessHooksSettingsComponent } from "@decaf-ts/harness-hooks/ui";
+import { DcfHarnessWebhookSettingsComponent } from "@decaf-ts/harness-webhook/ui";
 import { MemorySettings } from "@decaf-ts/harness-memory/ui";
 import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
 import { TerminalSettings } from "@decaf-ts/harness-terminal/ui";
@@ -30,6 +32,7 @@ import type { HarnessPreferencesService } from "@harness/ui";
 import { HarnessThemeSettingsComponent } from "@harness/ui";
 import type { WorkspacePreferences } from "@decaf-ts/harness/shared";
 import type { HarnessApiClient } from "../../services/harness-api.client";
+import { resolveHarnessApiToken } from "../../services/harness-api.client";
 import { FilesSettings } from "../../models/FilesSettings";
 import { BrandingSettings } from "../../models/BrandingSettings";
 import { ProvidersSettingsComponent } from "./providers-settings.component";
@@ -89,6 +92,24 @@ export interface PluginSettingsEntry {
 
 /** Plugins with a settings screen, sorted by label. */
 export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
+  {
+    key: "hooks",
+    label: "settings.menu.hooks",
+    component: DcfHarnessHooksSettingsComponent,
+    load: async (api) => ({
+      apiBaseUrl: api.baseUrl,
+      apiToken: resolveHarnessApiToken(),
+    }),
+  },
+  {
+    key: "webhooks",
+    label: "settings.menu.webhooks",
+    component: DcfHarnessWebhookSettingsComponent,
+    load: async (api) => ({
+      apiBaseUrl: api.baseUrl,
+      apiToken: resolveHarnessApiToken(),
+    }),
+  },
   {
     key: "appearance",
     label: "settings.menu.appearance",

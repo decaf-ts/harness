@@ -174,7 +174,9 @@
             "include": [
               "**/*.spec.ts",
               "../../ui/**/*.spec.ts",
-              "../../../plugins/*/src/ui/**/*.spec.ts"
+              "../../../plugins/*/src/ui/**/*.spec.ts",
+              "../../../plugins/hooks/src/ui/**/*.spec.ts",
+              "../../../plugins/webhook/src/ui/**/*.spec.ts"
             ],
             "providersFile": "src/test-providers.ts",
             "runnerConfig": "src/vitest.config.ts",
