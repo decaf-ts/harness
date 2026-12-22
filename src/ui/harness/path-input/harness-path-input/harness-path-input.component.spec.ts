@@ -665,4 +665,135 @@ describe('DcfHarnessPathInputComponent', () => {
       expect(rowsOf(fixture).map((row) => row.title)).toEqual(titles);
     });
   });
+
+  describe('S4 creating a folder and the host chooser', () => {
+    it('[C25] renders the create row only with a createFolder source', () => {
+      const { fixture } = mount();
+      browse(fixture);
+      expect(byId(fixture, 'path-input-folder-name')).toBeNull();
+      expect(byId(fixture, 'path-input-create')).toBeNull();
+      fixture.componentRef.setInput('createFolder', () => of(''));
+      fixture.detectChanges();
+      const input = inputOf(fixture, 'path-input-folder-name');
+      const label = rootOf(fixture).querySelector<HTMLLabelElement>(`label[for="${input.id}"]`);
+      expect(textOf(label)).toBe('harness.pathInput.newFolder');
+      expect(textOf(buttonOf(fixture, 'path-input-create'))).toBe('harness.pathInput.createFolder');
+    });
+
+    it('[C26] disables create for a blank name and while a create is pending', () => {
+      const createFolder = vi.fn(() => new Subject<string>());
+      const { fixture, component } = mount({ createFolder });
+      browse(fixture);
+      const create = (): HTMLButtonElement => buttonOf(fixture, 'path-input-create')!;
+      expect(create().disabled).toBe(true);
+      type(fixture, '  ', 'path-input-folder-name');
+      expect(create().disabled).toBe(true);
+      type(fixture, 'new', 'path-input-folder-name');
+      expect(create().disabled).toBe(false);
+      click(fixture, 'path-input-create');
+      expect(create().disabled).toBe(true);
+      expectFocusInList(fixture);
+      component.handleCreateFolder();
+      expect(createFolder).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['/srv/new', '/srv/new'],
+      ['', '/srv'],
+    ])('[C27] creates once with the trimmed name, clears it and lists: "%s" lists %s', (created, listedNext) => {
+      const createFolder = vi.fn(() => of(created));
+      const { fixture } = mount({ value: '/srv', createFolder });
+      browse(fixture);
+      type(fixture, ' new ', 'path-input-folder-name');
+      click(fixture, 'path-input-create');
+      expect(createFolder.mock.calls).toEqual([['/srv', 'new']]);
+      expect(inputOf(fixture, 'path-input-folder-name').value).toBe('');
+      expect(listEntries.mock.calls).toEqual([['/srv'], [listedNext]]);
+    });
+
+    it('[C27] lists the joined path when the created one is outside startDir', () => {
+      const { fixture } = mount({ startDir: '/w', createFolder: () => of('/real/w/new') });
+      browse(fixture);
+      type(fixture, 'new', 'path-input-folder-name');
+      click(fixture, 'path-input-create');
+      expect(listEntries).toHaveBeenLastCalledWith('/w/new');
+    });
+
+    it('[C28] shows a failed create and keeps the typed name and the rows', () => {
+      const { fixture } = mount({ createFolder: () => throwError(() => new Error('Already there')) });
+      browse(fixture);
+      type(fixture, 'new', 'path-input-folder-name');
+      click(fixture, 'path-input-create');
+      const alert = byId(fixture, 'path-input-create-error');
+      expect(alert?.getAttribute('role')).toBe('alert');
+      expect(textOf(alert)).toBe('Already there');
+      expect(inputOf(fixture, 'path-input-folder-name').value).toBe('new');
+      expect(rowsOf(fixture)).toHaveLength(2);
+      expect(buttonOf(fixture, 'path-input-create')!.disabled).toBe(false);
+    });
+
+    it('[C29] writes the path of the host chooser and ignores a dismissed one', async () => {
+      let dismiss!: (path: null) => void;
+      const pickPath = vi
+        .fn<() => Promise<string | null>>()
+        .mockReturnValueOnce(new Promise((resolve) => (dismiss = resolve)))
+        .mockResolvedValue('/w/docs');
+      const { fixture, component, emitted } = mount({ value: '/typed', startDir: '/w', pickMode: 'relative', pickPath });
+      expect(textOf(buttonOf(fixture, 'path-input-choose'))).toBe('harness.pathInput.chooseOnDisk');
+      click(fixture, 'path-input-choose');
+      click(fixture, 'path-input-choose');
+      expect(pickPath).toHaveBeenCalledTimes(1);
+      dismiss(null);
+      await fixture.whenStable();
+      expect(component.value()).toBe('/typed');
+      expect(emitted).toEqual([]);
+
+      browse(fixture);
+      click(fixture, 'path-input-choose');
+      await vi.waitFor(() => expect(emitted).toEqual(['docs']));
+      fixture.detectChanges();
+      expect(component.value()).toBe('docs');
+      expect(byId(fixture, 'path-input-list')).toBeNull();
+      expect(byId(fixture, 'path-input-choose')).toBeTruthy();
+    });
+
+    it('[C29] hides the host chooser for good after a rejection', async () => {
+      const { fixture, component } = mount({ value: '/typed', pickPath: () => Promise.reject(new Error('no display')) });
+      click(fixture, 'path-input-choose');
+      await vi.waitFor(() => expect(component.pickPathFailed()).toBe(true));
+      fixture.detectChanges();
+      expect(byId(fixture, 'path-input-choose')).toBeNull();
+      expect(document.activeElement).toBe(buttonOf(fixture, 'path-input-browse'));
+      expect(component.value()).toBe('/typed');
+      fixture.componentRef.setInput('pickPath', () => Promise.resolve('/x'));
+      fixture.detectChanges();
+      expect(byId(fixture, 'path-input-choose')).toBeNull();
+    });
+
+    it('[C41] writes a host-chosen path outside startDir as absolute', async () => {
+      const { fixture, emitted } = mount({ startDir: '/w', pickMode: 'relative', pickPath: () => Promise.resolve('/etc') });
+      click(fixture, 'path-input-choose');
+      await vi.waitFor(() => expect(emitted).toEqual(['/etc']));
+    });
+
+    it('[C42] takes HarnessUiApi as the source without a cast', () => {
+      const list = vi.fn<HarnessUiApi['workspacePickerList']>((path = '/root') =>
+        of({ path, entries: [{ name: 'a', type: 'directory' }], truncated: false })
+      );
+      const create = vi.fn<HarnessUiApi['workspacePickerCreate']>((path, name) => of(`${path}/${name}`));
+      const api: Pick<HarnessUiApi, 'workspacePickerList' | 'workspacePickerCreate'> = {
+        workspacePickerList: list,
+        workspacePickerCreate: create,
+      };
+      const source: ReturnType<DcfHarnessPathInputComponent['listEntries']> = (path) => api.workspacePickerList(path);
+      const creator: ReturnType<DcfHarnessPathInputComponent['createFolder']> = (path, name) =>
+        api.workspacePickerCreate(path, name);
+      const { fixture } = mount({ listEntries: source, createFolder: creator });
+      browse(fixture);
+      expect(rowsOf(fixture).map(textOf)).toEqual(['a']);
+      type(fixture, 'new', 'path-input-folder-name');
+      click(fixture, 'path-input-create');
+      expect(list).toHaveBeenLastCalledWith('/root/new');
+    });
+  });
 });
