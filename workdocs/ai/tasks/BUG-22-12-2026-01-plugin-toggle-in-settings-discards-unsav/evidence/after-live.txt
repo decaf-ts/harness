@@ -1,0 +1,6 @@
+{"step":"open","same":true,"text":"unsaved text","checked":true,"knobOn":true}
+{"step":"off","same":true,"text":"unsaved text","checked":false,"knobOn":false}
+{"step":"on","same":true,"text":"unsaved text","checked":true,"knobOn":true}
+{"step":"off, request refused","same":true,"text":"unsaved text","checked":true,"knobOn":true}
+POST /plugins/%40decaf-ts%2Fharness-files/disable, POST /plugins/%40decaf-ts%2Fharness-files/enable, POST /plugins/%40decaf-ts%2Fharness-files/disable
+late load of a left section: budget 1 heroHeadline 0
