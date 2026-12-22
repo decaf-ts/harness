@@ -124,6 +124,11 @@ const SPECS: PluginSpec[] = [
     contributions: [{ kind: "boardSource", id: "jira", label: "Jira" }],
   },
   {
+    key: "browser",
+    name: "@decaf-ts/harness-browser",
+    contributions: [],
+  },
+  {
     key: "cost",
     name: "@decaf-ts/harness-cost",
     route: "/usage",
@@ -259,6 +264,11 @@ const SPECS: PluginSpec[] = [
   {
     key: "office",
     name: "@decaf-ts/harness-office",
+    contributions: [],
+  },
+  {
+    key: "open-with",
+    name: "@decaf-ts/harness-open-with",
     contributions: [],
   },
   {
