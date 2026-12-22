@@ -166,6 +166,6 @@ Proof: walk - run the live scenario of `IMPLEMENTER-PROMPT.md` on the probe page
 
 - **Settled mid-build:** none
 - **Dispatched:** none
-- **Boundary:** none
+- **Boundary:** C1-C10, C29, C31 closed at `64cd612`; C12, C14-C19 at `6855968`; C11, C13, C21-C28, C30 at `26ca189`; C20 at `25afbbf`; C32, C33, C35, C36 pass at `25afbbf`; C34 and the `Run unit` command wait for the `src/frontend/tsconfig.spec.json` line
 - **Abandoned:** none
-- **Walked:** none
+- **Walked:** C2 and C36 on the probe page (`evidence/probe`, script `evidence/scenario.js`), Chromium, 2026-12-21: opened from the opener button, second modal from the first one's footer

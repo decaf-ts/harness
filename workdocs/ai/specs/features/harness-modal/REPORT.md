@@ -69,3 +69,129 @@ required: the existing `harness-new-workspace-dialog.component.spec.ts` (18 test
 ## Tokens
 
 - planner: not available
+- implementer: not available
+
+## Implementation
+
+S1, S2 and S3 are built, plus the i18n part of S4. Still open: the `tsconfig.spec.json` line, the
+`PARITY.md` entry and the final gate that depends on them.
+
+| Commit | Content |
+| --- | --- |
+| `64cd612` | S1: shell, top-layer overlay, layer stack, focus, dark palette, `public-api.ts` export; `checks.md` and this report |
+| `6855968` | S2: header, body, footer, headless, `DcfHarnessModalSectionComponent` |
+| `26ca189` | S3: presets, fullscreen, resize, component README |
+| `25afbbf` | S4, part: `harness.modal` keys in `en.json` and `pt.json` |
+
+**Files:** the 16 files of `src/ui/harness/modal/`, two lines in `src/ui/harness/public-api.ts`, the
+two catalogues, this folder's `checks.md` and `REPORT.md`, and
+`workdocs/ai/artifacts/TICKET-22-12-2026-02-harness-modal-resize-has-no-keyboard-way.md`.
+`src/ui/harness/README.md` was not changed: it lists ported screens, and the modal has its own README.
+
+### Proofs
+
+| Checks | Result |
+| --- | --- |
+| C1-C19, C21-C31 | pass with the interim spec config: 4 files, 53 tests |
+| C20 | pass (node one-liner, exit 0) |
+| C32, C33 | pass (both scripts exit 0) |
+| C34 | the four spec files are named by the runner under the interim config; the check's own command waits for the `tsconfig.spec.json` line |
+| C35 | pass: `harness-new-workspace-dialog`, 18 tests |
+| C36 | pass: probe build (10 s) and live scenario |
+| `tsc` app, `tsc` spec, `eslint` | no errors. The spec `tsc` does not cover the modal specs yet; the same command on the interim config is also clean |
+| `check_proofs.py` | not run: it uses `Run unit`, which needs the `tsconfig.spec.json` line |
+
+Interim run:
+
+```text
+ui/harness/modal/harness-modal-section/harness-modal-section.component.spec.ts
+ui/harness/modal/harness-modal/harness-modal.component.spec.ts
+ui/harness/modal/harness-modal/modal-layer-stack.spec.ts
+ui/harness/modal/harness-modal/modal-resize.spec.ts
+ Test Files  4 passed (4)
+      Tests  53 passed (53)
+```
+
+Regression (C35): 18 passed in the planner's baseline; after:
+
+```text
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+```
+
+### Live scenario
+
+Chromium through `playwright-cli`, probe page, script in `evidence/scenario.js`. Every step holds:
+
+| Step | Measured |
+| --- | --- |
+| open with Enter on the opener | 1 dialog, `:popover-open` `true`, focus on the marked input |
+| Tab nine times | focus stays inside and wraps |
+| open the second modal | 2 dialogs, both `:popover-open` |
+| drag its handle by +200/+120 | 384x108 becomes 584x228, `data-resizing` present during the drag, still open after release over the mask |
+| fullscreen on and off | 1280x800 at 0,0, then 584x228 again |
+| Escape, Escape | 1 dialog, then 0, focus back on the opener |
+| long text body | dialog 16 to 784 of 800 px, body scrolls and is a Tab stop |
+
+The only console errors were four 404 responses; which files they were was not looked into.
+
+### Deviations and difficulties
+
+- C13 needs the fullscreen toggle, which is S3 work: S2 proved actions before close, S3 the full order.
+- The theme gained slots the plan does not name (`windowed`, `overlayInset`, `resized`), because two
+  conflicting utilities on one element are decided by CSS order, not class order.
+- The dialog is centred, so the handle moves half the pointer distance during a drag. AC 26 fixes
+  width = start + dx.
+- AGENTS.md typecheck failure (TS6059): not filed again. `TICKET-17-12-2026-12` already covers it.
+- The probe build stays in `dist/harness-modal-probe` (git-ignored): the command that deleted it was
+  denied by the permission rules.
+
+### Flagged decisions
+
+- `DECISION FLAGGED FOR REVIEW: slot presence is read from the root nodes of a never-attached view of each slot template vs marker directives or the fallback content of ng-content` - public Angular API, no caller import, and it follows a caller `@if` at runtime, which fallback content does not.
+- `DECISION FLAGGED FOR REVIEW: the icon buttons use a native title tooltip vs ngx-decaf-tooltip` - the directive forces `role="button"` on its host (`TICKET-21-12-2026-15`), which would nest two buttons. The native tooltip does not show on keyboard focus.
+- `DECISION FLAGGED FOR REVIEW: returning from fullscreen restores the dragged size vs the preset` - AC 24 only says fullscreen ignores it; closing discards it (AC 11).
+- `DECISION FLAGGED FOR REVIEW: when a lower modal closes first, the one above inherits its return target vs focusing the opener at once` - focus would leave the modal still open on top.
+- `DECISION FLAGGED FOR REVIEW: the width values (max-w-sm, lg, 2xl, 4xl, 6xl, full) and the 320x200 minimum vs other steps of the scale` - the plan leaves the values open.
+- `DECISION FLAGGED FOR REVIEW: footer content starts at the left, as in the analog vs right-aligned` - the caller can still align its own content.
+
+### Frontend report
+
+**Reference Map**
+
+- Target: `src/ui/harness/modal/`.
+- Analog: `src/ui/harness/workspaces/harness-new-workspace-dialog/`: overlay markup
+  (`harness-new-workspace-dialog.component.html:2`), overlay and surface classes (`theme.ts:61-64`),
+  hint and footer (`theme.ts:66`, `:77`), dark palette (`.component.ts:187`), `showPopover`
+  (`:224-225`), focus return (`:250`), Escape (`:308`), Tab wrap (`:329`).
+- Kit: `ngx-decaf-button`, `ngx-decaf-icon`, `DcfTranslatePipe`, `NgxMediaService`; icon-only close as in
+  `src/ui/agent/components/chat-history/chat-history.component.html:17-19`.
+- Tokens: `--dcf-harness-alias-surface-scrim`, `--dcf-harness-color-bg-elevated`,
+  `--dcf-harness-color-border`, `--dcf-harness-fg`, `--dcf-harness-fg-muted`
+  (`src/ui/harness/styles/tokens.css:264`, `:141`, `:169`, `:353`, `:354`).
+- Rules: `harness-ui-components`, `decaf-angular-component`, `decaf-angular-styling`,
+  `decaf-angular-testing`. ai-memory returned no gotcha for this area.
+
+**Deviations from the analog:** Escape and Tab are heard on the document (stacked modals, focus
+outside); links count as Tab stops and Tab never leaves an empty dialog; the backdrop is blurred by
+default (AC 10); a press that starts inside does not close.
+
+| Quality | State |
+| --- | --- |
+| No reflex decoration, tokens only | verified |
+| Focus on open, wrap, return; Escape; accessible names | verified in the browser |
+| Targets at least 24x24 (icon buttons 28x28, handle 24x24) | verified for the buttons; handle from its class |
+| Light and dark, 1280 and 390 px | verified on the screenshots |
+| Contrast ratios | not checked (tokens shared with the analog) |
+| Reduced motion | not applicable, no animation |
+| Screen reader, Firefox, Safari | not checked |
+| Keyboard resize | missing, `TICKET-22-12-2026-02` |
+
+**Screenshots** (`evidence/`, uncommitted):
+`after-{default,stacked,resized,fullscreen,headless,analog}-{wide,390}-{light,dark}.png`.
+New component: there is no BEFORE. They carry the translated labels.
+
+**Documented symbols:** `DcfHarnessModalComponent` and its members, `DcfHarnessModalSectionComponent`,
+`IHarnessModalTheme`, `harnessModalTheme`, `HarnessModalSize`, `IHarnessModalSectionTheme`,
+`harnessModalSectionTheme`, `IModalLayer`, `pushModalLayer`, `removeModalLayer`, `isTopModalLayer`,
+`modalLayerCount`, `resetModalLayers`, `IModalSize`, `resizeModal`.
