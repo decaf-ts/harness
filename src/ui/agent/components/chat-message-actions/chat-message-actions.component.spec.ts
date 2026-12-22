@@ -569,5 +569,21 @@ describe('DcfChatMessageActionsComponent', () => {
       expect(fixture.componentInstance.menuOpen()).toBe(false);
       expect(menuItems(fixture)).toHaveLength(0);
     });
+
+    it('closes the overflow menu on Escape from its trigger button', () => {
+      const fixture = mount({ role: 'user', messageActions: [retract] });
+      const trigger = moreButton(fixture)!;
+      trigger.click();
+      fixture.detectChanges();
+      expect(menuItems(fixture)).toHaveLength(1);
+
+      trigger.focus();
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.menuOpen()).toBe(false);
+      expect(menuItems(fixture)).toHaveLength(0);
+      expect(document.activeElement).toBe(trigger);
+    });
   });
 });

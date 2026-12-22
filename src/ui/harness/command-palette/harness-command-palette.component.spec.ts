@@ -255,6 +255,48 @@ describe('HarnessCommandPaletteComponent', () => {
     expect(dismissed).toBe(1);
   });
 
+  it('restores focus to the opener after closing with Escape', async () => {
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    const fixture = mount({ commands: COMMANDS });
+    opener.focus();
+    expect(document.activeElement).toBe(opener);
+
+    try {
+      await openPalette(fixture);
+      press(searchInput(fixture), 'Escape');
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      fixture.destroy();
+      opener.remove();
+    }
+  });
+
+  it('restores focus to the opener after choosing a command', async () => {
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    const fixture = mount({ commands: COMMANDS });
+    opener.focus();
+
+    try {
+      await openPalette(fixture);
+      press(searchInput(fixture), 'ArrowDown');
+      press(searchInput(fixture), 'Enter');
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      fixture.destroy();
+      opener.remove();
+    }
+  });
+
   it('shows every command for an empty query', async () => {
     const fixture = mount({ commands: COMMANDS });
     await openPalette(fixture);
