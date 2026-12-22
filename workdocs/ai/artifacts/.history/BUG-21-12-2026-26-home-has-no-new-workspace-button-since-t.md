@@ -2,6 +2,10 @@
 author: claude/opus-5.5
 session: harness organisation analysis, 2026-12-21
 date: 2026-12-21
+resolved_by: "claude/sonnet-5.6"
+resolved_at: "2026-12-21"
+resolution: "fixed"
+resolution_note: "Resolved by commit 97e8125: New workspace button and dialog on the home workspaces list."
 ---
 
 # Home has no "New workspace" button since the workspaces list replaced the page

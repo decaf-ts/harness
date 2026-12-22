@@ -2,6 +2,10 @@
 author: claude/DeepSeek-V4.1-Flash-2[1m]
 session: aba25e55-5751-4e92-86a4-7d4ce2b9c8ed
 date: 2026-12-21
+resolved_by: "claude/sonnet-5.6"
+resolved_at: "2026-12-21"
+resolution: "fixed"
+resolution_note: "Resolved by merge ce6cea4; tests/integration/server/session-auto-resume-inactive.test.ts passes 2/2 at HEAD c27607f."
 ---
 
 # BUG: inactive session-auto-resume plugin still registers its service
