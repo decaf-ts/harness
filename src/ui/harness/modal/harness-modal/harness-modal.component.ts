@@ -228,6 +228,10 @@ export class DcfHarnessModalComponent
       const isOpen = this.open();
       untracked(() => (isOpen ? this.handleOpened() : this.handleClosed()));
     });
+    // Without its handle a drag never receives the release (fullscreen by keyboard, a changed input).
+    effect(() => {
+      if (!this.canResize()) untracked(() => this.endDrag());
+    });
     // Projected content that changes without a check of the caller's view (a nested `@if`).
     afterEveryRender({ read: () => this.readSlots() });
     inject(DestroyRef).onDestroy(() => this.handleClosed());
@@ -323,8 +327,7 @@ export class DcfHarnessModalComponent
    */
   private handleClosed(): void {
     this.document.removeEventListener("keydown", this.handleKeydown);
-    this.drag = null;
-    this.resizing.set(false);
+    this.endDrag();
     this.fullscreen.set(false);
     this.draggedSize.set(null);
     const target = removeModalLayer(this.layer);
@@ -463,7 +466,16 @@ export class DcfHarnessModalComponent
    * @method
    */
   handleResizeEnd(event: PointerEvent): void {
-    if (event.pointerId !== this.drag?.pointerId) return;
+    if (event.pointerId === this.drag?.pointerId) this.endDrag();
+  }
+
+  /**
+   * @description Forget the drag in progress, keeping the size it reached.
+   * @summary Runs on release, on close and whenever {@link canResize} turns `false`.
+   * @returns {void}
+   * @method
+   */
+  private endDrag(): void {
     this.drag = null;
     this.resizing.set(false);
   }

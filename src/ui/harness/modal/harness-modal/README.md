@@ -56,6 +56,8 @@ caller owns the content and the `open` state. Exported from `@harness/ui`. Its c
 - The body region and the footer row are absent from the DOM when nothing is projected in them. The
   component reads the projected nodes, so a caller `@if` around the footer works.
 - Fullscreen and the dragged size reset on close. Fullscreen ignores both the preset and the drag.
+- A drag ends when its handle leaves the DOM (fullscreen by keyboard, `size`, `resizable` or
+  `headless` changed mid-drag), because the release never reaches it. The size reached is kept.
 - `modal-resize.ts` clamps a drag between `theme.minSize` and the overlay without its padding; the
   available space wins when it is smaller than the minimum.
 
