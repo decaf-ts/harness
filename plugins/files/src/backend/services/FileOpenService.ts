@@ -1,4 +1,7 @@
 import "reflect-metadata";
+import { open, type FileHandle } from "node:fs/promises";
+import { relative, sep } from "node:path";
+import type { Readable } from "node:stream";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import type {
   FileOpenAction,
@@ -10,6 +13,8 @@ import {
   asFilesError,
   FilesDisabledError,
   FilesOpenError,
+  FilesTooLargeError,
+  FilesValidationError,
 } from "../../shared/errors";
 import {
   launchDetached,
@@ -17,7 +22,27 @@ import {
   resolveOpenTarget,
   type FileOpenLauncher,
 } from "../open";
+import { resolveRegisteredWorkspaceRoot } from "../workspace-root";
 import { FileSearchService } from "./FileSearchService";
+
+/**
+ * @description Open file stream ready to be served as an attachment
+ * @summary Returned by {@link FileOpenService.download}. `relative` is the
+ * workspace-relative path with `/` separators and `stream` reads the opened
+ * file handle, closing it when the stream ends.
+ * @interface FileDownload
+ * @memberOf module:harness-files
+ */
+export interface FileDownload {
+  /** Canonical absolute path of the file (never sent to the client). */
+  readonly path: string;
+  /** Workspace-relative path of the file with `/` separators. */
+  readonly relative: string;
+  /** Size in bytes read from the opened file handle. */
+  readonly size: number;
+  /** Read stream of the opened file. */
+  readonly stream: Readable;
+}
 
 export interface FileOpenServiceOptions {
   readonly platform?: NodeJS.Platform;
@@ -119,6 +144,79 @@ export class FileOpenService extends Service {
       path: target.path,
       action,
       dryRun,
+    };
+  }
+
+  /**
+   * @description Open one workspace file for a streamed attachment download
+   * @summary Resolves the workspace root through
+   * `harness-workspace-registry` (`requireRoot`), confines the workspace-relative
+   * path with {@link resolveOpenTarget} (lexical and realpath check), refuses a
+   * directory with a 400 {@link FilesValidationError}, opens the file, reads
+   * the size from the opened handle and refuses a file above
+   * `files.download.maxBytes` with a 413 {@link FilesTooLargeError}. The
+   * returned stream owns the closed handle when it ends.
+   * @param {string} workspaceId - registered workspace id.
+   * @param {string} path - workspace-relative path of the file.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<FileDownload>} canonical path, workspace-relative path, size and stream.
+   * @throws {WorkspaceError} (404) when the workspace is unknown.
+   * @throws {FilesOpenError} (403) escape, (404) missing, (400) invalid path.
+   * @throws {FilesValidationError} (400) when the path names a directory.
+   * @throws {FilesTooLargeError} (413) when the file exceeds `files.download.maxBytes`.
+   */
+  async download(
+    workspaceId: string,
+    path: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<FileDownload> {
+    const { log } = this.logCtx(args, this.download);
+    const root = await resolveRegisteredWorkspaceRoot(workspaceId);
+    const target = await resolveOpenTarget(root, path);
+    if (target.kind === "directory") {
+      throw new FilesValidationError(
+        "The download path must name a file"
+      );
+    }
+    const maxBytes = FilesEnvironment.files.download.maxBytes;
+    let handle: FileHandle;
+    try {
+      handle = await open(target.path, "r");
+    } catch {
+      throw new FilesOpenError(
+        "FILES_OPEN_NOT_FOUND",
+        `The download path does not exist: ${path}`
+      );
+    }
+    let size: number;
+    try {
+      const info = await handle.stat();
+      if (!info.isFile()) {
+        throw new FilesValidationError(
+          "The download path must name a file"
+        );
+      }
+      if (info.size > maxBytes) {
+        throw new FilesTooLargeError(
+          `The file exceeds the download limit of ${maxBytes} bytes`
+        );
+      }
+      size = info.size;
+    } catch (error: unknown) {
+      await handle.close().catch(() => undefined);
+      throw error;
+    }
+    const stream = handle.createReadStream({ autoClose: true });
+    const relativePath = relative(root, target.path).split(sep).join("/");
+    log.info("Opened workspace file for download", {
+      workspaceId,
+      size,
+    });
+    return {
+      path: target.path,
+      relative: relativePath,
+      size,
+      stream,
     };
   }
 

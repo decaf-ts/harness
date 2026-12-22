@@ -137,6 +137,27 @@ export class FilesForbiddenError extends FilesError {
 }
 
 /**
+ * @description Raised when a download exceeds the configured size limit
+ * @summary Carries status code `413`; the download route answers it when the
+ * opened file is above `files.download.maxBytes`.
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class FilesTooLargeError
+ * @extends FilesError
+ * @category Plugins
+ * @example
+ * ```typescript
+ * import { FilesTooLargeError } from "@decaf-ts/harness-files";
+ *
+ * throw new FilesTooLargeError("The file exceeds the download limit");
+ * ```
+ */
+export class FilesTooLargeError extends FilesError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "FilesTooLargeError", 413);
+  }
+}
+
+/**
  * @description Raised when a workspace holds too many concurrent change streams
  * @summary Carries status code `429`; the change stream route answers it for a
  * ninth simultaneous stream in one workspace.

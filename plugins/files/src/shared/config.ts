@@ -1,12 +1,14 @@
 import { Environment } from "@decaf-ts/logging";
 import { DEFAULT_IGNORE_DIRS } from "./defaults";
+import { WORKSPACE_FILES_DOWNLOAD_MAX_BYTES } from "./workspace-files";
 
 /**
  * @description Environment shape consumed by the files plugin
  * @summary Grouped under `files` so the block can be merged into the process
  * environment with `Environment.accumulate`; nested `files__...` variables
  * override the defaults. `search` bounds the workspace walk, `mentions` gates
- * the `agent/request` rewrite, and `surface` gates the `/files` controller.
+ * the `agent/request` rewrite, `surface` gates the `/files` controller, and
+ * `download` bounds the workspace file download.
  * @interface FilesEnvironmentShape
  * @category Plugins
  * @memberOf module:harness-files
@@ -41,6 +43,11 @@ export interface FilesEnvironmentShape {
       enabled: boolean;
       /** When true, validates and returns a receipt without launching a process. */
       dryRun: boolean;
+    };
+    /** Workspace file download settings. */
+    download: {
+      /** Largest file that may be downloaded, in bytes (default 32 MiB). */
+      maxBytes: number;
     };
   };
 }
@@ -80,6 +87,9 @@ export const FilesEnvironment = Environment.accumulate<FilesEnvironmentShape>({
     open: {
       enabled: true,
       dryRun: false,
+    },
+    download: {
+      maxBytes: WORKSPACE_FILES_DOWNLOAD_MAX_BYTES,
     },
   },
 });
