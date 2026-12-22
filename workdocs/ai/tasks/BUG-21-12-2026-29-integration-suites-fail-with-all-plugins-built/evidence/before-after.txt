@@ -1,0 +1,64 @@
+Clean clone, plugins and lib built, --preserve-symlinks. The self-link node_modules/node_modules is present before and removed after.
+
+== tests/integration/core/providers/provider-connection-test-success.test.ts
+before:
+    ✕ onboards pdm.ai with a raw canary, tests through the allowlisted non-loopback target, resolves the bearer from the encrypted store, and never leaks the canary (198 ms)
+Tests:       1 failed, 1 total
+after:
+Tests:       1 passed, 1 total
+
+== tests/integration/core/workflow/workflow-rest-journey.test.ts
+before:
+    ✕ authors an agent, runs the mixed workflow to the gate, approves it, and publishes (95 ms)
+Tests:       1 failed, 1 total
+after:
+    ✕ authors an agent, runs the mixed workflow to the gate, approves it, and publishes (105 ms)
+Tests:       1 failed, 1 total
+
+== tests/integration/core/providers/provider-credential-regression.test.ts
+before:
+      ✕ applies a legitimate allowlisted env token-reference update through credential and secretRef token shapes (30057 ms)
+Tests:       1 failed, 19 skipped, 20 total
+after:
+Tests:       20 passed, 20 total
+
+== tests/integration/server/p9m-catalogue-live.test.ts
+before:
+    ✕ P6 encapsulation matrix covers exactly the live plugin inventory (4 ms)
+    ✕ renders every live catalogue contribution and nothing stale, for every plugin (1770 ms)
+Tests:       2 failed, 1 passed, 3 total
+after:
+    ✕ renders every live catalogue contribution and nothing stale, for every plugin (2243 ms)
+Tests:       1 failed, 2 passed, 3 total
+
+== tests/integration/server/p9v-plugin-contributions-live.test.ts
+before:
+    ✕ proves every disabled plugin's contributions are absent, then re-enables (11869 ms)
+Tests:       1 failed, 1 passed, 2 total
+after:
+Tests:       2 passed, 2 total
+
+== tests/integration/server/plugin-add-remove-symmetry.test.ts
+before:
+    ✕ STEP 2 - for every plugin, enable adds only its contributions and disable removes exactly those with monotonic revisions (6765 ms)
+Tests:       1 failed, 2 passed, 3 total
+after:
+    ✕ STEP 2 - for every plugin, enable adds only its contributions and disable removes exactly those with monotonic revisions (4889 ms)
+Tests:       1 failed, 2 passed, 3 total
+
+== tests/integration/server/evals-regex-redos.test.ts
+before:
+    ✕ F7 - sequential overlapping quantifiers at the 4096-char cap return bounded (<100ms) with an unsafe/timeout reason and do not pin the event loop (1673 ms)
+    ✕ F1 - wrapper-family patterns remain rejected as unsafe at the 4096-char cap (1766 ms)
+    ✕ SAFE - printable regexes still grade, and relaxation candidates match whichever behavior the fix documents (1845 ms)
+    ✕ TIMEOUT - a timed-out grade recovers the event loop and leaves the server usable (worker/child teardown) (1810 ms)
+Tests:       4 failed, 1 passed, 5 total
+after:
+Tests:       5 passed, 5 total
+
+== tests/unit/plugins/plugin-loader-d1-residual.test.ts
+before:
+    ✕ STEP 3 - pre-fix content-only snapshot cache with stale mirrored node_modules symlink is not reused and is pruned after a versioned snapshot is created (24 ms)
+Tests:       1 failed, 2 passed, 3 total
+after:
+Tests:       3 passed, 3 total

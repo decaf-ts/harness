@@ -44,4 +44,35 @@ Start with the two provider suites and the workflow journey: each fails on one p
 timeout. The two suites that need the flag point to a package loaded twice; see
 `jest.decaf-resolver.cjs`.
 
+## Causes (2026-12-21, reproduced on a clean clone)
+
+Fixed in the tests; commits in `workdocs/ai/tasks/BUG-21-12-2026-29-integration-suites-fail-with-all-plugins-built/REPORT.md`:
+both provider suites, `p9v-plugin-contributions-live`, `plugin-loader-d1-residual` and the inventory
+step of `p9m-catalogue-live`.
+
+Still open:
+
+1. **API, `workflow-rest-journey`: no DeepSeek model has a price, so its cost is always 0.**
+   `src/plugins/builtin/ai.bundle.ts:35` prices only the models the provider lists. Since `24a6db6b`
+   that list (`src/shared/llm/models.ts:36`) is `deepseek-flash` and `deepseek-v4-pro`, but
+   `src/core/ai/pricing.ts:107` only has prices for `deepseek-chat` and `deepseek-reasoner`.
+   Proof on the built server: `priceFor("openai", "gpt-5")` returns a price; `priceFor("deepseek", m)`
+   is `undefined` for `deepseek-chat`, `deepseek-flash` and `deepseek-v4-pro`. This also hits the
+   default model of the product. Fix: add the prices of the two current models, and register the
+   built-in prices even for models the provider does not list.
+2. **Browser plugin, `p9m-catalogue-live`: event handlers have no description.**
+   `plugins/browser/src/backend/tools/register.ts:68` (`agent/pre-step`) and the
+   `workspace/session-archived` handler. Pass `{ description: "..." }` after the context, as
+   `plugins/audit/src/services/AuditProjectionService.ts` does. A trial with the first one described
+   moved the failure to the second; there may be more. Not fixed: another task holds `plugins/browser/**`.
+3. **`plugin-add-remove-symmetry` STEP 2: settings entries stay in the catalogue after a disable.**
+   `BrowserSettings`, `FilesSettings`, `FilesSettingsController`, `WorkflowPreferences` and
+   `WorkflowSettingsController` use `registerAlways`. `src/plugins/AGENTS.md` and `PARITY.md` say these
+   routes stay reachable while disabled; they do not say whether the catalogue must still list them.
+   Needs a decision: accept exactly these five in the test, or drop them from the catalogue on disable.
+4. **Local environment, `evals-regex-redos`:** `node_modules/node_modules` is a link to `node_modules`
+   itself (created 2026-12-21 22:37, by an unknown command). With `--preserve-symlinks` the
+   server loads the decaf packages several times and finds no transformer for `ram`. Without the link
+   the suite passes 5/5. Fix: delete that one link; no code change.
+
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same change that completes it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.
