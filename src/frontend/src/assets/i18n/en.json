@@ -420,9 +420,6 @@
     },
     "ai": {
       "providers": {
-        "settingsReadOnly": "These settings come from the provider configuration and cannot be changed here.",
-        "saving": "Saving…",
-        "manageHint": "Add, edit, test or remove providers. Keys are stored encrypted and never shown.",
         "listTitle": "Registered providers",
         "addProvider": "Add provider",
         "saveProvider": "Save provider",

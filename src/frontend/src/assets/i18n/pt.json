@@ -420,9 +420,6 @@
     },
     "ai": {
       "providers": {
-        "settingsReadOnly": "Estas definições pertencem à configuração do fornecedor e não podem ser alteradas aqui.",
-        "saving": "A guardar…",
-        "manageHint": "Adicione, edite, teste ou remova provedores. As chaves ficam cifradas e nunca são mostradas.",
         "listTitle": "Provedores cadastrados",
         "addProvider": "Adicionar provedor",
         "saveProvider": "Salvar provedor",

@@ -123,7 +123,6 @@ export {
   TASK_STATUSES,
 } from "./api/types";
 
-export { HarnessProvidersPage } from "./providers/harness-providers.page";
 export { HarnessIntegrationsPage } from "./integrations/harness-integrations.page";
 export { HarnessRunnersPage } from "./runners/harness-runners.page";
 export { HarnessUsagePage } from "./usage/harness-usage.page";
@@ -140,18 +139,6 @@ export {
   HarnessAtFilePickerComponent,
   type HarnessAtFileCandidate,
 } from "./chat/harness-at-file-picker/harness-at-file-picker.component";
-export {
-  HarnessProviderManagerComponent,
-  HarnessProviderManager,
-  PROVIDER_ID_PATTERN,
-  RESERVED_PROVIDER_IDS,
-  slugifyProviderId,
-  parseProviderModels,
-  normalizeCredentialReference,
-  isValidCredentialReference,
-  validateProviderDraft,
-  type ProviderDraftValidationOptions,
-} from "./providers/harness-provider-manager/harness-provider-manager.component";
 export {
   HarnessMemorySkillsComponent,
   HarnessMemorySkills,

@@ -11,9 +11,7 @@ import { CostService } from "../../../src/core/cost/CostService";
 import "../../../src/core/ai/routing/LlmRoutingService";
 import "../../../src/core/cost/CostService";
 import { aiBundle } from "../../../src/plugins/builtin/ai.bundle";
-import providersBundle, {
-  PROVIDERS_PAGE_ID,
-} from "../../../plugins/providers/src/index";
+import providersBundle from "../../../plugins/providers/src/index";
 import runnersBundle, {
   RUNNERS_PAGE_ID,
   RUNNER_CONTRIBUTIONS,
@@ -95,25 +93,20 @@ function aiEvent(): Record<string, any> {
 
 describe("AI plugin bundles (unit)", () => {
   describe("providers.*, runners.*, cost composability", () => {
-    it("registers the three page contributions with the FE contract ids", () => {
+    it("registers the two page contributions with the FE contract ids, none for providers", () => {
       const contributions = new ContributionRegistry();
       const providers = activate(providersBundle, "providers", contributions);
       const runners = activate(runnersBundle, "runners", contributions);
       const cost = activate(costBundle, "cost", contributions);
 
       expect(pageIds(contributions)).toEqual([
-        PROVIDERS_PAGE_ID,
         RUNNERS_PAGE_ID,
         USAGE_PAGE_ID,
       ]);
 
       const pages = contributions.contributionsOfKind("page");
       const byId = Object.fromEntries(pages.map((page) => [page.id, page]));
-      expect(byId.providers).toMatchObject({
-        path: "/providers",
-        component: "HarnessProvidersPage",
-        pluginId: "providers",
-      });
+      expect(contributions.contributions("providers")).toEqual([]);
       expect(byId.runners).toMatchObject({
         path: "/runners",
         component: "HarnessRunnersPage",
@@ -148,7 +141,7 @@ describe("AI plugin bundles (unit)", () => {
       const runners = activate(runnersBundle, "runners", contributions);
       const cost = activate(costBundle, "cost", contributions);
 
-      expect(pageIds(contributions)).toEqual(["providers", "runners", "usage"]);
+      expect(pageIds(contributions)).toEqual(["runners", "usage"]);
 
       // The runners bundle contributes its page plus the four agent-runner
       // descriptors the Runners screen renders (native, opencode, claude-code,
@@ -173,9 +166,9 @@ describe("AI plugin bundles (unit)", () => {
 
       cost.dispose();
 
-      expect(pageIds(contributions)).toEqual(["providers", "runners"]);
+      expect(pageIds(contributions)).toEqual(["runners"]);
       expect(contributions.contributions("core")).toHaveLength(1);
-      expect(contributions.contributions("providers")).toHaveLength(1);
+      expect(contributions.contributions("providers")).toEqual([]);
       expect(contributions.contributions("runners")).toHaveLength(
         1 + RUNNER_CONTRIBUTIONS.length
       );
@@ -207,10 +200,10 @@ describe("AI plugin bundles (unit)", () => {
         "providers",
         contributions
       );
-      expect(pageIds(contributions)).toEqual(["providers", "runners"]);
+      expect(pageIds(contributions)).toEqual(["runners"]);
 
       runners.dispose();
-      expect(pageIds(contributions)).toEqual(["providers"]);
+      expect(pageIds(contributions)).toEqual([]);
 
       providersAgain.dispose();
       expect(contributions.contributions()).toEqual([]);

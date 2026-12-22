@@ -67,12 +67,6 @@ import type {
 } from './types';
 import type {
   HarnessCostRow,
-  HarnessProviderConnectionTestResult,
-  HarnessProviderDefault,
-  HarnessProviderRemovalResult,
-  HarnessProviderUpdateRequest,
-  HarnessProviderView,
-  HarnessProviderWriteRequest,
 } from '../ai/types';
 import type {
   HarnessMemoryApplyRequest,
@@ -1394,112 +1388,6 @@ export class HarnessUiApi {
     return this.http.get<HarnessCostRow[]>(this.url('/ai/cost'), {
       params: withParam(new HttpParams(), 'sessionId', sessionId),
     });
-  }
-
-  /**
-   * @description List the custom providers from the B4 `/providers` store.
-   * @summary Returns persisted provider records (never key material) for the
-   * provider-management surface; the plugin catalog read stays on
-   * {@link HarnessUiApi.aiProviders}.
-   * @return {Observable<HarnessProviderView[]>} the stored providers.
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  providerRecords(): Observable<HarnessProviderView[]> {
-    return this.http.get<HarnessProviderView[]>(this.url('/providers'));
-  }
-
-  /**
-   * @description Read the current default provider/model.
-   * @return {Observable<HarnessProviderDefault|undefined>} the default selection,
-   * or `undefined` when none is set.
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  providerDefault(): Observable<HarnessProviderDefault | undefined> {
-    return this.http.get<HarnessProviderDefault | undefined>(this.url('/providers/default'));
-  }
-
-  /**
-   * @description Set the global default provider/model.
-   * @param {Object} body - the target `provider` id and optional `model` id.
-   * @param {string} body.provider - provider id to make the default.
-   * @param {string} [body.model] - model id; the server picks when omitted.
-   * @return {Observable<HarnessProviderDefault>} the persisted default selection.
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  setProviderDefault(body: { provider: string; model?: string }): Observable<HarnessProviderDefault> {
-    return this.http.put<HarnessProviderDefault>(this.url('/providers/default'), body);
-  }
-
-  /**
-   * @description Create a custom provider.
-   * @param {HarnessProviderWriteRequest} body - provider id, base URL, models
-   * and optional `credentialRef` (a secret-store reference, never a key).
-   * @return {Observable<HarnessProviderView>} the created provider.
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  createProvider(body: HarnessProviderWriteRequest): Observable<HarnessProviderView> {
-    return this.http.post<HarnessProviderView>(this.url('/providers'), body);
-  }
-
-  /**
-   * @description Update an existing provider.
-   * @param {string} id - provider id, URL-encoded in the path.
-   * @param {HarnessProviderUpdateRequest} body - fields to change; omitted
-   * fields are preserved, including an omitted `credentialRef`.
-   * @return {Observable<HarnessProviderView>} the updated provider.
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  updateProvider(id: string, body: HarnessProviderUpdateRequest): Observable<HarnessProviderView> {
-    return this.http.put<HarnessProviderView>(this.url(`/providers/${encodeURIComponent(id)}`), body);
-  }
-
-  /**
-   * @description Persist provider-specific settings values.
-   * @param {string} id - provider id, URL-encoded in the path.
-   * @param {Record<string, unknown>} values - setting values keyed by field; the
-   * request wraps them as `{ providerId, values }`.
-   * @return {Observable<HarnessProviderView>} the updated provider.
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  saveProviderSettings(id: string, values: Record<string, unknown>): Observable<HarnessProviderView> {
-    return this.http.put<HarnessProviderView>(this.url(`/providers/${encodeURIComponent(id)}/settings`), {
-      providerId: id,
-      values,
-    });
-  }
-
-  /**
-   * @description Remove a provider.
-   * @param {string} id - provider id, URL-encoded in the path.
-   * @return {Observable<HarnessProviderRemovalResult>} the deletion result,
-   * including the sessions pinned to the provider that will fall back to the
-   * default.
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  removeProvider(id: string): Observable<HarnessProviderRemovalResult> {
-    return this.http.delete<HarnessProviderRemovalResult>(this.url(`/providers/${encodeURIComponent(id)}`));
-  }
-
-  /**
-   * @description Probe a provider connection without exposing key material.
-   * @param {string} id - provider id, URL-encoded in the path.
-   * @return {Observable<HarnessProviderConnectionTestResult>} the secret-safe
-   * test outcome (latency, model count, redacted reason, timeout flag).
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  testProvider(id: string): Observable<HarnessProviderConnectionTestResult> {
-    return this.http.post<HarnessProviderConnectionTestResult>(
-      this.url(`/providers/${encodeURIComponent(id)}/test`),
-      {}
-    );
   }
 
   /**

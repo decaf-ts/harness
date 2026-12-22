@@ -300,10 +300,7 @@ const SPECS: PluginSpec[] = [
   {
     key: "providers",
     name: "@decaf-ts/harness-providers",
-    route: "/providers",
-    routeSelector: '[data-testid="providers-list"]',
     contributions: [
-      page("providers", "/providers", "HarnessProvidersPage"),
       {
         kind: "llmProvider",
         id: "openai",

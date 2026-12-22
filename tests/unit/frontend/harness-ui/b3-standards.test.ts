@@ -8,8 +8,6 @@ const BASE_COMMIT = "11ac144";
 const B3_FOLDERS = [
   "src/ui/harness/chat/harness-plan-table",
   "src/ui/harness/integrations",
-  "src/ui/harness/providers",
-  "src/ui/harness/providers/harness-provider-manager",
   "src/ui/harness/recovery/harness-recoverable-group",
   "src/ui/harness/recovery/harness-recovery-card",
   "src/ui/harness/runners",
@@ -22,8 +20,8 @@ const PREFIX_RE = /(?<![\w-])(?:ct|pe|dsw|dsl|dcfh)-[\w-]+/;
 const NATIVE_RE = /<(button|input|textarea|select|label|option|table|img|fieldset|legend)\b/;
 
 /**
- * Documented native leftovers: the five rich data tables (plan steps, integration
- * status/field mappings, provider model catalog, usage ledger, cost attribution)
+ * Documented native leftovers: the four rich data tables (plan steps, integration
+ * status/field mappings, usage ledger, cost attribution)
  * keep a native `<table>` because their row shapes and cell tones do not fit the
  * model-driven `ngx-decaf-table` without data-shape work (flagged in the B3 report).
  */
@@ -32,9 +30,6 @@ const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
     /^\s*<table \[class\]="theme\.table">\s*$/,
   ],
   "src/ui/harness/integrations/harness-integrations.page.html": [
-    /^\s*<table \[class\]="theme\.table">\s*$/,
-  ],
-  "src/ui/harness/providers/harness-providers.page.html": [
     /^\s*<table \[class\]="theme\.table">\s*$/,
   ],
   "src/ui/harness/usage/harness-usage.page.html": [

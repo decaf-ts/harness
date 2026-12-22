@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
-  HarnessProvidersPage,
   HarnessRunnersPage,
   HarnessUsagePage,
   type HarnessCostRow,
@@ -72,7 +71,7 @@ function text(fixture: ComponentFixture<unknown>): string {
 describe('harness.ai i18n', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [HarnessProvidersPage, HarnessRunnersPage, HarnessUsagePage],
+      imports: [HarnessRunnersPage, HarnessUsagePage],
       providers: [provideTranslateService()],
     });
     setupTranslations();
@@ -135,38 +134,6 @@ describe('harness.ai i18n', () => {
     );
   });
 
-  it('renders no raw harness.ai key on the providers page', () => {
-    const fixture = mount(HarnessProvidersPage, {
-      modelProviders: [
-        {
-          id: 'settings-provider',
-          label: 'Settings provider',
-          models: ['model-a'],
-          defaultModel: 'model-a',
-          order: 1,
-          pluginId: 'plugin.llm',
-          settings: {
-            fields: [
-              {
-                key: 'apiKey',
-                label: 'API key',
-                type: 'secret',
-                required: true,
-                envVar: 'PROVIDER_API_KEY',
-              },
-            ],
-          },
-        },
-      ],
-    });
-
-    const rendered = text(fixture);
-    expect(rendered).not.toContain('harness.ai.');
-    expect(rendered).toContain(EN['harness.ai.providers.title']);
-    expect(rendered).toContain(EN['harness.ai.providers.secretHint']);
-    expect(rendered).toContain(EN['harness.ai.providers.save']);
-  });
-
   it('renders no raw harness.ai key on the runners page', () => {
     const fixture = mount(HarnessRunnersPage, {
       catalog: {
@@ -207,15 +174,4 @@ describe('harness.ai i18n', () => {
     expect(rendered).toContain(EN['harness.ai.usage.cost']);
   });
 
-  it('renders the translated providers page in pt', () => {
-    const translate = TestBed.inject(TranslateService);
-    translate.use('pt');
-
-    const fixture = mount(HarnessProvidersPage, { modelProviders: [] });
-
-    const rendered = text(fixture);
-    expect(rendered).not.toContain('harness.ai.');
-    expect(rendered).toContain(PT['harness.ai.providers.title']);
-    expect(rendered).toContain(PT['harness.ai.providers.empty']);
-  });
 });

@@ -2,45 +2,14 @@ import type { CustomProvider } from "./models/CustomProvider";
 import type { ProviderModelRecord } from "./models/CustomProviderModel";
 
 /**
- * @description Minimal shape of a plugin contribution consumed by a bundle
- * @summary A contribution carries its `kind` (for example `page`) and a unique
- * `id`, plus any kind-specific fields the contribution registry understands.
- * @interface PluginContributionLike
- * @category Providers
- */
-export interface PluginContributionLike {
-  kind: string;
-  id: string;
-  [key: string]: unknown;
-}
-
-/**
- * @description Registry that accepts plugin contributions
- * @summary Exposes `register`, which adds a contribution (optionally attributed
- * to a `pluginId`) and returns a disposer that unregisters it.
- * @interface ContributionRegistryLike
- * @category Providers
- */
-interface ContributionRegistryLike {
-  register(
-    contribution: PluginContributionLike,
-    options?: { pluginId?: string }
-  ): () => void;
-}
-
-/**
  * @description Bundle context passed to a plugin's `register` hook
- * @summary Provides the owning `pluginId`, contribution registration (either a
- * direct `registerContribution` or a shared `contributions` registry), and
- * `effect`, which records a disposer to run when the bundle is unwound.
+ * @summary Provides the owning `pluginId` and `effect`, which records a disposer
+ * to run when the bundle is unwound.
  * @interface HarnessBundleContext
  * @category Providers
  */
 export interface HarnessBundleContext {
   readonly pluginId?: string;
-  readonly contributions?: ContributionRegistryLike;
-  registerContribution?(contribution: PluginContributionLike): () => void;
-  registerPage?(contribution: PluginContributionLike): () => void;
   effect(disposer: () => void): void;
 }
 
@@ -446,7 +415,6 @@ export interface ProvidersBundleContext extends HarnessBundleContext {
   readonly sessions?: SessionLogLike;
   /** Encrypted secret store used to provision raw provider credentials. */
   readonly secrets?: ProviderSecretStoreLike;
-  readonly registerPage?: (contribution: PluginContributionLike) => () => void;
   registerModel?(model: unknown): () => void;
   registerController?(controller: unknown): () => void;
   registerLlmProvider?(

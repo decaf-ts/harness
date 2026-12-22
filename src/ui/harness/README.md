@@ -3,7 +3,7 @@
 ## What it is
 
 `src/harness-ui` is the `@decaf-ts/for-angular/harness-ui` secondary entry point: the harness
-workspace screens (board, projects, workspaces, integrations, providers, runners, workflow,
+workspace screens (board, projects, workspaces, integrations, runners, workflow,
 studio, shell, chat, evals, usage, command palette) over the REST/SSE client in `api/`. Ported
 from upstream 1.5.0 with `Dcf*`/`ngx-decaf-*` names; `public-api.ts` is the entry surface.
 
@@ -12,8 +12,7 @@ The three newest screens follow the repository component contract like `src/lib`
 `HarnessRewindConfirmComponent` (`chat/harness-rewind-confirm/`) and
 `HarnessSessionActivitiesComponent` (`chat/session-activities/`) carry `theme.ts` Tailwind
 slots, external template/styles, `IDecafComponent` + `@Dynamic()` and a component README.
-`HarnessProviderManagerComponent` (`providers/harness-provider-manager/`) follows the same
-contract. `HarnessMemorySkillsComponent` (`memory/harness-memory-skills/`),
+`HarnessMemorySkillsComponent` (`memory/harness-memory-skills/`),
 `HarnessRecoverableGroupComponent` (`recovery/harness-recoverable-group/`) and
 `HarnessRecoveryCardComponent` (`recovery/harness-recovery-card/`) follow it too.
 `HarnessDecisionsComponent` (`chat/harness-decisions/`) and `HarnessPlanTableComponent`
