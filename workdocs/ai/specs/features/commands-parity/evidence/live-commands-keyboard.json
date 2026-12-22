@@ -1,0 +1,44 @@
+{
+  "step9.keyboard": {
+    "tabCount": 16,
+    "focusStart": "textarea#dcf-chat-composer-6OeOJOSD-textarea[][]<ngx-decaf-text-area:chat-composer-input:>",
+    "afterSlash": "textarea#dcf-chat-composer-6OeOJOSD-textarea[][]<ngx-decaf-text-area:chat-composer-input:>",
+    "menuOpen1": true,
+    "activeDescBefore": "workspace-command-menu-option-0",
+    "activeDescAfter": "workspace-command-menu-option-1",
+    "afterEsc": "textarea#dcf-chat-composer-6OeOJOSD-textarea[][]<ngx-decaf-text-area:chat-composer-input:>",
+    "menuClosed1": true,
+    "backTabs": 2,
+    "plusFocused": "button#[][]<ngx-decaf-button:workspace-composer-plus:command-menu>",
+    "afterPlus": "textarea#dcf-chat-composer-6OeOJOSD-textarea[][]<ngx-decaf-text-area:chat-composer-input:>",
+    "menuOpen2": true,
+    "names": [
+      "file",
+      "goal",
+      "plan",
+      "feedback",
+      "compact",
+      "permission",
+      "model",
+      "export",
+      "genui"
+    ],
+    "focusIsTextarea": true,
+    "permPopup": {
+      "popupOpen": true,
+      "popupFocus": "input#dcf-harness-command-popup-select-p3gEoGRv-search[][combobox]<ngx-decaf-input:harness-command-popup-search:>",
+      "optCount": 1,
+      "closed": true,
+      "afterApply": "textarea#dcf-chat-composer-6OeOJOSD-textarea[][]<ngx-decaf-text-area:chat-composer-input:>"
+    },
+    "focusAfterPlus2": "textarea#dcf-chat-composer-6OeOJOSD-textarea[][]<ngx-decaf-text-area:chat-composer-input:>",
+    "modelPopup": {
+      "popupOpen": true,
+      "popupFocus": "input#dcf-harness-command-popup-select-5Yw8phvv-search[][combobox]<ngx-decaf-input:harness-command-popup-search:>",
+      "optCount": 1,
+      "closed": true,
+      "afterApply": "textarea#dcf-chat-composer-6OeOJOSD-textarea[][]<ngx-decaf-text-area:chat-composer-input:>"
+    },
+    "neverBody": []
+  }
+}

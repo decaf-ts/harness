@@ -1,0 +1,162 @@
+{
+  "shot.menu.wide.light": {
+    "file": "after-menu-wide-light.png",
+    "bytes": 97332,
+    "isDark": false
+  },
+  "shot.fuzzy.wide.light": {
+    "file": "after-fuzzy-wide-light.png",
+    "bytes": 80024,
+    "isDark": false
+  },
+  "shot.empty-query.wide.light": {
+    "file": "after-empty-query-wide-light.png",
+    "bytes": 80146,
+    "isDark": false
+  },
+  "shot.chip.wide.light": {
+    "file": "after-chip-wide-light.png",
+    "bytes": 80277,
+    "isDark": false
+  },
+  "shot.dialog.wide.light": {
+    "file": "after-dialog-wide-light.png",
+    "bytes": 114786,
+    "isDark": false
+  },
+  "shot.popup.wide.light": {
+    "file": "after-popup-wide-light.png",
+    "bytes": 88276,
+    "isDark": false
+  },
+  "shot.transcript-row.wide.light": {
+    "file": "after-transcript-row-wide-light.png",
+    "bytes": 76408,
+    "isDark": false
+  },
+  "shot.error-toast.wide.light": {
+    "file": "after-error-toast-wide-light.png",
+    "bytes": 83801,
+    "isDark": false
+  },
+  "shot.menu.wide.dark": {
+    "file": "after-menu-wide-dark.png",
+    "bytes": 100209,
+    "isDark": true
+  },
+  "shot.fuzzy.wide.dark": {
+    "file": "after-fuzzy-wide-dark.png",
+    "bytes": 82553,
+    "isDark": true
+  },
+  "shot.empty-query.wide.dark": {
+    "file": "after-empty-query-wide-dark.png",
+    "bytes": 82619,
+    "isDark": true
+  },
+  "shot.chip.wide.dark": {
+    "file": "after-chip-wide-dark.png",
+    "bytes": 82713,
+    "isDark": true
+  },
+  "shot.dialog.wide.dark": {
+    "file": "after-dialog-wide-dark.png",
+    "bytes": 92306,
+    "isDark": true
+  },
+  "shot.popup.wide.dark": {
+    "file": "after-popup-wide-dark.png",
+    "bytes": 90968,
+    "isDark": true
+  },
+  "shot.transcript-row.wide.dark": {
+    "file": "after-transcript-row-wide-dark.png",
+    "bytes": 78792,
+    "isDark": true
+  },
+  "shot.error-toast.wide.dark": {
+    "file": "after-error-toast-wide-dark.png",
+    "bytes": 86399,
+    "isDark": true
+  },
+  "shot.menu.390.light": {
+    "file": "after-menu-390-light.png",
+    "bytes": 38760,
+    "isDark": false
+  },
+  "shot.fuzzy.390.light": {
+    "file": "after-fuzzy-390-light.png",
+    "bytes": 23709,
+    "isDark": false
+  },
+  "shot.empty-query.390.light": {
+    "file": "after-empty-query-390-light.png",
+    "bytes": 23675,
+    "isDark": false
+  },
+  "shot.chip.390.light": {
+    "file": "after-chip-390-light.png",
+    "bytes": 23849,
+    "isDark": false
+  },
+  "shot.dialog.390.light": {
+    "file": "after-dialog-390-light.png",
+    "bytes": 39438,
+    "isDark": false
+  },
+  "shot.popup.390.light": {
+    "file": "after-popup-390-light.png",
+    "bytes": 31512,
+    "isDark": false
+  },
+  "shot.transcript-row.390.light": {
+    "file": "after-transcript-row-390-light.png",
+    "bytes": 18865,
+    "isDark": false
+  },
+  "shot.error-toast.390.light": {
+    "file": "after-error-toast-390-light.png",
+    "bytes": 24180,
+    "isDark": false
+  },
+  "shot.menu.390.dark": {
+    "file": "after-menu-390-dark.png",
+    "bytes": 39044,
+    "isDark": true
+  },
+  "shot.fuzzy.390.dark": {
+    "file": "after-fuzzy-390-dark.png",
+    "bytes": 23348,
+    "isDark": true
+  },
+  "shot.empty-query.390.dark": {
+    "file": "after-empty-query-390-dark.png",
+    "bytes": 23435,
+    "isDark": true
+  },
+  "shot.chip.390.dark": {
+    "file": "after-chip-390-dark.png",
+    "bytes": 23411,
+    "isDark": true
+  },
+  "shot.dialog.390.dark": {
+    "file": "after-dialog-390-dark.png",
+    "bytes": 36180,
+    "isDark": true
+  },
+  "shot.popup.390.dark": {
+    "file": "after-popup-390-dark.png",
+    "bytes": 31387,
+    "isDark": true
+  },
+  "shot.transcript-row.390.dark": {
+    "file": "after-transcript-row-390-dark.png",
+    "bytes": 18475,
+    "isDark": true
+  },
+  "shot.error-toast.390.dark": {
+    "file": "after-error-toast-390-dark.png",
+    "bytes": 23938,
+    "isDark": true
+  }
+}

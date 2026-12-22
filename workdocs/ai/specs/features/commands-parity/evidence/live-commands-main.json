@@ -1,0 +1,287 @@
+{
+  "step1.sessionsBefore": {
+    "status": 200,
+    "count": 0
+  },
+  "step1.menu": {
+    "names": [
+      "file",
+      "goal",
+      "plan",
+      "feedback",
+      "compact",
+      "permission",
+      "model",
+      "export",
+      "genui"
+    ],
+    "glyphs": [
+      "paperclip",
+      "target",
+      "clipboard-list",
+      "send",
+      "arrows-minimize",
+      "shield",
+      "cpu",
+      "download",
+      "sparkles"
+    ],
+    "icons": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "texts": [
+      "File",
+      "Goal Set or view the goal for a long-running task",
+      "Plan Enter or leave plan mode",
+      "Feedback Record feedback about this session",
+      "Compact Compact older conversation history",
+      "Permission Switch the permission preset (sandbox mode + approval policy)",
+      "Model Select the model for this conversation",
+      "Export Download this Session log as a ZIP archive",
+      "genui Render structured interactive UI inline through the decaf-ui fence. Use for key points, emphasis, comparisons, flows, steps, status, data, demos, and interactions whenever structured presentation would be clearer than prose. Preserve conversation language for all user-visible text."
+    ],
+    "sections": [
+      "ADD",
+      "COMMANDS",
+      "SKILLS"
+    ],
+    "listbox": {
+      "role": "listbox",
+      "label": "Slash commands",
+      "optionRoles": [
+        "option",
+        "option",
+        "option",
+        "option",
+        "option",
+        "option",
+        "option",
+        "option",
+        "option"
+      ],
+      "selected": [
+        "true",
+        "false",
+        "false",
+        "false",
+        "false",
+        "false",
+        "false",
+        "false",
+        "false"
+      ]
+    },
+    "sessionsAfterTypeCount": 0,
+    "aria": "- listbox \"Slash commands\":\n  - text: Add\n  - option \"File\" [selected]\n  - option \"Goal Set or view the goal for a long-running task\"\n  - option \"Plan Enter or leave plan mode\"\n  - option \"Feedback Record feedback about this session\"\n  - text: Commands\n  - option \"Compact Compact older conversation history\"\n  - option \"Permission Switch the permission preset (sandbox mode + approval policy)\"\n  - option \"Model Select the model for this conversation\"\n  - option \"Export Download this Session log as a ZIP archive\"\n  - text: Skills\n  - option \"genui Render structured interactive UI inline through the decaf-ui fence. Use for key points, emphasis, comparisons, flows, steps, status, data, demos, and interactions whenever structured presentation would be clearer than prose. Preserve conversation language for all user-visible text.\""
+  },
+  "step2.plus": {
+    "closedAfterEsc": true,
+    "focusAfterEsc": "TEXTAREA:",
+    "names": [
+      "file",
+      "goal",
+      "plan",
+      "feedback",
+      "compact",
+      "permission",
+      "model",
+      "export",
+      "genui"
+    ],
+    "sameAsSlash": true
+  },
+  "step2.fuzzyAndEmpty": {
+    "fuzzy": {
+      "names": [
+        "compact"
+      ],
+      "sections": []
+    },
+    "emptyText": "No matching commands"
+  },
+  "step3.goal": {
+    "chipVisible": true,
+    "chipText": "/goal\nGoal\n[<objective>|clear|edit <objective>|pause|resume]",
+    "rowsAfterGoal": [
+      {
+        "name": "goal",
+        "status": "success",
+        "text": "/goal ship it Done Goal created Status: active Objective: ship it Rounds: 0/256 Activation: armed Commands: /goal edit <objective>, /goal pause, /goal clear"
+      }
+    ],
+    "assistantBubbles": 0,
+    "sessionId": "agent-chat-1797910967984-1",
+    "draftAfterGoal": "",
+    "rowsAfterReload": [
+      {
+        "name": "goal",
+        "status": "success",
+        "text": "/goal ship it Done Goal created Status: active Objective: ship it Rounds: 0/256 Activation: armed Commands: /goal edit <objective>, /goal pause, /goal clear"
+      }
+    ]
+  },
+  "step4.plan": {
+    "plan1": [
+      "/goal ship it Done Goal created Status: active Objective: ship it Rounds: 0/256 Activation: armed Commands: /goal edit <objective>, /goal pause, /goal clear",
+      "/plan Done Plan mode on"
+    ],
+    "plan2": [
+      "/goal ship it Done Goal created Status: active Objective: ship it Rounds: 0/256 Activation: armed Commands: /goal edit <objective>, /goal pause, /goal clear",
+      "/plan Done Plan mode on",
+      "/plan Done Plan mode off"
+    ]
+  },
+  "step5.feedback": {
+    "dialogVisible": true,
+    "categories": [
+      "harness-feedback-category-task-result",
+      "harness-feedback-category-instruction-following",
+      "harness-feedback-category-product-interaction",
+      "harness-feedback-category-service-stability",
+      "harness-feedback-category-resource-cost",
+      "harness-feedback-category-security-privacy-permission",
+      "harness-feedback-category-other"
+    ],
+    "toastFeedback": "Thanks for your feedback",
+    "rowsBeforeFeedback": 3,
+    "rowsAfterDialog": 3,
+    "dialogClosed": true,
+    "rowsAfterFeedbackCmd": [
+      "/goal ship it Done Goal created Status: active Objective: ship it Rounds: 0/256 Activation: armed Commands: /goal edit <objective>, /goal pause, /goal clear",
+      "/plan Done Plan mode on",
+      "/plan Done Plan mode off",
+      "/feedback Done Feedback recorded for session agent-chat-1797910967984-1"
+    ],
+    "eventsStatus": 200,
+    "eventsHasKey": false,
+    "eventsRedacted": [
+      {
+        "source": "dialog",
+        "category": "task-result"
+      },
+      {
+        "source": "command",
+        "description": "key [REDACTED]"
+      }
+    ]
+  },
+  "step6.popups": {
+    "popupModel": {
+      "visible": true,
+      "options": [
+        {
+          "id": "mock-model",
+          "selected": "true",
+          "text": "mock-model Mock"
+        },
+        {
+          "id": "deepseek-flash",
+          "selected": "false",
+          "text": "deepseek-flash DeepSeek"
+        },
+        {
+          "id": "deepseek-v4-pro",
+          "selected": "false",
+          "text": "deepseek-v4-pro DeepSeek"
+        },
+        {
+          "id": "gpt-5-mini",
+          "selected": "false",
+          "text": "gpt-5-mini OpenAI"
+        },
+        {
+          "id": "gpt-5",
+          "selected": "false",
+          "text": "gpt-5 OpenAI"
+        }
+      ]
+    },
+    "searchFocusedModel": "INPUT:search",
+    "modelFiltered": [
+      "mock-model"
+    ],
+    "modelEmpty": "No matching options",
+    "modelClosed": true,
+    "draftAfterModel": "keep me",
+    "popupPerm": {
+      "options": [
+        {
+          "id": "agent",
+          "selected": "false",
+          "text": "Use agent permissions Follows the agent's own permission settings"
+        },
+        {
+          "id": "edits",
+          "selected": "true",
+          "text": "Accept edits File edits apply without asking"
+        },
+        {
+          "id": "auto",
+          "selected": "false",
+          "text": "Auto-approve Approves routine actions and asks about risky ones"
+        },
+        {
+          "id": "full",
+          "selected": "false",
+          "text": "Bypass permissions Never asks before acting"
+        }
+      ]
+    },
+    "permTotal": 4,
+    "permFiltered": [],
+    "pick": "agent",
+    "permClosed": true,
+    "draftAfterPerm": "keep me"
+  },
+  "step7.refusals": {
+    "previewBefore": 1,
+    "toastCompact": "This command does not accept attachments.",
+    "draftAfterCompact": "/compact",
+    "previewAfterCompact": 1,
+    "toastUnknown": "Unknown command: /nope",
+    "draftAfterUnknown": "/nope"
+  },
+  "step8.export": {
+    "suggested": "harness-session-agent-chat-1797910967984-1.zip",
+    "names": [
+      "session.jsonl"
+    ],
+    "hasSessionJsonl": true,
+    "sessionJsonlLines": 15,
+    "sessionEvents": 15,
+    "row": "/export Done Session log download requested: /sessions/agent-chat-1797910967984-1/export",
+    "expectedName": "harness-session-agent-chat-1797910967984-1.zip",
+    "nameMatches": true
+  },
+  "errors": [
+    "ERROR HarnessError: [EventStreamError][404] Harness event stream rejected with status 404",
+    "ERROR [2026-12-22T03:42:48.075Z] Decaf Harness HarnessApiClient - Harness REST GET /sessions/agent-chat-1797910967984-1/commands failed | Harness REST GET /sessions/agent-chat-1797910967984-1/commands failed - Stack trace:",
+    "ERROR [2026-12-22T03:42:53.218Z] Decaf Harness HarnessApiClient - Harness REST GET /sessions/agent-chat-1797910967984-1 failed | Harness REST GET /sessions/agent-chat-1797910967984-1 failed - Stack trace:",
+    "ERROR [2026-12-22T03:42:53.219Z] Decaf Harness HarnessApiClient - Harness REST GET /sessions/agent-chat-1797910967984-1/commands failed | Harness REST GET /sessions/agent-chat-1797910967984-1/commands failed - Stack trace:",
+    "ERROR HarnessError: [EventStreamError][404] Harness event stream rejected with status 404",
+    "ERROR [2026-12-22T03:42:55.723Z] Decaf Harness HarnessApiClient - Harness REST GET /sessions/agent-chat-1797910975660-1/commands failed | Harness REST GET /sessions/agent-chat-1797910975660-1/commands failed - Stack trace:",
+    "ERROR HarnessError: [EventStreamError][404] Harness event stream rejected with status 404",
+    "ERROR [2026-12-22T03:43:12.048Z] Decaf Harness HarnessApiClient - Harness REST GET /sessions/agent-chat-1797910991990-1/commands failed | Harness REST GET /sessions/agent-chat-1797910991990-1/commands failed - Stack trace:",
+    "ERROR HarnessError: [EventStreamError][404] Harness event stream rejected with status 404",
+    "ERROR [2026-12-22T03:43:16.952Z] Decaf Harness HarnessApiClient - Harness REST GET /sessions/agent-chat-1797910996894-1/commands failed | Harness REST GET /sessions/agent-chat-1797910996894-1/commands failed - Stack trace:"
+  ],
+  "failedUrls": [
+    "404 GET http://127.0.0.1:4871/providers/default",
+    "404 GET http://127.0.0.1:4871/open-with/apps",
+    "404 GET http://127.0.0.1:4871/catalog/stream",
+    "404 GET http://127.0.0.1:4871/sessions/agent-chat-1797910967984-1/commands",
+    "404 GET http://127.0.0.1:4871/sessions/agent-chat-1797910967984-1",
+    "404 GET http://127.0.0.1:4871/terminal/interactions?sessionId=agent-chat-1797910967984-1",
+    "404 GET http://127.0.0.1:4871/sessions/agent-chat-1797910975660-1/commands",
+    "404 GET http://127.0.0.1:4871/sessions/agent-chat-1797910991990-1/commands",
+    "404 GET http://127.0.0.1:4871/sessions/agent-chat-1797910996894-1/commands"
+  ]
+}
