@@ -44,6 +44,20 @@ class ModalHostComponent {
   readonly source = (path?: string): Observable<IPathInputListing> => listEntries(path);
 }
 
+/** A field the caller can take off the page. */
+@Component({
+  imports: [DcfHarnessPathInputComponent],
+  template: `@if (shown()) {
+    <ngx-decaf-harness-path-input [(value)]="path" (valueChange)="log.push($event)" [listEntries]="source" />
+  }`,
+})
+class RemovableHostComponent {
+  readonly shown = signal(true);
+  readonly path = signal('/srv/project');
+  readonly log: string[] = [];
+  readonly source = (path?: string): Observable<IPathInputListing> => listEntries(path);
+}
+
 describe('DcfHarnessPathInputComponent', () => {
   beforeEach(() => {
     mediaDark = signal(false);
@@ -156,6 +170,22 @@ describe('DcfHarnessPathInputComponent', () => {
       expect(emitted).toEqual([]);
       expect(inputOf(fixture).value).toBe('/srv');
       expect(inputOf(fixture, 'path-input-folder-name').value).toBe('new');
+    });
+
+    it.each(['the caller removes the field', 'its host is destroyed'])('[C46] keeps the value when %s', (how) => {
+      const fixture = TestBed.createComponent(RemovableHostComponent);
+      const host = fixture.componentInstance;
+      fixture.detectChanges();
+      if (how === 'its host is destroyed') fixture.destroy();
+      else {
+        host.shown.set(false);
+        fixture.detectChanges();
+      }
+      expect({ path: host.path(), log: host.log }).toEqual({ path: '/srv/project', log: [] });
+      if (fixture.componentRef.hostView.destroyed) return;
+      host.shown.set(true);
+      fixture.detectChanges();
+      expect(inputOf(fixture).value).toBe('/srv/project');
     });
 
     it('[C2] forwards the field inputs to the label and the input, and labels the browse button', () => {
