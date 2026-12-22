@@ -20,7 +20,7 @@ import type { IDcfMenuItem } from '@decaf-ts/for-angular';
 import { Dynamic } from '@decaf-ts/for-angular';
 import type { Model } from '@decaf-ts/decorator-validation';
 import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
-import { pluginIcon } from '@decaf-ts/harness/shared';
+import { HarnessError, pluginIcon } from '@decaf-ts/harness/shared';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
 import { PLUGIN_SETTINGS, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
 import { HarnessApiClient } from '../../services/harness-api.client';
@@ -33,6 +33,7 @@ import { asError } from '../../utils/errors';
 const MAIN_PROPS = [
   'model',
   'title',
+  'section',
   'plugin',
   'save',
   'reload',
@@ -52,6 +53,30 @@ export interface SettingsRefresh {
   readonly previous: Readonly<Record<string, unknown>>;
   /** Values read after the save. */
   readonly values: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * Longest wait for the answer of one settings request. The API client sets no limit, and a request
+ * that never answers would keep the section busy.
+ */
+export const SETTINGS_REQUEST_LIMIT_MS = 30_000;
+
+/**
+ * Bounds the wait for a settings request. The request itself is not cancelled; its late answer is
+ * ignored.
+ * @param {Promise<T>} request - Pending request.
+ * @returns {Promise<T>} The answer of the request.
+ * @throws {HarnessError} When the request takes longer than {@link SETTINGS_REQUEST_LIMIT_MS}.
+ */
+export function withinLimit<T>(request: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new HarnessError(`The server did not answer in ${SETTINGS_REQUEST_LIMIT_MS / 1000} seconds.`)),
+      SETTINGS_REQUEST_LIMIT_MS
+    );
+  });
+  return Promise.race([request, limit]).finally(() => clearTimeout(timer));
 }
 
 /** Page name used to publish the settings model. */
@@ -183,7 +208,11 @@ export class SettingsMenuComponent {
     // Published while loading too: a save that ends now must restart this load, which may have read
     // the settings before the save landed.
     if (entry.save) {
-      this.pageService.set(PAGE, { save: entry.save, reload: (saved: Record<string, unknown>) => this.refreshModel(entry, saved) });
+      this.pageService.set(PAGE, {
+        section: entry.key,
+        save: entry.save,
+        reload: (saved: Record<string, unknown>) => this.refreshModel(entry, saved),
+      });
     }
     try {
       const [values, statuses] = await Promise.all([
@@ -230,17 +259,19 @@ export class SettingsMenuComponent {
    * `main` which values to write into the mounted form. A section still loading is loaded again.
    * @param {PluginSettingsEntry} entry - Section whose settings are read.
    * @param {Record<string, unknown>} saved - Values just saved, used when the read fails.
-   * @returns {Promise<void>} Resolves when the refresh is published or the section was left.
+   * @returns {Promise<void>} Resolves when the refresh is published, at most
+   * {@link SETTINGS_REQUEST_LIMIT_MS} later; a read that takes longer counts as failed.
    */
   private async refreshModel(
     entry: PluginSettingsEntry,
     saved: Record<string, unknown>
   ): Promise<void> {
     const model = this.pageService.select<Model>(PAGE, 'model')();
-    if (!model) return this.loadMain(entry.key);
-    const seq = this.mainSeq;
-    const read = await entry.load?.(this.api).catch(() => undefined);
-    if (seq !== this.mainSeq) return;
+    if (!model) {
+      void this.loadMain(entry.key);
+      return;
+    }
+    const read = await (entry.load && withinLimit(entry.load(this.api)).catch(() => undefined));
     const values = { ...saved, ...read };
     const previous = { ...model } as Record<string, unknown>;
     Object.assign(model, values);

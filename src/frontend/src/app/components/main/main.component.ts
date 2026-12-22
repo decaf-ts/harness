@@ -14,6 +14,7 @@ import { NgComponentOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
+  afterEveryRender,
   computed,
   effect,
   inject,
@@ -30,6 +31,7 @@ import {
   DcfCardTitleComponent,
   DcfCheckboxComponent,
   DcfContainerComponent,
+  DcfCrudFormComponent,
   DcfRendererComponent,
   DcfSpinnerComponent,
   DcfTranslatePipe,
@@ -47,7 +49,9 @@ import {
   validationFieldForMessage,
 } from "@decaf-ts/harness/shared";
 import { asError } from "../../utils/errors";
+import { withinLimit } from "../settings-menu/settings-menu.component";
 import type { SettingsRefresh } from "../settings-menu/settings-menu.component";
+import type { PluginSettingsEntry } from "../../pages/settings/plugin-settings.registry";
 import type { IMainTheme } from "./main.theme";
 import { mainTheme } from "./main.theme";
 
@@ -63,10 +67,22 @@ interface SettingsFieldControl {
   markAsTouched(options?: { onlySelf?: boolean }): void;
 }
 
+/** Function that persists the values of one settings section. */
+type SettingsSave = NonNullable<PluginSettingsEntry["save"]>;
+
+/** Buttons of the settings form while a save is in progress: Update shows a loader. */
+const SAVING_BUTTONS = { submit: { icon: "loader-2" } };
+
+/** Page name holding the settings sections with a save in progress, by section key. */
+const SAVING = "settings-saving";
+
 /** Structural view of the renderer session owned by the library renderer directive. */
 interface RendererSessionHost {
   ownedSession?: {
-    componentRefs?: ReadonlyArray<{ instance: unknown }>;
+    componentRefs?: ReadonlyArray<{
+      instance: unknown;
+      setInput(name: string, value: unknown): void;
+    }>;
     formGroup?: {
       get?(path: string): unknown;
     };
@@ -88,6 +104,7 @@ interface RendererSessionHost {
     NgComponentOutlet,
   ],
   templateUrl: "./main.component.html",
+  host: { "[attr.aria-busy]": "saving() || null" },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainComponent {
@@ -225,24 +242,28 @@ export class MainComponent {
   });
 
   /** Persists the submitted values, reading the page store when `model` carries a page key. */
-  private readonly resolvedSave = computed<
-    | ((
-        api: HarnessApiClient,
-        values: Record<string, unknown>,
-        preferences?: HarnessPreferencesService
-      ) => Promise<void>)
-    | undefined
-  >(() => {
+  private readonly resolvedSave = computed<SettingsSave | undefined>(() => {
     const key = this.model();
     return typeof key === "string"
-      ? this.pageService.select<
-          (
-            api: HarnessApiClient,
-            values: Record<string, unknown>,
-            preferences?: HarnessPreferencesService
-          ) => Promise<void>
-        >(key, "save")()
+      ? this.pageService.select<SettingsSave>(key, "save")()
       : undefined;
+  });
+
+  /** Key of the section on screen, reading the page store by page key. */
+  private readonly resolvedSection = computed<string | undefined>(() => {
+    const key = this.model();
+    return typeof key === "string"
+      ? this.pageService.select<string>(key, "section")()
+      : undefined;
+  });
+
+  /**
+   * Whether the section on screen has a save in progress: from the submit until the save and its
+   * refresh have settled. It is kept in the page store, so it survives leaving and returning.
+   */
+  protected readonly saving = computed<boolean>(() => {
+    const section = this.resolvedSection();
+    return !!section && !!this.pageService.select<boolean>(SAVING, section)();
   });
 
   /** Refreshes the published section after a save, reading the page store by page key. */
@@ -305,6 +326,9 @@ export class MainComponent {
       const refresh = this.resolvedRefresh();
       if (refresh) untracked(() => this.refreshFields(refresh));
     });
+    // After every render: the form is mounted later than the state it has to show, and the library
+    // releases its submit gate when a submit completes.
+    afterEveryRender({ write: () => this.gateSubmit() });
   }
 
   /**
@@ -333,17 +357,33 @@ export class MainComponent {
 
   /**
    * Saves the submitted form values through the page's save function, then refreshes the values of
-   * the mounted form. A failed save keeps the form and what the user typed.
+   * the mounted form. A failed save keeps the form and what the user typed. A section accepts one
+   * save at a time: a submit while one is in progress is ignored.
    */
   private async handleSubmit(values: Record<string, unknown>): Promise<void> {
     const save = this.resolvedSave();
-    if (!save) return;
+    const section = this.resolvedSection();
+    if (!save || !section || this.saving()) return;
+    this.pageService.set(SAVING, { [section]: true });
+    try {
+      await this.saveSection(section, save, values);
+    } finally {
+      this.pageService.clear(SAVING, section);
+    }
+  }
+
+  /** Runs one save and its refresh; every request in it is bounded, so it always settles. */
+  private async saveSection(
+    section: string,
+    save: SettingsSave,
+    values: Record<string, unknown>
+  ): Promise<void> {
     const model = this.resolvedModel();
     const submitted = this.fieldValues(Object.keys(model ?? {}));
     this.clearServerFieldError();
     this.submitError.set(null);
     try {
-      await save(this.api, values, this.preferences);
+      await withinLimit(save(this.api, values, this.preferences));
     } catch (error) {
       const message = formatValidationError(error);
       // The user may have moved to another section meanwhile: its form does not own this error.
@@ -359,12 +399,26 @@ export class MainComponent {
     }
     // From here on, a control that differs from the model was edited after the submit.
     if (model) Object.assign(model, submitted);
-    // Read after the save: the user may have left the section and returned to a newer form of it.
-    // The save function identifies the section on screen; another section is left alone.
-    if (this.resolvedSave() === save) await this.resolvedReload()?.(submitted);
+    // The user may have left the section and returned to a newer form of it: refresh the one on
+    // screen, and leave another section alone.
+    if (this.resolvedSection() === section)
+      await this.resolvedReload()?.(submitted);
     void getNgxToast().success(
       this.translate.instant("main.settingsSavedToast")
     );
+  }
+
+  /** Disables the submit of the mounted form and shows its loader while a save is in progress. */
+  private gateSubmit(): void {
+    const saving = this.saving();
+    const host = this.renderer() as unknown as RendererSessionHost | undefined;
+    for (const ref of host?.ownedSession?.componentRefs ?? []) {
+      const form = ref.instance;
+      if (!(form instanceof DcfCrudFormComponent)) continue;
+      if (form.submitDisabled() === saving) continue;
+      form.disabledRegistry.set(saving ? { submit: true } : {});
+      ref.setInput("buttons", saving ? SAVING_BUTTONS : undefined);
+    }
   }
 
   /** Current control values of the given fields; fields without a control are left out. */
