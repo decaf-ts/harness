@@ -28,9 +28,10 @@ class FakeEventSource {
   }
 
   emit(type: string, data: unknown): void {
-    for (const listener of this.listeners.get(type) ?? []) {
-      listener({ data: JSON.stringify(data) } as MessageEvent);
-    }
+    const message = { data: JSON.stringify(data) } as MessageEvent;
+    // A browser gives a server event named "error" to `onerror` as well.
+    if (type === 'error') this.onerror?.(message);
+    for (const listener of this.listeners.get(type) ?? []) listener(message);
   }
 
   fail(status?: number): void {
@@ -85,6 +86,18 @@ describe('http browser feed', () => {
     source.fail();
     await vi.waitFor(() => expect(h.closed).toEqual([{ code: 1006, reason: undefined }]));
     expect(source.closed).toBe(true);
+  });
+
+  it('hands a server error event over instead of taking it for a lost connection', () => {
+    const feed = createHttpBrowserFeed({ viewId: 'v' });
+    const h = handlers();
+    feed.open(h);
+    const source = FakeEventSource.instances[0]!;
+    source.onopen?.({} as Event);
+    const error = { t: 'error', code: 'no-chrome', message: 'none', noChrome: { state: 'no-chrome' } };
+    source.emit('error', error);
+    expect(h.events).toEqual([error]);
+    expect(h.closed).toEqual([{ code: 4503, reason: 'none' }]);
   });
 
   it('addresses the stream and command routes by view id with an optional sessionId query', () => {

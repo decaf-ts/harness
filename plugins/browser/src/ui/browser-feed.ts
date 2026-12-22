@@ -226,6 +226,8 @@ export function createHttpBrowserFeed(options: IHttpBrowserFeedOptions): IBrowse
         next.onOpen();
       };
       stream.onerror = (event: Event): void => {
+        // A server event named "error" arrives here too; its listener below handles it.
+        if ("data" in event) return;
         const status = eventStatus(event);
         if (status !== undefined) {
           emitClose(closeCodeForHttpStatus(status) ?? 1011);

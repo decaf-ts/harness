@@ -45,6 +45,7 @@ import type {
   BrowserViewerStatus,
   IBrowserAuthEvent,
   IBrowserDialogEvent,
+  IBrowserNoChromeInfo,
   IBrowserPermAskEvent,
   IBrowserPermRowState,
   IBrowserPermStateEvent,
@@ -55,6 +56,7 @@ import type {
 } from "../shared/protocol.js";
 import type { IBrowserFeed, IBrowserFeedHandlers } from "./browser-feed.js";
 import { createHttpBrowserFeed } from "./browser-feed.js";
+import { DcfHarnessBrowserChromeInstallComponent } from "./components/harness-browser-chrome-install/harness-browser-chrome-install.component.js";
 import { normalizeBrowserUrl } from "./helpers/client-url-policy.js";
 import { devFixtureAllowed } from "./helpers/dev-fixture.js";
 import { decodeFrameEvent, createFrameDrawer } from "./helpers/frame-codec.js";
@@ -119,7 +121,13 @@ interface IFeedConfig {
 @Component({
   selector: "ngx-decaf-browser-panel",
   standalone: true,
-  imports: [CommonModule, TranslatePipe, DcfButtonComponent, DcfIconComponent],
+  imports: [
+    CommonModule,
+    TranslatePipe,
+    DcfButtonComponent,
+    DcfIconComponent,
+    DcfHarnessBrowserChromeInstallComponent,
+  ],
   templateUrl: "./browser-panel.component.html",
   styleUrl: "./browser-panel.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -184,6 +192,8 @@ export class BrowserPanelComponent implements IDecafComponent {
   protected readonly message = signal<string | null>(null);
   /** Reason reported when no Chrome is available. */
   protected readonly noChromeReason = signal("");
+  /** What the server says about the missing browser; absent from older servers. */
+  protected readonly noChrome = signal<IBrowserNoChromeInfo | null>(null);
   /** Back/forward availability from the last state event. */
   protected readonly nav = signal({ canBack: false, canForward: false });
   /** Tabs reported by the server. */
@@ -716,8 +726,10 @@ export class BrowserPanelComponent implements IDecafComponent {
         );
         break;
       case "error":
-        if (event.code === "no-chrome") this.status.set("no-chrome");
-        else if (event.code === "launch-failed")
+        if (event.code === "no-chrome") {
+          this.noChrome.set(event.noChrome ?? null);
+          this.status.set("no-chrome");
+        } else if (event.code === "launch-failed")
           this.status.set("launch-failed");
         else if (event.code === "url-blocked") {
           this.message.set(
@@ -966,7 +978,7 @@ export class BrowserPanelComponent implements IDecafComponent {
     if (BROWSER_ZOOM_CHOICES.includes(value)) this.zoom.set(value);
   }
 
-  /** Retries a lost stream. */
+  /** Opens the stream again: after it was lost, or once the server has a browser. */
   protected handleRetry(): void {
     this.clearRetry();
     this.closeActiveFeed();

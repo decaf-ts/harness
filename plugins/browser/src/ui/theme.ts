@@ -193,7 +193,7 @@ export const browserPanelTheme = {
   cardButton:
     "inline-flex h-7 cursor-pointer items-center justify-center rounded-md border border-gray-300 bg-transparent px-3 text-xs leading-[18px] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400",
   cardButtonPrimary:
-    "inline-flex h-7 cursor-pointer items-center justify-center rounded-md border-0 bg-primary-600 px-3 text-xs leading-[18px] text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-primary-500 dark:bg-primary-500 dark:hover:bg-primary-400",
+    "inline-flex h-7 cursor-pointer items-center justify-center rounded-md border-0 bg-[var(--dcf-harness-color-primary)] px-3 text-xs leading-[18px] text-[var(--dcf-harness-color-primary-contrast)] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400",
   menu: "absolute left-0 top-full z-[5] mt-1 w-[352px] rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-800",
   menuEnd: "absolute right-0 top-full z-[5] mt-1 min-w-44 rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-800",
   menuLabel:

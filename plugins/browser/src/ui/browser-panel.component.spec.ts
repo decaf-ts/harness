@@ -5,6 +5,7 @@
 import { ElementRef, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import type { Observable } from 'rxjs';
@@ -15,11 +16,13 @@ import { BROWSER_PERMISSIONS } from '../shared/permissions.js';
 import type {
   BrowserClientCommand,
   BrowserServerEvent,
+  IBrowserNoChromeInfo,
   IBrowserPermStateEvent,
   IBrowserStateEvent,
 } from '../shared/protocol.js';
 import type { IBrowserFeed, IBrowserFeedHandlers } from './browser-feed.js';
 import { BrowserPanelComponent } from './browser-panel.component.js';
+import { DcfHarnessBrowserChromeInstallComponent } from './components/harness-browser-chrome-install/harness-browser-chrome-install.component.js';
 import { browserPanelTheme } from './theme.js';
 
 let mediaDark: WritableSignal<boolean>;
@@ -149,18 +152,22 @@ describe('BrowserPanelComponent', () => {
     mediaDark?.set(false);
   });
 
-  function mount(inputs: Record<string, unknown> = {}): { fixture: ComponentFixture<BrowserPanelComponent>; feed: TestFeed } {
+  /** Mounts the panel and waits for its feed, which opens after the first render. */
+  async function mount(
+    inputs: Record<string, unknown> = {}
+  ): Promise<{ fixture: ComponentFixture<BrowserPanelComponent>; feed: TestFeed }> {
     const feed = new TestFeed();
     const fixture = TestBed.createComponent(BrowserPanelComponent);
     fixture.componentRef.setInput('feed', feed);
     for (const [key, value] of Object.entries(inputs)) fixture.componentRef.setInput(key, value);
     fixture.detectChanges();
+    await vi.waitFor(() => expect(feed.openCount).toBe(1));
     fixture.detectChanges();
     return { fixture, feed };
   }
 
-  it('renders the toolbar, address pill and canvas with accessible names and theme classes', () => {
-    const { fixture } = mount();
+  it('renders the toolbar, address pill and canvas with accessible names and theme classes', async () => {
+    const { fixture } = await mount();
     expectSlotRendered(fixture, browserPanelTheme.root);
     expectSlotRendered(fixture, browserPanelTheme.toolbar);
     expectSlotRendered(fixture, browserPanelTheme.stage);
@@ -191,8 +198,8 @@ describe('BrowserPanelComponent', () => {
     expect(byTestId(fixture, 'browser-stage')).toBeNull();
   });
 
-  it('works without a session: toolbar and address bar stay enabled and navigation sends commands', () => {
-    const { fixture, feed } = mount();
+  it('works without a session: toolbar and address bar stay enabled and navigation sends commands', async () => {
+    const { fixture, feed } = await mount();
     expect(byTestId(fixture, 'browser-blocked')).toBeNull();
     expect(byTestId(fixture, 'browser-toolbar')).toBeTruthy();
     const input = byTestId<HTMLInputElement>(fixture, 'browser-address')!;
@@ -205,8 +212,8 @@ describe('BrowserPanelComponent', () => {
     expect(byTestId(fixture, 'browser-blocked')).toBeNull();
   });
 
-  it('reports the backend unavailable state without a session when the feed route is missing', () => {
-    const { fixture, feed } = mount();
+  it('reports the backend unavailable state without a session when the feed route is missing', async () => {
+    const { fixture, feed } = await mount();
     feed.emitClose(4504, 'backend-unavailable');
     fixture.detectChanges();
     expect(byTestId(fixture, 'browser-blocked')?.textContent).toContain('browser.backendUnavailable');
@@ -227,8 +234,8 @@ describe('BrowserPanelComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe('browser.tabs');
   });
 
-  it('sends an open command on connect and follows state and tab events', () => {
-    const { fixture, feed } = mount();
+  it('sends an open command on connect and follows state and tab events', async () => {
+    const { fixture, feed } = await mount();
     expect(feed.commands[0]).toMatchObject({ t: 'open' });
     feed.emit(stateEvent({ url: 'https://example.test/a', canBack: true }));
     feed.emit({ t: 'tabs', tabs: [
@@ -237,7 +244,6 @@ describe('BrowserPanelComponent', () => {
     ] });
     feed.emit({ t: 'agent', busy: true });
     fixture.detectChanges();
-    expect(byTestId(fixture, 'browser-address')?.getAttribute('value')).toBe('https://example.test/a');
     expect(byTestId<HTMLInputElement>(fixture, 'browser-address')?.value).toBe('https://example.test/a');
     expect(byTestId(fixture, 'browser-tabs')).toBeTruthy();
     expect(byTestId(fixture, 'browser-agent-busy')?.getAttribute('role')).toBe('status');
@@ -252,8 +258,8 @@ describe('BrowserPanelComponent', () => {
     expect(feed.commands).toContainEqual({ t: 'tab-close', id: 'tab0' });
   });
 
-  it('applies the client URL policy on navigate and reports refusals', () => {
-    const { fixture, feed } = mount();
+  it('applies the client URL policy on navigate and reports refusals', async () => {
+    const { fixture, feed } = await mount();
     feed.emit(stateEvent());
     fixture.detectChanges();
     const input = byTestId<HTMLInputElement>(fixture, 'browser-address')!;
@@ -272,8 +278,8 @@ describe('BrowserPanelComponent', () => {
     expect(byTestId(fixture, 'browser-message')).toBeNull();
   });
 
-  it('toggles the free-size preview bar and sends resized dimensions', () => {
-    const { fixture, feed } = mount();
+  it('toggles the free-size preview bar and sends resized dimensions', async () => {
+    const { fixture, feed } = await mount();
     feed.emit(stateEvent());
     fixture.detectChanges();
     expect(byTestId(fixture, 'browser-viewport')).toBeNull();
@@ -297,8 +303,8 @@ describe('BrowserPanelComponent', () => {
     expect(zoom.value).toBe('100');
   });
 
-  it('renders dialog, auth, select and permission ask overlays and answers them', () => {
-    const { fixture, feed } = mount();
+  it('renders dialog, auth, select and permission ask overlays and answers them', async () => {
+    const { fixture, feed } = await mount();
     feed.emit(stateEvent());
     feed.emit({ t: 'dialog', kind: 'prompt', message: 'Name?', defaultPrompt: 'x' });
     fixture.detectChanges();
@@ -356,8 +362,8 @@ describe('BrowserPanelComponent', () => {
     expect(feed.commands).toContainEqual({ t: 'perm-answer', id: 4, allow: true });
   });
 
-  it('opens the permissions modal, shows the 13 rows, applies changes and restores focus on Escape', () => {
-    const { fixture, feed } = mount();
+  it('opens the permissions modal, shows the 13 rows, applies changes and restores focus on Escape', async () => {
+    const { fixture, feed } = await mount();
     feed.emit(stateEvent());
     feed.emit(permState());
     fixture.detectChanges();
@@ -402,8 +408,8 @@ describe('BrowserPanelComponent', () => {
     expect(document.activeElement).toBe(permButton);
   });
 
-  it('annotates duplicate rows and disables rows on an insecure origin', () => {
-    const { fixture, feed } = mount();
+  it('annotates duplicate rows and disables rows on an insecure origin', async () => {
+    const { fixture, feed } = await mount();
     feed.emit(stateEvent());
     feed.emit(permState({ insecure: true }));
     fixture.detectChanges();
@@ -424,8 +430,8 @@ describe('BrowserPanelComponent', () => {
     }
   });
 
-  it('sends canvas pointer, key, paste and composition input commands', () => {
-    const { fixture, feed } = mount();
+  it('sends canvas pointer, key, paste and composition input commands', async () => {
+    const { fixture, feed } = await mount();
     feed.emit(stateEvent());
     fixture.detectChanges();
     const canvas = byTestId(fixture, 'browser-canvas') as HTMLCanvasElement;
@@ -449,8 +455,8 @@ describe('BrowserPanelComponent', () => {
     expect(feed.commands).toContainEqual({ t: 'text', text: 'café' });
   });
 
-  it('forwards non-passive wheel input from the canvas', () => {
-    const { fixture, feed } = mount();
+  it('forwards non-passive wheel input from the canvas', async () => {
+    const { fixture, feed } = await mount();
     feed.emit(stateEvent());
     fixture.detectChanges();
     fixture.detectChanges();
@@ -464,7 +470,7 @@ describe('BrowserPanelComponent', () => {
   });
 
   it('reacts to later feed and initialUrl changes and closes the replaced feed', async () => {
-    const { fixture, feed } = mount();
+    const { fixture, feed } = await mount();
     const replacement = new TestFeed();
     fixture.componentRef.setInput('feed', replacement);
     fixture.componentRef.setInput('initialUrl', 'https://example.com/next');
@@ -481,7 +487,7 @@ describe('BrowserPanelComponent', () => {
   it('shows blocked notices and retries a lost connection with backoff', async () => {
     vi.useFakeTimers();
     try {
-      const { fixture, feed } = mount();
+      const { fixture, feed } = await mount();
       feed.emitClose(1006);
       fixture.detectChanges();
       expect(feed.closeCount).toBe(1);
@@ -500,18 +506,44 @@ describe('BrowserPanelComponent', () => {
     } finally {
       vi.useRealTimers();
     }
-    const second = mount();
+    const second = await mount();
     second.feed.emitClose(4503, 'missing chrome');
     second.fixture.detectChanges();
     expect(byTestId(second.fixture, 'browser-blocked')?.textContent).toContain('missing chrome');
-    const third = mount();
+    const third = await mount();
     third.feed.emitClose(4000);
     third.fixture.detectChanges();
     expect(byTestId(third.fixture, 'browser-blocked')?.textContent).toContain('browser.screencastLaunchFailed');
   });
 
-  it('maps url-blocked loopback and link-local reasons to the loopback notice', () => {
-    const { fixture, feed } = mount();
+  it('[C69] offers the download when the server has no browser and opens the view again once it is ready', async () => {
+    const { fixture, feed } = await mount();
+    const noChrome: IBrowserNoChromeInfo = {
+      state: 'no-chrome',
+      platform: 'linux',
+      arch: 'x64',
+      searched: [],
+      install: { commands: ['install it'], note: '' },
+    };
+    feed.emit({ t: 'error', code: 'no-chrome', message: 'No Chrome', noChrome });
+    feed.emitClose(4503, 'No Chrome');
+    fixture.detectChanges();
+    const install = fixture.debugElement.query(By.directive(DcfHarnessBrowserChromeInstallComponent));
+    expect((install.componentInstance as DcfHarnessBrowserChromeInstallComponent).info()).toBe(noChrome);
+    expect(byTestId(fixture, 'browser-blocked')).toBeNull();
+    expect(byTestId(fixture, 'browser-stage')).toBeNull();
+    expect(feed.openCount).toBe(1);
+    (install.componentInstance as DcfHarnessBrowserChromeInstallComponent).readyEvent.emit();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'browser-stage')).toBeTruthy();
+    });
+    expect(feed.openCount).toBe(2);
+    expect(byTestId(fixture, 'browser-chrome-install')).toBeNull();
+  });
+
+  it('maps url-blocked loopback and link-local reasons to the loopback notice', async () => {
+    const { fixture, feed } = await mount();
     feed.emit(stateEvent());
     feed.emit({ t: 'error', code: 'url-blocked', message: 'loopback' });
     fixture.detectChanges();
@@ -524,8 +556,8 @@ describe('BrowserPanelComponent', () => {
     expect(byTestId(fixture, 'browser-message')?.textContent?.trim()).toBe('browser.blockedHarness');
   });
 
-  it('reacts to the dark palette media signal and toggles inspection', () => {
-    const { fixture, feed } = mount();
+  it('reacts to the dark palette media signal and toggles inspection', async () => {
+    const { fixture, feed } = await mount();
     feed.emit(stateEvent());
     fixture.detectChanges();
     mediaDark.set(true);
@@ -540,8 +572,8 @@ describe('BrowserPanelComponent', () => {
     expect(feed.commands).toContainEqual({ t: 'inspect', on: true });
   });
 
-  it('avoids focusable aria-hidden nodes and dangling associations', () => {
-    const { fixture, feed } = mount();
+  it('avoids focusable aria-hidden nodes and dangling associations', async () => {
+    const { fixture, feed } = await mount();
     feed.emit(stateEvent());
     feed.emit(permState());
     fixture.detectChanges();

@@ -222,7 +222,15 @@
     <div [class]="theme.message" role="alert" data-testid="browser-message">{{ text }}</div>
   }
 
-  @if (blocked()) {
+  @if (status() === 'no-chrome' ? noChrome() : null; as info) {
+    <ngx-decaf-harness-browser-chrome-install
+      [info]="info"
+      [apiBaseUrl]="apiBaseUrl()"
+      [apiToken]="apiToken()"
+      [enableDarkMode]="enableDarkMode()"
+      (readyEvent)="handleRetry()"
+    />
+  } @else if (blocked()) {
     <div [class]="theme.blocked" role="alert" data-testid="browser-blocked">
       <ngx-decaf-icon name="alert-triangle" [size]="16" aria-hidden="true" />
       <div [class]="theme.blockedTitle">{{ noticeTitle() }}</div>

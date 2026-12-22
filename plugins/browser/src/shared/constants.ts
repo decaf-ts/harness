@@ -83,6 +83,8 @@ export type BrowserZoomChoice = (typeof BROWSER_ZOOM_CHOICES)[number];
  * the view is associated with an open session.
  */
 export const BROWSER_VIEW_PATH = "/browser/view";
+/** Path of the in-app browser install route. */
+export const BROWSER_CHROME_INSTALL_PATH = "/browser/chrome/install";
 /** Close code reported when the backend has no browser route (plugin backend missing). */
 export const BROWSER_BACKEND_UNAVAILABLE_CODE = 4504;
 /** Reconnect backoff delays after 1012/1006/1001/1005, in ms. */

@@ -167,6 +167,7 @@ describe("browser plugin structure", () => {
 
   it("[C67] keeps the agreed tree and reports what does not match it", () => {
     expect(treeProblems(sources)).toEqual([]);
+    expect(missingEntries(sources)).toEqual([]);
 
     const name = "harness-browser-sample";
     const folder = `ui/components/${name}`;

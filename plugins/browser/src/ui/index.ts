@@ -4,6 +4,9 @@
  * feed contract, helpers and the dev-only fixture.
  */
 export { BrowserPanelComponent } from "./browser-panel.component.js";
+export { DcfHarnessBrowserChromeInstallComponent } from "./components/harness-browser-chrome-install/harness-browser-chrome-install.component.js";
+export { BROWSER_INSTALL_FEED, createHttpBrowserInstallFeed } from "./transport/browser-install-feed.js";
+export type { BrowserInstallFeedFactory, IBrowserInstallFeedOptions } from "./transport/browser-install-feed.js";
 export { BrowserSettings } from "./models/BrowserSettings.js";
 export { browserPanelTheme } from "./theme.js";
 export type { IBrowserPanelTheme } from "./theme.js";

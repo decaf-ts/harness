@@ -1,0 +1,114 @@
+<section [class]="elementClass()" [attr.aria-labelledby]="titleId()" data-testid="browser-chrome-install">
+  @let screen = view();
+  <ngx-decaf-icon name="world" [size]="24" [className]="theme.icon" aria-hidden="true" />
+  <h2 [id]="titleId()" [class]="theme.title">{{ (screen.libraries?.manual ? 'browser.install.librariesTitle' : 'browser.install.title') | translate }}</h2>
+
+  @if (screen.libraries?.manual) {
+    <!-- The browser is there: the download is no longer the subject. -->
+  } @else if (screen.confirmation; as confirmation) {
+    <p [class]="theme.text">{{ 'browser.install.description' | translate }}</p>
+    <p [class]="theme.text" data-testid="browser-download-confirmation">
+      {{ 'browser.install.confirm' | translate: confirmation }}
+    </p>
+  } @else {
+    <p [class]="theme.text">{{ 'browser.install.unavailable' | translate }}</p>
+  }
+
+  <div [class]="theme.progress" role="status" data-testid="browser-install-status">
+    @if (screen.statusKey; as statusKey) {
+      <span [class]="theme.status">{{ statusKey | translate }}</span>
+    }
+  </div>
+  @if (screen.statusKey; as statusKey) {
+    <ngx-decaf-progress
+      class="block w-full"
+      size="small"
+      [value]="screen.percent ?? 0"
+      [indeterminate]="screen.percent === undefined"
+      [ariaLabel]="statusKey | translate"
+      data-testid="browser-install-progress"
+    />
+  }
+  @if (screen.failureKey; as failureKey) {
+    <p [class]="theme.failure" role="alert" data-testid="browser-install-failure">{{ failureKey | translate }}</p>
+  }
+
+  @if (screen.libraries; as libraries) {
+    <div [class]="theme.libraries" data-testid="browser-install-libraries">
+      <p [class]="theme.text">
+        {{ (libraries.manual ? 'browser.install.librariesManual' : 'browser.install.librariesRunning') | translate }}
+      </p>
+      <ng-container *ngTemplateOutlet="commandRow; context: { $implicit: libraries.command, copy: libraries.manual }" />
+    </div>
+  }
+
+  <div [class]="theme.actions">
+    @if (screen.libraries?.manual) {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.download"
+        data-testid="browser-check-again"
+        (clickEvent)="handleCheckAgain()"
+      >
+        {{ 'browser.install.checkAgain' | translate }}
+      </ngx-decaf-button>
+    } @else if (screen.confirmation) {
+      <ngx-decaf-button
+        #downloadButton
+        type="button"
+        [unstyled]="true"
+        [className]="theme.download"
+        [disabled]="screen.running"
+        data-testid="browser-download-chrome"
+        (clickEvent)="handleDownload()"
+      >
+        {{ screen.downloadKey | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        #cancelButton
+        type="button"
+        [unstyled]="true"
+        [className]="theme.cancel"
+        [disabled]="!screen.running"
+        data-testid="browser-download-cancel"
+        (clickEvent)="handleCancel()"
+      >
+        {{ 'browser.dialogCancel' | translate }}
+      </ngx-decaf-button>
+    }
+  </div>
+
+  <!-- Native disclosure: the library has no accordion, and details brings the keyboard and state semantics. -->
+  <details [class]="theme.advanced" data-testid="browser-advanced">
+    <summary [class]="theme.summary">{{ 'browser.install.advanced' | translate }}</summary>
+    <div [class]="theme.fold">
+      <p [class]="theme.text">{{ 'browser.install.commandsHint' | translate }}</p>
+      @for (command of screen.commands; track command) {
+        <ng-container *ngTemplateOutlet="commandRow; context: { $implicit: command, copy: true }" />
+      }
+      <p [class]="theme.text">{{ 'browser.install.pathHint' | translate }}</p>
+    </div>
+  </details>
+  <span class="sr-only" role="status" data-testid="browser-copy-status">
+    {{ copied() === null ? '' : ('browser.install.copied' | translate) }}
+  </span>
+</section>
+
+<ng-template #commandRow let-command let-copy="copy">
+  <div [class]="theme.command">
+    <code [class]="theme.code">{{ command }}</code>
+    @if (copy) {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.copy"
+        [ariaLabel]="('browser.install.copy' | translate) + ': ' + command"
+        data-testid="browser-copy-command"
+        (clickEvent)="handleCopy(command)"
+      >
+        <ngx-decaf-icon [name]="copied() === command ? 'check' : 'copy'" [size]="14" aria-hidden="true" />
+      </ngx-decaf-button>
+    }
+  </div>
+</ng-template>
