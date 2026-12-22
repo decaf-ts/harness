@@ -18,6 +18,12 @@ P1 minimal and local, judged against `evidence/PROPOSALS.md` (written by the pla
 - **Rewind representation (P1):** the durable rewind child is kept (append-only log invariant and the rewind plugin contract require it). Its inherited `workspaceId` makes it the single top-level continuation row replacing the archived source; it is never nested or marked as a fork child. `WorkspaceService.rollbackToMessage` replaces the current tab entry with the child instead of adding a tab, reloads sessions, switches the active session to the child and re-renders its truncated transcript in the same window.
 - **Sidebar (P1):** `IHarnessSessionRow` gains `depth` and `forked`; `buildGroup` recursively nests rows with `origin === "fork"` directly below their `parentSessionId` row (recursive grandchildren allowed; an orphan fork child stays top-level). Every nested fork row is indented by depth, renders one `git-branch` icon plus a translated visually-hidden label, and is not repeated as a top-level row. Rewind rows stay top-level (`depth: 0`, `forked: false`).
 - **Fork view switch (P1):** `WorkspaceService.forkFromMessage` reloads sessions (and workspaces via the existing list refresh path) before opening the returned child as active, so its title/scope resolve and `?sessionId=<child>` is mirrored; the sidebar refresh shows the nested child and the view is on the forked session.
+- **Revised in fix round 1 (replaces the two sentences above that make every rewind row `depth: 0`, `forked: false`):** a
+  rewind child continues the conversation of the session it replaces, so it also takes that session's fork parent,
+  nesting and icon. A fork whose source was rewound nests below the live continuation of that source. This holds for
+  any number of rewinds and for a fork of a fork. The client model derives it from `GET /sessions`, which returns the
+  archived sources with `parentSessionId` and `origin`; no change in `src/server`, `src/core` or the rewind plugin.
+  Reason: the owner's requirement (a fork is nested directly below its source, with one icon) has no exception.
 - **Rejected:** P2/P3 (explicit scope contract across `fork.ts` and rewind plugin contracts; central session-placement gateway) — larger blast radius across plugin contracts and registry semantics for the same observable outcome. Existing unscoped children stay as they are (no backfill in this change).
 
 DECISION FLAGGED FOR REVIEW: P1 minimal local (core inherits source scope, server attaches forked child, rewind continuation row replaces archived source, tab replaced) vs P2 explicit scope contract at the boundary plus rewind-plugin `attachSession` — P1 has the smallest diff and satisfies every owner requirement; P2 makes the boundary explicit for future fork callers at the cost of plugin contract and test churn.
@@ -120,8 +126,7 @@ DECISION FLAGGED FOR REVIEW: files outside the list — `src/ui/harness/workspac
 
 - **Fork and roll back fail on a message that has just arrived, until the page is reloaded.** The defect existed
   before this task: see `BUG-22-12-2026-06`. The live scenario below reloads the page before each action.
-- Following the planner's rule, rewinding a forked session turns its row into an ordinary top-level row without the
-  icon, and forks of a session that is rewound move to the top level (their source is archived).
+- Rewinding a fork, or a source that has forks, used to break the nesting. Fixed in fix round 1.
 - A rewind child does not show the running/waiting status in the sidebar, because the registry does not know it.
 - Forks created before this change have no workspace and are still not listed (no backfill, per the decision).
 
@@ -217,3 +222,51 @@ Screenshots, paired `before-*` / `after-*` in `evidence/` (not committed): `fork
 `SessionsApiService.attachToWorkspace`, `SessionSummary`, `IHarnessSessionRow` (new fields), `buildSessionRow`,
 `nestForkedRows`, `collapseSessionRows`, `deriveGroups`, `HarnessWorkspaceSessionsList.rowIndent`,
 `WorkspaceService.rollbackToMessage`, `WorkspaceService.forkFromMessage`, `WorkspaceService.replaceTab`.
+
+## Fix round 1
+
+**Finding (Major):** a roll back destroyed the fork relation in the sidebar. A rolled back fork became a top-level row
+without the icon, and the forks of a rolled back source moved to the top level. The cause was the original decision:
+`buildSessionRow` looked only at the session's own `origin`, and `nestForkedRows` only at the exact parent id.
+
+**Fix** (`harness-session-list.model.ts`):
+
+- `conversationStart` climbs from a rewind child, through the archived sources, to the session that was created or forked.
+- A row takes `forked` and its fork parent from that first session, and carries `conversationId` and
+  `parentConversationId`.
+- `nestForkedRows` puts a fork below its exact source when it is listed, and otherwise below the row that continues the
+  conversation of the source.
+
+| Commit | Content |
+| --- | --- |
+| `851b01b` | failing model specs |
+| `8c7b893` | fix and README |
+
+Before (`851b01b`): 3 failed, 59 passed. After: 62 passed (list model, list component and `workspace.service` specs).
+ESLint on the list folder: exit 0. Frontend app typecheck: 0 non-TS6059 errors.
+
+**Live** (API 3697, web 4497, mock provider, isolated data; both stopped):
+
+- The reviewer's script (`evidence/round1-live-scenario.txt`), steps 6 to 8:
+
+```
+6 rolled back INSIDE fork F2: Old S d0 | rewind-fc7e8 "Forked session Old S" d1 icons1 CURRENT | c67464e4 d1 icons1
+7 rolled back source S, which has fork F: rewind-5fc82 "Old S" d0 CURRENT | rewind-fc7e8 d1 icons1 | c67464e4 d1 icons1
+8 reloaded: the same rows
+```
+
+- `evidence/round1-chain.cjs` and `.txt`: a fork and a fork of the fork, then two roll backs of the fork, two of the
+  source, one of the fork of the fork, and a new fork of the rolled back source. Every level and icon stays, also after a
+  reload.
+
+Screenshots `round1-*.png` in `evidence/`, not committed.
+
+DECISION FLAGGED FOR REVIEW: when a source is listed next to a rewind of it, its forks stay below the source vs below the rewind — this happens only when the source could not be archived, and the exact parent is then the true one.
+
+**Recorded, not fixed:** "Archive all" of a workspace leaves the rewind children out. The cause is in the API:
+`workdocs/ai/artifacts/BUG-22-12-2026-16-archive-all-misses-rewind-children.md`.
+
+Documented symbols of this round: `conversationStart`, `buildSessionRow`, `nestForkedRows`, `deriveGroups`,
+`IHarnessSessionRow`.
+
+Tokens of this round: not available.

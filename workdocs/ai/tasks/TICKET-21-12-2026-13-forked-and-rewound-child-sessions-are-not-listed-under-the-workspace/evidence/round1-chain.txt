@@ -1,0 +1,8 @@
+fork and fork of the fork: ["a3304ebe-cd61-|Chain now|d0|icons0","7e2fe234-5664-|Forked session Chain now|d1|icons1","dc16115a-92fc-|Forked session Chain now|d2|icons1"]
+fork rolled back once: ["a3304ebe-cd61-|Chain now|d0|icons0","rewind-d01b901|Forked session Chain now|d1|icons1","dc16115a-92fc-|Forked session Chain now|d2|icons1"]
+fork rolled back twice: ["a3304ebe-cd61-|Chain now|d0|icons0","rewind-0671aa4|Forked session Chain now|d1|icons1","dc16115a-92fc-|Forked session Chain now|d2|icons1"]
+source rolled back once: ["rewind-9e6705b|Chain now|d0|icons0","rewind-0671aa4|Forked session Chain now|d1|icons1","dc16115a-92fc-|Forked session Chain now|d2|icons1"]
+source rolled back twice: ["rewind-b11c381|Chain now|d0|icons0","rewind-0671aa4|Forked session Chain now|d1|icons1","dc16115a-92fc-|Forked session Chain now|d2|icons1"]
+fork of the fork rolled back: ["rewind-b11c381|Chain now|d0|icons0","rewind-0671aa4|Forked session Chain now|d1|icons1","rewind-94107c6|Forked session Chain now|d2|icons1"]
+new fork of the rolled back source: ["rewind-b11c381|Chain now|d0|icons0","64f04089-9626-|Forked session Chain now|d1|icons1","rewind-0671aa4|Forked session Chain now|d1|icons1","rewind-94107c6|Forked session Chain now|d2|icons1"]
+after a reload: ["rewind-b11c381|Chain now|d0|icons0","64f04089-9626-|Forked session Chain now|d1|icons1","rewind-0671aa4|Forked session Chain now|d1|icons1","rewind-94107c6|Forked session Chain now|d2|icons1"]
