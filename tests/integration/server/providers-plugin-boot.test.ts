@@ -119,7 +119,11 @@ describe("harness server integration: providers plugin boot, CRUD, selection, de
       const pages = server.contributions
         .contributionsOfKind("page")
         .map((entry) => entry.id);
-      report.assertToContain(pages, "providers", "providers page contribution");
+      report.assertToBe(
+        false,
+        pages.includes("providers"),
+        "no providers page contribution (providers live in Settings)"
+      );
 
       const list = await request<ProviderView[]>(`${baseUrl}/providers`);
       report.assertToBe(200, list.status, "GET /providers status");
