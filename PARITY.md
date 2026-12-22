@@ -379,7 +379,9 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   `apiBaseUrl`, `apiToken`; component in `plugins/terminal/src/ui/components/terminal`,
   imported as `@decaf-ts/harness-terminal/ui`), mounting the `@decaf-ts/for-angular/terminal` emulator against the plugin's
   `/terminal/pty/sessions` routes (open, 700 ms reconnect-snapshot polling resetting on
-  sequence/status changes, raw input with `submit: false`, resize, close on destroy). Root
+  sequence/status changes, raw input with `submit: false`, resize, close on destroy
+  and, with `keepalive`, when the page is reloaded, left or closed; a page restored from the
+  back/forward cache opens a new session). Root
   `package.json` declares `@xterm/xterm` and `@xterm/addon-fit`, the peers the plugin asks for.
 - Terminal transport: the component resolves it once, when it opens, in this order: the
   `transport` input, the app-wide `TERMINAL_PTY_TRANSPORT` bound by
