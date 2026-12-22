@@ -306,7 +306,8 @@
         "error": {
           "title": "The agent ran into a problem",
           "retry": "Retry",
-          "interrupted": "The turn was interrupted before it finished."
+          "interrupted": "The turn was interrupted before it finished.",
+          "rollback_unavailable": "This reply is not saved in the session yet. Reload the page and try again."
         }
       }
     },

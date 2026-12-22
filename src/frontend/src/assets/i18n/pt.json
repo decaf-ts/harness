@@ -306,7 +306,8 @@
         "error": {
           "title": "O agente encontrou um problema",
           "retry": "Tentar novamente",
-          "interrupted": "O turno foi interrompido antes de terminar."
+          "interrupted": "O turno foi interrompido antes de terminar.",
+          "rollback_unavailable": "Esta resposta ainda não está salva na sessão. Recarregue a página e tente novamente."
         }
       }
     },
