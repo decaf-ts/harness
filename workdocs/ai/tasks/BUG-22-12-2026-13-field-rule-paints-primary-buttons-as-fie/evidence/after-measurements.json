@@ -1,0 +1,542 @@
+{
+  "projects-wide-light": {
+    "matches": [
+      {
+        "tag": "button",
+        "testid": "projects-new",
+        "classes": "bg-primary-500 border border-primary-600 cursor-pointer min-h-9 text-white",
+        "matchesNotButton": false,
+        "background": "oklch(0.24 0 0)",
+        "color": "oklch(0.97 0 0)",
+        "borderTop": "oklch(0.204 0 0)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "project-edit-46cec9af-c2f6-4134-84a0-05004c1e593f",
+        "classes": "bg-transparent border border-gray-200 cursor-pointer min-h-9 text-primary-600",
+        "matchesNotButton": false,
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.204 0 0)",
+        "borderTop": "oklch(0 0 0 / 0.08)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "project-edit-92a8386c-dbdc-4599-9de9-3535581a820e",
+        "classes": "bg-transparent border border-gray-200 cursor-pointer min-h-9 text-primary-600",
+        "matchesNotButton": false,
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.204 0 0)",
+        "borderTop": "oklch(0 0 0 / 0.08)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "projects-inspector",
+        "classes": "bg-transparent border border-gray-200 cursor-pointer min-h-9 text-gray-900",
+        "matchesNotButton": false,
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(18, 18, 18)",
+        "borderTop": "oklch(0 0 0 / 0.08)",
+        "borderLeftWidth": "1px"
+      }
+    ],
+    "newButton": {
+      "background": "oklch(0.24 0 0)",
+      "color": "oklch(0.97 0 0)",
+      "borderTop": "oklch(0.204 0 0)",
+      "classes": "bg-primary-500 border cursor-pointer min-h-9 text-white"
+    },
+    "cardEditLinks": [
+      {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.204 0 0)",
+        "borderTop": "oklch(0 0 0 / 0.08)"
+      },
+      {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.204 0 0)",
+        "borderTop": "oklch(0 0 0 / 0.08)"
+      }
+    ],
+    "errors": []
+  },
+  "settings-wide-light": {
+    "matches": [
+      {
+        "tag": "div",
+        "testid": "settings-project-select",
+        "classes": "cursor-pointer min-h-9 border border-gray-300 bg-white text-gray-900",
+        "matchesNotButton": true,
+        "background": "oklch(1 0 0)",
+        "color": "rgb(18, 18, 18)",
+        "borderTop": "oklch(0 0 0 / 0.08)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "settings-edit",
+        "classes": "bg-primary-500 border border-gray-200 cursor-pointer min-h-9 text-white",
+        "matchesNotButton": false,
+        "background": "oklch(0.24 0 0)",
+        "color": "oklch(0.97 0 0)",
+        "borderTop": "oklch(0 0 0 / 0.08)",
+        "borderLeftWidth": "1px"
+      }
+    ],
+    "editButton": {
+      "background": "oklch(0.24 0 0)",
+      "color": "oklch(0.97 0 0)",
+      "borderTop": "oklch(0 0 0 / 0.08)",
+      "classes": "bg-primary-500 border cursor-pointer min-h-9 text-white"
+    },
+    "fields": {
+      "normal": {
+        "box": {
+          "background": "oklch(1 0 0)",
+          "borderTop": "oklch(0 0 0 / 0.08)",
+          "boxShadow": "none"
+        },
+        "combo": {
+          "borderTop": "rgba(0, 0, 0, 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "ariaInvalid": null
+        },
+        "invalidHint": false
+      },
+      "focused": {
+        "box": {
+          "background": "oklch(1 0 0)",
+          "borderTop": "oklch(0.64 0 0)",
+          "boxShadow": "none"
+        },
+        "combo": {
+          "borderTop": "oklch(0.64 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "ariaInvalid": null
+        },
+        "invalidHint": false
+      },
+      "invalid": {
+        "box": {
+          "background": "oklch(1 0 0)",
+          "borderTop": "rgb(157, 0, 6)",
+          "boxShadow": "none"
+        },
+        "combo": {
+          "borderTop": "rgba(0, 0, 0, 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "ariaInvalid": "true"
+        },
+        "invalidHint": true
+      }
+    },
+    "fieldErrors": []
+  },
+  "projects-wide-dark": {
+    "matches": [
+      {
+        "tag": "button",
+        "testid": "projects-new",
+        "classes": "bg-primary-500 border border-primary-600 cursor-pointer min-h-9 text-white",
+        "matchesNotButton": false,
+        "background": "oklch(0.9 0.002 250)",
+        "color": "oklch(0.21 0.002 250)",
+        "borderTop": "oklch(0.9 0.002 250)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "project-edit-46cec9af-c2f6-4134-84a0-05004c1e593f",
+        "classes": "bg-transparent border border-gray-200 cursor-pointer min-h-9 text-primary-600",
+        "matchesNotButton": false,
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.929998 0.00141494 250)",
+        "borderTop": "oklch(1 0 0 / 0.07)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "project-edit-92a8386c-dbdc-4599-9de9-3535581a820e",
+        "classes": "bg-transparent border border-gray-200 cursor-pointer min-h-9 text-primary-600",
+        "matchesNotButton": false,
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.929998 0.00141494 250)",
+        "borderTop": "oklch(1 0 0 / 0.07)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "projects-inspector",
+        "classes": "bg-transparent border border-gray-200 cursor-pointer min-h-9 text-gray-900",
+        "matchesNotButton": false,
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(244, 245, 246)",
+        "borderTop": "oklch(1 0 0 / 0.07)",
+        "borderLeftWidth": "1px"
+      }
+    ],
+    "newButton": {
+      "background": "oklch(0.9 0.002 250)",
+      "color": "oklch(0.21 0.002 250)",
+      "borderTop": "oklch(0.9 0.002 250)",
+      "classes": "bg-primary-500 border cursor-pointer min-h-9 text-white"
+    },
+    "cardEditLinks": [
+      {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.929998 0.00141494 250)",
+        "borderTop": "oklch(1 0 0 / 0.07)"
+      },
+      {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.929998 0.00141494 250)",
+        "borderTop": "oklch(1 0 0 / 0.07)"
+      }
+    ],
+    "errors": []
+  },
+  "settings-wide-dark": {
+    "matches": [
+      {
+        "tag": "div",
+        "testid": "settings-project-select",
+        "classes": "cursor-pointer min-h-9 border border-gray-300 bg-white text-gray-900",
+        "matchesNotButton": true,
+        "background": "oklch(0.3 0.002 250)",
+        "color": "rgb(244, 245, 246)",
+        "borderTop": "oklch(1 0 0 / 0.07)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "settings-edit",
+        "classes": "bg-primary-500 border border-gray-200 cursor-pointer min-h-9 text-white",
+        "matchesNotButton": false,
+        "background": "oklch(0.9 0.002 250)",
+        "color": "oklch(0.21 0.002 250)",
+        "borderTop": "oklch(1 0 0 / 0.07)",
+        "borderLeftWidth": "1px"
+      }
+    ],
+    "editButton": {
+      "background": "oklch(0.9 0.002 250)",
+      "color": "oklch(0.21 0.002 250)",
+      "borderTop": "oklch(1 0 0 / 0.07)",
+      "classes": "bg-primary-500 border cursor-pointer min-h-9 text-white"
+    },
+    "fields": {
+      "normal": {
+        "box": {
+          "background": "oklch(0.3 0.002 250)",
+          "borderTop": "oklch(1 0 0 / 0.07)",
+          "boxShadow": "none"
+        },
+        "combo": {
+          "borderTop": "rgba(0, 0, 0, 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "ariaInvalid": null
+        },
+        "invalidHint": false
+      },
+      "focused": {
+        "box": {
+          "background": "oklch(0.3 0.002 250)",
+          "borderTop": "oklch(0.62 0.002 250)",
+          "boxShadow": "none"
+        },
+        "combo": {
+          "borderTop": "oklch(0.62 0.002 250)",
+          "background": "rgba(0, 0, 0, 0)",
+          "ariaInvalid": null
+        },
+        "invalidHint": false
+      },
+      "invalid": {
+        "box": {
+          "background": "oklch(0.3 0.002 250)",
+          "borderTop": "rgb(251, 73, 52)",
+          "boxShadow": "none"
+        },
+        "combo": {
+          "borderTop": "rgba(0, 0, 0, 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "ariaInvalid": "true"
+        },
+        "invalidHint": true
+      }
+    },
+    "fieldErrors": []
+  },
+  "projects-narrow390-light": {
+    "matches": [
+      {
+        "tag": "button",
+        "testid": "projects-new",
+        "classes": "bg-primary-500 border border-primary-600 cursor-pointer min-h-9 text-white",
+        "matchesNotButton": false,
+        "background": "oklch(0.24 0 0)",
+        "color": "oklch(0.97 0 0)",
+        "borderTop": "oklch(0.204 0 0)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "project-edit-46cec9af-c2f6-4134-84a0-05004c1e593f",
+        "classes": "bg-transparent border border-gray-200 cursor-pointer min-h-9 text-primary-600",
+        "matchesNotButton": false,
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.204 0 0)",
+        "borderTop": "oklch(0 0 0 / 0.08)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "project-edit-92a8386c-dbdc-4599-9de9-3535581a820e",
+        "classes": "bg-transparent border border-gray-200 cursor-pointer min-h-9 text-primary-600",
+        "matchesNotButton": false,
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.204 0 0)",
+        "borderTop": "oklch(0 0 0 / 0.08)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "projects-inspector",
+        "classes": "bg-transparent border border-gray-200 cursor-pointer min-h-9 text-gray-900",
+        "matchesNotButton": false,
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(18, 18, 18)",
+        "borderTop": "oklch(0 0 0 / 0.08)",
+        "borderLeftWidth": "1px"
+      }
+    ],
+    "newButton": {
+      "background": "oklch(0.24 0 0)",
+      "color": "oklch(0.97 0 0)",
+      "borderTop": "oklch(0.204 0 0)",
+      "classes": "bg-primary-500 border cursor-pointer min-h-9 text-white"
+    },
+    "cardEditLinks": [
+      {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.204 0 0)",
+        "borderTop": "oklch(0 0 0 / 0.08)"
+      },
+      {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.204 0 0)",
+        "borderTop": "oklch(0 0 0 / 0.08)"
+      }
+    ],
+    "errors": []
+  },
+  "settings-narrow390-light": {
+    "matches": [
+      {
+        "tag": "div",
+        "testid": "settings-project-select",
+        "classes": "cursor-pointer min-h-9 border border-gray-300 bg-white text-gray-900",
+        "matchesNotButton": true,
+        "background": "oklch(1 0 0)",
+        "color": "rgb(18, 18, 18)",
+        "borderTop": "oklch(0 0 0 / 0.08)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "settings-edit",
+        "classes": "bg-primary-500 border border-gray-200 cursor-pointer min-h-9 text-white",
+        "matchesNotButton": false,
+        "background": "oklch(0.24 0 0)",
+        "color": "oklch(0.97 0 0)",
+        "borderTop": "oklch(0 0 0 / 0.08)",
+        "borderLeftWidth": "1px"
+      }
+    ],
+    "editButton": {
+      "background": "oklch(0.24 0 0)",
+      "color": "oklch(0.97 0 0)",
+      "borderTop": "oklch(0 0 0 / 0.08)",
+      "classes": "bg-primary-500 border cursor-pointer min-h-9 text-white"
+    },
+    "fields": {
+      "normal": {
+        "box": {
+          "background": "oklch(1 0 0)",
+          "borderTop": "oklch(0 0 0 / 0.08)",
+          "boxShadow": "none"
+        },
+        "combo": {
+          "borderTop": "rgba(0, 0, 0, 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "ariaInvalid": null
+        },
+        "invalidHint": false
+      },
+      "focused": {
+        "box": {
+          "background": "oklch(1 0 0)",
+          "borderTop": "oklch(0.64 0 0)",
+          "boxShadow": "none"
+        },
+        "combo": {
+          "borderTop": "oklch(0.64 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "ariaInvalid": null
+        },
+        "invalidHint": false
+      },
+      "invalid": {
+        "box": {
+          "background": "oklch(1 0 0)",
+          "borderTop": "rgb(157, 0, 6)",
+          "boxShadow": "none"
+        },
+        "combo": {
+          "borderTop": "rgba(0, 0, 0, 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "ariaInvalid": "true"
+        },
+        "invalidHint": true
+      }
+    },
+    "fieldErrors": []
+  },
+  "projects-narrow390-dark": {
+    "matches": [
+      {
+        "tag": "button",
+        "testid": "projects-new",
+        "classes": "bg-primary-500 border border-primary-600 cursor-pointer min-h-9 text-white",
+        "matchesNotButton": false,
+        "background": "oklch(0.9 0.002 250)",
+        "color": "oklch(0.21 0.002 250)",
+        "borderTop": "oklch(0.9 0.002 250)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "project-edit-46cec9af-c2f6-4134-84a0-05004c1e593f",
+        "classes": "bg-transparent border border-gray-200 cursor-pointer min-h-9 text-primary-600",
+        "matchesNotButton": false,
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.929998 0.00141494 250)",
+        "borderTop": "oklch(1 0 0 / 0.07)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "project-edit-92a8386c-dbdc-4599-9de9-3535581a820e",
+        "classes": "bg-transparent border border-gray-200 cursor-pointer min-h-9 text-primary-600",
+        "matchesNotButton": false,
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.929998 0.00141494 250)",
+        "borderTop": "oklch(1 0 0 / 0.07)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "projects-inspector",
+        "classes": "bg-transparent border border-gray-200 cursor-pointer min-h-9 text-gray-900",
+        "matchesNotButton": false,
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(244, 245, 246)",
+        "borderTop": "oklch(1 0 0 / 0.07)",
+        "borderLeftWidth": "1px"
+      }
+    ],
+    "newButton": {
+      "background": "oklch(0.9 0.002 250)",
+      "color": "oklch(0.21 0.002 250)",
+      "borderTop": "oklch(0.9 0.002 250)",
+      "classes": "bg-primary-500 border cursor-pointer min-h-9 text-white"
+    },
+    "cardEditLinks": [
+      {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.929998 0.00141494 250)",
+        "borderTop": "oklch(1 0 0 / 0.07)"
+      },
+      {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "oklch(0.929998 0.00141494 250)",
+        "borderTop": "oklch(1 0 0 / 0.07)"
+      }
+    ],
+    "errors": []
+  },
+  "settings-narrow390-dark": {
+    "matches": [
+      {
+        "tag": "div",
+        "testid": "settings-project-select",
+        "classes": "cursor-pointer min-h-9 border border-gray-300 bg-white text-gray-900",
+        "matchesNotButton": true,
+        "background": "oklch(0.3 0.002 250)",
+        "color": "rgb(244, 245, 246)",
+        "borderTop": "oklch(1 0 0 / 0.07)",
+        "borderLeftWidth": "1px"
+      },
+      {
+        "tag": "button",
+        "testid": "settings-edit",
+        "classes": "bg-primary-500 border border-gray-200 cursor-pointer min-h-9 text-white",
+        "matchesNotButton": false,
+        "background": "oklch(0.9 0.002 250)",
+        "color": "oklch(0.21 0.002 250)",
+        "borderTop": "oklch(1 0 0 / 0.07)",
+        "borderLeftWidth": "1px"
+      }
+    ],
+    "editButton": {
+      "background": "oklch(0.9 0.002 250)",
+      "color": "oklch(0.21 0.002 250)",
+      "borderTop": "oklch(1 0 0 / 0.07)",
+      "classes": "bg-primary-500 border cursor-pointer min-h-9 text-white"
+    },
+    "fields": {
+      "normal": {
+        "box": {
+          "background": "oklch(0.3 0.002 250)",
+          "borderTop": "oklch(1 0 0 / 0.07)",
+          "boxShadow": "none"
+        },
+        "combo": {
+          "borderTop": "rgba(0, 0, 0, 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "ariaInvalid": null
+        },
+        "invalidHint": false
+      },
+      "focused": {
+        "box": {
+          "background": "oklch(0.3 0.002 250)",
+          "borderTop": "oklch(0.62 0.002 250)",
+          "boxShadow": "none"
+        },
+        "combo": {
+          "borderTop": "oklch(0.62 0.002 250)",
+          "background": "rgba(0, 0, 0, 0)",
+          "ariaInvalid": null
+        },
+        "invalidHint": false
+      },
+      "invalid": {
+        "box": {
+          "background": "oklch(0.3 0.002 250)",
+          "borderTop": "rgb(251, 73, 52)",
+          "boxShadow": "none"
+        },
+        "combo": {
+          "borderTop": "rgba(0, 0, 0, 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "ariaInvalid": "true"
+        },
+        "invalidHint": true
+      }
+    },
+    "fieldErrors": []
+  }
+}
