@@ -48,7 +48,7 @@ export const chatApprovalTheme = {
     rejected: 'border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg)]',
   },
   statusChip: {
-    pending: 'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-warning)]',
+    pending: 'bg-[var(--dcf-harness-bg-1)] text-[var(--dcf-harness-color-warning)]',
     approved: 'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-success)]',
     rejected: 'bg-[var(--dcf-harness-bg-2)] text-[var(--dcf-harness-color-text-danger)]',
   },
