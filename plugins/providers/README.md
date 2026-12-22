@@ -2,7 +2,7 @@
 
 # @decaf-ts/harness-providers
 
-User-managed OpenAI-compatible LLM providers for the decaf harness: a `/providers` page, a persisted provider catalog, a REST controller, a lifecycle service, and an SSRF-guarded connection test
+The AI providers of the user for the decaf harness: saved providers with their models, the chat-completions adapter that runs them, and the settings screen
 
 ![Licence](https://img.shields.io/github/license/decaf-ts/harness.svg?style=plastic)
 ![GitHub language count](https://img.shields.io/github/languages/count/decaf-ts/harness?style=plastic)
@@ -29,22 +29,26 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 
 ### Description
 
-User-managed OpenAI-compatible LLM providers for the decaf harness: a
-`/providers` page, a persisted provider catalog, a REST controller, a lifecycle
-service, and an SSRF-guarded connection test.
+The harness lists only the AI providers the user registered. This plugin keeps
+them, runs the messages on them and gives the settings screen:
 
-The plugin lets an operator add, edit, test, select, and remove
-OpenAI-compatible providers without changing environment configuration. Custom
-providers are persisted as decaf models, registered with `LlmSelector` as
-descriptors, and served by the generic `OpenAiCompatibleLlmService` when no
-provider-specific service exists. The plugin never stores raw API keys: it
-stores credential references and resolves them at call time.
+- a provider is one `CustomProvider` row: id, name, API protocol, base URL, key
+  reference and models. The harness ships no vendor;
+- `ChatCompletionsLlmService` is the adapter of the protocol
+  `openai-completions` and serves every id. The other protocols of the select
+  are listed and refused until they have an adapter;
+- the models are read live from the provider or typed by hand. Their context
+  window is the one the session uses;
+- a key is stored in the encrypted secret store; the row holds the reference.
+
+The plugin is on by default. Off, its routes answer `404`, no saved provider is
+listed, and a message fails naming this package.
 
 ## Activation
 
 The package is a `plugins/*` npm-workspace package with a `decaf.plugin` v2
-manifest (`./lib/esm/index.js`, manifest id `providers`). Activation is
-allowlist-only. The default `source` loading mode reads the built package from
+manifest (`./lib/esm/index.js`, manifest id `providers`), in
+`DEFAULT_ENABLED_PLUGINS`; `PLUGINS__DISABLED__N` turns it off. The default `source` loading mode reads the built package from
 `plugins/providers` in place, so no npm-workspace symlink is required:
 
 ```bash
@@ -55,8 +59,8 @@ npm run build:plugins
 # boot every built plugin from compiled source in place
 npm run mmpm
 
-# or boot the web server with only this plugin allowlisted
-PLUGINS__ENABLED__0=@decaf-ts/harness-providers node bin/harness.cjs web
+# or boot the web server; this plugin is on by default
+node bin/harness.cjs web
 ```
 
 `PLUGINS__MODE=npm` switches the loader to npm-installed modules instead. See
@@ -79,9 +83,18 @@ One `page` contribution:
 | component | `HarnessProvidersPage` |
 | order | `20` |
 
-The page is registered immediately by the bundle. It lists the combined
-provider catalog, exposes the add/edit/test/set-default/remove flows, and reads
-the budget/model view from the harness API.
+The contribution is metadata. The screen is a section of the settings.
+
+### Settings screen (`./ui`)
+
+`ProvidersLayoutModel` (`src/ui/layout`) has two parts:
+
+| Part | What it is |
+|:--|:--|
+| `main` | the model `CustomProvider` drawn by the library renderer, with `ProvidersFormHandler`; its `models` field is `DcfHarnessProvidersModelsComponent`, which opens the picker |
+| `bottom` | `DcfHarnessProvidersListComponent`: test, edit, remove, set default |
+
+They share `DcfHarnessProvidersService`, over the token `PROVIDERS_TRANSPORT`.
 
 ### Backend
 
@@ -91,16 +104,15 @@ service.
 
 | Surface | Description |
 |:--|:--|
-| `HarnessProviderSettings` | Persisted `harness_provider_settings` row: one custom provider. |
-| `HarnessProviderDefault` | Persisted `harness_provider_defaults` singleton row: the default provider/model. |
+| `CustomProvider` | Persisted `harness_provider_settings` row: one custom provider. |
+| `ProviderDefault` | Persisted `harness_provider_defaults` singleton row: the default provider/model. |
 | `ProvidersController` | REST controller mounted at `/providers` while the plugin is enabled. |
 | `ProvidersService` (`harness-providers`) | Decaf service that owns persistence, registration/unregistration, default-selection persistence, and the connection test. |
 | Lifecycle events | `provider/added`, `provider/updated`, `provider/removed`, `provider/default-changed`, `provider/tested`, `provider/catalog-changed`. |
 | LLM descriptors | Every enabled custom provider is registered with the selector and the contribution catalog; disabled rows are not registered. |
 
-`GET /ai/providers` is not owned by this plugin. It remains the core combined
-catalog read model: built-in providers are always listed, and enabled custom
-providers appear there once the plugin registers them.
+`GET /ai/providers` is not owned by this plugin: it is the core list of the
+enabled rows registered here, plus the provider the environment configures.
 
 ## API contract
 
@@ -115,11 +127,13 @@ Handlers pass the decaf request context and never return resolved key material.
 | `PUT` | `/providers/:id` | `ProviderUpdateRequest` | The updated `ProviderSettingsView`. |
 | `DELETE` | `/providers/:id` | - | `ProviderRemovalResult` (deleted flag and sessions pinned to removed models). |
 | `PUT` | `/providers/:id/settings` | `{ values: Record<string, unknown> }` | The updated `ProviderSettingsView`. |
+| `POST` | `/providers/models` | `{ baseUrl, protocol?, id?, apiKey?, credentialRef? }` | `{ supported, models, reason? }`: the live listing of an address, saved or not. The stored key goes only to the stored address of the row `id`. |
 | `POST` | `/providers/:id/test` | - | Secret-safe `ProviderConnectionTestResult`. |
 | `GET` | `/providers/default` | - | The persisted `ProviderDefaultView`, or an empty response when unset. |
 | `PUT` | `/providers/default` | `{ provider: string; model?: string }` | The persisted `ProviderDefaultView`. |
 
-`ProviderSettingsView` carries `id`, `label`, `baseUrl`, `models`,
+`ProviderSettingsView` carries `id`, `label`, `protocol`, `baseUrl`, `models`
+(records `{ id, name?, contextWindow?, maxTokens? }`),
 `defaultModel`, `enabled`, optional `order`, optional `credentialRef`, and
 `hasCredential` plus timestamps. `credentialRef` is the stored reference token,
 never a resolved secret. The connection-test result carries `ok`, `providerId`,
@@ -128,13 +142,14 @@ never a resolved secret. The connection-test result carries `ok`, `providerId`,
 
 Validation failures are `400` (`ProviderValidationError`), an unknown
 user-managed provider is `404` (`ProviderNotFoundError`), a duplicate or
-built-in id is `409` (`ProviderConflictError`), and an egress refusal is `403`
-(`ProviderEgressError`). Built-in ids `deepseek` and `mock` cannot be
-user-managed. A provider id must start with a letter and contain only lowercase
+reserved id is `409` (`ProviderConflictError`), and an egress refusal is `403`
+(`ProviderEgressError`). Only the id `mock` is reserved. A provider id must start with a letter and contain only lowercase
 letters, digits, hyphens, or underscores (2-63 characters).
 
-Base URLs must be `https`, must not embed credentials, and must not include a
-query string or fragment.
+One rule settles the base URL in the form and in the server
+(`src/shared/address.ts`): without a scheme it gets `https://`; `http://`, a
+user, a query or a fragment is refused; a pasted full endpoint
+(`.../chat/completions`) is cut to its base.
 
 ## Persistence
 
@@ -144,9 +159,12 @@ format:
 
 | Model | Table | Contents |
 |:--|:--|:--|
-| `HarnessProviderSettings` | `harness_provider_settings` | One row per custom provider, keyed by provider id. |
-| `HarnessProviderDefault` | `harness_provider_defaults` | The singleton default selection, keyed by id `default`. |
+| `CustomProvider` | `harness_provider_settings` | One row per custom provider, keyed by provider id. |
+| `ProviderDefault` | `harness_provider_defaults` | The singleton default selection, keyed by id `default`. |
 
+- `models` is a list of records inside the row. A row of an older version, with
+  models as text or without `protocol`, is read as `{ id }` and
+  `openai-completions`, and is rewritten only when saved.
 - Rows survive a restart. On `attach` the service replays every enabled row and
   re-registers it, then loads the persisted default through
   `LlmSelector.loadDefaultSelection()`.
@@ -166,11 +184,11 @@ Only credential references are persisted:
 
 - `${credential:NAME}` tokens are stored as-is.
 - `secretRef:NAME` input is normalized to `${credential:NAME}` before storage.
-- Any other non-empty credential value is rejected with `400`; raw API key
+- A key typed in `apiKey` goes to the encrypted secret store and the row keeps
+  its reference; a key with white space inside is refused with `400`. Key
   material is never written to a row, event, view, transcript, or log.
+- An update without `apiKey` keeps the stored key.
 
-The settings form uses the same rule: an empty `apiKey` clears the reference, a
-`${credential:NAME}` token stores it, and a raw key is rejected with `400`.
 Resolution happens at call time through the scoped credentials surface (the
 harness effective bindings / LLM credential resolver), and the resolved value
 is confined to the outbound LLM or connection-test request. At chat time the
@@ -229,7 +247,8 @@ curl -sS -X POST http://localhost:3000/providers \
     "id": "my-openai",
     "label": "My OpenAI-compatible provider",
     "baseUrl": "https://api.example.com/v1",
-    "models": ["gpt-4o-mini", "gpt-4o"],
+    "protocol": "openai-completions",
+    "models": [{ "id": "gpt-4o-mini" }, { "id": "gpt-4o", "contextWindow": 128000 }],
     "defaultModel": "gpt-4o-mini",
     "credentialRef": "${credential:MY_OPENAI_KEY}"
   }'
@@ -242,7 +261,7 @@ curl -sS -X PUT http://localhost:3000/providers/my-openai \
   -H 'content-type: application/json' \
   -d '{
     "label": "Primary OpenAI-compatible provider",
-    "models": ["gpt-4o-mini", "gpt-4o", "o4-mini"],
+    "models": [{ "id": "gpt-4o-mini" }, { "id": "o4-mini" }],
     "defaultModel": "gpt-4o-mini",
     "enabled": true
   }'
@@ -322,8 +341,8 @@ npm run build:plugins
 # boot every built plugin from compiled source in place
 npm run mmpm
 
-# or boot the web server with only this plugin allowlisted
-PLUGINS__ENABLED__0=@decaf-ts/harness-providers node bin/harness.cjs web
+# or boot the web server; this plugin is on by default
+node bin/harness.cjs web
 ```
 
 `PLUGINS__MODE=npm` switches the loader to npm-installed modules instead. See

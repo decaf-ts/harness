@@ -44,7 +44,7 @@ Documentation [here](https://decaf-ts.github.io/harness/), Test results [here](h
 ## Design principles
 
 - **Client-server first.** The backend is a `for-nest` module and the frontend is a `for-angular` application; Electron is a later carrier and nothing in the architecture blocks it.
-- **The LLM is a service seam, not an adapter.** LLM access is a decaf `ClientBasedService` (`BaseLlmService`) with product providers — `DeepSeekLlmService` (`deepseek`, defaults to `deepseek-flash`), `OpenAiCompatibleLlmService` (`custom`, no default model and requires `HARNESS__LLM__MODEL`), `OpenAiLlmService` (`openai`, contributed by the built-in provider bundle), and `MockLlmService` (`mock`) — selected by configuration (`harness.llm.provider`). The client transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames stay internal.
+- **The LLM is a service seam, not an adapter.** LLM access is a decaf `ClientBasedService` (`BaseLlmService`) with one adapter by protocol, `ChatCompletionsLlmService`, owned by `@decaf-ts/harness-providers`, and the offline `MockLlmService` (`mock`). Nothing is listed until a provider is added in Settings, AI providers, or set with `HARNESS__LLM__PROVIDER`, `HARNESS__LLM__BASE_URL` and `HARNESS__LLM__MODEL`. The client transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames stay internal.
 - **The AI plane is harness-owned and composable.** Provider descriptors, pricing, the `primary`/`cheap`/`fallback` routing resolver with recorded fallback triggers, and the per-call cost ledger live in `src/core/ai` and `src/core/cost` — never in `integrations`. The Providers, Runners, and Usage screens are contributed by the composable `providers`, `runners`, and `cost` plugins; the `providers` plugin also onboards custom OpenAI-compatible providers such as `pdm.ai`, storing submitted API keys encrypted at rest through the harness secret store and persisting only `${credential:...}` references plus a `hasCredential` flag (generated `/secrets` CRUD routes are suppressed by default). Provider descriptor fields are validated before credential provisioning, so an invalid write never touches the secret store or existing bindings. Disabling `cost` (plugin or `HARNESS__AI__COST=false`) removes cost collection while model runs keep working. `@ai-sdk` packages, when used, are optional peers of `harness` wrapped behind the existing seam; no `integrations` AI surface, no `as-graph` dependency, no mastra/dagster.
 - **Studio and workflows are harness-native and versioned.** A workflow is a typed block graph of nine kinds executed deterministically, with immutable hash-addressed publishes, durable human gates, and per-block cost; Studio agent profiles are publishable, versioned content (`agent` blocks resolve them by id) with a one-shot test bench. Both live in `src/core/{workflow,studio}` and are surfaced through `/agents`, `/workflows`, and the `studio.agents`/`studio.workflows` plugins — never through `as-graph`. Human gates are fail-closed (explicit approve-only, with reserved/prototype block ids such as `constructor`, `__proto__`, and `toString` rejected by validation), resume is single-flight (a concurrent loser gets `409`), branch conditions and `{{…}}` interpolation resolve variable paths prototype-safely (a `__proto__`/`constructor`/`prototype` segment never reaches the object prototype), `/agents` and `/workflows` are the only validated write surface (generated model CRUD is disabled), and `AgentProfile.settings` is non-secret authoring metadata with secret-like keys redacted.
 - **Durable, append-only sessions.** Conversations are a `SessionEvent` log written through the decaf `ModelService` stack. The log never updates or deletes an event row; live notifications ride the `EventBus` and the server republishes `session/*` and `agent/*` channels over SSE. A fresh data root starts with no prepopulated sessions or scopes; sessions persist their project/workspace scope and optional per-session settings. The merged client shell routes `/login`, `/home` (workspaces list), `/workspace` (topbar session tabs, sidebar, chat/composer, tabbed right panel), `/settings`, and `/settings/:plugin`; page parts are composed into shell regions with `@uislot` and the `@harness/slots` registry.
@@ -157,7 +157,7 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 
 The server environment is a single immutable `Environment.accumulate` shape defined at import time (`src/core/config.ts`, `HarnessServerEnvironment`). Every group is a domain and runtime overrides use the `GROUP__KEY` path format — keys are read from process environment variables (camelCase config keys map to their UPPER_SNAKE form). All values below are the built-in code defaults.
 
-`npm run onboard` copies `.env.template` into `.env.local` rather than the code defaults: the shipped template currently sets `HARNESS__LLM__PROVIDER=custom` (with `HARNESS__LLM__BASE_URL=` empty and `HARNESS__LLM__API_KEY=` required) and `HARNESS__LLM__TIMEOUT_MS=3000000`, which override the built-in `deepseek` provider and `60000` ms timeout below until edited.
+`npm run onboard` copies `.env.template` into `.env.local` rather than the code defaults: the shipped template currently sets `HARNESS__LLM__PROVIDER=custom` (with `HARNESS__LLM__BASE_URL=` empty and `HARNESS__LLM__API_KEY=` required) and `HARNESS__LLM__TIMEOUT_MS=3000000`, which override the code defaults below. A configured provider needs its base URL and its model; without them it is not listed.
 
 ### `harness` group
 
@@ -167,10 +167,10 @@ The server environment is a single immutable `Environment.accumulate` shape defi
 | `harness.host` | `HARNESS__HOST` | `127.0.0.1` | HTTP bind host |
 | `harness.port` | `HARNESS__PORT` | `3080` | HTTP port |
 | `harness.profile` | `HARNESS__PROFILE` | `web` | Built-in profile: `base` (headless) or `web` (default; adds the SSE bridge and web prompt section) |
-| `harness.llm.provider` | `HARNESS__LLM__PROVIDER` | `deepseek` | LLM provider: `deepseek` (`DeepSeekLlmService`), `custom` (`OpenAiCompatibleLlmService`), `openai` (`OpenAiLlmService`, contributed by the built-in provider bundle), or `mock` (`MockLlmService`); an unknown id with a configured base URL also boots through the OpenAI-compatible service |
-| `harness.llm.baseUrl` | `HARNESS__LLM__BASE_URL` | `https://api.deepseek.com` (deepseek) / `mock://llm` (mock) | Provider base URL; required for `custom`, whose endpoint has no built-in default |
-| `harness.llm.apiKey` | `HARNESS__LLM__API_KEY` (fallback: `DEEPSEEK_API_KEY`) | *(empty)* | API key — required for the `deepseek` and `custom` providers |
-| `harness.llm.model` | `HARNESS__LLM__MODEL` | `deepseek-flash` (deepseek) / `mock-model` (mock); required for `custom` | Model identifier; `custom` has no default model and lists its configured/overridden/default-selected model |
+| `harness.llm.provider` | `HARNESS__LLM__PROVIDER` | `custom` | Id of the provider the environment configures: any id, or `mock`. It is listed only with a base URL and a model; `custom` has no default model |
+| `harness.llm.baseUrl` | `HARNESS__LLM__BASE_URL` | *(empty)*; `mock://llm` (mock) | Provider base URL. Required: there is no vendor default |
+| `harness.llm.apiKey` | `HARNESS__LLM__API_KEY` | *(empty)* | API key, sent only to `HARNESS__LLM__BASE_URL`. Vendor variables such as `DEEPSEEK_API_KEY` are not read |
+| `harness.llm.model` | `HARNESS__LLM__MODEL` | *(empty)*; `mock-model` (mock) | Model identifier. Required: there is no default model |
 | `harness.llm.timeoutMs` | `HARNESS__LLM__TIMEOUT_MS` | `60000` | Provider request timeout |
 | `harness.guard` | `HARNESS__GUARD` (also accepted: `HARNESS__GUARD__MODE`) | `ask` | Tool guard mode: `auto`, `ask`, or `never` (see [Tools and guard mode](#tools-and-guard-mode)) |
 | `harness.auth.token` | `HARNESS__AUTH__TOKEN` | *(empty)* | Bearer token required by REST and live event streams when configured; when empty, both are trusted only on a loopback bind. Plugin HTTP routes also accept the host token (`HARNESS__HOST__TOKEN`) (see [Transport security](#transport-security)) |
@@ -576,7 +576,7 @@ sequenceDiagram
     participant TR as AgentChatTransport<br/>(client)
     participant SV as Harness server<br/>(for-nest)
     participant AG as AgentLoopService
-    participant LL as LLM provider<br/>(deepseek | mock)
+    participant LL as LLM provider<br/>(registered | mock)
     participant TL as ToolRegistry<br/>(guard pipeline)
     participant SL as SessionEvent log
 
@@ -1870,8 +1870,8 @@ Credential handling through the write paths (`POST /providers`,
 | `/providers/:id/settings` | `PUT` | Settings-form save (`{ values: {...} }`); empty `apiKey` clears the credential |
 | `/providers/:id/test` | `POST` | Run the SSRF-guarded, secret-safe connection test |
 
-`GET /ai/providers` remains the combined built-in plus custom provider catalog
-read model. The built-in `custom` provider lists only its configured model
+`GET /ai/providers` lists the registered providers and the one the environment
+configures. The `custom` provider lists only its configured model
 sources (`HARNESS__LLM__MODEL`, provider override, custom default selection,
 resolved environment model; trimmed and deduplicated) and has no catalogue
 default. Each descriptor omits `active` except the active provider, which

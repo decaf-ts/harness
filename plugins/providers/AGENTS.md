@@ -1,0 +1,28 @@
+# AGENTS.md - providers
+
+`@decaf-ts/harness-providers`: the AI providers of the user (v2 plugin, id `providers`, on by default).
+
+## Boundaries
+
+- `src/shared/` holds the models (`CustomProvider`, `CustomProviderModel`, `ProviderDefault`), the
+  contracts and the address rule. One model per thing: the form, the row and the server use the same class.
+- `src/backend/` holds `ProvidersService`, `ProvidersController`, the connection test with the model
+  listing, and the adapter. Core arrives as `BundleContext.llmCore`; `@decaf-ts/harness/llm` is imported with
+  `import type` only, because a value import does not resolve from the built plugin.
+- `src/ui/` holds the settings layout: `layout/` (the model with its two parts), `handlers/` (the form),
+  `components/` (list, models, picker), `services/`, `transport/`. It never imports `../backend`.
+- No vendor code: no address, model, key name or adapter of a vendor. One adapter by protocol.
+
+## Rules
+
+- A provider is listed because it has an enabled row. An adapter lists nothing.
+- The base URL goes through `providerAddress` (`src/shared/address.ts`) in the form and in the server.
+- A key goes to the secret store; the row holds the reference and no view carries the key. The stored key
+  is sent only to the stored address.
+- A new protocol: its adapter, then `disabled` leaves its entry in `PROVIDER_PROTOCOLS`.
+
+## Tests
+
+`tests/unit/**/*.test.ts` here, the built server in
+`tests/integration/server/providers-registration.test.ts` of the repository, and the screen in
+`src/ui/layout/ProvidersLayoutModel.spec.ts`. No test reaches a real provider.

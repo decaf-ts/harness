@@ -207,9 +207,9 @@ Key invariants:
   tool (`fs`, `glob`, `grep`, `shell`, `str_replace`, `apply_patch`,
   `bash_persistent`, `pty`, `job_create`) enforces the resolved root.
 - **The LLM is a service seam, not an adapter.** `BaseLlmService extends
-  ClientBasedService<LlmClient, LlmServiceConfig>`; `DeepSeekLlmService` and
-  `MockLlmService` are product providers selected through `LlmSelector`, and
-  plugins add providers through the same seam.
+  ClientBasedService<LlmClient, LlmServiceConfig>`; `LlmSelector` picks the service.
+  The one adapter, `ChatCompletionsLlmService`, belongs to `@decaf-ts/harness-providers`;
+  core keeps only `MockLlmService`, and plugins add providers through the same seam.
 - **Errors are decaf `BaseError` subclasses** from `src/core/errors.ts`
   (`HarnessError`, `SessionNotFoundError`, `ToolExecutionError`,
   `LlmServiceError`, `PluginLoadError`); no raw `Error` escapes a service

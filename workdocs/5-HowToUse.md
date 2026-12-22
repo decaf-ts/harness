@@ -79,7 +79,7 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 
 The server environment is a single immutable `Environment.accumulate` shape defined at import time (`src/core/config.ts`, `HarnessServerEnvironment`). Every group is a domain and runtime overrides use the `GROUP__KEY` path format — keys are read from process environment variables (camelCase config keys map to their UPPER_SNAKE form). All values below are the built-in code defaults.
 
-`npm run onboard` copies `.env.template` into `.env.local` rather than the code defaults: the shipped template currently sets `HARNESS__LLM__PROVIDER=custom` (with `HARNESS__LLM__BASE_URL=` empty and `HARNESS__LLM__API_KEY=` required) and `HARNESS__LLM__TIMEOUT_MS=3000000`, which override the built-in `deepseek` provider and `60000` ms timeout below until edited.
+`npm run onboard` copies `.env.template` into `.env.local` rather than the code defaults: the shipped template currently sets `HARNESS__LLM__PROVIDER=custom` (with `HARNESS__LLM__BASE_URL=` empty and `HARNESS__LLM__API_KEY=` required) and `HARNESS__LLM__TIMEOUT_MS=3000000`, which override the code defaults below. A configured provider needs its base URL and its model; without them it is not listed.
 
 ### `harness` group
 
@@ -89,10 +89,10 @@ The server environment is a single immutable `Environment.accumulate` shape defi
 | `harness.host` | `HARNESS__HOST` | `127.0.0.1` | HTTP bind host |
 | `harness.port` | `HARNESS__PORT` | `3080` | HTTP port |
 | `harness.profile` | `HARNESS__PROFILE` | `web` | Built-in profile: `base` (headless) or `web` (default; adds the SSE bridge and web prompt section) |
-| `harness.llm.provider` | `HARNESS__LLM__PROVIDER` | `deepseek` | LLM provider: `deepseek` (`DeepSeekLlmService`), `custom` (`OpenAiCompatibleLlmService`), `openai` (`OpenAiLlmService`, contributed by the built-in provider bundle), or `mock` (`MockLlmService`); an unknown id with a configured base URL also boots through the OpenAI-compatible service |
-| `harness.llm.baseUrl` | `HARNESS__LLM__BASE_URL` | `https://api.deepseek.com` (deepseek) / `mock://llm` (mock) | Provider base URL; required for `custom`, whose endpoint has no built-in default |
-| `harness.llm.apiKey` | `HARNESS__LLM__API_KEY` (fallback: `DEEPSEEK_API_KEY`) | *(empty)* | API key — required for the `deepseek` and `custom` providers |
-| `harness.llm.model` | `HARNESS__LLM__MODEL` | `deepseek-flash` (deepseek) / `mock-model` (mock); required for `custom` | Model identifier; `custom` has no default model and lists its configured/overridden/default-selected model |
+| `harness.llm.provider` | `HARNESS__LLM__PROVIDER` | `custom` | Id of the provider the environment configures: any id, or `mock`. It is listed only with a base URL and a model; `custom` has no default model |
+| `harness.llm.baseUrl` | `HARNESS__LLM__BASE_URL` | *(empty)*; `mock://llm` (mock) | Provider base URL. Required: there is no vendor default |
+| `harness.llm.apiKey` | `HARNESS__LLM__API_KEY` | *(empty)* | API key, sent only to `HARNESS__LLM__BASE_URL`. Vendor variables such as `DEEPSEEK_API_KEY` are not read |
+| `harness.llm.model` | `HARNESS__LLM__MODEL` | *(empty)*; `mock-model` (mock) | Model identifier. Required: there is no default model |
 | `harness.llm.timeoutMs` | `HARNESS__LLM__TIMEOUT_MS` | `60000` | Provider request timeout |
 | `harness.guard` | `HARNESS__GUARD` (also accepted: `HARNESS__GUARD__MODE`) | `ask` | Tool guard mode: `auto`, `ask`, or `never` (see [Tools and guard mode](#tools-and-guard-mode)) |
 | `harness.auth.token` | `HARNESS__AUTH__TOKEN` | *(empty)* | Bearer token required by REST and live event streams when configured; when empty, both are trusted only on a loopback bind. Plugin HTTP routes also accept the host token (`HARNESS__HOST__TOKEN`) (see [Transport security](#transport-security)) |
@@ -493,7 +493,7 @@ sequenceDiagram
     participant TR as AgentChatTransport<br/>(client)
     participant SV as Harness server<br/>(for-nest)
     participant AG as AgentLoopService
-    participant LL as LLM provider<br/>(deepseek | mock)
+    participant LL as LLM provider<br/>(registered | mock)
     participant TL as ToolRegistry<br/>(guard pipeline)
     participant SL as SessionEvent log
 
@@ -1785,8 +1785,8 @@ Credential handling through the write paths (`POST /providers`,
 | `/providers/:id/settings` | `PUT` | Settings-form save (`{ values: {...} }`); empty `apiKey` clears the credential |
 | `/providers/:id/test` | `POST` | Run the SSRF-guarded, secret-safe connection test |
 
-`GET /ai/providers` remains the combined built-in plus custom provider catalog
-read model. The built-in `custom` provider lists only its configured model
+`GET /ai/providers` lists the registered providers and the one the environment
+configures. The `custom` provider lists only its configured model
 sources (trimmed, deduplicated, configured first) and has no catalogue default;
 the active provider descriptor carries `active: true` while every other
 descriptor omits it. Generated `/secrets` CRUD and statement routes are
