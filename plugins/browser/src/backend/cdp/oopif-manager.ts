@@ -13,6 +13,7 @@ import type { Target, DOMSnapshot, DOM, Accessibility } from "../dom/types/cdp.j
 import type { OOPIFTreeData } from "../dom/types/snapshot.js";
 import { REQUIRED_COMPUTED_STYLES } from "../dom/types/snapshot.js";
 
+/** Protocol session of a frame that runs in another process. */
 export interface OOPIFSession {
   sessionId: string;
   targetInfo: Target.TargetInfo;
@@ -22,6 +23,7 @@ export interface OOPIFSession {
   ownerBackendNodeId: number;
 }
 
+/** Finds the frames that run in other processes and keeps a session for each. */
 export class OOPIFManager {
   private sessions: Map<string, OOPIFSession> = new Map();
   private cdpClient: CDPClient | null = null;

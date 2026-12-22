@@ -12,6 +12,7 @@
 
 const HL_ATTR = "data-hl-idx";
 
+/** Source of the page helpers `__data`, `__q` and `__find`; it installs itself once per document. */
 export const PAGE_TOOLS_SCRIPT = `
 (function() {
   if (window.__data) return; // already injected

@@ -10,6 +10,7 @@ function direction(value: unknown): "up" | "down" {
   return value === "up" ? "up" : "down";
 }
 
+/** `browser_reveal_offscreen`: scrolls until hidden content of a container shows. */
 export const browserRevealOffscreen: BrowserOperation = {
   id: "browser_reveal_offscreen",
   description:
@@ -71,6 +72,7 @@ export const browserRevealOffscreen: BrowserOperation = {
   },
 };
 
+/** `browser_scroll_next_screen`: scrolls a container by one screen. */
 export const browserScrollNextScreen: BrowserOperation = {
   id: "browser_scroll_next_screen",
   description: "Advance by 80% of the actual viewport with overlap; inspect loaded content after each step.",
@@ -112,6 +114,7 @@ export const browserScrollNextScreen: BrowserOperation = {
   },
 };
 
+/** `browser_scroll_to_page`: scrolls a container to one of its pages. */
 export const browserScrollToPage: BrowserOperation = {
   id: "browser_scroll_to_page",
   description: "Jump to a known page position in a scroll container.",

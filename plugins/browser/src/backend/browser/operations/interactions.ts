@@ -59,6 +59,7 @@ async function getElementDataByIndex(tab: TabState, elementIndex: number, signal
   });
 }
 
+/** `browser_click`: clicks an element of the snapshot and checks the expected result. */
 export const browserClick: BrowserOperation = {
   id: "browser_click",
   description: "Click a [N] or <N> element from the current DOM snapshot. Reveal off-screen elements first.",
@@ -150,6 +151,7 @@ export const browserClick: BrowserOperation = {
   },
 };
 
+/** `browser_input`: types in a field of the snapshot and checks the expected result. */
 export const browserInput: BrowserOperation = {
   id: "browser_input",
   description: "Enter text into a <N> input from the current DOM snapshot, optionally clearing it and pressing Enter.",

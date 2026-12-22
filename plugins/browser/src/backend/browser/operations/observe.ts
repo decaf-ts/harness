@@ -4,6 +4,7 @@ import { operationError, throwIfBrowserAborted, type BrowserOperation } from "..
 /** Longest side of a captured image, in CSS pixels. */
 const MAX_CLIP = 4096;
 
+/** `browser_view_elements`: captures images of elements of the snapshot. */
 export const browserViewElements: BrowserOperation = {
   id: "browser_view_elements",
   description:

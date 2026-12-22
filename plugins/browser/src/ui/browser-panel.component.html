@@ -228,6 +228,7 @@
       [apiBaseUrl]="apiBaseUrl()"
       [apiToken]="apiToken()"
       [enableDarkMode]="enableDarkMode()"
+      [(installEvent)]="installEvent"
       (readyEvent)="handleRetry()"
     />
   } @else if (blocked()) {

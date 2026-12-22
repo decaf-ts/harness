@@ -1,6 +1,7 @@
 import { getPageDom, skippedDomOutput } from "../dom-utils.js";
 import { navigatePage, type BrowserOperation } from "../runtime.js";
 
+/** Usage guide the agent receives when the browser starts. */
 export const BROWSER_GUIDE = `# Browser Mode
 
 The browser plugin controls a real Chromium instance isolated to the current Agent Session.
@@ -25,6 +26,7 @@ The browser plugin controls a real Chromium instance isolated to the current Age
 4. Prefer targeted actions (filters, sorting, dropdowns) over browsing items one by one
 5. Execute the next action based on your reasoning`;
 
+/** `browser_start`: starts the browser of the session at an address. */
 export const browserStart: BrowserOperation = {
   id: "browser_start",
   description:

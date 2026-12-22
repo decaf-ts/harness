@@ -37,6 +37,7 @@ interface ScrollContainerPages {
   contentSize?: number;
 }
 
+/** Scroll position of every scroll container of a snapshot. */
 export type ViewportStats = ScrollContainerPages[];
 
 interface DomSnapshot {
@@ -76,6 +77,7 @@ interface DomSnapshot {
  * snapshot caching, and serialization.
  */
 
+/** Page snapshots of one tab: extraction, cache, changes and serialization. */
 export class DomService {
   private client: CDPClient;
   readonly commands: CDPCommands;

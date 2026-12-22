@@ -8,10 +8,12 @@
 import type { EnhancedDOMTreeNode } from "../types/dom-node.js";
 import { NAME_FROM_CONTENT_ROLES } from "../types/ax.js";
 
+/** Options of the conversion to text. */
 export interface ConversionOptions {
   maxTextLength?: number;
 }
 
+/** Text of a node and whether it says anything. */
 export interface ConversionResult {
   text: string;
   hasContent: boolean;

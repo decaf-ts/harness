@@ -82,11 +82,16 @@ export class DcfHarnessBrowserChromeInstallComponent implements IDecafComponent 
   /** Whether the component follows the media service's dark palette. */
   readonly enableDarkMode = input(true);
 
+  /**
+   * Last state of the install. The host keeps it, because the screen is destroyed while the view is
+   * tried again and must come back with the command that is still to be run.
+   */
+  readonly installEvent = model<IBrowserInstallEvent>({ t: "install", state: "idle" });
+
   /** Emits when the server may have a browser now and the view can be opened again. */
   readonly readyEvent = output<void>();
 
-  private readonly event = signal<IBrowserInstallEvent>({ t: "install", state: "idle" });
-  private flow: IInstallFlow | undefined;
+  private readonly flow = signal<IInstallFlow | undefined>(undefined);
   private copiedTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly downloadButton = viewChild("downloadButton", { read: ElementRef });
   private readonly cancelButton = viewChild("cancelButton", { read: ElementRef });
@@ -95,8 +100,14 @@ export class DcfHarnessBrowserChromeInstallComponent implements IDecafComponent 
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
   /** Id of the title that names the section. */
   protected readonly titleId = computed(() => `${this.uid()}-title`);
+  /** A step left running by an earlier screen is not followed here: it is offered again. */
+  private readonly shownEvent = computed<IBrowserInstallEvent>(() => {
+    const event = this.installEvent();
+    const ended = event.state === "ready" || event.state === "failed";
+    return this.flow() === undefined && !ended ? { t: "install", state: "idle" } : event;
+  });
   /** What the screen shows. */
-  protected readonly view = computed<IInstallView>(() => installView(this.info(), this.event()));
+  protected readonly view = computed<IInstallView>(() => installView(this.info(), this.shownEvent()));
   private readonly running = computed(() => this.view().running);
   /** Command copied last, while its confirmation shows. */
   protected readonly copied = signal<string | null>(null);
@@ -114,23 +125,26 @@ export class DcfHarnessBrowserChromeInstallComponent implements IDecafComponent 
       before = running;
     });
     inject(DestroyRef).onDestroy(() => {
-      this.flow?.dispose();
+      this.flow()?.dispose();
       clearTimeout(this.copiedTimer);
     });
   }
 
   /** Starts the download, or starts it again after a failure. */
   protected handleDownload(): void {
-    this.flow ??= createInstallFlow(this.createFeed({ baseUrl: this.apiBaseUrl(), token: this.apiToken() }), {
-      onEvent: (event) => this.event.set(event),
-      onReady: () => this.readyEvent.emit(),
-    });
-    this.flow.download();
+    const flow =
+      this.flow() ??
+      createInstallFlow(this.createFeed({ baseUrl: this.apiBaseUrl(), token: this.apiToken() }), {
+        onEvent: (event) => this.installEvent.set(event),
+        onReady: () => this.readyEvent.emit(),
+      });
+    this.flow.set(flow);
+    flow.download();
   }
 
   /** Cancels the running step. */
   protected handleCancel(): void {
-    this.flow?.cancel();
+    this.flow()?.cancel();
   }
 
   /** The user installed the missing libraries. */

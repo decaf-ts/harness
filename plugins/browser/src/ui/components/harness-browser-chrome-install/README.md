@@ -10,6 +10,7 @@ download a browser to the server, follows the install, and explains how to insta
   [info]="noChrome"            <!-- required: IBrowserNoChromeInfo sent by the server -->
   [apiBaseUrl]="apiBaseUrl"
   [apiToken]="apiToken"
+  [(installEvent)]="installEvent" <!-- last install state; the host keeps it across a retry -->
   (readyEvent)="openTheViewAgain()"
 />
 ```
@@ -29,7 +30,11 @@ client of `/browser/chrome/install`. Provide another factory in a spec or in ano
   just used becomes disabled.
 - `readyEvent` fires once when the install left a browser that opens.
 - When system libraries are missing, `readyEvent` does not fire by itself: the browser would not
-  open. The screen keeps the command to run, and **Check again** fires the event.
+  open. The screen keeps the command to run, and **Check again** fires the event. The host destroys
+  the screen while it tries, so it must hold `installEvent`: when the browser still does not open,
+  the screen comes back with the same command.
+- A step that was running when an earlier screen was destroyed is offered again as a download; the
+  server answers with the job that runs.
 - While the server asks for permission, the command it is running is shown without a copy button.
   There is never a password field: the desktop dialog asks for it.
 - Destroying the component stops following the install and does not cancel it.

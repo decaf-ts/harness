@@ -16,6 +16,7 @@ import { BROWSER_PERMISSIONS } from '../shared/permissions.js';
 import type {
   BrowserClientCommand,
   BrowserServerEvent,
+  IBrowserInstallFeedHandlers,
   IBrowserNoChromeInfo,
   IBrowserPermStateEvent,
   IBrowserStateEvent,
@@ -24,6 +25,7 @@ import type { IBrowserFeed, IBrowserFeedHandlers } from './browser-feed.js';
 import { BrowserPanelComponent } from './browser-panel.component.js';
 import { DcfHarnessBrowserChromeInstallComponent } from './components/harness-browser-chrome-install/harness-browser-chrome-install.component.js';
 import { browserPanelTheme } from './theme.js';
+import { BROWSER_INSTALL_FEED } from './transport/browser-install-feed.js';
 
 let mediaDark: WritableSignal<boolean>;
 
@@ -540,6 +542,50 @@ describe('BrowserPanelComponent', () => {
     });
     expect(feed.openCount).toBe(2);
     expect(byTestId(fixture, 'browser-chrome-install')).toBeNull();
+  });
+
+  it('keeps the libraries command when the browser still does not open after a new check', async () => {
+    const installFeed = { handlers: undefined as IBrowserInstallFeedHandlers | undefined, cancel: vi.fn(), close: vi.fn() };
+    const start = vi.fn((handlers: IBrowserInstallFeedHandlers) => void (installFeed.handlers = handlers));
+    TestBed.overrideProvider(BROWSER_INSTALL_FEED, { useValue: () => ({ ...installFeed, start }) });
+    const { fixture, feed } = await mount();
+    const noChrome: IBrowserNoChromeInfo = {
+      state: 'no-chrome',
+      platform: 'linux',
+      arch: 'x64',
+      searched: [],
+      install: {
+        commands: [],
+        note: '',
+        download: { browser: 'Chrome', version: '1', url: 'https://cdn.test/a.zip', maxBytes: 1 },
+      },
+    };
+    const refuse = (): void => {
+      feed.emit({ t: 'error', code: 'no-chrome', noChrome });
+      feed.emitClose(4503);
+      fixture.detectChanges();
+    };
+    refuse();
+    const host = fixture.nativeElement as HTMLElement;
+    buttonInside(host, 'browser-download-chrome')!.click();
+    installFeed.handlers!.onEvent({ t: 'install', state: 'ready', deps: { status: 'declined', manualCommand: 'sudo fix' } });
+    fixture.detectChanges();
+    expect(feed.openCount).toBe(1);
+    buttonInside(host, 'browser-check-again')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(feed.openCount).toBe(2);
+      expect(byTestId(fixture, 'browser-chrome-install')).toBeNull();
+    });
+    refuse();
+    expect(byTestId(fixture, 'browser-install-libraries')?.textContent).toContain('sudo fix');
+    expect(buttonInside(host, 'browser-check-again')).toBeTruthy();
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives each panel a view of its own', () => {
+    const ids = [0, 1].map(() => TestBed.createComponent(BrowserPanelComponent).componentInstance.viewId());
+    expect(ids[0]).not.toBe(ids[1]);
   });
 
   it('maps url-blocked loopback and link-local reasons to the loopback notice', async () => {

@@ -16,6 +16,7 @@ const INCREMENTAL_DIFF_RATIO_THRESHOLD = 0.3;
 const DOM_START = "<!-- DOM_START";
 const DOM_END = "<!-- DOM_END -->";
 
+/** Page snapshot as an operation returns it. */
 export interface DomResult {
   /** Formatted string to append to tool output */
   output: string;

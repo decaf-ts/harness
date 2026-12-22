@@ -6,11 +6,13 @@
  * @module harness-browser/backend/browser/window-fit
  */
 
+/** Width and height in CSS pixels. */
 export interface Size {
   w: number;
   h: number;
 }
 
+/** Window reads and writes {@link fitWindow} needs. */
 export interface WindowFitIo {
   /** The page's `innerWidth` x `innerHeight`, or undefined when it cannot be read. */
   measure(): Promise<Size | undefined>;
@@ -21,6 +23,7 @@ export interface WindowFitIo {
 
 /** The largest window a host can show; a headless server declares a desktop-sized display. */
 export const HOST_SCREEN: Size = { w: 1920, h: 1200 };
+/** Most times the window is resized to reach one size. */
 export const FIT_ROUNDS = 4;
 
 /**

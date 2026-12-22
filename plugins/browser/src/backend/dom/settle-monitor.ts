@@ -143,6 +143,7 @@ type CdpDebugger = {
   off(event: "message", listener: (...args: any[]) => void): void;
 };
 
+/** Options of {@link PageSettleMonitor}. */
 export interface PageSettleMonitorOptions {
   quietWindow?: number;
   /** OOPIF sessionId is known; Network/DOM listening will be activated immediately upon startup. */

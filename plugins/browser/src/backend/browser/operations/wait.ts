@@ -1,5 +1,6 @@
 import { waitForBrowserDelay, type BrowserOperation } from "../runtime.js";
 
+/** `browser_wait`: waits some seconds and returns the page. */
 export const browserWait: BrowserOperation = {
   id: "browser_wait",
   description: "Wait for a bounded number of seconds while honoring the current tool cancellation signal.",

@@ -4,6 +4,7 @@ import type { TabState } from "./manager.js";
 import { BrowserManager } from "./manager.js";
 import type { BrowserObservation } from "./browser-observation.js";
 
+/** Image captured by an operation, before it is saved. */
 export interface BrowserAttachment {
   mime: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
   filename: string;
@@ -20,6 +21,7 @@ interface BrowserOperationResult {
   imageState?: { runtimeId: string; domId: string; tabId: string };
 }
 
+/** Result of an operation that could not act, with a stable error code. */
 export function operationError(title: string, errorCode: string, output: string): BrowserOperationResult {
   return { status: "error", title, output, metadata: { errorCode, action: "failed", task: "not_evaluated" } };
 }
@@ -30,6 +32,7 @@ interface BrowserOperationContext {
   outputLimiter: OutputLimiter;
 }
 
+/** One browser action, independent of the tool registry. */
 export interface BrowserOperation {
   id: BrowserToolId;
   description: string;
@@ -42,10 +45,12 @@ function abortError(): Error {
   return error;
 }
 
+/** Fails with an `AbortError` when the call was cancelled. */
 export function throwIfBrowserAborted(signal: AbortSignal): void {
   if (signal.aborted) throw abortError();
 }
 
+/** Waits, and fails with an `AbortError` as soon as the call is cancelled. */
 export function waitForBrowserDelay(milliseconds: number, signal: AbortSignal): Promise<void> {
   throwIfBrowserAborted(signal);
   return new Promise((resolve, reject) => {
@@ -85,12 +90,18 @@ async function abortableNavigation<T>(tab: TabState, signal: AbortSignal, operat
   }
 }
 
+/**
+ * Loads an address and returns the one the page ended on. A cancel stops the load.
+ *
+ * @throws when the address cannot be loaded or Chromium ends on an error page.
+ */
 export async function navigatePage(tab: TabState, requestedUrl: string, signal: AbortSignal): Promise<string> {
   await abortableNavigation(tab, signal, tab.page.goto(requestedUrl, { waitUntil: "domcontentloaded" }));
   throwIfBrowserAborted(signal);
   return ensureHealthyPageUrl(tab.page.url(), requestedUrl);
 }
 
+/** Reloads the page and returns the address it ended on; fails like {@link navigatePage}. */
 export async function reloadPage(tab: TabState, signal: AbortSignal): Promise<string> {
   const requestedUrl = tab.page.url();
   await abortableNavigation(tab, signal, tab.page.reload({ waitUntil: "domcontentloaded" }));

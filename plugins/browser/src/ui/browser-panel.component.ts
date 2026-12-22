@@ -45,6 +45,7 @@ import type {
   BrowserViewerStatus,
   IBrowserAuthEvent,
   IBrowserDialogEvent,
+  IBrowserInstallEvent,
   IBrowserNoChromeInfo,
   IBrowserPermAskEvent,
   IBrowserPermRowState,
@@ -153,8 +154,11 @@ export class BrowserPanelComponent implements IDecafComponent {
 
   /** Optional session id associated with the browser view (agent-driven browser binding). */
   readonly sessionId = input<string | undefined>(undefined);
-  /** View id of this panel instance. */
-  readonly viewId = input<string>("view");
+  /**
+   * View id of this panel instance. It is unique by default: two panels with the same id would
+   * share one page, and only the last one would receive its frames.
+   */
+  readonly viewId = input<string>(`view-${generateRandomValue()}`);
   /** Optional starting URL. */
   readonly initialUrl = input<string | undefined>(undefined);
   /** Comma-separated loopback allowlist passed to the URL policy. */
@@ -192,6 +196,8 @@ export class BrowserPanelComponent implements IDecafComponent {
   protected readonly message = signal<string | null>(null);
   /** Reason reported when no Chrome is available. */
   protected readonly noChromeReason = signal("");
+  /** Last state of the in-app install, kept until a page shows. */
+  protected readonly installEvent = signal<IBrowserInstallEvent>({ t: "install", state: "idle" });
   /** What the server says about the missing browser; absent from older servers. */
   protected readonly noChrome = signal<IBrowserNoChromeInfo | null>(null);
   /** Back/forward availability from the last state event. */
@@ -759,6 +765,7 @@ export class BrowserPanelComponent implements IDecafComponent {
   }
 
   private applyState(state: IBrowserStateEvent): void {
+    this.installEvent.set({ t: "install", state: "idle" });
     this.url.set(state.url);
     this.input.set(addressValue(state.url));
     this.nav.set({ canBack: state.canBack, canForward: state.canForward });

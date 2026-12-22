@@ -23,11 +23,15 @@ import type {
   IBrowserWheelCommand,
 } from "../../shared/protocol.js";
 
-/** Close codes of a view stream. */
+/** Close code: the session does not exist. */
 export const CLOSE_SESSION_GONE = 4404;
+/** Close code: the server has no browser. */
 export const CLOSE_NO_CHROME = 4503;
+/** Close code: the browser restarted or closed, the panel connects again. */
 export const CLOSE_RESTARTED = 1012;
+/** Close code: too many views are open. */
 export const CLOSE_BUSY = 1013;
+/** Close code: the browser did not start. */
 export const CLOSE_FAILED = 1011;
 
 /** Page size asked by the panel. */

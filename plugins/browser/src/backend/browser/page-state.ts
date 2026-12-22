@@ -4,6 +4,7 @@ import { throwIfBrowserAborted, waitForBrowserDelay } from "./runtime.js";
 type Locator = { path: string[]; signature: string };
 type Field = Locator & { value?: string; checked?: boolean; selected?: string[]; open?: boolean };
 type Scroll = Locator & { x: number; y: number };
+/** Form values and scroll positions of a page at one moment. */
 export interface PageCheckpoint {
   url: string;
   fields: Field[];
@@ -153,12 +154,17 @@ function inDocument(mode: "capture" | "restore" | "verify", saved?: PageCheckpoi
   return { failed, restored };
 }
 
+/** Reads the form values and scroll positions of a page; fails when the page does not answer. */
 export async function capturePageCheckpoint(page: IDriverPage): Promise<PageCheckpoint> {
   const result = await page.evaluate(inDocument, "capture" as const);
   if (!result.state) throw new Error("Unable to capture browser checkpoint");
   return result.state;
 }
 
+/**
+ * Puts a checkpoint back and checks the result. It changes nothing when the page is at another
+ * address. Not everything can be restored: `failed` and `omitted` count what was not.
+ */
 export async function restorePageCheckpoint(page: IDriverPage, checkpoint: PageCheckpoint, signal: AbortSignal) {
   throwIfBrowserAborted(signal);
   if (page.url() !== checkpoint.url)

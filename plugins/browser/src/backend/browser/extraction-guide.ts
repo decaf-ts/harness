@@ -1,3 +1,9 @@
+/**
+ * @module harness-browser/backend/browser/extraction-guide
+ * @description Instructions the agent receives from `browser_execute_script` with `guide: true`.
+ */
+
+/** Text of the extraction guide. */
 export const EXTRACTION_GUIDE = `# Extraction guide
 
 Return plain objects or arrays using page data. Record important results in your text output before changing pages. The Host archives page observations automatically; use browser_recall only when an older source has left working context. Narrow truncated extractions before relying on them.

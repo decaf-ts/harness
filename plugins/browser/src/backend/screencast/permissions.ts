@@ -161,6 +161,13 @@ const ASKABLE_NAMES = [
   "midi-sysex",
 ] as const;
 
+/**
+ * @description Page script that holds the calls needing a permission until the view answers.
+ * @summary It installs itself once per document and reports each held call through
+ * {@link PERMISSION_BINDING}; {@link deliverExpression} releases it.
+ * @returns {string} script source.
+ * @function permissionScriptSource
+ */
 export function permissionScriptSource(): string {
   return `(() => {
   const w = window;

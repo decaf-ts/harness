@@ -13,6 +13,7 @@ import type { CDPClient } from "../../cdp/client.js";
 import type { OOPIFManager } from "../../cdp/oopif-manager.js";
 import { nodeKey } from "../utils/index.js";
 
+/** Elements of a snapshot by the number shown to the agent. */
 export type DOMSelectorMap = Map<number, EnhancedDOMTreeNode>;
 
 // backendNodeId is unique within a renderer, not across OOPIF renderers.

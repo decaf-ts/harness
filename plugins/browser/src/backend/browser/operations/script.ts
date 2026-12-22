@@ -3,6 +3,7 @@ import { EXTRACTION_GUIDE } from "../extraction-guide.js";
 import { wrapScript } from "../page-tools.js";
 import { throwIfBrowserAborted, type BrowserOperation } from "../runtime.js";
 
+/** `browser_execute_script`: runs a script in the page, or returns the extraction guide. */
 export const browserExecuteScript: BrowserOperation = {
   id: "browser_execute_script",
   description: `Read page data with JavaScript. Helpers: __data(type), __records(anchor), __skeleton(element), __q(N), __find(pattern), __get(ref), __clickable(element). Load guide: true before structured/list extraction. Retain important findings in text output before changing pages. Use browser action tools for interactions; returned elements serialize compactly.`,

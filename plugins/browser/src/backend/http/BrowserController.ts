@@ -127,12 +127,22 @@ export class BrowserController {
 
   /**
    * @description Stream the state of the install, starting with the current one.
-   * @param {IBrowserHttpResponse} response - `200` event stream.
+   * @param {IBrowserHttpRequest} request - a `HEAD` request gets no stream.
+   * @param {IBrowserHttpResponse} response - `200` event stream, ended when the plugin stops.
    */
   @Get("chrome/install")
-  installEvents(@Res() response: IBrowserHttpResponse): void {
+  installEvents(@Req() request: IBrowserHttpRequest, @Res() response: IBrowserHttpResponse): void {
+    if (request.method === "HEAD") {
+      response.status(200).end();
+      return;
+    }
     const stream = new SseStream(response);
-    stream.onClose(installService().subscribe((event) => stream.event(event.t, event)));
+    stream.onClose(
+      installService().subscribe(
+        (event) => stream.event(event.t, event),
+        () => stream.end()
+      )
+    );
   }
 
   /**

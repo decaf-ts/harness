@@ -120,7 +120,8 @@ export class BrowserInstallService extends Service {
   private job: IInstallJob | undefined;
   /** An install request whose need is still being checked. */
   private deciding: Promise<boolean> | undefined;
-  private readonly listeners = new Set<(event: IBrowserInstallEvent) => void>();
+  /** Followers of the job, each with what to do when the service stops. */
+  private readonly listeners = new Map<(event: IBrowserInstallEvent) => void, (() => void) | undefined>();
 
   constructor() {
     super();
@@ -135,7 +136,7 @@ export class BrowserInstallService extends Service {
     this.event = IDLE;
     this.job = undefined;
     this.deciding = undefined;
-    this.listeners.clear();
+    this.releaseListeners();
   }
 
   /** The job as it is now. */
@@ -146,10 +147,11 @@ export class BrowserInstallService extends Service {
   /**
    * @description Follow the job, starting with its current state.
    * @param {Function} listener - called with every change.
+   * @param {Function} [onEnd] - called when the service stops, so that the follower ends too.
    * @returns {Function} disposer.
    */
-  subscribe(listener: (event: IBrowserInstallEvent) => void): () => void {
-    this.listeners.add(listener);
+  subscribe(listener: (event: IBrowserInstallEvent) => void, onEnd?: () => void): () => void {
+    this.listeners.set(listener, onEnd);
     listener(this.event);
     return () => {
       this.listeners.delete(listener);
@@ -205,13 +207,19 @@ export class BrowserInstallService extends Service {
     return this.event;
   }
 
-  /** Stops the job with the plugin. */
+  /** Stops the job and its followers with the plugin. */
   async dispose(): Promise<void> {
     const { job } = this;
     job?.privilege?.abort();
     job?.abort.abort();
     await job?.done;
+    this.releaseListeners();
+  }
+
+  private releaseListeners(): void {
+    const ends = [...this.listeners.values()];
     this.listeners.clear();
+    for (const end of ends) end?.();
   }
 
   private host(): IBrowserInstallOptions & { platform: string; arch: string } {
@@ -237,7 +245,7 @@ export class BrowserInstallService extends Service {
 
   private emit(event: IBrowserInstallEvent): void {
     this.event = event;
-    for (const listener of [...this.listeners]) listener(event);
+    for (const listener of [...this.listeners.keys()]) listener(event);
   }
 
   private async run(job: IInstallJob, directory: string): Promise<void> {

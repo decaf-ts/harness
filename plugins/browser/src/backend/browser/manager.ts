@@ -27,6 +27,7 @@ const BROWSER_CLOSE_MS = 3000;
  * DOM and CDP resources before closing the owned browser.
  */
 
+/** One open tab with its protocol session and its page snapshots. */
 export interface TabState {
   id: string;
   page: IDriverPage;
@@ -51,6 +52,11 @@ export interface IBrowserLaunchConfig {
   onLaunchFailed?: () => void;
 }
 
+/**
+ * @description The browser of one agent session, or the one shared by the owned views.
+ * @summary It starts on the first tab. Actions that change a page run one at a time.
+ * @class BrowserManager
+ */
 export class BrowserManager {
   runtimeId = randomUUID();
   private browser: IDriverBrowser | null = null;

@@ -1,6 +1,7 @@
 import { getPageDom, skippedDomOutput } from "../dom-utils.js";
 import { navigatePage, waitForBrowserDelay, type BrowserOperation } from "../runtime.js";
 
+/** `browser_new_tab`: opens a tab and makes it active. */
 export const browserNewTab: BrowserOperation = {
   id: "browser_new_tab",
   description: "Open a new Chromium tab and optionally navigate it to a URL.",
@@ -25,6 +26,7 @@ export const browserNewTab: BrowserOperation = {
   },
 };
 
+/** `browser_switch_tab`: makes a tab active. */
 export const browserSwitchTab: BrowserOperation = {
   id: "browser_switch_tab",
   description: "Switch the active Chromium tab by its browser tab ID.",
@@ -44,6 +46,7 @@ export const browserSwitchTab: BrowserOperation = {
   },
 };
 
+/** `browser_close_tab`: closes a tab. */
 export const browserCloseTab: BrowserOperation = {
   id: "browser_close_tab",
   description: "Close one or more Chromium tabs; without tabIds, close the active tab.",

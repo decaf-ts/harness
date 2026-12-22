@@ -13,6 +13,7 @@ import { NodeType } from "../types/dom-node.js";
 
 type ExpandedViewportPosition = "above" | "below" | "left" | "right";
 
+/** Whether an element shows, and on which side it is when it is just outside. */
 export interface VisibilityResult {
   isVisible: boolean;
   /** The element is outside the visible viewport but inside the expanded frame viewport. */
@@ -38,6 +39,7 @@ interface ContainerViewport {
  */
 export type ParentFrameState = "visible" | ExpandedViewportPosition | "hidden";
 
+/** Tells whether an element shows inside its nearest scroll container; the order is above. */
 export function checkElementVisibility(
   node: EnhancedDOMTreeNode,
   htmlFrames: EnhancedDOMTreeNode[],

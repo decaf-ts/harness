@@ -2,6 +2,7 @@ import { restorePageCheckpoint } from "../page-state.js";
 import { getPageDom, skippedDomOutput } from "../dom-utils.js";
 import { operationError, navigatePage, reloadPage, type BrowserOperation } from "../runtime.js";
 
+/** `browser_goto`: loads an address in the active tab. */
 export const browserGoto: BrowserOperation = {
   id: "browser_goto",
   description: "Navigate the active Chromium tab to a URL and return the verified final URL and DOM update.",
@@ -21,6 +22,7 @@ export const browserGoto: BrowserOperation = {
   },
 };
 
+/** `browser_refresh`: reloads the active tab. */
 export const browserRefresh: BrowserOperation = {
   id: "browser_refresh",
   description: "Reload the active tab and return its verified URL and current DOM update.",
@@ -39,6 +41,7 @@ export const browserRefresh: BrowserOperation = {
   },
 };
 
+/** `browser_restore_state`: puts back the form and scroll state of an earlier snapshot. */
 export const browserRestoreState: BrowserOperation = {
   id: "browser_restore_state",
   description:

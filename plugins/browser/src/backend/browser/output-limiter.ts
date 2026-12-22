@@ -14,10 +14,12 @@ interface OutputLimitOptions {
   direction?: "head" | "tail";
 }
 
+/** Shortens a long tool output and keeps the complete text in a file. */
 export interface OutputLimiter {
   output(text: string, options?: OutputLimitOptions): Promise<OutputLimitResult>;
 }
 
+/** Limits of an {@link OutputLimiter}. */
 export interface OutputLimiterConfig {
   maxLines: number;
   maxBytes: number;

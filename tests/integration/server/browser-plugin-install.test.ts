@@ -119,6 +119,19 @@ describe("harness server integration: browser install", () => {
     expect(await launchConfig.executablePath()).toBe(executable);
   });
 
+  it("ends the open streams when the plugin stops, and gives none to HEAD", async () => {
+    expect((await fetch(`${base}/chrome/install`, { method: "HEAD" })).status).toBe(200);
+    const stream = await openStream(`${base}/chrome/install`);
+    await stream.until("install");
+    const event = service.event;
+    await service.dispose();
+    const deadline = Date.now() + 2000;
+    while (!stream.ended() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(stream.ended()).toBe(true);
+    expect(service.listeners.size).toBe(0);
+    expect(service.event).toEqual(event);
+  });
+
   it("[C53] answers 200 to a cancel with nothing to cancel", async () => {
     const answer = await request(`${base}/chrome/install`, { method: "DELETE" });
     expect(answer.status).toBe(200);

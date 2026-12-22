@@ -8,6 +8,7 @@
 import { EventEmitter } from "node:events";
 import type { ICdpSession } from "../browser/driver.js";
 
+/** Options of {@link CDPClient}. */
 export interface CDPClientOptions {
   debug?: boolean;
 }
@@ -59,6 +60,7 @@ class CDPEventBridge extends EventEmitter {
   }
 }
 
+/** Protocol client of one tab, with its frames in other processes. */
 export class CDPClient {
   private session: ICdpSession;
   private debug: boolean;
