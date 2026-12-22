@@ -1,0 +1,24 @@
+## wide light dark=false Connected ["bash: cannot set terminal process","group (-1): Inappropriate ioctl fo","r device","bash: no job control in this shell","bash-5.2$ echo plugin-ui-ok","bash-5.2$ plugin-ui-ok"]
+offline: Disconnected |  Disconnected: [HarnessTerminalClientError][500] Terminal request GET /terminal/pty/sessions/pty-2-5fb61b2e failed: network error: Failed to fetch 
+reconnect by keyboard: Connected
+exit: Exited (0)
+new terminal: Connected
+terminal mounted after tab close: 0 
+requests: ["POST /terminal/pty/sessions?owner=default","GET <polls>","POST /terminal/pty/sessions/pty-2-5fb61b2e/close?owner=default","POST /terminal/pty/sessions?owner=default","GET <polls>","POST /terminal/pty/sessions/pty-3-7560f209/close?owner=default"] input/resize 25
+settings: [["questionsEnabled","checkbox",true],["questionTimeoutMs","number","300000"],["approvalEnabled","checkbox",true],["approvalTimeoutMs","number","300000"],["surfaceEnabled","checkbox",true]]
+errors: ["Failed to load resource: the server responded with a status of 404 (Not Found) http://127.0.0.1:3611/providers/default","Failed to load resource: net::ERR_FAILED http://127.0.0.1:3611/terminal/pty/sessions/pty-2-5fb61b2e?owner=default","Failed to load resource: the server responded with a status of 404 (Not Found) http://127.0.0.1:3611/providers/default"]
+## wide dark dark=true Connected ["bash: cannot set terminal process","group (-1): Inappropriate ioctl fo","r device","bash: no job control in this shell","bash-5.2$ echo plugin-ui-ok","bash-5.2$ plugin-ui-ok"]
+terminal mounted after tab close: 0 
+requests: ["POST /terminal/pty/sessions?owner=default","GET <polls>","POST /terminal/pty/sessions/pty-4-bcfbcecd/close?owner=default"] input/resize 19
+settings: [["questionsEnabled","checkbox",true],["questionTimeoutMs","number","300000"],["approvalEnabled","checkbox",true],["approvalTimeoutMs","number","300000"],["surfaceEnabled","checkbox",true]]
+errors: ["Failed to load resource: the server responded with a status of 404 (Not Found) http://127.0.0.1:3611/providers/default","Failed to load resource: the server responded with a status of 404 (Not Found) http://127.0.0.1:3611/providers/default"]
+## narrow390 light dark=false Connected ["bash: cannot set terminal process","group (-1): Inappropriate ioctl fo","r device","bash: no job control in this shell","bash-5.2$ echo plugin-ui-ok","bash-5.2$ plugin-ui-ok"]
+terminal mounted after tab close: 0 
+requests: ["POST /terminal/pty/sessions?owner=default","GET <polls>","POST /terminal/pty/sessions/pty-5-1440c0df/close?owner=default"] input/resize 19
+settings: [["questionsEnabled","checkbox",true],["questionTimeoutMs","number","300000"],["approvalEnabled","checkbox",true],["approvalTimeoutMs","number","300000"],["surfaceEnabled","checkbox",true]]
+errors: ["Failed to load resource: the server responded with a status of 404 (Not Found) http://127.0.0.1:3611/providers/default","Failed to load resource: the server responded with a status of 404 (Not Found) http://127.0.0.1:3611/providers/default"]
+## narrow390 dark dark=true Connected ["bash: cannot set terminal process","group (-1): Inappropriate ioctl fo","r device","bash: no job control in this shell","bash-5.2$ echo plugin-ui-ok","bash-5.2$ plugin-ui-ok"]
+terminal mounted after tab close: 0 
+requests: ["POST /terminal/pty/sessions?owner=default","GET <polls>","POST /terminal/pty/sessions/pty-6-6755fb35/close?owner=default"] input/resize 19
+settings: [["questionsEnabled","checkbox",true],["questionTimeoutMs","number","300000"],["approvalEnabled","checkbox",true],["approvalTimeoutMs","number","300000"],["surfaceEnabled","checkbox",true]]
+errors: ["Failed to load resource: the server responded with a status of 404 (Not Found) http://127.0.0.1:3611/providers/default","Failed to load resource: the server responded with a status of 404 (Not Found) http://127.0.0.1:3611/providers/default"]
