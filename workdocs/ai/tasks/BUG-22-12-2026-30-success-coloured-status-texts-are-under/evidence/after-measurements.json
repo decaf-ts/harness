@@ -1,0 +1,194 @@
+{
+  "wide-light": {
+    "message": {
+      "selector": "[data-slot=\"tool-status\"]",
+      "fg": [
+        22,
+        101,
+        52
+      ],
+      "bg": [
+        250,
+        250,
+        250
+      ],
+      "ratio": 6.83,
+      "text": "Succeeded"
+    },
+    "approval": {
+      "selector": "[data-slot=\"chip\"]",
+      "fg": [
+        22,
+        101,
+        52
+      ],
+      "bg": [
+        240,
+        240,
+        240
+      ],
+      "ratio": 6.26,
+      "text": "Approved"
+    },
+    "composer": {
+      "selector": ".dcf-chat-composer",
+      "fg": [
+        4,
+        26,
+        12
+      ],
+      "bg": [
+        22,
+        163,
+        74
+      ],
+      "ratio": 5.5,
+      "text": "Message Enter to send, Shift+Enter for a"
+    },
+    "errors": []
+  },
+  "wide-dark": {
+    "message": {
+      "selector": "[data-slot=\"tool-status\"]",
+      "fg": [
+        74,
+        222,
+        128
+      ],
+      "bg": [
+        24,
+        25,
+        26
+      ],
+      "ratio": 10.1,
+      "text": "Succeeded"
+    },
+    "approval": {
+      "selector": "[data-slot=\"chip\"]",
+      "fg": [
+        74,
+        222,
+        128
+      ],
+      "bg": [
+        44,
+        45,
+        45
+      ],
+      "ratio": 7.93,
+      "text": "Approved"
+    },
+    "composer": {
+      "selector": ".dcf-chat-composer",
+      "fg": [
+        4,
+        26,
+        12
+      ],
+      "bg": [
+        74,
+        222,
+        128
+      ],
+      "ratio": 10.41,
+      "text": "Message Enter to send, Shift+Enter for a"
+    },
+    "errors": []
+  },
+  "narrow390-light": {
+    "message": {
+      "selector": "[data-slot=\"tool-status\"]",
+      "fg": [
+        22,
+        101,
+        52
+      ],
+      "bg": [
+        250,
+        250,
+        250
+      ],
+      "ratio": 6.83,
+      "text": "Succeeded"
+    },
+    "approval": {
+      "selector": "[data-slot=\"chip\"]",
+      "fg": [
+        22,
+        101,
+        52
+      ],
+      "bg": [
+        240,
+        240,
+        240
+      ],
+      "ratio": 6.26,
+      "text": "Approved"
+    },
+    "composer": {
+      "selector": ".dcf-chat-composer",
+      "fg": [
+        4,
+        26,
+        12
+      ],
+      "bg": [
+        22,
+        163,
+        74
+      ],
+      "ratio": 5.5,
+      "text": "Message Enter to send, Shift+Enter for a"
+    },
+    "errors": []
+  },
+  "narrow390-dark": {
+    "message": {
+      "selector": "[data-slot=\"tool-status\"]",
+      "fg": [
+        74,
+        222,
+        128
+      ],
+      "bg": [
+        24,
+        25,
+        26
+      ],
+      "ratio": 10.1,
+      "text": "Succeeded"
+    },
+    "approval": {
+      "selector": "[data-slot=\"chip\"]",
+      "fg": [
+        74,
+        222,
+        128
+      ],
+      "bg": [
+        44,
+        45,
+        45
+      ],
+      "ratio": 7.93,
+      "text": "Approved"
+    },
+    "composer": {
+      "selector": ".dcf-chat-composer",
+      "fg": [
+        4,
+        26,
+        12
+      ],
+      "bg": [
+        74,
+        222,
+        128
+      ],
+      "ratio": 10.41,
+      "text": "Message Enter to send, Shift+Enter for a"
+    },
+    "errors": []
+  }
+}
