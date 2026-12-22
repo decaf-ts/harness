@@ -218,6 +218,11 @@ const SPECS: PluginSpec[] = [
     ],
   },
   {
+    key: "hooks",
+    name: "@decaf-ts/harness-hooks",
+    contributions: [],
+  },
+  {
     key: "inbox",
     name: "@decaf-ts/harness-inbox",
     route: "/inbox",
@@ -436,6 +441,11 @@ const SPECS: PluginSpec[] = [
       panel("terminal.settings", "Terminal", "TerminalSettings", "terminal"),
     ],
     endpoint: { path: "/terminal/interactions", kind: "json", body: [] },
+  },
+  {
+    key: "webhook",
+    name: "@decaf-ts/harness-webhook",
+    contributions: [],
   },
   {
     key: "workflow",
