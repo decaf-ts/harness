@@ -7,3 +7,5 @@ export * from "./services/FileSearchService";
 export * from "./services/FilesSettingsService";
 export * from "./http/FilesController";
 export * from "./http/FilesSettingsController";
+export * from "./http/FilesWorkspaceController";
+export * from "./workspace-search";

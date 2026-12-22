@@ -11,6 +11,7 @@ import { rewriteRequestMentions } from "./mention";
 import { FilesSettings } from "../shared/models/FilesSettings";
 import { FilesController } from "./http/FilesController";
 import { FilesSettingsController } from "./http/FilesSettingsController";
+import { FilesWorkspaceController } from "./http/FilesWorkspaceController";
 import { FileOpenService } from "./services/FileOpenService";
 import { FileSearchService } from "./services/FileSearchService";
 import { resolveSessionWorkspaceRoot } from "./workspace-root";
@@ -148,6 +149,7 @@ export const filesBundle: FilesHarnessBundle = {
 
     if (config.surface.enabled && ctx.registerController) {
       ctx.effect(ctx.registerController(FilesController));
+      ctx.effect(ctx.registerController(FilesWorkspaceController));
     }
 
     log.info("Registered files harness bundle", {

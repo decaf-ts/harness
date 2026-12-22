@@ -18,6 +18,18 @@ import { FilesSearchError } from "../shared/errors";
  * @property {string[]} ignoreDirs - directory basenames to skip.
  * @property {FileIgnoreRuleInput[]} ignoreFiles - file basename rules.
  * @property {Function} [warn] - receives non-fatal walk warnings.
+ * @property {string[]} [exclude] - normalized exclusion rules: a rule without
+ * `/` skips every entry of that name at any depth, a rule with `/` skips that
+ * workspace-relative path. An excluded directory is never entered.
+ * @property {boolean} [includeHidden=true] - when `false`, entries whose name
+ * starts with `.` are left out and hidden directories are never entered.
+ * @property {boolean} [followSymlinks=true] - when `false`, symbolic links are
+ * neither listed nor followed.
+ * @property {Function} [filter] - extra predicate over the relative path,
+ * kind and name; returning `false` leaves the entry out and skips the
+ * directory.
+ * @property {Function} [unreadable] - receives the workspace-relative path of
+ * every directory that could not be opened or read.
  * @memberOf module:harness-files
  */
 export interface IndexOptions {
@@ -27,6 +39,20 @@ export interface IndexOptions {
   readonly ignoreFiles: readonly FileIgnoreRuleInput[];
   /** Receives non-fatal warnings, such as unreadable subdirectories. */
   readonly warn?: (message: string) => void;
+  /** Normalized exclusion rules applied by name or workspace-relative path. */
+  readonly exclude?: readonly string[];
+  /** Whether entries whose name starts with `.` are listed (default `true`). */
+  readonly includeHidden?: boolean;
+  /** Whether symbolic links are listed and followed (default `true`). */
+  readonly followSymlinks?: boolean;
+  /** Extra predicate; `false` leaves the entry out and skips a directory. */
+  readonly filter?: (
+    relative: string,
+    kind: "file" | "dir",
+    name: string
+  ) => boolean;
+  /** Receives the workspace-relative path of every unreadable directory. */
+  readonly unreadable?: (relative: string) => void;
 }
 
 /**
@@ -114,10 +140,13 @@ function closeOrSwallow(
  * stops as soon as `maxFiles` entries are collected, reporting `truncated`.
  * Directory symlinks are listed but only descended when their canonical target
  * stays inside the canonical root; symlink cycles are broken by tracking the
- * canonical ancestors of each queued directory. Non-fatal read failures for
- * subdirectories are reported through `options.warn`, while a failure on the
- * root itself raises {@link FilesSearchError}. The walk is cancellable through
- * `signal`.
+ * canonical ancestors of each queued directory. Optional `exclude` rules,
+ * `includeHidden: false`, `followSymlinks: false` and a `filter` predicate
+ * leave entries out before they are listed, and an excluded, hidden or
+ * filtered directory is never entered. Non-fatal read failures for
+ * subdirectories are reported through `options.warn` and
+ * `options.unreadable`, while a failure on the root itself raises
+ * {@link FilesSearchError}. The walk is cancellable through `signal`.
  * @param {string} root - absolute path of the workspace root.
  * @param {IndexOptions} options - bounds, ignore settings, and warning sink.
  * @param {AbortSignal} [signal] - cancels the walk between filesystem operations.
@@ -176,6 +205,21 @@ export async function indexWorkspace(
   openDirectory: OpenWorkspaceDirectory = opendir
 ): Promise<WorkspaceIndex> {
   const ignoreDirs = new Set(Array.from(options.ignoreDirs));
+  const includeHidden = options.includeHidden !== false;
+  const followSymlinks = options.followSymlinks !== false;
+  const excludedNames = new Set<string>();
+  const excludedPaths = new Set<string>();
+  for (const rule of options.exclude ?? []) {
+    if (rule.includes("/")) excludedPaths.add(rule);
+    else excludedNames.add(rule);
+  }
+  const isExcluded = (relative: string, name: string): boolean =>
+    excludedNames.has(name) || excludedPaths.has(relative);
+  const accept = (
+    relative: string,
+    kind: "file" | "dir",
+    name: string
+  ): boolean => options.filter?.(relative, kind, name) !== false;
   const ignoreRules = compileIgnoreRules(options.ignoreFiles);
   const compiledRegex = new Map(
     ignoreRules
@@ -229,6 +273,7 @@ export async function indexWorkspace(
           `at-file: cannot list "${dir}": ${messageOf(error)}`
         );
       }
+      options.unreadable?.(displayRelative(root, dir));
       options.warn?.(
         `at-file: skipping unreadable directory "${dir}": ${messageOf(error)}`
       );
@@ -242,6 +287,7 @@ export async function indexWorkspace(
           dirent = await raceAbort(handle.read(), signal);
         } catch (error: unknown) {
           signal?.throwIfAborted();
+          options.unreadable?.(displayRelative(root, dir));
           options.warn?.(
             `at-file: stopped reading directory "${dir}": ${messageOf(error)}`
           );
@@ -252,9 +298,14 @@ export async function indexWorkspace(
           truncated = true;
           break;
         }
-        const child = join(dir, dirent.name);
+        const name = dirent.name;
+        if (!includeHidden && name.startsWith(".")) continue;
+        if (dirent.isSymbolicLink() && !followSymlinks) continue;
+        const child = join(dir, name);
+        const relative = displayRelative(root, child);
 
         if (dirent.isSymbolicLink()) {
+          if (isExcluded(relative, name)) continue;
           let targetPath: string;
           let target: Awaited<ReturnType<typeof stat>>;
           try {
@@ -265,10 +316,11 @@ export async function indexWorkspace(
             continue;
           }
           if (target.isDirectory()) {
-            if (ignoreDirs.has(dirent.name)) continue;
+            if (ignoreDirs.has(name)) continue;
+            if (!accept(relative, "dir", name)) continue;
             files.push({
               path: child,
-              relative: displayRelative(root, child),
+              relative,
               kind: "dir",
             });
             if (insideRoot(rootCanonical, targetPath)) {
@@ -280,10 +332,11 @@ export async function indexWorkspace(
             }
             continue;
           }
-          if (target.isFile() && !isIgnoredFile(dirent.name)) {
+          if (target.isFile() && !isIgnoredFile(name)) {
+            if (!accept(relative, "file", name)) continue;
             files.push({
               path: child,
-              relative: displayRelative(root, child),
+              relative,
               kind: "file",
             });
           }
@@ -291,24 +344,28 @@ export async function indexWorkspace(
         }
 
         if (dirent.isDirectory()) {
-          if (ignoreDirs.has(dirent.name)) continue;
+          if (ignoreDirs.has(name)) continue;
+          if (isExcluded(relative, name)) continue;
+          if (!accept(relative, "dir", name)) continue;
           files.push({
             path: child,
-            relative: displayRelative(root, child),
+            relative,
             kind: "dir",
           });
           queue.push({
             path: child,
-            canonical: join(task.canonical, dirent.name),
+            canonical: join(task.canonical, name),
             ancestors: childAncestors,
           });
           continue;
         }
 
-        if (dirent.isFile() && !isIgnoredFile(dirent.name)) {
+        if (dirent.isFile() && !isIgnoredFile(name)) {
+          if (isExcluded(relative, name)) continue;
+          if (!accept(relative, "file", name)) continue;
           files.push({
             path: child,
-            relative: displayRelative(root, child),
+            relative,
             kind: "file",
           });
         }

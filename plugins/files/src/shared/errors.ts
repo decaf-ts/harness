@@ -116,6 +116,27 @@ export class FilesSearchError extends FilesError {
 }
 
 /**
+ * @description Raised when a workspace search passes its time budget
+ * @summary Carries status code `503` and the name `WorkspaceSearchTimeout`;
+ * the search route answers it when the walk runs past `timeoutMs`.
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class WorkspaceSearchTimeoutError
+ * @extends FilesError
+ * @category Plugins
+ * @example
+ * ```typescript
+ * import { WorkspaceSearchTimeoutError } from "@decaf-ts/harness-files";
+ *
+ * throw new WorkspaceSearchTimeoutError("Workspace file search timed out");
+ * ```
+ */
+export class WorkspaceSearchTimeoutError extends FilesError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "WorkspaceSearchTimeout", 503);
+  }
+}
+
+/**
  * @description Coerce an unknown failure into a files {@link BaseError}
  * @summary Passes an existing `BaseError` through unchanged and otherwise
  * wraps the error message in a new {@link FilesError} with the given name. Use
