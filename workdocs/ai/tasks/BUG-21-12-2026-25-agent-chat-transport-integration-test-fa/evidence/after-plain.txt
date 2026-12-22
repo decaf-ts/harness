@@ -1,0 +1,8 @@
+    Expected no terminal is invented for a closed stream to be 0 and received 1
+    ✓ STEP 1 - send opens the stream first, enqueues the message, and folds a completed turn into standard envelopes (167 ms)
+    ✓ STEP 2 - replay reads the durable session log and re-streams it as run envelopes with a terminal (20 ms)
+    ✓ STEP 3 - Stop calls the server cancel endpoint before settling the local terminal (256 ms)
+    ✕ STEP 4 - a stream closed before the terminal surfaces a harness BaseError through onError (103 ms)
+    ✓ STEP 5 - a REST failure rejects send with a harness BaseError and never folds a terminal (110 ms)
+    ✓ STEP 6 - a rejected SSE connection surfaces through onError and rejects send with the harness error hierarchy (48 ms)
+Tests:       1 failed, 5 passed, 6 total

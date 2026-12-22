@@ -1,0 +1,8 @@
+    NG0203: The `HarnessApiClient` token injection failed. `inject()` function must be called from an injection context such as a constructor, a factory function, a field initializer, or a function used with `runInInjectionContext`. Find more at https://v21.angular.dev/errors/NG0203
+    ✕ STEP 1 - send opens the stream first, enqueues the message, and folds a completed turn into standard envelopes (24 ms)
+    ✕ STEP 2 - replay reads the durable session log and re-streams it as run envelopes with a terminal (2 ms)
+    ✕ STEP 3 - Stop calls the server cancel endpoint before settling the local terminal (2 ms)
+    ✕ STEP 4 - a stream closed before the terminal surfaces a harness BaseError through onError (1 ms)
+    ✕ STEP 5 - a REST failure rejects send with a harness BaseError and never folds a terminal (1 ms)
+    ✕ STEP 6 - a rejected SSE connection surfaces through onError and rejects send with the harness error hierarchy
+Tests:       6 failed, 6 total
