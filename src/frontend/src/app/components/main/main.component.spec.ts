@@ -250,4 +250,96 @@ describe('settings form save', () => {
     expect(api['workflowPreferences']).toHaveBeenCalledTimes(1);
     expect(root().querySelector('[data-testid="main-save-error"]')).toBeNull();
   });
+
+  it('refreshes the section the user left and returned to while the save was pending', async () => {
+    const input = await open('branding', 'heroHeadline', 'Hello');
+    const save = deferred<void>();
+    preferences['saveBranding'].mockReturnValue(save.promise);
+
+    type(input, 'Typed');
+    submit();
+    await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(1));
+    await TestBed.inject(Router).navigateByUrl('/settings/workflow');
+    await until(() => expect(field('budget')?.value).toBe('100'));
+    await TestBed.inject(Router).navigateByUrl('/settings/branding');
+    await until(() => expect(field('heroHeadline')?.value).toBe('Hello'));
+    const returned = field('heroHeadline')!;
+    type(field('appTitle')!, 'Typed on return');
+
+    api['settings'].mockResolvedValue(branding('Typed'));
+    save.resolve();
+    await until(() => expect(field('heroHeadline')?.value).toBe('Typed'));
+    expect(field('heroHeadline')).toBe(returned);
+    expect(field('appTitle')?.value).toBe('Typed on return');
+
+    submit();
+    await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(2));
+    expect(preferences['saveBranding']).toHaveBeenLastCalledWith(
+      expect.objectContaining({ heroHeadline: 'Typed', appTitle: 'Typed on return' })
+    );
+  });
+
+  it('does not show the values read before the save when the section is still loading', async () => {
+    const input = await open('branding', 'heroHeadline', 'Hello');
+    const save = deferred<void>();
+    preferences['saveBranding'].mockReturnValue(save.promise);
+
+    type(input, 'Typed');
+    submit();
+    await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(1));
+    await TestBed.inject(Router).navigateByUrl('/settings/workflow');
+    await until(() => expect(field('budget')?.value).toBe('100'));
+    const stale = deferred<unknown>();
+    api['settings'].mockReturnValueOnce(stale.promise).mockResolvedValue(branding('Typed'));
+    await TestBed.inject(Router).navigateByUrl('/settings/branding');
+    await until(() => expect(loading()).not.toBeNull());
+
+    save.resolve();
+    await until(() => expect(success).toHaveBeenCalledTimes(1));
+    stale.resolve(branding('Hello'));
+    await until(() => expect(field('heroHeadline')?.value).toBe('Typed'));
+  });
+
+  it('keeps the saved values on the returned form when the refresh fails', async () => {
+    const input = await open('branding', 'heroHeadline', 'Hello');
+    const save = deferred<void>();
+    preferences['saveBranding'].mockReturnValue(save.promise);
+
+    type(input, 'Typed');
+    submit();
+    await until(() => expect(preferences['saveBranding']).toHaveBeenCalledTimes(1));
+    await TestBed.inject(Router).navigateByUrl('/settings/workflow');
+    await until(() => expect(field('budget')?.value).toBe('100'));
+    await TestBed.inject(Router).navigateByUrl('/settings/branding');
+    await until(() => expect(field('heroHeadline')?.value).toBe('Hello'));
+
+    api['settings'].mockRejectedValue(new Error('refresh refused'));
+    save.resolve();
+    await until(() => expect(field('heroHeadline')?.value).toBe('Typed'));
+  });
+
+  it('moves a switch of the returned form to the saved value', async () => {
+    const pasted = (): HTMLInputElement => root().querySelector<HTMLInputElement>('input[name="ignorePastedMentions"]')!;
+    await open('files', 'ignoreFiles', 'dist');
+    const on = pasted().nextElementSibling!.className;
+    const save = deferred<void>();
+    api['saveFilesSetting'].mockReturnValue(save.promise);
+
+    pasted().click();
+    fixture.detectChanges();
+    const off = pasted().nextElementSibling!.className;
+    expect(off).not.toBe(on);
+    submit();
+    await until(() => expect(api['saveFilesSetting']).toHaveBeenCalledWith('ignorePastedMentions', false));
+    await TestBed.inject(Router).navigateByUrl('/settings/workflow');
+    await until(() => expect(field('budget')?.value).toBe('100'));
+    await TestBed.inject(Router).navigateByUrl('/settings/files');
+    await until(() => expect(field('ignoreFiles')?.value).toBe('dist'));
+    expect(pasted().checked).toBe(true);
+
+    api['filesSettings'].mockResolvedValue({ ...files(['dist']), ignorePastedMentions: false });
+    save.resolve();
+    await until(() => expect(pasted().checked).toBe(false));
+    await until(() => expect(pasted().nextElementSibling!.className).toBe(off));
+  });
 });
