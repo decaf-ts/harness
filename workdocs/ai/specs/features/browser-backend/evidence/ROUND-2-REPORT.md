@@ -20,7 +20,8 @@ Other tasks' files in the shared checkout were left untouched and unstaged.
 12. `0c6cbe7` `DECAF-895 fix(browser): stop an install cancelled while its search was answering` — post-search abort check.
 13. `555bf6d` `DECAF-895 test(browser): expect gone for a view id that cannot exist` — failing 410 test.
 14. `627d69c` `DECAF-895 fix(browser): report an invalid view id as a gone view` — controller answers 410 for too-long view id.
-15. docs commit — `REPORT.md` Fix round 2, this report, `REVIEW-ROUND-1.md` as evidence, README route note.
+15. `5eb474d` `DECAF-895 style(browser): keep the idle wait timer const` — lint tidy of the `waitIdle` fix (same behavior).
+16. docs commit — `REPORT.md` Fix round 2, this report, `REVIEW-ROUND-1.md` as evidence, README route note.
 
 ## New waits found
 

@@ -429,7 +429,7 @@ Commits of this round (tests first, each fix after its failing test):
 `85deb9e` (driver session test and export seam), `903eddb` (driver session fix),
 `7e686b9` (runtime restart wait tests), `09b192d` (runtime restart fix),
 `392ac01` (install cancel race test), `0c6cbe7` (install fix),
-`555bf6d` (long view id test), `627d69c` (long view id 410 fix).
+`555bf6d` (long view id test), `627d69c` (long view id 410 fix), `5eb474d` (lint tidy of `waitIdle`).
 
 **Rule check.** Paths in the table are relative to `plugins/browser/src/backend/`. Every `await` of
 `screencast/registry.ts`, `screencast/view.ts`, `browser/manager.ts`,
