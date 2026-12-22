@@ -1,0 +1,45 @@
+
+> @decaf-ts/harness@0.5.0 test:frontend
+> node bin/vite-runner.mjs ../../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+
+vite-runner: harness-client, 56.0 GB free, 8 worker(s)
+Using Vitest configuration file: /tmp/scratch-b26-hGf9/src/frontend/src/vitest.config.ts
+❯ Building...
+✔ Building...
+Initial chunk files                     | Names                                |  Raw size
+styles.css                              | styles                               | 583.36 kB | 
+polyfills.js                            | polyfills                            |  89.97 kB | 
+spec-agent-settings-drawer.component.js | spec-agent-settings-drawer.component |  31.26 kB | 
+chunk-WNHUKSQP.js                       | -                                    |   5.31 kB | 
+setup-test-setup.js                     | setup-test-setup                     |   1.41 kB | 
+init-testbed.js                         | init-testbed                         |   1.38 kB | 
+vitest-mock-patch.js                    | vitest-mock-patch                    | 974 bytes | 
+
+                                        | Initial total                        | 713.66 kB
+
+Application bundle generation complete. [2.041 seconds] - 2026-12-22T02:54:57.618Z
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/tmp/scratch-b26-hGf9/src/frontend[39m
+
+[90mstdout[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mdecaf's angular rendering engine loaded
+
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders nothing while open is false[32m 33[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders a modal dialog with the translated title when opened[32m 22[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mfalls back to the title fallback when the key is missing[32m 8[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders one model renderer per supplied model and forwards each model[32m 61[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders the empty state when no models are supplied[32m 6[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22memits openChange(false) and dismiss when the close button is clicked[32m 7[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22memits openChange(false) and dismiss when Escape is pressed[32m 5[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mmoves focus to the inner close button when opened[32m 10[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders the scrim for the drawer variant and omits it for the panel variant[32m 9[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mproves the theme root slot, the elementClass join, the panel variant and the dark palette toggle[32m 5[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m10 passed[39m[22m[90m (10)[39m
+[2m   Start at [22m 23:54:57
+[2m   Duration [22m 3.02s[2m (transform 1.52s, setup 209ms, import 2.26s, tests 168ms, environment 287ms)[22m
+
+
+vite-runner memory (8 workers): min: 0.6 GB, avg: 1.4 GB, max: 1.9 GB

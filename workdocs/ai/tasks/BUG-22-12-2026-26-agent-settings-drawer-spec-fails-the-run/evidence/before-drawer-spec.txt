@@ -1,0 +1,69 @@
+
+> @decaf-ts/harness@0.5.0 test:frontend
+> node bin/vite-runner.mjs ../../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+
+vite-runner: harness-client, 62.6 GB free, 8 worker(s)
+Using Vitest configuration file: /tmp/scratch-b26-hGf9/src/frontend/src/vitest.config.ts
+❯ Building...
+✔ Building...
+Initial chunk files                     | Names                                |  Raw size
+styles.css                              | styles                               | 583.36 kB | 
+polyfills.js                            | polyfills                            |  89.97 kB | 
+spec-agent-settings-drawer.component.js | spec-agent-settings-drawer.component |  31.22 kB | 
+chunk-WNHUKSQP.js                       | -                                    |   5.31 kB | 
+setup-test-setup.js                     | setup-test-setup                     |   1.41 kB | 
+init-testbed.js                         | init-testbed                         |   1.38 kB | 
+vitest-mock-patch.js                    | vitest-mock-patch                    | 974 bytes | 
+
+                                        | Initial total                        | 713.62 kB
+
+Application bundle generation complete. [2.378 seconds] - 2026-12-22T02:54:34.861Z
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/tmp/scratch-b26-hGf9/src/frontend[39m
+
+[90mstdout[2m | ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts
+[22m[39mdecaf's angular rendering engine loaded
+
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders nothing while open is false[32m 35[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders a modal dialog with the translated title when opened[32m 23[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mfalls back to the title fallback when the key is missing[32m 8[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders one model renderer per supplied model and forwards each model[32m 55[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders the empty state when no models are supplied[32m 6[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22memits openChange(false) and dismiss when the close button is clicked[32m 7[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22memits openChange(false) and dismiss when Escape is pressed[32m 7[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mmoves focus to the inner close button when opened[32m 5[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mrenders the scrim for the drawer variant and omits it for the panel variant[32m 10[2mms[22m[39m
+ [32m✓[39m [30m[45m harness-client [49m[39m ../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[2m > [22mDcfAgentSettingsDrawerComponent[2m > [22mproves the theme root slot, the elementClass join, the panel variant and the dark palette toggle[32m 6[2mms[22m[39m
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Unhandled Errors [49m[22m[31m⎯⎯⎯⎯⎯⎯[39m
+[31m[1m
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.[22m[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mError[22m: [InternalError][500] No model registered under DrawerSettingsModel[39m
+[90m [2m❯[22m NgxRenderingEngine.buildModelInstance ../../node_modules/src/lib/engine/NgxRenderingEngine.ts:[2m1512:23[22m[39m
+[90m [2m❯[22m NgxRenderingEngine.renderRequest ../../node_modules/src/lib/engine/NgxRenderingEngine.ts:[2m648:51[22m[39m
+[90m [2m❯[22m DcfRendererComponent.renderSources ../../node_modules/src/lib/components/renderer/renderer.component.ts:[2m239:32[22m[39m
+[90m [2m❯[22m ../../node_modules/src/lib/components/renderer/renderer.component.ts:[2m101:14[22m[39m
+[90m [2m❯[22m untracked ../../../../home/demerson/development/pdm/harness/node_modules/@angular/core/fesm2022/_untracked-chunk.mjs:[2m95:12[22m[39m
+[90m [2m❯[22m untracked ../../../../home/demerson/development/pdm/harness/node_modules/@angular/core/fesm2022/_resource-chunk.mjs:[2m65:10[22m[39m
+[90m [2m❯[22m ../../node_modules/src/lib/components/renderer/renderer.component.ts:[2m100:16[22m[39m
+[90m [2m❯[22m Object.fn ../../../../home/demerson/development/pdm/harness/node_modules/@angular/core/fesm2022/_effect-chunk2.mjs:[2m3015:5[22m[39m
+[90m [2m❯[22m runEffect ../../../../home/demerson/development/pdm/harness/node_modules/@angular/core/fesm2022/_effect-chunk.mjs:[2m414:10[22m[39m
+[90m [2m❯[22m Object.run ../../../../home/demerson/development/pdm/harness/node_modules/@angular/core/fesm2022/_effect-chunk2.mjs:[2m2937:7[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ code: 500 }[39m
+[31mThis error originated in "[1m../ui/agent/components/agent-settings-drawer/agent-settings-drawer.component.spec.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+[31m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[39m
+
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m10 passed[39m[22m[90m (10)[39m
+[2m     Errors [22m [1m[31m1 error[39m[22m
+[2m   Start at [22m 23:54:34
+[2m   Duration [22m 3.28s[2m (transform 1.66s, setup 217ms, import 2.48s, tests 164ms, environment 295ms)[22m
+
+
+vite-runner memory (8 workers): min: 0.6 GB, avg: 1.4 GB, max: 2.0 GB
