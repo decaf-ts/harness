@@ -96,7 +96,8 @@ function paletteTokens(p: IThemePalette, dark: boolean): Map<string, string> {
     [mix(p.accent, 78, dark ? "#ffffff" : p.text), "color-brand-logo-bright color-text-markdown-link-hover"],
     [primary, "color-primary color-primary-shade alias-brand-primary alias-brand-accent color-accent color-settings-switch-on sidebar-primary"],
     [textOn(primary), "color-primary-contrast color-accent-foreground alias-text-on-accent sidebar-primary-foreground"],
-    [mix(primary, dark ? 16 : 12), "color-primary-tint"],
+    // Dark icons and focus outlines of the library take this colour, so there it is opaque and legible.
+    [dark ? legible(primary, [...surfaces, p.element], 3) : mix(primary, 12), "color-primary-tint"],
     [danger, "color-danger alias-state-danger color-status-exited"],
     [text(p.red), "color-text-danger"],
     [textOn(danger), "alias-text-on-danger"],

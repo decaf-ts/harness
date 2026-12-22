@@ -2,6 +2,9 @@
 author: claude/sonnet-5.5
 session: for-angular BUG-22-12-2026-12 follow-up
 date: 2026-12-22
+resolved_by: "claude/claude-opus-5-6"
+resolved_at: "2026-12-22"
+resolution: "fixed"
 ---
 
 # The harness maps the library's `primary-tint` to a 16% fill, so dark chevrons and focus outlines fade

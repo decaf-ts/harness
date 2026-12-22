@@ -863,11 +863,7 @@
   --dcf-harness-color-accent-foreground: oklch(0.21 0.002 250);
   --dcf-harness-color-primary-shade: oklch(0.9 0.002 250);
   --dcf-harness-decaf-accent-color: oklch(0.9 0.002 250);
-  --dcf-harness-color-primary-tint: color-mix(
-    in oklch,
-    oklch(0.9 0.002 250) 16%,
-    transparent
-  );
+  --dcf-harness-color-primary-tint: oklch(0.9 0.002 250);
   --dcf-harness-alias-brand-soft: color-mix(
     in oklch,
     oklch(0.9 0.002 250) 16%,

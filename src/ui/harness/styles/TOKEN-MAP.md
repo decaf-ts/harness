@@ -116,14 +116,14 @@ Columns: `current-name` (current `--dcf-*` token in `tokens.css` before the S1 r
 | `--dcf-color-status-working` | `--dcf-harness-color-info` | `--color-info` | `#2563eb` | `#60a5fa` | `--dcf-color-status-working` tokens.css:177, 579 |
 | `--dcf-primary` | `--dcf-harness-color-primary` | `--color-primary` | `oklch(0.24 0 0)` | `oklch(0.900 0.002 250)` | `--dcf-primary` tokens.css:241, 608 |
 | `--dcf-color-accent-strong` | `--dcf-harness-color-primary-shade` | `--color-primary-shade` | `oklch(0.24 0 0)` | `oklch(0.900 0.002 250)` | `--dcf-color-accent-strong` tokens.css:89 |
-| `--dcf-color-accent-weak` | `--dcf-harness-color-primary-tint` | `--color-primary-tint` | `color-mix(in oklch, oklch(0.24 0 0) 12%, transparent)` | `color-mix(in oklch, oklch(0.900 0.002 250) 16%, transparent)` | `--dcf-color-accent-weak` tokens.css:90, 557 |
+| `--dcf-color-accent-weak` | `--dcf-harness-color-primary-tint` | `--color-primary-tint` | `color-mix(in oklch, oklch(0.24 0 0) 12%, transparent)` | `oklch(0.900 0.002 250)` | `--dcf-color-accent-weak` tokens.css:90, 557 |
 | `--dcf-color-success` | `--dcf-harness-color-success` | `--color-success` | `#16a34a` | `#4ade80` | `--dcf-color-success` tokens.css:178 |
 | `--dcf-color-danger` | `--dcf-harness-color-danger` | `--dcf-color-danger` | `#9d0006` | `#fb4934` | `--dcf-color-danger` tokens.css:138 |
 | `--dcf-muted-foreground` | `--dcf-harness-color-medium` | `--dcf-color-medium` | `oklch(0.48 0 0)` | `oklch(0.720 0.002 250)` | `--dcf-muted-foreground` tokens.css:237, 605 |
 | `--dcf-primary` | `--dcf-harness-color-primary` | `--dcf-color-primary` | `oklch(0.24 0 0)` | `oklch(0.900 0.002 250)` | `--dcf-primary` tokens.css:241, 608 |
 | `--dcf-primary-foreground` | `--dcf-harness-color-primary-contrast` | `--dcf-color-primary-contrast` | `oklch(0.97 0 0)` | `oklch(0.210 0.002 250)` | `--dcf-primary-foreground` tokens.css:242, 609 |
 | `--dcf-color-accent-strong` | `--dcf-harness-color-primary-shade` | `--dcf-color-primary-shade` | `oklch(0.24 0 0)` | `oklch(0.900 0.002 250)` | `--dcf-color-accent-strong` tokens.css:89 |
-| `--dcf-color-accent-weak` | `--dcf-harness-color-primary-tint` | `--dcf-color-primary-tint` | `color-mix(in oklch, oklch(0.24 0 0) 12%, transparent)` | `color-mix(in oklch, oklch(0.900 0.002 250) 16%, transparent)` | `--dcf-color-accent-weak` tokens.css:90, 557 |
+| `--dcf-color-accent-weak` | `--dcf-harness-color-primary-tint` | `--dcf-color-primary-tint` | `color-mix(in oklch, oklch(0.24 0 0) 12%, transparent)` | `oklch(0.900 0.002 250)` | `--dcf-color-accent-weak` tokens.css:90, 557 |
 | `--dcf-color-status-working` | `--dcf-harness-color-secondary` | `--dcf-color-secondary` | `#2563eb` | `#60a5fa` | `--dcf-color-status-working` tokens.css:177, 579 |
 | `--dcf-color-working` | `--dcf-harness-color-secondary-shade` | `--dcf-color-secondary-shade` | `#2563eb` | `#60a5fa` | `--dcf-color-working` tokens.css:226 |
 | `--dcf-color-success` | `--dcf-harness-color-success` | `--dcf-color-success` | `#16a34a` | `#4ade80` | `--dcf-color-success` tokens.css:178 |

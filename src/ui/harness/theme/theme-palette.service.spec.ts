@@ -48,6 +48,26 @@ describe("ThemePaletteService", () => {
     expect(applied()).toBe("dracula");
   });
 
+  it("gives dark icons and focus outlines a colour with 3:1 on every surface", () => {
+    const css = buildPaletteStylesheet();
+    const light = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((at) => {
+        const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const { id, dark } of THEME_PALETTES.slice(1)) {
+      const block = css.split(`:root[${PALETTE_ATTRIBUTE}="${id}"].dcf-palette-dark`)[1].split("}")[0];
+      const tint = /--dcf-harness-color-primary-tint:([^;]+)/.exec(block)![1];
+      expect(tint, id).toMatch(/^#[0-9a-f]{6}$/i);
+      for (const surface of [dark.bg, dark.panel, dark.element]) {
+        const [low, high] = [light(tint), light(surface)].sort((a, b) => a - b);
+        expect((high + 0.05) / (low + 0.05), `${id} on ${surface}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   it("emits light and dark overrides for every preset except the default", () => {
     const css = buildPaletteStylesheet();
     expect(THEME_PALETTES.length).toBe(20);
