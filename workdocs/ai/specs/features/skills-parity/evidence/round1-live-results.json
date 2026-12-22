@@ -1,0 +1,24 @@
+{
+  "skillRow": {
+    "count": 1,
+    "state": "ok",
+    "name": "review-pr",
+    "hasLinkedBody": true
+  },
+  "chip": {
+    "count": 1,
+    "label": "/review-pr",
+    "ariaLabel": "/review-pr"
+  },
+  "preview": {
+    "hasFrontmatter": true,
+    "hasLinkedBody": true,
+    "title": "review-pr"
+  },
+  "sourceStatuses": [
+    {
+      "status": 200,
+      "url": "/skills/review-pr/source"
+    }
+  ]
+}

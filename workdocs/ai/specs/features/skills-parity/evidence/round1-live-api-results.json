@@ -1,0 +1,46 @@
+{
+  "catalog": {
+    "status": 200,
+    "names": [
+      "custom-saved",
+      "linked-custom",
+      "project-saved",
+      "review-pr"
+    ],
+    "sources": {
+      "custom-saved": "custom",
+      "linked-custom": "custom",
+      "project-saved": "project",
+      "review-pr": "project"
+    }
+  },
+  "sources": {
+    "review-pr": {
+      "status": 200,
+      "hasBody": true
+    },
+    "linked-custom": {
+      "status": 200,
+      "hasBody": true
+    },
+    "project-saved": {
+      "status": 200,
+      "hasBody": true
+    },
+    "custom-saved": {
+      "status": 200,
+      "hasBody": true
+    }
+  },
+  "savedThroughLinks": {
+    "project": true,
+    "custom": true
+  },
+  "session": {
+    "skillNotFoundEvents": 0,
+    "toolResultHasLinkedBody": true,
+    "developerMessageCount": 1,
+    "developerHasSkillTag": true,
+    "developerHasLinkedBody": true
+  }
+}
