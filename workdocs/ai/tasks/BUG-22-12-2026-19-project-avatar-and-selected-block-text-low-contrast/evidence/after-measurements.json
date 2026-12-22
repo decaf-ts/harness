@@ -1,0 +1,546 @@
+{
+  "projects-wide-light": {
+    "marks": [
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-a1283843-7df6-4550-a9d8-25552dfa3fca",
+        "text": "BE",
+        "bgRaw": "oklch(0.204 0 0)",
+        "fgRaw": "oklch(0.97 0 0)",
+        "bg": [
+          23,
+          23,
+          23
+        ],
+        "fg": [
+          245,
+          245,
+          245
+        ],
+        "ratio": 16.44
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-ecd3f337-06e4-45f7-b8e0-d3dd83b73c21",
+        "text": "GC",
+        "bgRaw": "oklch(0.472411 0.143234 31.5085)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          156,
+          50,
+          34
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 7.26
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-f1b6dcfc-2bf7-4a62-8e13-77fbbd9738d4",
+        "text": "RC",
+        "bgRaw": "oklch(0.371771 0.152089 28.2606)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          126,
+          0,
+          4
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 11.12
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-1fb4e35d-6e59-4f87-835f-bffdfd907846",
+        "text": "SC",
+        "bgRaw": "oklch(0.446 0.03 256.802)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          74,
+          85,
+          101
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 7.56
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-ca5ef5d0-a40b-4804-b065-eef07a09e398",
+        "text": "YC",
+        "bgRaw": "oklch(0.532991 0.144404 149.207)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          15,
+          130,
+          58
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 4.91
+      }
+    ],
+    "errors": []
+  },
+  "workflow-wide-light": {
+    "labels": [
+      {
+        "sel": "[data-testid=\"workflow-node-n1\"] [data-slot=\"node-kind\"]",
+        "testid": "workflow-node-n1",
+        "text": "command",
+        "bgRaw": "rgba(0, 0, 0, 0)",
+        "fgRaw": "oklch(0.48 0 0)",
+        "bg": [
+          230,
+          230,
+          230
+        ],
+        "fg": [
+          93,
+          93,
+          93
+        ],
+        "ratio": 5.28
+      },
+      {
+        "sel": "[data-testid=\"workflow-node-n2\"] [data-slot=\"node-kind\"]",
+        "testid": "workflow-node-n2",
+        "text": "llm",
+        "bgRaw": "rgba(0, 0, 0, 0)",
+        "fgRaw": "oklch(0.48 0 0)",
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "fg": [
+          93,
+          93,
+          93
+        ],
+        "ratio": 6.58
+      }
+    ],
+    "errors": []
+  },
+  "projects-wide-dark": {
+    "marks": [
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-a1283843-7df6-4550-a9d8-25552dfa3fca",
+        "text": "BE",
+        "bgRaw": "oklch(0.9 0.002 250)",
+        "fgRaw": "oklch(0.21 0.002 250)",
+        "bg": [
+          221,
+          222,
+          223
+        ],
+        "fg": [
+          24,
+          24,
+          25
+        ],
+        "ratio": 13.17
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-ecd3f337-06e4-45f7-b8e0-d3dd83b73c21",
+        "text": "GC",
+        "bgRaw": "oklch(0.573397 0.152449 34.0128)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          193,
+          79,
+          54
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 4.73
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-f1b6dcfc-2bf7-4a62-8e13-77fbbd9738d4",
+        "text": "RC",
+        "bgRaw": "oklch(0.56074 0.184904 30.392)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          202,
+          57,
+          40
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 5.09
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-1fb4e35d-6e59-4f87-835f-bffdfd907846",
+        "text": "SC",
+        "bgRaw": "oklch(0.551 0.027 264.364)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          106,
+          114,
+          130
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 4.84
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-ca5ef5d0-a40b-4804-b065-eef07a09e398",
+        "text": "YC",
+        "bgRaw": "oklch(0.520223 0.118319 151.703)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          37,
+          124,
+          69
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 5.19
+      }
+    ],
+    "errors": []
+  },
+  "workflow-wide-dark": {
+    "labels": [
+      {
+        "sel": "[data-testid=\"workflow-node-n1\"] [data-slot=\"node-kind\"]",
+        "testid": "workflow-node-n1",
+        "text": "command",
+        "bgRaw": "rgba(0, 0, 0, 0)",
+        "fgRaw": "rgb(244, 245, 246)",
+        "bg": [
+          65,
+          66,
+          66
+        ],
+        "fg": [
+          244,
+          245,
+          246
+        ],
+        "ratio": 9.24
+      },
+      {
+        "sel": "[data-testid=\"workflow-node-n2\"] [data-slot=\"node-kind\"]",
+        "testid": "workflow-node-n2",
+        "text": "llm",
+        "bgRaw": "rgba(0, 0, 0, 0)",
+        "fgRaw": "oklch(0.72 0.002 250)",
+        "bg": [
+          33,
+          34,
+          35
+        ],
+        "fg": [
+          164,
+          165,
+          166
+        ],
+        "ratio": 6.46
+      }
+    ],
+    "errors": []
+  },
+  "projects-narrow390-light": {
+    "marks": [
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-a1283843-7df6-4550-a9d8-25552dfa3fca",
+        "text": "BE",
+        "bgRaw": "oklch(0.204 0 0)",
+        "fgRaw": "oklch(0.97 0 0)",
+        "bg": [
+          23,
+          23,
+          23
+        ],
+        "fg": [
+          245,
+          245,
+          245
+        ],
+        "ratio": 16.44
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-ecd3f337-06e4-45f7-b8e0-d3dd83b73c21",
+        "text": "GC",
+        "bgRaw": "oklch(0.472411 0.143234 31.5085)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          156,
+          50,
+          34
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 7.26
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-f1b6dcfc-2bf7-4a62-8e13-77fbbd9738d4",
+        "text": "RC",
+        "bgRaw": "oklch(0.371771 0.152089 28.2606)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          126,
+          0,
+          4
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 11.12
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-1fb4e35d-6e59-4f87-835f-bffdfd907846",
+        "text": "SC",
+        "bgRaw": "oklch(0.446 0.03 256.802)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          74,
+          85,
+          101
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 7.56
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-ca5ef5d0-a40b-4804-b065-eef07a09e398",
+        "text": "YC",
+        "bgRaw": "oklch(0.532991 0.144404 149.207)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          15,
+          130,
+          58
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 4.91
+      }
+    ],
+    "errors": []
+  },
+  "workflow-narrow390-light": {
+    "labels": [
+      {
+        "sel": "[data-testid=\"workflow-node-n1\"] [data-slot=\"node-kind\"]",
+        "testid": "workflow-node-n1",
+        "text": "command",
+        "bgRaw": "rgba(0, 0, 0, 0)",
+        "fgRaw": "oklch(0.48 0 0)",
+        "bg": [
+          230,
+          230,
+          230
+        ],
+        "fg": [
+          93,
+          93,
+          93
+        ],
+        "ratio": 5.28
+      },
+      {
+        "sel": "[data-testid=\"workflow-node-n2\"] [data-slot=\"node-kind\"]",
+        "testid": "workflow-node-n2",
+        "text": "llm",
+        "bgRaw": "rgba(0, 0, 0, 0)",
+        "fgRaw": "oklch(0.48 0 0)",
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "fg": [
+          93,
+          93,
+          93
+        ],
+        "ratio": 6.58
+      }
+    ],
+    "errors": []
+  },
+  "projects-narrow390-dark": {
+    "marks": [
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-a1283843-7df6-4550-a9d8-25552dfa3fca",
+        "text": "BE",
+        "bgRaw": "oklch(0.9 0.002 250)",
+        "fgRaw": "oklch(0.21 0.002 250)",
+        "bg": [
+          221,
+          222,
+          223
+        ],
+        "fg": [
+          24,
+          24,
+          25
+        ],
+        "ratio": 13.17
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-ecd3f337-06e4-45f7-b8e0-d3dd83b73c21",
+        "text": "GC",
+        "bgRaw": "oklch(0.573397 0.152449 34.0128)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          193,
+          79,
+          54
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 4.73
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-f1b6dcfc-2bf7-4a62-8e13-77fbbd9738d4",
+        "text": "RC",
+        "bgRaw": "oklch(0.56074 0.184904 30.392)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          202,
+          57,
+          40
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 5.09
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-1fb4e35d-6e59-4f87-835f-bffdfd907846",
+        "text": "SC",
+        "bgRaw": "oklch(0.551 0.027 264.364)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          106,
+          114,
+          130
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 4.84
+      },
+      {
+        "sel": "[data-testid^=\"project-card-\"] [class~=\"text-white\"], [data-testid^=\"project-card-\"] [class*=\"place-items-center\"]",
+        "testid": "project-card-ca5ef5d0-a40b-4804-b065-eef07a09e398",
+        "text": "YC",
+        "bgRaw": "oklch(0.520223 0.118319 151.703)",
+        "fgRaw": "rgb(255, 255, 255)",
+        "bg": [
+          37,
+          124,
+          69
+        ],
+        "fg": [
+          255,
+          255,
+          255
+        ],
+        "ratio": 5.19
+      }
+    ],
+    "errors": []
+  },
+  "workflow-narrow390-dark": {
+    "labels": [
+      {
+        "sel": "[data-testid=\"workflow-node-n1\"] [data-slot=\"node-kind\"]",
+        "testid": "workflow-node-n1",
+        "text": "command",
+        "bgRaw": "rgba(0, 0, 0, 0)",
+        "fgRaw": "rgb(244, 245, 246)",
+        "bg": [
+          65,
+          66,
+          66
+        ],
+        "fg": [
+          244,
+          245,
+          246
+        ],
+        "ratio": 9.24
+      },
+      {
+        "sel": "[data-testid=\"workflow-node-n2\"] [data-slot=\"node-kind\"]",
+        "testid": "workflow-node-n2",
+        "text": "llm",
+        "bgRaw": "rgba(0, 0, 0, 0)",
+        "fgRaw": "oklch(0.72 0.002 250)",
+        "bg": [
+          33,
+          34,
+          35
+        ],
+        "fg": [
+          164,
+          165,
+          166
+        ],
+        "ratio": 6.46
+      }
+    ],
+    "errors": []
+  }
+}
