@@ -59,6 +59,14 @@ design; update it with every token or menu change.
     by any agent, build, or tooling. `PARITY.md` records the upstream→decaf
     transformation map and is kept updated on every harness change (see
     Upstream reference).
+15. The approval mode of a session is server state (`PermissionPresetService`):
+    `agent`/`edits`/`auto`/`full` map to the presets `ask`, `workspace-write`,
+    `auto` and `danger-full-access`, re-applied before every tool call. A web
+    conversation starts in `edits` (`HARNESS__SANDBOX__MODE` sets another
+    default, which alone never skips a command prompt). A child session is never
+    wider than its parent; widening takes the human approval credential, or an
+    approval when the model asks. With no credential configured the server
+    prints a token when it starts.
 
 ## Upstream reference
 

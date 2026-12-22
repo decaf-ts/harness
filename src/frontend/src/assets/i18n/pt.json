@@ -206,16 +206,21 @@
           "agent": "Usar permissões do agente",
           "edits": "Aceitar edições",
           "auto": "Aprovação automática",
-          "full": "Ignorar permissões"
+          "full": "Ignorar permissões",
+          "read-only": "Somente leitura"
         },
         "description": {
           "agent": "Segue as permissões configuradas do próprio agente",
           "edits": "Aplica edições de arquivo sem perguntar",
           "auto": "Aprova ações rotineiras e pergunta sobre as arriscadas",
-          "full": "Nunca pergunta antes de agir"
+          "full": "Nunca pergunta antes de agir",
+          "read-only": "Os arquivos podem ser lidos, não alterados."
         },
         "allow_once": "Permitir uma vez",
-        "deny": "Negar"
+        "deny": "Negar",
+        "unenforced": "Os comandos não são isolados neste servidor: só rodam depois da sua aprovação.",
+        "token_label": "Token de aprovação impresso pelo servidor ao iniciar",
+        "token_save": "Salvar token"
       },
       "inspector": {
         "title": "Informação da sessão",

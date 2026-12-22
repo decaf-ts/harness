@@ -352,6 +352,8 @@ export type {
   HarnessWorkspaceApi,
   HarnessWorkspaceIndex,
   WorkspaceSummary,
+  WorkspaceApprovalRequest,
+  WorkspaceSessionPermission,
 } from "./workspaces/workspace-api";
 export {
   HarnessFilePreviewComponent,

@@ -333,6 +333,10 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     terminalInteractions: vi.fn(),
     answerTerminalInteraction: vi.fn(),
     cancelTerminalInteraction: vi.fn(),
+    sessionPermission: vi.fn(),
+    selectSessionPermission: vi.fn(),
+    sessionApprovals: vi.fn(),
+    respondApproval: vi.fn(),
   };
 
   const transport = {
@@ -398,6 +402,12 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     api.filesSettings.mockResolvedValue({ enabled: false });
     api.terminalInteractions.mockResolvedValue([]);
     api.answerTerminalInteraction.mockResolvedValue({});
+    api.sessionPermission.mockResolvedValue({ mode: 'edits', enforced: true });
+    api.selectSessionPermission.mockImplementation(async (_id: string, mode: string) => ({
+      mode,
+      enforced: true,
+    }));
+    api.sessionApprovals.mockResolvedValue([]);
     api.branch.mockResolvedValue({ branch: null });
     skillCatalog = [];
     sdkMessages.set([]);

@@ -139,6 +139,13 @@ function reasoningOf(efforts: readonly string[] | undefined): AgentChatModelReas
   return { efforts: efforts.map((id) => ({ id, name: id.charAt(0).toUpperCase() + id.slice(1) })) };
 }
 
+/** Session-storage key of the approval token of this tab. */
+const APPROVAL_TOKEN_KEY = 'dcf-harness-approval-token';
+
+function isUnauthorized(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === 401;
+}
+
 /**
  * Flattens the provider catalogue into the selector model list.
  * @summary Stable-orders the active provider (`active === true`) first before flattening and deduping,
@@ -256,6 +263,15 @@ export class WorkspaceService {
   readonly queued = signal<WorkspaceQueuedMessage[]>([]);
   /** Pending approval interactions of the active session, oldest first. */
   readonly pendingApprovals = signal<TerminalInteractionSnapshot[]>([]);
+  /** Whether the server asked for the approval token of the person who started it. */
+  readonly approvalTokenNeeded = signal(false);
+  /** Ids of the pending approvals that come from the tool approval broker. */
+  private brokerApprovalIds = new Set<string>();
+  /** Mode waiting for the approval token. */
+  private pendingMode: WorkspaceApprovalMode | null = null;
+  /** Mode write in flight; a message waits for it. */
+  private permissionWrite: Promise<void> | null = null;
+  private permissionSeq = 0;
   /** Oldest pending approval interaction of the active session, or `null`. */
   readonly pendingApproval = computed<TerminalInteractionSnapshot | null>(
     () => this.pendingApprovals()[0] ?? null
@@ -271,7 +287,9 @@ export class WorkspaceService {
   /** Selected reasoning effort id, or `null` for the provider default. */
   readonly selectedEffort = signal<string | null>(null);
   /** Selected approval mode. */
-  readonly approvalMode = signal<WorkspaceApprovalMode>('edits');
+  readonly approvalMode = signal<WorkspaceApprovalMode | 'read-only'>('edits');
+  /** `false` when no OS sandbox confines the commands of the server. */
+  readonly sandboxEnforced = signal(true);
   /** Whether Fast mode is on; valid only while the selected model supports it. */
   readonly fastMode = signal(false);
   /** Per-session auto-compact setting mirrored to the session's stored settings. */
@@ -358,6 +376,8 @@ export class WorkspaceService {
             return this.refreshContextReading();
           });
           this.flushQueued();
+          // The model can have narrowed or, with approval, widened it.
+          void this.loadPermission(this.activeSessionId());
           void this.refreshPendingApprovals();
           this.scheduleApprovalRefresh();
         }
@@ -401,6 +421,11 @@ export class WorkspaceService {
       this.activeSessionId();
       untracked(() => this.closeGenuiStream());
     });
+    // The composer shows the mode the server applies, also before the first message.
+    effect(() => {
+      const sessionId = this.activeSessionId() ?? this.draftSessionId();
+      untracked(() => void this.loadPermission(sessionId));
+    });
     effect(() => {
       const sessionId = this.activeSessionId();
       untracked(() => {
@@ -410,6 +435,8 @@ export class WorkspaceService {
         this.scheduleApprovalRefresh();
       });
     });
+    const token = this.tokenStorage()?.getItem(APPROVAL_TOKEN_KEY);
+    if (token) (globalThis as Record<string, unknown>)['HARNESS_APPROVAL_TOKEN'] = token;
     destroyRef.onDestroy(() => {
       this.closeGenuiStream();
       this.clearApprovalTimer();
@@ -478,24 +505,71 @@ export class WorkspaceService {
       this.pendingApprovals.set([]);
       return;
     }
+    // Two sources: the approval broker, and the terminal plugin when it is on.
+    const [requests, interactions] = await Promise.all([
+      this.api.sessionApprovals(sessionId).catch(() => []),
+      this.api.terminalInteractions(sessionId, { quiet: true }).catch(() => []),
+    ]);
+    if (seq !== this.approvalRefreshSeq || this.activeSessionId() !== sessionId) return;
+    const broker = (Array.isArray(requests) ? requests : []).map(
+      (request): TerminalInteractionSnapshot => ({
+        id: request.id,
+        sessionId,
+        kind: 'approval',
+        status: 'pending',
+        payload: {
+          toolName: request.tool,
+          arguments: request.args as Record<string, unknown>,
+        },
+        createdAt: request.createdAt,
+        updatedAt: request.createdAt,
+      })
+    );
+    this.brokerApprovalIds = new Set(broker.map((entry) => entry.id));
+    const terminal = (Array.isArray(interactions) ? interactions : []).filter(
+      (entry) =>
+        entry &&
+        entry.sessionId === sessionId &&
+        entry.kind === 'approval' &&
+        entry.status === 'pending'
+    );
+    this.pendingApprovals.set(
+      [...broker, ...terminal].sort((left, right) => (left.createdAt ?? 0) - (right.createdAt ?? 0))
+    );
+  }
+
+  /** Reads the mode the server applies to a session; a failure keeps the shown one. */
+  private async loadPermission(sessionId: string | null): Promise<void> {
+    const seq = ++this.permissionSeq;
+    if (!sessionId) return;
     try {
-      const interactions = await this.api.terminalInteractions(sessionId, { quiet: true });
-      if (seq !== this.approvalRefreshSeq || this.activeSessionId() !== sessionId) return;
-      const pending = (Array.isArray(interactions) ? interactions : [])
-        .filter(
-          (entry) =>
-            entry &&
-            entry.sessionId === sessionId &&
-            entry.kind === 'approval' &&
-            entry.status === 'pending'
-        )
-        .sort((left, right) => (left.createdAt ?? 0) - (right.createdAt ?? 0));
-      this.pendingApprovals.set(pending);
+      const view = await this.api.sessionPermission(sessionId);
+      if (seq !== this.permissionSeq) return;
+      this.approvalMode.set(view.mode);
+      this.sandboxEnforced.set(view.enforced);
     } catch {
-      if (seq === this.approvalRefreshSeq && this.activeSessionId() === sessionId) {
-        this.pendingApprovals.set([]);
-      }
+      // The next session change or run reads it again.
     }
+  }
+
+  private tokenStorage(): Storage | null {
+    return (globalThis as { sessionStorage?: Storage }).sessionStorage ?? null;
+  }
+
+  /**
+   * @description Keep the approval token for this tab and retry the waiting mode change
+   * @param {string} token - the token the server printed when it started, or the configured one.
+   * @return {void}
+   */
+  submitApprovalToken(token: string): void {
+    const value = token.trim();
+    if (!value) return;
+    this.tokenStorage()?.setItem(APPROVAL_TOKEN_KEY, value);
+    (globalThis as Record<string, unknown>)['HARNESS_APPROVAL_TOKEN'] = value;
+    this.approvalTokenNeeded.set(false);
+    const mode = this.pendingMode;
+    this.pendingMode = null;
+    if (mode) this.selectApprovalMode(mode);
   }
 
   /** Schedules the next quiet pending-approval refresh while a session is active. */
@@ -530,8 +604,13 @@ export class WorkspaceService {
    */
   async answerApproval(id: string, approved: boolean, reason?: string): Promise<boolean> {
     try {
-      await this.api.answerTerminalInteraction(id, { approved }, reason, { quiet: true });
-    } catch {
+      if (this.brokerApprovalIds.has(id)) {
+        await this.api.respondApproval(id, { approved });
+      } else {
+        await this.api.answerTerminalInteraction(id, { approved }, reason, { quiet: true });
+      }
+    } catch (error) {
+      if (isUnauthorized(error)) this.approvalTokenNeeded.set(true);
       return false;
     }
     this.pendingApprovals.update((list) => list.filter((entry) => entry.id !== id));
@@ -691,9 +770,35 @@ export class WorkspaceService {
     this.selectedEffort.set(effort);
   }
 
-  /** Sets the approval mode. */
+  /**
+   * @description Choose the approval mode of the current conversation
+   * @summary The server applies and stores it; the composer shows its answer.
+   * Widening without the approval token keeps the old mode and asks for it.
+   * @param {WorkspaceApprovalMode} mode - the chosen mode.
+   * @return {void}
+   */
   selectApprovalMode(mode: WorkspaceApprovalMode): void {
-    this.approvalMode.set(mode);
+    const sessionId = this.activeSessionId() ?? this.draftSessionId() ?? this.chat.sessionId;
+    if (!sessionId) return;
+    const seq = ++this.permissionSeq;
+    const write: Promise<void> = this.api.selectSessionPermission(sessionId, mode).then(
+      (view) => {
+        if (seq !== this.permissionSeq) return;
+        this.approvalMode.set(view.mode);
+        this.sandboxEnforced.set(view.enforced);
+      },
+      (error: unknown) => {
+        if (isUnauthorized(error)) {
+          this.pendingMode = mode;
+          this.approvalTokenNeeded.set(true);
+          return;
+        }
+        this.chat.error.set(errorMessageOf(error));
+      }
+    ).finally(() => {
+      if (this.permissionWrite === write) this.permissionWrite = null;
+    });
+    this.permissionWrite = write;
   }
 
   // FUTURE SPLIT -> WorkspaceSessionsService/WorkspaceSelectionService: session opening and selection
@@ -777,6 +882,8 @@ export class WorkspaceService {
       return;
     }
     await this.adoptSession();
+    // Only a pending write delays the message.
+    if (this.permissionWrite) await this.permissionWrite;
     await this.chat.send(message, attachments, [], this.modelSelection());
   }
 

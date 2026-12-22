@@ -1,4 +1,8 @@
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
+import type {
+  WorkspaceApprovalRequest,
+  WorkspaceSessionPermission,
+} from "@harness/ui";
 import { Injectable, inject } from "@angular/core";
 import type {
   FlowStepContribution,
@@ -2613,6 +2617,50 @@ export class HarnessApiClient {
       "/approvals/session",
       undefined,
       { headers },
+    );
+  }
+
+  /** Read the approval mode of a session, started or not. */
+  async sessionPermission(sessionId: string): Promise<WorkspaceSessionPermission> {
+    return this.request<WorkspaceSessionPermission>(
+      "GET",
+      `/sessions/${encodeURIComponent(sessionId)}/permission`,
+      undefined,
+      { quiet: true },
+    );
+  }
+
+  /**
+   * @description Choose the approval mode of a session
+   * @summary Narrowing needs no credential. When the server refuses with 401 the
+   * request is repeated once with the human approval credential.
+   * @param {string} sessionId - the session, started or not.
+   * @param {string} mode - `agent`, `edits`, `auto` or `full`.
+   * @return {Promise<WorkspaceSessionPermission>} the mode now applied.
+   * @throws {HarnessError} with status 401 when widening without a valid credential.
+   * @method
+   */
+  async selectSessionPermission(
+    sessionId: string,
+    mode: "agent" | "edits" | "auto" | "full",
+  ): Promise<WorkspaceSessionPermission> {
+    const path = `/sessions/${encodeURIComponent(sessionId)}/permission`;
+    try {
+      return await this.request<WorkspaceSessionPermission>("POST", path, { mode }, { quiet: true });
+    } catch (error) {
+      if ((error as { code?: number }).code !== 401) throw error;
+      const headers = await this.approvalAuthHeaders();
+      return this.request<WorkspaceSessionPermission>("POST", path, { mode }, { headers });
+    }
+  }
+
+  /** Pending tool approvals of a session and of its children. */
+  async sessionApprovals(sessionId: string): Promise<WorkspaceApprovalRequest[]> {
+    return this.request<WorkspaceApprovalRequest[]>(
+      "GET",
+      `/sessions/${encodeURIComponent(sessionId)}/approvals`,
+      undefined,
+      { quiet: true },
     );
   }
 

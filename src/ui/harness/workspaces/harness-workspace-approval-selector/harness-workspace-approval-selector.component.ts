@@ -1,8 +1,8 @@
 /**
  * @module harness-ui/workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component
  * @description Approval-mode selector of the workspace composer.
- * @summary Library dropdown over the {@link WorkspaceService.approvalMode} state. The backend
- * has no approval-mode field yet, so the choice stays in page state and is reported as a gap.
+ * @summary Library dropdown over the {@link WorkspaceService.approvalMode} state, which mirrors
+ * the mode the server applies to the session; a note says when no OS sandbox confines commands.
  * Four modes in display order (`agent`, `edits`, `auto`, `full`) with icon, title, description
  * and a check on the active row; Bypass permissions (`full`) renders in the danger text color
  * (`--dcf-harness-color-text-danger`).
@@ -72,6 +72,8 @@ export class HarnessWorkspaceApprovalSelectorComponent {
   protected readonly open = signal(false);
   /** Current approval mode. */
   protected readonly current = this.page.approvalMode;
+  /** Whether an OS sandbox confines the commands of the server. */
+  protected readonly enforced = this.page.sandboxEnforced;
 
   /** Translation key of the current mode label. */
   protected readonly currentKey = () =>
@@ -90,7 +92,7 @@ export class HarnessWorkspaceApprovalSelectorComponent {
   }
 
   /** Whether the mode is the unrestricted Bypass permissions row. */
-  protected isDanger(mode: WorkspaceApprovalMode): boolean {
+  protected isDanger(mode: WorkspaceApprovalMode | "read-only"): boolean {
     return mode === "full";
   }
 

@@ -206,16 +206,21 @@
           "agent": "Use agent permissions",
           "edits": "Accept edits",
           "auto": "Auto-approve",
-          "full": "Bypass permissions"
+          "full": "Bypass permissions",
+          "read-only": "Read only"
         },
         "description": {
           "agent": "Follows the agent's own permission settings",
           "edits": "File edits apply without asking",
           "auto": "Approves routine actions and asks about risky ones",
-          "full": "Never asks before acting"
+          "full": "Never asks before acting",
+          "read-only": "Files can be read, not changed."
         },
         "allow_once": "Allow once",
-        "deny": "Deny"
+        "deny": "Deny",
+        "unenforced": "Commands are not isolated on this server: they run only after you approve them.",
+        "token_label": "Approval token printed by the server when it started",
+        "token_save": "Save token"
       },
       "inspector": {
         "title": "Session info",

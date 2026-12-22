@@ -139,6 +139,11 @@ values only.
   (`APPROVAL_UNAVAILABLE`) when none exists. A tool may instead implement
   `requiresApprovalFor(args)` to gate per call (for example `harness_plugins`:
   `list` free, mutations approved).
+- Before the guard mode, `ToolRegistry`'s `approvalPolicy` (installed by the
+  base bundle) asks `PermissionPresetService.authorize`: `allow` skips the
+  prompt under `ask` without deciding for later listeners, `ask` forces one (the
+  model widening its own preset), a throw denies. `bash_persistent` and `pty`
+  shells end when the sandbox mode of their session changed.
 - The guard mode defaults to `ask` in both the core tool environment and the
   server environment, so `shell` and `fs_write` fail closed until an approval
   handler exists; `HARNESS__GUARD__MODE=auto` (core) or `HARNESS__GUARD=auto`

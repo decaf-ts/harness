@@ -33,6 +33,10 @@ describe('WorkspaceService fork and rewind', () => {
     history: vi.fn(),
     branch: vi.fn(),
     terminalInteractions: vi.fn(),
+    sessionPermission: vi.fn(),
+    selectSessionPermission: vi.fn(),
+    sessionApprovals: vi.fn(),
+    respondApproval: vi.fn(),
     forkSession: vi.fn(),
     rewindSession: vi.fn(),
   };
@@ -48,6 +52,10 @@ describe('WorkspaceService fork and rewind', () => {
     ]);
     api.branch.mockReset().mockResolvedValue({ branch: null });
     api.terminalInteractions.mockReset().mockResolvedValue([]);
+    api.sessionPermission.mockReset().mockResolvedValue({ mode: 'edits', enforced: true });
+    api.selectSessionPermission.mockReset();
+    api.sessionApprovals.mockReset().mockResolvedValue([]);
+    api.respondApproval.mockReset().mockResolvedValue({});
     api.forkSession.mockReset().mockResolvedValue({ sessionId: 'child' });
     api.rewindSession.mockReset().mockResolvedValue({ childSessionId: 'child' });
     error = signal<string | null>(null);
@@ -67,6 +75,28 @@ describe('WorkspaceService fork and rewind', () => {
     service.activeWorkspaceId.set('ws-1');
     service.activeSessionId.set('source');
     service.openTabs.set(TABS);
+  });
+
+  it('shows the mode the server applies, and asks for the token to widen it', async () => {
+    api.selectSessionPermission.mockRejectedValueOnce({ code: 401 });
+    service.selectApprovalMode('full');
+    await vi.waitFor(() => expect(service.approvalTokenNeeded()).toBe(true));
+    expect(service.approvalMode()).toBe('edits');
+
+    api.selectSessionPermission.mockResolvedValueOnce({ mode: 'full', enforced: false });
+    service.submitApprovalToken('secret');
+    await vi.waitFor(() => expect(service.approvalMode()).toBe('full'));
+    expect(api.selectSessionPermission).toHaveBeenLastCalledWith('source', 'full');
+  });
+
+  it('shows and answers the approval a tool is waiting for', async () => {
+    api.sessionApprovals.mockResolvedValue([{ id: 'a1', tool: 'shell', args: {}, createdAt: 1 }]);
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.pendingApproval()?.id).toBe('a1'));
+
+    api.sessionApprovals.mockResolvedValue([]);
+    await expect(service.answerApproval('a1', true)).resolves.toBe(true);
+    expect(api.respondApproval).toHaveBeenCalledWith('a1', { approved: true });
   });
 
   it('opens a fork in its own tab and switches to it', async () => {

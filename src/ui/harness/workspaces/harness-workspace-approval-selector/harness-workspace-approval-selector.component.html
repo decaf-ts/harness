@@ -61,5 +61,10 @@
         }
       </button>
     }
+    @if (!enforced()) {
+      <p [class]="resolvedTheme().note" data-testid="workspace-approval-unenforced">
+        {{ 'harness.workspace.approval.unenforced' | translate }}
+      </p>
+    }
   </ngx-decaf-dropdown>
 </div>
