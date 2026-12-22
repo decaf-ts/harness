@@ -198,13 +198,19 @@ let createdUrls: string[];
 let revokedUrls: string[];
 
 class MockResizeObserver {
+  static readonly instances = new Set<MockResizeObserver>();
   private readonly callback: ResizeObserverCallback;
 
   constructor(callback: ResizeObserverCallback) {
     this.callback = callback;
+    MockResizeObserver.instances.add(this);
   }
 
   observe(): void {
+    this.emit();
+  }
+
+  emit(): void {
     this.callback(
       [{ contentRect: { width: resizeWidth } } as ResizeObserverEntry],
       null as unknown as ResizeObserver
@@ -216,8 +222,13 @@ class MockResizeObserver {
   }
 
   disconnect(): void {
-    // no-op
+    MockResizeObserver.instances.delete(this);
   }
+}
+
+function resizeViewport(width: number): void {
+  resizeWidth = width;
+  for (const observer of [...MockResizeObserver.instances]) observer.emit();
 }
 
 function configureTestBed(
@@ -329,6 +340,7 @@ function entriesFixture(
 
 beforeEach(() => {
   resizeWidth = 800;
+  MockResizeObserver.instances.clear();
   createdUrls = [];
   revokedUrls = [];
   transport = createFakeTransport();
@@ -1858,6 +1870,275 @@ describe("HarnessWorkspaceFilesTab launch fallback and malformed preferences", (
       "workspace-files-hidden-toggle"
     )?.querySelector("button");
     expect(hiddenToggle?.getAttribute("aria-pressed")).toBe("false");
+    fixture.destroy();
+  });
+});
+
+
+describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled plugin", () => {
+  it("C37 a hidden tab keeps its state and holds no stream", async () => {
+    const watchCalls: Array<{ dirs: readonly string[]; signal?: AbortSignal }> = [];
+    transport.watch.mockImplementation(
+      (
+        _workspaceId: string,
+        dirs: readonly string[],
+        _handlers: WorkspaceFilesWatchHandlers,
+        signal?: AbortSignal
+      ): Promise<void> => {
+        watchCalls.push({ dirs, signal });
+        return new Promise<void>((resolve) => {
+          if (signal?.aborted) {
+            resolve();
+            return;
+          }
+          signal?.addEventListener("abort", () => resolve(), { once: true });
+        });
+      }
+    );
+    entriesFixture(transport, {
+      ".": [dir("src"), dir("other"), entry("README.md")],
+      src: [entry("b.ts", "file", "src/b.ts")],
+    });
+    transport.search.mockResolvedValue({
+      query: "b",
+      matches: [{ path: "src/b.ts", type: "file" }],
+      count: 1,
+      truncated: false,
+      incomplete: false,
+    });
+    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
+    await flush(fixture);
+    rowButton(fixture, "src")?.click();
+    await flush(fixture);
+    await typeSearch(fixture, "b");
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, "workspace-files-results")?.textContent).toContain(
+        "Results: 1"
+      );
+    });
+    rowButton(fixture, "src/b.ts")?.click();
+    await flush(fixture);
+    expect(byTestId(fixture, "workspace-files-file-view")).not.toBeNull();
+    expect(watchCalls).toHaveLength(2);
+    const active = watchCalls[1];
+    expect(active.dirs).toEqual([".", "src"]);
+    expect(active.signal?.aborted).toBe(false);
+
+    resizeViewport(0);
+    await flush(fixture);
+    expect(active.signal?.aborted).toBe(true);
+    expect(watchCalls).toHaveLength(2);
+    const searchInput = byTestId(fixture, "workspace-files-search")?.querySelector(
+      "input"
+    ) as HTMLInputElement;
+    expect(searchInput.value).toBe("b");
+    expect(byTestId(fixture, "workspace-files-file-view")).not.toBeNull();
+
+    const listBeforeShow = transport.list.mock.calls.length;
+    resizeViewport(800);
+    await flush(fixture);
+    expect(watchCalls).toHaveLength(3);
+    expect(watchCalls[2].dirs).toEqual([".", "src"]);
+    const relisted = transport.list.mock.calls
+      .slice(listBeforeShow)
+      .map((call) => call[1]);
+    expect(relisted).toEqual(expect.arrayContaining([".", "src"]));
+    expect(byTestId(fixture, "workspace-files-file-view")).not.toBeNull();
+    expect(
+      (byTestId(fixture, "workspace-files-search")?.querySelector(
+        "input"
+      ) as HTMLInputElement).value
+    ).toBe("b");
+    fixture.destroy();
+  });
+
+  it("C38 a workspace switch restarts the tree and destroy releases everything", async () => {
+    const watchCalls: Array<{ dirs: readonly string[]; signal?: AbortSignal }> = [];
+    transport.watch.mockImplementation(
+      (
+        _workspaceId: string,
+        dirs: readonly string[],
+        _handlers: WorkspaceFilesWatchHandlers,
+        signal?: AbortSignal
+      ): Promise<void> => {
+        watchCalls.push({ dirs, signal });
+        return new Promise<void>((resolve) => {
+          if (signal?.aborted) {
+            resolve();
+            return;
+          }
+          signal?.addEventListener("abort", () => resolve(), { once: true });
+        });
+      }
+    );
+    let resolveW1Search:
+      | ((value: WorkspaceFilesSearchResult) => void)
+      | undefined;
+    const w1SearchPromise = new Promise<WorkspaceFilesSearchResult>((resolve) => {
+      resolveW1Search = resolve;
+    });
+    let resolveW1Read: ((value: unknown) => void) | undefined;
+    const w1ReadPromise = new Promise<unknown>((resolve) => {
+      resolveW1Read = resolve;
+    });
+    entriesFixture(transport, {
+      ".": [dir("src"), entry("image.png"), entry("a.txt")],
+      src: [entry("old.ts", "file", "src/old.ts")],
+    });
+    const originalList = transport.list.getMockImplementation();
+    transport.list.mockImplementation(
+      async (workspaceId: string, path: string) => {
+        if (workspaceId === "w2") {
+          return {
+            path,
+            entries: path === "." ? [entry("w2.png")] : [],
+            truncated: false,
+          };
+        }
+        return originalList!(workspaceId, path);
+      }
+    );
+    transport.blob.mockResolvedValue(new Blob(["image"], { type: "image/png" }));
+    transport.search.mockImplementationOnce(() => w1SearchPromise);
+    transport.read.mockImplementationOnce(() => w1ReadPromise as never);
+
+    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/one" });
+    await flush(fixture);
+    rowButton(fixture, "src")?.click();
+    await flush(fixture);
+    expect(rowButton(fixture, "src/old.ts")).not.toBeNull();
+    rowButton(fixture, "image.png")?.click();
+    await flush(fixture);
+    expect(createdUrls.length).toBeGreaterThanOrEqual(1);
+    rowButton(fixture, "a.txt")?.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+    expect(transport.read).toHaveBeenCalled();
+    const input = await openSearch(fixture);
+    input.value = "old";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(transport.search).toHaveBeenCalled();
+    });
+    const searchCall = transport.search.mock.calls[transport.search.mock.calls.length - 1];
+    const searchSignal = searchCall[2] as AbortSignal;
+    const readCall = transport.read.mock.calls[transport.read.mock.calls.length - 1];
+    const readSignal = readCall[3] as AbortSignal;
+    expect(searchSignal.aborted).toBe(false);
+    expect(readSignal.aborted).toBe(false);
+    const w1Watch = watchCalls[watchCalls.length - 1];
+    expect(w1Watch.signal?.aborted).toBe(false);
+
+    fixture.componentRef.setInput("workspaceId", "w2");
+    fixture.componentRef.setInput("workspacePath", "/repo/two");
+    fixture.detectChanges();
+    await flush(fixture);
+    expect(searchSignal.aborted).toBe(true);
+    expect(readSignal.aborted).toBe(true);
+    expect(w1Watch.signal?.aborted).toBe(true);
+    expect(transport.list).toHaveBeenCalledWith("w2", ".", expect.any(AbortSignal));
+    expect(
+      transport.list.mock.calls.some(
+        (call) => call[0] === "w2" && call[1] === "src"
+      )
+    ).toBe(false);
+    expect(byTestId(fixture, "workspace-files-file-view")).toBeNull();
+    expect(byTestId(fixture, "workspace-files-search")).toBeNull();
+    expect(rowPaths(fixture)).toEqual(["w2.png"]);
+
+    resolveW1Search?.({
+      query: "old",
+      matches: [{ path: "src/old.ts", type: "file" }],
+      count: 1,
+      truncated: false,
+      incomplete: false,
+    });
+    resolveW1Read?.({
+      path: "a.txt",
+      offset: 1,
+      limit: 1,
+      totalLines: 1,
+      totalBytes: 4,
+      text: "late",
+      eof: true,
+      truncated: false,
+    });
+    await flush(fixture);
+    expect(byTestId(fixture, "workspace-files-file-view")).toBeNull();
+    expect(byTestId(fixture, "workspace-files-search-results")).toBeNull();
+
+    const urlsBeforeW2 = createdUrls.length;
+    rowButton(fixture, "w2.png")?.click();
+    await flush(fixture);
+    expect(createdUrls.length).toBeGreaterThan(urlsBeforeW2);
+    const w2Url = createdUrls[createdUrls.length - 1];
+    const w2Watch = watchCalls[watchCalls.length - 1];
+    expect(w2Watch.signal?.aborted).toBe(false);
+    fixture.destroy();
+    expect(w2Watch.signal?.aborted).toBe(true);
+    expect(revokedUrls).toContain(w2Url);
+  });
+
+  it("C38 null workspace shows the pick-a-workspace line and sends no request", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts")] });
+    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
+    await flush(fixture);
+    const listCalls = transport.list.mock.calls.length;
+    const watchCalls = transport.watch.mock.calls.length;
+    fixture.componentRef.setInput("workspaceId", null);
+    fixture.componentRef.setInput("workspacePath", "");
+    fixture.detectChanges();
+    await flush(fixture);
+    expect(byTestId(fixture, "workspace-files-state")?.textContent).toContain(
+      lookup(CATALOGUES.en, "harness.workspaces.files.pick")
+    );
+    expect(transport.list.mock.calls.length).toBe(listCalls);
+    expect(transport.watch.mock.calls.length).toBe(watchCalls);
+    fixture.destroy();
+  });
+
+  it("C40 without the files plugin routes the tree and the view keep working", async () => {
+    vi.useFakeTimers();
+    transport.watch.mockImplementation(() =>
+      Promise.reject(new WorkspaceFilesRequestError("not found", 404))
+    );
+    entriesFixture(transport, {
+      ".": [dir("src"), entry("a.ts")],
+      src: [entry("b.ts", "file", "src/b.ts")],
+    });
+    const fixture = mount({
+      workspaceId: "w1",
+      workspacePath: "/repo/ws",
+      defaultEditor: "code",
+    });
+    await flush(fixture, 12);
+    expect(byTestId(fixture, "workspace-files-search-toggle")).toBeNull();
+    expect(transport.watch).toHaveBeenCalledTimes(1);
+
+    await openRowMenu(fixture, "a.ts");
+    expect(byTestId(fixture, "workspace-files-menu-reveal")).toBeNull();
+    expect(byTestId(fixture, "workspace-files-menu-chat")).toBeNull();
+    expect(byTestId(fixture, "workspace-files-menu-download")).toBeNull();
+    expect(byTestId(fixture, "workspace-files-menu-save-as")).toBeNull();
+    expect(byTestId(fixture, "workspace-files-menu-open")).not.toBeNull();
+    menuItem(fixture, "workspace-files-menu-open")?.click();
+    await flush(fixture);
+    expect(byTestId(fixture, "workspace-files-file-view")).not.toBeNull();
+
+    rowButton(fixture, "src")?.click();
+    await flush(fixture);
+    expect(rowButton(fixture, "src/b.ts")).not.toBeNull();
+    await openRowMenu(fixture, "src");
+    expect(byTestId(fixture, "workspace-files-menu-reveal")).toBeNull();
+    expect(byTestId(fixture, "workspace-files-menu-copy-path")).not.toBeNull();
+
+    await vi.advanceTimersByTimeAsync(30000);
+    await flush(fixture);
+    expect(transport.watch).toHaveBeenCalledTimes(1);
     fixture.destroy();
   });
 });

@@ -21,6 +21,7 @@ describe("workspace files panel registration", () => {
       icon: "folder-open",
       order: 20,
       component: HarnessWorkspaceFilesTab,
+      shortcut: "Mod+P",
     });
     expect(FILES_PANEL_ENTRY.id).toBe(FILES_PANEL_ID);
     expect(FILES_PANEL_ENTRY.order).toBe(FILES_PANEL_ORDER);

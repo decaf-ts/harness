@@ -17,10 +17,13 @@ current file marked and revealed.
 
 The component reaches the server only through `WORKSPACE_FILES_TRANSPORT`
 (default `DcfHarnessWorkspaceFilesService`) and chat only through the optional
-`WORKSPACE_FILES_CHAT`. It imports no host service and knows no page. Styling
-comes from `harnessWorkspaceFilesTabTheme` (`theme.ts`); it implements
-`IDecafComponent`, carries `@Dynamic()` and OnPush, and follows the media
-service's dark palette.
+`WORKSPACE_FILES_CHAT`. It imports no host service and knows no page. The app
+mounts it through the right-panel entry `files.panel`, which forwards
+`workspaceId`, `workspacePath` and `defaultEditor`; the right panel handles
+`Mod+P` by requesting that entry with a fresh `focusRequest`, and the root
+shell opens the right region (or its narrow drawer). Styling comes from
+`harnessWorkspaceFilesTabTheme` (`theme.ts`); it implements `IDecafComponent`,
+carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
 
 ## Consumer API
 
@@ -165,7 +168,8 @@ panel-title keys stay `harness.workspace.rightPanel.files.*`.
 
 - **No host imports** in `plugins/files/src/ui`: the component reaches the
   server only through `WORKSPACE_FILES_TRANSPORT` and chat only through
-  `WORKSPACE_FILES_CHAT`.
+  `WORKSPACE_FILES_CHAT`. The right panel entry and `Mod+P` live in the app
+  shell and right-panel host, not here.
 - **Object URLs** are tracked and revoked on replacement, close, workspace
   switch and destroy. Do not create a plain download link.
 - **Rule edits save on close**; eye and `.gitignore` save at once without

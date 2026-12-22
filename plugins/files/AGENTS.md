@@ -14,13 +14,20 @@ allowlist.
 ## Layout (v2, `shared`-first)
 
 - `src/shared/` — the `@panel`-decorated `FilesSettings` model, pure contracts,
-  defaults, environment config, errors, and paste helpers. Imported by both the
-  backend and the client.
+  defaults, environment config, errors, paste helpers, the exclusion-rule rules
+  (`search-rules.ts`) and the workspace files wire contracts
+  (`workspace-files.ts`). Imported by both the backend and the client.
 - `src/backend/` — bounded walker (`files.ts`), mention rewrite (`mention.ts`),
-  `FileSearchService`, `FilesSettingsService`, `FilesController`, and the
+  `FileSearchService` (picker index and workspace search), `FilesSettingsService`,
+  `FileOpenService` (open/reveal/download), `FileWatchService` (non-recursive
+  per-directory watches), `FilesController`, `FilesWorkspaceController`, and the
   `filesBundle` registration for the imperative seams.
-- `src/ui/` — the client-facing entry; re-exports the shared decorated model so
-  the client contribution plane can resolve `files.settings` by manifest id.
+- `src/ui/` — the plugin-owned Angular UI entry (`@decaf-ts/harness-files/ui`):
+  the shared model re-export for the contribution plane, `HarnessWorkspaceFilesTab`
+  (`components/harness-workspace-files-tab/`), pure helpers (`helpers/`), and the
+  transport seam (`transport/`: `WORKSPACE_FILES_TRANSPORT` with the default
+  `DcfHarnessWorkspaceFilesService`, `provideWorkspaceFilesTransport`, and the
+  optional `WORKSPACE_FILES_CHAT`). It imports no host service.
 - Root-level `contracts.ts`, `defaults.ts`, `errors.ts`, `files.ts`,
   `mention.ts`, `paste.ts`, `config.ts`, `models/`, `services/`, `http/`, and
   `bundle.ts` are thin re-export shims kept for existing deep-import consumers
@@ -34,18 +41,28 @@ allowlist.
   publishes it to the server catalog, and the shared model is what the client
   model renderer shows.
 - `filesBundle` is the escape hatch for what is not metadata: registering the
-  persisted `FilesSettings` model, the `agent/request` serial rewrite, and the
-  `/files` controller. Every registration is pushed through `ctx.effect`, so a
-  disable unwinds all of it.
+  persisted `FilesSettings` model, the `agent/request` serial rewrite, the
+  `/files` controller and `FilesWorkspaceController`. Every registration is
+  pushed through `ctx.effect`, so a disable unwinds all of it.
+- The workspace files routes are mounted at `/workspaces`: `GET
+  :workspaceId/files/search`, `GET :workspaceId/files/changes` (SSE, at most 64
+  named directories and 8 streams per workspace) and `GET
+  :workspaceId/files/download` (up to `files.download.maxBytes`, 32 MiB).
+  `POST /files/open` also accepts `workspaceId` for a confined per-file open or
+  reveal; `POST /open-with/launch-path` belongs to the open-with plugin.
+- The app registers the right-panel entry `files.panel` in
+  `src/frontend/src/app/plugins/files-panel.registration.ts` with host inputs
+  `workspaceId`, `workspacePath`, `defaultEditor` and `shortcut: "Mod+P"`.
 
 ## Boundaries
 
-- Owns the files plugin's services, settings model, controller, mention
-  rewrite, bounded walker, config, and errors.
+- Owns the files plugin's services, settings model, controllers, mention
+  rewrite, bounded walker, config, errors, workspace files routes, and its
+  Angular workspace files tab plus transport seam.
 - Does not own the harness seams it consumes (`BundleContext`, `EventBus`,
-  `ToolRegistry`, `SessionLogService`, the `agent/request` hook). The Angular
-  widgets live in `src/ui/files` of the harness (`@harness/files`) and
-  remain the rendered UI.
+  `ToolRegistry`, `SessionLogService`, the `agent/request` hook). The core
+  `@path` picker/dock/settings widgets remain in `src/ui/files` of the harness
+  (`@harness/files`); the workspace files tab lives in this package's `src/ui/`.
 - `harness/upstream/plugins/**` is reference-only. Never modify it, never
   import from it, and never reference `upstream/` from shipped code.
 - Keep the upstream→decaf parity map in `../../PARITY.md` §4.1 current when

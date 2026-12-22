@@ -35,10 +35,18 @@ export interface RightPanelEntry {
   readonly data?: Readonly<Record<string, unknown>>;
   /**
    * Host context input names forwarded to the component when it is mounted. The host supplies
-   * `sessionId` (active Workspace session id, when one is open) and `apiBaseUrl` (harness server
-   * base URL) and `apiToken` (bearer token, when configured); names not listed here are not passed.
+   * `sessionId` (active Workspace session id, when one is open), `workspaceId` (active workspace
+   * id), `workspacePath` (active workspace folder path), `defaultEditor` (stored workspace default
+   * editor), `apiBaseUrl` (harness server base URL) and `apiToken` (bearer token, when configured);
+   * names not listed here are not passed.
    */
   readonly hostInputs?: readonly string[];
+  /**
+   * Optional keyboard shortcut that opens this entry. The panel listens on the document while
+   * mounted; `Mod+P` matches Ctrl+P and Meta+P (macOS) without Shift or Alt and prevents the
+   * browser default action.
+   */
+  readonly shortcut?: string;
   /**
    * Whether the launcher lists a card for this entry. Defaults to `true`; an entry opened only
    * from outside the launcher (for example `skill.source`) sets it to `false`.

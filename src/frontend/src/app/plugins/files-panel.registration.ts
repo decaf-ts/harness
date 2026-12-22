@@ -29,6 +29,7 @@ export const FILES_PANEL_ENTRY: RightPanelEntry = {
   registrant: "files-plugin",
   component: HarnessWorkspaceFilesTab,
   hostInputs: ["workspaceId", "workspacePath", "defaultEditor"],
+  shortcut: "Mod+P",
 };
 
 registerRightPanelEntry(FILES_PANEL_ENTRY);

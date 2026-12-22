@@ -33,8 +33,14 @@ contract as well.
 (`projects/harness-project-settings/`) follow the same contract.
 `GraphCanvas` (`graph/graph-canvas/`) follows the same contract.
 `HarnessProjectsPage` (`projects/harness-projects-page/`) follows the same contract.
-`HarnessWorkspaceFilesTab` now lives in the files plugin (`@decaf-ts/harness-files/ui`,
-`plugins/files/src/ui/components/harness-workspace-files-tab/`) and follows the same contract.
+`HarnessWorkspaceFilesTab` lives in the files plugin (`@decaf-ts/harness-files/ui`,
+`plugins/files/src/ui/components/harness-workspace-files-tab/`) and follows the same contract;
+the app registers it as the right-panel entry `files.panel` with host inputs `workspaceId`,
+`workspacePath` and `defaultEditor`. The right-panel host forwards those active-workspace values
+plus `sessionId`, `apiBaseUrl` and `apiToken` when listed in `hostInputs`, handles `Mod+P` by
+requesting the entry with a fresh `focusRequest`, and the root shell shows the region or drawer.
+`DcfHarnessComposerInsertService` is the root signal bridge behind `WORKSPACE_FILES_CHAT`: the
+chat component applies each insertion request once through `insertAtCursor`.
 `HarnessWorkspacesPage` (`workspaces/harness-workspaces-page/`) follows the same contract.
 `HarnessCommandPaletteComponent` (`command-palette/`) and `HarnessBreadcrumbComponent`
 (`shell/harness-breadcrumb/`) follow the same contract.

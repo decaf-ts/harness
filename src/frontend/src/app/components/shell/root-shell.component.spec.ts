@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Component } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -7,9 +7,13 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { DcfIMenuComponent, NgxMenuService } from '@decaf-ts/for-angular';
 import {
   HARNESS_PREFERENCES_API,
+  HARNESS_UI_API_BASE,
   HarnessPreferencesService,
+  HarnessRightPanelComponent,
+  WorkspaceService,
   acknowledgeRightPanelRequest,
   pendingRightPanelRequest,
+  registerRightPanelEntry,
   requestRightPanelEntry,
 } from '@harness/ui';
 import { RootShellComponent } from './root-shell.component';
@@ -54,6 +58,27 @@ class MenuHeaderHostComponent {
   readonly leftPart = TestLeftPartComponent;
 }
 
+@Component({
+  standalone: true,
+  selector: 'ngx-test-files-panel',
+  template: `<div data-testid="test-files-panel">{{ focusRequest() }}</div>`,
+})
+class TestFilesPanelComponent {
+  readonly focusRequest = input<number | null>(null);
+}
+
+@Component({
+  standalone: true,
+  imports: [RootShellComponent, ShellSlotDirective, HarnessRightPanelComponent],
+  template: `
+    <app-root-shell [headerEnabled]="true">
+      <section main data-testid="p-main">main</section>
+      <div right><ngx-decaf-harness-right-panel /></div>
+    </app-root-shell>
+  `,
+})
+class RightPanelHostComponent {}
+
 const q = (root: HTMLElement, id: string): HTMLElement | null => root.querySelector(`[data-testid="${id}"]`);
 const btn = (root: HTMLElement, id: string) => root.querySelector<HTMLButtonElement>(`[data-testid="${id}"] button`)!;
 const CENTER = ['root-shell-top', 'root-shell-main', 'root-shell-bottom', 'root-shell-footer'];
@@ -92,6 +117,15 @@ describe('RootShellComponent', () => {
             setProviderDefault: async (provider: string, model?: string) => ({ provider, model }),
             uploadBrandingAsset: async () => ({ version: 1 }),
             deleteBrandingAsset: async () => undefined,
+          },
+        },
+        { provide: HARNESS_UI_API_BASE, useValue: 'http://127.0.0.1:9' },
+        {
+          provide: WorkspaceService,
+          useValue: {
+            activeSessionId: signal<string | null>(null),
+            activeWorkspaceId: signal<string | null>(null),
+            activeWorkspace: signal(null),
           },
         },
       ],
@@ -366,6 +400,50 @@ describe('RootShellComponent', () => {
       const stale = pendingRightPanelRequest();
       if (stale) acknowledgeRightPanelRequest(stale.token);
       window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it('C41 Mod+P opens the files entry shows the region and blocks print', async () => {
+    const dispose = registerRightPanelEntry({
+      id: 'files.panel',
+      labelKey: 'test.files.label',
+      descriptionKey: 'test.files.description',
+      icon: 'folder-open',
+      order: 20,
+      registrant: 'test',
+      component: TestFilesPanelComponent,
+      shortcut: 'Mod+P',
+    });
+    try {
+      const fixture = TestBed.createComponent(RightPanelHostComponent);
+      fixture.detectChanges();
+      const shell = fixture.debugElement.query(By.directive(RootShellComponent))
+        .componentInstance as RootShellComponent;
+      shell.rightVisibility.set(false);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(root(el).dataset['right']).toBe('closed');
+
+      const event = new KeyboardEvent('keydown', {
+        key: 'p',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      document.dispatchEvent(event);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(root(el).dataset['right']).toBe('open');
+        expect(q(el, 'test-files-panel')?.textContent?.trim()).toBe('1');
+      });
+      expect(event.defaultPrevented).toBe(true);
+      expect(el.querySelectorAll('[data-testid="harness-right-panel-tab"]')).toHaveLength(1);
+      expect(pendingRightPanelRequest()).toBeNull();
+      fixture.destroy();
+    } finally {
+      dispose();
+      const stale = pendingRightPanelRequest();
+      if (stale) acknowledgeRightPanelRequest(stale.token);
     }
   });
 

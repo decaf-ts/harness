@@ -309,6 +309,8 @@ export type {
 } from "./workspaces/harness-workspace-sessions-list/harness-session-list.model";
 export { HarnessWorkspaceSessionPage } from "./workspaces/harness-workspace-session.page";
 export { HarnessWorkspaceChatComponent } from "./workspaces/harness-workspace-chat/harness-workspace-chat.component";
+export { DcfHarnessComposerInsertService } from "./workspaces/composer-insert.service";
+export type { ComposerInsertRequest } from "./workspaces/composer-insert.service";
 export { HarnessWorkspaceSidebarComponent } from "./workspaces/harness-workspace-sidebar/harness-workspace-sidebar.component";
 export { HarnessWorkspaceTopbarComponent } from "./workspaces/harness-workspace-topbar/harness-workspace-topbar.component";
 export { HarnessWorkspaceApprovalSelectorComponent } from "./workspaces/harness-workspace-approval-selector/harness-workspace-approval-selector.component";

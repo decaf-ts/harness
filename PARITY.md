@@ -163,6 +163,13 @@ is dropped (§3).
 | `acp`, `sdk` | `src/acp/` (`protocol/server/client`), `src/sdk/` (`protocol/server/client`) | ACP bridge and the public SDK surface (Phases 5.4+) |
 | `bundle/sdk-preset` (`packages/bundle/sdk-preset`, Web preset roster copied for the SDK) | `src/core/preset/builtins.ts` (`WEB_PRESETS`, `WEB_PRESET_IDS`) + `src/sdk/server.ts` (`HarnessSdkPresetRuntime`, `composeAgentPreset`) | The SDK profile registers the Web-equivalent preset roster (standard, chat, ptc, minimal, cordis), so an SDK host exposes the same preset ids as the Web bundle. Selection comes from `HarnessSdkRuntimeOptions.preset`, `initialize({preset})`, or `SdkStdioOptions.preset`; the composed id is pinned per session through the `sdk/session-preset` event and echoed in `InitializeResult.preset`/`SessionPromptResult.preset` |
 | `host`, `apps/cli`, `apps/web` | `src/server/host/` (`HostController`, `HostShellController`, `PluginInventoryService`, `StaticShellService`, `open-in-app`), `src/cli/` (`bin.ts` is the executable entry), `src/frontend/` | Host shell/static serving and the `harness` CLI (`serve`/`web`/`run`/`session`/`model`/`skills`/`plugin`/`config`); desktop/desktop-host/desktop-publisher remain dropped |
+| `interaction/commands`, `client/ui-commands`, `client/ui-input-trigger` (slash menu and dispatch kinds) | `src/shared/commands/` (`types.ts`, `parse-command.ts`, `builtin.ts`), `src/plugins/commands/` (`CommandRegistry.ts`, `errors.ts`, `handlers/`), `src/plugins/builtin/commands.bundle.ts`, `src/server/services/CommandDispatcherService.ts`, `GET/POST /sessions/:id/commands` (`sessions.controller.ts`); client `src/ui/agent/components/chat-slash-commands/` (`command-menu.ts`, `DcfChatSlashCommandsComponent`), `harness-command-popup-select/`, `harness-command-claim-chip/`, `src/ui/agent/services/harness-command-directory.service.ts`, `src/frontend/src/app/transport/harness-agent-command.transport.ts` | Door-2 descriptors carry `name`, optional `definitionId` and `input { hint, attachments? }` sorted by name; first-party definitions `harness.command.<name>` with `en`/`pt` aliases resolved by `definitionId` (exact name wins, AD-041). A typed line is bounded (8000 chars, 10 attachments), parsed, resolved, refused when attachments are undeclared, then appends `command/run` and `command/done` around a timeout-bounded handler (10 s default, 30 s cap, 120 s for `compact`); handler errors settle as `{ kind: 'error' }` with HTTP 200. The client menu follows the dsh layout: Add (File, Goal, Plan, Feedback) and Commands (Compact, Permission, Model, Export), plugin rows by name, user-invocable skills as the Skills section, fuzzy subsequence matching with prefix first, four dispatch kinds (`popupSelect`, `action`, `leadingInput`, `execute`), combobox keyboard model with `aria-activedescendant` on the textarea, popup select for `/model` and `/permission`, claim chip for leading-input rows, `/feedback` dialog, transcript command rows folded by `projectSessionCommands` with linked `feedback/record`/`session/compacted` presentations, `/model` selector mirror and `/export` blob download. The legacy `command/dispatch`, `command/result`, `command/error` events are dropped (OD-2, AD-040) |
+| `goal/command-goal` | `src/plugins/commands/handlers/goal.command.ts` over `GoalService` | `/goal` grammar: bare shows the goal or usage, `<objective>` creates, `edit <objective>` edits, `pause`/`resume`/`clear` call `GoalService` with a `GoalRef`; control words count only as the whole input; attachments are checked before the mutation and appended as one user follow-up built by `AttachmentService.composeUserMessage` |
+| `compaction/command-compact` | `createCompactCommandHandler` in `src/plugins/commands/handlers/session.commands.ts` over `CompactionService.compact({ reason: 'manual' })` | `/compact` reports the replaced item count and estimated tokens saved, links the compaction event as `sourceEventSeq`, and keeps the three dsh texts (no arguments, no compactable history, busy agent); its 120 s handler bound sits above the 30 s host cap (OD-6) |
+| `feedback/command-feedback`, `client/ui-message-feedback` (feedback dialog) | `src/core/session/feedback.ts` (`recordFeedback`), `createFeedbackCommandHandler` and `recordSessionFeedback`, `POST /sessions/:id/feedback`, `src/ui/agent/components/harness-feedback-dialog/` (`DcfHarnessFeedbackDialogComponent`) | `/feedback <text>` records one `feedback/record` with `source: 'command'` after trimming and redacting; the bare `/feedback` (menu or send) opens the dialog with the seven fixed categories and an optional description, which posts through the feedback route with `source: 'dialog'`, shows a toast and adds no command row. The per-message Like/Dislike pair (`feedback/message-feedback`) stays dropped |
+| `session-query/session-log-export` | `src/server/services/SessionExportService.ts`, `GET /sessions/:id/export` (`sessions.controller.ts`), client `downloadSessionExport` + `/export` command | ZIP named `harness-session-<id>.zip` (OD-7, AD-045) holding `session.jsonl` (events redacted with `redactDeep`), `subagents/<id>.jsonl` per `subagent/child` child (no fork or rewind child) and `attachments/<sha256>` for referenced attachments; built with `fflate`, an optional peer loaded lazily (501 `SessionExportUnavailableError` without it); over 200 MiB uncompressed answers 413 before any byte; entry names are fixed or content hashes. The browser fetches the archive with the client's bearer token and saves the blob |
+| `interaction/permission-presets`, `client/ui-permission-presets` (command surface) | `createPermissionCommandHandler` over `PermissionPresetService`; the `/permission` popup select lists the four composer approval modes through `WorkspaceService.selectApprovalMode` (server presets remain `readOnly`/`workspaceWrite`/`fullAccess`) | `/permission <preset>` applies a server preset and rejects unknown ids listing the valid ones; the bare menu row opens the composer popup select (AD per REPORT decision) |
+| `client/ui-model-selection` (command surface) | `createModelCommandHandler` over `LlmSelector` + `SessionLogService.updateSession`; `/model` popup select over `WorkspaceService.models`/`selectModel` | `/model <id>` validates the id against registered providers, updates the session's provider/model and answers `Model: <provider>/<model>`, which the client mirrors into the selector; the bare menu row opens the popup select over the composer models |
 | `session-query` | `src/core/session/SessionQueryService.ts` | Query/filter/trace service with a projection cache and stats |
 
 ### 2.1 Session data, State Map and projections (P3-1, SAA-4358)
@@ -203,7 +210,9 @@ registry):
 | `assistant/attempt`, `session/title`, `todo/write`, `llm/retry(-started)`, `session/end-seed` | Registered decaf session event types / service emissions (`session/titles.ts`, `session/checkpoints.ts`, `core/llm/LlmRetryPolicy.ts`) | Ported with their upstream areas (§2 rows) |
 | — (decaf-only; upstream marks a rewind child with `SessionOrigin: "rewind"` plus `session/end-seed`) | `session/rewind` | trace-only — appended to the source, it records the child id, retracted `user/message`, inclusive boundary, and archive outcome so a retried rewind replays the same result (§2 rewind row) |
 | Upstream event groups now ported: `compaction/*`, `goal/*`, `job/*`, `permission/preset`, `plan/mode`, `sandbox/mode`, `schedule/change`, `subagent/*`, `team/*`, `tool-workflow/*`, `web/*`, `working-directory/change`, `workspace/*`, `agent-preset/selected`, `deliverables/presented` | Emitted by the corresponding `src/core/**` service and its event definitions (`core/session/compaction.ts`, `core/events/job-events.ts`, `core/events/interaction-events.ts`, `core/subagent/events.ts`, `core/plan/`, `core/schedule/`, `core/goal/`, `core/team/`, `plugins/workflow`, `core/tools/SandboxPolicy.ts`, `core/workspace/`, `core/preset/`, `core/deliverables/`) | Ported in the phases named in §2 |
-| `feedback/*`, `hook/*`, `image/offload`, `tool/ptc-*`, `agent/inbox/spliced`, `command/*`, `session-log-deepseek/delivery-accepted`, `session-telemetry(-otel)`, `session-turn-outline` | **Dropped** with their upstream areas (§3) | — |
+| `command/*` | `command/run`, `command/done` (AD-040) | trace-only — log-only; one pair per invocation sharing `commandId`, a successful result may link an earlier domain event through `sourceEventSeq`; `command/dispatch`, `command/result` and `command/error` are no longer written |
+| `feedback/*` | `feedback/record` (AD-042) | trace-only — log-only remark `{ category?, description?, source }` with the seven fixed feedback categories; never reaches the model |
+| `feedback/message-feedback`, `hook/*`, `image/offload`, `tool/ptc-*`, `agent/inbox/spliced`, `session-log-deepseek/delivery-accepted`, `session-telemetry(-otel)`, `session-turn-outline` | **Dropped** with their upstream areas (§3) | — |
 
 Additive turn-activity fields: `system/message.payload.sections?: Array<{ name: string; text: string }>` carries the rendered prompt sections the model received (door 1); live agent SSE frames carry `ts` equal to the appended event timestamp or `Date.now()` for emit-only frames (door 3); `projectSessionTurns(events, options)` in `src/shared/session/projections.ts`, exported from `@decaf-ts/harness/shared`, folds live and reopened turns into `SessionTurnProjection` / `TurnPanelEntry` (door 4).
 
@@ -229,7 +238,7 @@ under `upstream/plugins/` are tracked in §4.1 (vendored pins in
 
 Upstream areas with **no** decaf counterpart in the delivered Phase 0–6 port:
 `desktop`, `desktop-host`, `desktop-publisher`, `plugin-market-generator` apps;
-`ssh`, `ptc-runtime`, `browser-use`, `computer-use`, `feedback`, `identity`,
+`ssh`, `ptc-runtime`, `browser-use`, `computer-use`, `feedback/message-feedback`, `identity`,
 `account`, `telemetry`, `connector`, `extensions`, `experimental`, `typert`,
 `util`, `test-support`; plus `python/`, `native/`, `benchmarks/`, `website/`,
 `snapshots/`, and the vendored Cordis source under `vendor/` itself.
@@ -486,19 +495,26 @@ plugin ports, not only for this one.
 - Source: `plugins/files/`; package `@decaf-ts/harness-files`; v2 manifest
   `decaf.plugin = { apiVersion: 2, id: "files", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `services`, `controllers`, `events`.
-  Layout is `shared/` (decorated `FilesSettings` model plus pure contracts),
-  `backend/` (services, walker, mention rewrite, controller, bundle), and `ui/`
-  (client-facing contribution surface).
+  Layout is `shared/` (decorated `FilesSettings` model, pure contracts, search
+  rules and workspace-files wire types), `backend/` (services, walker, mention
+  rewrite, `FileSearchService`, `FileOpenService`, `FileWatchService`,
+  `FilesController`, `FilesWorkspaceController`, bundle), and `ui/` (the
+  plugin-owned Angular entry `@decaf-ts/harness-files/ui`: the shared model
+  re-export, `HarnessWorkspaceFilesTab`, helpers and the transport seam).
 - Contribution: the `@panel({ id: "files.settings", slot: "sidebar", … })`
   decorator on `FilesSettings` replaces manual UI registration and the loader v2
   entry scan publishes it to the server contribution catalog. The imperative
-  backend registrations (model, `agent/request` hook, `FilesController`) stay in
-  the `filesBundle` escape hatch because they are not model metadata.
+  backend registrations (model, `agent/request` hook, `FilesController`,
+  `FilesWorkspaceController`) stay in the `filesBundle` escape hatch because
+  they are not model metadata. The workspace tab is registered by the app as
+  the right-panel entry `files.panel` (host inputs `workspaceId`,
+  `workspacePath`, `defaultEditor`; `Mod+P` shortcut).
 - Activation posture: allowlist-only, identical to `terminal` and `workflow`.
-  The client surface lives in this repository under `src/ui/files` and is
-  imported through the `@harness/files` alias. Those
-  widgets remain the rendered UI; the plugin `ui/` entry re-exports the shared
-  decorated model so the client contribution plane resolves it by manifest id.
+  The core `@path` widgets remain under `src/ui/files` and are imported through
+  `@harness/files`; the plugin `ui/` entry re-exports the shared decorated
+  model and the host-agnostic workspace files tab with
+  `WORKSPACE_FILES_TRANSPORT` (default `DcfHarnessWorkspaceFilesService`,
+  `provideWorkspaceFilesTransport`) and the optional `WORKSPACE_FILES_CHAT`.
 
 | upstream dsh-at-file surface | decaf replacement | What replaced what |
 |:--|:--|:--|
@@ -515,12 +531,13 @@ plugin ports, not only for this one.
 | `client/SettingsSection.tsx` — enable switch, pasted policy, global/workspace exact/regex/case filter manager | `ngx-decaf-at-file-settings` | Reimplemented in Angular; same scopes, rule kinds, case toggle, add/remove, restore-defaults and clear-workspace actions. |
 | `client/locales.ts` — zh/en copy | `src/ui/files/locales.ts` (`AT_FILE_EN`, `AT_FILE_PT`) | Ported to the harness's en/pt i18n surface; components render through `translateFallback`. |
 | `client/icons.tsx`, `styles.ts`, React components, Cordis lifecycle, Typert registry, schemastery, `dsh-invariants`, `cordis.patch.yml`, prebuilt `lib/`, screenshots | **Dropped** | Framework-specific mechanics reimplemented decaf-side (binding requirement 3: schemastery and the invariant companion are not ported; config stays in code); assets are not capability. |
+| workspace files tree, search, change stream, menus and file view (`packages/client/*`, `packages/api/workspace-files`, owner build `dsh/src/web-sidebar/extended`) | `plugins/files/src/ui` `HarnessWorkspaceFilesTab` (`@decaf-ts/harness-files/ui`), `GET /workspaces/:workspaceId/files/search`, `GET /workspaces/:workspaceId/files/changes`, `GET /workspaces/:workspaceId/files/download`, `POST /files/open` with `workspaceId`, `POST /open-with/launch-path`; right-panel entry `files.panel` (`Mod+P`) | Plugin-owned Angular component with `WORKSPACE_FILES_TRANSPORT` and optional `WORKSPACE_FILES_CHAT`; search preferences in `localStorage` key `dcf-harness-workspace-files-search.v1`; bounded non-recursive watches (64 dirs, 8 streams/workspace); download limit `files.download.maxBytes` (32 MiB). Editing, upload and extra viewers stay in `amendment-1.md` (not built). |
 
-Deliberate parity gaps recorded here: (1) the dock's "open path" action is an
-output only — the harness has no host file-open endpoint and the audit allowed
-dropping it; (2) reference markers are rewritten onto the request for every
-step rather than appended as one durable `at-file-mention` user message, so the
-durable transcript keeps the user's plain `@path` prose.
+Deliberate parity gaps recorded here: (1) the `@path` dock's "open path" action
+remains an output only (the workspace files menu uses `POST /files/open`); (2)
+reference markers are rewritten onto the request for every step rather than
+appended as one durable `at-file-mention` user message, so the durable transcript
+keeps the user's plain `@path` prose.
 
 ### gen-ui (`@decaf-ts/harness-genui`) — dsh-genui 0.17.0
 

@@ -1,9 +1,11 @@
 import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideTranslateService } from '@ngx-translate/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HARNESS_UI_API_BASE } from '../../api/harness-api.service';
+import { HarnessPreferencesService } from '../../settings/harness-preferences.service';
 import { WorkspaceService } from '../../workspaces/workspace.service';
 import { HarnessRightPanelComponent } from './harness-right-panel.component';
 import {
@@ -15,6 +17,12 @@ import {
 import type { RightPanelEntry } from './right-panel.registry';
 
 const SKILL_SOURCE_ID = 'skill.source';
+const WORKSPACE_INPUTS_ID = 'test.workspace-inputs';
+const FILES_PANEL_ID = 'files.panel';
+
+const activeWorkspaceId = signal<string | null>(null);
+const activeWorkspace = signal<{ workspaceId: string; title: string; path: string } | null>(null);
+const workspacePreferences = signal({ defaultEditor: '' });
 
 @Component({
   standalone: true,
@@ -23,6 +31,28 @@ const SKILL_SOURCE_ID = 'skill.source';
 })
 class TestSkillPreviewComponent {
   readonly name = input('');
+}
+
+@Component({
+  standalone: true,
+  selector: 'ngx-test-workspace-inputs',
+  template: `<div data-testid="test-workspace-inputs">{{ workspaceId() }}|{{ workspacePath() }}|{{ defaultEditor() }}</div>`,
+})
+class TestWorkspaceInputsComponent {
+  readonly workspaceId = input<string | null>(null);
+  readonly workspacePath = input<string | null>(null);
+  readonly defaultEditor = input<string | null>(null);
+  readonly sessionId = input<string | null>(null);
+  readonly apiBaseUrl = input<string | null>(null);
+}
+
+@Component({
+  standalone: true,
+  selector: 'ngx-test-shortcut-preview',
+  template: `<div data-testid="test-shortcut-preview">{{ focusRequest() }}</div>`,
+})
+class TestShortcutPreviewComponent {
+  readonly focusRequest = input<number | null>(null);
 }
 
 function entry(): RightPanelEntry {
@@ -39,6 +69,7 @@ function entry(): RightPanelEntry {
 }
 
 let disposeEntry: (() => void) | undefined;
+let disposeExtraEntries: Array<() => void> = [];
 
 function configure(): void {
   TestBed.configureTestingModule({
@@ -47,7 +78,15 @@ function configure(): void {
       provideTranslateService(),
       {
         provide: WorkspaceService,
-        useValue: { activeSessionId: signal<string | null>(null) },
+        useValue: {
+          activeSessionId: signal<string | null>(null),
+          activeWorkspaceId,
+          activeWorkspace,
+        },
+      },
+      {
+        provide: HarnessPreferencesService,
+        useValue: { workspace: workspacePreferences },
       },
       { provide: HARNESS_UI_API_BASE, useValue: 'http://127.0.0.1:9' },
     ],
@@ -84,6 +123,11 @@ describe('HarnessRightPanelComponent external requests', () => {
     if (stale) acknowledgeRightPanelRequest(stale.token);
     disposeEntry?.();
     disposeEntry = undefined;
+    for (const dispose of disposeExtraEntries) dispose();
+    disposeExtraEntries = [];
+    activeWorkspaceId.set(null);
+    activeWorkspace.set(null);
+    workspacePreferences.set({ defaultEditor: '' });
     TestBed.resetTestingModule();
   });
 
@@ -157,4 +201,105 @@ describe('HarnessRightPanelComponent external requests', () => {
     expect(element(fixture).querySelectorAll('[data-testid="harness-right-panel-tab"]')).toHaveLength(1);
     fixture.destroy();
   });
+
+  it('[C36] the right panel forwards the workspace inputs', async () => {
+    activeWorkspaceId.set('w1');
+    activeWorkspace.set({ workspaceId: 'w1', title: 'One', path: '/repo/ws' });
+    workspacePreferences.set({ defaultEditor: 'code' });
+    disposeExtraEntries.push(
+      registerRightPanelEntry({
+        id: WORKSPACE_INPUTS_ID,
+        labelKey: 'test.workspaceInputs.label',
+        descriptionKey: 'test.workspaceInputs.description',
+        icon: 'folder-open',
+        order: 30,
+        registrant: 'test',
+        component: TestWorkspaceInputsComponent,
+        hostInputs: ['workspaceId', 'workspacePath', 'defaultEditor'],
+      })
+    );
+    configure();
+    const fixture = mount();
+    requestRightPanelEntry(WORKSPACE_INPUTS_ID);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(previewInputs(fixture)).not.toBeNull();
+    });
+    const component = fixture.debugElement
+      .query(By.directive(TestWorkspaceInputsComponent))
+      .componentInstance as TestWorkspaceInputsComponent;
+    expect(component.workspaceId()).toBe('w1');
+    expect(component.workspacePath()).toBe('/repo/ws');
+    expect(component.defaultEditor()).toBe('code');
+    expect(component.sessionId()).toBeNull();
+    expect(component.apiBaseUrl()).toBeNull();
+    expect(element(fixture).querySelector('[data-testid="test-workspace-inputs"]')?.textContent).toBe(
+      'w1|/repo/ws|code'
+    );
+    fixture.destroy();
+  });
+
+  it('[C41] Mod+P opens one entry tab with a new focus request and ignores Shift or Alt', async () => {
+    const disposes = [
+      registerRightPanelEntry({
+        id: FILES_PANEL_ID,
+        labelKey: 'test.files.label',
+        descriptionKey: 'test.files.description',
+        icon: 'folder-open',
+        order: 20,
+        registrant: 'test',
+        component: TestShortcutPreviewComponent,
+        shortcut: 'Mod+P',
+      }),
+    ];
+    disposeExtraEntries.push(...disposes);
+    configure();
+    const fixture = mount();
+
+    const first = new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true, cancelable: true });
+    document.dispatchEvent(first);
+    expect(first.defaultPrevented).toBe(true);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(shortcutFocus(fixture)).toBe('1');
+    });
+    expect(element(fixture).querySelectorAll('[data-testid="harness-right-panel-tab"]')).toHaveLength(1);
+    expect(pendingRightPanelRequest()).toBeNull();
+
+    for (const modifier of [{ shiftKey: true }, { altKey: true }]) {
+      const ignored = new KeyboardEvent('keydown', {
+        key: 'p',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+        ...modifier,
+      });
+      document.dispatchEvent(ignored);
+      expect(ignored.defaultPrevented).toBe(false);
+    }
+    fixture.detectChanges();
+    expect(shortcutFocus(fixture)).toBe('1');
+
+    const second = new KeyboardEvent('keydown', { key: 'p', metaKey: true, bubbles: true, cancelable: true });
+    document.dispatchEvent(second);
+    expect(second.defaultPrevented).toBe(true);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(shortcutFocus(fixture)).toBe('2');
+    });
+    expect(element(fixture).querySelectorAll('[data-testid="harness-right-panel-tab"]')).toHaveLength(1);
+    fixture.destroy();
+  });
 });
+
+function shortcutFocus(fixture: ComponentFixture<HarnessRightPanelComponent>): string | null {
+  return (
+    element(fixture).querySelector('[data-testid="test-shortcut-preview"]')?.textContent?.trim() ?? null
+  );
+}
+
+function previewInputs(fixture: ComponentFixture<HarnessRightPanelComponent>): string | null {
+  return (
+    element(fixture).querySelector('[data-testid="test-workspace-inputs"]')?.textContent?.trim() ?? null
+  );
+}

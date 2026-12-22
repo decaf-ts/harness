@@ -10,6 +10,7 @@ import {
 } from '@decaf-ts/for-angular';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
+  DcfHarnessComposerInsertService,
   HARNESS_PREFERENCES_API,
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
@@ -17,6 +18,7 @@ import {
   ThemePaletteService,
   requestRightPanelEntry,
 } from '@harness/ui';
+import { WORKSPACE_FILES_CHAT } from '@decaf-ts/harness-files/ui';
 import { provideGenui } from '@harness/gen-ui';
 import { SLOT_REGISTRY } from '@harness/slots';
 import { SHELL_SLOTS } from './components/shell/slot.directive';
@@ -71,6 +73,7 @@ export const appConfig: ApplicationConfig = {
     { provide: AGENT_CHAT_TRANSPORT, useExisting: HarnessAgentChatTransport },
     { provide: AGENT_COMMAND_TRANSPORT, useExisting: HarnessAgentCommandTransport },
     { provide: AGENT_SKILL_TRANSPORT, useExisting: HarnessApiClient },
+    { provide: WORKSPACE_FILES_CHAT, useExisting: DcfHarnessComposerInsertService },
     {
       provide: AGENT_SKILL_PREVIEW_OPENER,
       useValue: (name: string) => requestRightPanelEntry('skill.source', { name }),

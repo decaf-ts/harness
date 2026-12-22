@@ -19,6 +19,7 @@ import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
+  HostListener,
   computed,
   effect,
   inject,
@@ -35,10 +36,12 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../api/harness-api.service";
+import { HarnessPreferencesService } from "../../settings/harness-preferences.service";
 import { WorkspaceService } from "../../workspaces/workspace.service";
 import {
   acknowledgeRightPanelRequest,
   pendingRightPanelRequest,
+  requestRightPanelEntry,
   rightPanelEntries,
 } from "./right-panel.registry";
 import type { RightPanelEntry, RightPanelRequest } from "./right-panel.registry";
@@ -77,9 +80,13 @@ export class HarnessRightPanelComponent {
 
   private readonly translate = inject(TranslateService);
   private readonly page = inject(WorkspaceService);
+  private readonly preferences = inject(HarnessPreferencesService, {
+    optional: true,
+  });
   private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE);
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
   private tabSeq = 0;
+  private shortcutSeq = 0;
 
   /** Registered panel plugins, sorted by order. */
   protected readonly entries = rightPanelEntries;
@@ -135,8 +142,8 @@ export class HarnessRightPanelComponent {
 
   /**
    * Inputs forwarded to the mounted component of an entry: its static `data`, the tab's request
-   * `data`, and the host context inputs named in `hostInputs` (`sessionId`, `apiBaseUrl`,
-   * `apiToken`).
+   * `data`, and the host context inputs named in `hostInputs` (`sessionId`, `workspaceId`,
+   * `workspacePath`, `defaultEditor`, `apiBaseUrl`, `apiToken`).
    */
   protected inputsFor(
     entry: RightPanelEntry,
@@ -149,6 +156,9 @@ export class HarnessRightPanelComponent {
     if (!entry.hostInputs?.length) return inputs;
     const context: Record<string, unknown> = {
       sessionId: this.page.activeSessionId() ?? undefined,
+      workspaceId: this.page.activeWorkspaceId() ?? undefined,
+      workspacePath: this.page.activeWorkspace()?.path ?? "",
+      defaultEditor: this.preferences?.workspace().defaultEditor,
       apiBaseUrl: this.apiBaseUrl,
       apiToken: this.apiToken?.(),
     };
@@ -259,6 +269,26 @@ export class HarnessRightPanelComponent {
     const next = remaining[Math.min(index, remaining.length - 1)];
     this.activeId.set(next?.id ?? null);
     this.scrollActiveIntoView();
+  }
+
+  /**
+   * @description Opens the entry bound to Mod+P (Ctrl+P on Windows/Linux, Meta+P on macOS).
+   * @summary Ignores keys with Shift or Alt and entries without the shortcut; prevents the
+   * browser print dialog and requests the matching entry with a fresh `focusRequest`.
+   * @param {KeyboardEvent} event - Document keydown.
+   * @returns {void}
+   */
+  @HostListener("document:keydown", ["$event"])
+  protected handleModP(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.isComposing) return;
+    if (event.shiftKey || event.altKey) return;
+    if (!event.ctrlKey && !event.metaKey) return;
+    if (event.key.toLowerCase() !== "p" && event.code !== "KeyP") return;
+    const entry = this.entries().find((candidate) => candidate.shortcut === "Mod+P");
+    if (!entry) return;
+    event.preventDefault();
+    this.shortcutSeq += 1;
+    requestRightPanelEntry(entry.id, { focusRequest: this.shortcutSeq });
   }
 
   /** Roving keyboard navigation across the tabs (ArrowLeft/ArrowRight wrap, Home/End jump). */

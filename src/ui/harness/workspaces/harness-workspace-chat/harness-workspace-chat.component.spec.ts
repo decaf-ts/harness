@@ -14,10 +14,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUILTIN_COMMAND_DEFINITION_IDS } from '@decaf-ts/harness/shared';
 import type { CommandDescriptor } from '@decaf-ts/harness/shared';
+import { WORKSPACE_FILES_CHAT } from '@decaf-ts/harness-files/ui';
 import { AGENT_COMMAND_TRANSPORT, AgentChatService, agentChatMessagesFromUI } from '@harness/agent';
 import type { AgentChatMessageView } from '@harness/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HarnessPreferencesService } from '../../settings/harness-preferences.service';
+import { DcfHarnessComposerInsertService } from '../composer-insert.service';
 import { HARNESS_WORKSPACE_API } from '../workspace-api';
 import { sessionTranscript } from '../harness-session-transcript';
 import { WorkspaceService } from '../workspace.service';
@@ -387,6 +389,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
       providers: [
         provideRouter([]),
         { provide: HARNESS_WORKSPACE_API, useValue: api },
+        { provide: WORKSPACE_FILES_CHAT, useExisting: DcfHarnessComposerInsertService },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: transport },
         { provide: AgentChatService, useValue: chat },
         {
@@ -492,6 +495,22 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     plusButton().click();
     await flushAll();
   }
+
+  it('C43 add to chat inserts the mention at the composer caret', async () => {
+    typeInto('hello world');
+    await flushAll();
+    const input = textarea();
+    input.focus();
+    input.setSelectionRange(6, 6);
+    const receiver = TestBed.inject(WORKSPACE_FILES_CHAT);
+    receiver.addReference('src/a.ts');
+    await flushAll();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    const updated = textarea();
+    expect(updated.value).toBe('hello @src/a.ts world');
+    expect(updated.selectionStart).toBe(16);
+  });
 
   it('C11 slash at start and the plus button open the same menu', async () => {
     typeInto('hello /');

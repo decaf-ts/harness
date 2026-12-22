@@ -84,6 +84,7 @@ import {
 } from "@harness/files";
 import { HarnessAtFilePickerComponent } from "../../chat/harness-at-file-picker/harness-at-file-picker.component";
 import type { HarnessAtFileCandidate } from "../../chat/harness-at-file-picker/harness-at-file-picker.component";
+import { DcfHarnessComposerInsertService } from "../composer-insert.service";
 import { HARNESS_WORKSPACE_API } from "../workspace-api";
 import type { HarnessFileEntry, HarnessWorkspaceIndex } from "../workspace-api";
 import { WORKSPACE_APPROVAL_MODES, WorkspaceService } from "../workspace.service";
@@ -223,6 +224,8 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     return badge.trim().length > 0 ? badge : null;
   });
   private readonly composer = viewChild(DcfChatComposerComponent);
+  private readonly composerInsert = inject(DcfHarnessComposerInsertService);
+  private appliedInsertId = 0;
   private readonly picker = viewChild(HarnessAtFilePickerComponent);
   private readonly slashMenu = viewChild(DcfChatSlashCommandsComponent);
   private readonly attachmentInput = viewChild(DcfChatAttachmentInputComponent);
@@ -261,6 +264,13 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   });
 
   constructor() {
+    effect(() => {
+      const request = this.composerInsert.request();
+      const composer = this.composer();
+      if (!request || !composer || request.id === this.appliedInsertId) return;
+      this.appliedInsertId = request.id;
+      untracked(() => composer.insertAtCursor(request.text));
+    });
     effect(() => {
       this.navigationItems();
       untracked(() => queueMicrotask(() => this.syncActiveFromScroll()));

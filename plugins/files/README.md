@@ -68,6 +68,10 @@ node bin/harness.cjs web
 | `harness-files-search` (`FileSearchService`) | Bounded workspace walk (`maxIndexedFiles`, `ignoreDirs`, exact/regex file filters) over the server-configured workspace root. |
 | `harness-files-settings` (`FilesSettingsService`) | Persisted singleton settings row: `enabled`, `ignoreFiles`, `workspaceIgnoreFiles`, `ignorePastedMentions`. |
 | `GET /files/search?sessionId=` | `{ files: { path, relative, kind }[], truncated }`. The optional session must exist; no client agent/workspace identity is trusted. |
+| `GET /workspaces/:workspaceId/files/search` | Workspace search: required `q`, repeatable `exclude`, `hidden=false`, `gitignore=true`; budgets: 512 matches, 100000 entries, 30 s timeout (503). |
+| `GET /workspaces/:workspaceId/files/changes` | SSE stream of `ready` and coalesced `change { dirs }` frames for repeatable `dir` names (`.` root), at most 64 directories and 8 streams per workspace. |
+| `GET /workspaces/:workspaceId/files/download?path=` | Confined attachment download up to `files.download.maxBytes` (32 MiB), with `nosniff`, sandbox CSP and `no-store`. |
+| `POST /files/open` | Confined open/reveal; body `{ workspaceId, path, action }` uses the loopback rule and returns a workspace-relative path. |
 | `GET /files/settings` | Resolved settings. |
 | `PUT /files/settings` | One `{ field, value }` update; returns the resolved settings. |
 
@@ -94,14 +98,28 @@ node bin/harness.cjs web
 | `files.surface.enabled` | `true` | Mount `/files`. |
 | `files.open.enabled` | `true` | Enable `POST /files/open`. |
 | `files.open.dryRun` | `false` | Validate and return a receipt without launching a process. |
+| `files.download.maxBytes` | `33554432` | Largest workspace file the download route serves (32 MiB). |
 
 ## Angular surface
 
-The reusable UI lives in `src/ui/files` of the harness (`@harness/files`):
-`ngx-decaf-at-file-composer` (wraps `ngx-decaf-chat-composer`),
-`ngx-decaf-at-file-picker`, `ngx-decaf-at-file-dock`, and
-`ngx-decaf-at-file-settings`, plus `AtFileService` (30 s index cache) and the
-pure ranking/token utilities.
+The plugin-owned UI is exported as `@decaf-ts/harness-files/ui` from
+`src/ui/index.ts`: `HarnessWorkspaceFilesTab` (the host-agnostic workspace files
+tab), its pure helpers, and the transport seam (`WORKSPACE_FILES_TRANSPORT` with
+the default `DcfHarnessWorkspaceFilesService`, `provideWorkspaceFilesTransport`,
+and the optional `WORKSPACE_FILES_CHAT`). The tab consumes inputs `workspaceId`,
+`workspacePath`, `defaultEditor` and `focusRequest`; the app registers it as
+the right-panel entry `files.panel` (host inputs `workspaceId`, `workspacePath`,
+`defaultEditor`; `Mod+P` shortcut) and provides `WORKSPACE_FILES_CHAT` through
+`DcfHarnessComposerInsertService`. Its search preferences persist in
+`localStorage` key `dcf-harness-workspace-files-search.v1` per workspace root.
+When `files/changes` answers `404` while `files/list` works, the tab keeps the
+tree and file view and hides search, reveal, add-to-chat, download and save-as.
+
+The core `@path` picker UI remains in `src/ui/files` of the harness
+(`@harness/files`): `ngx-decaf-at-file-composer` (wraps
+`ngx-decaf-chat-composer`), `ngx-decaf-at-file-picker`,
+`ngx-decaf-at-file-dock`, and `ngx-decaf-at-file-settings`, plus `AtFileService`
+(30 s index cache) and the pure ranking/token utilities.
 
 ## Deliberate gaps
 

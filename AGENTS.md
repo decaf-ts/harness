@@ -185,11 +185,11 @@ src/
 src/frontend/  for-angular app (Angular CLI project under src/):
                src/app shell, pages, transport, runtime, plugin contribution plane
 src/ui/        harness-owned Angular components consumed through the @harness/* aliases:
-  harness/     shell, chat, settings, workspaces, projects, workflow, graph, evals and shared UI
+  harness/     shell, chat, settings, workspaces, right panel, projects, workflow, graph, evals and shared UI
   gen-ui/      declarative decaf-ui renderer components and themes
   slots/       slot contribution components
   agent/       agent chat, composer, sidebar, header, skill source preview and settings drawer components
-  files/       workspace file browser and preview components
+  files/       core @path picker/dock/settings and workspace file preview components (the workspace files tab lives in plugins/files)
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
   audit/       append-only activity trail from core events, read controllers, page and rail badge
   board/       board page, columns and local board source
@@ -201,7 +201,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   dummy/       creator-mode acceptance demo: GET /dummy/ping and Click me panel
   evals/       eval-plane screens for suites, runs, results and prompt evaluation
   extensions-marketplace/ curated catalog of installable first-party plugins and Extensions page
-  files/       dsh-at-file capability port: bounded workspace path search and @path references (no file content)
+  files/       dsh-at-file capability port: bounded workspace path search, @path references, workspace search/change/download routes, and the plugin-owned workspace files tab UI (`plugins/files/src/ui`, `@decaf-ts/harness-files/ui`)
   gen-ui/      dsh-genui capability port: decaf-ui fence, guard pipeline, render_ui/validate tools, action loop, skill
   hooks/       Claude Code and Codex command hooks: lifecycle bridges, sandboxed runner, project-file trust store and the Hooks settings section
   inbox/       core-event attention items, read/mark-read controllers, page and rail badge
@@ -296,10 +296,12 @@ Hard rules (from the library contract):
   Only product-core UI lives in `src/ui`. `src/frontend` is only the app shell:
   routes, registrations, boot wiring, i18n. Move existing components only when a
   task asks (skill `harness-ui-components`).
-- **Harness, gen-ui, slots, agent and files components live in `src/ui`, not in
+- **Harness, gen-ui, slots, agent and core files components live in `src/ui`, not in
   `@decaf-ts/for-angular`.** The sources under `src/ui/harness`, `src/ui/gen-ui`,
   `src/ui/slots`, `src/ui/agent` and `src/ui/files` are the only copy of those
-  components for this repository (the owner moved them out of the library).
+  components for this repository (the owner moved them out of the library). The
+  workspace files tab is plugin UI in `plugins/files/src/ui`, imported as
+  `@decaf-ts/harness-files/ui`.
   Import them through the `tsconfig` aliases `@harness/ui`
   (`src/ui/harness/public-api.ts`), `@harness/gen-ui`, `@harness/slots`,
   `@harness/agent` and `@harness/files` (`src/ui/files/public-api.ts`), never
