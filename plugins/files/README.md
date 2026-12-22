@@ -75,6 +75,29 @@ node bin/harness.cjs web
 | `GET /files/settings` | Resolved settings. |
 | `PUT /files/settings` | One `{ field, value }` update; returns the resolved settings. |
 
+### Download confinement
+
+`GET /workspaces/:workspaceId/files/download` opens the lexical target first
+with `O_RDONLY | O_NOFOLLOW | O_NONBLOCK` and serves bytes only from that
+opened handle; the path is never re-opened after the proof. The handle must be
+a regular file that is not deleted (`nlink > 0`).
+
+On Linux with procfs mounted, the route proves the opened handle itself by
+reading `/proc/self/fd/<fd>` after the open, requiring that canonical path to
+be inside the fresh canonical workspace root, not ending in ` (deleted)`, and
+matching the handle's `dev`/`ino` on a fresh `stat`. A parent directory or
+final file swapped for a symlink around the open still answers `403` with no
+bytes.
+
+On platforms without `/proc` (or Linux without procfs), the route falls back to
+resolving the canonical root and target, checking them against the handle
+`dev`/`ino`, then running the same resolution a second time and refusing on
+any difference in root, target, `dev` or `ino`. This fallback is weaker: a
+parent directory swapped between the `realpath` and `stat` of one resolution
+and restored before the second can still race. Only the Linux `/proc/self/fd`
+proof closes that window; the fallback is a documented limitation for hosts
+without procfs.
+
 ## Boundary behavior
 
 - Scans only `role: "user"` message text for `@[^\s@]+` tokens, deduplicated in

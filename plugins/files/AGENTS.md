@@ -78,10 +78,14 @@ allowlist.
 - Directory symlinks are indexed but not descended outside the canonical root
   (audit F-1). Regex file filters are length-capped and nested-quantifier
   patterns are rejected (audit F-2).
-- Download opens with `O_NOFOLLOW | O_NONBLOCK` and proves the opened regular
-  file is at a fresh canonical path inside the fresh canonical root by matching
-  the handle `dev`/`ino` to a post-open `stat`; swapped links answer 403 with no
-  bytes. `POST /files/open` re-resolves the canonical target right before the
+- Download opens with `O_NOFOLLOW | O_NONBLOCK` and serves only from that
+  handle. On Linux it proves the handle itself via `/proc/self/fd/<fd>`: the
+  canonical opened path must be inside the fresh canonical root, not deleted,
+  regular and match the handle `dev`/`ino` on a fresh `stat`. Without `/proc`
+  it falls back to two identical canonical resolutions compared on root,
+  target, `dev` and `ino`, refusing on any difference; that fallback has a
+  documented weaker race window (see the README). Swapped links answer 403 with
+  no bytes. `POST /files/open` re-resolves the canonical target right before the
   launch; the external opener opens the path afterwards, so the check-to-open
   window belongs to that program.
 - No `eval`, no `new Function`, no schemastery, no network calls, no secret

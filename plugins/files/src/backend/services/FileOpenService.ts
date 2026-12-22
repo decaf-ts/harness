@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { constants as fsConstants } from "node:fs";
-import { open, realpath, stat, type FileHandle } from "node:fs/promises";
+import { open, readlink, realpath, stat, type FileHandle } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { Readable } from "node:stream";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
@@ -49,10 +49,21 @@ export interface FileDownload {
   readonly stream: Readable;
 }
 
+export interface FileDownloadSeams {
+  /** Invoked after the file descriptor opens, before its proof (test seam). */
+  readonly afterOpen?: (handle: FileHandle) => void | Promise<void>;
+  /** Invoked after the first canonical path resolution, before its stat (test seam). */
+  readonly afterResolution?: () => void | Promise<void>;
+  /** Reads the canonical path of an open descriptor; `null` means `/proc` is unavailable. */
+  readonly openedPath?: (fd: number) => Promise<string | null>;
+}
+
 export interface FileOpenServiceOptions {
   readonly platform?: NodeJS.Platform;
   readonly dryRun?: boolean;
   readonly launch?: FileOpenLauncher;
+  /** Optional seams around the download proof used by tests and embedders. */
+  readonly downloadSeams?: FileDownloadSeams;
 }
 
 function isAction(value: unknown): value is FileOpenAction {
@@ -63,6 +74,30 @@ function errnoCode(error: unknown): string | undefined {
   if (!error || typeof error !== "object") return undefined;
   const code = (error as { code?: unknown }).code;
   return typeof code === "string" ? code : undefined;
+}
+
+/**
+ * @description Read the kernel path of an open descriptor on Linux.
+ * @summary Reads `/proc/self/fd/<fd>`; returns `null` when `/proc` is absent
+ * (not Linux, or procfs not mounted) so the caller falls back to the dual path
+ * resolution check. A deleted file still resolves with the ` (deleted)` suffix.
+ * @param {number} fd - open file descriptor number.
+ * @returns {Promise<string | null>} canonical opened path, or `null` without `/proc`.
+ * @function defaultOpenedFilePath
+ * @memberOf module:harness-files
+ */
+async function defaultOpenedFilePath(fd: number): Promise<string | null> {
+  if (process.platform !== "linux") return null;
+  try {
+    return await readlink(`/proc/self/fd/${fd}`);
+  } catch (error: unknown) {
+    const code = errnoCode(error);
+    if (code === "ENOENT" || code === "ENOTDIR") return null;
+    throw new FilesOpenError(
+      "FILES_OPEN_FORBIDDEN",
+      "The opened file cannot be verified"
+    );
+  }
 }
 
 /**
@@ -289,13 +324,15 @@ export class FileOpenService extends Service {
    * @summary Resolves the workspace root through
    * `harness-workspace-registry` (`requireRoot`), checks the lexical escape
    * with 403 and opens the target with `O_NOFOLLOW | O_NONBLOCK` before
-   * reading anything. It then requires a regular file, re-resolves the
-   * canonical workspace root and target after the open inside the canonical
-   * root, and compares the opened handle's `dev` and `ino` with a fresh
-   * `stat` of that canonical path; a swapped parent or final link refuses with
-   * 403 and no bytes. Only then it reads the size, refuses a file above
-   * `files.download.maxBytes` with a 413 {@link FilesTooLargeError}, and
-   * returns the stream that owns the closed handle when it ends.
+   * reading anything. It then requires a regular, non-deleted file and proves
+   * the opened handle itself: on Linux it reads `/proc/self/fd/<fd>` after the
+   * open and requires that canonical path to be inside the fresh canonical
+   * root and match the handle's `dev` and `ino` on a fresh `stat`; without
+   * `/proc` it runs the canonical resolution twice and refuses any difference.
+   * A swapped parent or final link refuses with 403 and no bytes. Only then it
+   * reads the size, refuses a file above `files.download.maxBytes` with a 413
+   * {@link FilesTooLargeError}, and returns the stream that owns the closed
+   * handle when it ends.
    * @param {string} workspaceId - registered workspace id.
    * @param {string} path - workspace-relative path of the file.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -369,35 +406,110 @@ export class FileOpenService extends Service {
           "The download path must name a file"
         );
       }
-      // The descriptor is open; prove the opened inode is still the file at the
-      // freshly resolved canonical path inside the freshly resolved workspace
-      // root. A parent or final component swapped after the open refuses here.
+      if (info.nlink === 0) {
+        throw new FilesOpenError(
+          "FILES_OPEN_FORBIDDEN",
+          "The download path was deleted while it was being opened"
+        );
+      }
+      await this.options.downloadSeams?.afterOpen?.(handle);
       try {
         canonicalRoot = await realpath(lexicalRoot);
-        canonical = await realpath(lexical);
       } catch {
         throw new FilesOpenError(
           "FILES_OPEN_FORBIDDEN",
           "The download path changed while it was being opened"
         );
       }
-      if (!insideRoot(canonicalRoot, canonical)) {
-        throw new FilesOpenError(
-          "FILES_OPEN_FORBIDDEN",
-          "The download path escapes the workspace through a link"
-        );
-      }
-      const fresh = await stat(canonical).catch(() => undefined);
-      if (
-        !fresh ||
-        !fresh.isFile() ||
-        fresh.dev !== info.dev ||
-        fresh.ino !== info.ino
-      ) {
-        throw new FilesOpenError(
-          "FILES_OPEN_FORBIDDEN",
-          "The download path changed while it was being opened"
-        );
+      const hooks = this.options.downloadSeams;
+      const openedPath = hooks?.openedPath
+        ? await hooks.openedPath(handle.fd)
+        : await defaultOpenedFilePath(handle.fd);
+      if (openedPath !== null) {
+        // The descriptor itself is the proof: read the kernel path of the open
+        // handle after the open, not a path that can be resolved again.
+        if (
+          openedPath.length === 0 ||
+          !isAbsolute(openedPath) ||
+          openedPath.endsWith(" (deleted)")
+        ) {
+          throw new FilesOpenError(
+            "FILES_OPEN_FORBIDDEN",
+            "The opened file is not a live path inside the workspace"
+          );
+        }
+        if (!insideRoot(canonicalRoot, openedPath)) {
+          throw new FilesOpenError(
+            "FILES_OPEN_FORBIDDEN",
+            "The opened file is outside the workspace"
+          );
+        }
+        const fresh = await stat(openedPath).catch(() => undefined);
+        if (
+          !fresh ||
+          !fresh.isFile() ||
+          fresh.dev !== info.dev ||
+          fresh.ino !== info.ino
+        ) {
+          throw new FilesOpenError(
+            "FILES_OPEN_FORBIDDEN",
+            "The opened file changed while it was being verified"
+          );
+        }
+        canonical = openedPath;
+      } else {
+        // No /proc: keep the previous realpath + stat + dev/ino check and run
+        // the identical resolution a second time; any difference refuses.
+        const resolveOnce = async (
+          afterResolution?: () => void | Promise<void>
+        ): Promise<{ root: string; target: string; dev: number; ino: number }> => {
+          let root: string;
+          let target: string;
+          try {
+            root = await realpath(lexicalRoot);
+            target = await realpath(lexical);
+          } catch {
+            throw new FilesOpenError(
+              "FILES_OPEN_FORBIDDEN",
+              "The download path changed while it was being opened"
+            );
+          }
+          await afterResolution?.();
+          if (!insideRoot(root, target)) {
+            throw new FilesOpenError(
+              "FILES_OPEN_FORBIDDEN",
+              "The download path escapes the workspace through a link"
+            );
+          }
+          const fresh = await stat(target).catch(() => undefined);
+          if (
+            !fresh ||
+            !fresh.isFile() ||
+            fresh.dev !== info.dev ||
+            fresh.ino !== info.ino
+          ) {
+            throw new FilesOpenError(
+              "FILES_OPEN_FORBIDDEN",
+              "The download path changed while it was being opened"
+            );
+          }
+          return { root, target, dev: fresh.dev, ino: fresh.ino };
+        };
+        const first = await resolveOnce(hooks?.afterResolution);
+        const second = await resolveOnce();
+        if (
+          first.root !== second.root ||
+          first.target !== second.target ||
+          first.dev !== second.dev ||
+          first.ino !== second.ino
+        ) {
+          throw new FilesOpenError(
+            "FILES_OPEN_FORBIDDEN",
+            "The download path changed between verification passes"
+          );
+        }
+        canonicalRoot = first.root;
+        canonical = first.target;
       }
       if (info.size > maxBytes) {
         throw new FilesTooLargeError(

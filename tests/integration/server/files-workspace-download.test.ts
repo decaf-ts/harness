@@ -4,6 +4,7 @@ import { once } from "node:events";
 import {
   mkdirSync,
   mkdtempSync,
+  renameSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -11,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
-import { bootHarnessFromLib } from "./terminal-server-support";
+import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { request, serverUrl } from "./server-support";
 import { FILES_PLUGIN } from "./files-server-support";
 
@@ -40,6 +41,7 @@ describe("harness server integration: workspace files download route", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
   let baseUrl = "";
   let workspaceId = "";
+  let filesOpen: any;
   const bearer = { authorization: `Bearer ${TOKEN}` };
   const jsonBearer = { "content-type": "application/json", ...bearer };
 
@@ -70,6 +72,7 @@ describe("harness server integration: workspace files download route", () => {
       enabledPlugins: [FILES_PLUGIN],
     });
     baseUrl = serverUrl(server);
+    filesOpen = await libService<any>("harness-files-open");
     const created = await request<Record<string, any>>(`${baseUrl}/workspaces`, {
       method: "POST",
       headers: jsonBearer,
@@ -185,5 +188,116 @@ describe("harness server integration: workspace files download route", () => {
     }
     expect(attempts).toBeGreaterThan(0);
     expect({ escaped, leakedOnError }).toEqual({ escaped: 0, leakedOnError: 0 });
+  });
+
+  function parentSwapFixture(name: string): {
+    parent: string;
+    parentReal: string;
+    outsideParent: string;
+    afterOpen: () => void;
+    afterResolution: () => void;
+    cleanup: () => void;
+  } {
+    const parent = join(workspaceRoot, name);
+    const parentReal = join(workspaceRoot, `${name}-real`);
+    const outsideParent = join(outsideRoot, `${name}-outside`);
+    mkdirSync(parentReal, { recursive: true });
+    mkdirSync(outsideParent, { recursive: true });
+    writeFileSync(join(parentReal, "target.txt"), "IN-PARENT\n", "utf8");
+    writeFileSync(
+      join(outsideParent, "target.txt"),
+      "OUT-PARENT\n",
+      "utf8"
+    );
+    symlinkSync(outsideParent, parent);
+    const cleanup = (): void => {
+      try {
+        unlinkSync(parent);
+      } catch {
+        // already gone
+      }
+      try {
+        renameSync(parentReal, parent);
+      } catch {
+        // already swapped back
+      }
+    };
+    return {
+      parent,
+      parentReal,
+      outsideParent,
+      afterOpen: () => {
+        unlinkSync(parent);
+        renameSync(parentReal, parent);
+      },
+      afterResolution: () => {
+        renameSync(parent, parentReal);
+        symlinkSync(outsideParent, parent);
+      },
+      cleanup,
+    };
+  }
+
+  test("C25 download proof refuses a parent swapped around the handle proof", async () => {
+    const fixture = parentSwapFixture("swap-proof");
+    try {
+      filesOpen.configure({
+        downloadSeams: {
+          afterOpen: () => fixture.afterOpen(),
+          afterResolution: () => fixture.afterResolution(),
+        },
+      });
+      const response = await download("swap-proof/target.txt");
+      expect(response.status).toBe(403);
+      expect(response.text).not.toContain("OUT-PARENT");
+      expect(response.text).not.toContain("IN-PARENT");
+    } finally {
+      filesOpen.reset();
+      fixture.cleanup();
+    }
+  });
+
+  test("C25 download fallback without /proc refuses a parent swapped between resolutions", async () => {
+    const fixture = parentSwapFixture("swap-fallback");
+    try {
+      filesOpen.configure({
+        downloadSeams: {
+          openedPath: async () => null,
+          afterOpen: () => fixture.afterOpen(),
+          afterResolution: () => fixture.afterResolution(),
+        },
+      });
+      const response = await download("swap-fallback/target.txt");
+      expect(response.status).toBe(403);
+      expect(response.text).not.toContain("OUT-PARENT");
+      expect(response.text).not.toContain("IN-PARENT");
+    } finally {
+      filesOpen.reset();
+      fixture.cleanup();
+    }
+  });
+
+  test("C25 download proof refuses a file deleted after the open", async () => {
+    const deletedPath = join(workspaceRoot, "deleted-proof.txt");
+    writeFileSync(deletedPath, "LIVE-BYTES\n", "utf8");
+    try {
+      filesOpen.configure({
+        downloadSeams: {
+          afterOpen: () => {
+            unlinkSync(deletedPath);
+          },
+        },
+      });
+      const response = await download("deleted-proof.txt");
+      expect(response.status).toBe(403);
+      expect(response.text).not.toContain("LIVE-BYTES");
+    } finally {
+      filesOpen.reset();
+      try {
+        unlinkSync(deletedPath);
+      } catch {
+        // already gone
+      }
+    }
   });
 });
