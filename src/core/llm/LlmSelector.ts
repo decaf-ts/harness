@@ -908,11 +908,12 @@ export class LlmSelector extends ClientBasedService<
       { ...resolveLlmConfig(providerId, explicit), provider: providerId },
       explicit
     );
-    // The provider's own address wins over the built-in default for its id.
-    config.baseUrl =
-      this.providerOverrides.get(providerId)?.baseUrl ??
-      registered.baseUrl ??
-      config.baseUrl;
+    // A saved address wins, then the operator's own (a proxy of the key), then
+    // the provider's: never the built-in default over either.
+    const chosen =
+      this.providerOverrides.get(providerId)?.baseUrl ||
+      (config.baseUrl !== DEFAULT_LLM_BASE_URLS[providerId] && config.baseUrl);
+    config.baseUrl = chosen || registered.baseUrl || config.baseUrl;
     const service = this.createProviderService(
       providerId,
       registered,
@@ -1011,6 +1012,15 @@ export class LlmSelector extends ClientBasedService<
       next.apiKey = override.apiKeyReference;
       next.credentialProvider =
         override.credentialProvider ?? providerId;
+    } else if (
+      !explicit?.apiKey &&
+      override.baseUrl &&
+      override.baseUrl !== DEFAULT_LLM_BASE_URLS[providerId] &&
+      override.baseUrl !== resolveLlmConfig(providerId).baseUrl
+    ) {
+      // Neither the vendor's nor the operator's address: no environment key.
+      delete next.apiKey;
+      next.noEnvironmentKey = true;
     }
     if (override.defaultModel && !explicit?.model) {
       next.model = override.defaultModel;

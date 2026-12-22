@@ -269,6 +269,13 @@ export interface LlmServiceConfig {
   responses?: LlmOfflineResponse[];
   credentialResolver?: LlmCredentialResolver;
   credentialProvider?: string;
+  /**
+   * @description Use `apiKey` only, never a key of the environment
+   * @summary Set when a saved setting chose the address, so no environment key
+   * is sent there.
+   * @type {boolean}
+   */
+  noEnvironmentKey?: boolean;
 }
 
 /**
@@ -567,8 +574,11 @@ export function resolveLlmConfig(
       "",
     apiKey:
       envString(explicit?.apiKey) ??
-      (generic ? envString(harness?.apiKey) ?? envString(legacy?.apiKey) : undefined) ??
-      envString(process.env[DEFAULT_LLM_API_KEY_ENV[provider] ?? ""]),
+      (explicit?.noEnvironmentKey
+        ? undefined
+        : (generic ? envString(harness?.apiKey) ?? envString(legacy?.apiKey) : undefined) ??
+          envString(process.env[DEFAULT_LLM_API_KEY_ENV[provider] ?? ""])),
+    ...(explicit?.noEnvironmentKey ? { noEnvironmentKey: true } : {}),
     model:
       envString(explicit?.model) ??
       (envProviderValue === provider ? envString(harness?.model) : undefined) ??
