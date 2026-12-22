@@ -282,6 +282,8 @@ export class ScreencastRegistry implements IBrowserViewSource {
       const active = agent.getTab((tabs.find((tab) => tab.isActive) ?? tabs[0])?.id ?? "");
       if (active !== undefined && entry.view.tab?.id !== active.id) {
         await entry.view.unbind();
+        // The view ended or left the agent while its page was being unbound.
+        if (entry.ended || entry.mode !== "shared") return;
         await entry.view.bind(active, { shared: true, headless: this.options.headless() });
         // The view left the agent while the page was being bound; its unbind released the page.
         if (entry.ended || entry.mode !== "shared") return;
