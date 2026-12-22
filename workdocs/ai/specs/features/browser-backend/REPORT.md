@@ -421,6 +421,286 @@ Proofs: `evidence/fix1-probes.txt` (the reviewer's probes) and `evidence/fix1-li
 dummy token: 6 reopens and 6 reloads in 6 s, one 401 and no retry, focus), with pictures in
 `evidence/ui/`.
 
+### Fix round 2
+
+Commits of this round (tests first, each fix after its failing test):
+`7f432cf` (follow test), `0a1a0f9` (follow fix), `baf5703` (registry wait tests),
+`1b7ff7f` (registry fixes), `cb25697` (manager wait tests), `db0b908` (manager fix),
+`85deb9e` (driver session test and export seam), `903eddb` (driver session fix),
+`7e686b9` (runtime restart wait tests), `09b192d` (runtime restart fix),
+`392ac01` (install cancel race test), `0c6cbe7` (install fix),
+`555bf6d` (long view id test), `627d69c` (long view id 410 fix).
+
+**Rule check.** Paths in the table are relative to `plugins/browser/src/backend/`. Every `await` of
+`screencast/registry.ts`, `screencast/view.ts`, `browser/manager.ts`,
+`browser/playwright-driver.ts`, `services/BrowserInstallService.ts`,
+`services/BrowserRuntimeService.ts` and `tools/browser-tool.ts` was read again against the rule:
+take the owner's lifetime before the first wait, check it after each wait, and never start anything
+that outlives the owner after it ended.
+
+Waits found missing the check in this round, each fixed with its own test:
+
+| # | Wait | Gap | Fix |
+| --- | --- | --- | --- |
+| 1 | `screencast/registry.ts:284` — `follow` awaits `view.unbind()` | a protocol session was bound on the next tab after the view ended (the round-1 finding) | check `entry.ended \|\| entry.mode !== "shared"` before `bind`; keep the post-bind check |
+| 2 | `screencast/registry.ts:320` — `tabCommand` awaits `agent.closeTab` | closing the last tab of a view that ended meanwhile opened a replacement tab on the agent browser | check `entry.ended \|\| entry.mode !== "shared"` before `newTab` |
+| 3 | `screencast/registry.ts:352` — `onAgentGone` awaits `sessionExists` | ends the entry with the old session's event after the view moved to another session or ended | check `entry.ended`, `entry.mode` and `entry.sessionId` after the wait |
+| 4 | `browser/manager.ts:189,215,217,222,227,236` — `registerPage`/`newTab` waits | tabs, CDP sessions, window fits and navigations continued after `cleanup()` | check `cleanupPromise` after each wait; detach/close what the wait created and throw "Browser is closing" |
+| 5 | `browser/playwright-driver.ts:65-67,85,93,105-123` — `PlaywrightSession.detach`/`attachFrame`/`openFrameSessions` | frame sessions opened while the parent session was detaching were never detached | `ended` flag set before the first detach wait; checked after each wait, new sessions detached on the way out |
+| 6 | `services/BrowserRuntimeService.ts:224,236,242` — `restart` waits | `waitIdle` ignored session end and the reopen loop/`switchTab` kept going after the session ended, emitting `restarted` | `waitIdle` takes the lifetime signal; check `lifetime.aborted` after it and after each reopen/switch wait |
+| 7 | `services/BrowserInstallService.ts:256` — `decide` awaits the browser search | a cancel or dispose that answered in the same turn as the search emitted `downloading` and started the job | check `signal.aborted` after the search before emitting or returning |
+
+Small fix: `BrowserController.stream` answers `410` for a view id longer than `MAX_VIEW_ID`; the
+panel already maps `410` to `4404` (`gone`), so it no longer says the backend is unavailable.
+
+Flagged decisions of the round:
+
+- DECISION FLAGGED FOR REVIEW: a too-long view id answers HTTP `410` vs `404`. `404` is the
+  panel's "missing backend" signal and is answered by the gateway when the plugin is disabled;
+  `410` already maps to `4404` (`gone`) in `browser-feed.ts`.
+- DECISION FLAGGED FOR REVIEW: skipped the blank-tab repair in `tabCommand` when the view ended
+  while closing its last tab vs completing the repair after the view ended. The agent browser can
+  be left with zero tabs until the next `browser_start`/`browser_new_tab`, which is consistent with
+  not starting anything for an ended owner.
+- DECISION FLAGGED FOR REVIEW: exported `PlaywrightSession` from `browser/playwright-driver.ts`
+  as the test seam for the detach race vs mocking `playwright-core`. The class is not re-exported
+  from the plugin index; no real browser or download is used in the test.
+
+#### Every wait
+
+One row per `await` line (after the round-2 edits).
+
+**`screencast/registry.ts`**
+
+| Line | Wait | Owner end check / why safe |
+| --- | --- | --- |
+| 79 | `lookup(hostname)` in `resolveHost` | DNS dependency of the URL policy; no view resource and no owner-end to check |
+| 131 | `previous` opening | `entry.ended` checked next line before starting the open |
+| 135 | `show` in `open` | errors are handled by `show` under `entry.ended`; the wait is the open itself |
+| 139 | `opening` in `open` | returned to the caller; the open itself is the operation |
+| 149 | `entry.opening` in `command` | after it, `tabCommand` sees the current mode and `view.run` sees the current bound |
+| 151 | `tabCommand` | delegated; rows 317-324 cover its waits |
+| 154 | `view.run` | commands act on the captured bound; `end`/`unbind` clears it and the sink |
+| 159 | `end` in `close` | cleanup itself |
+| 175 | `Promise.all(end)` in `dispose` | cleanup itself |
+| 176 | `releaseManager` in `dispose` | cleanup itself |
+| 221 | `sessionExists` in `checkSession` | `entry.ended` and `entry.sessionId` checked after the wait |
+| 225 | `end` in `checkSession` | terminal cleanup |
+| 232 | `checkSession` in `show` | `false` when the entry ended; `show` returns |
+| 236 | `showAgent` in `show` | `showAgent` checks `entry.ended` after `leavePage` and `follow` checks it |
+| 238 | `showOwned` in `show` | `showOwned` checks `entry.ended` after each of its waits |
+| 243 | `failed` in `show` catch | skipped when the entry already ended unless the error is `too-many` |
+| 253, 259 | `end` in `failed` | terminal cleanup |
+| 265 | `leavePage` in `showAgent` | `entry.ended` checked next line |
+| 269 | `follow` in `showAgent` | `follow` checks ownership before its work and after each wait |
+| 278 | `onAgentGone` in `follow` | no action after this wait |
+| 284 | `view.unbind` in `follow` | **fixed:** `entry.ended`/mode checked before `bind` |
+| 287 | `view.bind` in `follow` | existing check of `entry.ended`/mode after the bind (and the view's `turn`) |
+| 291 | `Promise.all` titles | `entry.ended`/mode checked after the titles before sending or watching permissions |
+| 293 | `page.title` per tab | read-only, covered by the `Promise.all` check before any send |
+| 317 | `agent.switchTab` | command in progress; last action of its branch |
+| 318 | `agent.newTab` | command in progress; last action of its branch |
+| 320 | `agent.closeTab` | **fixed:** `entry.ended`/mode checked before the repair `newTab` |
+| 324 | repair `agent.newTab` | guarded by the new check at line 321 |
+| 352 | `sessionExists` in `onAgentGone` | **fixed:** `entry.ended`, mode and `sessionId` checked before ending |
+| 355 | `end` in `onAgentGone` | terminal cleanup |
+| 369 | `view.refresh` in `showOwned` | refresh checks `bound`/pacer/viewer; sends are no-ops when the view ended |
+| 373 | `leavePage` in `showOwned` | `entry.ended` checked next line |
+| 383 | `end` for `too-many` | terminal cleanup of this error path |
+| 389 | `requireChrome` | `entry.ended` checked after the wait |
+| 394 | `manager.newTab` | `!entry.ended` guards before `restrict`/`bind`, `discard` when ended |
+| 396 | `view.unbind` in `discard` | cleanup; the following `closeTab` uses the captured tab |
+| 397 | `manager.closeTab` in `discard` | cleanup of the captured tab on its captured manager |
+| 400 | `restrict` | guarded by `!entry.ended`; if the view ends during it, the `catch`/after-try `discard` closes the tab |
+| 401 | `view.bind` | guarded by `!entry.ended` and the view's `turn`; after-try `discard` cleans up |
+| 403 | `discard` after the try | cleanup |
+| 411 | `view.allow` before `navigate` | `navigate` checks `this.bound`; an ended view has none |
+| 416, 419, 420 | CDP sends in `restrict` | owned tab only; if the entry ends meanwhile, `discard` unbinds and closes the tab with its listeners |
+| 432 | `view.allow`/`navigate` in `followWindow` | `allow` is the policy query; `navigate` checks `this.bound` |
+| 437 | `popup.waitForNavigation` | the popup is still closed next; the address loads through a view that checks `bound` |
+| 439 | `popup.close` | then `followWindow`; `navigate` checks `bound` |
+| 440 | `followWindow` | delegated |
+| 454 | `view.unbind` in `leavePage` | cleanup; mode/tab/manager captured before the wait |
+| 455 | `manager.closeTab` in `leavePage` | uses the captured manager and tab from before the wait |
+| 465 | `leavePage` in `end` | cleanup |
+| 466 | `view.dispose` in `end` | cleanup |
+| 467 | conditional `releaseManager` | cleanup; checks the remaining owned entries after the dispose |
+| 474 | `manager.cleanup` in `releaseManager` | cleanup itself |
+
+**`screencast/view.ts`**
+
+| Line | Wait | Owner end check / why safe |
+| --- | --- | --- |
+| 69 | `Runtime.evaluate` helper | callers either catch, or check `bound`/`turn` before using the result |
+| 177 | `createCDPSession` in `bind` | `left()` check next; shared session detached when left |
+| 179 | `cdp.detach` when already left | cleanup |
+| 187 | `Page.enable` | `left()` check after the frame-tree read before any install; shared unbind already detached |
+| 188 | `Page.getFrameTree` | `left()` check next before installing anything |
+| 196, 197 | `Fetch.enable` (shared/owned) | `left()` check next; shared session was detached by unbind, owned tab is discarded |
+| 200 | `setInspection` | `left()` check before `refresh`; `unbind` removed installs and session |
+| 201 | `refresh` | refresh methods check `bound`, viewer and pacer identity |
+| 215, 216, 217 | `unbind` evaluate/stop/detach | cleanup of the bound tab; per-view `turn` handles newer binds |
+| 222 | `dispose` -> `unbind` | cleanup |
+| 234 | `applyViewport` in `refresh` | captured bound; if unbound, sends fail/are caught and no listener is added; `startScreencast` checks `bound` next |
+| 235 | `startScreencast` in `refresh` | checks `bound`, viewer and pacer inside |
+| 237 | `sendState` | checks `bound?.tab` after its awaits before sending |
+| 249 | `goto` in `navigate` | navigation already started; no resource outlives the call |
+| 266 | `deps.policy` in `allow` | result used by callers that check `bound` before navigating |
+| 280 | `allow` in `run` | then `navigate` checks `bound` |
+| 288 | `dispatch` in `run` | command on the captured bound; unbind releases session/listeners |
+| 314, 317, 321, 324, 336 | input/dialog/evaluate sends in `dispatch` | command in progress; no new listener/session; errors caught by `run` |
+| 392 | `deps.policy` in `onRequest` | owned page only (no wait shared); after it the request is answered on the captured session; owned page closes on leave and shared has no wait |
+| 394, 400 | `Fetch.failRequest`/`continueRequest` | same; no new resource started after the wait |
+| 449 | `Page.stopScreencast` in `startScreencast` | pacer identity checked next line |
+| 452 | `Page.startScreencast` in `startScreencast` | last action; frames only flow through the pacer cleared by `stopPacer` on unbind |
+| 459 | `Page.stopScreencast` in `castAgain` | pacer identity checked next line |
+| 461 | `Page.startScreencast` in `castAgain` | last action of the cast |
+| 469 | `Page.captureScreenshot` in `still` | checks the pacer and frame counter after the wait before pushing |
+| 487 | `Emulation.setDeviceMetricsOverride` in `applyViewport` | captured cdp; no session/listener; ended view stops at `startScreencast` |
+| 493 | `Emulation.clearDeviceMetricsOverride` | caught; same captured cdp |
+| 498 | `io.measure` | caught; read only |
+| 501 | `fitWindow` | caught; bounded rounds, only writes the window size |
+| 502 | `emulate` when fit failed | same as 487 |
+| 515, 516 | `resize` loop render steps | unbind clears `bound`; `applyViewport`/`startScreencast` then return without resources |
+| 536 | `pause` stop | command in progress; pacer already stopped |
+| 543 | `resume` -> `startScreencast` | start guards `bound`, viewer and pacer |
+| 558 | `this.pressing` before release | input command in progress on the captured cdp |
+| 564 | mouse input send | same |
+| 565 | `drainInspection` | checks `bound?.cdp` after its evaluate before sending |
+| 571 | `evaluate` in `press` | caught; input/select send for the command in progress |
+| 580 | mouse send in `press` | same |
+| 587 | cursor evaluate | caught; only sends cursor event |
+| 599, 600 | `setInspection` evaluates | caught; sends the inspect event to the attached viewer |
+| 611 | `drainInspection` evaluate | checks `bound?.cdp` after the wait before sending |
+| 661 | `Fetch.continueWithAuth` in `answerChallenge` | command in progress; challenges were dropped by unbind |
+| 670, 671 | title/history reads in `sendState` | `bound?.tab` checked after both awaits before sending |
+
+**`browser/manager.ts`**
+
+| Line | Wait | Owner end check / why safe |
+| --- | --- | --- |
+| 136 | `executablePath` in `launch` | `cleanupPromise` checked after the wait before launching |
+| 143 | `driver.launch` | cleanup awaits `launching` then closes the assigned browser; failure closes it in the driver |
+| 166 | `registerPage` in `adoptPage` | closing error swallowed; no further resource |
+| 189 | `createCDPSession` in `registerPage` | **fixed:** `cleanupPromise` checked after; new session detached, page closed, throws closing |
+| 191, 192 | detach/close inside the new guard | cleanup |
+| 215 | `ensureBrowser` in `newTab` | **fixed:** `cleanupPromise` checked after the wait |
+| 217 | `browser.newPage` | **fixed:** `cleanupPromise` checked after; page closed and throws closing |
+| 219 | `page.close` inside the new guard | cleanup |
+| 222 | `registerPage` in `newTab` | guarded by the new `cleanupPromise` check inside `registerPage` |
+| 227 | `fitWindow` in `newTab` | **fixed:** `cleanupPromise` checked after the wait before continuing |
+| 236 | `page.goto` in `newTab` | **fixed:** `cleanupPromise` checked after the wait before returning the tab |
+| 247 | `bringToFront` in `switchTab` | active id set before; cleanup clears the map; no new resource |
+| 256, 257, 258 | tab cleanup waits in `closeTab` | cleanup steps of that tab; duplicate cleanup is harmless |
+| 264 | `switchTab` repair in `closeTab` | reads the remaining map; concurrent cleanup clears it, so nothing is started |
+| 279, 280 | `syncActiveTab` cleanup waits | drops closed tabs; no new resource |
+| 378, 380 | `enqueue` wait for previous/abort | call's own signal checked before the function runs and after the wait |
+| 389 | `fn` in `enqueue` | owner operation; caller races it with its signal |
+| 413 | `this.launching` in `cleanupInternal` | cleanup itself waits for a start then closes it |
+| 420 | timeout race in `withTimeout` | cleanup itself |
+| 432 | `allSettled` tab cleanups | cleanup itself |
+| 440 | `browser.close` with timeout/kill | cleanup itself |
+
+**`browser/playwright-driver.ts`**
+
+| Line | Wait | Owner end check / why safe |
+| --- | --- | --- |
+| 43 | `dropUnclaimed` in `send(Target.getTargets)` | `assertOpen` before the root send catches a detach during the wait |
+| 44 | `browserContextId` in `send` | `assertOpen` before the root send catches a detach during the wait |
+| 65, 66, 67 | `detach` cleanup waits | cleanup; `ended` set before the first wait |
+| 85 | alive check in `attachFrame` | **fixed:** `assertOpen` after the wait before reusing the session |
+| 93 | `openFrameSessions` in `attachFrame` | **fixed:** `assertOpen` after the wait; child sessions checked inside |
+| 105 | `Promise.all` frame sessions | inside, `ended` is checked before the CDP call and after each of its awaits |
+| 108 | `newCDPSession` per frame | **fixed:** detaches the new session if `ended` became true |
+| 114, 119 | detach of a frame session on the ended path | cleanup |
+| 117 | `Target.getTargetInfo` per frame | **fixed:** detaches the new session if `ended` became true |
+| 123 | detach of unusable/duplicate frame sessions | cleanup |
+| 132, 138 | `detachFrame`/`dropUnclaimed` detaches | cleanup |
+| 205 | `PlaywrightPage.createCDPSession` | caller owns the session: view `turn` detaches when left; manager guard detaches/closes when closing |
+| 242 | `newBrowserCDPSession` in `blockPopups` | launch owns the browser; a failure closes it in `launch` |
+| 254 | `Target.setAutoAttach` in `blockPopups` | listener installed before; closing the browser releases it |
+| 273 | `context.newPage` | `creating` flag restored in `finally`; caller manager checks cleanup after |
+| 319, 320 | import/`chromium.launch` in `launch` | manager cleanup waits the launch promise and closes the browser; launch failure closes it |
+| 333, 334, 335, 336 | root session/version/process/detach in `launch` | within launch; failure catch closes the browser |
+| 338 | `newContext` in `launch` | same; failure catch closes the browser |
+| 351 | `blockPopups` in `launch` | same; failure catch closes the browser |
+| 354 | `browser.close` in launch catch | cleanup |
+
+**`services/BrowserInstallService.ts`**
+
+| Line | Wait | Owner end check / why safe |
+| --- | --- | --- |
+| 100, 101 | `readdir`/`stat` in `sizeOf` | read-only folder measure; errors count as zero |
+| 178 | `logCtx` in `start` | host/stopped checked after; a stopped service throws in `host()` |
+| 181 | `job.decided` for a concurrent request | wait for the existing job's decision; cancellation yields idle/false |
+| 208 | `job.decided` in `start` | the job's decision carries the cancel check (256); no new action on the owner |
+| 221, 231 | `cancel`/`dispose` await `job.done` | they await the job ending (cleanup itself) |
+| 256 | browser search in `decide` | **fixed:** `signal.aborted` checked after the wait before emitting or returning |
+| 285 | `download` in `run` | download checks the signal after each await; the catch removes and reports cancelled |
+| 294 | remove in the catch | cleanup of a failed/cancelled job |
+| 304 | `removeAll` before preparing | signal checked right after it before the installer; caught folder removed |
+| 305 | `mkdir` | signal thrown before the installer starts; the catch removes the folder |
+| 324 | `installer.install` | signal checked in the catch and immediately after resolution |
+| 342 | `checkSize` | signal checked immediately after the wait |
+| 348 | `verify` | signal checked immediately after the wait before returning or installing libraries |
+| 352 | `installLibraries` | its own waits take the privilege abort and check it |
+| 366 | `osRelease` in `installLibraries` | `abort.signal.aborted` checked after the wait before any permission request |
+| 375 | `privilege.run` | signal is passed to the step; outcome drives the result; no new resource after |
+| 376 | `verify` after root installed | no new resource is started; the installed build is reported (cancel during this verify leaves the build) |
+| 390, 393 | remove helpers | cleanup |
+| 397 | `sizeOf` in the size sampler | read-only measure; oversize aborts the job; interval cleared in `finally` |
+| 404, 413 | `checkVersion`/`probe` in `verify` | callers check the job signal before starting the next step |
+
+**`services/BrowserRuntimeService.ts`**
+
+| Line | Wait | Owner end check / why safe |
+| --- | --- | --- |
+| 145 | `logCtx` in `cleanupSession` | the lifetime was aborted before this wait; managers checked after |
+| 148 | `teardown` in `cleanupSession` | cleanup itself |
+| 163 | `logCtx` in `restartAll` | loop snapshot over current managers |
+| 164 | `restart` per session | each restart takes its session lifetime and checks it |
+| 175 | `logCtx` in `dispose` | options cleared and lifetimes aborted before the wait |
+| 176, 178 | teardown of every manager in `dispose` | cleanup itself |
+| 224 | `waitIdle` in `restart` | **fixed:** takes the lifetime signal; checked after the wait |
+| 229 | `teardown` in `restart` | existing lifetime check after the wait |
+| 236 | `fresh.newTab` while reopening | **fixed:** `lifetime.aborted` checked after each wait |
+| 242 | `fresh.switchTab` | **fixed:** `lifetime.aborted` checked after before emitting `restarted` |
+
+**`tools/browser-tool.ts`**
+
+| Line | Wait | Owner end check / why safe |
+| --- | --- | --- |
+| 239, 243 | `mkdir`/`writeFile` in `saveImages` | writes artifacts of a result already produced; no browser/view resource and no further tool action |
+| 274 | `host.settings()` in `execute` | lifetime taken before the wait; the composed signal is thrown in `run` before `getManager`, and disabled returns before any browser |
+| 343 | `operation.execute` | raced with `untilAborted` over the lifetime and timeout signals; catch/finally release the call |
+| 344 | `saveImages` after the result | writes artifacts of the completed operation; no browser/view resource started |
+
+Proofs of the round (at the final head of the fix, before this docs commit):
+
+```
+$ NODE_OPTIONS="--experimental-vm-modules" ./node_modules/.bin/jest --testPathPatterns="tests/unit/plugins/browser" --runInBand
+Test Suites: 15 passed, 15 total
+Tests:       181 passed, 181 total
+```
+
+```
+$ NODE_OPTIONS="--experimental-vm-modules" ./node_modules/.bin/jest --testPathPatterns="tests/integration/server/browser-plugin" --runInBand
+Test Suites: 1 skipped, 5 passed, 5 of 6 total
+Tests:       1 skipped, 18 passed, 19 total
+```
+
+```
+$ ./node_modules/.bin/tsc -p plugins/browser/tsconfig.json --noEmit  → exit 0
+$ ./node_modules/.bin/tsc -p tsconfig.json --noEmit  → exit 0
+$ ./node_modules/.bin/eslint plugins/browser  → exit 0
+$ npm --prefix plugins/browser run build  → exit 0
+```
+
+Each new regression test failed before its fix commit and passed after it: follow (`7f432cf`),
+tab-close/onAgentGone (`baf5703`), manager newTab/register waits (`cb25697`), driver detach
+(`85deb9e`), runtime restart waits (`7e686b9`), install search cancel (`392ac01`), long view id
+(`555bf6d`). Full evidence: `evidence/ROUND-2-REPORT.md`.
+
 ### Documented symbols
 
 Every exported symbol of `plugins/browser/src/backend/**`, `shared/view-source.ts`, the new types of
