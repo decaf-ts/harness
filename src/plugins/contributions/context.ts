@@ -592,9 +592,7 @@ function recordMethods<T extends object>(
  * {@link createContributionRegistry} (stamping `pluginId` on every entry),
  * never the raw shared {@link ContributionRegistry}; `plugins` is the
  * {@link restrictPluginLoader} view that blocks the loader's raw registry
- * access. Auto-recorded event handlers and routes fall back to a catalogue
- * description derived from their event, mode, method and path when the plugin
- * supplies no metadata, so every surface carries a real description.
+ * access.
  * @param {BundleContext} base - the fully populated harness context.
  * @param {ContributionRegistry} contributions - the shared contribution catalog.
  * @param {string} pluginId - the plugin being activated.
@@ -893,16 +891,13 @@ export function createPluginContext(
         ...args: unknown[]
       ) => {
         const id = typeof event === "string" && event ? event : "event";
-        const modeName = typeof mode === "string" ? mode : "emit";
         const metadata = lastSurfaceMetadata(args);
-        const description =
-          text(metadata?.description) ??
-          `Handles the ${id} event in ${modeName} mode.`;
+        const description = text(metadata?.description);
         return {
           surface: "event-handler",
-          id: `${id}:${modeName}`,
+          id: `${id}:${typeof mode === "string" ? mode : "emit"}`,
           label: text(metadata?.label) ?? id,
-          description,
+          ...(description ? { description } : {}),
           location: text(metadata?.location) ?? id,
           type: "event-handler",
           ...(typeof metadata?.order === "number"
@@ -1134,9 +1129,9 @@ export function createPluginContext(
               surface: "route",
               id,
               label: path,
-              description:
-                text(route?.description) ??
-                `Handles ${String(methods).toUpperCase()} requests on ${path}.`,
+              ...(text(route?.description)
+                ? { description: text(route?.description) as string }
+                : {}),
               location: path,
               type: "route",
             });

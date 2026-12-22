@@ -34,6 +34,7 @@ interface WebhookBundleContext {
   registerRoute?(route: {
     method?: string | readonly string[];
     path: string;
+    description?: string;
     handler: (request: any, response: any, next: (error?: unknown) => void) => void | Promise<void>;
   }): () => void;
   registerController?(controller: unknown, options?: { always?: boolean }): () => void;
@@ -113,6 +114,8 @@ export const webhookBundle = defineBundle({
         ctx.registerRoute({
           method: "POST",
           path: "/webhooks/github/:segment",
+          description:
+            "Accepts a signed GitHub webhook delivery for the configured source and dispatches it to registered rules.",
           handler: controller.handle,
         })
       );

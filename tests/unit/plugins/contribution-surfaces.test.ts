@@ -282,25 +282,6 @@ describe("createPluginContext: attributed contribution surfaces (SAA-3620)", () 
     ).toBe("Bundled fixture skills");
   });
 
-  it("derives catalogue descriptions for event handlers and routes without metadata", async () => {
-    const { base, catalog, effects } = makeContextFixture();
-    const context = createPluginContext(base, catalog, "plugin-a");
-
-    context.bus.register("plugin:plugin-a/thing", "emit", () => undefined);
-    context.registerRoute({ method: "POST", path: "/fixture" });
-    await flush();
-
-    const surfaces = catalog.surfaces("plugin-a");
-    expect(
-      surfaces.find((entry) => entry.type === "event-handler")?.description
-    ).toBe("Handles the plugin:plugin-a/thing event in emit mode.");
-    expect(surfaces.find((entry) => entry.type === "route")?.description).toBe(
-      "Handles POST requests on /fixture."
-    );
-
-    disposeAll(effects);
-  });
-
   it("does not leak one plugin's surfaces into another plugin", () => {
     const { base, catalog } = makeContextFixture();
     const pluginA = createPluginContext(base, catalog, "plugin-a");

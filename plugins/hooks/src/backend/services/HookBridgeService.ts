@@ -302,28 +302,58 @@ export class HookBridgeService extends Service {
     this.disposers.push(await registerHookEventTypes());
     const contextArgs = deps.context === undefined ? [] : [deps.context];
     this.disposers.push(
-      deps.bus.register("agent/created", "emit", (payload: any) =>
-        this.onAgentCreated(payload), ...contextArgs)
+      deps.bus.register(
+        "agent/created",
+        "emit",
+        (payload: any) => this.onAgentCreated(payload),
+        ...contextArgs,
+        { description: "Runs SessionStart command hooks when a session agent is created." }
+      )
     );
     this.disposers.push(
-      deps.bus.register("agent/pre-step", "waterfall", (payload: any, next: any) =>
-        this.onPreStep(payload, next), ...contextArgs)
+      deps.bus.register(
+        "agent/pre-step",
+        "waterfall",
+        (payload: any, next: any) => this.onPreStep(payload, next),
+        ...contextArgs,
+        { description: "Runs UserPromptSubmit hooks and appends pending hook context before an agent step." }
+      )
     );
     this.disposers.push(
-      deps.bus.register("tools/pre-execute", "bail", (payload: any) =>
-        this.onPreToolUse(payload), ...contextArgs)
+      deps.bus.register(
+        "tools/pre-execute",
+        "bail",
+        (payload: any) => this.onPreToolUse(payload),
+        ...contextArgs,
+        { description: "Runs PreToolUse hooks to allow, deny or ask approval for a tool call before the guard." }
+      )
     );
     this.disposers.push(
-      deps.bus.register("tools/post-execute", "serial", (payload: any) =>
-        this.onPostToolUse(payload), ...contextArgs)
+      deps.bus.register(
+        "tools/post-execute",
+        "serial",
+        (payload: any) => this.onPostToolUse(payload),
+        ...contextArgs,
+        { description: "Runs PostToolUse hooks and appends their feedback to the tool result." }
+      )
     );
     this.disposers.push(
-      deps.bus.register("agent/turn-stop-decision", "bail", (payload: any) =>
-        this.onStopDecision(payload), ...contextArgs)
+      deps.bus.register(
+        "agent/turn-stop-decision",
+        "bail",
+        (payload: any) => this.onStopDecision(payload),
+        ...contextArgs,
+        { description: "Runs Stop hooks and requests another step when a hook blocks stopping." }
+      )
     );
     this.disposers.push(
-      deps.bus.register("session/event", "emit", (event: any) =>
-        this.onSessionEvent(event), ...contextArgs)
+      deps.bus.register(
+        "session/event",
+        "emit",
+        (event: any) => this.onSessionEvent(event),
+        ...contextArgs,
+        { description: "Runs SubagentStart and SubagentStop hooks from session subagent events." }
+      )
     );
     log.info("Initialized hooks bridge");
     let disposed = false;
