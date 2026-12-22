@@ -1,0 +1,6 @@
+workspace workFolder "docs/ai" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"docs/ai"} PUT /settings, GET /settings, GET /ai/providers, GET /providers/default, GET /open-with/apps
+workspace turnRailThreshold "9" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"9"} PUT /settings, GET /settings, GET /ai/providers, GET /providers/default, GET /open-with/apps
+branding heroHeadline "  Live headline  " {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"Live headline"} PUT /settings, GET /settings
+workflow budget "250k" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"250k"} PUT /workflow/settings, GET /workflow/settings
+files ignoreFiles "tmp" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"tmp"} GET /files/settings, PUT /files/settings, GET /files/settings
+page errors: []

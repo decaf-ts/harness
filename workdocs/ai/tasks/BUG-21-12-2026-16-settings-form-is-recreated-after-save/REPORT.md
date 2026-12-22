@@ -1,0 +1,97 @@
+# BUG-21-12-2026-16 settings form is recreated after save: report
+
+**Base commit:** 37b04be
+
+The branch is shared with parallel deliveries. This task is only `a8bd5bf` (test), `bbc8a3b` (fix) and
+the commit that adds this folder; review them with `git show <sha>`, not with `37b04be..HEAD`.
+
+## Playbook: small-fix
+
+Route: bug, the open `BUG-21-12-2026-16`. Four files, one mechanism, no contract change.
+
+## Root cause
+
+Confirmed, with a correction to the bug file. There are two causes, and removing the first one alone
+does not fix the symptom:
+
+1. `reload` was `SettingsMenuComponent.loadMain`, which clears the page slot and publishes
+   `state: 'loading'`: the spinner replaces the form.
+2. `DcfRendererComponent` destroys and rebuilds its tree for every new `model` reference. Publishing a
+   fresh model (the fix suggested in the bug file), republishing the plugin status or bumping
+   `modelRevision` after the save would still recreate the form, only without the spinner.
+
+## Decision
+
+Narrowest layer: the producer refreshes the published model in place and `MainComponent` writes the
+read values into the controls of the mounted form. One obvious shape given cause 2; no proposals.
+
+- `DECISION FLAGGED FOR REVIEW: a failed refresh after a successful save shows only the "saved" toast
+  and keeps the submitted values vs also warning that the refresh failed` - the save did succeed, and
+  the form shows what was saved; before, the whole form was replaced by the error screen.
+- `DECISION FLAGGED FOR REVIEW: a field edited while the refresh is pending keeps the new text vs the
+  server value always winning` - the form is now editable during the refresh, so writing over it would
+  erase typing.
+- `DECISION FLAGGED FOR REVIEW: the refresh does not re-read the plugin status vs reading it as before`
+  - a save does not change it, and a new status object rebuilds the form.
+
+## Consumers checked
+
+- `reload` has one caller, `MainComponent.handleSubmit`. `loadMain` stays for navigation and Retry.
+- Sections with `save`: workspace, branding, files, workflow. All four were run in the browser.
+- Component sections (appearance, providers) publish a `reload` that nobody calls; left as is.
+- browser, genui, memory, modlens and terminal have no `save`: submit does nothing, as before.
+- Select options are not re-read on the mounted form; a save does not change the catalogues.
+
+## Files to change
+
+src/frontend/src/app/components/main/main.component.ts
+src/frontend/src/app/components/settings-menu/settings-menu.component.ts
+src/frontend/src/app/components/main/main.component.spec.ts
+PARITY.md
+
+## Complexity
+
+3 - two components of the app shell, no one-way door; the risk is in async ordering, which the spec covers.
+
+## Regression test
+
+required: `src/frontend/src/app/components/main/main.component.spec.ts` (new), the form survives a save;
+the bug shipped and no test guarded it.
+
+## Baseline gates
+
+- `NO_COLOR=1 npm run test:frontend -- 'src/app/components/main/main.component.spec.ts'`
+- `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` and `-p tsconfig.spec.json`: only `TS6059`
+  (`rootDir`) errors about files outside `src/frontend`; no other error.
+- ESLint: the root config ignores `src/frontend/src/app/components`, so lint does not cover these files.
+
+## Resolution
+
+- `settings-menu.component.ts`: `reload` is now `refreshModel`, which reads the section again, updates the
+  published model in place and returns the values; nothing when the section changed.
+- `main.component.ts`: `handleSubmit` captures the model and `reload` before the save, keeps the form on a
+  failed save or refresh, and `refreshFields` writes the server values into the mounted controls. An error
+  of a save that ends after a section change no longer lands on the new section's form.
+- `PARITY.md`: one clause in the settings row.
+
+Proof before (`evidence/before-spec.txt`): 5 failed, 2 passed. The two that passed (failed save; section
+changed during the refresh) guard behaviour that was already right.
+Proof after (`evidence/after-spec.txt`): 8 passed.
+
+Live (`evidence/after-live.txt`, script `evidence/live.cjs`, own API with the mock provider and a temporary
+home): workspace, branding, files and workflow keep the same input element, never show the spinner, and
+branding shows the value trimmed by the server. Screenshot: `evidence/after-workspace-saved.png`.
+
+Deviation: the fix commit also edits the spec. It corrects the selector of the `enabled` switch, in a line
+the failing run never reached, and adds the case of a toggle after a failed refresh.
+
+Not run: the full frontend suite (forbidden by the dispatch).
+
+Documented symbols: `SettingsMenuComponent` (module comment), `refreshModel`, `SettingsFieldControl`
+(renamed from `ServerErrorControl`), `resolvedReload`, `handleSubmit`, `fieldValues`, `refreshFields`.
+
+Out of scope, filed: `BUG-22-12-2026-01-plugin-toggle-in-settings-discards-unsav.md`.
+
+## Tokens
+
+- planner: not available

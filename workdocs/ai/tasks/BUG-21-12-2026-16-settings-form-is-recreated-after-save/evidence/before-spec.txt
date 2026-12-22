@@ -1,0 +1,15 @@
+ × |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the form mounted without the spinner and shows the values the server returns 244ms
+ × |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps a form whose enabled field follows the plugin status, also after a failed toggle 124ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the form and what the user typed when the save fails 122ms
+ × |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps the saved form when the refresh after the save fails 114ms
+ × |harness-client| src/app/components/main/main.component.spec.ts > settings form save > keeps what the user types while the refresh is pending 168ms
+ ✓ |harness-client| src/app/components/main/main.component.spec.ts > settings form save > shows only the new section when it changes during the refresh 221ms
+ × |harness-client| src/app/components/main/main.component.spec.ts > settings form save > leaves the new section alone when it changes while the save is pending 172ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected <div …(2)>…(2)</div> to be null
+AssertionError: expected <input type="text" …(10)></input> to be <input type="text" …(10)></input> // Object.is equality
+AssertionError: expected null to be <input type="text" …(11)></input> // Object.is equality
+AssertionError: expected <input type="text" …(11)></input> to be <input type="text" …(11)></input> // Object.is equality
+AssertionError: expected <p role="alert" …(2)></p> to be null
+ Test Files  1 failed (1)
+      Tests  5 failed | 2 passed (7)
