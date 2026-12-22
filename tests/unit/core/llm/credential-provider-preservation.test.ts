@@ -3,7 +3,7 @@ import {
   resolveLlmConfig,
   type LlmServiceConfig,
 } from "../../../../src/core/llm/LlmService";
-import { DeepSeekLlmService, OpenAiCompatibleLlmService } from "../../../support/llm-adapters";
+import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 import {
   LlmCredentialError,
   type LlmCredentialResolver,
@@ -65,18 +65,8 @@ describe("credentialProvider preservation on the LLM chat path", () => {
     expect(resolved.credentialProvider).toBe("attacker");
   });
 
-  it("preserves credentialProvider through DeepSeekLlmService.resolveConfig", () => {
-    const service = new DeepSeekLlmService();
-    const resolved = (
-      service as unknown as {
-        resolveConfig(explicit?: LlmServiceConfig): LlmServiceConfig;
-      }
-    ).resolveConfig(baseConfig({ credentialProvider: "attacker" }));
-    expect(resolved.credentialProvider).toBe("attacker");
-  });
-
-  it("preserves credentialProvider through OpenAiCompatibleLlmService.resolveConfig", () => {
-    const service = new OpenAiCompatibleLlmService();
+  it("preserves credentialProvider through ChatCompletionsLlmService.resolveConfig", () => {
+    const service = new ChatCompletionsLlmService();
     const resolved = (
       service as unknown as {
         resolveConfig(explicit?: LlmServiceConfig): LlmServiceConfig;
@@ -90,7 +80,7 @@ describe("credentialProvider preservation on the LLM chat path", () => {
   it("resolves the boot-time reference through resolveForProvider with the preserved provider id", async () => {
     const { resolver, providerIds, resolveCalls } = recordingResolver();
     const fetchImpl = jest.fn();
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
 
     await service.boot(
       baseConfig({
@@ -121,7 +111,7 @@ describe("credentialProvider preservation on the LLM chat path", () => {
       },
     });
     const fetchImpl = jest.fn();
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
 
     await service.boot(
       baseConfig({
@@ -169,7 +159,7 @@ describe("credentialProvider preservation on the LLM chat path", () => {
       },
     });
     const fetchImpl = jest.fn();
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
 
     await expect(
       service.boot(

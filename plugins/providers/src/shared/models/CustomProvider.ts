@@ -5,12 +5,22 @@ import {
   type ModelArg,
   list,
   model,
+  pattern,
   required,
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
+import { readonly, transient } from "@decaf-ts/db-decorators";
+import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
 import { CUSTOM_PROVIDER_TABLE } from "../constants/tables";
-import type { ProviderProtocol } from "../protocols";
+import {
+  DEFAULT_PROVIDER_PROTOCOL,
+  PROVIDER_PROTOCOLS,
+  type ProviderProtocol,
+} from "../protocols";
 import { CustomProviderModel } from "./CustomProviderModel";
+
+/** Id of a provider: a lowercase letter, then letters, digits, dots, dashes or underscores. */
+export const PROVIDER_ID_PATTERN = /^[a-z][a-z0-9._-]{1,62}$/;
 
 /**
  * @description Persisted user-managed provider configuration
@@ -23,6 +33,7 @@ import { CustomProviderModel } from "./CustomProviderModel";
  * @category Providers
  */
 @table(CUSTOM_PROVIDER_TABLE)
+@uilayout("ngx-decaf-crud-form", 2, 4, { borders: false })
 @model()
 export class CustomProvider extends Model {
   static readonly description =
@@ -32,28 +43,78 @@ export class CustomProvider extends Model {
     super(data);
   }
 
-  /** Stable provider id (also the selector key). */
+  /** Stable provider id (also the selector key); it does not change once saved. */
   @pk()
+  @readonly()
+  @pattern(PROVIDER_ID_PATTERN.source)
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.ai.providers.idLabel",
+    helperText: "harness.ai.providers.idHint",
+    placeholder: "acme-gateway",
+    type: "text",
+    required: true,
+  })
+  @uilayoutprop(1, 1)
   id!: string;
 
   /** Human-readable provider label. */
   @required()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.ai.providers.labelLabel",
+    type: "text",
+  })
+  @uilayoutprop(1, 1)
   label!: string;
-
-  /** HTTPS base URL used for completions and the connection test. */
-  @required()
-  baseUrl!: string;
 
   /**
    * API protocol the provider speaks. A row saved before the field existed has
    * none; the service reads it as the default one.
    */
   @required()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.ai.providers.protocolLabel",
+    type: "select",
+    options: PROVIDER_PROTOCOLS,
+    value: DEFAULT_PROVIDER_PROTOCOL,
+    startEmpty: false,
+    translatable: false,
+  })
+  @uilayoutprop(1, 2)
   protocol!: ProviderProtocol;
+
+  /** HTTPS base URL used for completions and the connection test. */
+  @required()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.ai.providers.baseUrlLabel",
+    helperText: "harness.ai.providers.baseUrlHint",
+    placeholder: "https://api.example.com/v1",
+    type: "text",
+  })
+  @uilayoutprop(1, 2)
+  baseUrl!: string;
+
+  /**
+   * Key typed in the form. It exists only there and in the request that carries
+   * it: the service stores it encrypted and the row keeps {@link credentialRef}.
+   */
+  @transient()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.ai.providers.apiKeyLabel",
+    helperText: "harness.ai.providers.apiKeyHint",
+    placeholder: "harness.ai.providers.apiKeyPlaceholder",
+    autocomplete: "new-password",
+    type: "password",
+  })
+  @uilayoutprop("full", 3)
+  apiKey?: string;
 
   /** Models offered by the provider. An older row holds plain ids here. */
   @required()
   @list(() => CustomProviderModel)
+  @uielement("ngx-decaf-harness-providers-models", {
+    label: "harness.ai.providers.models",
+  })
+  @uilayoutprop("full", 4)
   models!: CustomProviderModel[];
 
   /** Default model id; always the id of one of {@link models}. */

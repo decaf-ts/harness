@@ -9,10 +9,10 @@ import { BasicCompactionService } from "../../../../src/core/session/BasicCompac
 import { SessionLogService } from "../../../../src/core/session/SessionLogService";
 import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
 import { SessionProjectionFold, resolveContextWindow } from "../../../../src/shared/session/projections";
-import { OpenAiCompatibleLlmService } from "../../../support/llm-adapters";
+import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 
 /** Answers every turn here: nothing is sent. */
-class AnsweringService extends (OpenAiCompatibleLlmService as new () => any) {
+class AnsweringService extends (ChatCompletionsLlmService as new () => any) {
   resolveConfig(explicit: any): any {
     return {
       ...super.resolveConfig(explicit),

@@ -12,7 +12,7 @@ import type {
 import { CustomProvider } from "../shared/models/CustomProvider";
 import { ProviderDefault } from "../shared/models/ProviderDefault";
 import type { LlmCore } from "@decaf-ts/harness/llm";
-import { createProviderAdapters } from "./adapters";
+import { createChatCompletionsAdapter } from "./adapters";
 import { ProvidersController } from "./http/ProvidersController";
 import { ProvidersService } from "./services/ProvidersService";
 
@@ -30,8 +30,8 @@ expose("never")(ProviderDefault);
 /**
  * @description Register the providers backend surfaces on a server context
  * @summary Registers the two persisted models and the `/providers` controller,
- * then the LLM adapters, which list nothing, and binds the boot provider they now
- * serve. Last, it attaches the service, which registers the saved rows. Every
+ * then the LLM adapter, which lists nothing, and binds the boot provider it now
+ * serves. Last, it attaches the service, which registers the saved rows. Every
  * registration is undone in reverse order when the plugin is disabled.
  * @param {HarnessBundleContext} ctx - the bundle context.
  * @param {ProvidersBundleContext} backend - the server-enabled context.
@@ -53,9 +53,9 @@ export async function registerProvidersBackend(
   if (!llm) return;
   const args = backend.context ? [backend.context as never] : [];
   if (llmCore && llm.registerAdapter) {
-    const adapters = createProviderAdapters(llmCore as LlmCore);
-    ctx.effect(llm.registerAdapter("*", adapters.OpenAiCompatibleLlmService));
-    ctx.effect(llm.registerAdapter("deepseek", adapters.DeepSeekLlmService));
+    ctx.effect(
+      llm.registerAdapter("*", createChatCompletionsAdapter(llmCore as LlmCore))
+    );
     await llm.rebind?.(...args);
   }
   const service = Service.get<ProvidersService>("harness-providers");

@@ -5,7 +5,7 @@ Run unit: `npm run build && npm run build:plugins && env -u DEEPSEEK_API_KEY -u 
 Run front: `env -u DEEPSEEK_API_KEY -u OPENAI_API_KEY -u ANTHROPIC_API_KEY npm run test:frontend`
 Plan: `workdocs/ai/specs/features/providers-plugin-registration/plan.md`
 
-35 checks in 7 slices · 6 one-way doors · 1 open, of which 1 blocks (last step of S5)
+36 checks in 7 slices · 6 one-way doors · 1 open, of which 1 blocks (last step of S5)
 
 Test names carry the check tag (`[C1]`), so each proof selects its own line. No test reaches a real
 endpoint: LLM calls use a local `http://127.0.0.1` server through `HARNESS__LLM__BASE_URL`, row and
@@ -62,7 +62,11 @@ Proof: run unit | ✓ [C11]
 **C25** - Disable then enable the plugin at runtime: the disabled turn fails naming the plugin, the re-enabled one succeeds with no restart (AC 25, door 2)
 Proof: run unit | ✓ [C25]
 
-**C12** - `@decaf-ts/harness/llm` exports the door 1 names and `src/` holds none of the removed names, `DEFAULT_MODEL_FOR` included (AC 12, door 1)
+**C36** - A blank key or one with white space inside is refused for any provider, `deepseek` and `openai` ids included: 400 on save, no request otherwise (AC 36)
+Proof: run unit | ✓ [C36-save]
+Proof: run unit | ✓ [C36-send]
+
+**C12** - `@decaf-ts/harness/llm` exports the door 1 names and neither `src/` nor `plugins/providers/src` holds none of the removed names, `DEFAULT_MODEL_FOR` included (AC 12, door 1)
 Proof: run unit | ✓ [C12]
 
 ### S4 - Models
@@ -155,7 +159,7 @@ Proof: run unit | ✓ [C23]
 
 ### S7 - Records
 
-**C24** - `AGENTS.md`, `src/core/AGENTS.md` and `PARITY.md` name the plugin as owner of the vendor adapters, proven by the structure and parity suites (AC 24)
+**C24** - `AGENTS.md`, `src/core/AGENTS.md` and `PARITY.md` name the plugin as owner of the provider adapter, with no vendor adapter, proven by the structure and parity suites (AC 24)
 Proof: run unit | ✓ [C24]
 
 ## Coverage

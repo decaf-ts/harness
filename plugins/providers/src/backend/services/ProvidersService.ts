@@ -44,6 +44,7 @@ import {
 } from "../../shared/events";
 import {
   CustomProvider,
+  PROVIDER_ID_PATTERN,
 } from "../../shared/models/CustomProvider";
 import {
   ProviderDefault,
@@ -69,7 +70,6 @@ import {
 const DEFAULT_ORGANIZATION_ID = "organization";
 /** Reserved built-in provider ids that cannot be user-managed. */
 const RESERVED_PROVIDER_IDS = new Set(["mock"]);
-const PROVIDER_ID_PATTERN = /^[a-z][a-z0-9._-]{1,62}$/;
 const SECRET_REF_PREFIX = "secretRef:";
 // A save waits for the model listing of the host.
 const SAVE_LISTING_TIMEOUT_MS = 1_500;
@@ -1781,6 +1781,11 @@ export class ProvidersService extends Service {
     if (!value) return undefined;
     if (isCredentialToken(value) || /^secretRef:/i.test(value)) {
       return { credentialRef: normalizeCredentialReference(value)! };
+    }
+    if (/\s/.test(value)) {
+      throw new ProviderValidationError(
+        "The provider API key is not valid: it has white space inside"
+      );
     }
     if (!this.deps.secrets) {
       throw new ProviderValidationError(

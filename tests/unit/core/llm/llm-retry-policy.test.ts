@@ -10,7 +10,7 @@ import {
   type RetryPolicyConfig,
 } from "../../../../src/core/llm/LlmRetryPolicy";
 import { HarnessError } from "../../../../src/shared/errors";
-import { DeepSeekLlmService } from "../../../support/llm-adapters";
+import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 
 describe("resolveRetryPolicy", () => {
   it("resolves immutable normal defaults", () => {
@@ -344,7 +344,7 @@ describe("retryWithPolicy", () => {
       });
     }) as unknown as typeof fetch;
 
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
     await service.boot({
       provider: "deepseek",
       baseUrl: "https://api.deepseek.test",

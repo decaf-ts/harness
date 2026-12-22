@@ -1190,7 +1190,7 @@ export class ChatCompletionsClient implements LlmClient {
    * @param {LlmClientStreamOptions} [options] - per-call path, abort signal,
    * API key override, and extra headers.
    * @returns {AsyncIterable<string>} the raw SSE data payloads, in order.
-   * @throws {LlmServiceError} when the API key is empty, the response status is
+   * @throws {LlmServiceError} when the API key is blank or has white space inside, the response status is
    * not ok (the message includes up to 500 sanitized characters of the error
    * body), or the provider returns no body.
    */
@@ -1198,7 +1198,12 @@ export class ChatCompletionsClient implements LlmClient {
     body: Record<string, unknown>,
     options: LlmClientStreamOptions = {}
   ): AsyncIterable<string> {
-    const apiKey = options.apiKey ?? this.config.apiKey;
+    const apiKey = (options.apiKey ?? this.config.apiKey)?.trim();
+    if (apiKey && /\s/.test(apiKey)) {
+      throw new LlmServiceError(
+        `The LLM API key of "${this.config.provider}" is invalid: it has white space inside`
+      );
+    }
     if (!apiKey) {
       throw new LlmServiceError(
         `LLM API key is not configured for "${this.config.provider}" (set HARNESS__LLM__API_KEY or llm.apiKey)`

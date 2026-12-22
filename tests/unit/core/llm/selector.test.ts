@@ -1,11 +1,7 @@
 import "reflect-metadata";
 import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
 import { MockLlmService } from "../../../../src/core/llm/MockLlmService";
-import {
-  DeepSeekLlmService,
-  OpenAiCompatibleLlmService,
-  registerAdapters,
-} from "../../../support/llm-adapters";
+import { ChatCompletionsLlmService, registerAdapters } from "../../../support/llm-adapters";
 import {
   DEFAULT_LLM_TIMEOUT_MS,
   MOCK_LLM_BASE_URL,
@@ -62,7 +58,7 @@ describe("LlmSelector", () => {
     expect(selector.providerService).toBe(new MockLlmService());
   });
 
-  it("selects the deepseek provider from explicit configuration", async () => {
+  it("runs a provider with the id deepseek as any other", async () => {
     await selector.boot({
       provider: "deepseek",
       baseUrl: "http://127.0.0.1:1",
@@ -72,10 +68,10 @@ describe("LlmSelector", () => {
 
     expect(selector.provider).toBe("deepseek");
     expect(selector.modelName).toBe("deepseek-flash");
-    expect(selector.providerService).toBeInstanceOf(DeepSeekLlmService);
+    expect(selector.providerService).toBeInstanceOf(ChatCompletionsLlmService);
   });
 
-  it("selects the first-class custom provider with the OpenAI-compatible service", async () => {
+  it("selects the first-class custom provider with the chat completions adapter", async () => {
     await selector.boot({
       provider: "custom",
       baseUrl: "http://127.0.0.1:1/v1",
@@ -85,10 +81,10 @@ describe("LlmSelector", () => {
 
     expect(selector.provider).toBe("custom");
     expect(selector.modelName).toBe("deepseek-flash");
-    expect(selector.providerService).toBeInstanceOf(OpenAiCompatibleLlmService);
+    expect(selector.providerService).toBeInstanceOf(ChatCompletionsLlmService);
   });
 
-  it("falls back to the OpenAI-compatible service for an unknown provider with a base URL", async () => {
+  it("runs an unregistered provider that has a base URL", async () => {
     await selector.boot({
       provider: "acme-router",
       baseUrl: "http://127.0.0.1:1/v1",
@@ -98,7 +94,7 @@ describe("LlmSelector", () => {
 
     expect(selector.provider).toBe("acme-router");
     expect(selector.modelName).toBe("acme-model");
-    expect(selector.providerService).toBeInstanceOf(OpenAiCompatibleLlmService);
+    expect(selector.providerService).toBeInstanceOf(ChatCompletionsLlmService);
   });
 
   it("boots an unknown provider without a base URL, and fails its turns", async () => {

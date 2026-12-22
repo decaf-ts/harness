@@ -40,7 +40,7 @@ import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
 import { AgentLoopService } from "../../../src/core/agent/AgentLoopService";
 import { LlmSelector } from "../../../src/core/llm/LlmSelector";
 import { MockLlmService } from "../../../src/core/llm/MockLlmService";
-import { DeepSeekLlmService } from "../../support/llm-adapters";
+import { ChatCompletionsLlmService } from "../../support/llm-adapters";
 import { SubagentService } from "../../../src/core/subagent/SubagentService";
 import {
   registerSubagentTools,
@@ -321,7 +321,7 @@ export async function runDelegationParityScenario(): Promise<DelegationParityTra
   let mcpBridge: McpToolBridge | undefined;
   let lspBundle: ReturnType<typeof registerLspBundle> | undefined;
   let webService: WebService | undefined;
-  let deepseek: InstanceType<typeof DeepSeekLlmService> | undefined;
+  let deepseek: InstanceType<typeof ChatCompletionsLlmService> | undefined;
 
   try {
     const parent = await sessions.createSession({
@@ -534,7 +534,7 @@ export async function runDelegationParityScenario(): Promise<DelegationParityTra
     const resolver = new CredentialResolver(secretStore);
     const resolved = await resolver.resolveReference("PARITY_LLM_KEY");
     const fetchRecord: RecordedFetch = { count: 0, usedBearer: false };
-    deepseek = new DeepSeekLlmService();
+    deepseek = new ChatCompletionsLlmService();
     await deepseek.boot({
       provider: "deepseek",
       baseUrl: "https://api.deepseek.invalid",

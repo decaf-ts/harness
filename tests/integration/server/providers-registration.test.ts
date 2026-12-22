@@ -119,6 +119,15 @@ describe("the built server runs only the providers the user registered", () => {
       }
     });
 
+    it("[C36-save] refuses a key with white space inside", async () => {
+      const apiKey = "sk-a b";
+      const answers = await Promise.all([
+        postJson(`${server!.url}/providers`, row("acme", { apiKey })),
+        putJson(`${server!.url}/providers/openai`, { apiKey }),
+      ]);
+      expect(answers.map((answer) => answer.status)).toEqual([400, 400]);
+    });
+
     it("[C3] lists an enabled row with exactly its models, and no disabled one", async () => {
       expect((await listed()).map(({ id, models }) => [id, models])).toEqual([
         ["openai", ["alpha", "beta"]],

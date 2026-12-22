@@ -6,6 +6,7 @@ import {
   required,
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
+import { uielement } from "@decaf-ts/ui-decorators";
 
 /**
  * @description One model of a provider
@@ -24,18 +25,34 @@ export class CustomProviderModel extends Model {
 
   /** Model id sent to the provider. */
   @required()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.ai.providers.modelId",
+    type: "text",
+  })
   id!: string;
 
   /** Name shown to people. */
   @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.ai.providers.modelName",
+    type: "text",
+  })
   name?: string;
 
   /** Size of the context window, in tokens. */
   @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.ai.providers.modelContextWindow",
+    type: "number",
+  })
   contextWindow?: number;
 
   /** Longest answer, in tokens. */
   @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.ai.providers.modelMaxTokens",
+    type: "number",
+  })
   maxTokens?: number;
 }
 

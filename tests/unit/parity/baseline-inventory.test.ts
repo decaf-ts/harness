@@ -25,10 +25,7 @@ import {
 } from "../../../src/shared/session/models";
 import { SessionLogService } from "../../../src/core/session/SessionLogService";
 import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import {
-  DeepSeekLlmService,
-  OpenAiCompatibleLlmService,
-} from "../../support/llm-adapters";
+import { ChatCompletionsLlmService } from "../../support/llm-adapters";
 import { MockLlmService } from "../../../src/core/llm/MockLlmService";
 import { LlmSelector } from "../../../src/core/llm/LlmSelector";
 import { isLlmService } from "../../../src/core/llm/LlmService";
@@ -153,7 +150,7 @@ const CAPABILITIES: readonly Capability[] = [
   },
   {
     id: "llm",
-    name: "LLM services (DeepSeek/OpenAI/mock seam)",
+    name: "LLM services (chat completions/mock seam)",
     sources: [
       "plugins/providers/src/backend/adapters.ts",
       "src/core/llm/MockLlmService.ts",
@@ -161,8 +158,7 @@ const CAPABILITIES: readonly Capability[] = [
       "src/core/llm/LlmService.ts",
     ],
     testTokens: [
-      "DeepSeekLlmService",
-      "OpenAiCompatibleLlmService",
+      "ChatCompletionsLlmService",
       "MockLlmService",
       "LlmSelector",
     ],
@@ -382,9 +378,8 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     expect(typeof SystemPromptService.prototype.assemble).toBe("function");
   });
 
-  it("llm: exposes the DeepSeek, OpenAI and mock services behind a selector seam", () => {
-    expect(typeof DeepSeekLlmService).toBe("function");
-    expect(typeof OpenAiCompatibleLlmService).toBe("function");
+  it("llm: exposes the chat completions and mock services behind a selector seam", () => {
+    expect(typeof ChatCompletionsLlmService).toBe("function");
     expect(typeof MockLlmService).toBe("function");
     expect(typeof LlmSelector).toBe("function");
     expect(typeof isLlmService).toBe("function");

@@ -1,23 +1,6 @@
 import "reflect-metadata";
-import { DeepSeekLlmService } from "../../../support/llm-adapters";
-import { normalizeDeepSeekApiKey } from "../../../../plugins/providers/src/backend/adapters";
+import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 import { LlmServiceError } from "../../../../src/shared/errors";
-
-const DEEPSEEK_API_KEY_ENV = "DEEPSEEK_API_KEY";
-const savedEnv: Record<string, string | undefined> = {};
-
-function clearKeyEnv(): void {
-  delete process.env[DEEPSEEK_API_KEY_ENV];
-  delete process.env.HARNESS__LLM__APIKEY;
-  delete process.env.LLM__APIKEY;
-}
-
-function restoreEnv(): void {
-  for (const [name, value] of Object.entries(savedEnv)) {
-    if (value === undefined) delete process.env[name];
-    else process.env[name] = value;
-  }
-}
 
 function captureConsole(): { messages: string[]; restore: () => void } {
   const messages: string[] = [];
@@ -57,54 +40,22 @@ function recordingFetch(
   }) as unknown as typeof fetch;
 }
 
-describe("DeepSeek API-key sourcing", () => {
-  beforeAll(() => {
-    for (const name of [DEEPSEEK_API_KEY_ENV, "HARNESS__LLM__APIKEY", "LLM__APIKEY"]) {
-      savedEnv[name] = process.env[name];
-    }
-  });
-
-  beforeEach(() => {
-    clearKeyEnv();
-  });
+describe("ChatCompletionsLlmService auth wiring", () => {
+  const saved = process.env.DEEPSEEK_API_KEY;
 
   afterEach(() => {
-    clearKeyEnv();
-  });
-
-  afterAll(() => {
-    restoreEnv();
-  });
-
-  it("normalizes a valid token and rejects placeholders or whitespace", () => {
-    expect(normalizeDeepSeekApiKey("  sk-abc  ")).toBe("sk-abc");
-    expect(normalizeDeepSeekApiKey("sk-abc")).toBe("sk-abc");
-    expect(normalizeDeepSeekApiKey("")).toBeUndefined();
-    expect(normalizeDeepSeekApiKey("   ")).toBeUndefined();
-    expect(normalizeDeepSeekApiKey("sk-abc def")).toBeUndefined();
-    expect(normalizeDeepSeekApiKey("undefined")).toBeUndefined();
-    expect(normalizeDeepSeekApiKey("changeme")).toBeUndefined();
-    expect(normalizeDeepSeekApiKey(undefined)).toBeUndefined();
-  });
-});
-
-describe("DeepSeekLlmService auth wiring", () => {
-  beforeEach(() => {
-    clearKeyEnv();
-  });
-
-  afterEach(() => {
-    clearKeyEnv();
+    if (saved === undefined) delete process.env.DEEPSEEK_API_KEY;
+    else process.env.DEEPSEEK_API_KEY = saved;
   });
 
   it("uses a valid explicit key as the bearer token", async () => {
     const requests: CapturedRequest[] = [];
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
     await service.boot({
       provider: "deepseek",
-      baseUrl: "https://api.deepseek.test",
+      baseUrl: "https://api.acme.test",
       apiKey: "sk-explicit-secret",
-      model: "deepseek-chat",
+      model: "alpha",
       fetch: recordingFetch(requests),
     });
 
@@ -118,13 +69,13 @@ describe("DeepSeekLlmService auth wiring", () => {
   });
 
   it("fails closed without sending a request when only the vendor variable has a key", async () => {
-    process.env[DEEPSEEK_API_KEY_ENV] = "sk-env-secret";
+    process.env.DEEPSEEK_API_KEY = "sk-env-secret";
     const requests: CapturedRequest[] = [];
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
     await service.boot({
       provider: "deepseek",
-      baseUrl: "https://api.deepseek.test",
-      model: "deepseek-chat",
+      baseUrl: "https://api.acme.test",
+      model: "alpha",
       fetch: recordingFetch(requests),
     });
 
@@ -137,29 +88,41 @@ describe("DeepSeekLlmService auth wiring", () => {
     expect(requests).toHaveLength(0);
   });
 
-  it("fails closed at boot on an invalid key", async () => {
-    const service = new DeepSeekLlmService();
-    await expect(
-      service.boot({
-        provider: "deepseek",
-        baseUrl: "https://api.deepseek.test",
-        apiKey: "sk-invalid key",
-        model: "deepseek-chat",
-      })
-    ).rejects.toBeInstanceOf(LlmServiceError);
-  });
+  it.each(["   ", "sk-invalid key", "sk-a\nb"])(
+    "[C36-send] refuses the key %j of any provider without sending a request",
+    async (apiKey) => {
+      for (const provider of ["acme", "deepseek", "openai"]) {
+        const requests: CapturedRequest[] = [];
+        const service = new ChatCompletionsLlmService();
+        await service.boot({
+          provider,
+          baseUrl: "https://api.acme.test",
+          apiKey,
+          model: "alpha",
+          fetch: recordingFetch(requests),
+        } as any);
+        await expect(
+          service.stream(
+            { messages: [{ id: "u1", role: "user", content: "hi" }] },
+            () => undefined
+          )
+        ).rejects.toBeInstanceOf(LlmServiceError);
+        expect(requests).toHaveLength(0);
+      }
+    }
+  );
 
   it("never logs the API key while booting and streaming", async () => {
     const consoleCapture = captureConsole();
     try {
       const requests: CapturedRequest[] = [];
-      const service = new DeepSeekLlmService();
+      const service = new ChatCompletionsLlmService();
       const apiKey = "sk-never-log-this-secret";
       await service.boot({
         provider: "deepseek",
-        baseUrl: "https://api.deepseek.test",
+        baseUrl: "https://api.acme.test",
         apiKey,
-        model: "deepseek-chat",
+        model: "alpha",
         fetch: recordingFetch(requests),
       });
       await service.stream(

@@ -5,7 +5,7 @@ import {
   scopedCredentialResolver,
   type EffectiveCredentialSource,
 } from "../../../../src/core/scoping/ScopedCredentialResolver";
-import { DeepSeekLlmService } from "../../../support/llm-adapters";
+import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 
 const ALLOWLIST_ENV = "HARNESS__PROVIDERS__ENV_CREDENTIALS";
 const ENV_NAME = "PAPERCLIP_API_KEY";
@@ -116,7 +116,7 @@ describe("F2 - environment credential fallback honours the operator allowlist", 
         failingStore(new NotFoundError("credential not found"))
       )
     );
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
 
     let bootError: unknown;
     try {
@@ -158,7 +158,7 @@ describe("F2 - environment credential fallback honours the operator allowlist", 
         failingStore(new NotFoundError("credential not found"))
       )
     );
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
 
     await service.boot({
       provider: "deepseek",

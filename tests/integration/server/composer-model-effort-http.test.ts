@@ -10,7 +10,7 @@ import type { LlmSelector } from "../../../src/core/llm/LlmSelector";
 import type { HarnessServer } from "../../../src/server/bootstrap";
 import { bootHarness, postJson, request, serverUrl } from "./server-support";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
-import { OpenAiCompatibleLlmService, registerAdapters } from "../../support/llm-adapters";
+import { ChatCompletionsLlmService, registerAdapters } from "../../support/llm-adapters";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-composer-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-composer-home-"));
@@ -82,7 +82,7 @@ describe("the composer's model reaches the turn", () => {
     registerAdapters(llm);
     await llm.rebind();
     // An override only takes https, so the entry itself points at the fixture and has the key.
-    class SecondService extends (OpenAiCompatibleLlmService as new () => any) {
+    class SecondService extends (ChatCompletionsLlmService as new () => any) {
       resolveConfig(explicit: any): any {
         return { ...super.resolveConfig(explicit), apiKey: "second-key" };
       }

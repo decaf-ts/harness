@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { createServer, type IncomingHttpHeaders, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { inspect } from "node:util";
-import { DeepSeekLlmService } from "../../../support/llm-adapters";
+import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 import {
   LLM_STREAM_CHANNEL,
   type LlmStreamChunk,
@@ -110,16 +110,16 @@ function captureConsole(): { messages: string[]; restore: () => void } {
   };
 }
 
-describe("DeepSeekLlmService wire contract (real HTTP loopback)", () => {
+describe("ChatCompletionsLlmService wire contract (real HTTP loopback)", () => {
   const apiKey = "sk-test-secret-do-not-log";
   const model = "deepseek-chat";
 
   let bus: EventBus;
-  let service: InstanceType<typeof DeepSeekLlmService>;
+  let service: InstanceType<typeof ChatCompletionsLlmService>;
   let loopback: LoopbackServer | undefined;
 
   const boot = async (baseUrl: string): Promise<void> => {
-    service = new DeepSeekLlmService();
+    service = new ChatCompletionsLlmService();
     await service.boot({
       provider: "deepseek",
       baseUrl,
@@ -141,7 +141,7 @@ describe("DeepSeekLlmService wire contract (real HTTP loopback)", () => {
     bus.clear();
   });
 
-  it("POSTs the OpenAI-compatible chat body with tools and DeepSeek extensions", async () => {
+  it("POSTs the OpenAI-compatible chat body with tools, and the effort of an id that takes one", async () => {
     loopback = await startLoopback((_request, response) => {
       writeSse(response, [
         { id: "1", model, choices: [{ index: 0, delta: { content: "ok" } }] },

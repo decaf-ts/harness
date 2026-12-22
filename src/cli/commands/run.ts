@@ -61,7 +61,7 @@ export function runCommand(): Command {
     .argument("[prompt...]", "prompt text; reads stdin when omitted")
     .option("-s, --session <id>", "resume or open a session with this id")
     .option("-t, --title <title>", "session title for a new session")
-    .option("-p, --provider <provider>", "LLM provider id (deepseek, mock, ...)")
+    .option("-p, --provider <provider>", "LLM provider id: a registered one, or mock")
     .option("-m, --model <model>", "model id override")
     .option("--max-steps <count>", "maximum agent steps for the turn")
     .option("--persistence <adapter>", 'persistence adapter: "fs" or "ram"')

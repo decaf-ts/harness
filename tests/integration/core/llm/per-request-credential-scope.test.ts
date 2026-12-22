@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { inspect } from "node:util";
-import { DeepSeekLlmService } from "../../../support/llm-adapters";
+import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 import { LlmCredentialError } from "../../../../src/core/credentials";
 import { EventBus } from "../../../../src/core/events/EventBus";
 import {
@@ -144,7 +144,7 @@ describe("per-request LLM credential scope (DeepSeek provider + real scoping)", 
   async function bootService(
     fetchImpl: typeof fetch = recordingFetch(calls)
   ): Promise<{
-    service: InstanceType<typeof DeepSeekLlmService>;
+    service: InstanceType<typeof ChatCompletionsLlmService>;
     resolver: ReturnType<typeof environmentPerRequestScopedCredentialResolver>;
   }> {
     const fallback = environmentScopedCredentialResolver(
@@ -158,7 +158,7 @@ describe("per-request LLM credential scope (DeepSeek provider + real scoping)", 
       { organizationId: DEFAULT_ORGANIZATION_ID },
       ENV
     );
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
     await service.boot({
       provider: PROVIDER,
       baseUrl: BASE_URL,
@@ -383,7 +383,7 @@ describe("per-request LLM credential scope (DeepSeek provider + real scoping)", 
           return "sk-boot-default-secret";
         },
       };
-      const service = new DeepSeekLlmService();
+      const service = new ChatCompletionsLlmService();
       await service.boot({
         provider: PROVIDER,
         baseUrl: BASE_URL,

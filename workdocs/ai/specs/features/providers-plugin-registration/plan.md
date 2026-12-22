@@ -13,7 +13,7 @@ After this ships the selector lists only providers the user registered (or the o
 This reuses the providers plugin's rows and tables (`HarnessProviderSettings` renamed `CustomProvider`, `HarnessProviderDefault` renamed `ProviderDefault`) and its egress-checked `/models` call. Rules that change an outcome run in `LlmSelector`, `resolveLlmConfig` and `ProvidersService`, all reached by jest.
 
 1. boot -> `LlmSelector` (exists) - binds the adapter of the configured provider, or an unbound service that fails on stream; never fails the boot (door 2)
-2. plugin activation -> `ProvidersPlugin` (exists) - builds its adapters from the host's core module (door 1) and registers them without listing anything, then registers the saved rows
+2. plugin activation -> `ProvidersPlugin` (exists) - builds its adapter from the host's core module (door 1) and registers them without listing anything, then registers the saved rows
 3. `Bootstrap` (exists) - after `activateAll`, rebinds an unbound selector
 4. `POST /providers/models` -> `ProvidersService` (exists) - lists the host's `/models` through the egress policy (door 3)
 5. out: `GET /ai/providers` -> the composer and the providers screen (door 4) read the registered rows and their chosen models
@@ -62,8 +62,8 @@ New: the `protocol` field and the `CustomProviderModel` records, stored inside t
 
 | One-way door | Literal shape | Alternative rejected |
 | --- | --- | --- |
-| 1. Core contract reaches the plugin | export `@decaf-ts/harness/llm` -> `src/core/llm/public.ts` (`BaseLlmService`, `ChatCompletionsClient`, `resolveLlmConfig`, credential-reference helpers, errors). The plugin imports it with `import type` only; at runtime the host passes that same module as `BundleContext.llmCore` (capability `llm`), and the plugin builds its classes with `createProviderAdapters(llmCore)` | the specifier maps in the plugin tsconfig to the built declaration `lib/types/core/llm/public.d.mts` (a source mapping fails with TS6059), so `build:prod` builds the root before the plugins. Rejected: static value import from the plugin: `@decaf-ts/harness/*` does not resolve from a built plugin (`ERR_MODULE_NOT_FOUND`), and a second copy of core would split the credential resolver and environment state |
-| 2. Adapter without listing | `LlmSelector.registerAdapter(id \| "*", ctor): () => void`; order: contribution `service`, `mock`, adapter for the id, adapter `"*"` (registered row or a configured base URL), unbound service; `LlmSelector.rebind()` | registering built-in contributions from the plugin: a contribution is listed, which is what this removes |
+| 1. Core contract reaches the plugin | export `@decaf-ts/harness/llm` -> `src/core/llm/public.ts` (`BaseLlmService`, `ChatCompletionsClient`, `resolveLlmConfig`, credential-reference helpers, errors). The plugin imports it with `import type` only; at runtime the host passes that same module as `BundleContext.llmCore` (capability `llm`), and the plugin builds its one class with `createChatCompletionsAdapter(llmCore)` | the specifier maps in the plugin tsconfig to the built declaration `lib/types/core/llm/public.d.mts` (a source mapping fails with TS6059), so `build:prod` builds the root before the plugins. Rejected: static value import from the plugin: `@decaf-ts/harness/*` does not resolve from a built plugin (`ERR_MODULE_NOT_FOUND`), and a second copy of core would split the credential resolver and environment state |
+| 2. Adapter without listing | `LlmSelector.registerAdapter(id \| "*", ctor): () => void`; the plugin registers one adapter, `ChatCompletionsLlmService` (protocol `openai-completions`), as `"*"`, and none under a vendor id (owner, 2026-12-22); order: contribution `service`, `mock`, adapter for the id, adapter `"*"` (registered row or a configured base URL), unbound service; `LlmSelector.rebind()` | registering built-in contributions from the plugin: a contribution is listed, which is what this removes |
 | 3. Draft model listing | `POST /providers/models` as in Surface; a stored credential goes only to the stored base URL of that row | listing by row id only: the user cannot pick models before saving |
 | 4. Screen ownership | `@decaf-ts/harness-providers/ui` exports `DcfHarnessProvidersListComponent` (`plugins/providers/src/ui/components/list/list.component.ts`: add, edit, test, remove, set default), `DcfHarnessProvidersFormComponent` (`components/form/form.component.ts`) and the moved cards; transport token `PROVIDERS_TRANSPORT`; `DcfHarnessProvidersPage` in `src/frontend/src/app/pages/settings/` is a thin page assembling them; section `providers` has `plugin: "providers"` | one plugin component that is the whole page: the app cannot assemble it differently |
 | 5. Stored provider row | `shared/models/CustomProvider` (`@table("harness_provider_settings")`) with `protocol: 'openai-completions' \| 'openai-responses' \| 'anthropic-messages' \| 'google-generative-ai'` (required, default the first) and `models: CustomProviderModel[]` `{ id (required), name?, contextWindow?, maxTokens? }`; `apiKey` is a `@transient()` form property, the row keeps `credentialRef`; no generated CRUD route (`expose("never")` from the bundle) | a second table or a second model for models or form: the owner asked for one row per provider |
@@ -91,7 +91,9 @@ The selector shows what the user or the operator explicitly configured.
    - row without credential, any address -> no authorization from the environment; env key without base URL -> no request; blank resolved credential reference -> error, no environment fallback
 7. The system SHALL keep `DEEPSEEK_API_KEY` and `OPENAI_API_KEY` out of child-process environments
 
-### S3: The vendor code is in the plugin (P1)
+### S3: The adapter is the plugin's, and no vendor code is left (P1)
+
+Owner, 2026-12-22: the vendor adapters are removed instead of moved. One adapter per protocol serves every registered provider, whatever its id.
 
 **Acceptance Criteria**
 
@@ -99,7 +101,9 @@ The selector shows what the user or the operator explicitly configured.
 9. IF no adapter exists for the configured provider THEN the boot SHALL succeed and a turn SHALL fail with `LlmServiceError` naming `@decaf-ts/harness-providers`
 10. WHEN the built server boots with the built plugin THEN a turn on a saved provider row SHALL reach the row's address with the row's credential
 11. The system SHALL enable `@decaf-ts/harness-providers` by default; disabled, `/providers` SHALL answer 404 and no row SHALL be listed
-12. The package SHALL export `@decaf-ts/harness/llm`, and `src/` SHALL contain no `DeepSeekLlmService`, `OpenAiCompatibleLlmService`, `OpenAiLlmService`, `DeepSeekHttpClient`, `DEFAULT_LLM_BASE_URLS`, `DEFAULT_LLM_MODELS`, `DEFAULT_LLM_API_KEY_ENV` or `DEFAULT_MODEL_FOR`; `LLM_MODEL_CATALOG` stays only as context-window metadata and feeds no provider list
+12. The package SHALL export `@decaf-ts/harness/llm`, and `src/` and `plugins/providers/src` SHALL contain no `DeepSeekLlmService`, `OpenAiCompatibleLlmService`, `OpenAiLlmService`, `DeepSeekHttpClient`, `DEFAULT_LLM_BASE_URLS`, `DEFAULT_LLM_MODELS`, `DEFAULT_LLM_API_KEY_ENV` or `DEFAULT_MODEL_FOR`; `LLM_MODEL_CATALOG` stays only as context-window metadata and feeds no provider list
+
+36. A key that is blank or has white space inside SHALL be refused for every provider: with 400 when it is saved, and with no request when it comes from the environment or a reference
 
 25. WHEN the plugin is disabled and enabled again at runtime THEN a turn SHALL fail naming the plugin while disabled and SHALL work after enabling, with no restart: the plugin awaits `rebind()` after registering its adapters and the selector unbinds when the active adapter is disposed
 
@@ -162,7 +166,7 @@ The selector shows what the user or the operator explicitly configured.
 
 | Assumption | Chosen default | Rationale | Confirmed? |
 | --- | --- | --- | --- |
-| Headless configuration | `HARNESS__LLM__*` keeps working, but now needs `HARNESS__LLM__BASE_URL` and `HARNESS__LLM__MODEL` | an environment key must never go to a vendor default, and no vendor default is left in core. Alternative: the plugin's DeepSeek adapter keeps a default address and model for `PROVIDER=deepseek` | n |
+| Headless configuration | `HARNESS__LLM__*` keeps working, but now needs `HARNESS__LLM__BASE_URL` and `HARNESS__LLM__MODEL` | an environment key must never go to a vendor default, and no vendor default is left anywhere | n |
 | User with only `DEEPSEEK_API_KEY` | the provider disappears; no automatic migration; `PARITY.md` and the empty state say to add it in Settings | a migration would send that key to the vendor. Alternative: seed a disabled DeepSeek row | n |
 | Saved `openai` default or session | nothing rewritten; a turn with no named provider still follows the existing fallback (first configured, or the booted one) | no data loss; adding a row with id `openai` restores it. Alternative: refuse the turn | n |
 | Old page's routing, budget, catalog and settings-form cards | moved into the plugin's `ui/`, nothing removed, behaviour unchanged (their static metadata table stays display-only) | owner: move the screen, remove nothing | y |

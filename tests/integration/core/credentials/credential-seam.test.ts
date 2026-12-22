@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { inspect } from "node:util";
 import { CredentialResolver } from "@decaf-ts/integrations/secrets";
-import { DeepSeekLlmService } from "../../../support/llm-adapters";
+import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 import {
   LLM_STREAM_CHANNEL,
   type LlmStreamChunk,
@@ -90,7 +90,7 @@ describe("LLM credentials seam (DeepSeek provider)", () => {
   it("uses the resolved credential without exposing it in headers, logs, or stream chunks", async () => {
     const calls: RecordedCall[] = [];
     const resolver = new CredentialResolver(credentialStore(SECRET));
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
     const captured = captureConsole();
     const busChunks: LlmStreamChunk[] = [];
     const subscription = bus
@@ -124,7 +124,7 @@ describe("LLM credentials seam (DeepSeek provider)", () => {
 
   it("fails closed without issuing a request when a reference has no resolver", async () => {
     const calls: RecordedCall[] = [];
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
 
     let error: unknown;
     try {
@@ -149,7 +149,7 @@ describe("LLM credentials seam (DeepSeek provider)", () => {
 
   it("fails closed without issuing a request when resolution throws", async () => {
     const calls: RecordedCall[] = [];
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
     const resolver: {
       resolve: () => Promise<string>;
     } = {
@@ -181,7 +181,7 @@ describe("LLM credentials seam (DeepSeek provider)", () => {
 
   it("fails closed without issuing a request when resolution returns an empty value", async () => {
     const calls: RecordedCall[] = [];
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
     const resolver = new CredentialResolver(credentialStore("   "));
 
     let error: unknown;
@@ -216,7 +216,7 @@ describe("LLM credentials seam (DeepSeek provider)", () => {
       },
       { cacheTtlMs: 60_000 }
     );
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
 
     await service.boot({
       provider: PROVIDER,

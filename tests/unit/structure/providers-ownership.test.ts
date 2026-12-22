@@ -16,8 +16,8 @@ function sources(folder: string): string[] {
   });
 }
 
-describe("the vendor code belongs to the providers plugin", () => {
-  it("[C12] src exports the adapter contract and holds no vendor service or default", () => {
+describe("no vendor code is left", () => {
+  it("[C12] src exports the adapter contract, and neither src nor the plugin has a vendor service or default", () => {
     expect(Object.keys(llm)).toEqual(
       expect.arrayContaining([
         "BaseLlmService",
@@ -30,7 +30,9 @@ describe("the vendor code belongs to the providers plugin", () => {
     const { exports } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
     expect(exports["./llm"].default).toBe("./lib/esm/core/llm/public.js");
     expect(
-      sources(join(ROOT, "src")).filter((path) => REMOVED.test(readFileSync(path, "utf8")))
+      [join(ROOT, "src"), join(ROOT, "plugins/providers/src")]
+        .flatMap(sources)
+        .filter((path) => REMOVED.test(readFileSync(path, "utf8")))
     ).toEqual([]);
   });
 });
