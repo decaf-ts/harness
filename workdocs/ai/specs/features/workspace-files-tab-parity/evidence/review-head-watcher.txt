@@ -1,0 +1,12 @@
+baseline_watches=3
+after_open_two_dirs=5 delta=2
+after_second_stream_dot=5 delta=2
+after_close_all=3 delta=0
+dot_only_watches=4 delta=1
+/tmp/claude-1000/s/495706334736/scratchpad/files-review.QZ3NtU/watch-probe.sh: line 56: 1581259 Killed                  curl -sN "$API/workspaces/$WSID/files/changes?dir=.&dir=lib" > "$OUT/sse-abrupt.txt" 2>&1
+after_abrupt_kill delta_before=2 delta_after=0
+deleted_dir delta_before=2 delta_after_rmdir=1 curl=alive
+final_watches=3 delta=0
+ninth_stream_status=429 body={"status":429,"error":"[FilesStreamLimitError][429] At most 8 concurrent change streams are allowed per workspace","time
+after_slot_freed_status=200
+final_after_cap_watches=3 delta=0

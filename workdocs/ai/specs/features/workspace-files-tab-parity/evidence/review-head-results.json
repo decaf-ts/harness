@@ -1,0 +1,350 @@
+{
+  "step1.tree": {
+    "ok": true,
+    "detail": {
+      "rootRows": [
+        {
+          "path": "docs",
+          "type": "directory",
+          "label": null
+        },
+        {
+          "path": "empty",
+          "type": "directory",
+          "label": null
+        },
+        {
+          "path": "node_modules",
+          "type": "directory",
+          "label": null
+        },
+        {
+          "path": "src",
+          "type": "directory",
+          "label": null
+        },
+        {
+          "path": "app.log",
+          "type": "file",
+          "label": null
+        },
+        {
+          "path": "README.md",
+          "type": "file",
+          "label": null
+        }
+      ]
+    }
+  },
+  "a11y.buttonNames": {
+    "ok": true,
+    "detail": {
+      "namesOk": 11,
+      "totalButtons": 11
+    }
+  },
+  "a11y.rowNames": {
+    "ok": false,
+    "detail": {
+      "rowNames": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    }
+  },
+  "step2.liveRefresh": {
+    "ok": true,
+    "detail": {
+      "refreshMs": 279
+    }
+  },
+  "step2.collapsedUnchanged": {
+    "ok": true,
+    "detail": {
+      "before": 8,
+      "after": 8
+    }
+  },
+  "step3.searchBefore": {
+    "ok": true,
+    "detail": {
+      "beforeDisable": [
+        "src",
+        "src/app.ts",
+        "app.log"
+      ]
+    }
+  },
+  "step3.escapeSettingsFocus": {
+    "settingsOpen": false,
+    "activeTag": "BODY",
+    "activeTestId": null,
+    "activeWithinComponent": false
+  },
+  "step3.searchAfterDisable": {
+    "ok": true,
+    "detail": {
+      "afterDisable": [
+        "node_modules",
+        "node_modules/pkg",
+        "node_modules/pkg/app-helper.js",
+        "src",
+        "src/app.ts",
+        "app.log"
+      ]
+    }
+  },
+  "step3.escapeRestoresTree": {
+    "ok": true,
+    "detail": {}
+  },
+  "step4.fileAt320": {
+    "ok": true,
+    "detail": {}
+  },
+  "step4.toggleTreeBack": {
+    "ok": true,
+    "detail": {}
+  },
+  "step4.fillOverlayHeaderReachable": true,
+  "step5.fileMenu": {
+    "ok": true,
+    "detail": {
+      "fileMenu": [
+        "workspace-files-menu-open",
+        "workspace-files-menu-reveal",
+        "workspace-files-menu-open-in",
+        "workspace-files-menu-copy-path",
+        "workspace-files-menu-chat",
+        "workspace-files-menu-download",
+        "workspace-files-menu-save-as"
+      ]
+    }
+  },
+  "step5.menuEscapeFocus": {
+    "activeTag": "BUTTON",
+    "testId": null,
+    "path": null
+  },
+  "step5.folderMenu": {
+    "ok": true,
+    "detail": {
+      "folderMenu": [
+        "workspace-files-menu-reveal",
+        "workspace-files-menu-copy-path"
+      ]
+    }
+  },
+  "step5.reveal": {
+    "ok": true,
+    "detail": {
+      "status": 201
+    }
+  },
+  "step5.openIn": {
+    "ok": true,
+    "detail": {
+      "status": 201
+    }
+  },
+  "step5.copyPath": {
+    "ok": true,
+    "detail": {
+      "clipboard": "/tmp/claude-1000/s/495706334736/scratchpad/files-review.QZ3NtU/live.20u6tw/wsui/src/app.ts",
+      "status": "Path copied"
+    }
+  },
+  "step5.addToChat": {
+    "ok": true,
+    "detail": {
+      "draft": "hello @src/app.ts world"
+    }
+  },
+  "step5.download": {
+    "ok": true,
+    "detail": {
+      "filename": "app.ts"
+    }
+  },
+  "objectUrls.afterDownload": {
+    "created": [
+      "blob:http://127.0.0.1:46412/1b8906e4-094a-4124-9fa0-4bc4e3531982"
+    ],
+    "revoked": []
+  },
+  "step6.searchLiveRows": [
+    "src",
+    "src/live-new.ts"
+  ],
+  "step6.sseOnHide": [
+    {
+      "aborted": true,
+      "url": "http://127.0.0.1:46411/workspaces/workspace-4cb953c2-001e-4055-abf2-0a3ff2c24ef0/files/changes?dir=."
+    },
+    {
+      "aborted": true,
+      "url": "http://127.0.0.1:46411/workspaces/workspace-4cb953c2-001e-4055-abf2-0a3ff2c24ef0/files/changes?dir=.&dir=src"
+    }
+  ],
+  "step6.hiddenTabStopsStream": {
+    "ok": true,
+    "detail": [
+      {
+        "aborted": true,
+        "url": "http://127.0.0.1:46411/workspaces/workspace-4cb953c2-001e-4055-abf2-0a3ff2c24ef0/files/changes?dir=."
+      },
+      {
+        "aborted": true,
+        "url": "http://127.0.0.1:46411/workspaces/workspace-4cb953c2-001e-4055-abf2-0a3ff2c24ef0/files/changes?dir=.&dir=src"
+      }
+    ]
+  },
+  "step6.ctrlPInTerminal": {
+    "termFocused": true,
+    "prevented": [],
+    "activeTab": "Terminal",
+    "filesVisible": true
+  },
+  "step6.tabSwitchPreserves": {
+    "ok": true,
+    "detail": {
+      "beforeSwitch": {
+        "search": "live",
+        "file": "src/live-new.ts"
+      },
+      "afterSwitch": {
+        "search": "live",
+        "file": "src/live-new.ts"
+      },
+      "resultsAfterClose": [
+        "src",
+        "src/live-new.ts"
+      ]
+    }
+  },
+  "step7.ctrlPInComposer": {
+    "ok": true,
+    "detail": {
+      "composerCtrlP": {
+        "prevented": [
+          true
+        ],
+        "focusedSearch": true,
+        "filesTabs": 1
+      },
+      "composerText": "draft text"
+    }
+  },
+  "escape.orderAndFocus": {
+    "esc1": {
+      "settings": false,
+      "activeTag": "BODY",
+      "activeTestId": null,
+      "within": false
+    },
+    "esc2": {
+      "inputValue": "",
+      "activeTag": "INPUT",
+      "activeTestId": null,
+      "within": true
+    }
+  },
+  "escape.focusNotBody": {
+    "ok": false,
+    "detail": {
+      "esc1": {
+        "settings": false,
+        "activeTag": "BODY",
+        "activeTestId": null,
+        "within": false
+      },
+      "esc2": {
+        "inputValue": "",
+        "activeTag": "INPUT",
+        "activeTestId": null,
+        "within": true
+      }
+    }
+  },
+  "step7.ctrlPClosed": {
+    "ok": true,
+    "detail": {
+      "prevented": [
+        true
+      ],
+      "focusedSearch": true,
+      "filesTabs": 1,
+      "activeTab": "Files"
+    }
+  },
+  "main.console": {
+    "consoleErrors": [],
+    "failedUrls": [
+      "404 GET http://127.0.0.1:46411/catalog/stream"
+    ]
+  },
+  "capture.640.light": {
+    "treeWithFile": 1,
+    "consoleErrors": [],
+    "failedUrls": [
+      "404 GET http://127.0.0.1:46411/catalog/stream"
+    ]
+  },
+  "capture.320.light": {
+    "treeWithFile": 0,
+    "consoleErrors": [],
+    "failedUrls": [
+      "404 GET http://127.0.0.1:46411/catalog/stream"
+    ]
+  },
+  "capture.640.dark": {
+    "treeWithFile": 1,
+    "consoleErrors": [],
+    "failedUrls": [
+      "404 GET http://127.0.0.1:46411/catalog/stream"
+    ]
+  },
+  "capture.320.dark": {
+    "treeWithFile": 0,
+    "consoleErrors": [],
+    "failedUrls": [
+      "404 GET http://127.0.0.1:46411/catalog/stream"
+    ]
+  },
+  "narrow.light.ctrlP": {
+    "ok": false,
+    "detail": {
+      "drawerBefore": "closed",
+      "drawer": "open",
+      "prevented": [],
+      "focusedSearch": true,
+      "activeTab": "Files"
+    }
+  },
+  "narrow.light.console": {
+    "consoleErrors": [],
+    "failedUrls": [
+      "404 GET http://127.0.0.1:46411/catalog/stream"
+    ]
+  },
+  "narrow.dark.ctrlP": {
+    "ok": false,
+    "detail": {
+      "drawerBefore": "closed",
+      "drawer": "open",
+      "prevented": [],
+      "focusedSearch": true,
+      "activeTab": "Files"
+    }
+  },
+  "narrow.dark.console": {
+    "consoleErrors": [],
+    "failedUrls": [
+      "404 GET http://127.0.0.1:46411/catalog/stream"
+    ]
+  }
+}
