@@ -25,3 +25,7 @@ subject is `DECAF-895 <summary>`.
 - Short folder and file names (2026-12-22). A component folder and its files never repeat `harness` or
   the plugin name; class names keep `DcfHarness<Name><Type>`. Applies to new code; existing code is
   renamed gradually. Rule and examples: skill `harness-ui-components`, File and folder names.
+- The settings plugin provides the settings components to the other plugins (2026-12-22): importing
+  `@decaf-ts/harness-settings/ui` is the one exception to "a plugin never imports another plugin's `ui/`".
+- Plugins that can never be turned off (2026-12-22): `LOCKED_PLUGINS` in `src/core/config.ts`, today the settings and
+  workspaces plugins. They show no switch; every other plugin keeps its own. A new name there needs the owner's word.

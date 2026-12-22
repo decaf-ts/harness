@@ -218,7 +218,11 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
           await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
         ).body;
         report.assertToEqual([], afterDisable.panels, "panels unwound on disable");
-        report.assertToEqual([], afterDisable.pages, "pages unwound on disable");
+        report.assertToEqual(
+          ["workspaces"],
+          afterDisable.pages.map((page) => page.id),
+          "pages unwound on disable; the locked workspaces plugin keeps its own"
+        );
         report.assertToEqual([], afterDisable.flow, "flow unwound on disable");
         report.assertToBeGreaterThan(
           beforeDisable.catalogRevision,

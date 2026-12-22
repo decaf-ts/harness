@@ -5,6 +5,8 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { DcfIMenuComponent, NgxMenuService } from '@decaf-ts/for-angular';
+import { generalSettingsValues } from '@decaf-ts/harness-settings/ui';
+import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
 import {
   HARNESS_PREFERENCES_API,
   HARNESS_UI_API_BASE,
@@ -111,8 +113,8 @@ describe('RootShellComponent', () => {
         {
           provide: HARNESS_PREFERENCES_API,
           useValue: {
+            generalDefaults: generalSettingsValues(), workspaceDefaults: workspaceSettingsValues(),
             settings: async () => ({ values: {} }),
-            updateSettings: async (values: Record<string, unknown>) => ({ values }),
             providerDefault: async () => null,
             setProviderDefault: async (provider: string, model?: string) => ({ provider, model }),
             uploadBrandingAsset: async () => ({ version: 1 }),

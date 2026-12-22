@@ -38,10 +38,8 @@ import {
   Dynamic,
   NgxMediaService,
 } from "@decaf-ts/for-angular";
-import {
-  DcfHarnessModalComponent,
-  DcfHarnessSettingsItemComponent,
-} from "@harness/ui";
+import { DcfHarnessModalComponent } from "@harness/ui";
+import { DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-settings/ui";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type {
   HookDialect,

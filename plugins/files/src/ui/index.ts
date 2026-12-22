@@ -7,6 +7,7 @@
  * `backend/`.
  */
 export { FilesSettings } from "../shared/models/FilesSettings";
+export { filesFormValues, filesSettingsUpdates } from "../shared/settings-form";
 export { HarnessWorkspaceFilesTab } from "./components/harness-workspace-files-tab/harness-workspace-files-tab.component";
 export type {
   IHarnessWorkspaceFilesTabTheme,

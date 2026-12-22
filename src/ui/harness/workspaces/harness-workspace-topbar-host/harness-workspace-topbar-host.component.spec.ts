@@ -7,7 +7,6 @@ import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from '../../api/harness-api
 import { OpenWithButtonComponent } from '../../open-with/open-with-button.component';
 import { HarnessPreferencesService } from '../../settings/harness-preferences.service';
 import { WorkspaceService } from '../workspace.service';
-import { DEFAULT_WORKSPACE_PREFERENCES } from '@decaf-ts/harness/shared';
 import { HarnessWorkspaceTopbarHostComponent } from './harness-workspace-topbar-host.component';
 import { registerWorkspaceTopbarEntry } from './workspace-topbar.registry';
 
@@ -77,7 +76,6 @@ describe('HarnessWorkspaceTopbarHostComponent', () => {
     };
     const preferences = {
       workspace: signal({
-        ...DEFAULT_WORKSPACE_PREFERENCES,
         defaultEditor: 'cursor.desktop',
       }),
     };

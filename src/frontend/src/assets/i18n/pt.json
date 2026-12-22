@@ -2603,7 +2603,6 @@
       "hint": "Este plugin está desligado. Ligue-o para usá-lo e alterar suas configurações.",
       "switch": "Ligar",
       "about": {
-        "settings": "Guarda as configurações gerais e de tema da aplicação.",
         "providers": "Cadastra os provedores de IA e envia as mensagens por eles.",
         "hooks": "Executa comandos (hooks) em volta do trabalho do agente.",
         "webhook": "Cria sessões a partir de webhooks assinados do GitHub.",
@@ -2981,7 +2980,7 @@
         "theme": "Tema"
       },
       "sections": {
-        "preferences": "Globais",
+        "preferences": "Gerais",
         "workspace": "Workspace",
         "files": "Menções de arquivos"
       }

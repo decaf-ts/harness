@@ -96,12 +96,21 @@ describe("plugin and skill settings are stored as models", () => {
     expect(stored("harness_general_settings")).toBe(true);
   });
 
+  it("workspace settings: own table, and the old group is copied into it once", () => {
+    // The driver does not list the plugin: it can not be turned off.
+    expect(saved.workspace).toEqual({ invalid: 400, saved: 200 });
+    expect(read.workspace).toMatchObject({ workFolder: "docs", defaultEditor: "code.desktop", sidebarActions: "icons" });
+    expect(legacy.workspace).toMatchObject({ workFolder: "old", sidebarActions: "list", defaultEditor: null });
+    expect(legacy.workspaceAfter).toEqual(legacy.workspace);
+    expect(stored("harness_workspace_settings")).toBe(true);
+  });
+
   it("git: secrets stay shown after the settings page saves and the server restarts", () => {
     expect(saved.git).toMatchObject({ before: true });
     expect(read.git).toBe(false);
   });
 
   it("no generated route reaches what decides what may run or enter", () => {
-    expect(read.generated).toEqual({ control: 200, webhook: 404, hooks: 404, skills: 404, general: 404 });
+    expect(read.generated).toEqual({ control: 200, webhook: 404, hooks: 404, skills: 404, general: 404, workspace: 404 });
   });
 });

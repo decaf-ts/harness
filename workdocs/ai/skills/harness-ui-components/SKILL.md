@@ -64,7 +64,7 @@ ui/         Angular only
 
 - `ui/` imports only `../shared`, `@decaf-ts/harness/shared`, the core
   `@harness/*` entries and `@decaf-ts/for-angular*`. Never `../backend`, never
-  another plugin's `ui/`.
+  another plugin's `ui/`, except `@decaf-ts/harness-settings/ui`: the settings plugin provides the settings components.
 - A component never owns data that must last: it goes to the server through the
   transport, and the server keeps it in a decaf `@table` model (skill
   `harness-plugin`, section 2): a setting is a field of the plugin's one settings

@@ -1,0 +1,157 @@
+/**
+ * @module harness-workspaces/shared/settings
+ * @description Rules of the values of {@link WorkspaceSettings}.
+ */
+import { WorkspaceSettingsValidationError } from "./errors";
+import {
+  DEFAULT_TURN_RAIL_THRESHOLD,
+  DEFAULT_WORK_FOLDER,
+  SIDEBAR_ACTIONS_MODES,
+  SIDEBAR_COLLAPSE_MODES,
+  type WorkspaceSettings,
+} from "./models/WorkspaceSettings";
+
+/** Values the route answers and the screens read; the id, the default model and the timestamp are not. */
+export type WorkspaceSettingsValues = Pick<
+  WorkspaceSettings,
+  "sidebarCollapse" | "sidebarActions" | "workFolder" | "turnRailThreshold"
+> & {
+  /** Application id opened by the Workspace "Open with" button, or `null`. */
+  defaultEditor: string | null;
+};
+
+/** Field of the settings the user edits. */
+export type WorkspaceSettingsField = keyof WorkspaceSettingsValues;
+
+/** Pattern a server-discovered application id must match. */
+export const APP_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,127}$/;
+
+function validationError(message: string): WorkspaceSettingsValidationError {
+  return new WorkspaceSettingsValidationError(message);
+}
+
+/**
+ * @description Normalise a work folder setting value
+ * @summary Accepts repository-relative POSIX paths, converting backslashes to
+ * forward slashes. An empty or missing value falls back to
+ * {@link DEFAULT_WORK_FOLDER}. Absolute paths, drive prefixes, empty segments,
+ * `.` and `..` segments are rejected with a {@link WorkspaceSettingsValidationError} (400).
+ * @param {unknown} value - raw work folder value.
+ * @return {string} the normalised relative path.
+ * @throws {WorkspaceSettingsValidationError} (400) when the value is not a
+ * relative path inside the repository.
+ * @function normalizeWorkFolder
+ */
+export function normalizeWorkFolder(value: unknown): string {
+  if (value === undefined || value === null) return DEFAULT_WORK_FOLDER;
+  if (typeof value !== "string") {
+    throw validationError("Work folder must be a string");
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return DEFAULT_WORK_FOLDER;
+  const normalized = trimmed.replace(/\\/g, "/");
+  if (normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized)) {
+    throw validationError(
+      "Work folder must be a relative path inside the repository"
+    );
+  }
+  const segments = normalized.split("/");
+  if (segments.some((segment) => !segment || segment === "." || segment === "..")) {
+    throw validationError(
+      "Work folder must be a relative path inside the repository"
+    );
+  }
+  return segments.join("/");
+}
+
+function normalizeTurnRailThreshold(value: unknown): number {
+  if (value === undefined || value === null || value === "") {
+    return DEFAULT_TURN_RAIL_THRESHOLD;
+  }
+  // The number input of the settings form may submit its value as text.
+  const count = typeof value === "string" ? Number(value) : value;
+  if (typeof count === "number" && Number.isInteger(count) && count >= 0) {
+    return count;
+  }
+  throw validationError("Turn rail threshold must be a whole number, 0 or higher");
+}
+
+function normalizeDefaultEditor(value: unknown): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string") {
+    throw validationError("defaultEditor must be a string or null");
+  }
+  if (!APP_ID_PATTERN.test(value)) {
+    throw validationError(
+      "defaultEditor must be an application id matching /^[a-z0-9][a-z0-9._-]{0,127}$/"
+    );
+  }
+  return value;
+}
+
+function normalizeMode<T extends string>(
+  value: unknown,
+  allowed: readonly [T, ...T[]],
+  field: string
+): T {
+  if (value === undefined || value === null || value === "") return allowed[0];
+  if (typeof value === "string" && (allowed as readonly string[]).includes(value)) {
+    return value as T;
+  }
+  throw validationError(
+    `${field} must be one of ${allowed.join(", ")}`
+  );
+}
+
+/**
+ * Reader of each field: the valid value, the default for an empty one, or a throw whose message
+ * starts with the field, which the form uses to find the row.
+ */
+const READERS: {
+  readonly [Field in WorkspaceSettingsField]: (value: unknown) => WorkspaceSettingsValues[Field];
+} = {
+  sidebarCollapse: (value) => normalizeMode(value, SIDEBAR_COLLAPSE_MODES, "sidebarCollapse"),
+  sidebarActions: (value) => normalizeMode(value, SIDEBAR_ACTIONS_MODES, "sidebarActions"),
+  workFolder: normalizeWorkFolder,
+  turnRailThreshold: normalizeTurnRailThreshold,
+  defaultEditor: normalizeDefaultEditor,
+};
+
+/** Fields of the settings the user edits. */
+export const WORKSPACE_SETTINGS_FIELDS = Object.keys(READERS) as readonly WorkspaceSettingsField[];
+
+/**
+ * @description Validate the settings fields present in a submitted document
+ * @summary Other keys are ignored.
+ * @param {unknown} input - submitted document.
+ * @return {Partial<WorkspaceSettingsValues>} the valid value of each field it has.
+ * @throws {WorkspaceSettingsValidationError} (400) an invalid field; the message starts with it.
+ * @function workspaceSettingsPatch
+ */
+export function workspaceSettingsPatch(input: unknown): Partial<WorkspaceSettingsValues> {
+  if (input === undefined || input === null) return {};
+  if (typeof input !== "object" || Array.isArray(input)) {
+    throw validationError("Workspace settings must be an object");
+  }
+  const record = input as Record<string, unknown>;
+  return Object.fromEntries(
+    WORKSPACE_SETTINGS_FIELDS.filter((field) => Object.hasOwn(record, field)).map((field) => [
+      field,
+      READERS[field](record[field]),
+    ])
+  );
+}
+
+/**
+ * @description The complete settings of a row or a partial document
+ * @param {unknown} [input] - stored row or partial document; nothing gives the defaults.
+ * @return {WorkspaceSettingsValues} every field, with its default when absent.
+ * @throws {WorkspaceSettingsValidationError} (400) an invalid field.
+ * @function workspaceSettingsValues
+ */
+export function workspaceSettingsValues(input?: unknown): WorkspaceSettingsValues {
+  return workspaceSettingsPatch({
+    ...Object.fromEntries(WORKSPACE_SETTINGS_FIELDS.map((field) => [field, undefined])),
+    ...(input as Record<string, unknown> | undefined),
+  }) as WorkspaceSettingsValues;
+}

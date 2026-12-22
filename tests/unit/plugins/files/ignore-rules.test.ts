@@ -1,9 +1,6 @@
-/**
- * @module app/models/ignore-rules.spec
- * @description The failures of the Files ignore-rule fields.
- */
-import { FilesError } from "@decaf-ts/harness-files/shared";
-import { describe, expect, it } from "vitest";
+/** The failures of the Files ignore-rule fields. */
+import "reflect-metadata";
+import { FilesError } from "../../../../plugins/files/src/shared/errors";
 import {
   ExcludedPatternsTextValidator,
   IgnoreRulesTextValidator,
@@ -11,7 +8,7 @@ import {
   parseIgnoreRulesText,
   parsePatternsText,
   parseWorkspaceIgnoreRulesText,
-} from "./ignore-rules";
+} from "../../../../plugins/files/src/shared/ignore-rules";
 
 describe("ignore rules", () => {
   it("fail with files errors and keep the message of the field", () => {

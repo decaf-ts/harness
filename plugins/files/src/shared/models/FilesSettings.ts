@@ -11,6 +11,11 @@ import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import type { FileIgnoreRuleInput, WorkspaceIgnoreFiles } from "../contracts";
+import {
+  excludedPatternsText,
+  ignoreRulesText,
+  workspaceIgnoreRulesText,
+} from "../ignore-rules";
 
 /**
  * @description Primary key of the settings singleton row
@@ -31,7 +36,9 @@ export const FILES_SETTINGS_ID = "files";
  * defaults, `openInPlace` is off so a file opens in a tab of its own by default, and
  * `updatedAt` is a millisecond timestamp refreshed on each update.
  * The class carries additive `@uimodel`/`@uielement` metadata so the files
- * settings surface can render it through the shared decaf model renderer.
+ * settings surface can render it through the shared decaf model renderer. The
+ * form edits the list fields as text, converted by `filesFormValues` and
+ * `filesSettingsUpdates`; the row keeps lists.
  * @param {ModelArg<FilesSettings>} [data] - optional initial property bag.
  * @class FilesSettings
  * @extends Model
@@ -64,7 +71,7 @@ export const FILES_SETTINGS_ID = "files";
   collapsible: true,
   props: { modelId: "files" },
 })
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-files-settings-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-files-settings-model" })
 @model()
 export class FilesSettings extends Model {
   static readonly description =
@@ -93,8 +100,10 @@ export class FilesSettings extends Model {
   /** Global file-ignore rules. */
   @prop()
   @list([String, Object])
+  @ignoreRulesText()
   @uielement("ngx-decaf-crud-field", {
     label: "harness.files.settings.ignoreFiles.label",
+    type: "text",
   })
   ignoreFiles!: FileIgnoreRuleInput[];
 
@@ -109,8 +118,10 @@ export class FilesSettings extends Model {
   /** Per-workspace ignore rules. */
   @prop()
   @list([String, Object])
+  @workspaceIgnoreRulesText()
   @uielement("ngx-decaf-crud-field", {
     label: "harness.files.settings.workspaceIgnoreFiles.label",
+    type: "text",
   })
   workspaceIgnoreFiles!: WorkspaceIgnoreFiles[];
 
@@ -125,8 +136,10 @@ export class FilesSettings extends Model {
   /** Glob patterns left out of the tree and the search. */
   @prop()
   @list([String])
+  @excludedPatternsText()
   @uielement("ngx-decaf-crud-field", {
     label: "harness.files.settings.excludedPatterns.label",
+    type: "text",
   })
   excludedPatterns?: string[];
 
@@ -151,6 +164,7 @@ export class FilesSettings extends Model {
   @list([String])
   @uielement("ngx-decaf-crud-field", {
     label: "harness.files.settings.pinnedApps.label",
+    type: "text",
   })
   pinnedApps?: string[];
 

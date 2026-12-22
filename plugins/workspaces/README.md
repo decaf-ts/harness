@@ -9,8 +9,7 @@ the session inspector.
 A **harness workspace** is a folder on the computer that an agent can browse and
 work in. It is not an npm workspace and it is not a plugin-loading root. This
 plugin contributes the browsing surfaces; the workspace registry, the files API,
-and branch coordination live in harness core, so registered workspaces remain
-usable when the plugin is disabled.
+and branch coordination live in harness core.
 
 ## What it contributes
 
@@ -20,6 +19,12 @@ usable when the plugin is disabled.
   scoped to workspace sessions. Selecting files feeds the workspace explorer and
   the `@path` reference flow.
 
+- **Workspace settings** — the Workspace group of Settings > General. `GET /workspace-settings` answers every
+  field; `PUT /workspace-settings` saves the fields of the body and keeps the others. An invalid field answers 400 with
+  a message that starts with it. The values are one row, `harness_workspace_settings`, with no generated route; until it
+  exists, the `workspace` group an earlier version kept in the harness settings is copied to it once. The one model is
+  `src/shared/models/WorkspaceSettings.ts`; a new option is a field of it and a reader in `src/shared/settings.ts`.
+
 The live `GET /plugins/:id/detail` catalogue lists the exact contribution ids
 this package registers at runtime; this README covers intent and usage.
 
@@ -28,28 +33,18 @@ this package registers at runtime; this README covers intent and usage.
 The plugin reads no environment variables. Workspace roots and allowed-root
 policy are enforced by the core workspace registry, not by this package.
 
-## Enable and disable
+## Always on
 
-The package is a `plugins/*` npm-workspace package with a `decaf.plugin` v2
-manifest. Build it, then allowlist it at boot:
+The plugin is one of the `LOCKED_PLUGINS` of `src/core/config.ts`: it is enabled on every boot and can not be turned off
+or removed. Build it with the others:
 
 ```bash
 # from harness/
 npm run build
 npm run build:plugins
-
-# boot every built plugin from compiled source in place
-npm run mmpm
-
-# or boot the web server with only this plugin allowlisted
-PLUGINS__ENABLED__0=@decaf-ts/harness-workspaces node bin/harness.cjs web
 ```
 
-The default `PLUGINS__MODE=auto` resolves to `source`, so the built package is
-read from `plugins/workspaces` in place and needs no npm-workspace symlink.
-`PLUGINS__MODE=npm` loads npm-installed modules instead. Disabling the plugin
-removes the page and inspector tab; registered workspaces and files stay in
-core. See [plugin loading modes](../../workdocs/plugin-loading-modes.md) and the
+See [plugin loading modes](../../workdocs/plugin-loading-modes.md) and the
 [plugin catalog](../../workdocs/plugin-catalog.md).
 
 ## Prerequisites
@@ -61,8 +56,7 @@ core. See [plugin loading modes](../../workdocs/plugin-loading-modes.md) and the
 
 ## Troubleshooting
 
-- **The Workspaces page is missing** — the plugin is not enabled. Add its
-  package name to `PLUGINS__ENABLED__N` and reboot, or enable it from Extensions.
+- **The Workspaces page is missing** — the package is not built. Run `npm run build:plugins` and restart.
 - **The file tree is empty** — the selected session has no workspace, or the
   workspace has not been browsed/registered yet.
 - **A path is rejected** — the core workspace policy rejected it

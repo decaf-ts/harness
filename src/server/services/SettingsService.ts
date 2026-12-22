@@ -11,7 +11,6 @@ import { asHarnessError } from "../../shared/errors";
 import { env, resolveToolGuardMode } from "../../core/config";
 import {
   normalizeSkillPreferences,
-  normalizeWorkspacePreferences,
   type BrandingTarget,
   type SkillPreferences,
 } from "../../shared/settings";
@@ -91,10 +90,10 @@ export class SettingsService extends Service {
   /**
    * @description Merge a partial settings document into the stored values
    * @summary Shallow-merges the top-level keys of the patch into the stored
-   * values. When the patch carries the `workspace` or `skills`
-   * group, the group is validated with the shared settings rules. The `preferences` and `branding`
-   * groups are never taken from a patch: the settings plugin owns those values, and the asset
-   * versions left in `branding` are written by the server only. A
+   * values. When the patch carries the `skills` group, the group is validated with the shared
+   * settings rules. The `preferences`, `branding` and `workspace` groups are never taken from a patch:
+   * the settings and workspaces plugins own those values, and the asset versions left in `branding`
+   * are written by the server only. A
    * valid `skills` group is pushed into the skill registry after it persists.
    * @param {Record<string, any>} patch - the values to merge.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
@@ -113,9 +112,7 @@ export class SettingsService extends Service {
       const incoming: Record<string, any> = { ...(patch ?? {}) };
       delete incoming.preferences;
       delete incoming.branding;
-      if (Object.prototype.hasOwnProperty.call(incoming, "workspace")) {
-        incoming.workspace = normalizeWorkspacePreferences(incoming.workspace);
-      }
+      delete incoming.workspace;
       let skillPreferences: SkillPreferences | undefined;
       if (Object.prototype.hasOwnProperty.call(incoming, "skills")) {
         skillPreferences = normalizeSkillPreferences(incoming.skills);

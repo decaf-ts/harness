@@ -98,7 +98,6 @@ import type { WorkspaceApprovalMode } from "../workspace.service";
 import { turnTelemetryByMessage } from "../workspace-turn-state";
 import { HarnessWorkspaceApprovalSelectorComponent } from "../harness-workspace-approval-selector/harness-workspace-approval-selector.component";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../api/harness-api.service";
-import { DEFAULT_HARNESS_GENERAL_VALUES } from "../../settings/harness-preferences-api";
 import { HarnessPreferencesService } from "../../settings/harness-preferences.service";
 import { isPluginActive } from "../../right-panel/harness-right-panel/plugin-activity";
 import { workspaceBranchEntry } from "../workspace-branch.registry";
@@ -258,7 +257,7 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   /** Text size of the conversation, or `null` for the default one. */
   protected readonly chatFontSize = computed(() => {
     const { fontSize } = this.preferences.general();
-    return fontSize === DEFAULT_HARNESS_GENERAL_VALUES.fontSize ? null : `${fontSize}px`;
+    return fontSize === this.preferences.generalDefaults.fontSize ? null : `${fontSize}px`;
   });
   /** How much of the tool calls the conversation shows. */
   protected readonly workDetail = computed(

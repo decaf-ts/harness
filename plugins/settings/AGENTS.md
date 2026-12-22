@@ -1,6 +1,6 @@
 # AGENTS.md - settings
 
-`@decaf-ts/harness-settings`: general and theme settings (v2 plugin, id `settings`, on by default).
+`@decaf-ts/harness-settings`: general and theme settings (v2 plugin, id `settings`, always on: `LOCKED_PLUGINS`).
 
 ## Boundaries
 
@@ -12,15 +12,16 @@
 - `src/backend/`: `GeneralSettingsService` (`harness-general-settings`) validates, merges and stores the row
   and copies the old groups of `harness-settings` once; a failed read of them throws and stores nothing.
   `GeneralSettingsController` serves `/general-settings`. The bundle closes the generated routes.
-- `src/ui/`: the page, its card, form, section, tabs, palette and upload rows. It imports only `../shared`,
-  `@harness/*`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.
+- `src/ui/`: the page, its card, item, form, section, tabs, palette and upload rows. It imports only `../shared`,
+  `@harness/*`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`. Other plugins draw their settings with
+  these components, imported from `@decaf-ts/harness-settings/ui` (hooks uses the item).
 
 ## What stays outside
 
 - The logo and favicon images, their versions and `/branding/:target`: `src/server`.
-- `ngx-decaf-harness-settings-item`, the theme and palette services and the mode buttons: `src/ui/harness`.
+- The theme and palette services and the mode buttons: `src/ui/harness`.
 - `HarnessPreferencesService` (`@harness/ui`): the store the chat, shell and sidebar read. The core names
-  the values it reads in `HarnessGeneralValues`; keep that type in step with the model.
+  the values it reads in `HarnessGeneralValues`, checked against the model where `HarnessApiClient` gives it the defaults (`generalDefaults`).
 - Workspace and Files groups drawn under the general settings: their models and storage are not of this
   plugin. `src/frontend` mounts them (`plugin-settings.registry.ts`).
 

@@ -247,6 +247,11 @@ export interface PluginLoaderConfig {
   /** Boot allowlist of package names that may activate during `activateAll()`. */
   enabled?: string[];
   /**
+   * Package names that are always allowlisted and can never be disabled, uninstalled or removed: the
+   * other lists do not apply to them.
+   */
+  locked?: readonly string[];
+  /**
    * Immutable operator boot kill-switch (config/env/CLI `plugins.disabled`).
    * It wins over every enable source (boot allowlist, patch overlay enable,
    * runtime `enable()`/`setEnabled(name, true)`) and cannot be lifted at runtime.
@@ -1777,6 +1782,7 @@ export class PluginLoaderService extends Service {
   private readonly configOverrides = new Map<string, Record<string, unknown>>();
   private restartRequirement?: { requiresRestart: boolean; restartReason?: string };
   private hardDisabled = new Set<string>();
+  private locked = new Set<string>();
   private overlayDisabled = new Set<string>();
   private patchEnabled = new Set<string>();
 
@@ -2237,6 +2243,21 @@ export class PluginLoaderService extends Service {
     return this.hardDisabled.has(name) || this.overlayDisabled.has(name);
   }
 
+  /** The names a kill-switch or uninstall list may hold: a locked plugin is never one of them. */
+  private withoutLocked(names: readonly string[] | undefined): string[] {
+    return normalizePluginNameList([...(names ?? [])]).filter((name) => !this.locked.has(name));
+  }
+
+  /** Refuses to turn off or remove a locked plugin. */
+  private assertNotLocked(name: string): void {
+    if (!this.locked.has(name)) return;
+    throw new HarnessError(
+      `Plugin "${name}" is part of the application and cannot be turned off or removed`,
+      "PluginLockedError",
+      409
+    );
+  }
+
   private isUninstalled(name: string): boolean {
     return this.uninstalledNames.has(name);
   }
@@ -2245,6 +2266,7 @@ export class PluginLoaderService extends Service {
     return new Set([
       ...(this.config.enabled ?? []),
       ...this.patchEnabled,
+      ...this.locked,
     ]);
   }
 
@@ -2368,20 +2390,15 @@ export class PluginLoaderService extends Service {
         ? { uninstalled: [...config.uninstalled] }
         : {}),
     };
-    this.hardDisabled = new Set(
-      normalizePluginNameList(config.disabled ?? [])
-    );
-    this.overlayDisabled = new Set(
-      normalizePluginNameList(config.patchDisabled ?? [])
-    );
+    this.locked = new Set(normalizePluginNameList([...(config.locked ?? [])]));
+    this.hardDisabled = new Set(this.withoutLocked(config.disabled));
+    this.overlayDisabled = new Set(this.withoutLocked(config.patchDisabled));
     this.patchEnabled = new Set(
       normalizePluginNameList(config.patchEnabled ?? [])
     );
     this.uninstalledNames.clear();
-    for (const name of config.uninstalled ?? []) {
-      if (typeof name === "string" && name.trim().length) {
-        this.uninstalledNames.add(name.trim());
-      }
+    for (const name of this.withoutLocked(config.uninstalled)) {
+      this.uninstalledNames.add(name);
     }
     this.syncConfigLists();
     const initialConfig = firstDefinedConfigMap(
@@ -3457,6 +3474,7 @@ export class PluginLoaderService extends Service {
    * disable, or persistence failures restore the previous allowlist/overlay
    * state before rethrowing. Internal shutdown, remove, and update paths keep
    * using {@link disable} directly and therefore never persist.
+   * A locked plugin cannot be turned off (409).
    * @param {string} name - the plugin package name.
    * @param {boolean} enabled - the desired state.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
@@ -3472,6 +3490,7 @@ export class PluginLoaderService extends Service {
     if (!plugin) {
       throw new PluginLoadError("A plugin name is required");
     }
+    if (!enabled) this.assertNotLocked(plugin);
     return this.withLifecycleLock(plugin, async (lock) => {
       if (enabled && this.isHardDisabled(plugin)) {
         return this.activateWithHandle(plugin, lock, args);
@@ -3554,9 +3573,9 @@ export class PluginLoaderService extends Service {
     this.assertInitialized();
     const uninstalled = new Set([
       ...this.uninstalledNames,
-      ...normalizePluginNameList(overlay.uninstalled ?? []),
+      ...this.withoutLocked(overlay.uninstalled),
     ]);
-    const disable = normalizePluginNameList(overlay.disable ?? []).filter(
+    const disable = this.withoutLocked(overlay.disable).filter(
       (name) => !uninstalled.has(name)
     );
     const disableSet = new Set(disable);
@@ -3908,6 +3927,7 @@ export class PluginLoaderService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<PluginStatus> {
     const { log } = (await this.logCtx(args, "remove", true)).for(this.remove);
+    this.assertNotLocked(name);
     return this.withLifecycleLock(name, async (lock) => {
       const entry = await this.entry(name, ...args);
       const directory = resolve(entry.plugin.directory);
@@ -5530,6 +5550,7 @@ export class PluginLoaderService extends Service {
           ? entry.bundles.map((resolved) => resolved.bundle.name)
           : [...entry.plugin.manifest.bundles],
       enabled: entry.enabled,
+      ...(this.locked.has(entry.plugin.name) ? { locked: true } : {}),
       state: entry.state,
       ...(entry.plugin.manifest.capabilities
         ? { capabilities: [...entry.plugin.manifest.capabilities] }

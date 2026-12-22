@@ -43,12 +43,10 @@ import { ComponentEventNames } from "@decaf-ts/ui-decorators";
 import { HarnessApiClient } from "../../services/harness-api.client";
 import type { HarnessPluginStatus } from "../../services/harness-api.client";
 import { PageService } from "../../services/page.service";
-import {
-  DcfHarnessSettingsItemComponent,
-  HarnessPreferencesService,
-} from "@harness/ui";
+import { HarnessPreferencesService } from "@harness/ui";
 import {
   DcfHarnessSettingsFormComponent,
+  DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsPageComponent,
 } from "@decaf-ts/harness-settings/ui";
 import {
@@ -794,8 +792,6 @@ export class MainComponent {
           enabled,
         };
       applyPluginStatuses(statuses.length ? statuses : [status]);
-      // The open screens read the general settings from the store.
-      if (plugin.id === "settings" && enabled) void this.preferences.refresh();
       void getNgxToast().success(
         this.translate.instant(
           enabled ? "main.pluginEnabledToast" : "main.pluginDisabledToast",

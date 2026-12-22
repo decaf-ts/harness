@@ -8,4 +8,5 @@
 @source "../../../plugins/webhook/src/ui/**/*.{html,ts}";
 @source "../../../plugins/git/src/ui/**/*.{html,ts}";
 @source "../../../plugins/settings/src/ui/**/*.{html,ts}";
+@source "../../../plugins/workspaces/src/ui/**/*.{html,ts}";
 @source "../../../plugins/providers/src/ui/**/*.{html,ts}";

@@ -77,7 +77,11 @@ describe("harness server integration: plugin v2 activation-failure unwind", () =
         await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
       ).body;
       report.assertToEqual([], catalog.panels, "no panel leaked after failure");
-      report.assertToEqual([], catalog.pages, "no page leaked after failure");
+      report.assertToEqual(
+        ["workspaces"],
+        catalog.pages.map((page) => page.id),
+        "no page leaked after failure; the locked workspaces plugin keeps its own"
+      );
       report.assertToEqual([], catalog.flow, "no flow leaked after failure");
       report.assertToBe(
         "number",
@@ -112,8 +116,8 @@ describe("harness server integration: plugin v2 activation-failure unwind", () =
         "retry failure leaves no catalog entry"
       );
       report.assertToEqual(
-        [],
-        afterRetry.pages,
+        ["workspaces"],
+        afterRetry.pages.map((page) => page.id),
         "retry failure leaves no page entry"
       );
       report.assertToBe(

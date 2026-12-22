@@ -1,4 +1,6 @@
 import type { Context } from "@decaf-ts/core";
+import type { Model } from "@decaf-ts/decorator-validation";
+import type { FilesSettings } from "./models/FilesSettings";
 
 /**
  * @description Supported event-bus dispatch strategies
@@ -114,69 +116,41 @@ export interface WorkspaceIgnoreFiles {
   readonly ignoreFiles: FileIgnoreRuleInput[];
 }
 
+/** Fields the answer may omit; the reader then applies the default. */
+type OptionalFilesField = Exclude<
+  keyof FilesSettings,
+  keyof Model | "id" | "updatedAt" | "enabled" | "ignoreFiles" | "workspaceIgnoreFiles"
+>;
+
 /**
  * @description Resolved `@file` plugin settings
- * @summary Projected from the persisted {@link FilesSettings} singleton row.
+ * @summary The fields of the persisted {@link FilesSettings} singleton row.
  * `ignoreFilesConfigured` records whether the global list was explicitly set,
  * which distinguishes "empty on purpose" from "never configured" so the
  * built-in defaults can be applied.
- * @interface AtFileSettings
- * @property {boolean} enabled - whether `@path` mentions are active.
- * @property {FileIgnoreRuleInput[]} ignoreFiles - global ignore rules.
- * @property {boolean} [ignoreFilesConfigured] - whether the global list was explicitly saved.
- * @property {WorkspaceIgnoreFiles[]} workspaceIgnoreFiles - per-workspace rules.
- * @property {boolean} [ignorePastedMentions] - whether pasted `@` tokens are ignored.
+ * @typedef {object} AtFileSettings
  * @memberOf module:harness-files
  */
-export interface AtFileSettings {
-  /** Whether `@path` mentions are active. */
-  readonly enabled: boolean;
-  /** Global ignore rules applied to every workspace. */
-  readonly ignoreFiles: FileIgnoreRuleInput[];
-  /** Whether the global list was explicitly saved rather than defaulted. */
-  readonly ignoreFilesConfigured?: boolean;
-  /** Per-workspace ignore rules. */
-  readonly workspaceIgnoreFiles: WorkspaceIgnoreFiles[];
-  /** Whether pasted `@` tokens are treated as plain text. */
-  readonly ignorePastedMentions?: boolean;
-  /** Glob patterns left out of the tree and the search. */
-  readonly excludedPatterns?: string[];
-  /** Whether chains of single folders show as one row. */
-  readonly compactFolders?: boolean;
-  /** Whether the editor marks the lines git sees as changed. */
-  readonly gitGutter?: boolean;
-  /** Ids of the applications pinned to the first level of the row menus. */
-  readonly pinnedApps?: string[];
-  /** Whether a file opens in place in the tab instead of in a tab of its own. */
-  readonly openInPlace?: boolean;
-  /** Whether closing or leaving unsaved text asks to discard it. */
-  readonly askUnsaved?: boolean;
-}
+export type AtFileSettings = Readonly<
+  Pick<FilesSettings, "enabled" | "ignoreFiles" | "workspaceIgnoreFiles"> &
+    Partial<Pick<FilesSettings, OptionalFilesField>>
+>;
 
 /**
  * @description One field mutation accepted by the settings service
  * @summary The `PUT /files/settings` route and
  * {@link FilesSettingsService.update} only accept one `{ field, value }` pair
- * per call; `value` is typed per field.
+ * per call; `value` is typed per field. `ignoreFilesConfigured` is not one of
+ * them: saving `ignoreFiles` sets it.
  * @typedef {object} AtFileSettingsUpdate
- * @property {"enabled" | "ignoreFiles" | "workspaceIgnoreFiles" | "ignorePastedMentions" | "excludedPatterns" | "compactFolders" | "gitGutter" | "pinnedApps" | "openInPlace" | "askUnsaved"} field - the settings field to change.
- * @property {boolean | string[] | FileIgnoreRuleInput[] | WorkspaceIgnoreFiles[]} value - the new value for that field.
  * @memberOf module:harness-files
  */
-export type AtFileSettingsUpdate =
-  | { readonly field: "enabled"; readonly value: boolean }
-  | { readonly field: "ignoreFiles"; readonly value: FileIgnoreRuleInput[] }
-  | {
-      readonly field: "workspaceIgnoreFiles";
-      readonly value: WorkspaceIgnoreFiles[];
-    }
-  | { readonly field: "ignorePastedMentions"; readonly value: boolean }
-  | { readonly field: "excludedPatterns"; readonly value: string[] }
-  | { readonly field: "compactFolders"; readonly value: boolean }
-  | { readonly field: "gitGutter"; readonly value: boolean }
-  | { readonly field: "pinnedApps"; readonly value: string[] }
-  | { readonly field: "openInPlace"; readonly value: boolean }
-  | { readonly field: "askUnsaved"; readonly value: boolean };
+export type AtFileSettingsUpdate = {
+  [Field in Exclude<keyof AtFileSettings, "ignoreFilesConfigured">]: {
+    readonly field: Field;
+    readonly value: NonNullable<AtFileSettings[Field]>;
+  };
+}[Exclude<keyof AtFileSettings, "ignoreFilesConfigured">];
 
 /**
  * @description Result of one bounded workspace walk

@@ -12,11 +12,12 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { getNgxToast } from '@decaf-ts/for-angular';
-import { DEFAULT_HARNESS_GENERAL_VALUES, HarnessPreferencesService } from '@harness/ui';
+import { HarnessPreferencesService } from '@harness/ui';
 import type { HarnessGeneralValues } from '@harness/ui';
 import { HarnessBrandingAssetRowComponent, generalSettingsValues } from '@decaf-ts/harness-settings/ui';
 import { HarnessApiClient } from '../../services/harness-api.client';
 import { WORKSPACE_FILES_EXTRAS } from '@decaf-ts/harness-files/ui';
+import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
 import { MenuService } from '../../services/menu.service';
 import { SettingsMenuComponent } from '../settings-menu/settings-menu.component';
 import { PROVIDERS_TRANSPORT } from '@decaf-ts/harness-providers/ui';
@@ -70,6 +71,7 @@ describe('settings form save', () => {
     api = {
       settings: vi.fn().mockResolvedValue({ values: {} }),
       generalSettings: vi.fn().mockResolvedValue(branding('Hello')),
+      workspaceSettings: vi.fn().mockResolvedValue(workspaceSettingsValues()),
       workflowPreferences: vi.fn().mockResolvedValue(workflow('100')),
       filesSettings: vi.fn().mockResolvedValue(files(['dist'])),
       saveFilesSetting: vi.fn().mockResolvedValue(undefined),
@@ -82,7 +84,7 @@ describe('settings form save', () => {
       saveGeneral: vi.fn().mockResolvedValue(undefined),
       saveWorkspace: vi.fn().mockResolvedValue(undefined),
       saveDefaultProvider: vi.fn().mockResolvedValue(undefined),
-      general: signal<HarnessGeneralValues>({ ...DEFAULT_HARNESS_GENERAL_VALUES }) as unknown as Mock,
+      general: signal<HarnessGeneralValues>(generalSettingsValues()) as unknown as Mock,
     };
     success = vi.spyOn(getNgxToast(), 'success').mockResolvedValue(undefined as never) as unknown as Mock;
     failure = vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never) as unknown as Mock;
@@ -746,7 +748,7 @@ describe('settings form save', () => {
 
     beforeEach(() => {
       api['pluginStatuses'].mockResolvedValue([{ ...FILES, enabled: true }]);
-      api['settings'].mockResolvedValue({ values: { workspace: { workFolder: 'notes' } } });
+      api['workspaceSettings'].mockResolvedValue(workspaceSettingsValues({ workFolder: 'notes' }));
       api['providerDefault'] = vi.fn().mockResolvedValue(null);
       api['openWithApps'] = vi.fn().mockResolvedValue({ apps: [] });
       api['setProviderDefault'] = vi.fn();
@@ -872,21 +874,16 @@ describe('settings form save', () => {
       expect(input.value).toBe('typed');
     });
 
-    it('shows the switch of the settings plugin in both tabs while it is off, and keeps the other groups', async () => {
-      const SETTINGS = { name: '@decaf-ts/harness-settings', id: 'settings' };
-      api['pluginStatuses'].mockResolvedValue([{ ...SETTINGS, enabled: false }, { ...FILES, enabled: true }]);
+    it('shows no switch for the settings and workspaces plugins, whatever their status says', async () => {
+      api['pluginStatuses'].mockResolvedValue([
+        { name: '@decaf-ts/harness-settings', id: 'settings', enabled: false },
+        { name: '@decaf-ts/harness-workspaces', id: 'workspaces', enabled: false },
+        { ...FILES, enabled: true },
+      ]);
       await open('general', 'workFolder', 'notes');
-      const off = (): Element[] => [...root().querySelectorAll('[data-testid="settings-off"]')];
-      await until(() => expect(off()).toHaveLength(2));
-      expect(field('ignoreFiles')?.value).toBe('dist');
-      expect(api['generalSettings']).not.toHaveBeenCalled();
-      preferences['refresh'] = vi.fn().mockResolvedValue(undefined);
-      api['setPluginEnabled'].mockResolvedValue({ ...SETTINGS, enabled: true });
-      api['pluginStatuses'].mockResolvedValue([{ ...SETTINGS, enabled: true }, { ...FILES, enabled: true }]);
-      off()[0].querySelector<HTMLElement>('input, [role="switch"]')!.click();
       await until(() => expect(field('fontSize')?.value).toBe('14'));
-      expect(off()).toHaveLength(0);
-      expect(preferences['refresh']).toHaveBeenCalledTimes(1);
+      expect(root().querySelector('[data-testid="settings-off"]')).toBeNull();
+      expect(root().querySelectorAll('input[name="enabled"]')).toHaveLength(1);
     });
 
     it('opens with the Files plugin off, and reads its values when it is switched on', async () => {
@@ -897,7 +894,7 @@ describe('settings form save', () => {
       expect(row('workFolder').hasAttribute('hidden')).toBe(false);
       expect(api['filesSettings']).not.toHaveBeenCalled();
       type(input, 'other');
-      api['settings'].mockResolvedValue({ values: { workspace: { workFolder: 'other' } } });
+      api['workspaceSettings'].mockResolvedValue(workspaceSettingsValues({ workFolder: 'other' }));
       api['setPluginEnabled'].mockResolvedValue({ ...FILES, enabled: true });
       api['pluginStatuses'].mockResolvedValue([{ ...FILES, enabled: true }]);
       byName('enabled').click();

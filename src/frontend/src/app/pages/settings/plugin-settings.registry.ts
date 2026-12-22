@@ -36,48 +36,27 @@ import {
   type GitCommitModelOption,
 } from "@decaf-ts/harness-git/ui";
 import {
-  normalizeIgnoreFiles,
-  normalizeWorkspaceIgnoreFiles,
-  type WorkspaceIgnoreFiles,
-} from "@decaf-ts/harness-files/shared";
-import { DcfHarnessFilesExtrasComponent } from "@decaf-ts/harness-files/ui";
+  DcfHarnessFilesExtrasComponent,
+  FilesSettings,
+  filesFormValues,
+  filesSettingsUpdates,
+} from "@decaf-ts/harness-files/ui";
 import {
   HarnessError,
   SkillSettings,
-  normalizeWorkspacePreferences,
   skillPreferencesFromValues,
   skillSettingsValues,
 } from "@decaf-ts/harness/shared";
 import { GeneralSettings, SETTINGS_TABS } from "@decaf-ts/harness-settings/ui";
+import { WORKSPACE_SECTION, WorkspaceSettings } from "@decaf-ts/harness-workspaces/ui";
 import type { HarnessPreferencesService } from "@harness/ui";
 import {
   CustomCommandsClient,
   DcfHarnessCommandsSettingsComponent,
   DcfHarnessSkillsSettingsComponent,
 } from "@harness/ui";
-import type { WorkspacePreferences } from "@decaf-ts/harness/shared";
 import type { HarnessApiClient } from "../../services/harness-api.client";
 import { resolveHarnessApiToken } from "../../services/harness-api.client";
-import { FilesSettings } from "../../models/FilesSettings";
-import {
-  WorkspacePreferencesSettings,
-  decodeProviderModel,
-  encodeProviderModel,
-  setEditorOptionsFromApps,
-  setProviderModelOptions,
-  workspacePreferencesFromValues,
-} from "../../models/WorkspacePreferencesSettings";
-import {
-  idsToText,
-  parseIdsText,
-  parseIgnoreRulesText,
-  parsePatternsText,
-  parseWorkspaceIgnoreRulesText,
-  patternsToText,
-  rulesToText,
-  workspaceRulesToText,
-} from "../../models/ignore-rules";
-
 /** Constructor of a decorated settings model. */
 export type PluginSettingsModel = new (
   props?: Record<string, unknown>
@@ -151,74 +130,23 @@ let loadedTerminalSettings:
   | undefined;
 
 /** Workspace group under the general settings. */
-const WORKSPACE_SETTINGS = {
-  key: "workspace",
-  label: "settings.general.sections.workspace",
-  model: WorkspacePreferencesSettings as unknown as PluginSettingsModel,
-  load: async (api) => {
-    const document = await api.settings();
-    const workspace = normalizeWorkspacePreferences(
-      document.values?.["workspace"]
-    );
-    const providers = await api.aiProviders().catch(() => []);
-    const selected = await api.providerDefault().catch(() => null);
-    const options: Array<{ value: string; text: string }> = [];
-    for (const provider of Array.isArray(providers) ? providers : []) {
-      for (const model of provider.models ?? []) {
-        options.push({
-          value: encodeProviderModel(provider.id, model),
-          text: `${provider.label ?? provider.id} / ${model}`,
-        });
+const WORKSPACE_BLOCK: PluginSettingsEntry = {
+  ...WORKSPACE_SECTION,
+  model: WorkspaceSettings as unknown as PluginSettingsModel,
+  heading: WORKSPACE_SECTION.label,
+  autosave: true,
+  save: (api, values, preferences) =>
+    WORKSPACE_SECTION.save(
+      api,
+      values,
+      preferences ?? {
+        saveWorkspace: (patch) => api.saveWorkspaceSettings(patch),
+        saveDefaultProvider: async (provider, model) => {
+          await api.setProviderDefault(provider, model);
+        },
       }
-    }
-    if (selected) {
-      const value = encodeProviderModel(selected.provider, selected.model);
-      if (!options.some((option) => option.value === value)) {
-        options.push({
-          value,
-          text: `${selected.provider} / ${selected.model}`,
-        });
-      }
-    }
-    setProviderModelOptions(options);
-    const openWith = await api
-      .openWithApps({ quiet: true })
-      .catch(() => ({ apps: [] as Array<{ id: string; name: string; kind: string; icon: string | null }> }));
-    setEditorOptionsFromApps(
-      Array.isArray(openWith?.apps) ? openWith.apps : []
-    );
-    return {
-      defaultModel: selected
-        ? encodeProviderModel(selected.provider, selected.model)
-        : "",
-      defaultEditor: workspace.defaultEditor ?? "",
-      sidebarCollapse: workspace.sidebarCollapse,
-      sidebarActions: workspace.sidebarActions,
-      workFolder: workspace.workFolder,
-      turnRailThreshold: workspace.turnRailThreshold,
-    };
-  },
-  save: async (api, values, preferences) => {
-    const workspace: WorkspacePreferences =
-      workspacePreferencesFromValues(values);
-    if (preferences) {
-      await preferences.saveWorkspace(workspace);
-    } else {
-      await api.updateSettings({ workspace });
-    }
-    const selected = decodeProviderModel(values["defaultModel"]);
-    if (selected) {
-      if (preferences) {
-        await preferences.saveDefaultProvider(
-          selected.provider,
-          selected.model
-        );
-      } else {
-        await api.setProviderDefault(selected.provider, selected.model);
-      }
-    }
-  },
-} satisfies PluginSettingsEntry;
+    ),
+};
 
 /** Settings of the Files plugin. */
 export const FILES_SETTINGS = {
@@ -226,94 +154,21 @@ export const FILES_SETTINGS = {
   plugin: "files",
   label: "settings.general.sections.files",
   model: FilesSettings as unknown as PluginSettingsModel,
-  load: async (api) => {
-    const files = await api.filesSettings();
-    return {
-      id: "files",
-      enabled: files.enabled,
-      ignoreFiles: rulesToText(files.ignoreFiles),
-      ignoreFilesConfigured: files.ignoreFilesConfigured === true,
-      workspaceIgnoreFiles: workspaceRulesToText(files.workspaceIgnoreFiles),
-      ignorePastedMentions: files.ignorePastedMentions !== false,
-      excludedPatterns: patternsToText(
-        files.excludedPatterns ?? [".DS_Store", "Thumbs.db"]
-      ),
-      compactFolders: files.compactFolders === true,
-      gitGutter: files.gitGutter !== false,
-      pinnedApps: idsToText(files.pinnedApps ?? []),
-      openInPlace: files.openInPlace === true,
-      askUnsaved: files.askUnsaved === true,
-    };
-  },
+  load: async (api) => filesFormValues(await api.filesSettings()),
   save: async (api, values) => {
-    const current = await api.filesSettings();
-    const ignoreFiles = parseIgnoreRulesText(values["ignoreFiles"]);
-    const workspaceIgnoreFiles = parseWorkspaceIgnoreRulesText(
-      values["workspaceIgnoreFiles"]
-    );
-    const ignorePastedMentions = values["ignorePastedMentions"] === true;
-    if (
-      JSON.stringify(normalizeIgnoreFiles(ignoreFiles)) !==
-      JSON.stringify(normalizeIgnoreFiles(current.ignoreFiles ?? []))
-    ) {
-      await api.saveFilesSetting("ignoreFiles", ignoreFiles);
-    }
-    if (
-      JSON.stringify(normalizeWorkspaceIgnoreFiles(workspaceIgnoreFiles)) !==
-      JSON.stringify(
-        normalizeWorkspaceIgnoreFiles(
-          (current.workspaceIgnoreFiles ?? []) as WorkspaceIgnoreFiles[]
-        )
-      )
-    ) {
-      await api.saveFilesSetting("workspaceIgnoreFiles", workspaceIgnoreFiles);
-    }
-    if (ignorePastedMentions !== (current.ignorePastedMentions !== false)) {
-      await api.saveFilesSetting("ignorePastedMentions", ignorePastedMentions);
-    }
-    const excludedPatterns = parsePatternsText(values["excludedPatterns"]);
-    const excludedCurrent = current.excludedPatterns ?? [".DS_Store", "Thumbs.db"];
-    if (JSON.stringify(excludedPatterns) !== JSON.stringify(excludedCurrent)) {
-      await api.saveFilesSetting("excludedPatterns", excludedPatterns);
-    }
-    const compactFolders = values["compactFolders"] === true;
-    if (compactFolders !== (current.compactFolders === true)) {
-      await api.saveFilesSetting("compactFolders", compactFolders);
-    }
-    const gitGutter = values["gitGutter"] !== false;
-    if (gitGutter !== (current.gitGutter !== false)) {
-      await api.saveFilesSetting("gitGutter", gitGutter);
-    }
-    const pinnedApps = parseIdsText(values["pinnedApps"]);
-    if (JSON.stringify(pinnedApps) !== JSON.stringify(current.pinnedApps ?? [])) {
-      await api.saveFilesSetting("pinnedApps", pinnedApps);
-    }
-    const openInPlace = values["openInPlace"] === true;
-    if (openInPlace !== (current.openInPlace === true)) {
-      await api.saveFilesSetting("openInPlace", openInPlace);
-    }
-    const askUnsaved = values["askUnsaved"] === true;
-    if (askUnsaved !== (current.askUnsaved === true)) {
-      await api.saveFilesSetting("askUnsaved", askUnsaved);
+    for (const update of filesSettingsUpdates(values, await api.filesSettings())) {
+      await api.saveFilesSetting(update.field, update.value);
     }
   },
 } satisfies PluginSettingsEntry;
 
 /** Values of the Files form while its plugin is off: none of its routes answers. */
-const FILES_OFF_VALUES = {
-  id: "files",
+const FILES_OFF_VALUES = filesFormValues({
   enabled: false,
-  ignoreFiles: "",
-  ignoreFilesConfigured: false,
-  workspaceIgnoreFiles: "",
-  ignorePastedMentions: true,
-  excludedPatterns: "",
-  compactFolders: false,
-  gitGutter: true,
-  pinnedApps: "",
-  openInPlace: false,
-  askUnsaved: false,
-};
+  ignoreFiles: [],
+  workspaceIgnoreFiles: [],
+  excludedPatterns: [],
+});
 
 /** Whether the Files values of the form came from the server; the defaults are never saved. */
 let filesLoaded = false;
@@ -355,10 +210,12 @@ const FILES_BLOCK: PluginSettingsEntry = {
   },
 };
 
-/** Tabs of the settings plugin; Workspace and Files are drawn under the general settings. */
+/**
+ * Tabs of the settings plugin; Workspace and Files are drawn under the general settings. The settings and
+ * workspaces plugins cannot be turned off, so their groups name no plugin and never show a switch.
+ */
 const GENERAL_TABS: readonly PluginSettingsEntry[] = SETTINGS_TABS.map((tab) => ({
   ...tab,
-  plugin: "settings",
   model: GeneralSettings as unknown as PluginSettingsModel,
   autosave: true,
   save: (api, values, preferences, changed) =>
@@ -369,10 +226,7 @@ const GENERAL_TABS: readonly PluginSettingsEntry[] = SETTINGS_TABS.map((tab) => 
       changed
     ),
   ...(tab.key === "general" && {
-    blocks: [
-      { ...WORKSPACE_SETTINGS, heading: WORKSPACE_SETTINGS.label, autosave: true },
-      FILES_BLOCK,
-    ],
+    blocks: [WORKSPACE_BLOCK, FILES_BLOCK],
   }),
 }));
 

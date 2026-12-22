@@ -236,21 +236,10 @@ export class FilesSettingsService extends Service {
           "FilesSettingsReadError"
         );
       }
-      const defaults = defaultAtFileSettings();
       return this.repo().create(
         new FilesSettings({
           id: FILES_SETTINGS_ID,
-          enabled: defaults.enabled,
-          ignoreFiles: [...defaults.ignoreFiles],
-          ignoreFilesConfigured: defaults.ignoreFilesConfigured === true,
-          workspaceIgnoreFiles: [...defaults.workspaceIgnoreFiles],
-          ignorePastedMentions: defaults.ignorePastedMentions !== false,
-          excludedPatterns: [...DEFAULT_EXCLUDED_PATTERNS],
-          compactFolders: false,
-          gitGutter: true,
-          pinnedApps: [],
-          openInPlace: false,
-          askUnsaved: false,
+          ...defaultAtFileSettings(),
           updatedAt: Date.now(),
         }),
         ...args

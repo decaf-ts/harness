@@ -12,6 +12,7 @@ import type {
   TerminalInteractionSnapshot,
   TerminalQuestionResult,
 } from '@decaf-ts/for-angular/terminal';
+import type { AtFileSettings } from '../../files/types';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
 
 /** Live frame stream handlers consumed by the workspace service. */
@@ -125,14 +126,8 @@ export interface HarnessBudgetView {
   updatedAt: string | null;
 }
 
-/** Resolved files plugin settings as returned by `GET /files/settings`. */
-export interface HarnessFilesSettings {
-  enabled: boolean;
-  ignoreFiles: Array<any>;
-  ignoreFilesConfigured?: boolean;
-  workspaceIgnoreFiles: Array<any>;
-  ignorePastedMentions?: boolean;
-}
+/** Settings of `GET /files/settings` the chat reads. */
+export type HarnessFilesSettings = Pick<AtFileSettings, 'enabled' | 'ignorePastedMentions'>;
 
 /** Request accepted by `POST /sessions/:id/rewind`. */
 export interface WorkspaceRewindRequest {

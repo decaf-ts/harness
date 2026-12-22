@@ -37,6 +37,8 @@ function activate(
   const effects: Array<() => void> = [];
   const ctx = {
     pluginId,
+    registerModel: () => () => undefined,
+    registerController: () => () => undefined,
     effect(disposer: () => void): void {
       effects.push(disposer);
     },

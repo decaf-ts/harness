@@ -1,0 +1,24 @@
+/**
+ * @module ui/harness/testing/general-values
+ * @description General and workspace settings the specs of the core give as the defaults of the application.
+ */
+import type { HarnessGeneralValues, HarnessWorkspaceValues } from "../settings/harness-preferences-api";
+
+export const GENERAL_VALUES: Readonly<HarnessGeneralValues> = {
+  sessionPermission: "",
+  language: "",
+  fontSize: 14,
+  workDetail: "standard",
+  busySend: "queue",
+  heroHeadline: "",
+  heroBadge: "",
+  harnessName: "",
+  appTitle: "",
+};
+
+export const WORKSPACE_VALUES: Readonly<HarnessWorkspaceValues> = {
+  sidebarCollapse: "icons",
+  sidebarActions: "icons",
+  turnRailThreshold: 5,
+  defaultEditor: null,
+};

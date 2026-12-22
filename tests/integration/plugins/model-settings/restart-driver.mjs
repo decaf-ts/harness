@@ -60,6 +60,7 @@ const SKILLS = {
   watch: false,
 };
 
+const WORKSPACE = { workFolder: "docs", defaultEditor: "code.desktop" };
 const GENERAL = { language: "pt", fontSize: 18, heroHeadline: "Kept" };
 
 /** Leaves groups in the general row, as an earlier version did. */
@@ -104,6 +105,10 @@ if (phase === "save") {
     invalid: (await call("/general-settings", "PUT", { language: "en", fontSize: 99 })).status,
     saved: (await call("/general-settings", "PUT", GENERAL)).status,
   }));
+  await item("workspace", async () => ({
+    invalid: (await call("/workspace-settings", "PUT", { sidebarActions: "list", workFolder: "/abs" })).status,
+    saved: (await call("/workspace-settings", "PUT", WORKSPACE)).status,
+  }));
   await item("skills", async () => (await call("/settings", "PUT", { skills: SKILLS })).status);
   await item("git", async () => {
     const before = (await call(`${git}/config`)).body?.redactDiff;
@@ -120,6 +125,7 @@ if (phase === "read") {
   await item("skills", async () => (await call("/settings")).body?.values?.skills);
   await item("git", async () => (await call(`${git}/config`)).body?.redactDiff);
   await item("general", async () => (await call("/general-settings")).body);
+  await item("workspace", async () => (await call("/workspace-settings")).body);
   await item("generated", async () => {
     const status = async (path) => (await call(path)).status;
     return {
@@ -128,6 +134,7 @@ if (phase === "read") {
       hooks: await status("/harness-hooks-settings/hooks"),
       skills: await status("/harness-skill-settings/skills"),
       general: await status("/harness-general-settings/general"),
+      workspace: await status("/harness-workspace-settings/workspace"),
     };
   });
   // What an earlier version left: the group inside the general row, and no row of its own.
@@ -137,7 +144,10 @@ if (phase === "read") {
     await writeOldGroup(77);
     const { GeneralSettings } = await import("@decaf-ts/harness-settings/shared");
     await ModelService.forModel(GeneralSettings).delete("general");
+    const { WorkspaceSettings } = await import("@decaf-ts/harness-workspaces/shared");
+    await ModelService.forModel(WorkspaceSettings).delete("workspace");
     await writeOldGroups({
+      workspace: { sidebarActions: "list", workFolder: "old", defaultEditor: null },
       preferences: { language: "pt", fontSize: 20 },
       branding: { appTitle: "Old title", logoVersion: 2 },
     });
@@ -148,10 +158,12 @@ if (phase === "read") {
 if (phase === "legacy") {
   await item("skills", async () => (await call("/settings")).body?.values?.skills);
   await item("general", async () => (await call("/general-settings")).body);
+  await item("workspace", async () => (await call("/workspace-settings")).body);
   await item("generalAfter", async () => {
-    await writeOldGroups({ preferences: { fontSize: 11 } });
+    await writeOldGroups({ preferences: { fontSize: 11 }, workspace: { workFolder: "ignored" } });
     return (await call("/general-settings")).body;
   });
+  await item("workspaceAfter", async () => (await call("/workspace-settings")).body);
   // Moved once: what the general row says from now on is ignored.
   await item("after", async () => {
     await writeOldGroup(5);

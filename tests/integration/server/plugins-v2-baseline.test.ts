@@ -93,7 +93,11 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         catalog.body.catalogRevision,
         "catalog revision"
       );
-      report.assertToEqual([], catalog.body.pages, "no page contributions");
+      report.assertToEqual(
+        ["workspaces"],
+        catalog.body.pages.map((page) => page.id),
+        "only the page of the locked workspaces plugin"
+      );
       report.assertToEqual([], catalog.body.flow, "no flow contributions");
       report.assertToEqual([], catalog.body.theme, "no theme contributions");
       report.assertToEqual([], catalog.body.locales, "no locale contributions");

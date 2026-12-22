@@ -172,6 +172,7 @@ import {
 import { SettingsService } from "./services/SettingsService";
 import {
   DEFAULT_ENABLED_PLUGINS,
+  LOCKED_PLUGINS,
   env,
   envStringArray,
   harnessHomePath,
@@ -2032,6 +2033,7 @@ export async function bootstrapHarnessServer(
       pluginDirs: unique([...compiledPluginDirs, ...(options.pluginDirs ?? [])]),
       enabled: config.enabledPlugins,
       disabled: config.disabledPlugins,
+      locked: LOCKED_PLUGINS,
       patchEnabled: patch?.plugins?.enable ?? [],
       patchDisabled: patch?.plugins?.disable ?? [],
       adapterAlias: adapter.alias,

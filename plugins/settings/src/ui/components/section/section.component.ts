@@ -31,7 +31,7 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsItemComponent } from "@harness/ui";
+import { DcfHarnessSettingsItemComponent } from "../item/item.component";
 import type { IHarnessSettingsSectionTheme } from "./theme";
 import { harnessSettingsSectionTheme } from "./theme";
 

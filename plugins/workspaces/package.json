@@ -1,7 +1,7 @@
 {
   "name": "@decaf-ts/harness-workspaces",
   "version": "0.3.0",
-  "description": "Harness workspaces page and files inspector contributions",
+  "description": "Harness workspaces page, files inspector contributions and workspace settings",
   "type": "module",
   "main": "./lib/cjs/index.cjs",
   "types": "./lib/types/index.d.mts",
@@ -17,6 +17,39 @@
       },
       "default": "./lib/esm/index.js"
     },
+    "./shared": {
+      "import": {
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
+      },
+      "default": "./lib/esm/shared/index.js"
+    },
+    "./backend": {
+      "import": {
+        "types": "./lib/types/backend/index.d.mts",
+        "default": "./lib/esm/backend/index.js"
+      },
+      "require": {
+        "types": "./lib/types/backend/index.d.cts",
+        "default": "./lib/cjs/backend/index.cjs"
+      },
+      "default": "./lib/esm/backend/index.js"
+    },
+    "./ui": {
+      "import": {
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
+      },
+      "default": "./lib/esm/shared/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -27,7 +60,10 @@
       "apiVersion": 2,
       "id": "workspaces",
       "capabilities": [
-        "panels"
+        "panels",
+        "models",
+        "services",
+        "controllers"
       ],
       "entry": "./lib/esm/index.js"
     }
@@ -50,8 +86,24 @@
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""
   },
   "dependencies": {
+    "@decaf-ts/core": "^1.1.0",
+    "@decaf-ts/db-decorators": "^1.0.0",
+    "@decaf-ts/decoration": "^1.0.0",
+    "@decaf-ts/decorator-validation": "^1.26.1",
     "@decaf-ts/ui-decorators": "^1.8.0",
     "reflect-metadata": "^0.2.2"
+  },
+  "peerDependencies": {
+    "@decaf-ts/for-nest": "^1.2.0",
+    "@nestjs/common": "^12.5.1"
+  },
+  "peerDependenciesMeta": {
+    "@decaf-ts/for-nest": {
+      "optional": true
+    },
+    "@nestjs/common": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@decaf-ts/for-testing": "^1.4.0",

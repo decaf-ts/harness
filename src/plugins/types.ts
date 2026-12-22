@@ -550,6 +550,8 @@ export interface PluginStatus {
    * gating, which also treats in-flight transitions as not routable.
    */
   readonly enabled: boolean;
+  /** Set when the plugin is part of the application and can never be turned off or removed. */
+  readonly locked?: boolean;
   /** Trust posture for the plugin; always `"process"`. */
   readonly trustModel: PluginTrustModel;
   /** Whether an interactive tool approval channel is currently available. */

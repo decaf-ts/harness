@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/settings/harness-settings-item
+ * @module harness-settings/ui/components/item
  * @description One row of a settings card.
  * @summary Label and helper on the left, the projected control on the right. The control gets no
  * label and no helper of its own: the row draws both and names the control with them.
@@ -42,8 +42,8 @@ const CONTROL = '[role="combobox"], input:not([type="hidden"]), select, textarea
   selector: "ngx-decaf-harness-settings-item",
   standalone: true,
   imports: [DcfTranslatePipe],
-  templateUrl: "./harness-settings-item.component.html",
-  styleUrl: "./harness-settings-item.component.scss",
+  templateUrl: "./item.component.html",
+  styleUrl: "./item.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfHarnessSettingsItemComponent implements IDecafComponent {

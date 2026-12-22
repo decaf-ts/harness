@@ -15,6 +15,7 @@ import {
   request,
   serverUrl,
 } from "./server-support";
+import { LOCKED_PLUGINS } from "../../../src/core/config";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-symmetry-ws-"));
@@ -268,11 +269,18 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
           status?.id,
           `plugin ${plugin.name} reports manifest id`
         );
+        const locked = LOCKED_PLUGINS.includes(plugin.name);
         report.assertToBe(
-          false,
+          locked,
           status?.enabled,
-          `plugin ${plugin.name} starts disabled`
+          `plugin ${plugin.name} starts on only when it is locked`
         );
+        if (locked) {
+          const refused = await postJson(
+            `${baseUrl}/plugins/${encodeURIComponent(plugin.name)}/disable`
+          );
+          report.assertToBe(409, refused.status, `disable ${plugin.name} is refused`);
+        }
       }
 
       await submitReport(reporter, report, {
@@ -286,7 +294,7 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
     "STEP 2 - for every plugin, enable adds only its contributions and disable removes exactly those with monotonic revisions",
     async () => {
       const report = newReport();
-      const plugins = realPlugins();
+      const plugins = realPlugins().filter(({ name }) => !LOCKED_PLUGINS.includes(name));
       const keptKeys: string[] = [];
 
       for (const plugin of plugins) {
@@ -492,15 +500,19 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
         "built-in command contributions remain"
       );
       report.assertToEqual([], catalog.panels, "no panels remain");
-      report.assertToEqual([], catalog.pages, "no pages remain");
+      report.assertToEqual(
+        ["workspaces"],
+        catalog.pages.map((page) => page.id),
+        "only the page of the locked workspaces plugin remains"
+      );
       report.assertToEqual([], catalog.theme, "no themes remain");
       report.assertToEqual([], catalog.locales, "no locales remain");
       report.assertToEqual([], catalog.flow, "no flow contributions remain");
       report.assertToEqual([], catalog.generators, "no generators remain");
       report.assertToEqual(
-        ["openai"],
+        [],
         catalog.llmProviders.map((provider) => provider.id),
-        "only the built-in openai provider remains"
+        "no provider remains"
       );
       await submitReport(reporter, report, {
         status: 200,

@@ -1,21 +1,32 @@
 /**
- * @module app/models/WorkspacePreferencesSettings
- * @description Form model of the Workspace settings page.
- * @summary Decorated form rendered by the settings page: the default provider
- * and model selector, the default editor select, the collapsed sidebar mode,
- * the sidebar actions display mode and the work folder. The provider/model and
- * discovered-editor options come from module-level catalogues filled by the
- * registry load step before the model is constructed.
+ * @module harness-workspaces/shared/models/WorkspaceSettings
+ * @description The settings model of the plugin: the stored row and the Workspace group of the settings page.
+ * @summary One row with a fixed id, stored by `harness-workspace-settings`. The provider/model and
+ * discovered-editor options come from module-level catalogues filled when the group is loaded, before
+ * the model is constructed.
  */
 import "reflect-metadata";
+import { pk, table } from "@decaf-ts/core";
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
-import type {
-  SidebarActionsMode,
-  SidebarCollapseMode,
-  WorkspacePreferences,
-} from "@decaf-ts/harness/shared";
+import { WORKSPACE_SETTINGS_TABLE } from "../constants/tables";
+
+/** Collapsed sidebar presentation modes; the first is the default. */
+export const SIDEBAR_COLLAPSE_MODES = ["icons", "hidden"] as const;
+/** Collapsed sidebar presentation mode. */
+export type SidebarCollapseMode = (typeof SIDEBAR_COLLAPSE_MODES)[number];
+
+/** Sidebar header action display modes; the first is the default. */
+export const SIDEBAR_ACTIONS_MODES = ["icons", "list"] as const;
+/** Sidebar header action display mode. */
+export type SidebarActionsMode = (typeof SIDEBAR_ACTIONS_MODES)[number];
+
+/** Default work folder when the setting is absent or empty. */
+export const DEFAULT_WORK_FOLDER = "workdocs/ai";
+
+/** Default turn count the chat turn rail waits for. */
+export const DEFAULT_TURN_RAIL_THRESHOLD = 5;
 
 /** One provider/model select option. */
 export interface ProviderModelOption {
@@ -82,31 +93,6 @@ export function setEditorOptionsFromApps(
 }
 
 /**
- * @description Build the workspace preferences payload from submitted form values
- * @summary Normalises the empty Default editor selection (`""`, `null` or an
- * absent value) to `null` and keeps the remaining workspace fields as the
- * submitted values.
- * @param {Record<string, unknown>} values - submitted settings form values.
- * @return {WorkspacePreferences} the `PUT /settings` workspace group.
- * @function workspacePreferencesFromValues
- */
-export function workspacePreferencesFromValues(
-  values: Record<string, unknown>
-): WorkspacePreferences {
-  const editor = values["defaultEditor"];
-  return {
-    sidebarCollapse: values["sidebarCollapse"] as WorkspacePreferences["sidebarCollapse"],
-    sidebarActions: values["sidebarActions"] as WorkspacePreferences["sidebarActions"],
-    workFolder: String(values["workFolder"] ?? ""),
-    turnRailThreshold: values["turnRailThreshold"] as number,
-    defaultEditor:
-      typeof editor === "string" && editor.trim().length > 0
-        ? editor
-        : null,
-  };
-}
-
-/**
  * @description Replace the provider/model select options
  * @param {ProviderModelOption[]} options - options built from `/ai/providers`.
  * @return {void}
@@ -167,20 +153,37 @@ export function decodeProviderModel(
 }
 
 /**
- * @description Decorated Workspace preferences form model
- * @class WorkspacePreferencesSettings
- * @memberOf module:app/models/WorkspacePreferencesSettings
+ * @description Decorated workspace settings model
+ * @summary The backend closes the generated routes with `expose("never")`: the service validates
+ * and merges every write.
+ * @class WorkspaceSettings
+ * @extends Model
  */
+@table(WORKSPACE_SETTINGS_TABLE)
 @uimodel("ngx-decaf-crud-form", {
-  class: "dcfh-workspace-preferences-model",
+  class: "dcf-workspace-settings-model",
 })
 @model()
-export class WorkspacePreferencesSettings extends Model {
-  constructor(data?: ModelArg<WorkspacePreferencesSettings>) {
+export class WorkspaceSettings extends Model {
+  /** Shown in the plugin catalogue. */
+  static readonly description = "Workspace settings of the harness.";
+
+  constructor(data?: ModelArg<WorkspaceSettings>) {
     super(data);
   }
 
-  /** Selected default provider/model pair encoded as an option value. */
+  /** Fixed id of the only row. */
+  @pk()
+  @uielement("ngx-decaf-crud-field", {
+    label: "settings.general.sections.workspace",
+    hidden: ["create", "update", "read", "delete"],
+  })
+  id!: string;
+
+  /**
+   * Selected default provider/model pair encoded as an option value. The pair itself is the default of
+   * the providers (`/providers/default`); the row leaves it empty.
+   */
   @prop()
   @uielement("ngx-decaf-crud-field", {
     label: "settings.workspace.defaultModel.label",
@@ -210,18 +213,12 @@ export class WorkspacePreferencesSettings extends Model {
     helperText: "settings.workspace.sidebarCollapse.description",
     required: true,
     startEmpty: false,
-    options: [
-      {
-        value: "icons",
-        text: "settings.workspace.sidebarCollapse.options.icons",
-      },
-      {
-        value: "hidden",
-        text: "settings.workspace.sidebarCollapse.options.hidden",
-      },
-    ],
+    options: SIDEBAR_COLLAPSE_MODES.map((value) => ({
+      value,
+      text: `settings.workspace.sidebarCollapse.options.${value}`,
+    })),
   })
-  sidebarCollapse: SidebarCollapseMode = "icons";
+  sidebarCollapse: SidebarCollapseMode = SIDEBAR_COLLAPSE_MODES[0];
 
   /** How the sidebar header actions render. */
   @prop()
@@ -231,18 +228,12 @@ export class WorkspacePreferencesSettings extends Model {
     helperText: "settings.workspace.sidebarActions.description",
     required: true,
     startEmpty: false,
-    options: [
-      {
-        value: "icons",
-        text: "settings.workspace.sidebarActions.options.icons",
-      },
-      {
-        value: "list",
-        text: "settings.workspace.sidebarActions.options.list",
-      },
-    ],
+    options: SIDEBAR_ACTIONS_MODES.map((value) => ({
+      value,
+      text: `settings.workspace.sidebarActions.options.${value}`,
+    })),
   })
-  sidebarActions: SidebarActionsMode = "icons";
+  sidebarActions: SidebarActionsMode = SIDEBAR_ACTIONS_MODES[0];
 
   /** Repository-relative folder that holds project documents, skills and specs. */
   @prop()
@@ -251,7 +242,7 @@ export class WorkspacePreferencesSettings extends Model {
     type: "text",
     helperText: "settings.workspace.workFolder.description",
   })
-  workFolder: string = "workdocs/ai";
+  workFolder: string = DEFAULT_WORK_FOLDER;
 
   /** Turns a session must exceed before the chat turn rail shows. */
   @prop()
@@ -261,5 +252,9 @@ export class WorkspacePreferencesSettings extends Model {
     helperText: "settings.workspace.turnRailThreshold.description",
     min: 0,
   })
-  turnRailThreshold: number = 5;
+  turnRailThreshold: number = DEFAULT_TURN_RAIL_THRESHOLD;
+
+  /** Millisecond timestamp of the last save. */
+  @prop()
+  updatedAt!: number;
 }

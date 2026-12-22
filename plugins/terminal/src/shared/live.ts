@@ -6,7 +6,9 @@
  * event stream per page. This module declares the requests, responses and stream events without any
  * Node, Nest or Angular dependency.
  */
+import type { Model } from "@decaf-ts/decorator-validation";
 import { TERMINAL_DEFAULTS } from "./constants/defaults";
+import type { TerminalSettings } from "./models/TerminalSettings";
 
 /**
  * @description Limits and defaults of the live terminal surface
@@ -107,37 +109,12 @@ export interface TerminalStatus {
 
 /**
  * @description Flat settings document of the terminal plugin
- * @summary Answer of `GET`/`PUT /terminal/settings` and payload of the `settings` stream event.
- * @interface TerminalSettingsData
+ * @summary The fields of {@link TerminalSettings}: answer of `GET`/`PUT /terminal/settings` and payload of the `settings` stream event.
+ * @typedef {object} TerminalSettingsData
  * @category Plugins
  * @memberOf module:harness-terminal
  */
-export interface TerminalSettingsData {
-  /** Fixed singleton id, `"terminal"`. */
-  id: string;
-  /** Whether the plugin is enabled; a save that does not name it keeps it. */
-  enabled: boolean;
-  /** Whether the `ask_user_question` tool and its provider seat are active. */
-  questionsEnabled: boolean;
-  /** Question wait timeout in milliseconds. */
-  questionTimeoutMs: number;
-  /** Whether interactive approvals are enabled. */
-  approvalEnabled: boolean;
-  /** Approval wait timeout in milliseconds. */
-  approvalTimeoutMs: number;
-  /** Surface switch; kept for stored configuration and not rendered in the settings form. */
-  surfaceEnabled: boolean;
-  /** Whether the eight agent terminal tools are registered. */
-  agentTools: boolean;
-  /** Configured shell executable for terminals opened after the change. */
-  shell: string;
-  /** Configured shell arguments string for terminals opened after the change. */
-  shellArgs: string;
-  /** Configured font family for open terminals; empty uses the application code font. */
-  fontFamily: string;
-  /** Font size in pixels, bounded by {@link TERMINAL_LIVE_LIMITS.fontSize}. */
-  fontSize: number;
-}
+export type TerminalSettingsData = Omit<TerminalSettings, keyof Model>;
 
 /** Fields of {@link TerminalSettingsData} a `PUT /terminal/settings` may change. */
 export type TerminalSettingsPatch = Partial<Omit<TerminalSettingsData, "id">>;

@@ -1,8 +1,8 @@
 /**
  * @module harness-ui/settings/harness-preferences.service
  * @description Root preferences store for the general, workspace and branding settings.
- * @summary Loads the workspace group and the asset versions from `GET /settings` and the general
- * settings from the settings plugin once at boot, saves them, stores the default
+ * @summary Loads the asset versions from `GET /settings`, the workspace settings from the workspaces
+ * plugin and the general settings from the settings plugin once at boot, saves them, stores the default
  * provider/model through `PUT /providers/default`, uploads and removes the
  * logo/favicon assets, and drives the document title and favicon link from
  * Angular effects. Readers inject this singleton so saves made in Settings
@@ -23,23 +23,18 @@ import { DCF_LANG_STORAGE_KEY, NgxStorage } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import {
   DEFAULT_DOCUMENT_TITLE,
-  DEFAULT_WORKSPACE_PREFERENCES,
   brandingVersions,
-  normalizeWorkspacePreferences,
   resolveBrandingDocumentTitle,
 } from "@decaf-ts/harness/shared";
 import type {
   BrandingTarget,
   BrandingVersions,
-  WorkspacePreferences,
 } from "@decaf-ts/harness/shared";
-import {
-  DEFAULT_HARNESS_GENERAL_VALUES,
-  HARNESS_PREFERENCES_API,
-} from "./harness-preferences-api";
+import { HARNESS_PREFERENCES_API } from "./harness-preferences-api";
 import type {
   HarnessBranding,
   HarnessGeneralValues,
+  HarnessWorkspaceValues,
 } from "./harness-preferences-api";
 
 export { DEFAULT_DOCUMENT_TITLE };
@@ -58,14 +53,12 @@ export class HarnessPreferencesService {
   private readonly destroyRef = inject(DestroyRef, { optional: true });
   private readonly translate = inject(TranslateService, { optional: true });
 
-  /** Current workspace preferences group. */
-  readonly workspace = signal<WorkspacePreferences>({
-    ...DEFAULT_WORKSPACE_PREFERENCES,
-  });
+  /** Workspace settings, kept by the workspaces plugin. */
+  readonly workspace = signal<HarnessWorkspaceValues>({ ...this.api.workspaceDefaults });
   /** General settings, kept by the settings plugin. */
-  readonly general = signal<HarnessGeneralValues>({
-    ...DEFAULT_HARNESS_GENERAL_VALUES,
-  });
+  readonly general = signal<HarnessGeneralValues>({ ...this.api.generalDefaults });
+  /** Default of each general setting, given by the application. */
+  readonly generalDefaults = this.api.generalDefaults;
   private readonly versions = signal<BrandingVersions>(brandingVersions(undefined));
   /** Branding texts and asset versions. */
   readonly branding = computed<HarnessBranding>(() => {
@@ -126,7 +119,7 @@ export class HarnessPreferencesService {
   }
 
   /**
-   * @description Load the workspace group, the asset versions, the general settings and default model
+   * @description Load the workspace settings, the asset versions, the general settings and default model
    * @summary Quietly keeps the defaults when the settings read fails.
    * @return {Promise<void>} resolves once the first load settles.
    * @method
@@ -143,12 +136,14 @@ export class HarnessPreferencesService {
   private async load(): Promise<void> {
     try {
       const document = await this.api.settings();
-      this.workspace.set(
-        normalizeWorkspacePreferences(document?.values?.["workspace"])
-      );
       this.versions.set(brandingVersions(document?.values?.["branding"]));
     } catch {
       // Settings unavailable: keep the defaults.
+    }
+    try {
+      this.workspace.set(await this.api.workspaceSettings());
+    } catch {
+      // Not answered: keep the defaults.
     }
     try {
       this.general.set(await this.api.generalSettings());
@@ -165,32 +160,16 @@ export class HarnessPreferencesService {
   }
 
   /**
-   * @description Normalise and save the workspace preferences group
-   * @summary Sends the whole group including `defaultEditor`; an empty editor
-   * selection is stored as `null`.
-   * @param {Partial<WorkspacePreferences>} values - submitted workspace values.
-   * @return {Promise<WorkspacePreferences>} the stored group.
+   * @description Save some workspace settings; the server keeps the others
+   * @param {Partial<HarnessWorkspaceValues>} values - fields to change.
+   * @return {Promise<HarnessWorkspaceValues>} the stored settings.
    * @method
    */
   async saveWorkspace(
-    values: Partial<WorkspacePreferences>
-  ): Promise<WorkspacePreferences> {
-    const current = this.workspace();
-    const payload: WorkspacePreferences = {
-      sidebarCollapse: values.sidebarCollapse ?? current.sidebarCollapse,
-      sidebarActions: values.sidebarActions ?? current.sidebarActions,
-      workFolder: values.workFolder ?? current.workFolder,
-      turnRailThreshold: values.turnRailThreshold ?? current.turnRailThreshold,
-      defaultEditor:
-        values.defaultEditor === undefined
-          ? current.defaultEditor
-          : values.defaultEditor || null,
-    };
-    // The server validates the group; an invalid value rejects with 400 here.
-    const document = await this.api.updateSettings({ workspace: payload });
-    const stored = normalizeWorkspacePreferences(
-      document?.values?.["workspace"] ?? payload
-    );
+    values: Partial<HarnessWorkspaceValues>
+  ): Promise<HarnessWorkspaceValues> {
+    // The server validates the fields; an invalid value rejects with 400 here.
+    const stored = await this.api.saveWorkspaceSettings(values);
     this.workspace.set(stored);
     return stored;
   }

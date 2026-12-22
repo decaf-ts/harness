@@ -1,4 +1,4 @@
-# harness-settings-item
+# item
 
 `<ngx-decaf-harness-settings-item label="..." helperText="...">control</...>`
 (`DcfHarnessSettingsItemComponent`): one row of a settings card.
@@ -13,4 +13,4 @@
   the row adds its helper after every render instead of once.
 - A hidden library field (`[data-testid=field][hidden]`) hides the whole row.
 
-Spec: `harness-settings-item.component.spec.ts`.
+Spec: `item.component.spec.ts` (`npm run test:frontend -- "<glob>"`).

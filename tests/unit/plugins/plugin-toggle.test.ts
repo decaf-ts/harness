@@ -211,6 +211,52 @@ describe("harness plugin loader: allowlist snapshots and persisted enable/disabl
   );
 
   void itReportsOnFailure(
+    "a locked plugin stays on whatever the lists, the overlay, a toggle or a removal say",
+    async () => {
+      const report = newReport();
+      const persisted: string[] = [];
+      for (const name of ["locked-plugin", "free-plugin"]) {
+        await writePlugin(join(installRoot, name), name);
+      }
+      const loader = new PluginLoaderService();
+      loader.initialize(
+        {
+          roots: [installRoot],
+          installRoot,
+          locked: ["locked-plugin"],
+          enabled: ["free-plugin"],
+          disabled: ["locked-plugin"],
+          patchDisabled: ["locked-plugin"],
+          uninstalled: ["locked-plugin"],
+          persistEnabled: async (name) => void persisted.push(name),
+          persistUninstalled: async (name) => void persisted.push(name),
+        },
+        factory
+      );
+      const find = async (name: string) =>
+        (await loader.status()).find((status) => status.name === name);
+
+      await loader.activateAll();
+      report.assertToBe(true, (await find("locked-plugin"))?.enabled, "on in spite of every list");
+      report.assertToBe(true, (await find("locked-plugin"))?.locked, "the status says it is locked");
+      report.assertToBe(undefined, (await find("free-plugin"))?.locked, "another plugin is not");
+
+      const off = await captureAsync(() => loader.setEnabled("locked-plugin", false));
+      report.assertToBe(409, off?.code, "a toggle is refused");
+      const removed = await captureAsync(() => loader.remove("locked-plugin"));
+      report.assertToBe(409, removed?.code, "a removal is refused");
+      await loader.applyPatchOverlay({
+        disable: ["locked-plugin", "free-plugin"],
+        uninstalled: ["locked-plugin"],
+      });
+      report.assertToBe(true, (await find("locked-plugin"))?.enabled, "still on after the overlay");
+      report.assertToBe(false, (await find("free-plugin"))?.enabled, "the overlay turns the other off");
+      report.assertToEqual([], persisted, "nothing was persisted");
+      await submitReport(reporter, report, { status: 200, data: { persisted } });
+    }
+  );
+
+  void itReportsOnFailure(
     "STEP 3 - a throwing activation rolls the in-memory lists back and does not persist",
     async () => {
       const report = newReport();

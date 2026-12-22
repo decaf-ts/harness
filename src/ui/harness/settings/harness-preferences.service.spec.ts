@@ -2,19 +2,22 @@ import { TestBed } from "@angular/core/testing";
 import { TranslateService, provideTranslateService } from "@ngx-translate/core";
 import { DCF_LANG_STORAGE_KEY, NgxStorage } from "@decaf-ts/for-angular";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_HARNESS_GENERAL_VALUES, HARNESS_PREFERENCES_API } from "./harness-preferences-api";
-import type { HarnessGeneralValues } from "./harness-preferences-api";
+import { HARNESS_PREFERENCES_API } from "./harness-preferences-api";
+import type { HarnessGeneralValues, HarnessWorkspaceValues } from "./harness-preferences-api";
 import { HarnessPreferencesService } from "./harness-preferences.service";
+import { GENERAL_VALUES, WORKSPACE_VALUES } from "../testing/general-values";
 
 describe("HarnessPreferencesService general preferences", () => {
   let stored: HarnessGeneralValues;
   const saveGeneralSettings = vi.fn(async (values: Partial<HarnessGeneralValues>) => (stored = { ...stored, ...values }));
   const generalSettings = vi.fn(async () => stored);
+  const workspaceSettings = vi.fn(async (): Promise<HarnessWorkspaceValues> => ({ ...WORKSPACE_VALUES, sidebarActions: "list" }));
+  const saveWorkspaceSettings = vi.fn(async (values: Partial<HarnessWorkspaceValues>) => ({ ...WORKSPACE_VALUES, ...values }));
   let translate: TranslateService;
 
   async function start(preferences: Partial<HarnessGeneralValues>): Promise<HarnessPreferencesService> {
     saveGeneralSettings.mockClear();
-    stored = { ...DEFAULT_HARNESS_GENERAL_VALUES, ...preferences };
+    stored = { ...GENERAL_VALUES, ...preferences };
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService({ lang: "en" }),
@@ -22,6 +25,10 @@ describe("HarnessPreferencesService general preferences", () => {
           provide: HARNESS_PREFERENCES_API,
           useValue: {
             settings: async () => ({ values: { branding: { logoVersion: 2 } } }),
+            generalDefaults: GENERAL_VALUES,
+            workspaceDefaults: WORKSPACE_VALUES,
+            workspaceSettings,
+            saveWorkspaceSettings,
             generalSettings,
             providerDefault: async () => null,
             saveGeneralSettings,
@@ -55,10 +62,21 @@ describe("HarnessPreferencesService general preferences", () => {
     expect(service.general().fontSize).toBe(18);
   });
 
+  it("reads and saves the workspace settings, and keeps their defaults when they do not answer", async () => {
+    const service = await start({});
+    expect(service.workspace().sidebarActions).toBe("list");
+    await service.saveWorkspace({ sidebarCollapse: "hidden" });
+    expect(saveWorkspaceSettings).toHaveBeenCalledWith({ sidebarCollapse: "hidden" });
+    expect(service.workspace()).toEqual({ ...WORKSPACE_VALUES, sidebarCollapse: "hidden" });
+    TestBed.resetTestingModule();
+    workspaceSettings.mockRejectedValueOnce(new Error("404"));
+    expect((await start({})).workspace()).toEqual(WORKSPACE_VALUES);
+  });
+
   it("keeps the defaults and the logo while the settings plugin is off", async () => {
     generalSettings.mockRejectedValueOnce(new Error("404"));
     const service = await start({ fontSize: 18 });
-    expect(service.general()).toEqual(DEFAULT_HARNESS_GENERAL_VALUES);
+    expect(service.general()).toEqual(GENERAL_VALUES);
     expect(service.logoVersion()).toBe(2);
     translate.use("pt");
     await Promise.resolve();

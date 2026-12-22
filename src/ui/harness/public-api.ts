@@ -293,8 +293,6 @@ export {
   isValidProvider,
   looksLikeRawSecret,
 } from "./projects/scoping-validation";
-export { DcfHarnessSettingsItemComponent } from "./settings/harness-settings-item/harness-settings-item.component";
-export type { IHarnessSettingsItemTheme } from "./settings/harness-settings-item/theme";
 export { DcfHarnessSkillsSettingsComponent } from "./settings/harness-skills-settings/harness-skills-settings.component";
 export { SKILL_LIBRARY_TRANSPORT } from "./settings/harness-skills-settings/skill-library.transport";
 export { DcfHarnessCommandsSettingsComponent } from "./settings/harness-commands-settings/harness-commands-settings.component";
@@ -469,13 +467,13 @@ export type {
 } from "./shell/session-grouping";
 
 export {
-  DEFAULT_HARNESS_GENERAL_VALUES,
   HARNESS_PREFERENCES_API,
 } from "./settings/harness-preferences-api";
 export type {
   HarnessBranding,
   HarnessBrandingUpload,
   HarnessGeneralValues,
+  HarnessWorkspaceValues,
   HarnessPreferencesApi,
   HarnessPreferencesDocument,
 } from "./settings/harness-preferences-api";

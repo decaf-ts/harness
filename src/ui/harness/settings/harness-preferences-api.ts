@@ -16,8 +16,8 @@ export interface HarnessPreferencesDocument {
 }
 
 /**
- * General settings the core screens read. The settings plugin owns the model, the rules and the
- * storage; the core does not import a plugin, so it names here only what it uses.
+ * General settings the core screens read. The settings plugin owns the model, the rules, the
+ * defaults and the storage; the core does not import a plugin, so it names here only what it uses.
  */
 export interface HarnessGeneralValues {
   /** Approval mode of new sessions; empty keeps the one of the server. */
@@ -40,18 +40,20 @@ export interface HarnessGeneralValues {
   appTitle: string;
 }
 
-/** What applies until the settings plugin answers, and while it is off. */
-export const DEFAULT_HARNESS_GENERAL_VALUES: Readonly<HarnessGeneralValues> = {
-  sessionPermission: "",
-  language: "",
-  fontSize: 14,
-  workDetail: "standard",
-  busySend: "queue",
-  heroHeadline: "",
-  heroBadge: "",
-  harnessName: "",
-  appTitle: "",
-};
+/**
+ * Workspace settings the core screens read; the workspaces plugin owns the model, the rules, the
+ * defaults and the storage.
+ */
+export interface HarnessWorkspaceValues {
+  /** How the sidebar renders while collapsed. */
+  sidebarCollapse: "icons" | "hidden";
+  /** How the sidebar header actions render. */
+  sidebarActions: "icons" | "list";
+  /** The chat turn rail shows once a session has more turns than this; `0` always shows it. */
+  turnRailThreshold: number;
+  /** Application id opened by the Workspace "Open with" button, or `null`. */
+  defaultEditor: string | null;
+}
 
 /** Branding texts and the versions of the stored images. */
 export type HarnessBranding = Pick<
@@ -74,10 +76,16 @@ export interface HarnessBrandingUpload {
 export interface HarnessPreferencesApi {
   /** Read the singleton settings document. */
   settings(): Promise<HarnessPreferencesDocument>;
-  /** Merge settings values through `PUT /settings`. */
-  updateSettings(
-    values: Record<string, any>
-  ): Promise<HarnessPreferencesDocument>;
+  /** What applies until the workspaces plugin answers. */
+  readonly workspaceDefaults: Readonly<HarnessWorkspaceValues>;
+  /** Read the workspace settings. */
+  workspaceSettings(): Promise<HarnessWorkspaceValues>;
+  /** Save some workspace settings; the others keep their value. */
+  saveWorkspaceSettings(
+    values: Partial<HarnessWorkspaceValues>
+  ): Promise<HarnessWorkspaceValues>;
+  /** What applies until the settings plugin answers, and while it is off. */
+  readonly generalDefaults: Readonly<HarnessGeneralValues>;
   /** Read the general settings; rejects while the settings plugin is off. */
   generalSettings(): Promise<HarnessGeneralValues>;
   /** Save some general settings; the others keep their value. */

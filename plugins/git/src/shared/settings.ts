@@ -5,24 +5,17 @@
  * service and the settings screen.
  */
 
+import type { Model } from "@decaf-ts/decorator-validation";
+import type { GitSettings } from "./models/GitSettings.js";
+
 /** Default folder of managed worktrees, relative to the repository root. */
 export const DEFAULT_WORKTREES_PATH = ".harness/worktrees";
 
-/** Resolved settings of the git plugin. */
-export interface GitSettingsValues {
-  /** Auto-isolate every new session of a git workspace into a fresh worktree. */
-  autoIsolate: boolean;
-  /** Baseline for auto-created worktrees: the current HEAD or the remote default branch. */
-  autoBaseline: "current" | "default";
-  /** Folder of managed worktrees: relative to the repository root, or absolute. */
-  worktreesPath: string;
-  /** Register the model-facing `git_worktree` tool. */
-  agentTool: boolean;
-  /** Show Generate in the Git commit box. */
-  commitAiEnabled: boolean;
-  /** `provider/model` used for commit messages; empty means the server default. */
-  commitModel: string;
-}
+/** Resolved settings of the git plugin: the fields of {@link GitSettings} the configuration holds. */
+export type GitSettingsValues = Omit<
+  GitSettings,
+  keyof Model | "id" | "enabled" | "redactDiff" | "updatedAt"
+>;
 
 /** Default values of every git plugin setting. */
 export const DEFAULT_GIT_SETTINGS: GitSettingsValues = {

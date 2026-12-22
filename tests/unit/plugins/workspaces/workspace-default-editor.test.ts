@@ -1,17 +1,17 @@
 /**
- * @module tests/unit/plugins/open-with/workspace-default-editor.test
- * @description Workspace Default editor form option and payload proofs (C15).
+ * @module tests/unit/plugins/workspaces/workspace-default-editor.test
+ * @description Workspace Default editor form option proofs (C15).
  */
+import "reflect-metadata";
 import {
-  WorkspacePreferencesSettings,
+  WorkspaceSettings,
   editorOptionsFromApps,
   getEditorOptions,
   setEditorOptionsFromApps,
-  workspacePreferencesFromValues,
-} from "../../../../src/frontend/src/app/models/WorkspacePreferencesSettings";
+} from "../../../../plugins/workspaces/src/shared/models/WorkspaceSettings";
 
 describe("Workspace settings Default editor", () => {
-  test("C15 the workspace form lists only discovered editors and saves the chosen id", () => {
+  test("C15 the workspace form lists only discovered editors", () => {
     const apps = [
       { id: "files.desktop", name: "Files", kind: "file-manager" },
       { id: "terminal.desktop", name: "Acme Terminal", kind: "terminal" },
@@ -32,27 +32,7 @@ describe("Workspace settings Default editor", () => {
     ]);
     expect(getEditorOptions().some((option) => /files|terminal/i.test(option.value))).toBe(false);
 
-    const model = new WorkspacePreferencesSettings();
+    const model = new WorkspaceSettings();
     expect(model.defaultEditor).toBe("");
-
-    const saved = workspacePreferencesFromValues({
-      sidebarCollapse: "icons",
-      sidebarActions: "icons",
-      workFolder: "workdocs/ai",
-      turnRailThreshold: 5,
-      defaultEditor: "cursor.desktop",
-    });
-    expect(saved).toEqual({
-      sidebarCollapse: "icons",
-      sidebarActions: "icons",
-      workFolder: "workdocs/ai",
-      turnRailThreshold: 5,
-      defaultEditor: "cursor.desktop",
-    });
-    for (const empty of ["", null, undefined]) {
-      expect(
-        workspacePreferencesFromValues({ defaultEditor: empty }).defaultEditor
-      ).toBeNull();
-    }
   });
 });

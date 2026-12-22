@@ -1,5 +1,7 @@
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import type {
+  HarnessGeneralValues,
+  HarnessWorkspaceValues,
   WorkspaceApprovalRequest,
   WorkspaceSessionPermission,
 } from "@harness/ui";
@@ -44,7 +46,11 @@ import type {
   SkillCatalogEntry,
   SkillSourceView,
 } from "@decaf-ts/harness/shared";
+import type { AtFileSettings, AtFileSettingsUpdate } from "@decaf-ts/harness-files/ui";
+import { generalSettingsValues } from "@decaf-ts/harness-settings/ui";
 import type { GeneralSettingsValues } from "@decaf-ts/harness-settings/ui";
+import { workspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui";
+import type { WorkspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui";
 import { asError } from "../utils/errors";
 import { chatMessageBody } from "../transport/chat-message-body";
 import type { ChatMessageAttachment, ChatMessageModelSelection } from "../transport/chat-message-body";
@@ -431,21 +437,6 @@ export interface HarnessSettingsDocument {
   id: string;
   values: Record<string, any>;
   updatedAt: string | Date;
-}
-
-/** Files plugin settings as returned by `GET /files/settings`. */
-export interface HarnessFilesSettings {
-  enabled: boolean;
-  ignoreFiles: Array<any>;
-  ignoreFilesConfigured?: boolean;
-  workspaceIgnoreFiles: Array<any>;
-  ignorePastedMentions?: boolean;
-  excludedPatterns?: string[];
-  compactFolders?: boolean;
-  gitGutter?: boolean;
-  pinnedApps?: string[];
-  openInPlace?: boolean;
-  askUnsaved?: boolean;
 }
 
 /** One indexed workspace entry returned by `GET /files/search`. */
@@ -1160,6 +1151,10 @@ export class HarnessApiClient {
   private readonly log = Logging.for("HarnessApiClient");
   private pluginStatusesPromise: Promise<HarnessPluginStatus[]> | null = null;
   readonly baseUrl = resolveHarnessApiBase();
+  /** Defaults of the settings plugin, for the core screens (`HarnessPreferencesApi`). */
+  readonly generalDefaults: HarnessGeneralValues = generalSettingsValues();
+  /** Defaults of the workspaces plugin, for the core screens. */
+  readonly workspaceDefaults: HarnessWorkspaceValues = workspaceSettingsValues();
 
   /** List sessions newest first. */
   async listSessions(): Promise<HarnessSession[]> {
@@ -1905,6 +1900,16 @@ export class HarnessApiClient {
     return this.request<GeneralSettingsValues>("PUT", "/general-settings", values);
   }
 
+  /** Read the workspace settings of the workspaces plugin. */
+  async workspaceSettings(): Promise<WorkspaceSettingsValues> {
+    return this.request<WorkspaceSettingsValues>("GET", "/workspace-settings", undefined, { quiet: true });
+  }
+
+  /** Save some workspace settings; the others keep their value. */
+  async saveWorkspaceSettings(values: Partial<WorkspaceSettingsValues>): Promise<WorkspaceSettingsValues> {
+    return this.request<WorkspaceSettingsValues>("PUT", "/workspace-settings", values);
+  }
+
   /** List the global skills folder (`SkillLibraryTransport`). */
   skillLibrary(): Promise<SkillLibraryRow[]> {
     return this.request<SkillLibraryRow[]>("GET", "/skills/library");
@@ -2097,8 +2102,8 @@ export class HarnessApiClient {
    */
   async filesSettings(
     options: { quiet?: boolean } = {},
-  ): Promise<HarnessFilesSettings> {
-    return this.request<HarnessFilesSettings>(
+  ): Promise<AtFileSettings> {
+    return this.request<AtFileSettings>(
       "GET",
       "/files/settings",
       undefined,
@@ -2108,20 +2113,10 @@ export class HarnessApiClient {
 
   /** Update one files settings field through `PUT /files/settings`. */
   async saveFilesSetting(
-    field:
-      | "enabled"
-      | "ignoreFiles"
-      | "ignorePastedMentions"
-      | "workspaceIgnoreFiles"
-      | "excludedPatterns"
-      | "compactFolders"
-      | "gitGutter"
-      | "pinnedApps"
-      | "openInPlace"
-      | "askUnsaved",
+    field: AtFileSettingsUpdate["field"],
     value: unknown,
-  ): Promise<HarnessFilesSettings> {
-    return this.request<HarnessFilesSettings>("PUT", "/files/settings", {
+  ): Promise<AtFileSettings> {
+    return this.request<AtFileSettings>("PUT", "/files/settings", {
       field,
       value,
     });

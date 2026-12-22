@@ -18,11 +18,8 @@ import {
   Dynamic,
 } from "@decaf-ts/for-angular";
 import { THEME_PALETTES } from "@decaf-ts/harness/shared";
-import {
-  DcfHarnessSettingsItemComponent,
-  DcfHarnessThemeModeComponent,
-  ThemePaletteService,
-} from "@harness/ui";
+import { DcfHarnessThemeModeComponent, ThemePaletteService } from "@harness/ui";
+import { DcfHarnessSettingsItemComponent } from "../item/item.component";
 import { themeSettingsTheme } from "./theme";
 
 /**

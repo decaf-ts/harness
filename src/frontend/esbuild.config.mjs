@@ -26,9 +26,10 @@ export default [
       const anchor = pathToFileURL(path.join(appNodeModules, 'rxjs', 'package.json')).href;
       const peers = /^(@angular|@decaf-ts|@ionic|@ngx-translate|rxjs)(\/|$)/;
       build.onResolve({ filter: peers }, (args) => {
-        // Not an installed package: the TypeScript path maps it to `src/shared`. Plugin sources
-        // import it from outside `src/`, so the lookup below would fail in node_modules.
-        if (args.path === '@decaf-ts/harness/shared') return undefined;
+        // Source entries mapped by the TypeScript paths, not installed peers: the shared contracts and the
+        // `ui` entry of a plugin. Plugin sources import them from outside `src/`, and the lookup below would
+        // fail or take the package export, whose `./ui` serves the `shared` build without the components.
+        if (/^@decaf-ts\/(harness\/shared|harness-[^/]+\/ui(\/.*)?)$/.test(args.path)) return undefined;
         if (!args.importer || path.resolve(args.importer).startsWith(path.resolve(appRoot, '..'))) return undefined;
         const file = fileURLToPath(import.meta.resolve(args.path, anchor));
         if (fs.statSync(file).isDirectory()) return undefined;

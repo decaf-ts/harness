@@ -2698,7 +2698,6 @@
       "hint": "This plugin is off. Turn it on to use it and to change its settings.",
       "switch": "Turn on",
       "about": {
-        "settings": "Keeps the general and theme settings of the application.",
         "providers": "Registers the AI providers and runs the messages on them.",
         "hooks": "Runs command hooks around the work of the agent.",
         "webhook": "Creates sessions from signed GitHub webhooks.",
@@ -3076,7 +3075,7 @@
         "theme": "Theme"
       },
       "sections": {
-        "preferences": "Globals",
+        "preferences": "Generals",
         "workspace": "Workspace",
         "files": "File mentions"
       }

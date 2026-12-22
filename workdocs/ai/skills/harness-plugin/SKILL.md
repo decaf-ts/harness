@@ -312,11 +312,11 @@ npm --prefix plugins/<id> run test:unit
 ```
 
 Activation is allowlist-only. Install does not activate. The plugins of
-`DEFAULT_ENABLED_PLUGINS` (`src/core/config.ts`) are on in every boot; a new one there needs the owner's
-word.
+`DEFAULT_ENABLED_PLUGINS` (`src/core/config.ts`) are on in every boot, and the ones of `LOCKED_PLUGINS`
+(same file) can never be turned off; a new one in either needs the owner's word.
 
 - Config: `PLUGINS__ENABLED__0=<package-name>` (`plugins.enabled`);
-  `plugins.disabled` always wins.
+  `plugins.disabled` always wins, except over `LOCKED_PLUGINS`.
 - Runtime: `POST /plugins/<id>/enable` / `disable`, or the approval-gated model
   tool `harness_plugins` (`list|enable|disable|install|remove|update`).
 - Discovery roots: `plugins.roots` (`PLUGINS__ROOTS__N`), `process.cwd()/node_modules`,

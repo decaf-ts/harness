@@ -4,7 +4,7 @@ import type { ComponentFixture } from "@angular/core/testing";
 import { provideTranslateService } from "@ngx-translate/core";
 import { DcfCheckboxComponent, DcfInputFieldComponent, DcfSelectComponent, NgxMediaService } from "@decaf-ts/for-angular";
 import { afterEach, describe, expect, it } from "vitest";
-import { DcfHarnessSettingsItemComponent } from "./harness-settings-item.component";
+import { DcfHarnessSettingsItemComponent } from "./item.component";
 import { harnessSettingsItemTheme } from "./theme";
 
 @Component({

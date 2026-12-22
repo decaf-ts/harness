@@ -1,9 +1,6 @@
 /**
- * @module harness-board
- * @description Board plugin for the decaf harness.
- * @summary Contributes the board page, its columns, and the local board source.
- * The board itself is served by the core task engine; disabling this plugin
- * hides the board surface without touching sessions or the task store.
+ * @module harness-workspaces/backend/contracts
+ * @description Structural contracts of the harness bundle context.
  */
 
 /**
@@ -38,6 +35,8 @@ export interface HarnessBundleContext {
   readonly contributions?: ContributionRegistryLike;
   registerContribution?(contribution: PluginContributionLike): () => void;
   registerPage?(contribution: PluginContributionLike): () => void;
+  registerModel(model: unknown): () => void;
+  registerController(controller: unknown): () => void;
   effect(disposer: () => void): void;
 }
 

@@ -1,11 +1,12 @@
 /**
- * @module app/models/ignore-rules
+ * @module harness-files/shared/ignore-rules
  * @description Text conversion and validation of the Files ignore-rule fields.
  * @summary The Files settings form edits the two rule lists as text: global rules as a
  * comma-separated list (`a, b, /^regex/i`) and workspace rules as
  * `workspace: rules; workspace: rules`. This module converts between text and the backend
  * shape and provides the decorator-validation validators that reject invalid or unsafe
- * regular expressions before the form submits.
+ * regular expressions before the form submits. The validators judge text only: the stored row
+ * holds lists, which the settings service checks.
  */
 import {
   apply,
@@ -17,15 +18,14 @@ import {
   validator,
   Validator,
 } from "@decaf-ts/decorator-validation";
+import type { FileIgnoreRuleInput, WorkspaceIgnoreFiles } from "./contracts";
+import { normalizeIgnoreRule } from "./defaults";
+import { FilesValidationError } from "./errors";
 import {
   excludedPatternProblem,
-  FilesValidationError,
   MAX_EXCLUDED_PATTERN_LENGTH,
   MAX_EXCLUDED_PATTERNS,
-  normalizeIgnoreRule,
-  type FileIgnoreRuleInput,
-  type WorkspaceIgnoreFiles,
-} from "@decaf-ts/harness-files/shared";
+} from "./excluded-patterns";
 
 /** Validation key of the global ignore-rules text field. */
 const IGNORE_RULES_KEY = "filesIgnoreRulesText";
@@ -254,7 +254,7 @@ export function parseWorkspaceIgnoreRulesText(
 @validator(IGNORE_RULES_KEY)
 export class IgnoreRulesTextValidator extends Validator {
   constructor(message = "Invalid ignore rule") {
-    super(message, "string");
+    super(message, "string", Array.name);
   }
 
   hasErrors(value: string): string | undefined {
@@ -275,7 +275,7 @@ export class IgnoreRulesTextValidator extends Validator {
 @validator(WORKSPACE_IGNORE_RULES_KEY)
 export class WorkspaceIgnoreRulesTextValidator extends Validator {
   constructor(message = "Invalid workspace ignore rule") {
-    super(message, "string");
+    super(message, "string", Array.name);
   }
 
   hasErrors(value: string): string | undefined {
@@ -374,7 +374,7 @@ export function parseIdsText(text: unknown): string[] {
 @validator(EXCLUDED_PATTERNS_KEY)
 export class ExcludedPatternsTextValidator extends Validator {
   constructor(message = "Invalid excluded pattern") {
-    super(message, "string");
+    super(message, "string", Array.name);
   }
 
   hasErrors(value: string): string | undefined {

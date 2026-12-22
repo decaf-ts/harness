@@ -34,7 +34,7 @@ describe("plugin persistence model decoration metadata", () => {
     it("resolves the @uimodel form tag and class prop", () => {
       expect(Model.uiModelOf(FilesSettings)?.tag).toBe("ngx-decaf-crud-form");
       expect(Model.uiModelOf(FilesSettings)?.props?.class).toBe(
-        "dcfh-files-settings-model"
+        "dcf-files-settings-model"
       );
     });
 

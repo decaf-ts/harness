@@ -1,5 +1,5 @@
 /**
- * @module ui/harness/settings/harness-settings-item/theme
+ * @module harness-settings/ui/components/item/theme
  * @description Theme of one settings row.
  */
 
@@ -13,7 +13,7 @@
  * @property {string} required - Mark of a required control.
  * @property {string} helper - Helper text, right under the label.
  * @property {string} control - Right column: the control.
- * @memberOf module:ui/harness/settings/harness-settings-item/theme
+ * @memberOf module:harness-settings/ui/components/item/theme
  */
 export interface IHarnessSettingsItemTheme {
   readonly root: string;
@@ -28,7 +28,7 @@ export interface IHarnessSettingsItemTheme {
  * @description Theme of a settings row
  * @const harnessSettingsItemTheme
  * @type {IHarnessSettingsItemTheme}
- * @memberOf module:ui/harness/settings/harness-settings-item/theme
+ * @memberOf module:harness-settings/ui/components/item/theme
  */
 export const harnessSettingsItemTheme = {
   root: "grid w-full grid-cols-1 items-center gap-x-4 gap-y-2 has-[[role=switch]]:grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] border-b border-[var(--dcf-harness-color-border)] px-6 py-4 has-[[data-testid=field][hidden]]:hidden",
