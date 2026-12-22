@@ -14,6 +14,7 @@ import { NgComponentOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   afterEveryRender,
   computed,
   effect,
@@ -159,6 +160,12 @@ export class MainComponent {
   readonly plugin = input<HarnessPluginStatus | string | undefined>();
 
   readonly page = input<string>("settings");
+
+  /** Host element, used to reach the submit button drawn by the library form. */
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Whether the submit button had the focus when a save disabled it. */
+  private refocusSubmit = false;
 
   /** Last form-level save error message, or `null` when none is shown. */
   protected readonly submitError = signal<string | null>(null);
@@ -420,11 +427,25 @@ export class MainComponent {
     );
   }
 
-  /** Disables the submit of the mounted form and shows its loader while a save is in progress. */
+  /**
+   * Disables the submit of the mounted form and shows its loader while a save is in progress. A
+   * disabled button loses the focus to the body, so it gets the focus back when it is enabled again,
+   * unless the user focused something else meanwhile.
+   */
   private gateSubmit(): void {
     const saving = this.saving();
-    const host = this.renderer() as unknown as RendererSessionHost | undefined;
-    for (const ref of host?.ownedSession?.componentRefs ?? []) {
+    const button = this.host.nativeElement.querySelector<HTMLButtonElement>(
+      'button[type="submit"]'
+    );
+    if (saving) this.refocusSubmit ||= !!button && document.activeElement === button;
+    else if (this.refocusSubmit && button && !button.disabled) {
+      this.refocusSubmit = false;
+      if (document.activeElement === document.body) button.focus();
+    }
+    const renderer = this.renderer() as unknown as
+      | RendererSessionHost
+      | undefined;
+    for (const ref of renderer?.ownedSession?.componentRefs ?? []) {
       const form = ref.instance;
       if (!(form instanceof DcfCrudFormComponent)) continue;
       if (form.submitDisabled() === saving) continue;
