@@ -200,25 +200,30 @@ export class BrowserRuntimeService extends Service {
     }
   }
 
-  /** Resolves when no tool call runs for the session, or after `ms`: a stuck call must not block a restart. */
-  private waitIdle(sessionId: string, ms: number): Promise<void> {
-    if (!this.busy.has(sessionId)) return Promise.resolve();
+  /** Resolves when no tool call runs for the session, after `ms`, or when the session ends. */
+  private waitIdle(sessionId: string, ms: number, signal?: AbortSignal): Promise<void> {
+    if (!this.busy.has(sessionId) || signal?.aborted) return Promise.resolve();
     return new Promise((resolve) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let stop: () => void = () => undefined;
       const done = (): void => {
-        clearTimeout(timer);
+        if (timer !== undefined) clearTimeout(timer);
         stop();
+        signal?.removeEventListener("abort", done);
         resolve();
       };
-      const stop = this.subscribe((event) => {
+      stop = this.subscribe((event) => {
         if (event.type === "busy" && event.sessionId === sessionId && !event.busy) done();
       });
-      const timer = setTimeout(done, ms);
+      timer = setTimeout(done, ms);
+      signal?.addEventListener("abort", done, { once: true });
     });
   }
 
   private async restart(sessionId: string): Promise<void> {
     const lifetime = this.lifetime(sessionId);
-    await this.waitIdle(sessionId, this.options?.restartWaitMs ?? RESTART_WAIT_MS);
+    await this.waitIdle(sessionId, this.options?.restartWaitMs ?? RESTART_WAIT_MS, lifetime);
+    if (lifetime.aborted) return;
     const old = this.managers.get(sessionId);
     if (old === undefined) return;
     const tabs = old.isStarted() ? old.listTabs() : [];
@@ -230,10 +235,14 @@ export class BrowserRuntimeService extends Service {
       const reopened: string[] = [];
       for (const tab of tabs) {
         const opened = await fresh.newTab(tab.url === "about:blank" ? undefined : tab.url).catch(() => undefined);
+        if (lifetime.aborted) return;
         reopened.push(opened?.id ?? "");
       }
       const active = reopened[tabs.findIndex((tab) => tab.isActive)];
-      if (active) await fresh.switchTab(active).catch(() => undefined);
+      if (active) {
+        await fresh.switchTab(active).catch(() => undefined);
+        if (lifetime.aborted) return;
+      }
     }
     this.emit({ type: "restarted", sessionId });
   }
