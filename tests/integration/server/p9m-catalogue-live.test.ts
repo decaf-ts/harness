@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { postJson, request, serverUrl } from "./server-support";
+import { LOCKED_PLUGINS } from "../../../src/core/config";
 
 /**
  * SAA-3622 P9-M — independent, live plugin-list + live catalogue validation.
@@ -22,6 +23,9 @@ import { postJson, request, serverUrl } from "./server-support";
  * It also classifies each plugin's contribution side (backend-only,
  * frontend-only, combined) from its live catalogue surfaces and records the
  * matrix to `workdocs/screenshots/p9m/live-catalogue.json`.
+ *
+ * Every plugin is disabled again afterwards, except the `LOCKED_PLUGINS`, whose
+ * disable request must be refused with 409.
  */
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-p9m-ws-"));
@@ -405,7 +409,8 @@ describe("P9-M live plugin catalogue (SAA-3622)", () => {
       });
 
       const disabled = await postJson(`${baseUrl}/plugins/${encodeURIComponent(plugin.name)}/disable`);
-      if (![200, 201].includes(disabled.status)) {
+      const accepted = LOCKED_PLUGINS.includes(plugin.name) ? [409] : [200, 201];
+      if (!accepted.includes(disabled.status)) {
         throw new Error(`disable ${plugin.name} returned ${disabled.status}: ${disabled.text}`);
       }
     }

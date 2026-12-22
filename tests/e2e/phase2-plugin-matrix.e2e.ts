@@ -399,6 +399,11 @@ const SPECS: PluginSpec[] = [
     contributions: [],
   },
   {
+    key: "settings",
+    name: "@decaf-ts/harness-settings",
+    contributions: [],
+  },
+  {
     key: "studio-agents",
     name: "@decaf-ts/harness-studio-agents",
     route: "/studio/agents",
