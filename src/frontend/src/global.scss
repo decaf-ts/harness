@@ -465,7 +465,13 @@ select,
   border-color: var(--dcf-harness-color-border);
   color: var(--dcf-harness-fg);
 
-  &:not([class*="border-error"], [class*="border-success"]):is(:focus, :focus-within) {
+  // The error/success class of a library select sits on the inner `role="combobox"` trigger, not
+  // on the box, so also exclude a box that wraps a state-styled combobox from the focus repaint.
+  &:not(
+      [class*="border-error"],
+      [class*="border-success"],
+      :has([role="combobox"][class*="border-error"], [role="combobox"][class*="border-success"])
+    ):is(:focus, :focus-within) {
     border-color: var(--dcf-harness-alias-border-focus);
     --tw-ring-color: color-mix(in oklch, var(--dcf-harness-alias-border-focus) 30%, transparent);
   }
