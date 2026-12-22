@@ -157,14 +157,17 @@ describe('DcfAgentSettingsDrawerComponent', () => {
 
   it('renders one model renderer per supplied model and forwards each model', () => {
     const instance = new DrawerSettingsModel({ host: 'localhost' });
-    const models: AgentSettingsModel[] = [instance, DrawerSettingsModel, 'DrawerSettingsModel'];
+    // The renderer resolves a string through the model registry under the constructor's runtime
+    // name, which the test build may suffix; pass that name, not a hardcoded literal.
+    const registeredName = DrawerSettingsModel.name;
+    const models: AgentSettingsModel[] = [instance, DrawerSettingsModel, registeredName];
     const fixture = mount({ open: true, models });
     const forwarded = rendererModels(fixture);
 
     expect(forwarded).toHaveLength(3);
     expect(forwarded[0]).toBe(instance);
     expect(forwarded[1]).toBeInstanceOf(DrawerSettingsModel);
-    expect(forwarded[2]).toBe('DrawerSettingsModel');
+    expect(forwarded[2]).toBe(registeredName);
     expectTokens(query(fixture, '[data-slot="card"]'), agentSettingsDrawerTheme.card);
   });
 
