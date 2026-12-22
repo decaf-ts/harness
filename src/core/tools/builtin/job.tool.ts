@@ -11,6 +11,11 @@ import {
   type SandboxPolicyResolver,
 } from "../SandboxPolicy";
 import { assertSandboxMkdir } from "../sandboxWrite";
+import {
+  ESCALATION_PARAMETERS,
+  grantedMode,
+  withEscalationHint,
+} from "../escalation";
 import { DEFAULT_SHELL_ENV_ALLOWLIST } from "./shell.tool";
 import {
   HarnessJobService,
@@ -167,6 +172,7 @@ const CREATE_PARAMETERS: JsonSchema = {
       type: "string",
       description: "Optional one-line label shown for the job.",
     },
+    ...ESCALATION_PARAMETERS,
   },
 };
 
@@ -281,7 +287,9 @@ export class JobCreateTool extends Tool {
     const sandbox = resolveConfiguredSandbox(this.sandbox);
     let spawnArgv = argv;
     if (sandbox) {
-      const request = { sessionId: context.sessionId, workspaceRoot };
+      const base = { sessionId: context.sessionId, workspaceRoot };
+      const mode = grantedMode(args, context, sandbox, base);
+      const request = { ...base, ...(mode ? { mode } : {}) };
       const policy = sandbox.resolve(request);
       if (!sandbox.confine) {
         throw new HarnessError(
@@ -290,13 +298,17 @@ export class JobCreateTool extends Tool {
           503
         );
       }
-      const confined = await sandbox.confine(argv, request, {
-        toolName: this.name,
-        signal: context.signal,
-        record: false,
-      });
-      assertSandboxEnforced(policy, confined);
-      spawnArgv = [...confined.argv];
+      try {
+        const confined = await sandbox.confine(argv, request, {
+          toolName: this.name,
+          signal: context.signal,
+          record: false,
+        });
+        assertSandboxEnforced(policy, confined);
+        spawnArgv = [...confined.argv];
+      } catch (error: unknown) {
+        throw withEscalationHint(error);
+      }
     }
     const job = await this.jobs.createCommandJob(
       {

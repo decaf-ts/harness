@@ -218,7 +218,10 @@
         },
         "allow_once": "Permitir uma vez",
         "deny": "Negar",
-        "unenforced": "Os comandos não são isolados neste servidor: só rodam depois da sua aprovação.",
+        "unenforced": "Os comandos não são isolados neste servidor: os modos confinados os recusam. O agente pode pedir para rodar uma chamada sem isolamento.",
+        "escalation_unconfined": "Esta chamada vai rodar sem isolamento, com acesso total. Aprovar vale só para esta chamada.",
+        "escalation_wider": "Esta chamada vai rodar em um modo mais amplo. Aprovar vale só para esta chamada.",
+        "escalation_reason": "Justificativa dada pelo modelo:",
         "token_label": "Token de aprovação impresso pelo servidor ao iniciar",
         "token_save": "Salvar token"
       },

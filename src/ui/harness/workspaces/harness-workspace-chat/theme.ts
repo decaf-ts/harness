@@ -34,6 +34,7 @@ export interface IHarnessWorkspaceChatTheme {
   readonly queuedBubble: string;
   readonly approvalDock: string;
   readonly approvalCard: string;
+  readonly approvalWarning: string;
   readonly tokenForm: string;
   readonly tokenInput: string;
   readonly errorBlock: string;
@@ -86,6 +87,8 @@ export const harnessWorkspaceChatTheme = {
   approvalDock:
     'mx-auto w-full min-w-0 max-w-[744px] rounded-[14px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)]/85 px-1 py-[2px] backdrop-blur-sm',
   approvalCard: 'bg-transparent! dark:bg-transparent! shadow-none!',
+  approvalWarning:
+    'flex flex-col gap-1 break-words px-3 py-2 text-sm text-[var(--dcf-harness-color-danger)]',
   tokenForm:
     'mx-auto flex w-full min-w-0 max-w-[744px] flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-200',
   tokenInput:

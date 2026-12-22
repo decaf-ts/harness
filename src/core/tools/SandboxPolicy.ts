@@ -897,7 +897,11 @@ export class SandboxPolicyService extends Service {
     return async (payload: ToolPostExecutionContext): Promise<void> => {
       if (!payload?.sessionId) return;
       try {
-        const policy = this.resolve({ sessionId: payload.sessionId });
+        const policy = this.resolve({
+          sessionId: payload.sessionId,
+          // What ran, not what the session asks for.
+          ...(payload.sandboxGrant ? { mode: payload.sandboxGrant } : {}),
+        });
         await this.record(payload.sessionId, policy, {
           callId: payload.call?.id,
           toolName: payload.tool?.name,

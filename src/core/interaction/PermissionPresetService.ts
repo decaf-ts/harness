@@ -19,7 +19,11 @@ import {
 } from "../events/interaction-events";
 import { asHarnessError } from "../../shared/errors";
 import type { SessionLogService } from "../session/SessionLogService";
-import { SandboxPolicyService } from "../tools/SandboxPolicy";
+import { ESCALATING_TOOLS, judgeEscalation } from "../tools/escalation";
+import {
+  SandboxPolicyService,
+  type SandboxMode,
+} from "../tools/SandboxPolicy";
 import { PermissionPresetError } from "./errors";
 import { PermissionSelection } from "./models";
 import {
@@ -378,20 +382,35 @@ export class PermissionPresetService extends Service {
   /**
    * @description The verdict of the session's preset on one tool call
    * @param {object} payload - session, tool name and arguments.
-   * @return {Promise<"allow" | "ask" | undefined>} `allow` skips the prompt,
-   * `ask` forces one (the model widening its own preset), `undefined` leaves
-   * the tool's own approval rule.
+   * @return {Promise<"allow" | "ask" | object | undefined>} `allow` skips the
+   * prompt, `ask` forces one (the model widening its preset, or one call asking
+   * for a wider sandbox mode, which is recorded on the payload), `{ deny }`
+   * refuses without a prompt, `undefined` leaves the tool's own approval rule.
    */
   async authorize(payload: {
     sessionId?: string;
     tool: { name: string };
     call: { args?: unknown };
-  }): Promise<"allow" | "ask" | undefined> {
+    ask?: { reason?: string };
+    escalation?: SandboxMode;
+  }): Promise<"allow" | "ask" | { deny: string } | undefined> {
     if (!payload.sessionId) return undefined;
     const { preset, selected } = await this.effective(payload.sessionId);
     const spec = this.resolve(preset);
     if (selected) this.applySandbox(payload.sessionId, spec);
     const name = payload.tool.name;
+    // First: no preset, default or guard mode skips the prompt of a wider call.
+    if (ESCALATING_TOOLS.has(name)) {
+      const escalation = await this.escalationOf(payload.sessionId, payload.call);
+      if (escalation && "refusal" in escalation) {
+        return { deny: escalation.refusal };
+      }
+      if (escalation) {
+        payload.ask = { reason: escalation.reason };
+        payload.escalation = escalation.mode;
+        return "ask";
+      }
+    }
     if (name === "permission_preset") {
       const args = (payload.call.args ?? {}) as Record<string, unknown>;
       const target = this.presets[String(args["preset"])];
@@ -410,6 +429,35 @@ export class PermissionPresetService extends Service {
     return COMMAND_TOOLS.has(name) && !this.sandboxEnforced()
       ? undefined
       : "allow";
+  }
+
+  /**
+   * Judges the wider mode one call asks for. A child that did not detach from
+   * its parent never goes above the parent's sandbox mode.
+   */
+  private async escalationOf(
+    sessionId: string,
+    call: { args?: unknown }
+  ): Promise<ReturnType<typeof judgeEscalation>> {
+    const args = (call.args ?? {}) as Record<string, unknown>;
+    if (args["sandbox_permissions"] === undefined) return undefined;
+    const sandbox = Service.get<SandboxPolicyService>("harness-sandbox-policy");
+    const session = await this.sessions
+      .getSession(sessionId)
+      .catch(() => undefined);
+    const parentId = session?.parentSessionId;
+    let cap: SandboxMode | undefined;
+    if (parentId && session.origin !== "fork" && session.origin !== "rewind") {
+      const parent = await this.effective(parentId);
+      cap = parent.selected
+        ? this.resolve(parent.preset).sandbox
+        : sandbox.resolve({ sessionId: parentId }).mode;
+    }
+    return judgeEscalation(
+      args,
+      sandbox.resolve({ sessionId }).mode,
+      cap
+    );
   }
 
   /**

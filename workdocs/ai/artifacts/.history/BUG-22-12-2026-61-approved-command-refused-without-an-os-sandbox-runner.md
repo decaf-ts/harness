@@ -20,3 +20,7 @@ The mode menu says the opposite: "Commands are not isolated on this server: they
 
 **Decision for the owner.** Run an approved command unconfined on such a server, enable `sandbox-bwrap` by default,
 or keep the refusal and change the menu text.
+
+**Resolution (2026-12-22).** The owner kept the refusal: approving an ordinary call does not change it.
+`shell` and `job_create` may ask to run that one call wider (`sandbox_permissions`, `justification`);
+the user approves it, the prompt says when it runs without isolation, and the menu text was corrected.

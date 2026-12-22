@@ -218,7 +218,10 @@
         },
         "allow_once": "Allow once",
         "deny": "Deny",
-        "unenforced": "Commands are not isolated on this server: they run only after you approve them.",
+        "unenforced": "Commands are not isolated on this server: confined modes refuse them. The agent can ask to run one call without isolation.",
+        "escalation_unconfined": "This call will run without isolation, with full access. Approving covers this call only.",
+        "escalation_wider": "This call will run in a wider mode. Approving covers this call only.",
+        "escalation_reason": "Justification given by the model:",
         "token_label": "Approval token printed by the server when it started",
         "token_save": "Save token"
       },

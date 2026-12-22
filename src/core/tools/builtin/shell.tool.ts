@@ -15,6 +15,12 @@ import {
   type SandboxPolicyResolver,
 } from "../SandboxPolicy";
 import { assertSandboxMkdir } from "../sandboxWrite";
+import {
+  ESCALATION_HINT,
+  ESCALATION_PARAMETERS,
+  grantedMode,
+  withEscalationHint,
+} from "../escalation";
 import { Tool, type JsonSchema, type ToolExecutionContext, type ToolOutput } from "../Tool";
 
 /**
@@ -141,6 +147,7 @@ const SHELL_PARAMETERS: JsonSchema = {
       type: "number",
       description: "Optional per-call timeout in milliseconds.",
     },
+    ...ESCALATION_PARAMETERS,
   },
 };
 
@@ -457,10 +464,10 @@ export class ShellTool extends Tool {
     let confined: SandboxConfinedArgvLike | undefined;
     let spawnArgv = argv;
     if (sandbox) {
-      policy = sandbox.resolve({
-        sessionId: context.sessionId,
-        workspaceRoot,
-      });
+      const request = { sessionId: context.sessionId, workspaceRoot };
+      const mode = grantedMode(args, context, sandbox, request);
+      const wanted = { ...request, ...(mode ? { mode } : {}) };
+      policy = sandbox.resolve(wanted);
       if (!sandbox.confine) {
         throw new HarnessError(
           "sandbox confinement is not wired for the shell tool; refusing to run unconfined",
@@ -468,15 +475,16 @@ export class ShellTool extends Tool {
           503
         );
       }
-      confined = await sandbox.confine(
-        argv,
-        {
-          sessionId: context.sessionId,
-          workspaceRoot,
-        },
-        { toolName: this.name, signal: context.signal, record: false }
-      );
-      assertSandboxEnforced(policy, confined);
+      try {
+        confined = await sandbox.confine(argv, wanted, {
+          toolName: this.name,
+          signal: context.signal,
+          record: false,
+        });
+        assertSandboxEnforced(policy, confined);
+      } catch (error: unknown) {
+        throw withEscalationHint(error);
+      }
       spawnArgv = confined.argv;
     }
     const run = await runProcess(
@@ -512,7 +520,7 @@ export class ShellTool extends Tool {
     if (run.stdout) sections.push(`stdout:\n${run.stdout}`);
     if (run.stderr) sections.push(`stderr:\n${run.stderr}`);
     if (verdict.denied && policy) {
-      sections.push(sandboxDenialMarker(policy.mode));
+      sections.push(sandboxDenialMarker(policy.mode), ESCALATION_HINT);
     }
     if (run.truncated) {
       sections.push(

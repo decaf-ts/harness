@@ -69,7 +69,11 @@ design; update it with every token or menu change.
     approval when the model asks. With no credential configured the server
     prints a token when it starts. In a confined mode no tool or sandboxed
     command writes the persistence root, also when it sits inside the
-    workspace.
+    workspace. Without a usable sandbox runner a confined command stays
+    refused; `shell` and `job_create` may ask (`sandbox_permissions`,
+    `justification`) to run that one call wider. That always prompts, in every
+    mode and guard mode, never passes to a later call, never takes a child above
+    its parent, and says when the call runs without isolation.
 
 ## Upstream reference
 

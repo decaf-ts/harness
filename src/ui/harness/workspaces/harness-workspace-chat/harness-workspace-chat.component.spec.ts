@@ -669,6 +669,31 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     expect(textarea().value).toBe('/');
   });
 
+  it('says that an approval widens one call, and whether it runs unconfined', async () => {
+    api.sessionApprovals.mockResolvedValue([
+      {
+        id: 'wider',
+        tool: 'shell',
+        args: {
+          argv: ['ls'],
+          sandbox_permissions: 'danger-full-access',
+          justification: 'no sandbox runner',
+        },
+        createdAt: 1,
+      },
+    ]);
+    page.activeSessionId.set('source');
+    const warning = () =>
+      root().querySelector('[data-testid="workspace-approval-escalation"]');
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(warning()).not.toBeNull();
+    });
+    expect(warning()?.getAttribute('role')).toBe('alert');
+    expect(warning()?.textContent).toContain('without isolation');
+    expect(warning()?.textContent).toContain('no sandbox runner');
+  });
+
   it('C17 File opens the picker and Plan toggles plan mode', async () => {
     await openMenuWithSlash();
     const fileInput = root().querySelector(

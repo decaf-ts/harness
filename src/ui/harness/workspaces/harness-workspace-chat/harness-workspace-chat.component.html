@@ -210,6 +210,12 @@
     }
     @if (pendingApproval(); as approval) {
       <div [class]="theme.approvalDock" data-testid="workspace-approval-dock">
+        @if (approvalEscalation(approval); as escalation) {
+          <div [class]="theme.approvalWarning" role="alert" data-testid="workspace-approval-escalation">
+            <p>{{ escalation.key | translate }}</p>
+            <p>{{ 'harness.workspace.approval.escalation_reason' | translate }} {{ escalation.justification }}</p>
+          </div>
+        }
         <ngx-decaf-chat-approval
           [runId]="approval.id"
           [toolName]="approvalToolName(approval)"

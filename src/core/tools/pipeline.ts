@@ -83,6 +83,11 @@ export interface ToolPipelineContext {
    * registry asks once the channel settled, see {@link resolvePendingAsk}.
    */
   ask?: { reason?: string };
+  /**
+   * Wider sandbox mode the pending ask is for. It reaches the tool only when
+   * that ask is approved.
+   */
+  escalation?: "read-only" | "workspace-write" | "danger-full-access";
 }
 
 /**
@@ -96,6 +101,8 @@ export interface ToolPostExecutionContext {
   call: ToolCall;
   tool: ToolDefinition;
   result: ToolResult;
+  /** Wider sandbox mode approved for this call, when it ran with one. */
+  sandboxGrant?: "read-only" | "workspace-write" | "danger-full-access";
   /**
    * Owning session, when the caller supplies it. The registry does not set this
    * today, so a listener must be able to attribute the call another way.
@@ -178,7 +185,7 @@ export type ToolApprovalHandler = (
  */
 export type ToolApprovalPolicy = (
   payload: ToolPipelineContext
-) => Promise<"allow" | "ask" | undefined>;
+) => Promise<"allow" | "ask" | { deny: string } | undefined>;
 
 /**
  * @description Narrow an unknown value to a guard mode
@@ -207,8 +214,8 @@ export function isToolGuardMode(value: unknown): value is ToolGuardMode {
  * @param {ToolApprovalHandler} [approvalHandler] - required for `ask` mode.
  * @param {ToolApprovalPolicy} [approvalPolicy] - per-session verdict, asked for
  * every call: `ask` forces a prompt even under `auto`, `allow` skips the prompt
- * under `ask` and leaves the call to the later listeners. A throwing policy
- * denies the call.
+ * under `ask` and leaves the call to the later listeners, `{ deny }` refuses it
+ * without a prompt. A throwing policy denies the call.
  * @returns {EventHandler<ToolPipelineContext>} an async bail handler.
  * @function createGuardListener
  * @category Tools
@@ -219,7 +226,7 @@ export function createGuardListener(
   approvalPolicy?: ToolApprovalPolicy
 ): EventHandler<ToolPipelineContext> {
   return async (payload) => {
-    let verdict: "allow" | "ask" | undefined;
+    let verdict: Awaited<ReturnType<ToolApprovalPolicy>>;
     try {
       verdict = await approvalPolicy?.(payload);
     } catch (error: unknown) {
@@ -230,6 +237,16 @@ export function createGuardListener(
           kind: "deny",
           reason: `approval unavailable: ${reason}`,
           code: "APPROVAL_UNAVAILABLE",
+        },
+      };
+    }
+    if (typeof verdict === "object") {
+      return {
+        ...payload,
+        decision: {
+          kind: "deny",
+          reason: verdict.deny,
+          code: "SANDBOX_ESCALATION_REFUSED",
         },
       };
     }
