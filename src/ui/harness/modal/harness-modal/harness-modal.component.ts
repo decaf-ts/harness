@@ -46,9 +46,15 @@ import {
   removeModalLayer,
 } from "./modal-layer-stack";
 import type { IModalSize } from "./modal-resize";
-import { resizeModal } from "./modal-resize";
+import { resizeKeyDelta, resizeModal } from "./modal-resize";
 import type { HarnessModalSize, IHarnessModalTheme } from "./theme";
 import { harnessModalTheme } from "./theme";
+
+/** Dialog size on screen and the space available for it, in CSS pixels. */
+interface IModalBounds {
+  readonly size: IModalSize;
+  readonly max: IModalSize;
+}
 
 /** A resize drag in progress: its pointer, where it started and the sizes measured then. */
 interface IResizeDrag {
@@ -75,7 +81,7 @@ const FOCUSABLE =
  * Escape and a mask click close the modal and emit {@link closeEvent}. With several modals open only
  * the one opened last reacts to Escape and keeps Tab inside. The width follows the {@link size}
  * preset; the user can maximise the dialog ({@link fullscreenToggle}) and drag it to another size
- * ({@link resizable}), and both reset when it closes. Every visual class comes from
+ * or resize it with the arrow keys ({@link resizable}), and both reset when it closes. Every visual class comes from
  * {@link harnessModalTheme}; the host palette follows {@link NgxMediaService}.
  * @class DcfHarnessModalComponent
  * @category Harness UI
@@ -153,7 +159,7 @@ export class DcfHarnessModalComponent
   readonly size = input<HarnessModalSize>("default");
   /** Whether the header offers the fullscreen toggle. */
   readonly fullscreenToggle = input(false);
-  /** Whether the user can drag the dialog to another size. */
+  /** Whether the user can resize the dialog, by dragging its handle or with the arrow keys on it. */
   readonly resizable = input(false);
   /** Whether the page behind the mask is blurred. */
   readonly backdropBlur = input(true);
@@ -176,7 +182,7 @@ export class DcfHarnessModalComponent
 
   /** Whether the dialog fills the viewport. */
   readonly fullscreen = signal(false);
-  /** Size the user dragged the dialog to, or `null` for the preset. */
+  /** Size the user gave the dialog by drag or keyboard, or `null` for the preset. */
   readonly draggedSize = signal<IModalSize | null>(null);
   /** Whether a resize drag is in progress. */
   readonly resizing = signal(false);
@@ -191,6 +197,29 @@ export class DcfHarnessModalComponent
   /** Dragged size in effect; `null` wherever the dialog cannot be resized. */
   readonly activeSize = computed(() =>
     this.canResize() ? this.draggedSize() : null
+  );
+  /** Last measured size and limits of the dialog; feeds the value of the resize handle. */
+  readonly bounds = signal<IModalBounds>({
+    size: this.theme.minSize,
+    max: this.theme.minSize,
+  });
+  /** Size of the dialog now: the one the user gave it, or the measured one. */
+  readonly currentSize = computed<IModalSize>(() => {
+    const { size, max } = this.bounds();
+    const { width, height } = this.activeSize() ?? size;
+    return {
+      width: Math.min(width, max.width),
+      height: Math.min(height, max.height),
+    };
+  });
+  /** {@link currentSize} in whole pixels, as the resize handle announces it. */
+  readonly announcedSize = computed<IModalSize>(() => ({
+    width: Math.round(this.currentSize().width),
+    height: Math.round(this.currentSize().height),
+  }));
+  /** Smallest width a resize can reach in the available space. */
+  readonly minWidth = computed(() =>
+    Math.min(this.theme.minSize.width, this.bounds().max.width)
   );
   /** The one theme class string that sizes the dialog now. */
   readonly sizeClass = computed(() => {
@@ -231,6 +260,8 @@ export class DcfHarnessModalComponent
     // Without its handle a drag never receives the release (fullscreen by keyboard, a changed input).
     effect(() => {
       if (!this.canResize()) untracked(() => this.endDrag());
+      else if (this.open())
+        afterNextRender(() => this.measure(), { injector: this.injector });
     });
     // Projected content that changes without a check of the caller's view (a nested `@if`).
     afterEveryRender({ read: () => this.readSlots() });
@@ -402,39 +433,81 @@ export class DcfHarnessModalComponent
   }
 
   /**
+   * @description Measure the dialog and the space available for it.
+   * @summary The space is the overlay without its padding. Updates {@link bounds}.
+   * @returns {IModalBounds} The measured size and limits; the previous ones while closed.
+   * @method
+   */
+  measure(): IModalBounds {
+    const dialog = this.dialogRef()?.nativeElement;
+    const overlay = this.overlayRef()?.nativeElement;
+    if (dialog && overlay) {
+      const { width, height } = dialog.getBoundingClientRect();
+      const style = getComputedStyle(overlay);
+      const space = (outer: number, ...paddings: string[]): number =>
+        paddings.reduce(
+          (left, value) => left - (parseFloat(value) || 0),
+          outer
+        );
+      this.bounds.set({
+        size: { width, height },
+        max: {
+          width: space(
+            overlay.clientWidth,
+            style.paddingLeft,
+            style.paddingRight
+          ),
+          height: space(
+            overlay.clientHeight,
+            style.paddingTop,
+            style.paddingBottom
+          ),
+        },
+      });
+    }
+    return this.bounds();
+  }
+
+  /**
+   * @description Resize the dialog with the arrow keys on its handle.
+   * @summary One step per key press, a larger one with Shift, within the limits of the drag. Keys
+   * with Alt, Ctrl or Meta belong to the browser; a drag in progress wins over the keyboard.
+   * @param {KeyboardEvent} event - the keydown on the handle.
+   * @returns {void}
+   * @method
+   */
+  handleResizeKeydown(event: KeyboardEvent): void {
+    if (this.drag || event.altKey || event.ctrlKey || event.metaKey) return;
+    const { resizeStep, resizeLargeStep, minSize } = this.theme;
+    const delta = resizeKeyDelta(
+      event.key,
+      event.shiftKey ? resizeLargeStep : resizeStep
+    );
+    if (!delta) return;
+    event.preventDefault();
+    const { max } = this.measure();
+    // Not the measured size: a second key press can arrive before the first one is rendered.
+    this.draggedSize.set(resizeModal(this.currentSize(), delta, minSize, max));
+  }
+
+  /**
    * @description Start a resize drag.
-   * @summary Measures the dialog and the space available for it, and captures the pointer so the
-   * drag goes on outside the handle. Only the primary button starts a drag.
+   * @summary Captures the pointer so the drag goes on outside the handle. Only the primary button
+   * starts a drag.
    * @param {PointerEvent} event - the pointerdown on the handle.
    * @returns {void}
    * @method
    */
   handleResizeStart(event: PointerEvent): void {
-    const dialog = this.dialogRef()?.nativeElement;
-    const overlay = this.overlayRef()?.nativeElement;
-    if (!dialog || !overlay || this.drag || event.button !== 0) return;
+    if (this.drag || event.button !== 0) return;
     event.preventDefault();
-    const { width, height } = dialog.getBoundingClientRect();
-    const style = getComputedStyle(overlay);
-    const space = (outer: number, ...paddings: string[]): number =>
-      paddings.reduce((left, value) => left - (parseFloat(value) || 0), outer);
+    const { size, max } = this.measure();
     this.drag = {
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      start: { width, height },
-      max: {
-        width: space(
-          overlay.clientWidth,
-          style.paddingLeft,
-          style.paddingRight
-        ),
-        height: space(
-          overlay.clientHeight,
-          style.paddingTop,
-          style.paddingBottom
-        ),
-      },
+      start: size,
+      max,
     };
     this.resizing.set(true);
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);

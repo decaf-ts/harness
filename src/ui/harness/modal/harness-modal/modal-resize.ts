@@ -37,3 +37,28 @@ export function resizeModal(
     Math.min(max[axis], Math.max(min[axis], start[axis] + delta[axis]));
   return { width: clamp("width"), height: clamp("height") };
 }
+
+/**
+ * @description Size change asked by one arrow key on the resize handle.
+ * @summary Right and down grow the dialog, left and up shrink it, one axis at a time, as if the
+ * handle were dragged that way.
+ * @param {string} key - `KeyboardEvent.key` of the pressed key.
+ * @param {number} step - pixels per key press.
+ * @returns {IModalSize | null} The distance for {@link resizeModal}, or `null` for any other key.
+ * @function resizeKeyDelta
+ * @memberOf module:harness-ui/modal/harness-modal/modal-resize
+ */
+export function resizeKeyDelta(key: string, step: number): IModalSize | null {
+  switch (key) {
+    case "ArrowRight":
+      return { width: step, height: 0 };
+    case "ArrowLeft":
+      return { width: -step, height: 0 };
+    case "ArrowDown":
+      return { width: 0, height: step };
+    case "ArrowUp":
+      return { width: 0, height: -step };
+    default:
+      return null;
+  }
+}

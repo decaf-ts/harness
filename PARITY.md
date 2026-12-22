@@ -1265,7 +1265,7 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 ## 11. Shared modal
 
 - **Added:** `DcfHarnessModalComponent` and `DcfHarnessModalSectionComponent` (`src/ui/harness/modal/`, exported through `@harness/ui`), the functional contract of the owner's dsh `Modal` (header actions, footer, headless, width presets, fullscreen, resize, stacked Escape and focus handling) as Angular content projection. Sizes use the decaf `ElementSizes` names, measurements are not ported, and the modal renders in the top layer (`popover="manual"`). Existing dialogs do not use it yet.
-- **Gap:** resize works with a pointer only (TICKET-22-12-2026-02).
+- **Added beyond dsh:** the resize handle is a focusable separator, so the arrow keys resize too.
 
 ## 12. Shared path input
 

@@ -106,7 +106,7 @@ describe('DcfHarnessModalComponent', () => {
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
-      harness: { modal: { close: 'Close it', expand: 'Expand it', collapse: 'Collapse it' } },
+      harness: { modal: { close: 'Close it', expand: 'Expand it', collapse: 'Collapse it', resize: 'Resize it' } },
     });
     translate.use('en');
   });
@@ -735,6 +735,118 @@ describe('DcfHarnessModalComponent', () => {
       expectClasses(dialogOf(fixture), theme.size.default);
       expect(inlineSize(fixture)).toEqual(['', '']);
       expect(dialogOf(fixture)!.hasAttribute('data-resizing')).toBe(false);
+    });
+
+    describe('resize by keyboard', () => {
+      function handleOf(fixture: ComponentFixture<unknown>): HTMLElement {
+        return byTestId(fixture, 'modal-resize-handle')!;
+      }
+
+      function resizeKey(fixture: ComponentFixture<unknown>, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+        const event = press(key, init, handleOf(fixture));
+        fixture.detectChanges();
+        return event;
+      }
+
+      it('exposes the handle as a named, focusable separator with its value', () => {
+        const { fixture } = mount({ resizable: true });
+        layout(fixture);
+        const handle = handleOf(fixture);
+        handle.focus();
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(handle);
+        const attributes = ['role', 'aria-hidden', 'aria-label', 'aria-valuenow', 'aria-valuemin', 'aria-valuemax'];
+        expect(attributes.map((name) => handle.getAttribute(name))).toEqual([
+          'separator',
+          null,
+          'Resize it',
+          '500',
+          String(theme.minSize.width),
+          '1000',
+        ]);
+        expect(handle.getAttribute('aria-valuetext')).toBe('500 × 400');
+        expect(theme.resizeHandle).toContain('focus-visible:outline-');
+        resizeKey(fixture, 'ArrowRight');
+        expect(handle.getAttribute('aria-valuenow')).toBe('516');
+        expect(handle.getAttribute('aria-valuetext')).toBe('516 × 400');
+      });
+
+      it.each([
+        ['ArrowRight', 1, 0],
+        ['ArrowLeft', -1, 0],
+        ['ArrowDown', 0, 1],
+        ['ArrowUp', 0, -1],
+      ])('resizes one step with %s and a larger one with Shift', (key, x, y) => {
+        const { fixture } = mount({ resizable: true });
+        layout(fixture);
+        expect(resizeKey(fixture, key).defaultPrevented).toBe(true);
+        expect(inlineSize(fixture)).toEqual([`${500 + 16 * x}px`, `${400 + 16 * y}px`]);
+        resizeKey(fixture, key, { shiftKey: true });
+        expect(inlineSize(fixture)).toEqual([`${500 + 80 * x}px`, `${400 + 80 * y}px`]);
+      });
+
+      it('stops at the same limits as the drag', () => {
+        const { fixture } = mount({ resizable: true });
+        layout(fixture);
+        for (let i = 0; i < 20; i++) resizeKey(fixture, 'ArrowRight', { shiftKey: true });
+        for (let i = 0; i < 20; i++) resizeKey(fixture, 'ArrowDown', { shiftKey: true });
+        expect(inlineSize(fixture)).toEqual(['1000px', '700px']);
+        resizeKey(fixture, 'ArrowLeft');
+        expect(inlineSize(fixture)).toEqual(['984px', '700px']);
+        for (let i = 0; i < 20; i++) resizeKey(fixture, 'ArrowLeft', { shiftKey: true });
+        for (let i = 0; i < 20; i++) resizeKey(fixture, 'ArrowUp', { shiftKey: true });
+        expect(inlineSize(fixture)).toEqual([`${theme.minSize.width}px`, `${theme.minSize.height}px`]);
+      });
+
+      it('keeps the fraction of the other axis, and announces whole pixels', () => {
+        const { fixture } = mount({ resizable: true });
+        layout(fixture, { dialog: rect(500, 236.4375) });
+        resizeKey(fixture, 'ArrowRight');
+        expect(inlineSize(fixture)).toEqual(['516px', '236.4375px']);
+        expect(handleOf(fixture).getAttribute('aria-valuetext')).toBe('516 × 236');
+      });
+
+      it('adds up key presses that arrive before a render', () => {
+        const { fixture } = mount({ resizable: true });
+        layout(fixture);
+        press('ArrowRight', {}, handleOf(fixture));
+        press('ArrowRight', {}, handleOf(fixture));
+        fixture.detectChanges();
+        expect(inlineSize(fixture)[0]).toBe('532px');
+      });
+
+      it('leaves other keys, browser shortcuts and a running drag alone', () => {
+        const { fixture } = mount({ resizable: true });
+        layout(fixture);
+        for (const [key, init] of [
+          ['Enter', {}],
+          ['ArrowRight', { altKey: true }],
+          ['ArrowRight', { ctrlKey: true }],
+          ['ArrowRight', { metaKey: true }],
+        ] as const) {
+          expect(resizeKey(fixture, key, init).defaultPrevented).toBe(false);
+        }
+        pointer(fixture, 'pointerdown');
+        resizeKey(fixture, 'ArrowRight');
+        expect(inlineSize(fixture)).toEqual(['', '']);
+      });
+
+      it('is the last Tab stop, and none when the handle is not rendered', () => {
+        const { fixture } = mount({ resizable: true, fullscreenToggle: true });
+        const toggle = innerButton(fixture, 'modal-fullscreen');
+        handleOf(fixture).focus();
+        press('Tab');
+        expect(document.activeElement).toBe(toggle);
+        press('Tab', { shiftKey: true });
+        expect(document.activeElement).toBe(handleOf(fixture));
+
+        toggle.click();
+        fixture.detectChanges();
+        expect(dialogOf(fixture)!.querySelector('[role="separator"]')).toBeNull();
+        toggle.focus();
+        press('Tab', { shiftKey: true });
+        expect(document.activeElement).toBe(innerButton(fixture, 'modal-close'));
+      });
     });
 
     it('[C28] uses only harness tokens or light and dark pairs for colours', () => {

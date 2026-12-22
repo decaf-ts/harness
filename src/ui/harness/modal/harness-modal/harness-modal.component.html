@@ -98,14 +98,23 @@
         @if (canResize()) {
           <div
             [ngClass]="theme.resizeHandle"
-            aria-hidden="true"
+            role="separator"
+            tabindex="0"
+            [title]="'harness.modal.resize' | translate"
+            [attr.aria-label]="'harness.modal.resize' | translate"
+            [attr.aria-valuenow]="announcedSize().width"
+            [attr.aria-valuemin]="minWidth()"
+            [attr.aria-valuemax]="bounds().max.width"
+            [attr.aria-valuetext]="announcedSize().width + ' × ' + announcedSize().height"
             data-testid="modal-resize-handle"
+            (focus)="measure()"
+            (keydown)="handleResizeKeydown($event)"
             (pointerdown)="handleResizeStart($event)"
             (pointermove)="handleResizeMove($event)"
             (pointerup)="handleResizeEnd($event)"
             (pointercancel)="handleResizeEnd($event)"
           >
-            <ngx-decaf-icon name="arrows-diagonal" size="small" />
+            <ngx-decaf-icon name="arrows-diagonal" size="small" aria-hidden="true" />
           </div>
         }
       }

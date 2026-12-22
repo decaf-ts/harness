@@ -34,7 +34,7 @@ caller owns the content and the `open` state. Exported from `@harness/ui`. Its c
 | `titleClassName`, `contentClassName`, `className` | input | Extra classes for the `h2`, the body region and the dialog. |
 | `size` | input, `"default"` | `small`, `default`, `large`, `xlarge`, `expand` or `full`. |
 | `headless` | input, `false` | Default content alone in the dialog: no header, close button, body region, footer or handle. |
-| `fullscreenToggle`, `resizable` | input, `false` | Header toggle and corner resize handle. No handle when headless, fullscreen or `size="full"`. |
+| `fullscreenToggle`, `resizable` | input, `false` | Header toggle and corner resize handle (drag, or arrow keys on it). No handle when headless, fullscreen or `size="full"`. |
 | `backdropBlur` | input, `true` | Blur of the page behind the mask. |
 | `shortcutModal` | input | Shortcut scope, written to `data-shortcut-modal`. |
 | `closeLabel`, `expandLabel`, `collapseLabel` | input | Replace the translated button labels, as given. |
@@ -58,7 +58,10 @@ caller owns the content and the `open` state. Exported from `@harness/ui`. Its c
 - Fullscreen and the dragged size reset on close. Fullscreen ignores both the preset and the drag.
 - A drag ends when its handle leaves the DOM (fullscreen by keyboard, `size`, `resizable` or
   `headless` changed mid-drag), because the release never reaches it. The size reached is kept.
-- `modal-resize.ts` clamps a drag between `theme.minSize` and the overlay without its padding; the
+- The handle is a focusable `role="separator"`, the last Tab stop, named `harness.modal.resize`, with
+  the width as its value and "width × height" as its text. Arrows resize by `theme.resizeStep`,
+  Shift+arrow by `theme.resizeLargeStep`; keys with Alt, Ctrl or Meta are left to the browser.
+- `modal-resize.ts` clamps a drag or a key press between `theme.minSize` and the overlay without its padding; the
   available space wins when it is smaller than the minimum.
 
 ## Gotchas
@@ -70,14 +73,15 @@ caller owns the content and the `open` state. Exported from `@harness/ui`. Its c
 - Declare stacked modals as siblings. One nested in another's body loses its overlay when the outer
   one closes, but stays open on the stack.
 - The dialog is centred, so while resizing the handle moves half the pointer distance.
-- Resize works with a pointer only.
+- A resize sets both axes: on a dialog shorter than `theme.minSize`, the first key press or drag also
+  raises its height to the minimum.
 
 ## Testids and translation keys
 
 `modal-dialog`, `modal-header`, `modal-description`, `modal-controls`, `modal-fullscreen`,
 `modal-close`, `modal-body`, `modal-footer`, `modal-resize-handle`.
 Keys, owned by the app catalogue: `harness.modal.close`, `harness.modal.expand`,
-`harness.modal.collapse`.
+`harness.modal.collapse`, `harness.modal.resize`.
 
 ## Spec
 

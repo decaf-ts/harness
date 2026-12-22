@@ -32,7 +32,9 @@ export type HarnessModalSize =
  * @property {string} fullscreen - Dialog size in fullscreen; replaces the preset.
  * @property {string} resized - Dialog limits after a resize drag; replaces the preset, whose width
  * cap would hold the dragged width back.
- * @property {IModalSize} minSize - Smallest dialog size a resize drag can reach, in CSS pixels.
+ * @property {IModalSize} minSize - Smallest dialog size a resize can reach, in CSS pixels.
+ * @property {number} resizeStep - Pixels an arrow key on the resize handle changes the size by.
+ * @property {number} resizeLargeStep - The same with Shift.
  * @property {string} framed - Dialog padding and rhythm when it renders header, body and footer.
  * @property {string} headless - Dialog scrolling when the caller's content is alone in it.
  * @property {string} header - Header row: heading on the start side, controls on the end side.
@@ -44,7 +46,8 @@ export type HarnessModalSize =
  * @property {string} iconButton - Square box of the built-in icon-only buttons.
  * @property {string} body - Scrolling body region; the negative margins leave room for focus rings.
  * @property {string} footer - Footer row, aligned to the start.
- * @property {string} resizeHandle - Pointer target of the resize drag in the bottom end corner.
+ * @property {string} resizeHandle - Pointer and keyboard target of the resize in the bottom end
+ * corner; its inset focus ring follows the dialog corner, which would clip an outer one.
  * @interface IHarnessModalTheme
  * @memberOf module:harness-ui/modal/harness-modal/theme
  */
@@ -58,6 +61,8 @@ export interface IHarnessModalTheme {
   readonly fullscreen: string;
   readonly resized: string;
   readonly minSize: IModalSize;
+  readonly resizeStep: number;
+  readonly resizeLargeStep: number;
   readonly framed: string;
   readonly headless: string;
   readonly header: string;
@@ -99,6 +104,8 @@ export const harnessModalTheme = {
   fullscreen: 'h-dvh max-w-none',
   resized: 'max-w-full shrink-0',
   minSize: { width: 320, height: 200 },
+  resizeStep: 16,
+  resizeLargeStep: 64,
   framed: 'gap-4 overflow-hidden p-5',
   headless: 'overflow-auto',
   header: 'flex shrink-0 items-start justify-between gap-3',
@@ -111,5 +118,5 @@ export const harnessModalTheme = {
   body: '-mx-5 -my-1 min-h-0 flex-1 overflow-auto px-5 py-1',
   footer: 'flex shrink-0 flex-wrap items-center justify-start gap-2',
   resizeHandle:
-    'absolute right-0 bottom-0 flex size-6 cursor-nwse-resize touch-none items-center justify-center text-[var(--dcf-harness-fg-muted)] select-none [&>*]:rotate-90',
+    'absolute right-0 bottom-0 flex size-6 cursor-nwse-resize touch-none items-center justify-center rounded-tl-md rounded-br-xl text-[var(--dcf-harness-fg-muted)] select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-fg)] [&>*]:rotate-90',
 } as const satisfies IHarnessModalTheme;

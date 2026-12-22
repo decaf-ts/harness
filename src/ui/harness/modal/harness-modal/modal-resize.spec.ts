@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { resizeModal } from './modal-resize';
+import { resizeKeyDelta, resizeModal } from './modal-resize';
 
 const size = (width: number, height: number): { width: number; height: number } => ({ width, height });
 
@@ -21,5 +21,17 @@ describe('resizeModal', () => {
     ['clamps each axis on its own', size(5000, -1000), max, size(1000, 200)],
   ])('[C26] %s', (_name, delta, available, expected) => {
     expect(resizeModal(start, delta, min, available)).toEqual(expected);
+  });
+});
+
+describe('resizeKeyDelta', () => {
+  it.each([
+    ['ArrowRight', size(16, 0)],
+    ['ArrowLeft', size(-16, 0)],
+    ['ArrowDown', size(0, 16)],
+    ['ArrowUp', size(0, -16)],
+    ['Enter', null],
+  ])('maps %s to one step on its axis', (key, expected) => {
+    expect(resizeKeyDelta(key, 16)).toEqual(expected);
   });
 });

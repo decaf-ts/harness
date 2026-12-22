@@ -54,7 +54,7 @@ The screens resolve user-visible strings through `DcfTranslatePipe` /
 `harness.*` leaf keys in `src/lib/i18n/data/{en,pt}.json` — the **1065** upstream keys plus
 one library-owned key, `harness.evals.loading` (the eval screens' loading status line).
 
-The **148** keys below are owned by the consuming harness app, which must merge them into
+The **149** keys below are owned by the consuming harness app, which must merge them into
 its translation resources (same `provideDecafI18nLoader` resources shape the running app
 uses). The **19** keys ending in `.` are dynamic prefixes: the consumer supplies every
 suffix the app can produce (e.g. `harness.board.status.` + the board status value), so no
@@ -190,6 +190,7 @@ harness.memory.skills.blocker.
 harness.modal.close
 harness.modal.collapse
 harness.modal.expand
+harness.modal.resize
 harness.nav.audit
 harness.nav.board
 harness.nav.evals
