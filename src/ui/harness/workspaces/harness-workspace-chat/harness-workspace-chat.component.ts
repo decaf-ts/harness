@@ -519,14 +519,24 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
    * @description Fork the conversation at an assistant message
    * @summary Delegates to {@link WorkspaceService.forkFromMessage}; the returned child opens
    * as the active session while the source stays active and listed. A live message is named by
-   * its `durableId`, the only id the server knows.
+   * its `durableId`, the only id the server knows. The reply of a stopped turn is never stored, so
+   * the user message that opened that turn stands for it.
    * @param {AgentChatMessageView} message Assistant transcript entry.
    * @return {void}
    */
   protected handleFork(message: AgentChatMessageView): void {
     const sessionId = this.page.activeSessionId() ?? this.chat.sessionId;
     if (!sessionId) return;
-    void this.page.forkFromMessage(sessionId, message.durableId ?? message.id);
+    void this.page.forkFromMessage(sessionId, this.forkTargetOf(message));
+  }
+
+  /** Id the server knows for forking at an assistant message; see {@link handleFork}. */
+  private forkTargetOf(message: AgentChatMessageView): string {
+    if (message.durableId) return message.durableId;
+    const messages = this.messages();
+    const index = messages.findIndex((candidate) => candidate.id === message.id);
+    const opener = messages.slice(0, Math.max(index, 0)).reverse().find((candidate) => candidate.role === "user");
+    return opener?.durableId ?? message.id;
   }
 
   /** Tool name carried by a pending approval interaction, or `null`. */

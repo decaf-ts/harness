@@ -89,7 +89,9 @@ and previews update live while a reply streams.
 - **Roll back to here / Fork.** Assistant action rows carry both labeled buttons
   (`component.agent.messageActions.rollback`/`.fork`); Roll back is disabled when no later user
   message exists. Roll back calls `POST /sessions/:id/rewind` with the next user message id; Fork
-  calls `POST /sessions/:id/fork` with the assistant message id. Both open the returned child as
+  calls `POST /sessions/:id/fork` with the assistant message id. A live message keeps its client
+  id for rendering, so both requests send its `durableId` (read from the `session/event` frames);
+  the reply of a stopped turn is never stored, so Fork names the user message of that turn. Both open the returned child as
   the active session, mirror `?sessionId=` and refresh the sessions list; the fork source stays
   active and listed.
 - **Queued composer messages.** Messages queued while a turn runs persist per session under
