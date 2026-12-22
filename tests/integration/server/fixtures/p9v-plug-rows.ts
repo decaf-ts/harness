@@ -126,5 +126,4 @@ export const P9V_ROWS: P9VRow[] = [
   { id: 'PLUG-workflow-129', plugin: '@decaf-ts/harness-workflow', kind: 'service', name: 'harness-workflow-reasoning', probe: { type: 'service', key: 'harness-workflow-reasoning' } },
   { id: 'PLUG-workflow-130', plugin: '@decaf-ts/harness-workflow', kind: 'service', name: 'harness-workflow-preferences', probe: { type: 'service', key: 'harness-workflow-preferences' } },
   { id: 'PLUG-workspaces-131', plugin: '@decaf-ts/harness-workspaces', kind: 'page', name: 'workspaces (/workspaces)', expect: [{ surface: 'page', id: 'workspaces' }] },
-  { id: 'PLUG-workspaces-132', plugin: '@decaf-ts/harness-workspaces', kind: 'inspectorTab', name: 'workspaces.files', expect: [{ surface: 'inspectorTab', id: 'workspaces.files' }] },
 ];

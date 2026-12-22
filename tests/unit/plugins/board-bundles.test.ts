@@ -114,9 +114,7 @@ describe("M2 plugin bundles (unit)", () => {
     expect(ids(contributions.contributionsOfKind("page"))).toEqual([
       "workspaces",
     ]);
-    const tabs = contributions.contributionsOfKind("inspectorTab");
-    expect(tabs.map((tab) => tab.id)).toEqual(["workspaces.files"]);
-    expect((tabs[0] as Record<string, unknown>).scope).toEqual(["workspace"]);
+    expect(contributions.contributionsOfKind("inspectorTab")).toEqual([]);
     workspaces.dispose();
     expect(contributions.contributions()).toEqual([]);
   });

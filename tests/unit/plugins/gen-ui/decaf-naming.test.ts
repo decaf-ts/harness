@@ -73,7 +73,7 @@ describe("decaf-ui naming contract", () => {
   });
 
   it("C12 the p9v contribution fixture names validate_decaf_ui", () => {
-    expect(P9V_ROWS).toHaveLength(123);
+    expect(P9V_ROWS).toHaveLength(122);
     const row = P9V_ROWS.find((entry) => entry.id === "PLUG-gen-ui-49");
     expect(row?.expect).toEqual([{ surface: "tool", id: "validate_decaf_ui" }]);
     expect(row?.name).toBe("validate_decaf_ui");

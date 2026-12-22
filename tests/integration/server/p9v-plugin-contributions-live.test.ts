@@ -12,7 +12,7 @@ import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import { P9V_ROWS, type P9VRow } from "./fixtures/p9v-plug-rows";
 
 /**
- * SAA-3802 — live e2e for the 123 residual P9-V `PLUG-*` contribution rows.
+ * SAA-3802 — live e2e for the 122 residual P9-V `PLUG-*` contribution rows.
  *
  * Boots the REAL harness from the built `lib/esm` tree with every workspace
  * plugin enabled (the production shape) and proves each residual contribution
@@ -697,7 +697,7 @@ describe("SAA-3802 live plugin contributions (real built backend, all plugins)",
   });
 
   it("covers every residual row with a live enabled use", async () => {
-    expect(P9V_ROWS.length).toBe(123);
+    expect(P9V_ROWS.length).toBe(122);
     for (const row of P9V_ROWS) {
       try {
         const detail = await pluginDetail(row.plugin);
