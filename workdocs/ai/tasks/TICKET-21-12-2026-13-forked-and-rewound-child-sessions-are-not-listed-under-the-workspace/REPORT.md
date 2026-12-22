@@ -98,12 +98,15 @@ Data shape: `SessionSummary` + `parentSessionId?`, `origin?`; `IHarnessSessionRo
 | `449d2cf` | i18n label (committed alone because the files are shared) |
 | `1a1a13d` | sidebar nesting, icon, model and component specs, README |
 | `7fb4159` | tab replacement, fork order, service spec, runner entries, PARITY |
+| `027bfb3` | a source and its forks are listed at the place of the newest of them |
 
 ### Flagged decisions
 
 DECISION FLAGGED FOR REVIEW: the list also hides sessions with `status: "archived"` vs relying only on the archived ids of the workspace activity — a rewind child is not in the registry's `sessionIds`, so after a second rewind the first child would stay listed next to the second one. Only a rewind writes that status. Consequence: `POST /workspaces/sessions/:id/unarchive` does not reset the status, so a session archived by a rewind stays hidden after it.
 
 DECISION FLAGGED FOR REVIEW: nested forks do not count toward the 5-row limit and show or hide with their top-level row vs counting every row — counting them could hide a new fork behind "Show more" while its source is the last visible row.
+
+DECISION FLAGGED FOR REVIEW: a source and its forks are listed at the place of the newest of them vs at the date of the source — with the date of the source, a new fork of an old session would be hidden behind "Show more" while it is the open session.
 
 DECISION FLAGGED FOR REVIEW: a fork whose source is not in the list stays at the top level and keeps the icon vs no icon — it is still a fork.
 
@@ -142,7 +145,7 @@ DECISION FLAGGED FOR REVIEW: files outside the list — `src/ui/harness/workspac
 | `session-fork.test.ts` | 4 passed (5.0 s) |
 | `rewind-plugin.test.ts` | 6 passed (6.8 s) |
 | `session-context-graph.test.ts` + `session-default-model.test.ts` (consumers) | 11 passed |
-| `npm run test:frontend --` sessions list model, component and `workspace.service` specs | 3 files, 57 passed (26.7 s) |
+| `npm run test:frontend --` sessions list model, component and `workspace.service` specs | 3 files, 58 passed (final head) |
 
 Before the fix:
 
@@ -169,7 +172,8 @@ repository merges the stored row on update); STEP 9 now guards it.
 
 ### Live scenario: passed
 
-API on 3597 and web on 4397, isolated home and data, mock provider; both stopped by PID. Full state of each step:
+API on 3597 and web on 4397, isolated home and data, mock provider; both stopped by PID. It ran at `7fb4159`, before the
+ordering commit, which does not change the order of these rows and is covered by the model and component specs. Full state of each step:
 `evidence/before-live-scenario.txt`, `evidence/after-live-scenario.txt`, `evidence/after-keyboard-walk.txt`.
 
 | Step | Before | After |
