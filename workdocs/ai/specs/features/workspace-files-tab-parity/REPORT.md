@@ -240,6 +240,7 @@ required: C34, with the existing `files-open.test.ts`, `files-plugin-v2.test.ts`
 
 - planner: not available
 - implementer (backend lane): not available
+- implementer (client lane): not available
 
 ## Implementation: backend lane (K0, A1, A2, A3, A4)
 
@@ -338,3 +339,109 @@ Typecheck: `npx tsc -p plugins/files/tsconfig.json --noEmit`, `npx tsc -p plugin
 - `backend/http/FilesController.ts`: `open`; `backend/http/FilesWorkspaceController.ts`: class, `search`, `download`, `changes`.
 - `plugins/open-with`: `OpenWithLaunchPathRequest`, `BuildLaunchSpecOptions.targetPath`, `buildLaunchSpec`, `validateLaunchPathBody`, `OpenWithService.launchPath`, `OpenWithController.launchPath`, README and AGENTS docs.
 
+
+## Implementation: client lane (U1-U7)
+
+**Commits:** `b9358be` (pure `git mv` of the component into `plugins/files/src/ui/components/harness-workspace-files-tab/`) and `de0cdb8d` (`DECAF-895 feat(files): U1-U7 workspace files tab client parity`).
+
+**What was built:** the client lane U1-U7 of the approved plan on top of K0: the moved `HarnessWorkspaceFilesTab` with the transport seam (`WORKSPACE_FILES_TRANSPORT`, root default `DcfHarnessWorkspaceFilesService`, `provideWorkspaceFilesTransport`, optional `WORKSPACE_FILES_CHAT`); the pure helpers `helpers/files-tree.ts`, `helpers/navigator-layout.ts`, `helpers/search-preferences.ts`; the `@decaf-ts/harness-files/ui` entry and `./ui` wiring; the `files.panel` registration and stub removal; the catalogue keys and component README; and the component spec covering C1-C8, C14-C17, C19, C21-C22, C26-C33, C39 with the client C44/C45 gates.
+
+**Data shape:** one record per listed directory (`status`, `entries`, `truncated`, `error`) keyed by relative path, the expanded `ReadonlySet<string>`, the search preferences signal and the file-view state; rows, state lines and watched directories are computed from them. The wire types and transport contract stay in `plugins/files/src/shared/workspace-files.ts`.
+
+**Changed files:** `package-lock.json`; `plugins/files/package.json`, `tsconfig.json`, `src/shared/workspace-files.ts`; `plugins/files/src/ui/index.ts`, `components/harness-workspace-files-tab/*`, `helpers/*`, `transport/*`; `plugins/workspaces/src/index.ts`; `src/frontend/src/app/pages/workspace/WorkspacePageModel.ts`, `src/frontend/src/app/plugins/files-panel.registration.ts`, `files-panel.registration.spec.ts`, `panel-stubs.registration.ts`, `tsconfig.browser-app.json`; `src/frontend/tsconfig.json`, `tsconfig.spec.json`, `src/frontend/src/tailwind.css`, `src/frontend/src/assets/i18n/en.json` and `pt.json` (only the `harness.workspaces.*` files keys); `src/ui/harness/public-api.ts`, `src/ui/harness/api/sse.ts`, `src/ui/harness/README.md`; `tests/e2e/phase2-plugin-matrix.e2e.ts`; `tests/unit/frontend/harness-ui/b1-standards.test.ts`.
+
+**Deviations / flagged decisions:**
+- `DECISION FLAGGED FOR REVIEW: optional apps() discovery on IWorkspaceFilesTransport vs a direct open-with fetch` - AC 19/20/24 need the discovered default editor/file manager and AC 33 restricts the component to the transport; K0 had no apps method, so an additive optional `apps(signal?)` and `WorkspaceFilesAppsResult`/`WorkspaceFilesOpenWithApp` were added to `plugins/files/src/shared/workspace-files.ts`.
+- `DECISION FLAGGED FOR REVIEW: readSseStream headers and status-bearing errors vs a private stream reader` - the bearer token requirement and C40 404 detection need both; `ReadSseOptions.headers` and an `error.status` property were added to `src/ui/harness/api/sse.ts` and `readSseStream` is exported from `@harness/ui`.
+- `DECISION FLAGGED FOR REVIEW: files.panel registration and WorkspacePageModel import created in U1 vs U8` - C44 (`check_structure.py`) requires `src/frontend/src/app/plugins/files-panel.registration.ts` and no `stub.files` at U1; host input forwarding (C36), Mod+P (C41), chat receiver (C43), the remaining docs and live walk stay for U8 as dispatched.
+- `DECISION FLAGGED FOR REVIEW: one client commit for U1-U7 vs one commit per slice` - C44 requires the exact full `plugins/files/src/ui` tree at U1 and the component is one shared file across U2-U7; a green-per-slice history would need synthetic intermediate component states, so the client implementation landed in one commit after the pure move.
+- `DECISION FLAGGED FOR REVIEW: search preference persistence split vs a single write` - rule edits persist only when the settings panel closes; the eye and `.gitignore` checkbox persist their own fields immediately without flushing pending rule edits (matches AC 13 wording).
+- Checks `Run fe` in `checks.md` names `../../plugins/...`, which resolves to no tests in this checkout's Angular project; the working runner invocation names each spec as `../../../plugins/...` and is pasted below.
+- Visual limit repeated: the owner supplied no dsh screenshots; appearance is checked against the cited CSS values. U8's live walk (C42) was left for the later run, so screenshots/BEFORE-AFTER are not produced here.
+
+**Proofs (verbatim summaries):**
+
+`python3 workdocs/ai/specs/features/workspace-files-tab-parity/evidence/check_structure.py`
+```text
+STRUCTURE OK
+```
+
+`NO_COLOR=1 npm run test:frontend -- '../../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts' '../../../plugins/files/src/ui/helpers/files-tree.spec.ts' '../../../plugins/files/src/ui/helpers/navigator-layout.spec.ts' '../../../plugins/files/src/ui/helpers/search-preferences.spec.ts' '../../../plugins/files/src/ui/transport/workspace-files.client.spec.ts'`
+```text
+ ✓ |harness-client| ../../plugins/files/src/ui/helpers/navigator-layout.spec.ts > navigator layout geometry > C31 navigator geometry and layout follow the dsh breakpoints 7ms
+ ✓ |harness-client| ../../plugins/files/src/ui/helpers/files-tree.spec.ts > files tree helpers > C2 levels sort folders first in natural order 7ms
+ ✓ |harness-client| ../../plugins/files/src/ui/helpers/files-tree.spec.ts > files tree helpers > C3 rows draw folder and file-type icons 1ms
+ ✓ |harness-client| ../../plugins/files/src/ui/helpers/files-tree.spec.ts > files tree helpers > C4 hidden entries are off by default and the eye shows them 1ms
+ ✓ |harness-client| ../../plugins/files/src/ui/helpers/files-tree.spec.ts > files tree helpers > C5 each directory shows its loading empty hidden-only or failed state 1ms
+ ✓ |harness-client| ../../plugins/files/src/ui/helpers/files-tree.spec.ts > files tree helpers > C7 symlink and other entries neither expand nor open 1ms
+ ✓ |harness-client| ../../plugins/files/src/ui/helpers/files-tree.spec.ts > files tree helpers > matches name ranges case-insensitively and splits highlights 0ms
+ ✓ |harness-client| ../../plugins/files/src/ui/helpers/files-tree.spec.ts > files tree helpers > mentions reject whitespace and @ 0ms
+ ✓ |harness-client| ../../plugins/files/src/ui/helpers/search-preferences.spec.ts > workspace search preferences storage > C14 search preferences persist per root with only changed fields 10ms
+ ✓ |harness-client| ../../plugins/files/src/ui/helpers/search-preferences.spec.ts > workspace search preferences storage > malformed stored values read as defaults 1ms
+ ✓ |harness-client| ../../plugins/files/src/ui/transport/workspace-files.client.spec.ts > DcfHarnessWorkspaceFilesService > C39 the default client authenticates every request and can be replaced 23ms
+ ✓ |harness-client| ../../plugins/files/src/ui/transport/workspace-files.client.spec.ts > DcfHarnessWorkspaceFilesService > C39 provideWorkspaceFilesTransport makes the component use Fake 55ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab > C1 folders expand and collapse in place without a back-stack 105ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab > C2 levels sort folders first in natural order 24ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab > C3 rows draw folder and file-type icons 22ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab > C4 hidden entries are off by default and the eye shows them 18ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab > C5 each directory shows its loading empty hidden-only truncated or failed line 79ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab > C6 rows use the dsh indent padding gap and ellipsis classes 18ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab > C7 symlink and other entries neither expand nor open 20ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab header, reload and live refresh > C16 header shows path reload search toggle and opener in order 70ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab header, reload and live refresh > C17 reload refreshes expanded levels in place and reruns the search 75ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab header, reload and live refresh > C19 change frames refresh only expanded directories and the stream reconnects with backoff 17ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab search > C8 search draws highlighted pruned results with a count and clearing restores the tree 177ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab search > C14 search preferences persist per root with only changed fields 143ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab search > C15 search shows empty hint truncated incomplete and failure states 225ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab context menus > C21 file and folder rows open the dsh menus in order 48ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab context menus > C22 each menu item performs its action and failures raise an alert 317ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab context menus > C22 add to chat is absent when no host provides the token 16ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab context menus > C26 menu and header drop the application items when open-with is disabled 18ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab file view, layout and keyboard > C30 a file opens in the file view beside the tree 19ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab file view, layout and keyboard > C31 navigator geometry and layout follow the dsh breakpoints 18ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab file view, layout and keyboard > C32 the tree resizes by keyboard and pointer and can be hidden 27ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab file view, layout and keyboard > C33 every files tab string is translated in en and pt 2ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab file view, layout and keyboard > C27 arrow keys move between the field and rows 20ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab file view, layout and keyboard > C28 a focus request opens the search and focuses the field 111ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab file view, layout and keyboard > C29 the current file is marked and revealed 76ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab launch fallback and malformed preferences > C22 launch-path falls back to the discovered file manager 22ms
+ ✓ |harness-client| ../../plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.spec.ts > HarnessWorkspaceFilesTab launch fallback and malformed preferences > C14 malformed stored preferences read as defaults 9ms
+ Test Files  5 passed (5)
+      Tests  38 passed (38)
+```
+
+`NODE_OPTIONS="--experimental-vm-modules --max-old-space-size=8192" npx jest tests/unit/frontend/harness-ui/b1-standards.test.ts tests/unit/structure --runInBand`
+```text
+Test Suites: 8 passed, 8 total
+Tests:       47 passed, 47 total
+Snapshots:   0 total
+Time:        2.503 s
+```
+
+Typecheck and lint gates: `npx tsc -p tsconfig.json --noEmit`, `npx tsc -p plugins/files/tsconfig.json --noEmit`, `npx tsc -p plugins/open-with/tsconfig.json --noEmit`, `npx tsc -p src/frontend/tsconfig.app.json --noEmit --rootDir .`, `npx tsc -p src/frontend/tsconfig.spec.json --noEmit --rootDir .` and `npx eslint --no-error-on-unmatched-pattern plugins/files/src plugins/open-with/src src/ui/harness/right-panel src/ui/harness/workspaces src/ui/harness/public-api.ts` all exited 0. The frontend runner ran outside the live browser; U8's live walk and screenshots remain for the later run.
+
+### Frontend report
+
+**Reference Map**
+- Target: `plugins/files/src/ui/components/harness-workspace-files-tab/harness-workspace-files-tab.component.ts:217`, template `...component.html:1`, theme `...theme.ts:1`.
+- Analog: the moved component's own previous files for states/testids; `src/ui/harness/open-with/open-with-button.component.html:39` for the dropdown/menu and icon-button patterns; `src/ui/harness/right-panel/harness-right-panel/harness-right-panel.component.ts:122` for `ngComponentOutlet` host inputs; `src/frontend/src/app/plugins/terminal-panel.registration.ts:21` for the panel entry.
+- Kit primitives: `ngx-decaf-button`, `ngx-decaf-icon`, `ngx-decaf-dropdown`, `ngx-decaf-dropdown-item`, `ngx-decaf-searchbar`, `ngx-decaf-input`, `ngx-decaf-checkbox`, `ngx-decaf-tooltip`, `DcfTranslatePipe`, `HarnessFilePreviewComponent`, `OpenWithButtonComponent` (imports at `...component.ts:30` and template `...component.html:1`).
+- Styles/tokens: harness tokens `src/ui/harness/styles/tokens.css:1` and the right-panel class map convention `src/ui/harness/right-panel/harness-right-panel/theme.ts:1`; no hex/rgb, no BEM hooks, `dark:` pairs on colour utilities in `theme.ts`.
+- Repository rules applied: `workdocs/ai/skills/harness-ui-components/SKILL.md:1`, `harness-plugin/SKILL.md:1`, `decaf-angular-component/SKILL.md:1`, `decaf-angular-testing/SKILL.md:1`, `decaf-angular-consumer/SKILL.md:1`, `skt-code-documenter` (prompts read: `/home/demerson/development/saaskit/utils/ai/prompts/documentation/typescript/doc.md`).
+- Gaps: no library context-menu component (dropdown/dropdown-item used); `DcfButtonComponent` has no `ariaCurrent` input, so `aria-current` stays on the row host.
+
+**Quality checklist**
+- Decoration: verified - utility classes/tokens only, no decorative patterns or raw hex.
+- States: verified by specs - tree loading/empty/hidden-only/truncated/error, search empty/truncated/incomplete/error/retry, file loading/error/retry, action alerts/status.
+- Accessibility: verified by rendered-DOM specs - roles, `aria-expanded`/`aria-pressed`/`aria-current`, separator value attributes, focus return and keyboard routes; live contrast in browser not checked.
+- Visual verification: `not visually verified - check /workspace/<id> right panel Files entry at wide and 390 px, light and dark; tree, search, file menu, file view, and the right region at 320 px and 640 px; U8 live walk left for the later run`.
+- Kit findings: context-menu gap and `DcfButtonComponent` `aria-current` gap recorded here; not filed as tickets by this run.
+
+### Documented symbols
+
+- `plugins/files/src/shared/workspace-files.ts`: `WorkspaceFilesOpenWithApp`, `WorkspaceFilesAppsResult`, optional `IWorkspaceFilesTransport.apps`.
+- `plugins/files/src/ui/helpers/files-tree.ts`: `isExpandableEntry`, `isOpenableEntry`, `orderEntries`, `filterHiddenEntries`, `visibleEntries`, `levelState`, `matchRanges`, `highlightParts`, `fileIconName`, `canMentionPath`, `classifyFilesError` and their types.
+- `plugins/files/src/ui/helpers/navigator-layout.ts`: geometry constants, `navigatorLayoutMode`, `clampNavigatorWidth`, `navigatorGeometry`.
+- `plugins/files/src/ui/helpers/search-preferences.ts`: storage key, `readWorkspaceSearchPreferences`, `writeWorkspaceSearchPreferences`.
+- `plugins/files/src/ui/transport/*`: `WORKSPACE_FILES_TRANSPORT`, `provideWorkspaceFilesTransport`, `WORKSPACE_FILES_CHAT`, `WorkspaceFilesChat`, `DcfHarnessWorkspaceFilesService`.
+- `plugins/files/src/ui/index.ts`: entry exports; `HarnessWorkspaceFilesTab`: public inputs/outputs and theme.
