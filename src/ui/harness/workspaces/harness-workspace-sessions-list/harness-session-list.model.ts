@@ -44,10 +44,14 @@ export interface IHarnessSessionRow {
   waiting: boolean;
   /** Fork nesting level inside its list; `0` for a top-level row. */
   depth: number;
-  /** Whether the session was forked from another one; a rewind child is not. */
+  /** Whether the conversation was forked from another one, before or after a rewind. */
   forked: boolean;
   /** Source session of a forked row. */
   parentSessionId?: string;
+  /** Session that started the conversation; a rewind child keeps the id of the first source. */
+  conversationId: string;
+  /** Conversation of {@link parentSessionId}, which stays the same when the source is rewound. */
+  parentConversationId?: string;
 }
 
 /** One workspace section (scoped mode) or group (all-workspaces mode). */
@@ -174,12 +178,39 @@ export function workspaceLabel(workspace: Pick<WorkspaceView, 'title' | 'path' |
 }
 
 /**
+ * @description First session of a conversation.
+ * @summary A rewind continues its source under a new session id, so the climb goes through every
+ * `origin: "rewind"` child up to the session that was created or forked.
+ * @param {IHarnessSessionListSession} session - any session of the conversation.
+ * @param {ReadonlyMap<string, IHarnessSessionListSession>} sessions - every session by id, archived included.
+ * @return {IHarnessSessionListSession} the first session, or the last one found when a source is missing.
+ * @function conversationStart
+ */
+export function conversationStart(
+  session: IHarnessSessionListSession,
+  sessions: ReadonlyMap<string, IHarnessSessionListSession>
+): IHarnessSessionListSession {
+  const climbed = new Set<string>(); // guards against a circular lineage
+  let start = session;
+  while (start.origin === 'rewind' && start.parentSessionId && !climbed.has(start.sessionId)) {
+    climbed.add(start.sessionId);
+    const source = sessions.get(start.parentSessionId);
+    if (!source) break;
+    start = source;
+  }
+  return start;
+}
+
+/**
  * @description Build a display row from a session summary.
  * @summary Empty titles become blank rows (localized `New Session`, no time,
  * excluded from search and the 5-row count). Missing timestamps stay `NaN`.
- * Rows start at depth 0; {@link nestForkedRows} places the forked ones.
+ * Rows start at depth 0; {@link nestForkedRows} places the forked ones. The fork
+ * relation is the one of the whole conversation: a rewind child takes it from the
+ * session it replaces.
  * @param {IHarnessSessionListSession} session - session summary.
- * @param {Object} [context] - workspace, status and pin/archive context.
+ * @param {Object} [context] - workspace, status and pin/archive context, plus every
+ * known session by id to follow the rewinds.
  * @return {IHarnessSessionRow} display row.
  * @function buildSessionRow
  */
@@ -191,11 +222,17 @@ export function buildSessionRow(
     status?: SessionRowStatus;
     archived?: boolean;
     pinned?: boolean;
+    sessions?: ReadonlyMap<string, IHarnessSessionListSession>;
   } = {}
 ): IHarnessSessionRow {
   const title = typeof session.title === 'string' ? session.title : '';
   const status = context.status ?? 'idle';
   const updatedAt = timestampOf(session.updatedAt);
+  const sessions = context.sessions ?? new Map<string, IHarnessSessionListSession>();
+  const start = conversationStart(session, sessions);
+  const forked = start.origin === 'fork';
+  const parentId = forked ? start.parentSessionId : undefined;
+  const parent = parentId ? sessions.get(parentId) : undefined;
   return {
     sessionId: session.sessionId,
     title,
@@ -210,9 +247,13 @@ export function buildSessionRow(
     running: status === 'running',
     waiting: status === 'waiting',
     depth: 0,
-    forked: session.origin === 'fork',
-    ...(session.origin === 'fork' && session.parentSessionId
-      ? { parentSessionId: session.parentSessionId }
+    forked,
+    conversationId: start.sessionId,
+    ...(parentId
+      ? {
+          parentSessionId: parentId,
+          parentConversationId: parent ? conversationStart(parent, sessions).sessionId : parentId,
+        }
       : {}),
   };
 }
@@ -282,14 +323,24 @@ export function partitionPinned(rows: readonly IHarnessSessionRow[]): {
  * @summary Recursive: a fork of a fork nests one level deeper, and sibling forks
  * keep the incoming order. A source and its forks move together to the place of
  * the first of them, so a new fork of an old session is listed among the recent
- * ones. A forked row whose source is not in `rows` stays at the top level, so no
- * row is ever lost.
+ * ones. When the source was rewound, its forks go below the row that continues
+ * it. A forked row with neither in `rows` stays at the top level, so no row is
+ * ever lost.
  * @param {readonly IHarnessSessionRow[]} rows - ordered rows of one list.
  * @return {IHarnessSessionRow[]} the same rows in display order with their `depth`.
  * @function nestForkedRows
  */
 export function nestForkedRows(rows: readonly IHarnessSessionRow[]): IHarnessSessionRow[] {
   const byId = new Map(rows.map((row) => [row.sessionId, row]));
+  const parentOf = new Map<IHarnessSessionRow, IHarnessSessionRow | undefined>(
+    rows.map((row) => [
+      row,
+      row.parentSessionId
+        ? (byId.get(row.parentSessionId) ??
+          rows.find((candidate) => candidate.conversationId === row.parentConversationId))
+        : undefined,
+    ])
+  );
   const placed = new Set<string>();
   const nested: IHarnessSessionRow[] = [];
   const place = (row: IHarnessSessionRow, depth: number): void => {
@@ -297,16 +348,14 @@ export function nestForkedRows(rows: readonly IHarnessSessionRow[]): IHarnessSes
     placed.add(row.sessionId);
     nested.push({ ...row, depth });
     for (const child of rows) {
-      if (child.parentSessionId === row.sessionId) place(child, depth + 1);
+      if (parentOf.get(child) === row) place(child, depth + 1);
     }
   };
   for (const row of rows) {
     let root = row;
     const climbed = new Set<string>(); // guards against a circular lineage
-    while (root.parentSessionId && !climbed.has(root.sessionId)) {
+    for (let parent = parentOf.get(root); parent && !climbed.has(root.sessionId); parent = parentOf.get(root)) {
       climbed.add(root.sessionId);
-      const parent = byId.get(root.parentSessionId);
-      if (!parent) break;
       root = parent;
     }
     place(root, 0);
@@ -401,6 +450,7 @@ function buildGroup(
         status: options.statuses.get(sessionId) ?? 'idle',
         archived: false,
         pinned: options.pinned.has(sessionId),
+        sessions: sessionById,
       })
     );
   }
@@ -433,7 +483,7 @@ function statusMapFor(workspace: WorkspaceView | null): Map<string, SessionRowSt
  * with pinned rows split out. Without it, returns one group per host workspace
  * in host order plus a trailing ungrouped bucket for sessions not claimed by
  * any workspace. Archived sessions are hidden everywhere, so the child of a
- * rewind takes the place of its source; forked sessions nest below their source
+ * rewind takes the place of its source, fork relation included; forked sessions nest below their source
  * in each list. Workspace activity maps `running`/`waiting` states onto row status.
  * @param {IDeriveGroupsInput} input - workspaces, sessions and view options.
  * @return {IHarnessSessionGroup[]} derived groups.

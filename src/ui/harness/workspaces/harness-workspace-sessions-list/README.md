@@ -81,8 +81,10 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
   separately); a fork whose source is not in the list stays at the top level and keeps the icon.
   A source and its forks are listed at the place of the most recent of them.
   Nested rows do not count toward the 5-row limit: they show or hide with their top-level row.
-  A session with `origin: "rewind"` is an ordinary top-level row that takes the place of its
-  source, because sessions with `status: "archived"` are hidden.
+  Sessions with `status: "archived"` are hidden, so a session with `origin: "rewind"` takes the
+  place of its source and its fork relation: the rewind of a fork keeps the nesting and the icon,
+  and the forks of a rewound source nest below the row that continues it (`conversationStart`
+  follows any number of rewinds through the archived sessions of `GET /sessions`).
 - **All-workspaces mode**: host workspace order, foldable group headers (folder/chevron hover
   swap), no Pinned section (reference parity), 5-row collapse per group, ungrouped bucket
   trails, new-session button per workspace group, first group hosts search/refresh/4th button.
