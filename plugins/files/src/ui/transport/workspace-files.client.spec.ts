@@ -43,6 +43,8 @@ function sseResponse(frames: string[]): Response {
   });
 }
 
+const unused = (): Promise<never> => Promise.reject(new Error("unused"));
+
 let originalFetch: typeof fetch | undefined;
 
 describe("DcfHarnessWorkspaceFilesService", () => {
@@ -191,6 +193,36 @@ describe("DcfHarnessWorkspaceFilesService", () => {
     expect((await listPromise).entries[0].name).toBe("src");
   });
 
+  it("C39 the content, mutation, git and settings routes follow the doors", async () => {
+    const cases: Array<[() => Promise<unknown>, string, string, unknown?]> = [
+      [() => service.tree("w 1", "."), "GET", "/workspaces/w%201/files/tree?path=."],
+      [() => service.content("w1", "a"), "GET", "/workspaces/w1/files/content?path=a"],
+      [() => service.page("w1", "a", 5), "GET", "/workspaces/w1/files/content/page?path=a&offset=5"],
+      [() => service.save("w1", "a", "x", "v"), "PUT", "/workspaces/w1/files/content?path=a&version=v"],
+      [() => service.create("w1", "a", "file"), "POST", "/workspaces/w1/files/create", { path: "a", kind: "file" }],
+      [() => service.rename("w1", "a", "b"), "POST", "/workspaces/w1/files/rename", { path: "a", name: "b" }],
+      [() => service.remove("w1", "a"), "POST", "/workspaces/w1/files/delete", { path: "a" }],
+      [() => service.upload("w1", "a", new Blob(["x"]), false), "POST", "/workspaces/w1/files/upload?path=a&replace=false"],
+      [() => service.openDefault("w1", "a"), "POST", "/files/open", { workspaceId: "w1", path: "a", action: "open" }],
+      [() => service.gitStatus("w1"), "GET", "/workspaces/w1/git/marks"],
+      [() => service.gitLines("w1", "a"), "GET", "/workspaces/w1/git/lines?path=a"],
+      [() => service.gitBlame("w1", "a", 2), "GET", "/workspaces/w1/git/blame?path=a&line=2"],
+      [() => service.quotes("s 1").catch(() => undefined), "GET", "/files/sessions/s%201/quotes"],
+      [() => service.saveQuotes("s1", []), "PUT", "/files/sessions/s1/quotes", { quotes: [] }],
+      [() => service.settings(), "GET", "/files/settings"],
+      [() => service.saveSetting({ field: "gitGutter", value: false }), "PUT", "/files/settings", { field: "gitGutter", value: false }],
+    ];
+    for (const [call, method, url, body] of cases) {
+      const answer = call();
+      const request = httpMock.expectOne(`${BASE}${url}`);
+      expect(request.request.method).toBe(method);
+      expect(request.request.headers.get("Authorization")).toBe("Bearer secret-token");
+      if (body) expect(request.request.body).toEqual(body);
+      request.flush({});
+      await answer;
+    }
+  });
+
   it("C39 provideWorkspaceFilesTransport makes the component use Fake", async () => {
     const listCalls: string[] = [];
     @Injectable()
@@ -240,6 +272,23 @@ describe("DcfHarnessWorkspaceFilesService", () => {
       async launch() {
         return { opened: true as const, appId: "", appName: "" };
       }
+      async tree(workspaceId: string, path: string) {
+        const { entries, truncated } = await this.list(workspaceId, path);
+        return { path, truncated, entries: entries.map((item) => ({ ...item, type: "directory" as const, hidden: false })) };
+      }
+      content = unused;
+      page = unused;
+      save = unused;
+      create = unused;
+      rename = unused;
+      remove = unused;
+      upload = unused;
+      openDefault = unused;
+      gitStatus = unused;
+      gitLines = unused;
+      gitBlame = unused;
+      settings = unused;
+      saveSetting = unused;
     }
 
     const mediaDark = signal(false);

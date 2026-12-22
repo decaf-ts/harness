@@ -139,6 +139,18 @@ export interface AtFileSettings {
   readonly workspaceIgnoreFiles: WorkspaceIgnoreFiles[];
   /** Whether pasted `@` tokens are treated as plain text. */
   readonly ignorePastedMentions?: boolean;
+  /** Glob patterns left out of the tree and the search. */
+  readonly excludedPatterns?: string[];
+  /** Whether chains of single folders show as one row. */
+  readonly compactFolders?: boolean;
+  /** Whether the editor marks the lines git sees as changed. */
+  readonly gitGutter?: boolean;
+  /** Ids of the applications pinned to the first level of the row menus. */
+  readonly pinnedApps?: string[];
+  /** Whether a file opens in place in the tab instead of in a tab of its own. */
+  readonly openInPlace?: boolean;
+  /** Whether closing or leaving unsaved text asks to discard it. */
+  readonly askUnsaved?: boolean;
 }
 
 /**
@@ -147,8 +159,8 @@ export interface AtFileSettings {
  * {@link FilesSettingsService.update} only accept one `{ field, value }` pair
  * per call; `value` is typed per field.
  * @typedef {object} AtFileSettingsUpdate
- * @property {"enabled" | "ignoreFiles" | "workspaceIgnoreFiles" | "ignorePastedMentions"} field - the settings field to change.
- * @property {boolean | FileIgnoreRuleInput[] | WorkspaceIgnoreFiles[]} value - the new value for that field.
+ * @property {"enabled" | "ignoreFiles" | "workspaceIgnoreFiles" | "ignorePastedMentions" | "excludedPatterns" | "compactFolders" | "gitGutter" | "pinnedApps" | "openInPlace" | "askUnsaved"} field - the settings field to change.
+ * @property {boolean | string[] | FileIgnoreRuleInput[] | WorkspaceIgnoreFiles[]} value - the new value for that field.
  * @memberOf module:harness-files
  */
 export type AtFileSettingsUpdate =
@@ -158,7 +170,13 @@ export type AtFileSettingsUpdate =
       readonly field: "workspaceIgnoreFiles";
       readonly value: WorkspaceIgnoreFiles[];
     }
-  | { readonly field: "ignorePastedMentions"; readonly value: boolean };
+  | { readonly field: "ignorePastedMentions"; readonly value: boolean }
+  | { readonly field: "excludedPatterns"; readonly value: string[] }
+  | { readonly field: "compactFolders"; readonly value: boolean }
+  | { readonly field: "gitGutter"; readonly value: boolean }
+  | { readonly field: "pinnedApps"; readonly value: string[] }
+  | { readonly field: "openInPlace"; readonly value: boolean }
+  | { readonly field: "askUnsaved"; readonly value: boolean };
 
 /**
  * @description Result of one bounded workspace walk

@@ -37,14 +37,15 @@ model: it returns bounded path metadata to the picker and marks validated
 references at the agent boundary as existence-only
 `<workspace-reference path="…" kind="file|directory" />` markers.
 
-Ported from upstream `dsh-at-file` 0.7.0 (audited CLEAN in SAA-2008) as a
+Ported from the at-file capability (audited CLEAN in SAA-2008) as a
 harness-internal plugin package.
 
 ## Activation
 
 The package is a `plugins/*` npm-workspace package with a `decaf.plugin` v2
-manifest (`./lib/esm/index.js`, manifest id `files`). Activation is
-allowlist-only. The default `source` loading mode reads the built package from
+manifest (`./lib/esm/index.js`, manifest id `files`). The plugin is on by
+default (`DEFAULT_ENABLED_PLUGINS`); `PLUGINS__DISABLED__0=@decaf-ts/harness-files`
+turns it off. The default `source` loading mode reads the built package from
 `plugins/files` in place, so no npm-workspace symlink is required:
 
 ```bash
@@ -52,8 +53,7 @@ allowlist-only. The default `source` loading mode reads the built package from
 npm run build
 npm run build:plugins
 
-# boot the web server with only this plugin allowlisted
-PLUGINS__ENABLED__0=@decaf-ts/harness-files \
+# boot the web server (the plugin is already on by default)
 HARNESS__TOOLS__WORKSPACE_ROOT=/path/to/workspace \
 node bin/harness.cjs web
 ```
@@ -66,7 +66,7 @@ node bin/harness.cjs web
 | Surface | Description |
 |:--|:--|
 | `harness-files-search` (`FileSearchService`) | Bounded workspace walk (`maxIndexedFiles`, `ignoreDirs`, exact/regex file filters) over the server-configured workspace root. |
-| `harness-files-settings` (`FilesSettingsService`) | Persisted singleton settings row: `enabled`, `ignoreFiles`, `workspaceIgnoreFiles`, `ignorePastedMentions`. |
+| `harness-files-settings` (`FilesSettingsService`) | Persisted singleton settings row: `enabled`, `ignoreFiles`, `workspaceIgnoreFiles`, `ignorePastedMentions`, `excludedPatterns`, `compactFolders`, `gitGutter`, `pinnedApps`, `openInPlace`, `askUnsaved`. |
 | `GET /files/search?sessionId=` | `{ files: { path, relative, kind }[], truncated }`. The optional session must exist; no client agent/workspace identity is trusted. |
 | `GET /workspaces/:workspaceId/files/search` | Workspace search: required `q`, repeatable `exclude`, `hidden=false`, `gitignore=true`; budgets: 512 matches, 100000 entries, 30 s timeout (503). |
 | `GET /workspaces/:workspaceId/files/changes` | SSE stream of `ready` and coalesced `change { dirs }` frames for repeatable `dir` names (`.` root), at most 64 directories and 8 streams per workspace. |
@@ -75,11 +75,23 @@ node bin/harness.cjs web
 | `GET /files/settings` | Resolved settings. |
 | `PUT /files/settings` | One `{ field, value }` update; returns the resolved settings. |
 
+### Workspace writes and extras
+
+`/workspaces/:workspaceId/files/` also serves `tree`, `content` (read, page,
+save), `create`, `rename`, `delete` and `upload`, all through
+`backend/confined-files.ts`: the folder is opened, proved to be inside the
+workspace and then used by name (`/proc/self/fd/<fd>/<name>`). Without `/proc`
+it is resolved before and after the work and any difference is refused, a weaker
+window. `/files/extras` installs the optional viewers into
+`<harness home>/externals/files`, and `/files/sessions/:sessionId/quotes` keeps
+the composer chips.
+
 ### Download confinement
 
-`GET /workspaces/:workspaceId/files/download` opens the lexical target first
-with `O_RDONLY | O_NOFOLLOW | O_NONBLOCK` and serves bytes only from that
-opened handle; the path is never re-opened after the proof. The handle must be
+`GET /workspaces/:workspaceId/files/download` resolves a link first and
+refuses a target outside the workspace, then opens the lexical path (or the
+resolved target of a link) with `O_RDONLY | O_NOFOLLOW | O_NONBLOCK` and serves
+bytes only from that opened handle; the path is never re-opened after the proof. The handle must be
 a regular file that is not deleted (`nlink > 0`).
 
 On Linux with procfs mounted, the route proves the opened handle itself by
@@ -129,11 +141,13 @@ The plugin-owned UI is exported as `@decaf-ts/harness-files/ui` from
 `src/ui/index.ts`: `HarnessWorkspaceFilesTab` (the host-agnostic workspace files
 tab), its pure helpers, and the transport seam (`WORKSPACE_FILES_TRANSPORT` with
 the default `DcfHarnessWorkspaceFilesService`, `provideWorkspaceFilesTransport`,
-and the optional `WORKSPACE_FILES_CHAT`). The tab consumes inputs `workspaceId`,
-`workspacePath`, `defaultEditor` and `focusRequest`; the app registers it as
-the right-panel entry `files.panel` (host inputs `workspaceId`, `workspacePath`,
-`defaultEditor`; `Mod+P` shortcut) and provides `WORKSPACE_FILES_CHAT` through
-`DcfHarnessComposerInsertService`. Its search preferences persist in
+and the optional `WORKSPACE_FILES_CHAT`, `WORKSPACE_FILES_TABS` and
+`WORKSPACE_FILES_EXTRAS` (which has a root default)). The tab consumes inputs `workspaceId`,
+`workspacePath`, `defaultEditor`, `focusRequest`, `openRequest`, `savedState` and
+`saveState`; the app registers it as the right-panel entry `files.panel` (host
+inputs `workspaceId`, `workspacePath`, `defaultEditor`, `savedState`,
+`saveState`; `Mod+P` shortcut; a tab with unsaved text is marked) and provides
+`WORKSPACE_FILES_CHAT` and `WORKSPACE_FILES_TABS`. Its search preferences persist in
 `localStorage` key `dcf-harness-workspace-files-search.v1` per workspace root.
 When `files/changes` answers `404` while `files/list` works, the tab keeps the
 tree and file view and hides search, reveal, add-to-chat, download and save-as.
@@ -156,7 +170,7 @@ root (lexical and realpath), and launches the platform opener detached. See
 ### How to Use
 
 `@decaf-ts/harness-files` is a `plugins/*` npm-workspace package. Build it, then
-allowlist it when booting the harness. The default `source` loading mode reads
+boot the harness; it is on by default. The default `source` loading mode reads
 the built package from its own folder in place, so no npm-workspace symlink and
 no `node_modules` staging copy is required:
 
@@ -168,8 +182,8 @@ npm run build:plugins
 # boot every built plugin from compiled source in place
 npm run mmpm
 
-# or boot the web server with only this plugin allowlisted
-PLUGINS__ENABLED__0=@decaf-ts/harness-files node bin/harness.cjs web
+# or boot the web server with the default plugins
+node bin/harness.cjs web
 ```
 
 `PLUGINS__MODE=npm` switches the loader to npm-installed modules instead.

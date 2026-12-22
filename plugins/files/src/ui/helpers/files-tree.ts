@@ -9,11 +9,25 @@
 import { isHiddenEntry } from "../../shared/search-rules";
 import type { WorkspaceFilesListEntry } from "../../shared/workspace-files";
 
-/** Natural, case-insensitive collator used for every directory level. */
-const COLLATOR = new Intl.Collator(undefined, {
-  numeric: true,
-  sensitivity: "base",
-});
+/** Sort order of every tree level. */
+export interface FilesTreeSort {
+  /** Compare by name, or by extension and then name. */
+  readonly key: "name" | "type";
+  /** Whether folders come before every other entry. */
+  readonly dirsFirst: boolean;
+}
+
+/** Default sort: by name, folders first. */
+export const DEFAULT_FILES_TREE_SORT: FilesTreeSort = {
+  key: "name",
+  dirsFirst: true,
+};
+
+/** A listed entry with the link marks of the tree route. */
+export type FilesTreeEntry = WorkspaceFilesListEntry & {
+  readonly link?: boolean;
+  readonly broken?: boolean;
+};
 
 /** Rendering state of one listed directory. */
 export type FilesTreeLevelState =
@@ -69,7 +83,10 @@ export type FilesTreeIcon =
   | "file-text"
   | "file-code"
   | "photo"
-  | "json";
+  | "json"
+  | "file-type-pdf"
+  | "file-spreadsheet"
+  | "file-zip";
 
 const CODE_EXTENSIONS = new Set([
   "ts",
@@ -123,8 +140,6 @@ const TEXT_EXTENSIONS = new Set([
   "rst",
   "adoc",
   "log",
-  "csv",
-  "tsv",
 ]);
 const IMAGE_EXTENSIONS = new Set([
   "png",
@@ -166,26 +181,35 @@ export function isOpenableEntry(entry: WorkspaceFilesListEntry): boolean {
 
 /**
  * @description Sort one directory level
- * @summary Folders come first, then every other entry; each group is sorted by
- * name with a natural, case-insensitive collator (AC 2). The input is never
- * mutated.
- * @param {readonly WorkspaceFilesListEntry[]} entries - listed entries.
- * @returns {WorkspaceFilesListEntry[]} ordered entries.
+ * @summary Plain case-insensitive name order (`file10` before `file2`), folders
+ * first unless turned off; by type, names without an extension come first, then
+ * by extension, then by name (AC 204). The input is never mutated.
+ * @param {readonly FilesTreeEntry[]} entries - listed entries.
+ * @param {FilesTreeSort} [sort] - sort order.
+ * @returns {FilesTreeEntry[]} ordered entries.
  * @function orderEntries
  * @memberOf module:harness-files/ui/helpers/files-tree
  */
-export function orderEntries(
-  entries: readonly WorkspaceFilesListEntry[]
-): WorkspaceFilesListEntry[] {
+export function orderEntries<T extends WorkspaceFilesListEntry>(
+  entries: readonly T[],
+  sort: FilesTreeSort = DEFAULT_FILES_TREE_SORT
+): T[] {
+  const typeOf = (entry: T): string => {
+    const dot = entry.name.lastIndexOf(".");
+    return isExpandableEntry(entry) || dot <= 0
+      ? ""
+      : entry.name.slice(dot + 1).toLowerCase();
+  };
+  const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
   return [...entries].sort((left, right) => {
-    const leftDirectory = isExpandableEntry(left) ? 0 : 1;
-    const rightDirectory = isExpandableEntry(right) ? 0 : 1;
-    if (leftDirectory !== rightDirectory) {
-      return leftDirectory - rightDirectory;
+    if (sort.dirsFirst && isExpandableEntry(left) !== isExpandableEntry(right)) {
+      return isExpandableEntry(left) ? -1 : 1;
     }
-    const byName = COLLATOR.compare(left.name, right.name);
-    if (byName !== 0) return byName;
-    return left.path.localeCompare(right.path);
+    return (
+      (sort.key === "type" ? compare(typeOf(left), typeOf(right)) : 0) ||
+      compare(left.name.toLowerCase(), right.name.toLowerCase()) ||
+      compare(left.name, right.name)
+    );
   });
 }
 
@@ -328,11 +352,42 @@ export function fileIconName(
     return expanded ? "folder-open" : "folder";
   }
   const extension = fileExtension(entry.name);
+  if (extension === "pdf") return "file-type-pdf";
+  if (/^(xlsx?|ods|csv|tsv)$/.test(extension)) return "file-spreadsheet";
+  if (/^(zip|tar|gz|tgz|bz2|xz|7z|rar)$/.test(extension)) return "file-zip";
   if (CODE_EXTENSIONS.has(extension)) return "file-code";
   if (TEXT_EXTENSIONS.has(extension)) return "file-text";
   if (IMAGE_EXTENSIONS.has(extension)) return "photo";
   if (JSON_EXTENSIONS.has(extension)) return "json";
   return "file";
+}
+
+/** Icon colour of the file types; other files and folders keep the text colour. */
+const FILE_TONES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^([cm]?tsx?)$/, "text-blue-600 dark:text-blue-400"],
+  [/^([cm]?jsx?)$/, "text-yellow-600 dark:text-yellow-400"],
+  [/^(json|jsonc|jsonl|ndjson|ya?ml|toml)$/, "text-amber-600 dark:text-amber-400"],
+  [/^(md|mdx)$/, "text-violet-600 dark:text-violet-400"],
+  [/^(html?|xml|vue|svelte)$/, "text-orange-600 dark:text-orange-400"],
+  [/^(css|scss|sass|less)$/, "text-sky-600 dark:text-sky-400"],
+  [/^(png|jpe?g|gif|webp|svg|ico|bmp|avif)$/, "text-emerald-600 dark:text-emerald-400"],
+  [/^(pdf)$/, "text-red-600 dark:text-red-400"],
+  [/^(xlsx?|ods|csv|tsv)$/, "text-green-600 dark:text-green-400"],
+  [/^(docx?|odt)$/, "text-indigo-600 dark:text-indigo-400"],
+  [/^(zip|tar|gz|tgz|bz2|xz|7z|rar)$/, "text-orange-700 dark:text-orange-300"],
+];
+
+/**
+ * @description Colour classes of the type icon of a tree row or file tab
+ * @param {WorkspaceFilesListEntry} entry - listed entry.
+ * @returns {string} Tailwind text colour with its `dark:` pair, or `text-current`.
+ * @function fileIconTone
+ * @memberOf module:harness-files/ui/helpers/files-tree
+ */
+export function fileIconTone(entry: WorkspaceFilesListEntry): string {
+  if (entry.type === "directory") return "text-current";
+  const extension = fileExtension(entry.name);
+  return FILE_TONES.find(([pattern]) => pattern.test(extension))?.[1] ?? "text-current";
 }
 
 /**

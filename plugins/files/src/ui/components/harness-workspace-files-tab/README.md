@@ -7,9 +7,9 @@ touching the component internals.
 
 Host-agnostic workspace files navigator of the files plugin, exported as
 `@decaf-ts/harness-files/ui` from `plugins/files/src/ui/index.ts`. It renders a
-dsh-style tree that expands in place (folders first, natural order, folder and
-file-type icons, hidden-entry filter, one state line per directory), a header
-with the workspace path, reload, search toggle and the open-with split button,
+tree under a root row (name order with folders first, sort menu,
+chevrons, link marks, one state line per directory), a header with the search
+field, hidden-entry and rules controls, sort, refresh and the row menus,
 a workspace search with exclusions, `.gitignore` respect, highlights and a live
 count, live refresh from the change stream, file and folder context menus, a
 file view beside a resizable hideable tree, and keyboard navigation with the
@@ -65,11 +65,13 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`, `watch`,
 
 ## Behaviour contracts
 
-- **Tree:** folders first then natural order (`Intl.Collator` numeric/base);
-  folders draw `folder`/`folder-open`, files draw `file-code`, `file-text`,
-  `photo`, `json` or `file`; dot entries are hidden until the eye control sets
-  `aria-pressed="true"` and persists `showHidden`; symlinks and other types are
-  disabled with no expand/open action. Each level shows one state line
+- **Tree:** plain case-insensitive name order, folders first; the sort menu
+  also orders by type and turns folders first off. Rows are 28 px high with
+  22 px of indent per level. Dot entries are always listed, dimmed. A folder is
+  listed before it opens (2 s at most), an empty one stays closed, and the
+  folders open below a closed one are remembered. Links open like their target
+  and carry a mark. Listing uses the tree route and falls back to the core list
+  route on `404`. Each level shows one state line
   (loading, empty, hidden-only, truncated, or the failure line for
   `FS_NOT_FOUND`, `FS_PATH_ESCAPE`, `FS_NOT_DIRECTORY`, or any other error);
   a failed re-list keeps drawing its previous entries. Nested levels indent by
@@ -82,7 +84,7 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`, `watch`,
   highlights and a polite `Results: <n>` line; clearing (Escape or clear
   control) restores the tree with its previous expansion. The settings panel
   lists rules newest first with enable checkbox, path and remove control, adds
-  a rule at the top, refuses invalid input with the dsh reason text, offers
+  a rule at the top, refuses invalid input with its reason, offers
   `Respect ignore files (.gitignore, etc.)` checked by default and a restore
   control only while the list differs from the defaults. Escape or the close
   control closes it and returns focus to the settings toggle (or the search
@@ -91,8 +93,9 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`, `watch`,
   `dcf-harness-workspace-files-search.v1` stores preferences per workspace root
   and only the fields that differ from the defaults; malformed values read as
   defaults.
-- **Header and refresh:** header order is path, reload, search toggle and the
-  open-with split button (`OpenWithButtonComponent`). Reload re-lists the root
+- **Header and refresh:** header order is search field, hidden entries, rules,
+  sort and refresh. The
+  eye changes the search only. Refresh and a window `focus` re-list the root
   and every expanded directory in place while keeping drawn rows, and reruns a
   non-empty search. While visible the change stream names the root and expanded
   directories in tree order (at most 64); a `change` frame re-lists only its
@@ -102,24 +105,24 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`, `watch`,
   change stream while `files/list` works marks the plugin disabled: search,
   reveal, add-to-chat, download and save-as disappear and no reconnect is
   scheduled.
-- **Menus:** file menu order is Open, Show in folder, Open in `<app>`, Copy
-  path, separator, Add to chat, separator, Download, Save as...; folder menu is
-  Show in folder, Copy path. Right-click, the menu key and Shift+F10 open the
-  menu inside the viewport; Escape closes it and returns focus to the row. All
-  actions run through the transport or chat token; failures show a `role=alert`
-  naming the action and reason.
-- **File view and layout:** opening a file emits `fileSelected`, shows the file
-  view beside the tree through `HarnessFilePreviewComponent` (images through
-  the authenticated blob), and remembers the tree expansion/search. Layout
-  follows the measured width: push at 560 px or more, overlay from 400 to
-  559 px, fill under 400 px; default width 260 px, minimum 180 px, maximum
-  width less 336 px (push) or less 120 px (overlay). At fill width opening a
-  file hides the tree; the toggle brings it back and the overlay toolbar shows
-  a close control (`workspace-files-tree-close`) to dismiss it without opening
-  another row. The separator exposes
-  `role="separator"`, `aria-orientation="vertical"` and min/max/now value
-  attributes; ArrowLeft/ArrowRight step 20 px and Home/End jump to the bounds;
-  dragging clamps too.
+- **Menus:** a file lists Open with default app, the pinned applications, Open
+  with (the application list, each with a pin kept in `pinnedApps`), Show in
+  file manager, Download, Open, Add to chat, Save as, Copy relative path and Copy
+  absolute path (Open, Add to chat and Save as come from the first delivery); a folder and
+  the root row the same without the file-only items. A failed action shows an
+  alert with a close control; a copy labels its row for 1200 ms. Each row has a
+  chat button that adds a `file` or `folder` chip (`addQuote`, else the `@path`
+  mention), disabled for a path with whitespace or `@`.
+- **File view and layout:** opening a file emits `fileSelected` and shows the
+  file in place of the tree. The tree control opens the tree on the right (240
+  px, 160 to 480; under 400 px it covers the file and a choice closes it) and the
+  choice is kept for the next files. The separator is on the left edge of the
+  tree (ArrowLeft widens, 20 px a key, Home and End). The header path is a field:
+  Enter opens the typed path, Escape or leaving it restores the open one.
+- **One tab per file:** when the host
+  provides `WORKSPACE_FILES_TABS`, choosing a file asks it for a tab and the
+  `openRequest` input shows a file in the tab. Without the token the file opens
+  in place.
 - **Keyboard, visibility and lifecycle:** from the search field ArrowDown
   focuses the first row; ArrowUp/ArrowDown move between rows; ArrowUp on the
   first row returns to the field; Enter activates a row; modified or composing
@@ -206,3 +209,6 @@ transport replacement.
 ```bash
 NO_COLOR=1 npm run test:frontend -- '../../../plugins/files/src/ui/**/*.spec.ts'
 ```
+
+`savedState` and `saveState` keep the file opened in place with the host's tab, so it is shown again
+when the tab mounts anew.

@@ -21,7 +21,7 @@ const entry = (
 ): WorkspaceFilesListEntry => ({ name, path, type });
 
 describe("files tree helpers", () => {
-  it("C2 levels sort folders first in natural order", () => {
+  it("C2 levels sort by name with folders first", () => {
     const ordered = orderEntries([
       entry("file10", "file"),
       entry("file2", "file"),
@@ -31,8 +31,8 @@ describe("files tree helpers", () => {
     expect(ordered.map((item) => item.name)).toEqual([
       "a",
       "B",
-      "file2",
       "file10",
+      "file2",
     ]);
 
     const folders = orderEntries([

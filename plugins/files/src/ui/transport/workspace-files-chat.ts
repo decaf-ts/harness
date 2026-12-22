@@ -7,6 +7,7 @@
  * with the workspace-relative path (approved door 6, AC 20).
  */
 import { InjectionToken } from "@angular/core";
+import type { FileQuote } from "../../shared/quotes";
 
 /**
  * Receiver that inserts one workspace path reference into the host chat
@@ -22,6 +23,23 @@ export interface WorkspaceFilesChat {
    * @returns {void}
    */
   addReference(path: string): void;
+
+  /**
+   * Insert a block of text, a selection of a file, into the chat draft.
+   * @param {string} text - text to insert as it is.
+   * @returns {void}
+   */
+  addText?(text: string): void;
+
+  /**
+   * Put one chip in the composer draft: a selection, a file or a folder. The
+   * host owns the chip, keeps it through the transport and, on a click, opens
+   * the file again through `openRequest`. Hosts without it get
+   * {@link WorkspaceFilesChat.addText}.
+   * @param {FileQuote} quote - record without identity; the host mints `id`.
+   * @returns {void}
+   */
+  addQuote?(quote: Omit<FileQuote, "id">): void;
 }
 
 /**

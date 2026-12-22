@@ -3,7 +3,7 @@
 ## Purpose
 
 Harness-internal plugin package (`harness/plugins/files`) porting the
-audit-required capability surface of upstream `dsh-at-file` 0.7.0 (SAA-2008
+audit-required capability surface of the at-file capability (SAA-2008
 verdict: CLEAN). It lets the web composer reference workspace paths with
 `@path` tokens while sending only the path and kind to the model — never file
 content. It loads through `PluginLoaderService` from the v2
@@ -15,19 +15,32 @@ allowlist.
 
 - `src/shared/` — the `@panel`-decorated `FilesSettings` model, pure contracts,
   defaults, environment config, errors, paste helpers, the exclusion-rule rules
-  (`search-rules.ts`) and the workspace files wire contracts
-  (`workspace-files.ts`). Imported by both the backend and the client.
+  (`search-rules.ts`), the excluded-pattern matcher, the fixed extras list with
+  pinned SHA-512 values (`extras.ts`), quote and workspace-files wire types.
+  Imported by both the backend and the client.
 - `src/backend/` — bounded walker (`files.ts`), mention rewrite (`mention.ts`),
-  `FileSearchService` (picker index and workspace search), `FilesSettingsService`,
-  `FileOpenService` (open/reveal/download), `FileWatchService` (non-recursive
-  per-directory watches), `FilesController`, `FilesWorkspaceController`, and the
-  `filesBundle` registration for the imperative seams.
+  `ConfinedFiles` and `text-encoding` (proved-folder reads and saves),
+  `extra-archive` (pinned download and archive reading), `FileSearchService`,
+  `FileTreeService`, `FileContentService`, `FileMutationService`,
+  `FileUploadService`, `FileWatchService`, `FilePreviewService`,
+  `FilesExtrasService`, `FileQuotesService`, `FileOpenService`,
+  `FilesSettingsService`, the HTTP controllers (`FilesController`,
+  `FilesWorkspaceController`, `FilesExtrasController`, `FilesQuotesController`,
+  `FilesPreviewController`, `FilesSettingsController`) and the `filesBundle`
+  registration for the imperative seams.
 - `src/ui/` — the plugin-owned Angular UI entry (`@decaf-ts/harness-files/ui`):
-  the shared model re-export for the contribution plane, `HarnessWorkspaceFilesTab`
-  (`components/harness-workspace-files-tab/`), pure helpers (`helpers/`), and the
-  transport seam (`transport/`: `WORKSPACE_FILES_TRANSPORT` with the default
-  `DcfHarnessWorkspaceFilesService`, `provideWorkspaceFilesTransport`, and the
-  optional `WORKSPACE_FILES_CHAT`). It imports no host service.
+  the shared model re-export for the contribution plane,
+  `HarnessWorkspaceFilesTab` (`components/harness-workspace-files-tab/`, which
+  keeps the tree, view and upload inside it), `DcfHarnessFileEditorComponent`
+  (`components/harness-file-editor/`), `DcfHarnessFileFrameComponent`
+  (`components/harness-file-frame/`, `sandbox="allow-scripts"` document frame
+  for Word, PowerPoint, spreadsheets and rich PDF), `DcfHarnessFilesExtrasComponent`
+  (`components/harness-files-extras/`, the extras list shown under the Files
+  settings form), pure helpers (`helpers/`: tree, editor setup and grammars,
+  document frame protocol, drafts, uploads, markdown media, search preferences)
+  and the transport seams (`transport/`: `WORKSPACE_FILES_TRANSPORT`,
+  `WORKSPACE_FILES_EXTRAS`, optional `WORKSPACE_FILES_CHAT` and
+  `WORKSPACE_FILES_TABS`). It imports no host service.
 - Root-level `contracts.ts`, `defaults.ts`, `errors.ts`, `files.ts`,
   `mention.ts`, `paste.ts`, `config.ts`, `models/`, `services/`, `http/`, and
   `bundle.ts` are thin re-export shims kept for existing deep-import consumers
@@ -45,11 +58,19 @@ allowlist.
   `/files` controller and `FilesWorkspaceController`. Every registration is
   pushed through `ctx.effect`, so a disable unwinds all of it.
 - The workspace files routes are mounted at `/workspaces`: `GET
-  :workspaceId/files/search`, `GET :workspaceId/files/changes` (SSE, at most 64
-  named directories and 8 streams per workspace) and `GET
-  :workspaceId/files/download` (up to `files.download.maxBytes`, 32 MiB).
-  `POST /files/open` also accepts `workspaceId` for a confined per-file open or
-  reveal; `POST /open-with/launch-path` belongs to the open-with plugin.
+  :workspaceId/files/tree`, `.../search`, `.../changes` (SSE, at most 64 named
+  directories and 8 streams per workspace), `.../download` (up to
+  `files.download.maxBytes`, 32 MiB), `GET/PUT .../content`,
+  `GET .../content/page`, `POST .../create`, `.../rename`, `.../delete` and
+  `.../upload`. Extras live under `/files/extras*` and quote chips under
+  `/files/sessions/:sessionId/quotes`; `PUT/GET /files/settings` stays always
+  mounted; `POST /files/open` also accepts `workspaceId`; the preview ticket
+  route is `/files-preview/:ticket/<path>` (`POST .../files/preview` issues it);
+  `POST /open-with/launch-path` belongs to the open-with plugin.
+- The Files settings section renders the existing `FilesSettings` model through
+  the shared renderer and shows `DcfHarnessFilesExtrasComponent` below the form.
+  `openInPlace` defaults to off (one right-panel tab per file); on, a file opens
+  in place inside the Files tab.
 - The app registers the right-panel entry `files.panel` in
   `src/frontend/src/app/plugins/files-panel.registration.ts` with host inputs
   `workspaceId`, `workspacePath`, `defaultEditor` and `shortcut: "Mod+P"`.
@@ -88,8 +109,14 @@ allowlist.
   no bytes. `POST /files/open` re-resolves the canonical target right before the
   launch; the external opener opens the path afterwards, so the check-to-open
   window belongs to that program.
-- No `eval`, no `new Function`, no schemastery, no network calls, no secret
-  reads; schemas stay in code.
+- Writes happen only inside a registered workspace, on a user action, through
+  `backend/confined-files.ts` (the proved folder). No tool is registered for
+  them. Without `/proc` the folder is checked before and after the work, a weaker
+  window.
+- No `eval`, no `new Function`, no schemastery, no secret reads; schemas stay in
+  code. No network call except the download of an extra, started by a user of
+  this machine, from `registry.npmjs.org` and `cdn.sheetjs.com`, without
+  redirects and compared with a pinned SHA-512 before it is opened.
 
 ## Conventions
 

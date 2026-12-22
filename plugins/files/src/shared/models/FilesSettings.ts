@@ -28,7 +28,8 @@ export const FILES_SETTINGS_ID = "files";
  * {@link FilesSettingsService}. `id` is the fixed {@link FILES_SETTINGS_ID};
  * every other field maps to a mutable setting. `ignoreFilesConfigured`
  * distinguishes an explicitly saved empty global list from the built-in
- * defaults, and `updatedAt` is a millisecond timestamp refreshed on each update.
+ * defaults, `openInPlace` is off so a file opens in a tab of its own by default, and
+ * `updatedAt` is a millisecond timestamp refreshed on each update.
  * The class carries additive `@uimodel`/`@uielement` metadata so the files
  * settings surface can render it through the shared decaf model renderer.
  * @param {ModelArg<FilesSettings>} [data] - optional initial property bag.
@@ -120,6 +121,54 @@ export class FilesSettings extends Model {
     switcher: true,
   })
   ignorePastedMentions!: boolean;
+
+  /** Glob patterns left out of the tree and the search. */
+  @prop()
+  @list([String])
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.excludedPatterns.label",
+  })
+  excludedPatterns?: string[];
+
+  /** Whether chains of single folders show as one row. */
+  @prop()
+  @uielement("ngx-decaf-checkbox", {
+    label: "harness.files.settings.compactFolders.label",
+    switcher: true,
+  })
+  compactFolders?: boolean;
+
+  /** Whether the editor marks the lines git sees as changed. */
+  @prop()
+  @uielement("ngx-decaf-checkbox", {
+    label: "harness.files.settings.gitGutter.label",
+    switcher: true,
+  })
+  gitGutter?: boolean;
+
+  /** Ids of the applications pinned to the first level of the row menus. */
+  @prop()
+  @list([String])
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.pinnedApps.label",
+  })
+  pinnedApps?: string[];
+
+  /** Whether a file opens in place in the tab instead of in a tab of its own. */
+  @prop()
+  @uielement("ngx-decaf-checkbox", {
+    label: "harness.files.settings.openInPlace.label",
+    switcher: true,
+  })
+  openInPlace?: boolean;
+
+  /** Whether closing or leaving a file with unsaved text asks to discard it; off keeps the text. */
+  @prop()
+  @uielement("ngx-decaf-checkbox", {
+    label: "harness.files.settings.askUnsaved.label",
+    switcher: true,
+  })
+  askUnsaved?: boolean;
 
   /** Millisecond timestamp of the last update. */
   @prop()

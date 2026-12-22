@@ -9,7 +9,11 @@ import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import { FilesSettings as BaseModel } from "@decaf-ts/harness-files/ui";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
-import { ignoreRulesText, workspaceIgnoreRulesText } from "./ignore-rules";
+import {
+  excludedPatternsText,
+  ignoreRulesText,
+  workspaceIgnoreRulesText,
+} from "./ignore-rules";
 
 @uimodel("ngx-decaf-crud-form", { class: "dcf-files-settings-model" })
 @model()
@@ -27,6 +31,25 @@ export class FilesSettings extends BaseModel {
   })
   // @ts-expect-error the form edits the list as text
   override ignoreFiles!: string;
+
+  /** Excluded glob patterns as comma-separated text. */
+  @prop()
+  @excludedPatternsText()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.excludedPatterns.label",
+    type: "text",
+  })
+  // @ts-expect-error the form edits the list as text
+  override excludedPatterns!: string;
+
+  /** Pinned application ids as comma-separated text. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.files.settings.pinnedApps.label",
+    type: "text",
+  })
+  // @ts-expect-error the form edits the list as text
+  override pinnedApps!: string;
 
   /** Per-workspace ignore rules as text (`workspace: rule, rule; workspace: rule`). */
   @prop()

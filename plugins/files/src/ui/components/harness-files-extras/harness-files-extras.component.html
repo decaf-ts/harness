@@ -1,0 +1,103 @@
+<section
+  [class]="elementClass()"
+  [attr.aria-label]="'harness.files.extras.title' | translate"
+  data-testid="files-extras"
+>
+  <h2 [class]="theme.title">{{ 'harness.files.extras.title' | translate }}</h2>
+  @if (offline()) {
+    <p [class]="theme.notice" role="status" data-testid="files-extras-offline">
+      {{ 'harness.files.extras.needsPlugin' | translate }}
+    </p>
+  } @else {
+    <p [class]="theme.description">{{ 'harness.files.extras.description' | translate }}</p>
+    @if (loadError(); as reason) {
+      <p [class]="theme.failure" role="alert" data-testid="files-extras-error">
+        {{ 'harness.files.extras.loadFailed' | translate: { reason: reason } }}
+      </p>
+    }
+    <ul [class]="theme.list" data-testid="files-extras-list">
+      @for (extra of rows(); track extra.id) {
+        <li [class]="theme.item" [attr.data-testid]="'files-extra-' + extra.id">
+          <div [class]="theme.head">
+            <span [class]="theme.name">{{ extra.nameKey | translate }}</span>
+            <span [class]="theme.state" data-testid="files-extra-state">
+              {{ stateKey(extra) | translate }}
+              @if (extra.step; as step) {
+                <span>: {{ step | translate }}</span>
+              }
+            </span>
+          </div>
+          <p [class]="theme.text">{{ extra.descriptionKey | translate }}</p>
+          <p [class]="theme.meta">
+            <span>{{ 'harness.files.extras.size' | translate }}: {{ formatSize(extra.bytes) }}</span>
+            <span aria-hidden="true"> · </span>
+            <span>{{ 'harness.files.extras.host' | translate }}: {{ extra.host }}</span>
+            <span aria-hidden="true"> · </span>
+            <span>{{ 'harness.files.extras.licence' | translate }}: {{ extra.licence }}</span>
+          </p>
+          @if (extra.progress !== undefined && extra.installing) {
+            <div [class]="theme.progress" role="status" aria-live="polite">
+              <span [class]="theme.srOnly">{{ 'harness.files.extras.state.installing' | translate }}</span>
+              <ngx-decaf-progress
+                class="block w-full"
+                size="small"
+                [value]="extra.progress"
+                [indeterminate]="extra.progress === undefined"
+                [ariaLabel]="'harness.files.extras.state.installing' | translate"
+                [attr.data-testid]="'files-extra-progress-' + extra.id"
+              />
+            </div>
+          }
+          @if (extra.failureKey; as failureKey) {
+            <p [class]="theme.failure" role="alert" data-testid="files-extra-failure">
+              {{ failureKey | translate }}
+            </p>
+          }
+          @if (rowError(extra.id); as reason) {
+            <p [class]="theme.failure" role="alert" data-testid="files-extra-action-error">
+              {{ 'harness.files.extras.actionFailed' | translate: { reason: reason } }}
+            </p>
+          }
+          <div [class]="theme.actions">
+            @if (extra.installing) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.secondary"
+                [attr.data-testid]="'files-extra-cancel-' + extra.id"
+                (clickEvent)="handleCancel(extra.id)"
+              >
+                {{ 'harness.files.extras.action.cancel' | translate }}
+              </ngx-decaf-button>
+            } @else {
+              @if (extra.state === 'absent' || extra.state === 'damaged') {
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.primary"
+                  [disabled]="anyJob()"
+                  [attr.data-testid]="'files-extra-install-' + extra.id"
+                  (clickEvent)="handleInstall(extra.id)"
+                >
+                  {{ (extra.state === 'damaged' ? 'harness.files.extras.action.reinstall' : 'harness.files.extras.action.install') | translate }}
+                </ngx-decaf-button>
+              }
+              @if (extra.state === 'installed') {
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.secondary"
+                  [disabled]="anyJob()"
+                  [attr.data-testid]="'files-extra-remove-' + extra.id"
+                  (clickEvent)="handleRemove(extra.id)"
+                >
+                  {{ 'harness.files.extras.action.remove' | translate }}
+                </ngx-decaf-button>
+              }
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>

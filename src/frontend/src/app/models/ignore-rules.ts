@@ -18,6 +18,10 @@ import {
   Validator,
 } from "@decaf-ts/decorator-validation";
 import {
+  excludedPatternProblem,
+  FilesValidationError,
+  MAX_EXCLUDED_PATTERN_LENGTH,
+  MAX_EXCLUDED_PATTERNS,
   normalizeIgnoreRule,
   type FileIgnoreRuleInput,
   type WorkspaceIgnoreFiles,
@@ -27,6 +31,14 @@ import {
 const IGNORE_RULES_KEY = "filesIgnoreRulesText";
 /** Validation key of the workspace ignore-rules text field. */
 const WORKSPACE_IGNORE_RULES_KEY = "filesWorkspaceIgnoreRulesText";
+/** Validation key of the excluded-patterns text field. */
+const EXCLUDED_PATTERNS_KEY = "filesExcludedPatternsText";
+
+/** Message of a failure as a field shows it, without the name and code of the error. */
+function fieldMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.replace(/^(\[[^\]]*\])+\s*/u, "");
+}
 
 /** Text shown for one ignore rule. Regex rules render as `/pattern/` or `/pattern/i`. */
 function ruleText(rule: unknown): string {
@@ -106,11 +118,11 @@ function parseRuleEntry(text: string): FileIgnoreRuleInput | undefined {
   if (entry.startsWith("/")) {
     const match = /^\/([\s\S]+)\/([a-z]*)$/.exec(entry);
     if (!match) {
-      throw new Error(`Invalid regular expression rule "${entry}"`);
+      throw new FilesValidationError(`Invalid regular expression rule "${entry}"`);
     }
     const [, pattern, flags] = match;
     if (/[^i]/i.test(flags)) {
-      throw new Error(`Unsupported regular expression flags in rule "${entry}"`);
+      throw new FilesValidationError(`Unsupported regular expression flags in rule "${entry}"`);
     }
     const rule: FileIgnoreRuleInput = {
       kind: "regex",
@@ -126,7 +138,7 @@ function parseRuleEntry(text: string): FileIgnoreRuleInput | undefined {
 
 /**
  * Parses global ignore-rules text into the backend list shape.
- * @throws {Error} when a regex rule is malformed, unsafe, or does not compile.
+ * @throws {FilesValidationError} when a regex rule is malformed, unsafe, or does not compile.
  */
 export function parseIgnoreRulesText(text: unknown): FileIgnoreRuleInput[] {
   if (typeof text !== "string" || !text.trim()) return [];
@@ -141,7 +153,7 @@ export function parseIgnoreRulesText(text: unknown): FileIgnoreRuleInput[] {
 /**
  * Parses workspace ignore-rules text (`workspace: rules; workspace: rules`) into the
  * backend list shape.
- * @throws {Error} when an entry lacks `workspace: rules` or a rule is invalid.
+ * @throws {FilesValidationError} when an entry lacks `workspace: rules` or a rule is invalid.
  */
 export function parseWorkspaceIgnoreRulesText(
   text: unknown
@@ -164,7 +176,7 @@ export function parseWorkspaceIgnoreRulesText(
       return;
     }
     if (phase !== "rules" || !name) {
-      throw new Error(
+      throw new FilesValidationError(
         `Workspace ignore rules must use "workspace: rules": "${(name || ruleText).trim()}"`
       );
     }
@@ -251,7 +263,7 @@ export class IgnoreRulesTextValidator extends Validator {
       parseIgnoreRulesText(value);
       return undefined;
     } catch (error: unknown) {
-      return error instanceof Error ? error.message : String(error);
+      return fieldMessage(error);
     }
   }
 }
@@ -272,7 +284,7 @@ export class WorkspaceIgnoreRulesTextValidator extends Validator {
       parseWorkspaceIgnoreRulesText(value);
       return undefined;
     } catch (error: unknown) {
-      return error instanceof Error ? error.message : String(error);
+      return fieldMessage(error);
     }
   }
 }
@@ -301,5 +313,90 @@ export function workspaceIgnoreRulesText(
         WORKSPACE_IGNORE_RULES_KEY,
         { message, async: false }
       )
+    )(target, propKey)) as PropertyDecorator;
+}
+
+/** Excluded patterns as comma-separated text. */
+export function patternsToText(patterns: unknown): string {
+  return Array.isArray(patterns)
+    ? patterns.filter((pattern): pattern is string => typeof pattern === "string").join(", ")
+    : "";
+}
+
+/**
+ * Parses the excluded-patterns text into the stored list shape.
+ * @throws {FilesValidationError} when a pattern is too long, has too many wildcards or the list is too long.
+ */
+export function parsePatternsText(text: unknown): string[] {
+  if (typeof text !== "string" || !text.trim()) return [];
+  const patterns = text
+    .split(/[,\n]/u)
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (patterns.length > MAX_EXCLUDED_PATTERNS) {
+    throw new FilesValidationError(`At most ${MAX_EXCLUDED_PATTERNS} patterns are allowed`);
+  }
+  for (const pattern of patterns) {
+    const problem = excludedPatternProblem(pattern);
+    if (problem === "too-long") {
+      throw new FilesValidationError(
+        `Pattern "${pattern}" exceeds ${MAX_EXCLUDED_PATTERN_LENGTH} characters`
+      );
+    }
+    if (problem === "too-many-wildcards") {
+      throw new FilesValidationError(`Pattern "${pattern}" has too many wildcards`);
+    }
+  }
+  return patterns;
+}
+
+/** Text of a list of application ids, as the settings form edits it. */
+export function idsToText(ids: unknown): string {
+  return Array.isArray(ids)
+    ? ids.filter((id): id is string => typeof id === "string").join(", ")
+    : "";
+}
+
+/** Parses the pinned-apps text into the stored list shape. */
+export function parseIdsText(text: unknown): string[] {
+  return typeof text === "string"
+    ? text
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean)
+    : [];
+}
+
+/**
+ * Validator of the excluded-patterns text field.
+ * @class ExcludedPatternsTextValidator
+ */
+@validator(EXCLUDED_PATTERNS_KEY)
+export class ExcludedPatternsTextValidator extends Validator {
+  constructor(message = "Invalid excluded pattern") {
+    super(message, "string");
+  }
+
+  hasErrors(value: string): string | undefined {
+    try {
+      parsePatternsText(value);
+      return undefined;
+    } catch (error: unknown) {
+      return fieldMessage(error);
+    }
+  }
+}
+
+/** Property decorator validating excluded-patterns text. */
+export function excludedPatternsText(
+  message = "Invalid excluded pattern"
+): PropertyDecorator {
+  return ((target: object, propKey?: any) =>
+    apply(
+      propMetadata(Metadata.key(EXCLUDED_PATTERNS_KEY, propKey), message),
+      innerValidationDecorator(excludedPatternsText, EXCLUDED_PATTERNS_KEY, {
+        message,
+        async: false,
+      })
     )(target, propKey)) as PropertyDecorator;
 }

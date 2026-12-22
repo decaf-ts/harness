@@ -200,6 +200,97 @@ export class WorkspaceSearchTimeoutError extends FilesError {
 }
 
 /**
+ * @description Raised when a write would replace content the caller did not see or an existing entry
+ * @summary Carries status code `409`.
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class FilesConflictError
+ * @extends FilesError
+ * @category Plugins
+ */
+export class FilesConflictError extends FilesError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "FilesConflictError", 409);
+  }
+}
+
+/**
+ * @description Raised when a save targets a binary file
+ * @summary Carries status code `415`.
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class FilesUnsupportedContentError
+ * @extends FilesError
+ * @category Plugins
+ */
+export class FilesUnsupportedContentError extends FilesError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "FilesUnsupportedContentError", 415);
+  }
+}
+
+/**
+ * @description Raised when the text cannot be written in the encoding of the file
+ * @summary Carries status code `422`.
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class FilesUnprocessableError
+ * @extends FilesError
+ * @category Plugins
+ */
+export class FilesUnprocessableError extends FilesError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "FilesUnprocessableError", 422);
+  }
+}
+
+/**
+ * @description Raised when git passes its time limit
+ * @summary Carries status code `503`.
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class FilesGitTimeoutError
+ * @extends FilesError
+ * @category Plugins
+ */
+export class FilesGitTimeoutError extends FilesError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "FilesGitTimeoutError", 503);
+  }
+}
+
+/** Why an extra failed to install. */
+export type ExtraFailureCode = "integrity" | "network" | "too-large" | "failed";
+
+/**
+ * @description Raised when an extra cannot be installed
+ * @summary Carries status code `502`; `reason` is reported in the job state.
+ * @param {ExtraFailureCode} reason - why the install failed.
+ * @param {string} msg - the failure message.
+ * @class ExtraFailure
+ * @extends FilesError
+ * @category Plugins
+ */
+export class ExtraFailure extends FilesError {
+  constructor(
+    readonly reason: ExtraFailureCode,
+    msg: string
+  ) {
+    super(msg, "ExtraFailure", 502);
+  }
+}
+
+/**
+ * @description Raised when a grammar of the `languages` extra cannot be loaded
+ * @summary Carries status code `500`; the editor then keeps plain text.
+ * @param {string} msg - the failure message.
+ * @class FilesLanguageError
+ * @extends FilesError
+ * @category Plugins
+ */
+export class FilesLanguageError extends FilesError {
+  constructor(msg: string) {
+    super(msg, "FilesLanguageError", 500);
+  }
+}
+
+/**
  * @description Coerce an unknown failure into a files {@link BaseError}
  * @summary Passes an existing `BaseError` through unchanged and otherwise
  * wraps the error message in a new {@link FilesError} with the given name. Use

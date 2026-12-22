@@ -7,7 +7,25 @@
  * of the approved doors, and {@link IWorkspaceFilesTransport}, the only way the
  * component reaches the server. No Angular and no Node type crosses this file.
  */
-import type { FileOpenAction } from "./contracts";
+import type {
+  AtFileSettings,
+  AtFileSettingsUpdate,
+  FileOpenAction,
+} from "./contracts";
+import type { FileQuote } from "./quotes";
+import type {
+  WorkspaceFilesGitBlame,
+  WorkspaceFilesGitCode,
+  WorkspaceFilesGitLines,
+  WorkspaceFilesGitStatus,
+} from "@decaf-ts/harness-git/shared";
+
+export type {
+  WorkspaceFilesGitBlame,
+  WorkspaceFilesGitCode,
+  WorkspaceFilesGitLines,
+  WorkspaceFilesGitStatus,
+};
 
 /**
  * One entry of a workspace directory listing
@@ -203,6 +221,124 @@ export interface WorkspaceFilesAppsResult {
 }
 
 /**
+ * One row of the plugin tree route
+ * @summary `type` is the type of the link target for a link. `compact` marks a
+ * folder with exactly one visible child that is a folder.
+ * @interface WorkspaceFilesTreeEntry
+ * @memberOf module:harness-files
+ */
+export interface WorkspaceFilesTreeEntry {
+  readonly name: string;
+  /** Workspace-relative path with `/` separators. */
+  readonly path: string;
+  readonly type: "file" | "directory" | "other";
+  /** True when the name starts with `.`. */
+  readonly hidden: boolean;
+  /** True for a symbolic link. */
+  readonly link?: boolean;
+  /** True for a link whose target is missing. */
+  readonly broken?: boolean;
+  readonly compact?: boolean;
+}
+
+/** Wire shape of `GET /workspaces/:id/files/tree`. */
+export interface WorkspaceFilesTreeResult {
+  readonly path: string;
+  readonly entries: readonly WorkspaceFilesTreeEntry[];
+  /** True when the folder holds more than {@link WORKSPACE_FILES_TREE_MAX_ENTRIES}. */
+  readonly truncated: boolean;
+}
+
+/** Encodings a workspace text file is read and written in. */
+export type WorkspaceFilesEncoding =
+  | "utf8"
+  | "utf8-bom"
+  | "utf16le"
+  | "utf16le-bom"
+  | "utf16be"
+  | "utf16be-bom"
+  | "utf32le-bom"
+  | "utf32be-bom"
+  | "gbk"
+  | "gb18030";
+
+/** Line ending of a file as read. */
+export type WorkspaceFilesEol = "lf" | "crlf" | "mixed";
+
+/**
+ * Wire shape of `GET /workspaces/:id/files/content`. `content` (with its own
+ * line endings), `encoding` and `eol` are present for `text` only; `version` is
+ * the SHA-256 of the bytes on disk, empty for `too-large`.
+ */
+export interface WorkspaceFilesContent {
+  readonly path: string;
+  readonly kind: "text" | "binary" | "too-large";
+  readonly content?: string;
+  readonly version: string;
+  readonly encoding?: WorkspaceFilesEncoding;
+  readonly eol?: WorkspaceFilesEol;
+  readonly size: number;
+  /** False when the server cannot write the file. */
+  readonly writable: boolean;
+}
+
+/** Wire shape of `POST /workspaces/:id/files/preview`. */
+export interface WorkspaceFilesPreview {
+  /** Address of the file, relative to the server, under a short-lived ticket. */
+  readonly url: string;
+}
+
+/** Wire shape of `GET /workspaces/:id/files/content/page`; offsets are bytes. */
+export interface WorkspaceFilesPage {
+  readonly text: string;
+  readonly offset: number;
+  readonly nextOffset: number;
+  readonly eof: boolean;
+  readonly size: number;
+  readonly encoding: WorkspaceFilesEncoding;
+}
+
+/** Wire shape of a successful `PUT /workspaces/:id/files/content`. */
+export interface WorkspaceFilesSaveResult {
+  readonly path: string;
+  readonly version: string;
+  readonly size: number;
+  readonly encoding: WorkspaceFilesEncoding;
+  readonly eol: "lf" | "crlf";
+}
+
+/**
+ * @description Line ending a save uses for a text
+ * @summary CRLF only when CRLF pairs outnumber bare LFs, over the whole text.
+ * The server applies it to the file on disk; the view uses it to announce what a
+ * mixed file will become.
+ * @param {string} text - decoded file text.
+ * @returns {"lf" | "crlf"} the majority line ending.
+ */
+export function dominantEol(text: string): "lf" | "crlf" {
+  const lines = text.split("\n").length - 1;
+  const crlf = text.split("\r\n").length - 1;
+  return crlf > lines - crlf ? "crlf" : "lf";
+}
+
+/** Entry created by `POST /workspaces/:id/files/create`. */
+export interface WorkspaceFilesCreated {
+  readonly path: string;
+  readonly kind: "file" | "directory";
+}
+
+/** Path answered by the rename and delete routes. */
+export interface WorkspaceFilesPathResult {
+  readonly path: string;
+}
+
+/** Wire shape of a successful `POST /workspaces/:id/files/upload`. */
+export interface WorkspaceFilesUploadResult {
+  readonly path: string;
+  readonly size: number;
+}
+
+/**
  * Failure of a transport request
  * @summary Carries the HTTP status when the server or the client knows one, so
  * the component can tell a disabled plugin (404) from a transient failure.
@@ -347,6 +483,106 @@ export interface IWorkspaceFilesTransport {
    * @returns {Promise<WorkspaceFilesAppsResult>} discovered apps in menu order.
    */
   apps?(signal?: AbortSignal): Promise<WorkspaceFilesAppsResult>;
+
+  /** List one folder through the plugin (patterns of the settings applied). */
+  tree(workspaceId: string, path: string, signal?: AbortSignal): Promise<WorkspaceFilesTreeResult>;
+
+  /** Read one file with its version and format. */
+  content(workspaceId: string, path: string, signal?: AbortSignal): Promise<WorkspaceFilesContent>;
+
+  /** Address of the sandboxed preview of a saved file; absent without the plugin. */
+  preview?(
+    workspaceId: string,
+    path: string,
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesPreview>;
+  /** Read one page of a large text file, from a byte offset. */
+  page(
+    workspaceId: string,
+    path: string,
+    offset: number,
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesPage>;
+
+  /**
+   * Save the text of a file read as `version`; rejects with status 409 when the
+   * bytes on disk changed since.
+   */
+  save(
+    workspaceId: string,
+    path: string,
+    text: string,
+    version: string,
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesSaveResult>;
+
+  /** Create an empty file or a folder. */
+  create(
+    workspaceId: string,
+    path: string,
+    kind: "file" | "directory",
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesCreated>;
+
+  /** Rename an entry inside its folder; a link is renamed, not its target. */
+  rename(
+    workspaceId: string,
+    path: string,
+    name: string,
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesPathResult>;
+
+  /** Delete an entry permanently; a link is removed, not its target. */
+  remove(workspaceId: string, path: string, signal?: AbortSignal): Promise<WorkspaceFilesPathResult>;
+
+  /** Upload one file; without `replace` an existing name rejects with status 409. */
+  upload(
+    workspaceId: string,
+    path: string,
+    body: Blob,
+    replace: boolean,
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesUploadResult>;
+
+  /** Open one path with the default application of the server machine. */
+  openDefault(
+    workspaceId: string,
+    path: string,
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesRevealResult>;
+
+  /** Git state of the workspace files. */
+  gitStatus(workspaceId: string, signal?: AbortSignal): Promise<WorkspaceFilesGitStatus>;
+
+  /** Changed lines of one file against the last commit. */
+  gitLines(workspaceId: string, path: string, signal?: AbortSignal): Promise<WorkspaceFilesGitLines>;
+
+  /** Who last changed one line; `null` when git cannot tell. */
+  gitBlame(
+    workspaceId: string,
+    path: string,
+    line: number,
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesGitBlame | null>;
+
+  /** Read the files settings. */
+  settings(signal?: AbortSignal): Promise<AtFileSettings>;
+
+  /** Save one files setting and return the settings after it. */
+  saveSetting(update: AtFileSettingsUpdate, signal?: AbortSignal): Promise<AtFileSettings>;
+
+  /**
+   * Chips kept for a session, oldest first. Optional: without it chips live in
+   * memory only.
+   */
+  quotes?(sessionId: string, signal?: AbortSignal): Promise<readonly FileQuote[]>;
+
+  /** Replace the chips of a session; an empty list removes them. */
+  saveQuotes?(
+    sessionId: string,
+    quotes: readonly FileQuote[],
+    signal?: AbortSignal
+  ): Promise<readonly FileQuote[]>;
 }
 
 /**
@@ -379,13 +615,31 @@ export const WORKSPACE_FILES_CHANGE_LIMITS = {
 
 /**
  * @description Default download size limit (approved door 3)
- * @summary 32 MiB, the `maxFileBytes` default of dsh; overridable through
+ * @summary 32 MiB, the default file limit; overridable through
  * `files.download.maxBytes`.
  * @const WORKSPACE_FILES_DOWNLOAD_MAX_BYTES
  * @type {number}
  * @memberOf module:harness-files
  */
 export const WORKSPACE_FILES_DOWNLOAD_MAX_BYTES = 33554432;
+
+/** Entries one tree listing returns before `truncated`. */
+export const WORKSPACE_FILES_TREE_MAX_ENTRIES = 1000;
+
+/** Largest file that opens in the editor (door 2). */
+export const WORKSPACE_FILES_EDITABLE_MAX_BYTES = 5242880;
+
+/** Bytes of one page of a large file (door 2). */
+export const WORKSPACE_FILES_PAGE_BYTES = 131072;
+
+/** Largest save body, the text in UTF-8 (door 5). */
+export const WORKSPACE_FILES_SAVE_MAX_BYTES = 8388608;
+
+/** Largest uploaded file (door 4). */
+export const WORKSPACE_FILES_UPLOAD_MAX_BYTES = 134217728;
+
+/** Longest one git call may take. */
+export const WORKSPACE_FILES_GIT_TIMEOUT_MS = 10000;
 
 /**
  * @description Maximum supported workspace-relative path length

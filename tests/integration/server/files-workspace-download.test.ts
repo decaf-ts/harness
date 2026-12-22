@@ -118,6 +118,12 @@ describe("harness server integration: workspace files download route", () => {
     expect(symlinkEscape.status).toBe(403);
     expect(symlinkEscape.text).not.toContain("outside-secret");
 
+    symlinkSync(join(workspaceRoot, "text.txt"), join(workspaceRoot, "inside-link.txt"));
+    const inside = await download("inside-link.txt");
+    expect(inside.status).toBe(200);
+    expect(inside.headers.get("content-disposition")).toContain('filename="inside-link.txt"');
+    expect(inside.text).toBe(textContent);
+
     const missing = await download("missing.txt");
     expect(missing.status).toBe(404);
 

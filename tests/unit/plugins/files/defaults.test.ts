@@ -146,6 +146,12 @@ describe("files plugin defaults", () => {
       ignoreFilesConfigured: false,
       workspaceIgnoreFiles: [],
       ignorePastedMentions: true,
+      excludedPatterns: [".DS_Store", "Thumbs.db"],
+      compactFolders: false,
+      gitGutter: true,
+      pinnedApps: [],
+      openInPlace: false,
+      askUnsaved: false,
     });
   });
 

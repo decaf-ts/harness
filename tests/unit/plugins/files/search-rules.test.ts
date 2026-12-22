@@ -35,7 +35,7 @@ const DSH_DEFAULT_PATHS = [
 ];
 
 describe("workspace search exclusion rules", () => {
-  test("C13 exclusion rules normalize refuse and restore like dsh", () => {
+  test("C13 exclusion rules normalize refuse and restore", () => {
     expect(normalizeRulePath("")).toEqual({ kind: "invalid", reason: "empty" });
     expect(normalizeRulePath("   ")).toEqual({
       kind: "invalid",

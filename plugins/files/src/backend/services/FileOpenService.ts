@@ -332,8 +332,8 @@ export class FileOpenService extends Service {
    * @description Open one workspace file for a streamed attachment download
    * @summary Resolves the workspace root through
    * `harness-workspace-registry` (`requireRoot`), checks the lexical escape
-   * with 403 and opens the target with `O_NOFOLLOW | O_NONBLOCK` before
-   * reading anything. It then requires a regular, non-deleted file and proves
+   * with 403, resolves a link (403 when it leaves the workspace) and opens the
+   * target with `O_NOFOLLOW | O_NONBLOCK` before reading anything. It then requires a regular, non-deleted file and proves
    * the opened handle itself: on Linux it reads `/proc/self/fd/<fd>` after the
    * open and requires that canonical path to be inside the fresh canonical
    * root and match the handle's `dev` and `ino` on a fresh `stat`; without
@@ -383,9 +383,21 @@ export class FileOpenService extends Service {
       fsConstants.O_RDONLY |
       (fsConstants.O_NOFOLLOW ?? 0) |
       (fsConstants.O_NONBLOCK ?? 0);
+    // A link to a file inside the workspace is served;
+    // the proof below still runs on the opened handle.
+    const target = await realpath(lexical).catch(() => lexical);
+    if (target !== lexical) {
+      const realRoot = await realpath(lexicalRoot).catch(() => lexicalRoot);
+      if (!insideRoot(realRoot, target)) {
+        throw new FilesOpenError(
+          "FILES_OPEN_FORBIDDEN",
+          "The download path escapes the workspace through a link"
+        );
+      }
+    }
     let handle: FileHandle;
     try {
-      handle = await open(lexical, flags);
+      handle = await open(target, flags);
     } catch (error: unknown) {
       const code = errnoCode(error);
       if (code === "ELOOP" || code === "EMLINK") {
@@ -531,9 +543,8 @@ export class FileOpenService extends Service {
       throw error;
     }
     const stream = handle.createReadStream({ autoClose: true });
-    const relativePath = relative(canonicalRoot, canonical)
-      .split(sep)
-      .join("/");
+    // Named as asked: a link downloads under its own name.
+    const relativePath = relative(lexicalRoot, lexical).split(sep).join("/");
     log.info("Opened workspace file for download", {
       workspaceId,
       size,

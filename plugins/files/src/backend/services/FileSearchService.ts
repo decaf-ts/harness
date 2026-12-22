@@ -1,4 +1,8 @@
 import "reflect-metadata";
+import {
+  compileExcludedPatterns,
+  DEFAULT_EXCLUDED_PATTERNS,
+} from "../../shared/excluded-patterns";
 import { resolve } from "node:path";
 import {
   Service,
@@ -174,7 +178,7 @@ export class FileSearchService extends Service {
    * {@link parseWorkspaceSearchParams}, resolves the workspace root through
    * `harness-workspace-registry` (`requireRoot`), and delegates to
    * {@link searchWorkspace} with the approved budgets. Unlike {@link search},
-   * it does not read the persisted picker settings: `files.enabled`,
+   * it reads only `excludedPatterns` of the persisted settings: `files.enabled`,
    * `ignoreDirs`, the `@` ignore rules and the 5000-entry picker cap do not
    * apply. An unknown workspace propagates the registry's 404.
    * @param {string} workspaceId - registered workspace id.
@@ -196,8 +200,14 @@ export class FileSearchService extends Service {
     ).for(this.workspaceSearch);
     const parsed = parseWorkspaceSearchParams(params);
     const root = await resolveRegisteredWorkspaceRoot(workspaceId);
+    const { excludedPatterns = DEFAULT_EXCLUDED_PATTERNS } =
+      await this.settings().get(...args);
     const result = await searchWorkspace(root, {
       ...parsed,
+      excluded: compileExcludedPatterns(
+        excludedPatterns,
+        process.platform === "win32"
+      ),
       warn: (message) => log.warn(message),
     });
     log.info("Searched workspace paths", {

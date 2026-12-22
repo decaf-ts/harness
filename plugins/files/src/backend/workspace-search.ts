@@ -10,6 +10,7 @@
  */
 import { spawn } from "node:child_process";
 import type { FileEntry } from "../shared/contracts";
+import type { ExcludeTest } from "../shared/excluded-patterns";
 import { FilesValidationError, WorkspaceSearchTimeoutError } from "../shared/errors";
 import { normalizeRulePath } from "../shared/search-rules";
 import {
@@ -62,6 +63,8 @@ export interface WorkspaceSearchLimits {
 export interface WorkspaceSearchOptions extends WorkspaceSearchQuery {
   /** Overrides the default budgets. */
   readonly limits?: WorkspaceSearchLimits;
+  /** Entries the settings patterns hide; never returned and never entered. */
+  readonly excluded?: ExcludeTest;
   /** Cancels the search. */
   readonly signal?: AbortSignal;
   /** Receives non-fatal walk warnings. */
@@ -305,7 +308,8 @@ function abortErrorOf(signal: AbortSignal, fallback: unknown): Error {
  * @summary Walks `root` with {@link indexWorkspace} under the budgets of the
  * approved door: an excluded, hidden or gitignored directory is never entered,
  * symbolic links are neither listed nor followed, and unreadable directories or
- * an entry cap mark the result `incomplete`. A query without `/` matches entry
+ * an entry cap mark the result `incomplete`. Entries `excluded` hides (the
+ * patterns of the settings) are neither returned nor entered. A query without `/` matches entry
  * names, one with `/` matches workspace-relative paths, both ignoring case.
  * Matches sort by depth then path and are capped at `maxResults`, reporting
  * `truncated` when more matched. Passing `timeoutMs` rejects with a
@@ -367,9 +371,9 @@ export async function searchWorkspace(
           unreadable: () => {
             incomplete = true;
           },
-          filter: allow
-            ? (relative, kind) => allow.allows(relative, kind)
-            : undefined,
+          filter: (relative, kind, name) =>
+            !options.excluded?.(relative, name) &&
+            (allow?.allows(relative, kind) ?? true),
           warn: options.warn,
         },
         combined

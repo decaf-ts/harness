@@ -28,7 +28,23 @@ import {
   WorkspaceFilesRequestError,
 } from "../../shared/workspace-files";
 import type {
+  AtFileSettings,
+  AtFileSettingsUpdate,
+} from "../../shared/contracts";
+import type { FileQuote } from "../../shared/quotes";
+import type {
   IWorkspaceFilesTransport,
+  WorkspaceFilesContent,
+  WorkspaceFilesCreated,
+  WorkspaceFilesGitBlame,
+  WorkspaceFilesGitLines,
+  WorkspaceFilesGitStatus,
+  WorkspaceFilesPage,
+  WorkspaceFilesPreview,
+  WorkspaceFilesPathResult,
+  WorkspaceFilesSaveResult,
+  WorkspaceFilesTreeResult,
+  WorkspaceFilesUploadResult,
   WorkspaceFilesAppsResult,
   WorkspaceFilesLaunchResult,
   WorkspaceFilesListEntry,
@@ -67,6 +83,62 @@ function normalizeEntry(
   entry: { readonly name: string; readonly path: string; readonly type: WorkspaceFileEntryType }
 ): WorkspaceFilesListEntry {
   return { name: entry.name, path: entry.path, type: entry.type };
+}
+
+/**
+ * @description Turn any failed request into a {@link WorkspaceFilesRequestError}
+ * @param {unknown} error - failure of an `HttpClient` call or a stream.
+ * @returns {WorkspaceFilesRequestError} the error with the HTTP status, when known.
+ */
+export function toFilesRequestError(error: unknown): WorkspaceFilesRequestError {
+  if (error instanceof WorkspaceFilesRequestError) return error;
+  const record =
+    error && typeof error === "object"
+      ? (error as Record<string, unknown>)
+      : undefined;
+  const status =
+    typeof record?.["status"] === "number"
+      ? (record["status"] as number)
+      : typeof record?.["statusCode"] === "number"
+        ? (record["statusCode"] as number)
+        : undefined;
+  return new WorkspaceFilesRequestError(harnessErrorMessage(error), status);
+}
+
+/**
+ * @description Await one `HttpClient` observable, cancellable by a signal
+ * @template T
+ * @param {ObservableLike<T>} source - request observable.
+ * @param {AbortSignal} [signal] - unsubscribes and rejects with `AbortError`.
+ * @returns {Promise<T>} the first value.
+ */
+export function filesRequest<T>(source: ObservableLike<T>, signal?: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(abortError());
+      return;
+    }
+    let settled = false;
+    const holder: { current?: { unsubscribe(): void } } = {};
+    const cleanup = (): void => {
+      signal?.removeEventListener("abort", onAbort);
+    };
+    const finish = (action: () => void): void => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      action();
+    };
+    const onAbort = (): void => {
+      holder.current?.unsubscribe();
+      finish(() => reject(abortError()));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    holder.current = source.subscribe({
+      next: (value) => finish(() => resolve(value)),
+      error: (error) => finish(() => reject(toFilesRequestError(error))),
+    });
+  });
 }
 
 /**
@@ -114,51 +186,8 @@ export class DcfHarnessWorkspaceFilesService
     };
   }
 
-  private mapError(error: unknown): WorkspaceFilesRequestError {
-    if (error instanceof WorkspaceFilesRequestError) return error;
-    const record =
-      error && typeof error === "object"
-        ? (error as Record<string, unknown>)
-        : undefined;
-    const status =
-      typeof record?.["status"] === "number"
-        ? (record["status"] as number)
-        : typeof record?.["statusCode"] === "number"
-          ? (record["statusCode"] as number)
-          : undefined;
-    return new WorkspaceFilesRequestError(harnessErrorMessage(error), status);
-  }
-
-  private request<T>(
-    source: ObservableLike<T>,
-    signal?: AbortSignal
-  ): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      if (signal?.aborted) {
-        reject(abortError());
-        return;
-      }
-      let settled = false;
-      const holder: { current?: { unsubscribe(): void } } = {};
-      const cleanup = (): void => {
-        signal?.removeEventListener("abort", onAbort);
-      };
-      const finish = (action: () => void): void => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        action();
-      };
-      const onAbort = (): void => {
-        holder.current?.unsubscribe();
-        finish(() => reject(abortError()));
-      };
-      signal?.addEventListener("abort", onAbort, { once: true });
-      holder.current = source.subscribe({
-        next: (value) => finish(() => resolve(value)),
-        error: (error) => finish(() => reject(this.mapError(error))),
-      });
-    });
+  private routeUrl(workspaceId: string, route: string): string {
+    return this.url(`/workspaces/${encodeURIComponent(workspaceId)}/files/${route}`);
   }
 
   /**
@@ -174,7 +203,7 @@ export class DcfHarnessWorkspaceFilesService
     path: string,
     signal?: AbortSignal
   ): Promise<WorkspaceFilesListResult> {
-    return this.request<WorkspaceDirectoryResult>(
+    return filesRequest<WorkspaceDirectoryResult>(
       this.api.workspaceFiles(workspaceId, { path }),
       signal
     ).then((result) => ({
@@ -200,7 +229,7 @@ export class DcfHarnessWorkspaceFilesService
     options?: WorkspaceFilesReadOptions,
     signal?: AbortSignal
   ): Promise<WorkspaceFilesText> {
-    return this.request<WorkspaceFileText>(
+    return filesRequest<WorkspaceFileText>(
       this.api.workspaceFile(workspaceId, {
         path,
         offset: options?.offset,
@@ -232,7 +261,7 @@ export class DcfHarnessWorkspaceFilesService
     path: string,
     signal?: AbortSignal
   ): Promise<Blob> {
-    return this.request(
+    return filesRequest(
       this.api.workspaceFileBlob(workspaceId, path),
       signal
     );
@@ -261,7 +290,7 @@ export class DcfHarnessWorkspaceFilesService
     const url = this.url(
       `/workspaces/${encodeURIComponent(workspaceId)}/files/search`
     );
-    return this.request(
+    return filesRequest(
       this.http.get<WorkspaceFilesSearchResult>(url, {
         params,
         headers: this.authHeaders(),
@@ -338,7 +367,7 @@ export class DcfHarnessWorkspaceFilesService
         },
         onClose: () => finish(() => resolve()),
       }).catch((error: unknown) =>
-        finish(() => reject(this.mapError(error)))
+        finish(() => reject(toFilesRequestError(error)))
       );
       if (signal?.aborted) onAbort();
     });
@@ -361,7 +390,7 @@ export class DcfHarnessWorkspaceFilesService
     const url = this.url(
       `/workspaces/${encodeURIComponent(workspaceId)}/files/download`
     );
-    return this.request(
+    return filesRequest(
       this.http.get(url, {
         params,
         headers: this.authHeaders(),
@@ -384,7 +413,7 @@ export class DcfHarnessWorkspaceFilesService
     path: string,
     signal?: AbortSignal
   ): Promise<WorkspaceFilesRevealResult> {
-    return this.request(
+    return filesRequest(
       this.http.post<WorkspaceFilesRevealResult>(
         this.url("/files/open"),
         { workspaceId, path, action: "reveal" },
@@ -409,7 +438,7 @@ export class DcfHarnessWorkspaceFilesService
     path: string,
     signal?: AbortSignal
   ): Promise<WorkspaceFilesLaunchResult> {
-    return this.request(
+    return filesRequest(
       this.http.post<WorkspaceFilesLaunchResult>(
         this.url("/open-with/launch-path"),
         { workspaceId, appId, path },
@@ -426,10 +455,228 @@ export class DcfHarnessWorkspaceFilesService
    * @method
    */
   apps(signal?: AbortSignal): Promise<WorkspaceFilesAppsResult> {
-    return this.request(
+    return filesRequest(
       this.http.get<WorkspaceFilesAppsResult>(this.url("/open-with/apps"), {
         headers: this.authHeaders(),
       }),
+      signal
+    );
+  }
+
+  /** @see IWorkspaceFilesTransport.tree */
+  tree(workspaceId: string, path: string, signal?: AbortSignal): Promise<WorkspaceFilesTreeResult> {
+    return this.getRoute(workspaceId, "tree", { path }, signal);
+  }
+
+  /** @see IWorkspaceFilesTransport.content */
+  content(workspaceId: string, path: string, signal?: AbortSignal): Promise<WorkspaceFilesContent> {
+    return this.getRoute(workspaceId, "content", { path }, signal);
+  }
+
+  /** @see IWorkspaceFilesTransport.preview */
+  preview(
+    workspaceId: string,
+    path: string,
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesPreview> {
+    return this.postRoute<WorkspaceFilesPreview>(
+      workspaceId,
+      "preview",
+      { path },
+      signal
+    ).then((found) => ({ url: this.url(found.url) }));
+  }
+
+  /** @see IWorkspaceFilesTransport.page */
+  page(
+    workspaceId: string,
+    path: string,
+    offset: number,
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesPage> {
+    return this.getRoute(workspaceId, "content/page", { path, offset }, signal);
+  }
+
+  /** @see IWorkspaceFilesTransport.save */
+  save(
+    workspaceId: string,
+    path: string,
+    text: string,
+    version: string,
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesSaveResult> {
+    return filesRequest(
+      this.http.put<WorkspaceFilesSaveResult>(
+        this.routeUrl(workspaceId, "content"),
+        new Blob([text], { type: "application/octet-stream" }),
+        { params: { path, version }, headers: this.authHeaders() }
+      ),
+      signal
+    );
+  }
+
+  /** @see IWorkspaceFilesTransport.create */
+  create(
+    workspaceId: string,
+    path: string,
+    kind: "file" | "directory",
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesCreated> {
+    return this.postRoute(workspaceId, "create", { path, kind }, signal);
+  }
+
+  /** @see IWorkspaceFilesTransport.rename */
+  rename(
+    workspaceId: string,
+    path: string,
+    name: string,
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesPathResult> {
+    return this.postRoute(workspaceId, "rename", { path, name }, signal);
+  }
+
+  /** @see IWorkspaceFilesTransport.remove */
+  remove(workspaceId: string, path: string, signal?: AbortSignal): Promise<WorkspaceFilesPathResult> {
+    return this.postRoute(workspaceId, "delete", { path }, signal);
+  }
+
+  /** @see IWorkspaceFilesTransport.upload */
+  upload(
+    workspaceId: string,
+    path: string,
+    body: Blob,
+    replace: boolean,
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesUploadResult> {
+    return filesRequest(
+      this.http.post<WorkspaceFilesUploadResult>(
+        this.routeUrl(workspaceId, "upload"),
+        new Blob([body], { type: "application/octet-stream" }),
+        { params: { path, replace }, headers: this.authHeaders() }
+      ),
+      signal
+    );
+  }
+
+  /** @see IWorkspaceFilesTransport.openDefault */
+  openDefault(
+    workspaceId: string,
+    path: string,
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesRevealResult> {
+    return filesRequest(
+      this.http.post<WorkspaceFilesRevealResult>(
+        this.url("/files/open"),
+        { workspaceId, path, action: "open" },
+        { headers: this.jsonHeaders() }
+      ),
+      signal
+    );
+  }
+
+  /** @see IWorkspaceFilesTransport.gitStatus */
+  gitStatus(workspaceId: string, signal?: AbortSignal): Promise<WorkspaceFilesGitStatus> {
+    return this.getGitRoute(workspaceId, "marks", {}, signal);
+  }
+
+  /** @see IWorkspaceFilesTransport.gitLines */
+  gitLines(workspaceId: string, path: string, signal?: AbortSignal): Promise<WorkspaceFilesGitLines> {
+    return this.getGitRoute(workspaceId, "lines", { path }, signal);
+  }
+
+  /** @see IWorkspaceFilesTransport.gitBlame */
+  gitBlame(
+    workspaceId: string,
+    path: string,
+    line: number,
+    signal?: AbortSignal
+  ): Promise<WorkspaceFilesGitBlame | null> {
+    return this.getGitRoute(workspaceId, "blame", { path, line }, signal);
+  }
+
+  private getGitRoute<T>(
+    workspaceId: string,
+    route: string,
+    params: Record<string, string | number>,
+    signal?: AbortSignal
+  ): Promise<T> {
+    return filesRequest(
+      this.http.get<T>(
+        this.url(`/workspaces/${encodeURIComponent(workspaceId)}/git/${route}`),
+        { params, headers: this.authHeaders() }
+      ),
+      signal
+    );
+  }
+
+  /** @see IWorkspaceFilesTransport.settings */
+  settings(signal?: AbortSignal): Promise<AtFileSettings> {
+    return filesRequest(
+      this.http.get<AtFileSettings>(this.url("/files/settings"), { headers: this.authHeaders() }),
+      signal
+    );
+  }
+
+  /** @see IWorkspaceFilesTransport.saveSetting */
+  saveSetting(update: AtFileSettingsUpdate, signal?: AbortSignal): Promise<AtFileSettings> {
+    return filesRequest(
+      this.http.put<AtFileSettings>(this.url("/files/settings"), update, {
+        headers: this.jsonHeaders(),
+      }),
+      signal
+    );
+  }
+
+  /** @see IWorkspaceFilesTransport.quotes */
+  quotes(sessionId: string, signal?: AbortSignal): Promise<readonly FileQuote[]> {
+    return filesRequest<{ quotes: FileQuote[] }>(
+      this.http.get<{ quotes: FileQuote[] }>(this.quotesUrl(sessionId), {
+        headers: this.authHeaders(),
+      }),
+      signal
+    ).then((result) => result.quotes);
+  }
+
+  /** @see IWorkspaceFilesTransport.saveQuotes */
+  saveQuotes(
+    sessionId: string,
+    quotes: readonly FileQuote[],
+    signal?: AbortSignal
+  ): Promise<readonly FileQuote[]> {
+    return filesRequest<{ quotes: FileQuote[] }>(
+      this.http.put<{ quotes: FileQuote[] }>(
+        this.quotesUrl(sessionId),
+        { quotes },
+        { headers: this.jsonHeaders() }
+      ),
+      signal
+    ).then((result) => result.quotes);
+  }
+
+  private quotesUrl(sessionId: string): string {
+    return this.url(`/files/sessions/${encodeURIComponent(sessionId)}/quotes`);
+  }
+
+  private getRoute<T>(
+    workspaceId: string,
+    route: string,
+    params: Record<string, string | number>,
+    signal?: AbortSignal
+  ): Promise<T> {
+    return filesRequest(
+      this.http.get<T>(this.routeUrl(workspaceId, route), { params, headers: this.authHeaders() }),
+      signal
+    );
+  }
+
+  private postRoute<T>(
+    workspaceId: string,
+    route: string,
+    body: object,
+    signal?: AbortSignal
+  ): Promise<T> {
+    return filesRequest(
+      this.http.post<T>(this.routeUrl(workspaceId, route), body, { headers: this.jsonHeaders() }),
       signal
     );
   }

@@ -10,16 +10,33 @@ import type {
 import { rewriteRequestMentions } from "./mention";
 import { FilesSettings } from "../shared/models/FilesSettings";
 import { FilesController } from "./http/FilesController";
+import { FilesExtrasController } from "./http/FilesExtrasController";
+import { FilesPreviewController } from "./http/FilesPreviewController";
+import "./services/FilePreviewService";
+import { FilesQuotesController } from "./http/FilesQuotesController";
+import { SessionQuotes } from "./models/SessionQuotes";
+import { FileQuotesService } from "./services/FileQuotesService";
 import { FilesSettingsController } from "./http/FilesSettingsController";
 import { FilesWorkspaceController } from "./http/FilesWorkspaceController";
+import { FileContentService } from "./services/FileContentService";
+import { FileMutationService } from "./services/FileMutationService";
+import { FileUploadService } from "./services/FileUploadService";
+import { FilesExtrasService } from "./services/FilesExtrasService";
 import { FileOpenService } from "./services/FileOpenService";
 import { FileSearchService } from "./services/FileSearchService";
+import { FileTreeService } from "./services/FileTreeService";
 import { FileWatchService } from "./services/FileWatchService";
 import { resolveSessionWorkspaceRoot } from "./workspace-root";
 import { FilesSettingsService } from "./services/FilesSettingsService";
 
+void FileContentService;
+void FileMutationService;
+void FileQuotesService;
+void FileUploadService;
+void FilesExtrasService;
 void FileOpenService;
 void FileSearchService;
+void FileTreeService;
 void FileWatchService;
 void FilesSettingsService;
 
@@ -93,6 +110,8 @@ export const filesBundle: FilesHarnessBundle = {
     );
 
     ctx.effect(ctx.registerModel(FilesSettings));
+    // Binds the model to the adapter; its `@expose` keeps it off REST.
+    ctx.effect(ctx.registerModel(SessionQuotes));
 
     if (config.mentions.enabled) {
       const handler = async (
@@ -154,6 +173,12 @@ export const filesBundle: FilesHarnessBundle = {
       ctx.effect(ctx.registerController(FilesWorkspaceController));
       const watch = Service.get<FileWatchService>("harness-files-watch");
       ctx.effect(() => watch.closeAll(ctx.context));
+      ctx.effect(ctx.registerController(FilesExtrasController));
+      ctx.effect(ctx.registerController(FilesQuotesController));
+      ctx.effect(ctx.registerController(FilesPreviewController));
+      const extras = Service.get<FilesExtrasService>("harness-files-extras");
+      // Returned so a shutdown waits for the temporary folder to go.
+      ctx.effect(() => extras.dispose());
     }
 
     log.info("Registered files harness bundle", {

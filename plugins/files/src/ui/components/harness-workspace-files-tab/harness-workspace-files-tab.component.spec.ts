@@ -2,7 +2,6 @@ import { ElementRef, signal } from "@angular/core";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
-import { By } from "@angular/platform-browser";
 import { NgxMediaService } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import { of } from "rxjs";
@@ -13,7 +12,6 @@ import { dirname, join } from "node:path";
 import {
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
-  OpenWithButtonComponent,
 } from "@harness/ui";
 import type {
   IWorkspaceFilesTransport,
@@ -26,9 +24,12 @@ import type {
 import { WorkspaceFilesRequestError } from "../../../shared/workspace-files";
 import { WORKSPACE_FILES_CHAT } from "../../transport/workspace-files-chat";
 import type { WorkspaceFilesChat } from "../../transport/workspace-files-chat";
+import { WORKSPACE_FILES_TABS } from "../../transport/workspace-files-tabs";
 import { WORKSPACE_FILES_TRANSPORT } from "../../transport/workspace-files.transport";
+import { WORKSPACE_FILES_EXTRAS } from "../../transport/files-extras.transport";
 import { SEARCH_PREFERENCES_STORAGE_KEY } from "../../helpers/search-preferences";
 import { HarnessWorkspaceFilesTab } from "./harness-workspace-files-tab.component";
+import { dropFileBuffer, keepFileBuffer } from "../../helpers/file-buffers";
 import { harnessWorkspaceFilesTabTheme } from "./theme";
 
 type FakeTransport = {
@@ -173,8 +174,42 @@ function createFakeTransport(): FakeTransport {
       { id: "files", name: "Files", kind: "file-manager" as const, icon: null },
     ],
   }));
+  // The tree route answers like the list route unless a case says otherwise.
+  const tree = vi.fn((workspaceId: string, path: string, signal?: AbortSignal) =>
+    (list as unknown as (...args: unknown[]) => Promise<WorkspaceFilesListResult>)(
+      workspaceId,
+      path,
+      signal
+    )
+  );
+  const settings = vi.fn(async () => ({ pinnedApps: [] as string[] }));
+  const saveSetting = vi.fn(async () => ({ pinnedApps: [] as string[] }));
+  const openDefault = vi.fn(async (_workspaceId: string, path: string) => ({
+    opened: true as const,
+    path,
+    action: "open" as const,
+  }));
+  // Off unless a case serves content: the tab then reads through the core route.
+  const content = vi.fn(async () => {
+    throw new WorkspaceFilesRequestError("not found", 404);
+  });
+  const create = vi.fn(async (_w: string, path: string, kind: string) => ({ path, kind }));
+  const rename = vi.fn(async (_w: string, path: string, name: string) => ({
+    path: path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) + name : name,
+  }));
+  const remove = vi.fn(async (_w: string, path: string) => ({ path }));
+  const upload = vi.fn(async (_w: string, path: string) => ({ path, size: 1 }));
   return {
+    upload,
+    create,
+    rename,
+    remove,
+    content,
+    settings,
+    saveSetting,
+    openDefault,
     list,
+    tree,
     read,
     blob,
     search,
@@ -243,6 +278,17 @@ function configureTestBed(
       { provide: HARNESS_UI_API_BASE, useValue: "http://harness.test" },
       { provide: HARNESS_UI_API_TOKEN, useValue: () => undefined },
       { provide: WORKSPACE_FILES_TRANSPORT, useValue: fake },
+      {
+        provide: WORKSPACE_FILES_EXTRAS,
+        useValue: {
+          list: vi.fn(async () => []),
+          file: vi.fn(async () => new Blob([])),
+          events: vi.fn(async () => undefined),
+          install: vi.fn(),
+          cancel: vi.fn(),
+          remove: vi.fn(),
+        },
+      },
       ...(chat ? [{ provide: WORKSPACE_FILES_CHAT, useValue: chat }] : []),
       { provide: TranslateService, useValue: translateService },
       {
@@ -270,7 +316,7 @@ function mount(
 
 async function flush(
   fixture: ComponentFixture<HarnessWorkspaceFilesTab>,
-  times = 6
+  times = 14
 ): Promise<void> {
   for (let index = 0; index < times; index += 1) {
     await Promise.resolve();
@@ -322,6 +368,16 @@ function rowPaths(fixture: ComponentFixture<HarnessWorkspaceFilesTab>): string[]
   return allByTestId(fixture, "workspace-files-entry").map(
     (host) => host.getAttribute("data-path") ?? ""
   );
+}
+
+/** Opens the tree beside the open file, which starts closed (AC 215). */
+async function showTree(
+  fixture: ComponentFixture<HarnessWorkspaceFilesTab>
+): Promise<void> {
+  await flush(fixture, 2);
+  if (byTestId(fixture, "workspace-files-tree-pane")) return;
+  byTestId(fixture, "workspace-files-tree-toggle")?.querySelector("button")?.click();
+  await flush(fixture, 2);
 }
 
 function entriesFixture(
@@ -432,6 +488,10 @@ afterEach(() => {
   TestBed.resetTestingModule();
 });
 
+// jsdom has no layout; CodeMirror measures text ranges.
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
 describe("HarnessWorkspaceFilesTab", () => {
   it("C1 folders expand and collapse in place without a back-stack", async () => {
     entriesFixture(transport, {
@@ -475,7 +535,7 @@ describe("HarnessWorkspaceFilesTab", () => {
     fixture.destroy();
   });
 
-  it("C2 levels sort folders first in natural order", async () => {
+  it("C2 levels sort by name or type with folders first", async () => {
     entriesFixture(transport, {
       ".": [
         entry("file10", "file"),
@@ -493,9 +553,18 @@ describe("HarnessWorkspaceFilesTab", () => {
       "alpha",
       "Zeta",
       "B",
-      "file2",
       "file10",
+      "file2",
     ]);
+    const pick = async (id: string): Promise<void> => {
+      byTestId(fixture, "workspace-files-sort")?.querySelector("button")?.click();
+      await flush(fixture);
+      const item = byTestId(fixture, `workspace-files-sort-${id}`)!;
+      (item.querySelector<HTMLElement>("button, ion-item, a, li") ?? item).click();
+      await flush(fixture);
+    };
+    await pick("dirsFirst");
+    expect(rowPaths(fixture)).toEqual(["a", "alpha", "B", "file10", "file2", "Zeta"]);
     fixture.destroy();
   });
 
@@ -508,7 +577,11 @@ describe("HarnessWorkspaceFilesTab", () => {
         entry("logo.png"),
         entry("package.json"),
         entry("Makefile"),
+        entry("a.pdf"),
+        entry("a.xlsx"),
+        entry("a.zip"),
       ],
+      src: [entry("x.ts", "file", "src/x.ts")],
     });
     const fixture = mount({ workspaceId: "w1" });
     await flush(fixture);
@@ -532,32 +605,28 @@ describe("HarnessWorkspaceFilesTab", () => {
     expect(component.rowIcon(entry("logo.png"))).toBe("photo");
     expect(component.rowIcon(entry("package.json"))).toBe("json");
     expect(component.rowIcon(entry("Makefile"))).toBe("file");
+    expect(component.rowIcon(entry("a.pdf"))).toBe("file-type-pdf");
+    expect(component.rowIcon(entry("a.xlsx"))).toBe("file-spreadsheet");
+    expect(component.rowIcon(entry("a.zip"))).toBe("file-zip");
+    expect(rowHost(fixture, "src")?.querySelector('[name="chevron-right"], ngx-decaf-icon')).not.toBeNull();
     rowButton(fixture, "src")?.click();
     await flush(fixture);
     expect(component.rowIcon(dir("src"))).toBe("folder-open");
     fixture.destroy();
   });
 
-  it("C4 hidden entries are off by default and the eye shows them", async () => {
+  it("C4 hidden entries are always listed and dimmed", async () => {
     entriesFixture(transport, {
       ".": [entry(".env"), dir(".git"), dir("src")],
     });
     const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
     await flush(fixture);
-    expect(rowPaths(fixture)).toEqual(["src"]);
-    const toggle = byTestId(fixture, "workspace-files-hidden-toggle")?.querySelector(
-      "button"
-    ) as HTMLButtonElement | null;
-    expect(toggle?.getAttribute("aria-pressed")).toBe("false");
-    toggle?.click();
-    fixture.detectChanges();
-    expect(toggle?.getAttribute("aria-pressed")).toBe("true");
     expect(rowPaths(fixture)).toEqual([".git", "src", ".env"]);
     expect(rowButton(fixture, ".env")?.className).toContain("opacity-70");
-    const stored = JSON.parse(
-      localStorage.getItem(SEARCH_PREFERENCES_STORAGE_KEY) ?? "{}"
-    );
-    expect(stored["/repo/ws"]).toEqual({ showHidden: true });
+    // The eye is a search option: it never hides a row of the tree.
+    byTestId(fixture, "workspace-files-hidden-toggle")?.querySelector("button")?.click();
+    await flush(fixture);
+    expect(rowPaths(fixture)).toEqual([".git", "src", ".env"]);
     fixture.destroy();
   });
 
@@ -580,16 +649,6 @@ describe("HarnessWorkspaceFilesTab", () => {
       byTestId(loading, "workspace-files-level-state")?.textContent
     ).toContain(lookup(CATALOGUES.en, "harness.workspaces.files.level.empty"));
     loading.destroy();
-
-    entriesFixture(transport, { ".": [entry(".env")] });
-    const hiddenOnly = mount({ workspaceId: "w1" });
-    await flush(hiddenOnly);
-    expect(
-      byTestId(hiddenOnly, "workspace-files-level-state")?.textContent
-    ).toContain(
-      lookup(CATALOGUES.en, "harness.workspaces.files.level.hiddenOnly")
-    );
-    hiddenOnly.destroy();
 
     entriesFixture(transport, { ".": [entry("a.ts")] }, { ".": true });
     const truncated = mount({ workspaceId: "w1" });
@@ -633,43 +692,76 @@ describe("HarnessWorkspaceFilesTab", () => {
     keep.destroy();
   });
 
-  it("C6 rows use the dsh indent padding gap and ellipsis classes", async () => {
+  it("C6 rows use the row height and indent", async () => {
     entriesFixture(transport, {
       ".": [dir("src")],
       src: [entry("app.ts", "file", "src/app.ts")],
     });
-    const fixture = mount({ workspaceId: "w1" });
+    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
     await flush(fixture);
+    expect(byTestId(fixture, "workspace-files-root")?.textContent).toContain("ws");
     rowButton(fixture, "src")?.click();
     await flush(fixture);
-    const rootRow = rowButton(fixture, "src")!;
     const rowClasses = harnessWorkspaceFilesTabTheme.row.split(/\s+/);
-    for (const token of [
-      "px-[10px]",
-      "py-[5px]",
-      "gap-[6px]",
-      "w-full",
-    ]) {
+    for (const token of ["h-7", "w-full", "pl-[calc(var(--dcf-files-level,0)*22px+6px)]"]) {
       expect(rowClasses).toContain(token);
     }
+    expect(rowHost(fixture, "src/app.ts")?.style.getPropertyValue("--dcf-files-level")).toBe("2");
     const labelClasses = harnessWorkspaceFilesTabTheme.rowLabel.split(/\s+/);
     expect(labelClasses).toContain("text-ellipsis");
-    expect(labelClasses).toContain("whitespace-nowrap");
-    expect(rootRow.className).toContain("px-[10px]");
-    expect(rootRow.className).toContain("py-[5px]");
-    expect(rootRow.className).toContain("gap-[6px]");
-    expect(
-      Array.from(rowHost(fixture, "src")?.querySelectorAll("span") ?? []).some(
-        (span) => span.className.includes("text-ellipsis")
-      )
-    ).toBe(true);
-    const sublist = rootOf(fixture).querySelector("ul ul");
-    expect(sublist?.className).toContain("pl-[22px]");
-    expect(rootRow.className).toMatch(/\bdark:/);
+    expect(rowButton(fixture, "src")!.className).toMatch(/\bdark:/);
     rowButton(fixture, "src/app.ts")?.click();
+    await showTree(fixture);
     await flush(fixture);
     expect(rowButton(fixture, "src/app.ts")?.className).toContain(
       "bg-[var(--dcf-harness-interactive-active)]"
+    );
+    fixture.destroy();
+  });
+
+  it("C1 folders open after their listing and remember what was open below", async () => {
+    entriesFixture(transport, {
+      ".": [dir("a"), dir("empty")],
+      a: [dir("b", "a/b")],
+      "a/b": [entry("c.ts", "file", "a/b/c.ts")],
+    });
+    const fixture = mount({ workspaceId: "w1" });
+    await flush(fixture);
+    rowButton(fixture, "empty")?.click();
+    await flush(fixture);
+    expect(rowButton(fixture, "empty")?.getAttribute("aria-expanded")).toBe("false");
+    rowButton(fixture, "a")?.click();
+    await flush(fixture);
+    rowButton(fixture, "a/b")?.click();
+    await flush(fixture);
+    rowButton(fixture, "a")?.click();
+    await flush(fixture);
+    expect(rowPaths(fixture)).toEqual(["a", "empty"]);
+    // A change below a closed folder is not listed again.
+    transport.tree.mockClear();
+    rowButton(fixture, "a")?.click();
+    await flush(fixture);
+    expect(rowPaths(fixture)).toContain("a/b/c.ts");
+    expect(transport.tree).toHaveBeenCalledWith("w1", "a/b", expect.any(AbortSignal));
+    fixture.destroy();
+  });
+
+  it("C7 links are marked and a 404 of the tree route falls back to the list", async () => {
+    transport.tree.mockRejectedValue(new WorkspaceFilesRequestError("off", 404));
+    entriesFixture(transport, {
+      ".": [
+        { ...dir("linked"), link: true },
+        { ...entry("gone"), broken: true },
+      ] as unknown as WorkspaceFilesListEntry[],
+    });
+    const fixture = mount({ workspaceId: "w1" });
+    await flush(fixture);
+    expect(transport.list).toHaveBeenCalledWith("w1", ".", expect.any(AbortSignal));
+    expect(rowHost(fixture, "linked")?.textContent).toContain(
+      lookup(CATALOGUES.en, "harness.workspaces.files.link")
+    );
+    expect(rowHost(fixture, "gone")?.textContent).toContain(
+      lookup(CATALOGUES.en, "harness.workspaces.files.brokenLink")
     );
     fixture.destroy();
   });
@@ -699,43 +791,21 @@ describe("HarnessWorkspaceFilesTab", () => {
 });
 
 describe("HarnessWorkspaceFilesTab header, reload and live refresh", () => {
-  it("C16 header shows path reload search toggle and opener in order", async () => {
+  it("C16 header holds search, rules, sort and refresh in order", async () => {
     entriesFixture(transport, { ".": [] });
     const fixture = mount({ workspaceId: "w1", workspacePath: "/home/dev/ws" });
     await flush(fixture);
-    const path = byTestId(fixture, "workspace-files-path");
-    expect(path?.getAttribute("title")).toBe("/home/dev/ws");
-    expect(path?.textContent).toContain("/home/dev/");
-    expect(path?.textContent).toContain("ws");
-    const header = byTestId(fixture, "workspace-files-header")!;
-    const html = header.innerHTML;
-    const reloadIndex = html.indexOf("workspace-files-reload");
-    const searchIndex = html.indexOf("workspace-files-search-toggle");
-    const openerIndex = html.indexOf("ngx-decaf-harness-open-with-button");
-    expect(reloadIndex).toBeGreaterThan(-1);
-    expect(searchIndex).toBeGreaterThan(reloadIndex);
-    expect(openerIndex).toBeGreaterThan(searchIndex);
-    const opener = fixture.debugElement
-      .query(By.directive(OpenWithButtonComponent))
-      .componentInstance as OpenWithButtonComponent;
-    expect(opener.workspaceId()).toBe("w1");
-    expect(opener.workspacePath()).toBe("/home/dev/ws");
-
-    const toggle = byTestId(fixture, "workspace-files-search-toggle")?.querySelector(
-      "button"
-    ) as HTMLButtonElement;
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    toggle.click();
-    fixture.detectChanges();
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(byTestId(fixture, "workspace-files-search")).not.toBeNull();
-    const input = byTestId(fixture, "workspace-files-search")?.querySelector(
-      "input"
-    ) as HTMLInputElement;
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(document.activeElement).toBe(input);
-    });
+    expect(byTestId(fixture, "workspace-files-path")?.textContent).toContain("ws");
+    const html = byTestId(fixture, "workspace-files-header")!.innerHTML;
+    const order = [
+      'data-testid="workspace-files-search"',
+      "workspace-files-search-settings-toggle",
+      "workspace-files-sort",
+      "workspace-files-reload",
+    ].map((mark) => html.indexOf(mark));
+    expect(order.every((index) => index > -1)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(rootOf(fixture).querySelector("ngx-decaf-harness-open-with-button")).not.toBeNull();
     fixture.destroy();
   });
 
@@ -788,7 +858,6 @@ describe("HarnessWorkspaceFilesTab header, reload and live refresh", () => {
     expect(rowPaths(fixture)).toContain("CHANGED.md");
     expect(rowPaths(fixture)).not.toContain("README.md");
 
-    byTestId(fixture, "workspace-files-search-toggle")?.querySelector("button")?.click();
     fixture.detectChanges();
     const input = byTestId(fixture, "workspace-files-search")?.querySelector(
       "input"
@@ -890,11 +959,6 @@ describe("HarnessWorkspaceFilesTab header, reload and live refresh", () => {
 async function openSearch(
   fixture: ComponentFixture<HarnessWorkspaceFilesTab>
 ): Promise<HTMLInputElement> {
-  const toggle = byTestId(fixture, "workspace-files-search-toggle")?.querySelector(
-    "button"
-  ) as HTMLButtonElement;
-  toggle.click();
-  fixture.detectChanges();
   return byTestId(fixture, "workspace-files-search")?.querySelector(
     "input"
   ) as HTMLInputElement;
@@ -1210,10 +1274,7 @@ function menuItem(
   fixture: ComponentFixture<HarnessWorkspaceFilesTab>,
   testId: string
 ): HTMLButtonElement | null {
-  return (
-    byTestId(fixture, testId)?.querySelector<HTMLButtonElement>("button") ??
-    null
-  );
+  return byTestId<HTMLButtonElement>(fixture, testId) as HTMLButtonElement | null;
 }
 
 function menuItemIds(
@@ -1221,7 +1282,7 @@ function menuItemIds(
 ): string[] {
   return allByTestId(fixture, "workspace-files-menu")
     .flatMap((menu) =>
-      Array.from(menu.querySelectorAll<HTMLElement>("ngx-decaf-dropdown-item"))
+      Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'))
     )
     .map((item) => item.getAttribute("data-testid") ?? "");
 }
@@ -1245,277 +1306,229 @@ async function openRowMenu(
 }
 
 describe("HarnessWorkspaceFilesTab context menus", () => {
-  it("C21 file and folder rows open the dsh menus in order", async () => {
+  const ids = (...names: string[]) => names.map((name) => `workspace-files-menu-${name}`);
+  const openMount = async () => {
     entriesFixture(transport, {
-      ".": [dir("src"), entry("a.ts")],
+      ".": [dir("src"), entry("a.ts"), entry("my file.ts")],
     });
-    const fixture = mount({
-      workspaceId: "w1",
-      workspacePath: "/repo/ws",
-      defaultEditor: "code",
-    });
+    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
     document.body.appendChild(rootOf(fixture));
     await flush(fixture);
-    rowButton(fixture, "a.ts")?.dispatchEvent(
-      new MouseEvent("contextmenu", {
-        bubbles: true,
-        cancelable: true,
-        clientX: 100000,
-        clientY: 100000,
-      })
+    return fixture;
+  };
+  const openRootMenu = async (fixture: ComponentFixture<HarnessWorkspaceFilesTab>) => {
+    byTestId(fixture, "workspace-files-root")?.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
     );
-    fixture.detectChanges();
     await flush(fixture, 2);
-    const clamped = byTestId(fixture, "workspace-files-menu") as HTMLElement;
-    const menuHost = byTestId(fixture, "workspace-files-menu-host") as HTMLElement;
-    expect(menuHost.className).toContain("fixed");
-    expect(menuHost.style.left).toBe(clamped.style.left);
-    expect(menuHost.style.top).toBe(clamped.style.top);
-    expect(parseInt(clamped.style.left, 10)).toBeLessThanOrEqual(
-      window.innerWidth - 224
+  };
+  const pick = async (fixture: ComponentFixture<HarnessWorkspaceFilesTab>, name: string) => {
+    menuItem(fixture, `workspace-files-menu-${name}`)?.click();
+    await flush(fixture);
+  };
+  const clickIn = async (fixture: ComponentFixture<HarnessWorkspaceFilesTab>, testId: string) => {
+    byTestId(fixture, testId)?.querySelector("button")?.click();
+    await flush(fixture);
+  };
+
+  it("C21 menus of file folder and root follow the fixed order", async () => {
+    const fixture = await openMount();
+    await openRowMenu(fixture, "a.ts");
+    expect(menuItemIds(fixture)).toEqual(
+      ids("open-default", "open-with", "reveal", "download", "open", "chat", "save-as", "copy-relative", "copy-absolute", "rename", "delete")
     );
-    expect(parseInt(clamped.style.top, 10)).toBeLessThanOrEqual(
-      window.innerHeight - 284
-    );
-    menuItem(fixture, "workspace-files-menu-open")?.dispatchEvent(
+    byTestId(fixture, "workspace-files-menu-host")?.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
     );
     fixture.detectChanges();
     expect(byTestId(fixture, "workspace-files-menu")).toBeNull();
     expect(document.activeElement).toBe(rowButton(fixture, "a.ts"));
-
-    const row = rowButton(fixture, "a.ts")!;
-    row.focus();
-    row.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true })
-    );
-    fixture.detectChanges();
-    expect(byTestId(fixture, "workspace-files-menu")).not.toBeNull();
-    menuItem(fixture, "workspace-files-menu-open")?.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
-    );
-    fixture.detectChanges();
-    expect(document.activeElement).toBe(row);
-    row.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "F10",
-        shiftKey: true,
-        bubbles: true,
-      })
-    );
-    fixture.detectChanges();
-    expect(byTestId(fixture, "workspace-files-menu")).not.toBeNull();
-    menuItem(fixture, "workspace-files-menu-open")?.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
-    );
-    fixture.detectChanges();
-    expect(byTestId(fixture, "workspace-files-menu")).toBeNull();
-    expect(document.activeElement).toBe(row);
-
-    await openRowMenu(fixture, "a.ts");
-    expect(menuItemIds(fixture)).toEqual([
-      "workspace-files-menu-open",
-      "workspace-files-menu-reveal",
-      "workspace-files-menu-open-in",
-      "workspace-files-menu-copy-path",
-      "workspace-files-menu-chat",
-      "workspace-files-menu-download",
-      "workspace-files-menu-save-as",
-    ]);
-    const menu = byTestId(fixture, "workspace-files-menu")!;
-    const itemLabels = Array.from(
-      menu.querySelectorAll("ngx-decaf-dropdown-item")
-    ).map((item) => item.textContent?.trim());
-    expect(itemLabels[0]).toContain("Open");
-    expect(itemLabels[1]).toContain("Show in folder");
-    expect(itemLabels[2]).toContain("Open in Code");
-    expect(itemLabels[3]).toContain("Copy path");
-    expect(itemLabels[4]).toContain("Add to chat");
-    expect(itemLabels[5]).toContain("Download");
-    expect(itemLabels[6]).toContain("Save as...");
-    expect(menu.textContent).not.toContain("float");
-    expect(menu.querySelectorAll('[role="separator"]').length).toBe(2);
-    for (const item of Array.from(
-      menu.querySelectorAll("ngx-decaf-dropdown-item")
-    )) {
-      expect(item.querySelector("ngx-decaf-icon")).not.toBeNull();
-    }
-
-    menuItem(fixture, "workspace-files-menu-open")?.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
-    );
-    fixture.detectChanges();
-    expect(byTestId(fixture, "workspace-files-menu")).toBeNull();
-
+    const folder = ids("open-with", "reveal", "chat", "copy-relative", "copy-absolute", "upload", "new-file", "new-folder", "rename", "delete");
+    const root = ids("open-with", "reveal", "chat", "copy-relative", "copy-absolute", "upload", "new-file", "new-folder");
     await openRowMenu(fixture, "src");
-    expect(menuItemIds(fixture)).toEqual([
-      "workspace-files-menu-reveal",
-      "workspace-files-menu-copy-path",
-    ]);
-    menuItem(fixture, "workspace-files-menu-reveal")?.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
-    );
-    fixture.detectChanges();
-    expect(byTestId(fixture, "workspace-files-menu")).toBeNull();
-    expect(row).toBeDefined();
+    expect(menuItemIds(fixture)).toEqual(folder);
+    await openRootMenu(fixture);
+    expect(menuItemIds(fixture)).toEqual(root);
     fixture.destroy();
   });
 
   it("C22 each menu item performs its action and failures raise an alert", async () => {
-    entriesFixture(transport, {
-      ".": [dir("src"), entry("a.ts"), entry("my file.ts"), entry("link", "symlink")],
-    });
-    const fixture = mount({
-      workspaceId: "w1",
-      workspacePath: "/repo/ws",
-      defaultEditor: "code",
-    });
+    const fixture = await openMount();
+    await openRowMenu(fixture, "a.ts");
+    await pick(fixture, "open-default");
+    expect(transport.openDefault).toHaveBeenCalledWith("w1", "a.ts");
+    await openRowMenu(fixture, "a.ts");
+    await pick(fixture, "reveal");
+    expect(transport.reveal).toHaveBeenCalledWith("w1", "a.ts");
+    await openRowMenu(fixture, "a.ts");
+    await pick(fixture, "download");
+    expect(transport.download).toHaveBeenCalledWith("w1", "a.ts");
+    await openRowMenu(fixture, "a.ts");
+    await pick(fixture, "open-with");
+    await clickIn(fixture, "workspace-files-app-code");
+    expect(transport.launch).toHaveBeenCalledWith("w1", "code", "a.ts");
+
+    vi.useFakeTimers();
+    await openRowMenu(fixture, "a.ts");
+    await pick(fixture, "copy-absolute");
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith("/repo/ws/a.ts");
+    expect(byTestId(fixture, "workspace-files-copied")).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(1200);
+    fixture.detectChanges();
+    expect(byTestId(fixture, "workspace-files-copied")).toBeNull();
+    await openRowMenu(fixture, "a.ts");
+    await pick(fixture, "copy-relative");
+    expect(navigator.clipboard.writeText).toHaveBeenLastCalledWith("a.ts");
+
+    transport.reveal.mockRejectedValueOnce(new Error("no opener"));
+    await openRowMenu(fixture, "a.ts");
+    await pick(fixture, "reveal");
+    expect(byTestId(fixture, "workspace-files-alert")?.textContent).toContain("no opener");
+    await clickIn(fixture, "workspace-files-alert-close");
+    expect(byTestId(fixture, "workspace-files-alert")).toBeNull();
+    fixture.destroy();
+  });
+
+  it("C26 menus drop the applications when open-with is disabled", async () => {
+    transport.apps.mockRejectedValue(new WorkspaceFilesRequestError("off", 404));
+    const fixture = await openMount();
+    await openRowMenu(fixture, "a.ts");
+    expect(menuItemIds(fixture)).toEqual(
+      ids("open-default", "reveal", "download", "open", "chat", "save-as", "copy-relative", "copy-absolute", "rename", "delete")
+    );
+    fixture.destroy();
+  });
+
+  it("C61 pins stay on the first level and rows add to the chat", async () => {
+    const fixture = await openMount();
+    await openRowMenu(fixture, "a.ts");
+    await pick(fixture, "open-with");
+    await clickIn(fixture, "workspace-files-pin-code");
+    expect(transport.saveSetting).toHaveBeenCalledWith({ field: "pinnedApps", value: ["code"] });
+    await openRowMenu(fixture, "src");
+    expect(menuItemIds(fixture)[0]).toBe("workspace-files-menu-app-code");
+
+    const chat = (path: string) =>
+      rowHost(fixture, path)!.parentElement!.querySelector<HTMLButtonElement>(
+        '[data-testid="workspace-files-row-chat"] button'
+      )!;
+    chat("a.ts").click();
+    chat("src").click();
+    byTestId(fixture, "workspace-files-root")
+      ?.querySelector<HTMLButtonElement>('[data-testid="workspace-files-row-chat"] button')
+      ?.click();
+    expect((chatReceiver.addReference as Mock).mock.calls).toEqual([["a.ts"], ["src/"], ["./"]]);
+    expect(chat("my file.ts").disabled).toBe(true);
+
+    const addQuote = vi.fn();
+    chatReceiver.addQuote = addQuote;
+    chat("src").click();
+    expect(addQuote).toHaveBeenCalledWith({ kind: "folder", path: "src", text: "@src/" });
+    fixture.destroy();
+  });
+
+  it("tells the tabs of a delete in the workspace it was done in, and says unsaved text goes too", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts")] });
+    const tabs = { openFile: vi.fn(), moved: vi.fn(), mayRemove: vi.fn(async () => true) };
+    TestBed.overrideProvider(WORKSPACE_FILES_TABS, { useValue: tabs });
+    let removed!: () => void;
+    transport.remove.mockImplementation(() => new Promise<void>((resolve) => (removed = resolve)));
+    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
     await flush(fixture);
-    const selected: WorkspaceFilesListEntry[] = [];
-    fixture.componentInstance.fileSelected.subscribe((value) =>
-      selected.push(value)
-    );
-
+    const confirm = vi
+      .spyOn(fixture.componentInstance as unknown as { confirmDelete(name: string, key: string): Promise<boolean> }, "confirmDelete")
+      .mockResolvedValue(true);
+    keepFileBuffer("/repo/ws::a.ts", { text: "x", saved: "", version: "v" });
     await openRowMenu(fixture, "a.ts");
-    menuItem(fixture, "workspace-files-menu-open")?.click();
+    await pick(fixture, "delete");
+    expect(confirm).toHaveBeenCalledWith("a.ts", "harness.workspaces.files.deleteUnsavedFileMessage");
+    fixture.componentRef.setInput("workspacePath", "/repo/other");
+    await flush(fixture, 2);
+    removed();
     await flush(fixture);
-    expect(selected).toEqual([entry("a.ts")]);
-    expect(byTestId(fixture, "workspace-files-file-view")).not.toBeNull();
-    expect(transport.read).toHaveBeenCalledWith(
-      "w1",
-      "a.ts",
-      undefined,
-      expect.any(AbortSignal)
-    );
-    expect(byTestId(fixture, "workspace-files-file-view")?.textContent).toContain(
-      "a.ts"
-    );
+    expect(tabs.moved).toHaveBeenCalledWith("a.ts", null, { workspaceId: "w1", root: "/repo/ws" });
+    dropFileBuffer("/repo/ws::a.ts");
+  });
 
-    await openRowMenu(fixture, "a.ts");
-    menuItem(fixture, "workspace-files-menu-reveal")?.click();
-    await vi.waitFor(() => {
-      expect(transport.reveal).toHaveBeenCalledWith("w1", "a.ts");
-    });
+  it("keeps the file opened in place over a remount", async () => {
+    transport.content.mockResolvedValue({ path: "src/b.ts", kind: "text", content: "b", version: "v", size: 1, writable: true });
+    const saveState = vi.fn();
+    const first = mount({ workspaceId: "w1", workspacePath: "/repo/ws", saveState });
+    await flush(first);
+    first.componentRef.setInput("openRequest", null);
+    (first.componentInstance as unknown as { openHere(e: WorkspaceFilesListEntry): void }).openHere({ name: "b.ts", path: "src/b.ts", type: "file" } as WorkspaceFilesListEntry);
+    await flush(first);
+    expect(saveState).toHaveBeenLastCalledWith({ path: "src/b.ts" });
+    first.destroy();
+    const second = mount({ workspaceId: "w1", workspacePath: "/repo/ws", savedState: { path: "src/b.ts" }, saveState });
+    await flush(second);
+    expect((second.componentInstance as unknown as { currentFile(): { path: string } | null }).currentFile()?.path).toBe("src/b.ts");
+  });
 
-    await openRowMenu(fixture, "a.ts");
-    menuItem(fixture, "workspace-files-menu-open-in")?.click();
-    await vi.waitFor(() => {
-      expect(transport.launch).toHaveBeenCalledWith("w1", "code", "a.ts");
-    });
-
-    await openRowMenu(fixture, "a.ts");
-    menuItem(fixture, "workspace-files-menu-copy-path")?.click();
-    await vi.waitFor(() => {
-      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
-        "/repo/ws/a.ts"
-      );
-      fixture.detectChanges();
-      expect(byTestId(fixture, "workspace-files-status")?.textContent).toContain(
-        "Path copied"
-      );
-    });
-
-    await openRowMenu(fixture, "a.ts");
-    menuItem(fixture, "workspace-files-menu-chat")?.click();
-    expect(chatReceiver.addReference).toHaveBeenCalledTimes(1);
-    expect(chatReceiver.addReference).toHaveBeenCalledWith("a.ts");
-
-    const clicks: Array<{ href: string; download: string }> = [];
-    HTMLAnchorElement.prototype.click = vi.fn(function (
-      this: HTMLAnchorElement
-    ) {
-      clicks.push({ href: this.href, download: this.download });
-    });
-    await openRowMenu(fixture, "a.ts");
-    menuItem(fixture, "workspace-files-menu-download")?.click();
-    await vi.waitFor(() => {
-      expect(transport.download).toHaveBeenCalledWith("w1", "a.ts");
-      expect(clicks).toHaveLength(1);
-      expect(revokedUrls).toContain("blob:mock-1");
-    });
-    expect(clicks[0]).toMatchObject({
-      href: "blob:mock-1",
-      download: "a.ts",
-    });
-
-    const written: Blob[] = [];
-    const writable = {
-      write: vi.fn(async (blob: Blob) => {
-        written.push(blob);
-      }),
-      close: vi.fn(async () => undefined),
+  it("C66 entries are created renamed and deleted in the tree", async () => {
+    const fixture = await openMount();
+    const confirm = vi
+      .spyOn(fixture.componentInstance as unknown as { confirmDelete(): Promise<boolean> }, "confirmDelete")
+      .mockResolvedValue(false);
+    const field = () => byTestId<HTMLInputElement>(fixture, "workspace-files-name")!;
+    const enter = async (value: string) => {
+      field().value = value;
+      field().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await flush(fixture);
     };
-    const picker = vi.fn(async () => ({
-      createWritable: async () => writable,
-    }));
-    Object.defineProperty(globalThis, "showSaveFilePicker", {
-      configurable: true,
-      value: picker,
-    });
     await openRowMenu(fixture, "a.ts");
-    menuItem(fixture, "workspace-files-menu-save-as")?.click();
-    await vi.waitFor(() => {
-      expect(picker).toHaveBeenCalledWith({ suggestedName: "a.ts" });
-      expect(written).toHaveLength(1);
-      expect(writable.close).toHaveBeenCalledTimes(1);
-    });
-    Reflect.deleteProperty(globalThis as Record<string, unknown>, "showSaveFilePicker");
-    const clicksBeforeFallback = clicks.length;
-    await openRowMenu(fixture, "a.ts");
-    menuItem(fixture, "workspace-files-menu-save-as")?.click();
-    await vi.waitFor(() => {
-      expect(clicks.length).toBe(clicksBeforeFallback + 1);
-      expect(revokedUrls).toContain(clicks[clicksBeforeFallback].href);
-    });
+    await pick(fixture, "rename");
+    await enter("x/y");
+    expect(transport.rename).not.toHaveBeenCalled();
+    await enter("b.ts");
+    expect(transport.rename).toHaveBeenCalledWith("w1", "a.ts", "b.ts");
 
-    await openRowMenu(fixture, "my file.ts");
-    const disabledChat = menuItem(fixture, "workspace-files-menu-chat");
-    expect(disabledChat?.disabled).toBe(true);
+    await openRowMenu(fixture, "src");
+    await pick(fixture, "new-file");
+    await enter("n.ts");
+    expect(transport.create).toHaveBeenCalledWith("w1", "src/n.ts", "file");
+    await showTree(fixture);
 
-    transport.reveal.mockRejectedValueOnce({ message: "reveal denied" });
     await openRowMenu(fixture, "a.ts");
-    menuItem(fixture, "workspace-files-menu-reveal")?.click();
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(byTestId(fixture, "workspace-files-alert")).not.toBeNull();
-    });
-    const alert = byTestId(fixture, "workspace-files-alert")!;
-    expect(alert.getAttribute("role")).toBe("alert");
-    expect(alert.textContent).toContain("Show in folder");
-    expect(alert.textContent).toContain("reveal denied");
+    await pick(fixture, "delete");
+    expect(transport.remove).not.toHaveBeenCalled();
+    confirm.mockResolvedValue(true);
+    await openRowMenu(fixture, "a.ts");
+    await pick(fixture, "delete");
+    expect(transport.remove).toHaveBeenCalledWith("w1", "a.ts");
+    fixture.destroy();
+  });
+
+  it("C67 uploads ask before replacing", async () => {
+    const fixture = await openMount();
+    const confirm = vi
+      .spyOn(fixture.componentInstance as unknown as { confirmReplace(): Promise<boolean> }, "confirmReplace")
+      .mockResolvedValue(true);
+    transport.upload.mockRejectedValueOnce(new WorkspaceFilesRequestError("exists", 409));
+    const picker = byTestId<HTMLInputElement>(fixture, "workspace-files-picker")!;
+    byTestId(fixture, "workspace-files-upload")?.querySelector("button")?.click();
+    Object.defineProperty(picker, "files", { configurable: true, value: [new File(["x"], "a.ts")] });
+    picker.dispatchEvent(new Event("change"));
+    await flush(fixture);
+    expect(confirm).toHaveBeenCalledWith("a.ts");
+    expect(transport.upload.mock.calls.map((call) => [call[1], call[3]])).toEqual([
+      ["a.ts", false],
+      ["a.ts", true],
+    ]);
+    expect(byTestId(fixture, "workspace-files-upload-result")).not.toBeNull();
     fixture.destroy();
   });
 
   it("C22 add to chat is absent when no host provides the token", async () => {
-    entriesFixture(transport, { ".": [entry("a.ts")] });
-    configureTestBed(transport, null);
-    const fixture = mount({ workspaceId: "w1" });
-    await flush(fixture);
-    await openRowMenu(fixture, "a.ts");
-    expect(byTestId(fixture, "workspace-files-menu-chat")).toBeNull();
-    fixture.destroy();
-  });
-
-  it("C26 menu and header drop the application items when open-with is disabled", async () => {
-    entriesFixture(transport, { ".": [entry("a.ts")] });
-    transport.apps.mockRejectedValue(
-      new WorkspaceFilesRequestError("open-with disabled", 404)
-    );
-    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
-    await flush(fixture);
-    expect(byTestId(fixture, "workspace-files-opener")).toBeNull();
-    expect(
-      rootOf(fixture).querySelector("ngx-decaf-harness-open-with-button")
-    ).toBeNull();
-    await openRowMenu(fixture, "a.ts");
-    expect(byTestId(fixture, "workspace-files-menu-open-in")).toBeNull();
-    expect(byTestId(fixture, "workspace-files-menu-reveal")).not.toBeNull();
+    configureTestBed(transport);
+    const fixture = await openMount();
+    expect(byTestId(fixture, "workspace-files-row-chat")).toBeNull();
     fixture.destroy();
   });
 });
 
 describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
-  it("C30 a file opens in the file view beside the tree", async () => {
+  it("C30 a file replaces the tree and the tree docks on the right", async () => {
     entriesFixture(transport, {
       ".": [dir("src"), entry("README.md")],
     });
@@ -1529,8 +1542,10 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
     await flush(fixture);
     expect(selected).toEqual([entry("README.md")]);
     expect(byTestId(fixture, "workspace-files-file-view")).not.toBeNull();
-    expect(byTestId(fixture, "workspace-files-tree-pane")).not.toBeNull();
-    expect(byTestId(fixture, "workspace-files-preview")).toBeNull();
+    expect(byTestId(fixture, "workspace-files-tree-pane")).toBeNull();
+    byTestId(fixture, "workspace-files-tree-toggle")?.querySelector("button")?.click();
+    await flush(fixture);
+    expect(byTestId(fixture, "workspace-files-tree-pane")?.className).toContain("order-last");
     expect(
       rootOf(fixture).querySelector("ngx-decaf-harness-file-preview")
     ).not.toBeNull();
@@ -1548,7 +1563,7 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
     fixture.destroy();
   });
 
-  it("C31 navigator geometry and layout follow the dsh breakpoints", async () => {
+  it("C31 the tree covers a narrow panel and closes on a choice", async () => {
     resizeWidth = 320;
     entriesFixture(transport, { ".": [entry("a.ts")] });
     const fixture = mount({ workspaceId: "w1" });
@@ -1582,34 +1597,36 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
     await flush(fixture);
     rowButton(fixture, "a.ts")?.click();
     await flush(fixture);
+    byTestId(fixture, "workspace-files-tree-toggle")?.querySelector("button")?.click();
+    await flush(fixture);
     const separator = byTestId(fixture, "workspace-files-separator");
     expect(separator).not.toBeNull();
     expect(separator?.getAttribute("role")).toBe("separator");
     expect(separator?.getAttribute("aria-orientation")).toBe("vertical");
-    expect(separator?.getAttribute("aria-valuemin")).toBe("180");
-    expect(separator?.getAttribute("aria-valuemax")).toBe("464");
-    expect(separator?.getAttribute("aria-valuenow")).toBe("260");
+    expect(separator?.getAttribute("aria-valuemin")).toBe("160");
+    expect(separator?.getAttribute("aria-valuemax")).toBe("480");
+    expect(separator?.getAttribute("aria-valuenow")).toBe("240");
 
-    separator?.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
-    );
-    fixture.detectChanges();
-    expect(separator?.getAttribute("aria-valuenow")).toBe("280");
     separator?.dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })
     );
     fixture.detectChanges();
     expect(separator?.getAttribute("aria-valuenow")).toBe("260");
     separator?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
+    );
+    fixture.detectChanges();
+    expect(separator?.getAttribute("aria-valuenow")).toBe("240");
+    separator?.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Home", bubbles: true })
     );
     fixture.detectChanges();
-    expect(separator?.getAttribute("aria-valuenow")).toBe("180");
+    expect(separator?.getAttribute("aria-valuenow")).toBe("160");
     separator?.dispatchEvent(
       new KeyboardEvent("keydown", { key: "End", bubbles: true })
     );
     fixture.detectChanges();
-    expect(separator?.getAttribute("aria-valuenow")).toBe("464");
+    expect(separator?.getAttribute("aria-valuenow")).toBe("480");
     separator?.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Home", bubbles: true })
     );
@@ -1622,13 +1639,13 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
       })
     );
     document.dispatchEvent(
-      new MouseEvent("pointermove", { bubbles: true, clientX: 140 })
+      new MouseEvent("pointermove", { bubbles: true, clientX: 60 })
     );
     document.dispatchEvent(
-      new MouseEvent("pointerup", { bubbles: true, clientX: 140 })
+      new MouseEvent("pointerup", { bubbles: true, clientX: 60 })
     );
     fixture.detectChanges();
-    expect(separator?.getAttribute("aria-valuenow")).toBe("220");
+    expect(separator?.getAttribute("aria-valuenow")).toBe("200");
 
     const toggle = byTestId(fixture, "workspace-files-tree-toggle")?.querySelector(
       "button"
@@ -1642,6 +1659,92 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
     fixture.detectChanges();
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(byTestId(fixture, "workspace-files-tree-pane")).not.toBeNull();
+    fixture.destroy();
+  });
+
+  it("C84 with a host of tabs a file opens in its own tab, and a tab shows what it is asked", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts")] });
+    const openFile = vi.fn();
+    TestBed.overrideProvider(WORKSPACE_FILES_TABS, { useValue: { openFile } });
+    transport.content.mockResolvedValue({ path: "src/b.ts", kind: "text", content: "b", version: "v", size: 1, writable: true });
+    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
+    await flush(fixture);
+    rowButton(fixture, "a.ts")?.click();
+    await flush(fixture);
+    expect(openFile).toHaveBeenCalledWith("a.ts");
+    expect(byTestId(fixture, "workspace-files-file-view")).toBeNull();
+    await openRowMenu(fixture, "a.ts");
+    expect(menuItemIds(fixture)).toContain("workspace-files-menu-open-tab");
+    expect(menuItemIds(fixture)).not.toContain("workspace-files-menu-open");
+    fixture.componentRef.setInput("openRequest", { path: "src/b.ts", token: 1 });
+    await flush(fixture);
+    expect(byTestId<HTMLInputElement>(fixture, "workspace-files-file-path")?.value).toBe("src/b.ts");
+    // One row holds the path, save, refresh and the tree control.
+    const bar = byTestId(fixture, "workspace-files-editor-bar")!;
+    for (const id of ["file-path", "save", "file-reload", "tree-toggle"]) {
+      expect(bar.querySelector(`[data-testid="workspace-files-${id}"]`), id).not.toBeNull();
+    }
+    expect(allByTestId(fixture, "workspace-files-file-path")).toHaveLength(1);
+    fixture.destroy();
+  });
+
+  it("C63 a file with content opens in the editor and a binary one is named", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts"), entry("b.bin")] });
+    transport.content.mockResolvedValue({
+      path: "a.ts", kind: "text", content: "x", version: "v1", size: 1, writable: true,
+    });
+    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
+    await flush(fixture);
+    rowButton(fixture, "a.ts")?.click();
+    await flush(fixture);
+    expect(rootOf(fixture).querySelector("ngx-decaf-harness-file-editor")).not.toBeNull();
+    expect(fixture.componentInstance.canClose()).toBe(true);
+    transport.content.mockResolvedValue({ path: "b.bin", kind: "binary", version: "v", size: 1, writable: true });
+    byTestId(fixture, "workspace-files-file-close")?.querySelector("button")?.click();
+    await flush(fixture);
+    rowButton(fixture, "b.bin")?.click();
+    await flush(fixture);
+    expect(byTestId(fixture, "workspace-files-file-notice")).not.toBeNull();
+    fixture.destroy();
+  });
+
+  it("C68 images pdf and binary files have their view", async () => {
+    entriesFixture(transport, { ".": [entry("a.svg"), entry("d.pdf")] });
+    const fixture = mount({ workspaceId: "w1" });
+    await flush(fixture);
+    rowButton(fixture, "a.svg")?.click();
+    await flush(fixture);
+    expect(transport.download).toHaveBeenCalledWith("w1", "a.svg", expect.any(AbortSignal));
+    expect(transport.read).not.toHaveBeenCalled();
+    await showTree(fixture);
+    rowButton(fixture, "d.pdf")?.click();
+    await flush(fixture);
+    expect(byTestId(fixture, "workspace-files-pdf")).not.toBeNull();
+    await showTree(fixture);
+    transport.download.mockRejectedValueOnce(new WorkspaceFilesRequestError("big", 413));
+    rowButton(fixture, "a.svg")?.click();
+    await flush(fixture);
+    expect(byTestId(fixture, "workspace-files-file-open-default")).not.toBeNull();
+    fixture.destroy();
+  });
+
+  it("C62 the path field opens a typed path", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts")] });
+    const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
+    await flush(fixture);
+    rowButton(fixture, "a.ts")?.click();
+    await flush(fixture);
+    const field = byTestId<HTMLInputElement>(fixture, "workspace-files-file-path")!;
+    field.value = "typed";
+    field.dispatchEvent(new FocusEvent("blur"));
+    expect(field.value).toBe("a.ts");
+    transport.read.mockRejectedValueOnce(new Error("missing"));
+    field.value = "/repo/ws/src/b.ts";
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await flush(fixture);
+    expect(transport.read).toHaveBeenLastCalledWith("w1", "src/b.ts", undefined, expect.any(AbortSignal));
+    expect(byTestId(fixture, "workspace-files-file-error")?.textContent).toContain("missing");
+    expect(byTestId(fixture, "workspace-files-file-path")).not.toBeNull();
     fixture.destroy();
   });
 
@@ -1716,7 +1819,7 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
       new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })
     );
     fixture.detectChanges();
-    const second = rowButton(fixture, "a.ts")!;
+    let second = rowButton(fixture, "a.ts")!;
     expect(document.activeElement).toBe(second);
 
     second.dispatchEvent(
@@ -1745,6 +1848,9 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
     );
     await flush(fixture);
     expect(selected).toEqual([entry("a.ts")]);
+    await showTree(fixture);
+    const reopened = rowButton(fixture, "a.ts")!;
+    second = reopened;
 
     second.focus();
     second.dispatchEvent(
@@ -1806,6 +1912,7 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
     HTMLElement.prototype.scrollIntoView = scroll;
     try {
       rowButton(fixture, "root.ts")?.click();
+    await showTree(fixture);
       await flush(fixture);
       expect(rowHost(fixture, "root.ts")?.getAttribute("aria-current")).toBe(
         "true"
@@ -1818,6 +1925,7 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
         openFile(entry: WorkspaceFilesListEntry): void;
       };
       component.openFile(entry("c.ts", "file", "a/b/c.ts"));
+    await showTree(fixture);
       await vi.waitFor(() => {
         fixture.detectChanges();
         expect(rowHost(fixture, "a/b/c.ts")).not.toBeNull();
@@ -1868,6 +1976,7 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
       openFile(entry: WorkspaceFilesListEntry): void;
     };
     component.openFile(entry("c.ts", "file", "a/b/c.ts"));
+    await showTree(second);
     second.detectChanges();
     expect(rowButton(second, "a")?.getAttribute("aria-expanded")).toBe("true");
     rowButton(second, "a")?.click();
@@ -1887,37 +1996,12 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
 });
 
 describe("HarnessWorkspaceFilesTab launch fallback and malformed preferences", () => {
-  it("C22 launch-path falls back to the discovered file manager", async () => {
-    entriesFixture(transport, { ".": [entry("a.ts")] });
-    const fixture = mount({
-      workspaceId: "w1",
-      workspacePath: "/repo/ws",
-      defaultEditor: "missing-editor",
-    });
-    await flush(fixture);
-    await openRowMenu(fixture, "a.ts");
-    const openIn = menuItem(fixture, "workspace-files-menu-open-in");
-    expect(openIn?.closest("ngx-decaf-dropdown-item")?.textContent).toContain(
-      "Open in Files"
-    );
-    openIn?.click();
-    await vi.waitFor(() => {
-      expect(transport.launch).toHaveBeenCalledWith("w1", "files", "a.ts");
-    });
-    fixture.destroy();
-  });
-
   it("C14 malformed stored preferences read as defaults", async () => {
     localStorage.setItem(SEARCH_PREFERENCES_STORAGE_KEY, "{not-json");
     entriesFixture(transport, { ".": [entry(".env")] });
     const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
     await flush(fixture);
-    expect(rowPaths(fixture)).toEqual([]);
-    expect(
-      byTestId(fixture, "workspace-files-level-state")?.textContent
-    ).toContain(
-      lookup(CATALOGUES.en, "harness.workspaces.files.level.hiddenOnly")
-    );
+    expect(rowPaths(fixture)).toEqual([".env"]);
     const hiddenToggle = byTestId(
       fixture,
       "workspace-files-hidden-toggle"
@@ -2063,6 +2147,7 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
     await flush(fixture);
     expect(rowButton(fixture, "src/old.ts")).not.toBeNull();
     rowButton(fixture, "image.png")?.click();
+    await showTree(fixture);
     await flush(fixture);
     expect(createdUrls.length).toBeGreaterThanOrEqual(1);
     rowButton(fixture, "a.txt")?.click();
@@ -2100,7 +2185,9 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
       )
     ).toBe(false);
     expect(byTestId(fixture, "workspace-files-file-view")).toBeNull();
-    expect(byTestId(fixture, "workspace-files-search")).toBeNull();
+    expect(
+      byTestId(fixture, "workspace-files-search")?.querySelector("input")?.value ?? ""
+    ).toBe("");
     expect(rowPaths(fixture)).toEqual(["w2.png"]);
 
     resolveW1Search?.({
@@ -2172,26 +2259,42 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
     expect(byTestId(fixture, "workspace-files-search-toggle")).toBeNull();
     expect(transport.watch).toHaveBeenCalledTimes(1);
 
+    expect(byTestId(fixture, "workspace-files-row-chat")).toBeNull();
     await openRowMenu(fixture, "a.ts");
-    expect(byTestId(fixture, "workspace-files-menu-reveal")).toBeNull();
-    expect(byTestId(fixture, "workspace-files-menu-chat")).toBeNull();
-    expect(byTestId(fixture, "workspace-files-menu-download")).toBeNull();
-    expect(byTestId(fixture, "workspace-files-menu-save-as")).toBeNull();
-    expect(byTestId(fixture, "workspace-files-menu-open")).not.toBeNull();
-    menuItem(fixture, "workspace-files-menu-open")?.click();
+    expect(menuItemIds(fixture)).toEqual([
+      "workspace-files-menu-open",
+      "workspace-files-menu-copy-relative",
+      "workspace-files-menu-copy-absolute",
+    ]);
+    rowButton(fixture, "a.ts")?.click();
+    await showTree(fixture);
     await flush(fixture);
     expect(byTestId(fixture, "workspace-files-file-view")).not.toBeNull();
 
     rowButton(fixture, "src")?.click();
     await flush(fixture);
     expect(rowButton(fixture, "src/b.ts")).not.toBeNull();
-    await openRowMenu(fixture, "src");
-    expect(byTestId(fixture, "workspace-files-menu-reveal")).toBeNull();
-    expect(byTestId(fixture, "workspace-files-menu-copy-path")).not.toBeNull();
 
     await vi.advanceTimersByTimeAsync(30000);
     await flush(fixture);
     expect(transport.watch).toHaveBeenCalledTimes(1);
     fixture.destroy();
+  });
+
+  it("words the notice of a damaged or installing extra by its state", async () => {
+    for (const [state, key] of [["damaged", "extra is damaged"], ["installing", "extra is still installing"]] as const) {
+      configureTestBed(transport);
+      const extras = TestBed.inject(WORKSPACE_FILES_EXTRAS);
+      vi.mocked(extras.list).mockResolvedValue([{ id: "word", state }] as never);
+      entriesFixture(transport, { ".": [entry("a.docx")] });
+      const fixture = mount({ workspaceId: "w1", workspacePath: "/repo/ws" });
+      await flush(fixture);
+      rowButton(fixture, "a.docx")?.click();
+      await flush(fixture);
+      expect(byTestId(fixture, "workspace-files-file-missing-extra")?.textContent).toContain(
+        key
+      );
+      fixture.destroy();
+    }
   });
 });
