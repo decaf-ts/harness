@@ -297,11 +297,11 @@ describe('harness-session-list.model', () => {
         root('old', NOW - 5000),
       ]);
       const expected = [
-        ['new', 0, false],
         ['old', 0, false],
         ['child-a', 1, true],
         ['grandchild', 2, true],
         ['child-b', 1, true],
+        ['new', 0, false],
       ];
       expect(shape(group.rows)).toEqual(expected);
       expect(shape(group.unpinnedRows)).toEqual(expected);
@@ -337,11 +337,21 @@ describe('harness-session-list.model', () => {
 
     it('keeps a fork next to its source when the group collapses', () => {
       const roots = Array.from({ length: 7 }, (_, index) => root(`s${index}`, NOW - index * 1000));
-      const rows = derive([...roots, fork('child-shown', 's4'), fork('child-hidden', 's5')]).unpinnedRows;
+      const rows = derive([
+        ...roots,
+        fork('child-shown', 's4', NOW - 4500),
+        fork('child-hidden', 's5', NOW - 5500),
+      ]).unpinnedRows;
       const result = collapseSessionRows(rows, true);
       expect(result.visible.map((row) => row.sessionId)).toEqual(['s0', 's1', 's2', 's3', 's4', 'child-shown']);
       expect(result.hiddenCount).toBe(3);
       expect(result.canToggle).toBe(true);
+    });
+
+    it('shows a new fork of an old session while the group is collapsed', () => {
+      const roots = Array.from({ length: 7 }, (_, index) => root(`s${index}`, NOW - (index + 1) * 1000));
+      const { visible } = collapseSessionRows(derive([...roots, fork('new-fork', 's6')]).unpinnedRows, true);
+      expect(visible.map((row) => row.sessionId)).toEqual(['s6', 'new-fork', 's0', 's1', 's2', 's3']);
     });
   });
 

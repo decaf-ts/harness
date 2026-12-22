@@ -79,6 +79,7 @@ computeds are exposed for hosts and specs. `className`, `uid`, `locale`, `refres
   4), with one `git-branch` icon and the hidden label `session.forked`; `data-depth` and
   `aria-level` carry the level. Forks nest recursively and per list (Fixadas and Sessões
   separately); a fork whose source is not in the list stays at the top level and keeps the icon.
+  A source and its forks are listed at the place of the most recent of them.
   Nested rows do not count toward the 5-row limit: they show or hide with their top-level row.
   A session with `origin: "rewind"` is an ordinary top-level row that takes the place of its
   source, because sessions with `status: "archived"` are hidden.

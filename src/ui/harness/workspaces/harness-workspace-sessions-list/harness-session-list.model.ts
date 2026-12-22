@@ -280,14 +280,16 @@ export function partitionPinned(rows: readonly IHarnessSessionRow[]): {
 /**
  * @description Place each forked row directly below the row it was forked from.
  * @summary Recursive: a fork of a fork nests one level deeper, and sibling forks
- * keep the incoming order. A forked row whose source is not in `rows` stays at
- * the top level, so no row is ever lost.
+ * keep the incoming order. A source and its forks move together to the place of
+ * the first of them, so a new fork of an old session is listed among the recent
+ * ones. A forked row whose source is not in `rows` stays at the top level, so no
+ * row is ever lost.
  * @param {readonly IHarnessSessionRow[]} rows - ordered rows of one list.
  * @return {IHarnessSessionRow[]} the same rows in display order with their `depth`.
  * @function nestForkedRows
  */
 export function nestForkedRows(rows: readonly IHarnessSessionRow[]): IHarnessSessionRow[] {
-  const ids = new Set(rows.map((row) => row.sessionId));
+  const byId = new Map(rows.map((row) => [row.sessionId, row]));
   const placed = new Set<string>();
   const nested: IHarnessSessionRow[] = [];
   const place = (row: IHarnessSessionRow, depth: number): void => {
@@ -299,10 +301,16 @@ export function nestForkedRows(rows: readonly IHarnessSessionRow[]): IHarnessSes
     }
   };
   for (const row of rows) {
-    if (!row.parentSessionId || !ids.has(row.parentSessionId)) place(row, 0);
+    let root = row;
+    const climbed = new Set<string>(); // guards against a circular lineage
+    while (root.parentSessionId && !climbed.has(root.sessionId)) {
+      climbed.add(root.sessionId);
+      const parent = byId.get(root.parentSessionId);
+      if (!parent) break;
+      root = parent;
+    }
+    place(root, 0);
   }
-  // Only rows of a circular lineage are still missing here.
-  for (const row of rows) place(row, 0);
   return nested;
 }
 

@@ -344,17 +344,17 @@ describe('HarnessWorkspaceSessionsList', () => {
       const fixture = mount({ workspaceId: 'ws-1' });
       const hosts = rowsOf(fixture, 'sessions-list-sessions').map((row) => row.closest('ngx-decaf-button'));
       expect(hosts.map((host) => host?.getAttribute('data-testid'))).toEqual([
-        'sessions-list-session-s1',
         'sessions-list-session-s2',
         'sessions-list-session-fork-1',
+        'sessions-list-session-s1',
         'sessions-list-session-s3',
       ]);
-      expect(hosts.map((host) => (host as HTMLElement).style.paddingInlineStart)).toEqual(['0px', '0px', '16px', '0px']);
+      expect(hosts.map((host) => (host as HTMLElement).style.paddingInlineStart)).toEqual(['0px', '16px', '0px', '0px']);
       expect(clickable(fixture, 'sessions-list-session-fork-1').getAttribute('aria-level')).toBe('2');
 
       const icons = harnessRoot(fixture).querySelectorAll('[data-testid="sessions-list-fork-icon"]');
       expect(icons).toHaveLength(1);
-      expect(hosts[2]?.contains(icons[0])).toBe(true);
+      expect(hosts[1]?.contains(icons[0])).toBe(true);
       expect(normalizeText(icons[0].textContent)).toBe('harness.sessionsList.session.forked');
 
       clickTestId(fixture, 'sessions-list-search');
