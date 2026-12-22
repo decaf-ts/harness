@@ -22,8 +22,8 @@ const BROWSER_CLOSE_MS = 3000;
  *
  * Each Session owns one manager, browser, tab map, and serialized action queue.
  * Lazy startup launches Chromium and registers newly opened pages through one
- * deduplicated TabState path. syncActiveTab reconciles cached state with pages
- * the user may have switched or closed manually. Cleanup releases each tab's
+ * deduplicated TabState path. syncActiveTab drops pages that were closed and repairs
+ * the active tab; a tab selected by hand in the window is not detected. Cleanup releases each tab's
  * DOM and CDP resources before closing the owned browser.
  */
 
