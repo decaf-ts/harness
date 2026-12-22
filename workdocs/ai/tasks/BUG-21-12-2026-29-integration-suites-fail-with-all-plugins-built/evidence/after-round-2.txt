@@ -1,0 +1,63 @@
+Clean clone, plugins and lib built, --preserve-symlinks, no node_modules self-link. Commit f4c88f0.
+
+== tests/integration/core/providers/provider-connection-test-success.test.ts
+    ✓ onboards pdm.ai with a raw canary, tests through the allowlisted non-loopback target, resolves the bearer from the encrypted store, and never leaks the canary (226 ms)
+Tests:       1 passed, 1 total
+
+== tests/integration/core/workflow/workflow-rest-journey.test.ts
+    ✕ authors an agent, runs the mixed workflow to the gate, approves it, and publishes (107 ms)
+Tests:       1 failed, 1 total
+
+== tests/integration/core/providers/provider-credential-regression.test.ts
+      ✓ does not let provider B resolve provider A's secret by its predictable name (156 ms)
+      ✓ does not resolve a secret bound in another organization (62 ms)
+      ✓ fails closed when a provider is created with an unbound reference (6 ms)
+      ✓ rejects alias binding create and update toward another provider's reserved secret (66 ms)
+      ✓ fails a legacy alias binding before any secret read or fetch through ProvidersService (57 ms)
+      ✓ fails legacy empty-provider reserved bindings before secret access, create, or fetch (106 ms)
+      ✓ fails a legacy alias binding in ScopedCredentialResolver before resolving the secret (51 ms)
+      ✓ fails legacy empty-provider reserved bindings in ScopedCredentialResolver before resolving the secret (90 ms)
+      ✓ rejects case-variant provider bindings for a reserved secret (92 ms)
+      ✓ accepts and resolves a legitimate pdm.ai onboarding binding (120 ms)
+      ✓ derives distinct lossless secret names for pdm.ai, pdm-ai, and pdm_ai and isolates onboarding and resolution (344 ms)
+      ✓ rejects a credentialName that equals another provider's secret name without rotating or stealing it (128 ms)
+      ✓ rejects a secret-shaped credentialName and never stores it as a secret name (13 ms)
+      ✓ gives colliding provider ids distinct secret names (or fails the create) (308 ms)
+      ✓ deletes the secret and binding when the credential is cleared (103 ms)
+      ✓ deletes the secret and binding when the provider is removed (90 ms)
+      ✓ rejects updating with another provider's reserved secret token and preserves the existing credential (216 ms)
+      ✓ rejects unbound and foreign-bound token updates without mutating or deleting anything (164 ms)
+      ✓ applies a legitimate generic bound token-reference update and replaces the stale provider secret and binding (212 ms)
+      ✓ applies a legitimate allowlisted env token-reference update through credential and secretRef token shapes (167 ms)
+Tests:       20 passed, 20 total
+
+== tests/integration/server/p9m-catalogue-live.test.ts
+    ✓ discovers every live plugin package and reports its manifest id (167 ms)
+    ✓ P6 encapsulation matrix covers exactly the live plugin inventory (1 ms)
+    ✓ renders every live catalogue contribution and nothing stale, for every plugin (7142 ms)
+Tests:       3 passed, 3 total
+
+== tests/integration/server/p9v-plugin-contributions-live.test.ts
+    ✓ covers every residual row with a live enabled use (17631 ms)
+    ✓ proves every disabled plugin's contributions are absent, then re-enables (7446 ms)
+Tests:       2 passed, 2 total
+
+== tests/integration/server/plugin-add-remove-symmetry.test.ts
+    ✓ STEP 1 - every real plugins/* package is discovered and reports its manifest id (152 ms)
+    ✓ STEP 2 - for every plugin, enable adds only its contributions and disable removes exactly those with monotonic revisions (5117 ms)
+    ✓ STEP 3 - the catalog is back to its empty backend-only baseline after every toggle (3 ms)
+Tests:       3 passed, 3 total
+
+== tests/integration/server/evals-regex-redos.test.ts
+    ✓ SETUP - built harness lib is present so the out-of-process eval server can boot (2 ms)
+    ✓ F7 - sequential overlapping quantifiers at the 4096-char cap return bounded (<100ms) with an unsafe/timeout reason and do not pin the event loop (8005 ms)
+    ✓ F1 - wrapper-family patterns remain rejected as unsafe at the 4096-char cap (2581 ms)
+    ✓ SAFE - printable regexes still grade, and relaxation candidates match whichever behavior the fix documents (2284 ms)
+    ✓ TIMEOUT - a timed-out grade recovers the event loop and leaves the server usable (worker/child teardown) (2305 ms)
+Tests:       5 passed, 5 total
+
+== tests/unit/plugins/plugin-loader-d1-residual.test.ts
+    ✓ STEP 1 - ESM intra-plugin relative import stays inside the unique snapshot while an escaping relative import rewrites to the original source tree (103 ms)
+    ✓ STEP 2 - CJS intra-plugin require stays relative inside the snapshot while an escaping relative require rewrites to the original absolute path (22 ms)
+    ✓ STEP 3 - pre-fix content-only snapshot cache with stale mirrored node_modules symlink is not reused and is pruned after a versioned snapshot is created (28 ms)
+Tests:       3 passed, 3 total
