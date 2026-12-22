@@ -36,11 +36,11 @@ import {
   type GitCommitModelOption,
 } from "@decaf-ts/harness-git/ui";
 import {
-  DcfHarnessFilesExtrasComponent,
-  FilesSettings,
-  filesFormValues,
-  filesSettingsUpdates,
-} from "@decaf-ts/harness-files/ui";
+  normalizeIgnoreFiles,
+  normalizeWorkspaceIgnoreFiles,
+  type WorkspaceIgnoreFiles,
+} from "@decaf-ts/harness-files/shared";
+import { DcfHarnessFilesExtrasComponent } from "@decaf-ts/harness-files/ui";
 import {
   HarnessError,
   SkillSettings,
@@ -58,6 +58,7 @@ import {
 import type { WorkspacePreferences } from "@decaf-ts/harness/shared";
 import type { HarnessApiClient } from "../../services/harness-api.client";
 import { resolveHarnessApiToken } from "../../services/harness-api.client";
+import { FilesSettings } from "../../models/FilesSettings";
 import {
   WorkspacePreferencesSettings,
   decodeProviderModel,
@@ -66,6 +67,16 @@ import {
   setProviderModelOptions,
   workspacePreferencesFromValues,
 } from "../../models/WorkspacePreferencesSettings";
+import {
+  idsToText,
+  parseIdsText,
+  parseIgnoreRulesText,
+  parsePatternsText,
+  parseWorkspaceIgnoreRulesText,
+  patternsToText,
+  rulesToText,
+  workspaceRulesToText,
+} from "../../models/ignore-rules";
 
 /** Constructor of a decorated settings model. */
 export type PluginSettingsModel = new (
@@ -215,21 +226,94 @@ export const FILES_SETTINGS = {
   plugin: "files",
   label: "settings.general.sections.files",
   model: FilesSettings as unknown as PluginSettingsModel,
-  load: async (api) => filesFormValues(await api.filesSettings()),
+  load: async (api) => {
+    const files = await api.filesSettings();
+    return {
+      id: "files",
+      enabled: files.enabled,
+      ignoreFiles: rulesToText(files.ignoreFiles),
+      ignoreFilesConfigured: files.ignoreFilesConfigured === true,
+      workspaceIgnoreFiles: workspaceRulesToText(files.workspaceIgnoreFiles),
+      ignorePastedMentions: files.ignorePastedMentions !== false,
+      excludedPatterns: patternsToText(
+        files.excludedPatterns ?? [".DS_Store", "Thumbs.db"]
+      ),
+      compactFolders: files.compactFolders === true,
+      gitGutter: files.gitGutter !== false,
+      pinnedApps: idsToText(files.pinnedApps ?? []),
+      openInPlace: files.openInPlace === true,
+      askUnsaved: files.askUnsaved === true,
+    };
+  },
   save: async (api, values) => {
-    for (const update of filesSettingsUpdates(values, await api.filesSettings())) {
-      await api.saveFilesSetting(update);
+    const current = await api.filesSettings();
+    const ignoreFiles = parseIgnoreRulesText(values["ignoreFiles"]);
+    const workspaceIgnoreFiles = parseWorkspaceIgnoreRulesText(
+      values["workspaceIgnoreFiles"]
+    );
+    const ignorePastedMentions = values["ignorePastedMentions"] === true;
+    if (
+      JSON.stringify(normalizeIgnoreFiles(ignoreFiles)) !==
+      JSON.stringify(normalizeIgnoreFiles(current.ignoreFiles ?? []))
+    ) {
+      await api.saveFilesSetting("ignoreFiles", ignoreFiles);
+    }
+    if (
+      JSON.stringify(normalizeWorkspaceIgnoreFiles(workspaceIgnoreFiles)) !==
+      JSON.stringify(
+        normalizeWorkspaceIgnoreFiles(
+          (current.workspaceIgnoreFiles ?? []) as WorkspaceIgnoreFiles[]
+        )
+      )
+    ) {
+      await api.saveFilesSetting("workspaceIgnoreFiles", workspaceIgnoreFiles);
+    }
+    if (ignorePastedMentions !== (current.ignorePastedMentions !== false)) {
+      await api.saveFilesSetting("ignorePastedMentions", ignorePastedMentions);
+    }
+    const excludedPatterns = parsePatternsText(values["excludedPatterns"]);
+    const excludedCurrent = current.excludedPatterns ?? [".DS_Store", "Thumbs.db"];
+    if (JSON.stringify(excludedPatterns) !== JSON.stringify(excludedCurrent)) {
+      await api.saveFilesSetting("excludedPatterns", excludedPatterns);
+    }
+    const compactFolders = values["compactFolders"] === true;
+    if (compactFolders !== (current.compactFolders === true)) {
+      await api.saveFilesSetting("compactFolders", compactFolders);
+    }
+    const gitGutter = values["gitGutter"] !== false;
+    if (gitGutter !== (current.gitGutter !== false)) {
+      await api.saveFilesSetting("gitGutter", gitGutter);
+    }
+    const pinnedApps = parseIdsText(values["pinnedApps"]);
+    if (JSON.stringify(pinnedApps) !== JSON.stringify(current.pinnedApps ?? [])) {
+      await api.saveFilesSetting("pinnedApps", pinnedApps);
+    }
+    const openInPlace = values["openInPlace"] === true;
+    if (openInPlace !== (current.openInPlace === true)) {
+      await api.saveFilesSetting("openInPlace", openInPlace);
+    }
+    const askUnsaved = values["askUnsaved"] === true;
+    if (askUnsaved !== (current.askUnsaved === true)) {
+      await api.saveFilesSetting("askUnsaved", askUnsaved);
     }
   },
 } satisfies PluginSettingsEntry;
 
 /** Values of the Files form while its plugin is off: none of its routes answers. */
-const FILES_OFF_VALUES = filesFormValues({
+const FILES_OFF_VALUES = {
+  id: "files",
   enabled: false,
-  ignoreFiles: [],
-  workspaceIgnoreFiles: [],
-  excludedPatterns: [],
-});
+  ignoreFiles: "",
+  ignoreFilesConfigured: false,
+  workspaceIgnoreFiles: "",
+  ignorePastedMentions: true,
+  excludedPatterns: "",
+  compactFolders: false,
+  gitGutter: true,
+  pinnedApps: "",
+  openInPlace: false,
+  askUnsaved: false,
+};
 
 /** Whether the Files values of the form came from the server; the defaults are never saved. */
 let filesLoaded = false;

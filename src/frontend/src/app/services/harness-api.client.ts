@@ -44,7 +44,6 @@ import type {
   SkillCatalogEntry,
   SkillSourceView,
 } from "@decaf-ts/harness/shared";
-import type { AtFileSettings, AtFileSettingsUpdate } from "@decaf-ts/harness-files/ui";
 import type { GeneralSettingsValues } from "@decaf-ts/harness-settings/ui";
 import { asError } from "../utils/errors";
 import { chatMessageBody } from "../transport/chat-message-body";
@@ -432,6 +431,21 @@ export interface HarnessSettingsDocument {
   id: string;
   values: Record<string, any>;
   updatedAt: string | Date;
+}
+
+/** Files plugin settings as returned by `GET /files/settings`. */
+export interface HarnessFilesSettings {
+  enabled: boolean;
+  ignoreFiles: Array<any>;
+  ignoreFilesConfigured?: boolean;
+  workspaceIgnoreFiles: Array<any>;
+  ignorePastedMentions?: boolean;
+  excludedPatterns?: string[];
+  compactFolders?: boolean;
+  gitGutter?: boolean;
+  pinnedApps?: string[];
+  openInPlace?: boolean;
+  askUnsaved?: boolean;
 }
 
 /** One indexed workspace entry returned by `GET /files/search`. */
@@ -2083,8 +2097,8 @@ export class HarnessApiClient {
    */
   async filesSettings(
     options: { quiet?: boolean } = {},
-  ): Promise<AtFileSettings> {
-    return this.request<AtFileSettings>(
+  ): Promise<HarnessFilesSettings> {
+    return this.request<HarnessFilesSettings>(
       "GET",
       "/files/settings",
       undefined,
@@ -2094,11 +2108,22 @@ export class HarnessApiClient {
 
   /** Update one files settings field through `PUT /files/settings`. */
   async saveFilesSetting(
-    update: AtFileSettingsUpdate,
-  ): Promise<AtFileSettings> {
-    return this.request<AtFileSettings>("PUT", "/files/settings", {
-      field: update.field,
-      value: update.value,
+    field:
+      | "enabled"
+      | "ignoreFiles"
+      | "ignorePastedMentions"
+      | "workspaceIgnoreFiles"
+      | "excludedPatterns"
+      | "compactFolders"
+      | "gitGutter"
+      | "pinnedApps"
+      | "openInPlace"
+      | "askUnsaved",
+    value: unknown,
+  ): Promise<HarnessFilesSettings> {
+    return this.request<HarnessFilesSettings>("PUT", "/files/settings", {
+      field,
+      value,
     });
   }
 
