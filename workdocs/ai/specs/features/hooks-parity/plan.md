@@ -1,14 +1,20 @@
 # Hooks parity
 
+**Approved**: 2026-12-21 - user: "commands-parity, hooks-parity, skills-parity e workspace-files-tab-parity pode aprovar"
+
+API scope, same day, asked whether the API part of the approved specs is ours: "as que eu aprovei, sim,
+sao coisas novas". Rebased on `1c0ddee` after approval; what the code contradicted is in `REPORT.md`
+`## Decision` and in doors 8 to 12. The approved criteria are unchanged.
+
 ## Problem
 
 The harness has no user-configured hooks. Today:
 
 - The core has in-process seams a plugin can listen on: `agent/request` (serial rewrite,
-  `src/core/agent/AgentLoopService.ts:708`), `tools/pre-execute` (bail channel with a
+  `src/core/agent/AgentLoopService.ts`, `runTurn`), `tools/pre-execute` (bail channel with a
   `ToolGuardDecision`, `src/core/tools/pipeline.ts:18`), `tools/post-execute`
   (`src/core/tools/pipeline.ts:28`) and `agent/turn-stopping` (notify only,
-  `src/core/agent/AgentLoopService.ts:901`). They take TypeScript code in an enabled plugin. A user
+  same method). They take TypeScript code in an enabled plugin. A user
   cannot attach a shell command to any of them.
 - A user who already owns a Claude Code `hooks.json` (or a `.claude/settings.json` whose `hooks` key
   holds the config) or a Codex `hooks.json` cannot reuse it. Formatters, lint gates, "block `rm -rf`"
@@ -63,34 +69,36 @@ model sees its reason. A GitHub webhook, when configured, starts a session from 
 ## Shape
 
 This reuses the EventBus seams, `SubprocessService` (argv spawn, owner env, sandbox hook point),
-the `sandbox-bwrap` runner when enabled, `ApprovalBrokerService` for `ask`, the redaction used by
+the `sandbox-bwrap` runner when enabled, the configured approval handler (`ApprovalBrokerService`) for `ask`, the redaction used by
 `request/header`, the plugin config route `POST /plugins/:id/config` and the settings registry
 `plugin-settings.registry.ts`. Config parsing, matching, the codec, the merge and webhook signature
 verification are pure functions in the plugin `shared`/`backend` code, tested in `tests/unit`;
 the hook points are tested end to end in `tests/integration` with a real child process.
 
-1. A lifecycle moment fires in the core: `session/created` (exists), `agent/request` with a new
-   user message (exists), `tools/pre-execute` (exists), `tools/post-execute` (exists), the new
-   `agent/turn-stop-decision` bail channel (door 4), and `subagent/start` / `subagent/end` (exists).
+1. A lifecycle moment fires in the core: `agent/created` (exists, `emit`; one per session and process,
+   for `SessionStart`), `agent/pre-step` (exists, `waterfall`; it gains `input` on step 0, door 8, for
+   `UserPromptSubmit` and for pending context), `tools/pre-execute` (exists), `tools/post-execute`
+   (exists), the new `agent/turn-stop-decision` bail channel (door 4), and the `subagent/descriptor` and
+   `subagent/end` events on `session/event` (exists).
 2. `HookBridgeService` (new, `plugins/hooks/src/backend`) reads the effective config built by
    `loadHookSources` (new): each configured source file is read, parsed by dialect, and kept only
    if its scope is trusted (door 3).
 3. `selectHookGroups` (new) picks the matching nonempty groups in config order with the dialect
    matcher.
 4. `runHook` (new) runs each command serially through `SubprocessService.run`
-   (exists) as `["/bin/sh", "-c", <command>]` with the event JSON on stdin only, the allowlisted env
+   (exists; reached as the service `harness-subprocess`, door 9) as `["/bin/sh", "-c", <command>]` with the event JSON on stdin only, the allowlisted env
    (door 5), the session cwd, the timeout and the output caps.
 5. `decodeHookOutput` (new) turns exit code and stdout into `HookOutput`; `mergeHookOutputs` (new)
    folds all outputs.
 6. `SessionLogService.append` (exists) records `hook/invoked` then `hook/result` (door 1) inside the
    open turn.
-7. Out: the merged outcome is returned to the seam - a `ToolGuardDecision` deny/ask, a rewritten
-   request with `additionalContext`, a post-tool feedback block, or a stop decision that forces one
+7. Out: the merged outcome is returned to the seam - a `ToolGuardDecision` deny, an approval request for
+   `ask`, a `developer/message` with `additionalContext`, a post-tool feedback block, or a stop decision that forces one
    more step.
 
 Webhook path (S5):
 
-1. `POST /webhooks/github/<path>` -> `GithubWebhookController` (new, `plugins/webhook`) bounds the
+1. `POST /webhooks/github/<path>` -> `GithubWebhookController` (new, `plugins/webhook`), let through by the ingress rule (door 10), bounds the
    body, verifies `X-Hub-Signature-256` against the secret env var, parses JSON.
 2. `WebhookRuntimeService` (new) freezes the delivery and runs every registered rule of kind
    `github`; it answers `202` at once.
@@ -105,9 +113,9 @@ sequenceDiagram
     participant C as loadHookSources
     participant P as SubprocessService
     participant S as SessionLogService
-    participant E as session/created
-    E->>B: 1. session/created (SessionStart)
-    L->>B: 1. seam event (pre-execute, request, stop...)
+    participant E as agent/created
+    E->>B: 1. agent/created (SessionStart)
+    L->>B: 1. seam event (pre-step, pre-execute, stop...)
     B->>C: 2. effective trusted config
     B->>B: 3. selectHookGroups
     B->>S: 6. append hook/invoked
@@ -122,8 +130,8 @@ sequenceDiagram
 flowchart LR
     G[GitHub] -->|1 POST signed| W[GithubWebhookController]
     W -->|401 bad signature| G
-    W -->|2 dispatch, 202| R[WebhookRuntimeService]
-    R -->|3 rule returns request| N[SessionLogService]
+    W -->|2 dispatch, 202| R[WebhookRuntimeService - new]
+    R -->|3 rule returns request| N[SessionLogService - exists]
 ```
 
 **Changes underneath**
@@ -131,7 +139,9 @@ flowchart LR
 | Front | What changes |
 | --- | --- |
 | domain | `agent/turn-stopping` stays notify-only; a new bail channel `agent/turn-stop-decision` lets a listener return `{ continue: true, reason }` so the loop runs one more step. Who branches today: `plugins/gen-ui` turn-stopping hook (unchanged). |
-| domain | `user/message.source.kind` gains `"webhook"`. Readers: transcript projection, audit plugin. |
+| domain | `user/message` gains an optional `source` (door 7); no event carries one today. Readers: transcript projection, audit plugin. |
+| domain | `agent/pre-step` gains `input` on step 0; `ToolApprovalRequest` and the broker request gain an optional `reason` (door 8). |
+| domain | The server lets one signed route past the bearer check and the JSON parser (door 10), and answers 403 to a remote caller on the hooks config route. |
 | stored data | New log-only events `hook/invoked` and `hook/result`. Not message-projected. Nothing to migrate. |
 | stored data | New plugin config for `@decaf-ts/harness-hooks` and `@decaf-ts/harness-webhook` through the existing plugin config store; a new trust record per workspace (door 3). |
 | readers | `deriveMessages` (must ignore `hook/*`), transcript projection (renders a denied tool's hook reason, which already flows as the tool error), audit plugin (reads core events), `PARITY.md` §1 (`hook/*` moves from dropped to ported) and §4.1 (two new plugin rows). |
@@ -163,27 +173,25 @@ the capability of its new plugin (door 6), so it lives in that plugin's `ui/`, n
   `plugins/<id>/src/shared`, the token and the default HTTP client in `plugins/<id>/src/ui/transport/`
   (hooks: `GET /hooks/sources`, `POST`/`DELETE /hooks/trust`, the plugin config route; webhook: the
   plugin config route). The client takes the API base as input, never from `src/frontend`.
-- Wiring, copied from the `browser` plugin: `package.json` `exports` gains `./ui`;
-  `src/frontend/src/app/plugins/tsconfig.browser-app.json` gains the `@decaf-ts/harness-<id>/ui` path
-  and the plugin `src/ui/**/*.ts` and `src/shared/**/*.ts` include globs (specs excluded); a
-  `<id>-ui.d.ts` shim beside `browser-ui.d.ts` is mapped in `src/frontend/tsconfig.json` and
-  `src/frontend/tsconfig.spec.json`; `plugin-settings.registry.ts` imports the components from
-  `@decaf-ts/harness-<id>/ui`; the `/settings/hooks` and `/settings/webhooks` routes stay in
-  `src/frontend`.
-- The plugin `jest.config.cjs` (copied from `plugins/browser`) only runs `tests/**`, and
-  `src/frontend/tsconfig.spec.json` does not include any `plugins/*/src/ui/**/*.spec.ts` today, so
-  the `Run fe` specs would run nowhere. Add `../../plugins/hooks/src/ui/**/*.spec.ts` and
-  `../../plugins/webhook/src/ui/**/*.spec.ts` to that `include` and check the spec names in the
-  runner output (see OD-8).
+- Wiring, copied from the `terminal` plugin (`harness-ui-components`, "Wiring a plugin `ui/`"), with no
+  type shim: the `@decaf-ts/harness-<id>/ui` path to `plugins/<id>/src/ui/public-api.ts` in
+  `src/frontend/tsconfig.json`, `src/frontend/tsconfig.spec.json` and
+  `src/frontend/src/app/plugins/tsconfig.browser-app.json` (plus its `include` and `exclude` globs); the
+  spec glob in `src/frontend/tsconfig.spec.json` and in the `test` target of `src/frontend/angular.json`;
+  an `@source` line in `src/frontend/src/tailwind.css`; `src/ui` excluded in the plugin `tsconfig.json`;
+  Angular packages as optional peers; `./ui` in `package.json` serving the `shared` build.
+  `plugin-settings.registry.ts` imports the components; `/settings/:plugin` already serves both sections.
+- Every string of both sections is in `en.json` and `pt.json`, under `settings.hooks` and `settings.webhooks`.
 
 ## Surface
 
 | Route | In | Out | Status | Who |
 | --- | --- | --- | --- | --- |
-| `GET /hooks/sources` | `workspace?` | `{ sources: [{ id, scope, dialect, path, status: loaded/untrusted/missing/invalid, events: string[], skipped: number, sha256? }] }` | `200`, `403` remote caller | local UI only (`RemoteMethodGuard`); remote callers get 403 |
+| `GET /hooks/sources` | `workspace?` | `{ sources: [{ id, scope, dialect, path, status: loaded/untrusted/missing/invalid, events: string[], skipped: number, sha256?, workspace?, commands?: string[] }], settings }` | `200`, `403` remote caller | local UI only (`RemoteMethodGuard`); remote callers get 403 |
 | `POST /hooks/trust` | `{ workspace, sourceId, sha256 }` | `{ trusted: true }` | `200`, `400` stale sha256, `404` unknown source, `403` remote caller | local UI only |
 | `DELETE /hooks/trust` | `{ workspace, sourceId }` | `{ trusted: false }` | `200`, `404`, `403` remote caller | local UI only |
 | `POST /plugins/@decaf-ts%2Fharness-hooks/config` (exists) | hooks settings | `PluginStatus` | `200`, `400` invalid field, `403` remote caller | local UI only |
+| `GET /webhooks/settings` | - | `{ settings, rules: string[] }`, never a secret value | `200`, `403` remote caller | local UI only |
 | `POST /webhooks/github/<path>` | raw JSON body, `X-Hub-Signature-256`, `X-GitHub-Delivery`, `X-GitHub-Event` | empty | `202`, `400` missing header or non-object JSON, `401` bad signature, `404` webhook disabled or other path, `413` over `maxBodyBytes`, `415` not `application/json`, `503` secret env unset | anyone holding the shared secret; the rest get 401 |
 
 ## Landing
@@ -197,6 +205,12 @@ the capability of its new plugin (door 6), so it lives in that plugin's `ui/`, n
 | 5 Hook process env | allowlist `PATH HOME USER LANG LC_ALL TERM TMPDIR SHELL` + `CLAUDE_PROJECT_DIR` + `CLAUDE_PLUGIN_ROOT` + `HARNESS_SESSION_ID` + user-listed `envPassthrough` names; never `HARNESS__*`, `*_KEY`, `*_TOKEN`, `*_SECRET`, `*PASSWORD*` even if listed | passing `process.env` (dsh's "scrubbed but overridable"): leaks provider keys to any hook |
 | 6 New packages | `plugins/hooks` (`@decaf-ts/harness-hooks`) and `plugins/webhook` (`@decaf-ts/harness-webhook`, GitHub adapter inside), both off by default, added to `build:plugins` | one package for both: a user who wants local hooks would also load an HTTP ingress |
 | 7 Webhook source kind | `user/message.source = { kind: 'webhook', provider, sourceId, deliveryId, ruleId }` | free-text marker in the prompt: not filterable, forgeable |
+
+| 8 Core seam additions (rebase) | `agent/pre-step` payload gains `input?: LlmMessage` (step 0 only, before the message is committed); a listener that throws ends the turn as `failed` with its message. `ToolApprovalRequest` and `ApprovalRequest` gain `reason?: string`. The door 4 payload also carries `continuations: number`, its answer may carry `maxContinuations?: number` (the loop uses 3 when absent) | `agent/request`: it runs after `user/message` is committed, so a blocked prompt would reach the model on the next turn |
+| 9 Core services for plugins | the base bundle provides `SubprocessService` under the key `harness-subprocess`, built on `ProcessManager` with the sandbox policy, `timeoutMs: 600_000`, `maxOutputBytes: 2 MiB` (it keeps half as head, so the first 1 MiB is exact); it also provides `harness-redaction`, `{ scrub(text): string }` over `scrubSensitivePatterns`, the redaction of `request/header` | a plugin copy of the sandbox checks: two places to keep fail-closed |
+| 10 Webhook ingress | only `POST /webhooks/github/<one segment>` skips the bearer checks (REST guard and plugin gateway) and the body parsers; the Host guard stays; the plugin answers 404 while off | a public flag any plugin may set on a route: it would let every plugin drop authentication |
+| 11 Tool names | a matcher is tested against the harness tool name and its Claude name: `shell`, `bash_persistent`, `job_create`, and `pty` with action `write` -> `Bash`; `fs_write` -> `Write`; `fs_edit`, `str_replace`, `apply_patch` -> `Edit`; `fs_read` -> `Read`; `glob` -> `Glob`; `grep` -> `Grep`; `web_fetch` -> `WebFetch`; `web_search` -> `WebSearch`. `tool_name` is the Claude name when there is one; `tool_input` keeps the arguments and gains `command` (`argv` joined with spaces, an argument with any character outside `A-Za-z0-9_@%+=:,./-` single-quoted; `data` for `pty`) or `file_path` (absolute; `apply_patch` runs the matching hooks once per touched file and merges the results) | the harness name alone, as dsh does with its own `bash`: a `Bash` guard from an existing file would never run, silently |
+| 12 Context message | `developer/message { turnId, message: { id, role: 'user', content } }`, appended to the log at the next `agent/pre-step` | wire role `developer`: the DeepSeek API, the default provider, lists only `system`, `user`, `assistant`, `tool` and `latest_reminder` |
 
 - Nothing else in this change is hard to reverse
 
@@ -371,31 +385,36 @@ A signed GitHub delivery can start a session through a trusted rule.
 | Webhook ingress | Same server port, off by default, under `/webhooks/github/<path>` | dsh uses a dedicated listener; one port is simpler locally. OD-5. | n |
 | Settings persistence | Existing plugin config store via `POST /plugins/:id/config`; trust records in the hooks plugin fs store | Reuse; no new settings backend. | n |
 
-**Open questions:**
+**Open questions:** none. The owner approved the plan without answering these one by one: the recommended
+option of each is applied, not individually confirmed.
 
-- open - OD-1: "The hooks here" read as Claude Code hooks run through dsh's bridges (recommended),
+- applied - OD-1: "The hooks here" read as Claude Code hooks run through dsh's bridges (recommended),
   versus only dsh native plugin seams. The plan covers both by porting the dsh bridges.
-- open - OD-2: Event set. Recommended: dsh's 7 Claude Code events now; add `PreCompact`,
+- applied - OD-2: Event set. Recommended: dsh's 7 Claude Code events now; add `PreCompact`,
   `SessionEnd` and `PostToolUseFailure` in a later slice.
-- open - OD-3: No hooks on `command/run` / `command/done` (recommended), versus mapping them to
+- applied - OD-3: No hooks on `command/run` / `command/done` (recommended), versus mapping them to
   Claude Code `UserPromptExpansion`.
-- open - OD-4: No in-app hook editor (recommended, dsh has none), versus a JSON editor in Settings.
-- open - OD-5: Webhook on the main server port (recommended), versus a dedicated listener as in
+- applied - OD-4: No in-app hook editor (recommended, dsh has none), versus a JSON editor in Settings.
+- applied - OD-5: Webhook on the main server port (recommended), versus a dedicated listener as in
   dsh.
-- open - OD-6: Stop continuation cap default 3 (recommended; dsh has no cap and documents the loop
+- applied - OD-6: Stop continuation cap default 3 (recommended; dsh has no cap and documents the loop
   risk), versus no cap for strict parity.
-- open - OD-7: Project-file trust by sha256 (recommended) versus Claude Code's whole-workspace
+- applied - OD-7: Project-file trust by sha256 (recommended) versus Claude Code's whole-workspace
   trust dialog.
-- open - OD-8: How plugin `ui/` specs run. Recommended: add the plugin `src/ui/**/*.spec.ts` globs to
-  `src/frontend/tsconfig.spec.json` (Angular unit-test builder) for now, as a stopgap until the planned
-  ng-packagr build of plugin `ui/` entries
-  (`workdocs/ai/analisys/ANALYSIS-21-12-2026-plugin-owned-ui-packaging.md`) gives each plugin its own
-  runner. The existing `plugins/browser/src/ui/browser-panel.component.spec.ts` has the same gap.
+- applied - OD-8: Plugin `ui/` specs run in the Angular runner through the globs of
+  `src/frontend/tsconfig.spec.json` and `src/frontend/angular.json`, as `terminal` and `browser` do since
+  2026-12-21, until the ng-packagr build of plugin `ui/` entries exists.
 
 ## Differences from the source
 
-None - the product matches the source. OD-5, OD-6 and OD-7 propose departures (main port, a stop
-cap, per-file trust) that wait for the owner; door 5 tightens dsh's overridable env scrub.
+None - the product matches the source, except for what this plan already departed on when the owner approved
+it as a whole: the webhook on the main server port (OD-5), the cap on forced continuations (OD-6), project
+files trusted per sha256 (OD-7) and the fixed env allowlist (door 5). None of the four was answered alone;
+`REPORT.md` `## State entries` proposes them for `STATE.md`.
+
+Not confirmed: door 11 also matches the Claude tool names. It was added by the rebase, after the approval,
+because C10 and door 2 use the matcher `Bash` and this harness names that tool `shell`. It is a question for
+the owner in `REPORT.md`.
 
 ## Sources
 
@@ -411,7 +430,7 @@ cap, per-file trust) that wait for the owner; door 5 tightens dsh's overridable 
 ## Skills
 
 - `harness-plugin` (repo) - both packages are v2 plugins with backend services, controllers and a settings contribution.
-- `harness-ui-components` (repo) - placement and naming: a plugin owns its UI, so the settings sections live in `plugins/hooks/src/ui/components/` and `plugins/webhook/src/ui/components/` (`@decaf-ts/harness-<id>/ui`); `DcfHarness<Name><Type>` class names; transport by injection token; wiring after the `browser` plugin.
+- `harness-ui-components` (repo) - placement and naming: a plugin owns its UI, so the settings sections live in `plugins/hooks/src/ui/components/` and `plugins/webhook/src/ui/components/` (`@decaf-ts/harness-<id>/ui`); `DcfHarness<Name><Type>` class names; transport by injection token; wiring after the `terminal` plugin.
 - `decaf-angular-consumer` (repo) - settings sections registered in the frontend app (`plugin-settings.registry.ts`, components imported from the plugin `ui` entries) and the library-first rule.
 - `decaf-angular-component` (repo) - hooks/webhook settings components in their plugin `src/ui/components/`, each with `theme.ts`.
 - `decaf-angular-styling` (repo) - Tailwind tokens, `dcf-` prefix, dark pair for status badges.
