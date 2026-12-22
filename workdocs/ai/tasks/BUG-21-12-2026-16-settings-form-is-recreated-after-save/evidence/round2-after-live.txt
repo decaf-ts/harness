@@ -1,0 +1,104 @@
+== round 2: reviewer scenarios
+#### head
+leave-return {"ok":true,"shown":"L1797905693735","badge":"typed","server":"L1797905693735"}
+leave-return-refresh-fails {"ok":true,"shown":"F1797905704051","t":"F1797905704051"}
+returned-still-loading {"ok":true,"shown":"G1797905712096","t":"G1797905712096"}
+other-section {"ok":true,"budget":"777k","server":true}
+two-saves-first-refresh-late {"ok":true,"first":"A1797905731408","second":"Z1797905731408","mid":"Z1797905731408","shown":"Z1797905731408","serverAfterSecondSave":"Z1797905731408","serverAfterSavingBadge":"Z1797905731408"}
+toggle-leave-return {"ok":true,"open":[{"checked":true,"on":"bg-primary-500"}],"back":[{"checked":true,"on":"bg-primary-500"}],"end":[{"checked":false,"on":"bg-gray-500"}],"server":false}
+toggle-leave-return-fails {"ok":true,"open":[{"checked":true,"on":"bg-primary-500"}],"back":[{"checked":true,"on":"bg-primary-500"}],"end":[{"checked":true,"on":"bg-primary-500"}],"server":true}
+toggle-leave-stay {"ok":true,"budget":"11k","s":[{"checked":false,"on":"bg-gray-500"}],"server":false}
+toggle-double {"ok":true,"s":[{"checked":false,"on":"bg-gray-500"}],"server":false,"text":"unsaved"}
+toggle-then-save {"ok":true,"s":[{"checked":false,"on":"bg-gray-500"}],"server":false,"text":"t1797905773516"}
+== round 2: busy button, Enter, a save that never answers
+open {"disabled":false,"text":"Update","loader":false,"busy":null} text=Z1797905731408 puts=0
+pending {"disabled":true,"text":"Update","loader":true,"busy":"true"} text=Pending puts=1
+second Enter {"disabled":true,"text":"Update","loader":true,"busy":"true"} text=Typed while saving puts=1
+after the limit {"disabled":false,"text":"Update","loader":false,"busy":null,"error":"The server did not answer in 30 seconds."} text=Typed while saving puts=1
+saved again {"disabled":false,"text":"Update","loader":false,"busy":null} text=Typed while saving puts=2
+server Typed while saving
+== round 1: leave and return
+run 0 before= Typed while saving
+  0.1 PUT start
+  0.4 workflow
+  1.6 back
+  1.6 shown=<none>
+  1.6 GET start
+  1.6 GET start
+  1.6 GET sent
+  1.6 GET sent
+  1.8 shown=<spinner>
+  2.0 shown=Typed while saving
+  6.1 PUT sent
+  6.1 GET start
+  6.1 GET sent
+  6.2 shown=SAVED0
+  server= SAVED0
+  after editing only heroBadge and saving, server= {"heroHeadline":"SAVED0","heroBadge":"badge","harnessName":"","appTitle":"","logoVersion":0,"faviconVersion":0}
+run 1 before= SAVED0
+  0.1 PUT start
+  0.4 workflow
+  0.9 back
+  0.9 shown=<none>
+  0.9 GET start
+  0.9 GET start
+  0.9 GET sent
+  0.9 GET sent
+  1.1 shown=SAVED0
+  6.1 PUT sent
+  6.1 GET start
+  6.1 GET sent
+  6.2 shown=SAVED1
+  server= SAVED1
+return-then-save {"before":"SAVED1","same":true,"shown":"back 1797905858631","server":"back 1797905858631","mains":1}
+leave-return-during-save {"before":"back 1797905858631","typed":"leave-return-during-save1797905862064","onReturn":"back 1797905858631","final":"leave-return-during-save1797905862064","server":"leave-return-during-save1797905862064"}
+leave-return-during-refresh {"before":"leave-return-during-save1797905862064","typed":"leave-return-during-refresh1797905870240","onReturn":"leave-return-during-refresh1797905870240","final":"leave-return-during-refresh1797905870240","server":"leave-return-during-refresh1797905870240"}
+== round 1: section changes
+nosave
+  1s {"panels":2,"mains":2,"title":["Branding","Workflow"],"hero":[{"v":"","vis":false,"rect":0,"top":0}],"budget":1}
+  4.5s {"panels":2,"mains":2,"title":["Branding","Workflow"],"hero":[{"v":"","vis":false,"rect":0,"top":0}],"budget":1}
+save-settled
+  1s {"panels":2,"mains":2,"title":["Branding","Workflow"],"hero":[{"v":"","vis":false,"rect":0,"top":0}],"budget":1}
+  4.5s {"panels":2,"mains":2,"title":["Branding","Workflow"],"hero":[{"v":"","vis":false,"rect":0,"top":0}],"budget":1}
+refresh-late
+  1s {"panels":2,"mains":2,"title":["Branding","Workflow"],"hero":[{"v":"","vis":false,"rect":0,"top":0}],"budget":1}
+  4.5s {"panels":2,"mains":2,"title":["Branding","Workflow"],"hero":[{"v":"","vis":false,"rect":0,"top":0}],"budget":1}
+save-late
+  1s {"panels":2,"mains":2,"title":["Branding","Workflow"],"hero":[{"v":"","vis":false,"rect":0,"top":0}],"budget":1}
+  4.5s {"panels":2,"mains":2,"title":["Branding","Workflow"],"hero":[{"v":"","vis":false,"rect":0,"top":0}],"budget":1}
+save-late-500
+  1s {"panels":2,"mains":2,"title":["Branding","Workflow"],"hero":[{"v":"","vis":false,"rect":0,"top":0}],"budget":1}
+  4.5s {"panels":2,"mains":2,"title":["Branding","Workflow"],"hero":[{"v":"","vis":false,"rect":0,"top":0}],"budget":1}
+refresh-late-files-toggle
+  1s {"panels":2,"mains":2,"title":["Branding","Workflow"],"hero":[{"v":"","vis":false,"rect":0,"top":0}],"budget":1}
+  4.5s {"panels":2,"mains":2,"title":["Branding","Workflow"],"hero":[{"v":"","vis":false,"rect":0,"top":0}],"budget":1}
+== round 1: extra
+Enter key save {"same":true,"value":"Kb","focused":true,"spinner":false,"alerts":[]}
+clear budget {"same":true,"value":"","focused":false,"spinner":false,"alerts":[]}
+ server {"potetoDefault":false,"restrictSubagentModels":false,"checkpoint":{"contextPercent":50,"triggerTurns":10,"repeatTurns":10},"updatedAt":1797905925484}
+save again {"same":true,"value":"300k","focused":false,"spinner":false,"alerts":[]}
+checkpointContextPercent "50"
+checkpointTriggerTurns "10"
+save 500 {"same":true,"value":"Lost?","focused":false,"spinner":false,"formErr":"boom","alerts":["boom"]}
+retry after 500 {"same":true,"value":"Lost?","focused":false,"spinner":false,"alerts":[]}
+refresh 500 {"same":true,"value":"Kept","focused":false,"spinner":false,"alerts":[]}
+two saves, first refresh late (reads 2) {"same":true,"value":"second","focused":false,"spinner":false,"alerts":[]}
+ server {"heroHeadline":"second","heroBadge":"badge","harnessName":"","appTitle":"","logoVersion":0,"faviconVersion":0}
+section change in refresh {"url":"http://127.0.0.1:4391/settings/workflow","same":true,"value":"300k","focused":false,"spinner":false,"alerts":[],"old":1}
+invalid workFolder {"same":true,"value":"../x","focused":false,"spinner":false,"alerts":["* Work folder must be a relative path inside the repository"]}
+fixed workFolder {"same":true,"value":"docs/ok","focused":false,"spinner":false,"alerts":[]}
+double click {"same":true,"value":"docs/dbl","focused":false,"spinner":false,"alerts":[]}
+== round 0
+workspace workFolder "docs/ai" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"docs/ai"} PUT /settings, GET /settings, GET /ai/providers, GET /providers/default, GET /open-with/apps
+workspace turnRailThreshold "9" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"9"} PUT /settings, GET /settings, GET /ai/providers, GET /providers/default, GET /open-with/apps
+branding heroHeadline "  Live headline  " {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"Live headline"} PUT /settings, GET /settings
+workflow budget "250k" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"250k"} PUT /workflow/settings, GET /workflow/settings
+files ignoreFiles "tmp" {"sameElement":true,"connected":true,"spinnerSeen":false,"shown":"tmp"} GET /files/settings, PUT /files/settings, GET /files/settings
+page errors: []
+== toggle
+{"step":"open","same":true,"text":"unsaved text","checked":true,"knobOn":true}
+{"step":"off","same":true,"text":"unsaved text","checked":false,"knobOn":false}
+{"step":"on","same":true,"text":"unsaved text","checked":true,"knobOn":true}
+{"step":"off, request refused","same":true,"text":"unsaved text","checked":true,"knobOn":true}
+POST /plugins/%40decaf-ts%2Fharness-files/disable, POST /plugins/%40decaf-ts%2Fharness-files/enable, POST /plugins/%40decaf-ts%2Fharness-files/disable
+late load of a left section: budget 1 heroHeadline 0

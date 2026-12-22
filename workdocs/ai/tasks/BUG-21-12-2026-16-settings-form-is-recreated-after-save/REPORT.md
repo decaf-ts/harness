@@ -170,7 +170,32 @@ starts and a save lock does not cover. The check of it in `refreshModel` is remo
 Residual: a save that passes the limit (17) may still reach the server later. The client cannot know; the user is
 told it failed and the form keeps the text.
 
+### Resolution of round 2
+
+Commits: `f1389a6` and `b64b185` (failing specs), `d10d809` (fix). `b64b185` corrects the late refresh case, which
+passed by luck in `f1389a6`; at `b64b185` it fails with `expected 'First' to be 'Second'`.
+
+- `handleSubmit` holds the section in the page store and ignores a submit while it is held; `saveSection` does the
+  work, and a `finally` releases it.
+- `gateSubmit` uses the submit gate of the library form (`disabledRegistry`), so the button and Enter are both
+  closed, and shows a loader icon on Update. `app-main` has `aria-busy` meanwhile.
+- The API client has **no** timeout for these requests, so `withinLimit` bounds each one to 30 seconds.
+- The section key replaces the comparison of `save` functions; the `mainSeq` check in `refreshModel` is gone.
+
+`DECISION FLAGGED FOR REVIEW: 30 seconds as the limit of each settings request vs another value` - the client has
+none; 30 s is long enough for a slow network and still releases the form. It is one constant,
+`SETTINGS_REQUEST_LIMIT_MS`.
+
+Proof before (`evidence/round2-before-spec.txt`): 7 failed, 14 passed. After
+(`evidence/round2-after-spec.txt`): 21 passed. Live, all scenarios of the three rounds at `0cee4e8`
+(`evidence/round2-after-live.txt`): every reviewer scenario `ok`, "two saves, first refresh late" included.
+Scripts: `evidence/round2-scenarios.cjs`, `evidence/round2-busy.cjs`. Screenshot: `evidence/round2-saving.png`.
+
+Documented symbols: `SETTINGS_REQUEST_LIMIT_MS`, `withinLimit`, `refreshModel`, `resolvedSection`, `saving`,
+`handleSubmit`, `saveSection`, `gateSubmit`, `SettingsSave`.
+
 ## Tokens
 
 - planner: not available
 - planner, fix round 1: not available
+- planner, fix round 2: not available
