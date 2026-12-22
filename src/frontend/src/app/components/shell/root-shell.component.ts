@@ -556,7 +556,9 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
     });
 
     // An external right-panel request (requestRightPanelEntry) opens the right region on a
-    // wide viewport and the drawer at the narrow breakpoint, once per new request token.
+    // wide viewport and the drawer at the narrow breakpoint, once per new request token. A
+    // request issued before this shell mounted is not treated as new.
+    this.lastPanelRequest = rightPanelRequest()?.token ?? 0;
     effect(() => {
       const request = rightPanelRequest();
       if (!request || request.token === this.lastPanelRequest) return;
