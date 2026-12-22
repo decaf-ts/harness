@@ -29,6 +29,7 @@ export class PlaywrightSession implements ICdpSession {
   private readonly children = new Map<string, CDPSession>();
   private readonly unclaimed = new Map<string, CDPSession>();
   private contextId: Promise<string | undefined> | undefined;
+  private ended = false;
 
   constructor(
     private readonly session: CDPSession,
@@ -36,10 +37,12 @@ export class PlaywrightSession implements ICdpSession {
   ) {}
 
   async send(method: string, params?: Record<string, unknown>): Promise<any> {
+    this.assertOpen();
     if (method === "Target.attachToTarget") return this.attachFrame(String(params?.["targetId"]));
     if (method === "Target.detachFromTarget") return this.detachFrame(String(params?.["sessionId"]));
     if (method === "Target.getTargets") await this.dropUnclaimed();
     const extra = CONTEXT_COMMANDS.has(method) ? { browserContextId: await this.browserContextId() } : {};
+    this.assertOpen();
     return this.session.send(method as never, { ...extra, ...params } as never);
   }
 
@@ -52,14 +55,20 @@ export class PlaywrightSession implements ICdpSession {
   }
 
   child(sessionId: string): ICdpSession | undefined {
+    if (this.ended) return undefined;
     const child = this.children.get(sessionId);
     return child === undefined ? undefined : new PlaywrightSession(child, this.page);
   }
 
   async detach(): Promise<void> {
+    this.ended = true;
     await this.dropUnclaimed();
     for (const id of [...this.children.keys()]) await this.detachFrame(id);
     await this.session.detach();
+  }
+
+  private assertOpen(): void {
+    if (this.ended) throw new Error("The protocol session is detached");
   }
 
   private browserContextId(): Promise<string | undefined> {
@@ -69,6 +78,7 @@ export class PlaywrightSession implements ICdpSession {
 
   /** The id comes from the target, so a frame keeps its element numbers between snapshots. */
   private async attachFrame(targetId: string): Promise<{ sessionId: string }> {
+    this.assertOpen();
     const sessionId = `frame-${targetId}`;
     const current = this.children.get(sessionId);
     if (current !== undefined) {
@@ -76,10 +86,12 @@ export class PlaywrightSession implements ICdpSession {
         () => true,
         () => false
       );
+      this.assertOpen();
       if (alive) return { sessionId };
       this.children.delete(sessionId);
     }
     if (!this.unclaimed.has(targetId)) await this.openFrameSessions();
+    this.assertOpen();
     const session = this.unclaimed.get(targetId);
     if (session === undefined) throw new Error(`No frame of this page has the target ${targetId}`);
     this.unclaimed.delete(targetId);
@@ -92,12 +104,21 @@ export class PlaywrightSession implements ICdpSession {
     const frames = this.page.frames().filter((frame) => frame !== this.page.mainFrame());
     await Promise.all(
       frames.map(async (frame) => {
+        if (this.ended) return;
         const session = await this.page
           .context()
           .newCDPSession(frame)
           .catch(() => undefined);
         if (session === undefined) return;
+        if (this.ended) {
+          await session.detach().catch(() => undefined);
+          return;
+        }
         const reply = await session.send("Target.getTargetInfo").catch(() => undefined);
+        if (this.ended) {
+          await session.detach().catch(() => undefined);
+          return;
+        }
         const id = reply?.targetInfo.targetId;
         if (id === undefined || this.unclaimed.has(id)) await session.detach().catch(() => undefined);
         else this.unclaimed.set(id, session);
