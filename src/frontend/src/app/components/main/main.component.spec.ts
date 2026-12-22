@@ -14,6 +14,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { getNgxToast } from '@decaf-ts/for-angular';
 import { HarnessBrandingAssetRowComponent, HarnessPreferencesService } from '@harness/ui';
 import { HarnessApiClient } from '../../services/harness-api.client';
+import { MenuService } from '../../services/menu.service';
 import { SettingsMenuComponent } from '../settings-menu/settings-menu.component';
 import { MainComponent } from './main.component';
 
@@ -596,6 +597,65 @@ describe('settings form save', () => {
       await vi.advanceTimersByTimeAsync(100);
       fixture.detectChanges();
       expect(input.value).toBe('Second');
+    });
+  });
+
+  describe('pages kept by the router outlet', () => {
+    const go = (section: string): Promise<boolean> => TestBed.inject(Router).navigateByUrl(`/settings/${section}`);
+    const menuUrls = (): unknown[] | undefined => TestBed.inject(MenuService).items()?.map((item) => item.url);
+    let kept: ComponentFixture<SettingsHostComponent>;
+    let left: ComponentFixture<SettingsHostComponent>;
+
+    /** Opens branding, then workflow in a second page while the first one stays mounted. */
+    async function openTwoPages(): Promise<void> {
+      await open('branding', 'heroHeadline', 'Hello');
+      kept = fixture;
+      await go('workflow');
+      left = TestBed.createComponent(SettingsHostComponent);
+      fixture = left;
+      await until(() => expect(field('budget')?.value).toBe('100'));
+    }
+
+    afterEach(() => {
+      kept.destroy();
+      left.destroy();
+    });
+
+    it('loads a section once per navigation', async () => {
+      await openTwoPages();
+      expect(api['workflowPreferences']).toHaveBeenCalledTimes(1);
+      api['settings'].mockClear();
+      await go('branding');
+      fixture = kept;
+      await until(() => expect(field('heroHeadline')?.value).toBe('Hello'));
+      expect(api['settings']).toHaveBeenCalledTimes(1);
+    });
+
+    it('never replaces the form with the values of an older load', async () => {
+      await openTwoPages();
+      const late = deferred<unknown>();
+      api['settings'].mockResolvedValueOnce(branding('Newest')).mockReturnValueOnce(late.promise);
+      await go('branding');
+      fixture = kept;
+      await until(() => expect(field('heroHeadline')?.value).toBe('Newest'));
+      const shown = field('heroHeadline');
+      late.resolve(branding('Older'));
+      for (let turn = 0; turn < 10; turn++) {
+        await new Promise((resolve) => setTimeout(resolve));
+        fixture.detectChanges();
+      }
+      expect(field('heroHeadline')).toBe(shown);
+      expect(field('heroHeadline')?.value).toBe('Newest');
+    });
+
+    it('keeps the settings menu when the page left behind is destroyed', async () => {
+      await openTwoPages();
+      await go('branding');
+      await new Promise((resolve) => setTimeout(resolve));
+      left.destroy();
+      expect(menuUrls() ?? []).toContain('/settings/workflow');
+      await TestBed.inject(Router).navigateByUrl('/home');
+      expect(menuUrls()).toBeUndefined();
     });
   });
 });
