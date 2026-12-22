@@ -138,6 +138,8 @@ export interface ToolApprovalRequest {
   call: ToolCall;
   tool: ToolDefinition;
   sessionId?: string;
+  /** Reason to show with the prompt, for example the one a hook returned with `ask`. */
+  reason?: string;
 }
 
 /**

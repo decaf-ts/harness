@@ -33,6 +33,8 @@ export interface ApprovalRequest {
   tool: string;
   args: unknown;
   sessionId?: string;
+  /** Reason to show with the prompt, for example the one a hook returned with `ask`. */
+  reason?: string;
   createdAt: number;
 }
 
@@ -194,6 +196,9 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
       tool: req.tool.name,
       args: req.call.args ?? {},
       ...(req.sessionId ? { sessionId: req.sessionId } : {}),
+      ...(typeof req.reason === "string" && req.reason.length > 0
+        ? { reason: req.reason }
+        : {}),
       createdAt: Date.now(),
     };
     const promise = new Promise<ToolApprovalAnswer>((resolve, reject) => {

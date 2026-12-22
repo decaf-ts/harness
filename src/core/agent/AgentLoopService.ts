@@ -219,6 +219,62 @@ interface StepPrePayload {
   turnId: string;
   step: number;
   model: AgentModelSelection;
+  /**
+   * @description User input entering the turn on step 0, before it is committed
+   * @summary Present only on step 0. A `agent/pre-step` listener may inspect it
+   * (for example a `UserPromptSubmit` hook); later steps omit it.
+   * @type {LlmMessage}
+   */
+  input?: LlmMessage;
+}
+
+/**
+ * @description Event channel dispatched when a turn reaches a natural stop
+ * @summary A `bail` channel: the first listener returning a decision with
+ * `continue: true` asks the loop for one more step. With no listener the turn
+ * ends exactly as before.
+ * @const TURN_STOP_DECISION_EVENT
+ * @category Agent
+ */
+export const TURN_STOP_DECISION_EVENT = "agent/turn-stop-decision";
+
+/**
+ * @description Default cap on forced continuations per turn
+ * @summary Used when a stop-decision listener omits `maxContinuations`.
+ * @const DEFAULT_MAX_STOP_CONTINUATIONS
+ * @category Agent
+ */
+export const DEFAULT_MAX_STOP_CONTINUATIONS = 3;
+
+/**
+ * @description Answer accepted from an `agent/turn-stop-decision` listener
+ * @summary `continue: true` forces one more step with `reason` appended as a
+ * `developer/message` event; `maxContinuations` caps forced continuations for
+ * the turn and defaults to {@link DEFAULT_MAX_STOP_CONTINUATIONS}.
+ * @interface AgentTurnStopDecision
+ * @category Agent
+ */
+export interface AgentTurnStopDecision {
+  continue?: boolean;
+  reason?: string;
+  maxContinuations?: number;
+}
+
+/**
+ * @description Payload of the `agent/turn-stop-decision` bail channel
+ * @summary Carries the turn identity, the step count reached, the finish reason
+ * and how many forced continuations already ran.
+ * @interface AgentTurnStopPayload
+ * @category Agent
+ * @extends {AgentTurnStopDecision}
+ */
+export interface AgentTurnStopPayload extends AgentTurnStopDecision {
+  turnId: string;
+  agentId: string;
+  sessionId: string;
+  steps: number;
+  finishReason: LlmFinishReason;
+  continuations: number;
 }
 
 const DEFAULT_MAX_STEPS = 8;
@@ -564,6 +620,7 @@ export class AgentLoopService extends Service {
     let turnStarted = false;
     let turnEnded = false;
     let committedSystem: string | undefined;
+    let continuations = 0;
 
     const append = async (
       type: string,
@@ -656,6 +713,7 @@ export class AgentLoopService extends Service {
             turnId,
             step,
             model,
+            ...(step === 0 ? { input: entry.message } : {}),
           },
           ...args
         );
@@ -882,19 +940,79 @@ export class AgentLoopService extends Service {
           response.finishReason === "tool-calls" &&
           toolCalls.length > 0 &&
           toolResults.length > 0;
-        if (!owesAnotherStep) break;
+        if (owesAnotherStep) {
+          if (options.signal?.aborted) {
+            cancelled = true;
+            break;
+          }
+          if (steps >= maxSteps) {
+            finishReason = "max-tokens";
+            log.warn(`Agent turn hit the ${maxSteps}-step limit`, {
+              sessionId,
+              turnId,
+            });
+            break;
+          }
+          continue;
+        }
         if (options.signal?.aborted) {
           cancelled = true;
           break;
         }
-        if (steps >= maxSteps) {
-          finishReason = "max-tokens";
-          log.warn(`Agent turn hit the ${maxSteps}-step limit`, {
-            sessionId,
+        const stopPayload: AgentTurnStopPayload = {
+          turnId,
+          agentId: agent.id,
+          sessionId,
+          steps,
+          finishReason,
+          continuations,
+        };
+        const stopAnswer = await this.bus.dispatch<AgentTurnStopDecision>(
+          TURN_STOP_DECISION_EVENT,
+          stopPayload,
+          ...args
+        );
+        const stopDecision =
+          stopAnswer && stopAnswer !== stopPayload ? stopAnswer : undefined;
+        if (stopDecision?.continue === true) {
+          const cap =
+            typeof stopDecision.maxContinuations === "number" &&
+            Number.isFinite(stopDecision.maxContinuations) &&
+            stopDecision.maxContinuations >= 0
+              ? Math.floor(stopDecision.maxContinuations)
+              : DEFAULT_MAX_STOP_CONTINUATIONS;
+          if (continuations >= cap) {
+            log.warn(
+              `Agent turn reached the ${cap} stop continuation cap; ending the turn`,
+              { sessionId, turnId, continuations }
+            );
+            break;
+          }
+          const reason =
+            typeof stopDecision.reason === "string" &&
+            stopDecision.reason.trim().length > 0
+              ? stopDecision.reason
+              : "continue: blocked by Stop hook";
+          continuations += 1;
+          await appendAndEmit("developer/message", {
             turnId,
+            message: {
+              id: `stop-${turnId}-${continuations}`,
+              role: "user",
+              content: reason,
+            },
           });
-          break;
+          if (steps >= maxSteps) {
+            finishReason = "max-tokens";
+            log.warn(`Agent turn hit the ${maxSteps}-step limit`, {
+              sessionId,
+              turnId,
+            });
+            break;
+          }
+          continue;
         }
+        break;
       }
 
       await this.bus.dispatch(
