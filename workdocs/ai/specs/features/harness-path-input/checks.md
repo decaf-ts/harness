@@ -5,7 +5,7 @@ Run unit: NO_COLOR=1 npm run test:frontend -- '../ui/harness/path-input/**/*.spe
 Run regression: NO_COLOR=1 npm run test:frontend -- '../ui/harness/workspaces/harness-new-workspace-dialog/*.spec.ts'
 Plan: workdocs/ai/specs/features/harness-path-input/plan.md
 
-45 checks in 5 slices · 2 one-way doors · 0 open, of which 0 block
+46 checks in 5 slices · 2 one-way doors · 0 open, of which 0 block
 
 Test titles start with the check id: `it('[C1] ...')`. C1 to C31 are criteria 1 to 31 of the plan.
 
@@ -57,6 +57,9 @@ Proof: run unit | ✓ [C44]
 
 **C45** - A router navigation that starts while the field is on screen, the first one of the application included, leaves the value, the shown text and the typed folder name unchanged and emits nothing (AC 1, found in the live walk)
 Proof: run unit | ✓ [C45]
+
+**C46** - Removing the field from the page or destroying its host leaves the value of the caller unchanged and emits nothing; shown again, the field has its text (AC 1, review round 1)
+Proof: run unit | ✓ [C46]
 
 ### S2 - Navigating folders
 
@@ -122,7 +125,7 @@ Proof: run unit | ✓ [C25]
 **C26** - The create button is disabled for a blank name and while a create is pending (AC 26)
 Proof: run unit | ✓ [C26]
 
-**C27** - Create calls `createFolder(listedPath, trimmedName)` once, clears the name and lists the returned path, or the listed path when the source returns `''` (AC 27)
+**C27** - Create calls `createFolder(listedPath, trimmedName)` once, clears the name and lists the returned path, or the listed path when the source returns `''`; an answer that arrives after the user went to another folder does not move the list (AC 27)
 Proof: run unit | ✓ [C27]
 
 **C28** - A failed create shows its message in `role="alert"` and keeps the typed name (AC 28)
@@ -187,8 +190,8 @@ Proof: walk - run the live scenario of `IMPLEMENTER-PROMPT.md` on the probe page
 - failure modes: C7, C28, C44
 - idempotency: C26
 - authorization: existing - the source owns access (`src/core/workspace/WorkspaceDirectoryPicker.ts`, `assertAllowedPath`); the `startDir` fence is a UI limit
-- concurrency: C9, C37
-- data lifecycle: C37, C38, C45
+- concurrency: C9, C27, C37
+- data lifecycle: C37, C38, C45, C46
 - dependency failure: C7, C28, C29
 - state transitions: C5, C16, C39, C40
 - observability: n/a - no logging requirement for a presentational component
@@ -197,6 +200,6 @@ Proof: walk - run the live scenario of `IMPLEMENTER-PROMPT.md` on the probe page
 
 - **Settled mid-build:** AC 4 in file mode, 2026-12-21, relayed by the orchestrator - owner, asked whether reopening with a file already chosen should open the list in that file's folder: "sim, na pasta dele"
 - **Dispatched:** none
-- **Boundary:** C1-C9, C30, C36-C38, C44 closed at `7434242`; C10-C16, C39, C40 at `28b3019`; C17-C24 at `124b732`; C25-C29, C41, C42 at `ed68bb7`; C31-C35, C43, C45 at `7558bef`
+- **Boundary:** C1-C9, C30, C36-C38, C44 closed at `7434242`; C10-C16, C39, C40 at `28b3019`; C17-C24 at `124b732`; C25-C29, C41, C42 at `ed68bb7`; C31-C35, C43, C45 at `7558bef`; C46 and the late answer of C27 at the fix of review round 1
 - **Abandoned:** none
 - **Walked:** C11 and C43 on the probe page (`evidence/probe`, script `evidence/scenario.js`), Chromium, 2026-12-21: the five steps of the live scenario, from the browse button of each field and from the modal

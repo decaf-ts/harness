@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { Component, ElementRef, isSignal, signal } from '@angular/core';
+import { Component, ElementRef, input, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -41,6 +41,32 @@ let listEntries: Mock<ListEntries>;
 })
 class ModalHostComponent {
   readonly open = signal(true);
+  readonly source = (path?: string): Observable<IPathInputListing> => listEntries(path);
+}
+
+/** Two fields side by side, the second one in a panel that takes its content off the page. */
+@Component({
+  selector: 'dcf-probe-panel',
+  template: `@if (open()) {
+    <div><ng-content /></div>
+  }`,
+})
+class PanelComponent {
+  readonly open = input(true);
+}
+
+@Component({
+  imports: [DcfHarnessPathInputComponent, PanelComponent],
+  template: `
+    <button data-testid="outside">outside</button>
+    <ngx-decaf-harness-path-input data-testid="first" [listEntries]="source" />
+    <dcf-probe-panel [open]="panel()">
+      <ngx-decaf-harness-path-input data-testid="second" [listEntries]="source" />
+    </dcf-probe-panel>
+  `,
+})
+class PairHostComponent {
+  readonly panel = signal(true);
   readonly source = (path?: string): Observable<IPathInputListing> => listEntries(path);
 }
 
@@ -533,14 +559,14 @@ describe('DcfHarnessPathInputComponent', () => {
     });
 
     it('[C16] closes the list the key was pressed in when two are open', () => {
-      const first = mount().fixture;
-      const second = mount().fixture;
-      browse(first);
-      browse(second);
-      press(second, 'Escape', rowsOf(second)[0].querySelector('button')!);
-      first.detectChanges();
-      expect(byId(second, 'path-input-list')).toBeNull();
-      expect(byId(first, 'path-input-list')).toBeTruthy();
+      const fixture = TestBed.createComponent(PairHostComponent);
+      fixture.detectChanges();
+      const listOf = (id: string): Element | null => byId(fixture, id)!.querySelector('[data-testid="path-input-list"]');
+      for (const id of ['first', 'second']) click(fixture, byId(fixture, id));
+      expect(listOf('first')).toBeTruthy();
+      press(fixture, 'Escape', listOf('second')!.querySelector('[data-testid="path-input-row"] button')!);
+      expect(listOf('second')).toBeNull();
+      expect(listOf('first')).toBeTruthy();
     });
 
     it('[C39] keeps the focus in the list when a listing replaces or disables the focused control', () => {
@@ -620,14 +646,18 @@ describe('DcfHarnessPathInputComponent', () => {
       expect(byId(fixture, 'path-input-list')).toBeTruthy();
     });
 
-    it('[C40] leaves Escape alone while the modal that holds the open list is closed', async () => {
-      const fixture = TestBed.createComponent(ModalHostComponent);
+    it('[C40] leaves Escape alone while a closed panel keeps the open list off the page', () => {
+      const fixture = TestBed.createComponent(PairHostComponent);
       fixture.detectChanges();
-      await fixture.whenStable();
-      browse(fixture);
-      fixture.componentInstance.open.set(false);
+      click(fixture, byId(fixture, 'second'));
+      fixture.componentInstance.panel.set(false);
       fixture.detectChanges();
+      expect(byId(fixture, 'second')).toBeNull();
       expect(press(fixture, 'Escape', byId(fixture, 'outside')!).defaultPrevented).toBe(false);
+
+      fixture.componentInstance.panel.set(true);
+      fixture.detectChanges();
+      expect(press(fixture, 'Escape', byId(fixture, 'outside')!).defaultPrevented).toBe(true);
     });
   });
 
@@ -759,6 +789,32 @@ describe('DcfHarnessPathInputComponent', () => {
       type(fixture, 'new', 'path-input-folder-name');
       click(fixture, 'path-input-create');
       expect(listEntries).toHaveBeenLastCalledWith('/w/new');
+    });
+
+    it('[C27] does not move a user who went to another folder before the answer', () => {
+      const created = new Subject<string>();
+      const { fixture, component } = mount({ value: '/srv', createFolder: () => created });
+      browse(fixture);
+      type(fixture, 'new', 'path-input-folder-name');
+      click(fixture, 'path-input-create');
+      enter(fixture, 'a');
+      created.next('/srv/new');
+      fixture.detectChanges();
+      expect(component.currentPath()).toBe('/srv/a');
+      expect(listEntries.mock.calls).toEqual([['/srv'], ['/srv/a']]);
+      expect(component.creating()).toBe(false);
+      expect(inputOf(fixture, 'path-input-folder-name').value).toBe('');
+    });
+
+    it('[C27] empties the name with the clear button of its input, and only the name', () => {
+      const { fixture, component } = mount({ value: '/srv', createFolder: () => of('') });
+      browse(fixture);
+      type(fixture, 'new', 'path-input-folder-name');
+      inputOf(fixture, 'path-input-folder-name').parentElement!.querySelector('button')!.click();
+      fixture.detectChanges();
+      expect(component.folderName()).toBe('');
+      expect(inputOf(fixture, 'path-input-folder-name').value).toBe('');
+      expect(component.value()).toBe('/srv');
     });
 
     it('[C28] shows a failed create and keeps the typed name and the rows', () => {

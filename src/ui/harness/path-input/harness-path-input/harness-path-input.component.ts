@@ -33,7 +33,6 @@ import {
 } from "@decaf-ts/for-angular";
 import type { WritableSignal } from "@angular/core";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { Router } from "@angular/router";
 import type { Observable, Subscription } from "rxjs";
 import { harnessErrorMessage } from "../../api/errors";
 import {
@@ -105,7 +104,6 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
   private readonly mediaService = inject(NgxMediaService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  private readonly router = inject(Router, { optional: true });
   private readonly listRef = viewChild<ElementRef<HTMLElement>>("list");
   private readonly browseRef = viewChild<
     DcfButtonComponent,
@@ -237,6 +235,8 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
       if (this.disabled()) untracked(() => this.closeList());
     });
     this.destroyRef.onDestroy(() => this.closeList());
+    // In the capture phase: the kit stops the click of its clear button.
+    this.host.nativeElement.addEventListener("click", this.handleClear, true);
   }
 
   /**
@@ -323,7 +323,8 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
   /**
    * @description Create a folder in the listed one and list it.
    * @summary The typed name survives a failure. An answer that arrives after the list closed is
-   * dropped; the folder exists all the same.
+   * dropped, and one that arrives after the user asked for another folder does not move the list; the
+   * folder exists all the same.
    * @returns {void}
    * @method
    */
@@ -334,6 +335,7 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
     if (!create || !parent || !name || !this.listedReady() || this.creating())
       return;
     const session = this.session;
+    const listing = this.listing;
     this.keepFocus();
     this.creating.set(true);
     this.createError.set(null);
@@ -344,6 +346,7 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
           this.creating.set(false);
           if (session !== this.session) return;
           this.folderName.set("");
+          if (listing !== this.listing) return;
           const startDir = this.startDir()?.trim();
           // A symlinked `startDir` answers its real path, outside the limit: use the joined one.
           const outside =
@@ -411,10 +414,24 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
   };
 
   /**
+   * @description Empty the text of the kit input whose clear button was clicked.
+   * @summary Runs before the kit drops its own value, so {@link syncText} finds the text empty.
+   * @param {Event} event - the click, in the capture phase.
+   * @returns {void}
+   * @method
+   */
+  private readonly handleClear = (event: Event): void => {
+    const button = (event.target as Element).closest("ngx-decaf-input button");
+    if (!button) return;
+    const list = this.listRef()?.nativeElement;
+    (list?.contains(button) ? this.folderName : this.value).set("");
+  };
+
+  /**
    * @description Copy the text of a kit input to its signal.
-   * @summary The kit input sets its value to `undefined` in two cases: its clear button, which empties
-   * the signal, and the start of any router navigation, which must not lose the text of a field that
-   * stays on screen, so the kit input gets it back.
+   * @summary The kit input drops its value (`undefined`) when its clear button is clicked, when any
+   * router navigation starts and when it is destroyed. That is never a text of the user: the kit input
+   * gets the text back, which {@link handleClear} has already emptied after a real clear.
    * @param {DcfInputFieldComponent} field - the kit input whose value changed.
    * @param {WritableSignal<string>} text - signal that holds its text.
    * @returns {void}
@@ -425,8 +442,7 @@ export class DcfHarnessPathInputComponent implements IDecafComponent {
     text: WritableSignal<string>
   ): void {
     const value = field.value();
-    if (value === undefined && this.router?.currentNavigation())
-      field.value.set(text());
+    if (value === undefined) field.value.set(text());
     else text.set((value ?? "").toString());
   }
 

@@ -54,7 +54,8 @@ readonly createFolder = (path: string, name: string) => this.api.workspacePicker
 - When a listing removes or disables the focused control, the list takes the focus. A choice or Escape
   returns it to the browse button, unless the user holds it outside the component.
 - Names render as given (`normal-case`), never capitalized.
-- A router navigation does not lose the text (see Gotchas).
+- A router navigation, or taking the field off the page, does not change the value (see Gotchas).
+- A create answer that arrives after the user went to another folder does not move the list.
 
 ## Gotchas
 
@@ -62,9 +63,10 @@ readonly createFolder = (path: string, name: string) => this.api.workspacePicker
 - `startDir` limits the list, not the access: the user can type any path, and the source must check it.
 - A source should answer with absolute POSIX paths. An answer outside `startDir` (a symlink resolved by
   the source) is replaced by the requested path.
-- `ngx-decaf-input` sets its value to `undefined` when any router navigation starts
-  (BUG-21-12-2026-27) and when its clear button is pressed, which emits no `inputEvent`. Keep listening
-  to `valueChange` through `syncText()`; `inputEvent` alone misses both.
+- `ngx-decaf-input` drops its value (`undefined`) when a router navigation starts, when it is destroyed
+  (BUG-21-12-2026-27 for both) and when its clear button is clicked, which emits no `inputEvent`.
+  `undefined` is therefore never taken as a text: `syncText()` gives the kit its text back, and
+  `handleClear()`, a capture-phase click listener, is the only thing that empties it.
 - The app stylesheet hides the red border of an invalid field (BUG-21-12-2026-28): always render a
   message next to it.
 - Closing the list while a folder is being created does not cancel it; its answer is ignored.
