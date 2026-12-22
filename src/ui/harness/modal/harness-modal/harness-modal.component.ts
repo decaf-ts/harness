@@ -9,16 +9,26 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  TemplateRef,
+  afterEveryRender,
   afterNextRender,
+  computed,
   effect,
   inject,
   input,
   model,
   output,
+  signal,
   untracked,
   viewChild,
 } from "@angular/core";
-import type { OnInit } from "@angular/core";
+import type {
+  AfterContentChecked,
+  EmbeddedViewRef,
+  OnInit,
+  Signal,
+  WritableSignal,
+} from "@angular/core";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -38,13 +48,17 @@ import {
 import type { IHarnessModalTheme } from "./theme";
 import { harnessModalTheme } from "./theme";
 
+/** Region that becomes a Tab stop of its own when it scrolls and holds no control. */
+const SCROLL_REGION = "[data-modal-scroll]";
 /** Controls the Tab key can reach inside the dialog. */
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]';
 
 /**
  * @description Shared harness modal (`ngx-decaf-harness-modal`).
- * @summary Frame for any dialog of the harness: the caller binds `[(open)]` and projects content.
+ * @summary Frame for any dialog of the harness: the caller binds `[(open)]` and projects the default
+ * content plus `[dcfModalTitleIcon]`, `[dcfModalActions]` and `[dcfModalFooter]`. A region with no
+ * projected content is not rendered.
  * The overlay is a `popover="manual"` element in the top layer, so no ancestor clips it. Opening
  * moves focus to `[data-modal-autofocus]` or to the dialog; closing returns it. The close button,
  * Escape and a mask click close the modal and emit {@link closeEvent}. With several modals open only
@@ -54,7 +68,10 @@ const FOCUSABLE =
  * @category Harness UI
  * @example
  * ```html
- * <ngx-decaf-harness-modal [(open)]="open" [title]="'my.title' | translate">...</ngx-decaf-harness-modal>
+ * <ngx-decaf-harness-modal [(open)]="open" [title]="'my.title' | translate">
+ *   <ngx-decaf-harness-modal-section>...</ngx-decaf-harness-modal-section>
+ *   <div dcfModalFooter>...</div>
+ * </ngx-decaf-harness-modal>
  * ```
  */
 @Dynamic()
@@ -71,7 +88,9 @@ const FOCUSABLE =
   templateUrl: "./harness-modal.component.html",
   styleUrl: "./harness-modal.component.scss",
 })
-export class DcfHarnessModalComponent implements IDecafComponent, OnInit {
+export class DcfHarnessModalComponent
+  implements IDecafComponent, OnInit, AfterContentChecked
+{
   /** Theme slots of the modal. */
   readonly theme: IHarnessModalTheme = harnessModalTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -80,6 +99,13 @@ export class DcfHarnessModalComponent implements IDecafComponent, OnInit {
   private readonly injector = inject(Injector);
   private readonly overlayRef = viewChild<ElementRef<HTMLElement>>("overlay");
   private readonly dialogRef = viewChild<ElementRef<HTMLElement>>("dialog");
+  private readonly bodySlot = viewChild<TemplateRef<unknown>>("bodySlot");
+  private readonly footerSlot = viewChild<TemplateRef<unknown>>("footerSlot");
+  /** Never-attached view per slot, kept only to read which nodes the caller projected. */
+  private readonly slotProbes = new Map<
+    Signal<TemplateRef<unknown> | undefined>,
+    EmbeddedViewRef<unknown>
+  >();
   /** This modal's entry on the layer stack. */
   private readonly layer: IModalLayer = { returnFocus: null };
   /** Whether the current press started inside the dialog; its click must not close the modal. */
@@ -100,6 +126,14 @@ export class DcfHarnessModalComponent implements IDecafComponent, OnInit {
   readonly open = model(false);
   /** Dialog title, already translated; also the accessible name of the dialog. */
   readonly title = input("");
+  /** Text under the title, already translated; empty renders nothing. */
+  readonly description = input<string | undefined>(undefined);
+  /** Extra classes for the title heading. */
+  readonly titleClassName = input("");
+  /** Extra classes for the body region. */
+  readonly contentClassName = input("");
+  /** Whether the default content is rendered alone in the dialog, with no chrome around it. */
+  readonly headless = input(false);
   /** Whether the page behind the mask is blurred. */
   readonly backdropBlur = input(true);
   /** Shortcut scope written to `data-shortcut-modal`; unset leaves the attribute out. */
@@ -113,6 +147,13 @@ export class DcfHarnessModalComponent implements IDecafComponent, OnInit {
    * @event closeEvent
    */
   readonly closeEvent = output<void>();
+
+  /** Uid-derived id of the description line. */
+  readonly descriptionId = computed(() => `${this.uid()}-description`);
+  /** Whether the caller projects default content. */
+  readonly hasBody = signal(false);
+  /** Whether the caller projects `[dcfModalFooter]` content. */
+  readonly hasFooter = signal(false);
 
   constructor() {
     effect(() => {
@@ -130,6 +171,8 @@ export class DcfHarnessModalComponent implements IDecafComponent, OnInit {
       const isOpen = this.open();
       untracked(() => (isOpen ? this.handleOpened() : this.handleClosed()));
     });
+    // Projected content that changes without a check of the caller's view (a nested `@if`).
+    afterEveryRender({ read: () => this.readSlots() });
     inject(DestroyRef).onDestroy(() => this.handleClosed());
   }
 
@@ -141,6 +184,55 @@ export class DcfHarnessModalComponent implements IDecafComponent, OnInit {
    */
   ngOnInit(): void {
     this.host.nativeElement.removeAttribute("title");
+  }
+
+  /**
+   * @description Refresh the slot presence before the modal's own view is checked.
+   * @returns {void}
+   * @method
+   */
+  ngAfterContentChecked(): void {
+    this.readSlots();
+  }
+
+  /**
+   * @description Update {@link hasBody} and {@link hasFooter} from the projected nodes.
+   * @returns {void}
+   * @method
+   */
+  private readSlots(): void {
+    this.readSlot(this.bodySlot, this.hasBody);
+    this.readSlot(this.footerSlot, this.hasFooter);
+  }
+
+  /**
+   * @description Tell whether one slot received content.
+   * @summary The caller marks a slot with a plain attribute, so there is no directive to query. The
+   * root nodes of a view of the slot template are the projected nodes, including the ones a caller
+   * `@if` adds or removes later; comments and blank text do not count.
+   * @param {Signal<TemplateRef<unknown> | undefined>} slot - query of the slot template.
+   * @param {WritableSignal<boolean>} present - signal that receives the result.
+   * @returns {void}
+   * @method
+   */
+  private readSlot(
+    slot: Signal<TemplateRef<unknown> | undefined>,
+    present: WritableSignal<boolean>
+  ): void {
+    const template = slot();
+    if (!template) return;
+    let probe = this.slotProbes.get(slot);
+    if (!probe) {
+      probe = template.createEmbeddedView(null);
+      this.slotProbes.set(slot, probe);
+    }
+    present.set(
+      probe.rootNodes.some(
+        (node: Node) =>
+          node.nodeType === Node.ELEMENT_NODE ||
+          (node.nodeType === Node.TEXT_NODE && !!node.textContent?.trim())
+      )
+    );
   }
 
   /**
@@ -257,6 +349,8 @@ export class DcfHarnessModalComponent implements IDecafComponent, OnInit {
 
   /**
    * @description Keep Tab focus inside the dialog.
+   * @summary Browsers make a scroll region without controls a Tab stop, so a long read-only body
+   * counts as one here and stays reachable by keyboard.
    * @param {KeyboardEvent} event - the Tab keydown event.
    * @returns {void}
    * @method
@@ -265,9 +359,14 @@ export class DcfHarnessModalComponent implements IDecafComponent, OnInit {
     const dialog = this.dialogRef()?.nativeElement;
     if (!dialog) return;
     const focusable = Array.from(
-      dialog.querySelectorAll<HTMLElement>(FOCUSABLE)
+      dialog.querySelectorAll<HTMLElement>(`${FOCUSABLE}, ${SCROLL_REGION}`)
     ).filter(
-      (element) => element.tabIndex >= 0 && element.getClientRects().length > 0
+      (element) =>
+        element.getClientRects().length > 0 &&
+        (element.matches(SCROLL_REGION)
+          ? element.scrollHeight > element.clientHeight &&
+            !element.querySelector(FOCUSABLE)
+          : element.tabIndex >= 0)
     );
     const active = this.document.activeElement;
     const outside = active === dialog || !dialog.contains(active);

@@ -1,3 +1,7 @@
+<!-- Each slot is projected once, in a template: the framed and the headless layouts reuse it, and the
+     component reads its nodes to know whether the caller projected anything. -->
+<ng-template #bodySlot><ng-content /></ng-template>
+<ng-template #footerSlot><ng-content select="[dcfModalFooter]" /></ng-template>
 @if (open()) {
   <div
     #overlay
@@ -9,36 +13,59 @@
   >
     <section
       #dialog
-      [ngClass]="[theme.dialog, className()]"
+      [ngClass]="[theme.dialog, headless() ? theme.headless : theme.framed, className()]"
       role="dialog"
       aria-modal="true"
       tabindex="-1"
       data-testid="modal-dialog"
       [attr.aria-label]="title()"
+      [attr.aria-describedby]="description() && !headless() ? descriptionId() : null"
       [attr.data-shortcut-modal]="shortcutModal() || null"
     >
-      <header [ngClass]="theme.header" data-testid="modal-header">
-        <div [ngClass]="theme.heading">
-          <h2 [ngClass]="theme.title">{{ title() }}</h2>
-        </div>
-        <div [ngClass]="theme.controls">
-          <span [title]="closeLabel() || ('harness.modal.close' | translate)">
-            <ngx-decaf-button
-              type="button"
-              color="default"
-              fill="clear"
-              size="small"
-              [className]="theme.iconButton"
-              [ariaLabel]="closeLabel() || ('harness.modal.close' | translate)"
-              data-testid="modal-close"
-              (clickEvent)="handleClose()"
-            >
-              <ngx-decaf-icon name="x" size="small" aria-hidden="true" />
-            </ngx-decaf-button>
-          </span>
-        </div>
-      </header>
-      <ng-content />
+      @if (headless()) {
+        <ng-container [ngTemplateOutlet]="bodySlot" />
+      } @else {
+        <header [ngClass]="theme.header" data-testid="modal-header">
+          <div [ngClass]="theme.heading">
+            <div [ngClass]="theme.titleRow">
+              <ng-content select="[dcfModalTitleIcon]" />
+              <h2 [ngClass]="[theme.title, titleClassName()]">{{ title() }}</h2>
+            </div>
+            @if (description()) {
+              <p [id]="descriptionId()" [ngClass]="theme.description" data-testid="modal-description">
+                {{ description() }}
+              </p>
+            }
+          </div>
+          <div [ngClass]="theme.controls" data-testid="modal-controls">
+            <ng-content select="[dcfModalActions]" />
+            <span [title]="closeLabel() || ('harness.modal.close' | translate)">
+              <ngx-decaf-button
+                type="button"
+                color="default"
+                fill="clear"
+                size="small"
+                [className]="theme.iconButton"
+                [ariaLabel]="closeLabel() || ('harness.modal.close' | translate)"
+                data-testid="modal-close"
+                (clickEvent)="handleClose()"
+              >
+                <ngx-decaf-icon name="x" size="small" aria-hidden="true" />
+              </ngx-decaf-button>
+            </span>
+          </div>
+        </header>
+        @if (hasBody()) {
+          <div [ngClass]="[theme.body, contentClassName()]" data-modal-scroll data-testid="modal-body">
+            <ng-container [ngTemplateOutlet]="bodySlot" />
+          </div>
+        }
+        @if (hasFooter()) {
+          <footer [ngClass]="theme.footer" data-testid="modal-footer">
+            <ng-container [ngTemplateOutlet]="footerSlot" />
+          </footer>
+        }
+      }
     </section>
   </div>
 }

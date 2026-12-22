@@ -45,6 +45,40 @@ class StackHostComponent {
   readonly closed: string[] = [];
 }
 
+/** One modal with every slot behind a switch. */
+@Component({
+  imports: [DcfHarnessModalComponent],
+  template: `
+    <ngx-decaf-harness-modal
+      [(open)]="open"
+      title="Title"
+      contentClassName="caller-body"
+      titleClassName="caller-title"
+      [headless]="headless()"
+      (closeEvent)="closed.push(1)"
+    >
+      <i dcfModalTitleIcon data-testid="icon"></i>
+      <button dcfModalActions data-testid="action">act</button>
+      @if (body()) {
+        @if (nested()) {
+          <p data-testid="content">content</p>
+        }
+      }
+      @if (footer()) {
+        <div dcfModalFooter data-testid="foot">footer</div>
+      }
+    </ngx-decaf-harness-modal>
+  `,
+})
+class SlotsHostComponent {
+  readonly open = signal(true);
+  readonly headless = signal(false);
+  readonly body = signal(true);
+  readonly nested = signal(true);
+  readonly footer = signal(true);
+  readonly closed: number[] = [];
+}
+
 describe('DcfHarnessModalComponent', () => {
   beforeEach(() => {
     resetModalLayers();
@@ -330,6 +364,147 @@ describe('DcfHarnessModalComponent', () => {
       fixture.componentRef.setInput('enableDarkMode', false);
       fixture.detectChanges();
       expect(host.classList.contains(AngularEngineKeys.DARK_PALETTE_CLASS)).toBe(false);
+    });
+  });
+
+  describe('header, body and footer projection', () => {
+    function isBefore(first: Element | null, second: Element | null): boolean {
+      return !!(first!.compareDocumentPosition(second!) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+
+    it('[C12] renders the title as the header h2, after the projected icon', () => {
+      const fixture = render(SlotsHostComponent);
+      const header = byTestId(fixture, 'modal-header')!;
+      const heading = header.querySelector('h2');
+      expect(heading?.textContent?.trim()).toBe('Title');
+      expectClasses(heading, `${theme.title} caller-title`);
+      expect(header.contains(byTestId(fixture, 'icon'))).toBe(true);
+      expect(isBefore(byTestId(fixture, 'icon'), heading)).toBe(true);
+    });
+
+    it('[C13] renders the projected actions before the built-in buttons', () => {
+      const fixture = render(SlotsHostComponent);
+      const buttons = Array.from(byTestId(fixture, 'modal-controls')!.querySelectorAll('button'));
+      expect(buttons).toEqual([byTestId(fixture, 'action'), innerButton(fixture, 'modal-close')]);
+    });
+
+    it('[C14] renders the description only when it has text', () => {
+      const { fixture } = mount({ description: 'More' });
+      const description = byTestId(fixture, 'modal-description');
+      expect(description?.textContent?.trim()).toBe('More');
+      expectClasses(description, theme.description);
+      expect(isBefore((fixture.nativeElement as HTMLElement).querySelector('h2'), description)).toBe(true);
+      expect(dialogOf(fixture)!.getAttribute('aria-describedby')).toBe(description!.id);
+      for (const empty of [undefined, '']) {
+        fixture.componentRef.setInput('description', empty);
+        fixture.detectChanges();
+        expect(byTestId(fixture, 'modal-description')).toBeNull();
+        expect(dialogOf(fixture)!.hasAttribute('aria-describedby')).toBe(false);
+      }
+    });
+
+    it('[C15] renders the body region only while default content is projected', () => {
+      expect(byTestId(mount().fixture, 'modal-body')).toBeNull();
+
+      const fixture = render(SlotsHostComponent);
+      const body = byTestId(fixture, 'modal-body');
+      expect(body?.contains(byTestId(fixture, 'content'))).toBe(true);
+      expectClasses(body, `${theme.body} caller-body`);
+
+      for (const [set, present] of [
+        [(): void => fixture.componentInstance.nested.set(false), false],
+        [(): void => fixture.componentInstance.nested.set(true), true],
+        [(): void => fixture.componentInstance.body.set(false), false],
+        [(): void => fixture.componentInstance.body.set(true), true],
+      ] as const) {
+        set();
+        fixture.detectChanges();
+        expect(byTestId(fixture, 'modal-body') !== null).toBe(present);
+        expect(byTestId(fixture, 'content') !== null).toBe(present);
+      }
+    });
+
+    it('[C16] renders the footer row after the body only while a footer is projected', () => {
+      expect(byTestId(mount().fixture, 'modal-footer')).toBeNull();
+
+      const fixture = render(SlotsHostComponent);
+      const footer = byTestId(fixture, 'modal-footer');
+      expect(footer?.contains(byTestId(fixture, 'foot'))).toBe(true);
+      expectClasses(footer, theme.footer);
+      expect(isBefore(byTestId(fixture, 'modal-body'), footer)).toBe(true);
+
+      fixture.componentInstance.footer.set(false);
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'modal-footer')).toBeNull();
+      fixture.componentInstance.footer.set(true);
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'modal-footer')?.textContent?.trim()).toBe('footer');
+    });
+
+    it('[C16] keeps the projected content across a close and reopen', () => {
+      const fixture = render(SlotsHostComponent);
+      const content = byTestId(fixture, 'content');
+      fixture.componentInstance.open.set(false);
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'content')).toBeNull();
+      fixture.componentInstance.open.set(true);
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'content')).toBe(content);
+    });
+
+    it('[C17] names the close button with the translation, or with closeLabel as given', () => {
+      const { fixture } = mount();
+      expect(innerButton(fixture, 'modal-close').getAttribute('aria-label')).toBe('Close it');
+      fixture.componentRef.setInput('closeLabel', 'Dismiss');
+      fixture.detectChanges();
+      expect(innerButton(fixture, 'modal-close').getAttribute('aria-label')).toBe('Dismiss');
+    });
+
+    it('[C18] renders only the default content when headless, and still behaves as a modal', () => {
+      const fixture = render(SlotsHostComponent);
+      const host = fixture.componentInstance;
+      host.open.set(false);
+      host.headless.set(true);
+      fixture.detectChanges();
+      showPopover.mockClear();
+      host.open.set(true);
+      fixture.detectChanges();
+
+      const dialog = dialogOf(fixture)!;
+      expect(byTestId(fixture, 'content')?.parentElement).toBe(dialog);
+      expect(dialog.querySelectorAll('*').length).toBe(1);
+      expectClasses(dialog, theme.headless);
+      for (const part of ['header', 'close', 'body', 'footer', 'resize-handle']) {
+        expect(byTestId(fixture, `modal-${part}`), part).toBeNull();
+      }
+      expect(dialog.getAttribute('aria-label')).toBe('Title');
+      expect(showPopover).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(dialog);
+
+      const handled = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      handled.preventDefault();
+      dialog.dispatchEvent(handled);
+      expect(host.open()).toBe(true);
+      press('Escape');
+      fixture.detectChanges();
+      expect(host.open()).toBe(false);
+      host.open.set(true);
+      fixture.detectChanges();
+      overlayOf(fixture).click();
+      expect(host.open()).toBe(false);
+      expect(host.closed.length).toBe(2);
+      fixture.detectChanges();
+
+      host.headless.set(false);
+      host.open.set(true);
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'modal-body')?.contains(byTestId(fixture, 'content'))).toBe(true);
+    });
+
+    it('[C7] keeps focus on a dialog that has nothing to focus', () => {
+      const { fixture } = mount({ headless: true });
+      expect(press('Tab').defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(dialogOf(fixture));
     });
   });
 });
