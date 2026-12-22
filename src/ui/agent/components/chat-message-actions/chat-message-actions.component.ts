@@ -232,13 +232,15 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   }
 
   /**
-   * @description Closes the overflow menu on Escape and consumes the event.
+   * @description Closes the overflow menu on Escape and consumes the event while it is open.
    * @summary Prevents the default action and stops propagation so an enclosing modal or a
-   * running turn's document handler does not react to the same Escape.
+   * running turn's document handler does not react to that Escape. With the menu closed the
+   * event is left alone so the same Escape can still close the enclosing modal.
    * @param {Event} event - the keydown event that carried Escape.
    * @return {void}
    */
   handleMenuEscape(event: Event): void {
+    if (!this.menuOpen()) return;
     event.preventDefault();
     event.stopPropagation();
     this.closeMenu();
