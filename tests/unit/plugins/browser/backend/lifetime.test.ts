@@ -7,7 +7,7 @@ import {
 import { resolveBrowserConfig } from "../../../../../plugins/browser/src/backend/config";
 import { BrowserRuntimeService } from "../../../../../plugins/browser/src/backend/services/BrowserRuntimeService";
 import { ChromeResolverService } from "../../../../../plugins/browser/src/backend/services/ChromeResolverService";
-import { eventually, FakeDriver, launchConfig, type Reply } from "./fakes";
+import { eventually, FakeDriver, FakePage, launchConfig, type Reply } from "./fakes";
 
 const OPEN = { t: "open", url: "", w: 800, h: 600, dpr: 1 } as const;
 
@@ -48,6 +48,56 @@ function world(options: { answer?: Reply } & Partial<IScreencastRegistryOptions>
     "viewer gone": async () => registry.detach("v1", sink),
   };
   return { registry, runtime, agent, own, attach, ends };
+}
+
+/** Driver whose browser stalls a step of the first tab it creates. */
+class GatedDriver extends FakeDriver {
+  reached!: () => void;
+  readonly waiting = new Promise<void>((resolve) => (this.reached = resolve));
+
+  constructor(
+    private readonly step: ReturnType<typeof gate>,
+    private readonly phase: "newPage" | "session" | "fit" | "goto",
+    answer?: Reply
+  ) {
+    super(answer);
+  }
+
+  override async launch(options: Parameters<FakeDriver["launch"]>[0]) {
+    const browser = await super.launch(options);
+    const create = browser.newPage.bind(browser);
+    if (this.phase === "newPage") {
+      browser.newPage = async () => {
+        this.reached();
+        await this.step.wait();
+        return create();
+      };
+    } else if (this.phase === "session") {
+      browser.newPage = async () => {
+        const page = new FakePage();
+        const cdp = page.createCDPSession.bind(page);
+        page.createCDPSession = async () => {
+          this.reached();
+          await this.step.wait();
+          return cdp();
+        };
+        browser.pages.push(page);
+        return page;
+      };
+    } else if (this.phase === "goto") {
+      browser.newPage = async () => {
+        const page = await create();
+        const goto = page.goto.bind(page);
+        page.goto = jest.fn(async (url: string, options?: { waitUntil?: "domcontentloaded" }) => {
+          this.reached();
+          await this.step.wait();
+          return goto(url, options);
+        });
+        return page;
+      };
+    }
+    return browser;
+  }
 }
 
 const ENDS = ["plugin disabled", "view closed", "viewer gone"] as const;
@@ -224,6 +274,36 @@ describe("a view that ends while it is opening", () => {
     expect(registry.snapshot()).toEqual([{ viewId: "v1", mode: "shared", attached: true, sessionId: "s2" }]);
     await registry.dispose();
   });
+
+  it.each(["newPage", "session", "fit", "goto"] as const)(
+    "[C44] opens no tab when the manager is cleaned up while starting one (%s wait)",
+    async (phase) => {
+      const step = gate();
+      let reachedFit!: () => void;
+      const waitingFit = new Promise<void>((resolve) => (reachedFit = resolve));
+      const answer: Reply | undefined =
+        phase === "fit"
+          ? (method, params) => {
+              if (method === "Runtime.evaluate" && params?.["expression"] === "[innerWidth, innerHeight]") {
+                reachedFit();
+                return step.wait().then(() => undefined);
+              }
+              return undefined;
+            }
+          : undefined;
+      const driver = new GatedDriver(step, phase, answer);
+      const manager = new BrowserManager(launchConfig, driver);
+      const opening = manager
+        .newTab(phase === "goto" ? "http://one.test/" : undefined)
+        .catch((error: Error) => error.message);
+      if (phase === "fit") await waitingFit;
+      else await driver.waiting;
+      await manager.cleanup();
+      step.open();
+      expect(await opening).toContain("closing");
+      expect(manager.listTabs()).toEqual([]);
+    }
+  );
 
   it("[C44] closes its own page, and not the first page of the browser that came after", async () => {
     const stopping = gate();
