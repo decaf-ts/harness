@@ -72,7 +72,7 @@ export interface IChatKnowledgeBaseSelectorTheme {
  */
 export const chatKnowledgeBaseSelectorTheme = {
   root: 'dcf-chat-knowledge-base-selector fixed inset-0 z-50 flex items-center justify-center p-4',
-  backdrop: 'absolute inset-0 bg-[var(--dcf-harness-fg)]',
+  backdrop: 'absolute inset-0 bg-[var(--dcf-harness-alias-surface-scrim)]',
   panel:
     'relative z-20 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg)] shadow-2xl',
   header:

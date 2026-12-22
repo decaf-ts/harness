@@ -60,7 +60,7 @@ export const chatHistoryTheme = {
   },
   drawerOpen: 'translate-x-0',
   drawerClosed: '-translate-x-[102%]',
-  backdrop: 'fixed inset-0 z-40 bg-[var(--dcf-harness-fg)]',
+  backdrop: 'fixed inset-0 z-40 bg-[var(--dcf-harness-alias-surface-scrim)]',
   header: 'flex flex-col gap-2 border-b border-[var(--dcf-harness-color-border)] p-4',
   title: 'm-0 text-sm font-semibold text-[var(--dcf-harness-fg)]',
   headerActions: 'flex items-center gap-2',

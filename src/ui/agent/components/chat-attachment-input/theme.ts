@@ -21,7 +21,7 @@ export const chatAttachmentInputTheme = {
   hint: 'sr-only',
   error: 'm-0 inline-flex items-center gap-1 text-xs text-[var(--dcf-harness-color-text-danger)]',
   overlay:
-    'fixed inset-0 z-[950] flex items-center justify-center bg-[var(--dcf-harness-fg)] p-6 backdrop-blur-sm motion-reduce:backdrop-blur-none',
+    'fixed inset-0 z-[950] flex items-center justify-center bg-[var(--dcf-harness-alias-surface-scrim)] p-6 backdrop-blur-sm motion-reduce:backdrop-blur-none',
   overlayCard:
     'flex w-full max-w-md flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-color-bg-elevated)] p-8 text-center text-[var(--dcf-harness-fg)] shadow-xl',
   overlayTitle: 'm-0 text-base font-bold',

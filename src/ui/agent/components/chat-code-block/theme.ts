@@ -13,8 +13,8 @@ import type { AgentChatCodeTokenType } from './chat-code-block.component';
  * @summary Every slot is a plain Tailwind class string; only the root carries the stable
  * `dcf-chat-code-block` hook. Palette-dependent
  * surfaces carry their `dark:` counterparts in the same string, so light and dark never drift
- * apart. Syntax token colours use the documented palette scales on the permanent
- * `bg-[var(--dcf-harness-fg)]` code surface.
+ * apart. Syntax token colours use the `--dcf-harness-code-*` tokens on the
+ * `--dcf-harness-alias-code-bg` surface, so both follow the palette.
  * @property {string} root - Root figure classes (surface, border and text colour).
  * @property {string} header - Header row classes shown when `showHeader` is true.
  * @property {string} title - Header title classes (single-line ellipsis).
@@ -55,9 +55,9 @@ export interface IChatCodeBlockTheme {
  * @memberOf module:agent/components/chat-code-block/theme
  */
 export const chatCodeBlockTheme = {
-  root: 'dcf-chat-code-block m-0 min-w-0 overflow-hidden rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-fg)] text-[var(--dcf-harness-fg-muted)]',
+  root: 'dcf-chat-code-block m-0 min-w-0 overflow-hidden rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-alias-code-bg)] text-[var(--dcf-harness-alias-code-text)]',
   header:
-    'flex min-h-10 items-center gap-2 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-fg)] px-3 py-1 text-[var(--dcf-harness-fg-muted)]',
+    'flex min-h-10 items-center gap-2 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-alias-code-bg)] px-3 py-1 text-[var(--dcf-harness-fg-muted)]',
   title:
     'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
   copy: 'ml-auto inline-flex min-h-11 min-w-[24px] items-center justify-center gap-1 rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-2 py-1 text-xs text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] motion-reduce:transition-none forced-colors:border-[ButtonText]',
@@ -69,12 +69,12 @@ export const chatCodeBlockTheme = {
   code: 'whitespace-pre font-mono text-xs leading-6 [tab-size:2]',
   token: '',
   tokens: {
-    plain: 'text-[var(--dcf-harness-fg-muted)]',
-    comment: 'italic text-[var(--dcf-harness-fg-muted)]',
-    string: 'text-[var(--dcf-harness-color-success)]',
-    number: 'text-[var(--dcf-harness-color-warning)]',
-    keyword: 'font-semibold text-[var(--dcf-harness-fg)]',
-    literal: 'text-secondary-light-300',
+    plain: 'text-[var(--dcf-harness-alias-code-text)]',
+    comment: 'italic text-[var(--dcf-harness-code-comment)]',
+    string: 'text-[var(--dcf-harness-code-string)]',
+    number: 'text-[var(--dcf-harness-code-number)]',
+    keyword: 'font-semibold text-[var(--dcf-harness-code-keyword)]',
+    literal: 'text-[var(--dcf-harness-code-title)]',
     punctuation: 'text-[var(--dcf-harness-fg-muted)]',
   },
 } as const satisfies IChatCodeBlockTheme;

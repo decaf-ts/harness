@@ -50,7 +50,7 @@ export const chatHistoryItemTheme = {
   confirmText: 'm-0 text-sm text-[var(--dcf-harness-fg)]',
   confirmActions: 'flex gap-2',
   confirmDelete:
-    'min-h-11 min-w-11 rounded-md bg-[var(--dcf-harness-color-danger)] px-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-danger)] focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]',
+    'min-h-11 min-w-11 rounded-md bg-[var(--dcf-harness-color-danger)] px-3 text-sm font-semibold text-[var(--dcf-harness-alias-text-on-danger)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-danger)] focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]',
   cancel:
     'min-h-11 min-w-11 rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-3 text-sm text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]',
 } as const satisfies IChatHistoryItemTheme;

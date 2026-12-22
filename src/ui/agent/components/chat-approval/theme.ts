@@ -39,7 +39,7 @@ export const chatApprovalTheme = {
   emptyPayload: 'min-w-0',
   actions: 'mt-3 flex flex-wrap gap-2',
   approve:
-    'dcf-touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--dcf-harness-color-success)] px-3 py-2 text-sm font-semibold text-white hover:bg-[var(--dcf-harness-bg-2)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',
+    'dcf-touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--dcf-harness-color-primary)] px-3 py-2 text-sm font-semibold text-[var(--dcf-harness-color-primary-contrast)] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',
   reject:
     'dcf-touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-3 py-2 text-sm font-semibold text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 forced-colors:focus-visible:outline-[Highlight] motion-reduce:transition-none',
   status: {

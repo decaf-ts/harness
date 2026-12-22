@@ -19,12 +19,12 @@ export interface IChatArtifactConsoleTheme {
 }
 
 export const chatArtifactConsoleTheme = {
-  root: 'dcf-agent-artifact-console flex min-h-12 min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-fg)] text-[var(--dcf-harness-fg-muted)] forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
+  root: 'dcf-agent-artifact-console flex min-h-12 min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-alias-code-bg)] text-[var(--dcf-harness-fg-muted)] forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
   handle:
-    'flex min-h-6 shrink-0 cursor-ns-resize touch-none items-center justify-center border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-[-2px] forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:focus-visible:outline-[Highlight]',
+    'flex min-h-6 shrink-0 cursor-ns-resize touch-none items-center justify-center border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-alias-code-bg)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)] focus-visible:outline-offset-[-2px] forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:focus-visible:outline-[Highlight]',
   grip: 'h-1 w-8 rounded-full bg-[var(--dcf-harness-fg-muted)] forced-colors:bg-[CanvasText]',
   header:
-    'flex min-h-9 min-w-0 items-center gap-2 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-fg)] px-2 text-xs text-[var(--dcf-harness-fg-muted)] forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
+    'flex min-h-9 min-w-0 items-center gap-2 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-alias-code-bg)] px-2 text-xs text-[var(--dcf-harness-fg-muted)] forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]',
   title: 'font-semibold',
   count: 'font-mono text-[0.68rem] text-[var(--dcf-harness-fg-muted)]',
   clear:
@@ -39,9 +39,9 @@ export const chatArtifactConsoleTheme = {
   levelState: {
     log: 'text-[var(--dcf-harness-fg-muted)] forced-colors:text-[CanvasText]',
     info: 'text-[var(--dcf-harness-fg)] forced-colors:text-[Highlight]',
-    warn: 'bg-[var(--dcf-harness-color-warning)] text-[var(--dcf-harness-color-warning)] forced-colors:bg-[Canvas] forced-colors:text-[Mark]',
+    warn: 'bg-[var(--dcf-harness-bg-1)] text-[var(--dcf-harness-color-warning)] forced-colors:bg-[Canvas] forced-colors:text-[Mark]',
     error:
-      'bg-[var(--dcf-harness-color-danger)] text-[var(--dcf-harness-color-text-danger)] forced-colors:bg-[Canvas] forced-colors:text-[Mark]',
+      'bg-[var(--dcf-harness-bg-1)] text-[var(--dcf-harness-color-text-danger)] forced-colors:bg-[Canvas] forced-colors:text-[Mark]',
     debug: 'italic text-[var(--dcf-harness-fg-muted)] forced-colors:text-[CanvasText]',
   },
 } as const satisfies IChatArtifactConsoleTheme;

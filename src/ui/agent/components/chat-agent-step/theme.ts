@@ -29,7 +29,7 @@ export const chatAgentStepTheme = {
   id: 'font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
   chip: 'rounded-full border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-2 py-0.5 text-xs text-[var(--dcf-harness-fg-muted)]',
   error:
-    'mt-2 rounded-lg border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-color-danger)] p-2 text-sm text-[var(--dcf-harness-color-text-danger)]',
+    'mt-2 rounded-lg border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] p-2 text-sm text-[var(--dcf-harness-color-text-danger)]',
   panes: 'mt-2 flex flex-col gap-2',
   pane: 'min-w-0 rounded-lg border border-[var(--dcf-harness-color-border)]',
   summary:
@@ -38,9 +38,9 @@ export const chatAgentStepTheme = {
   status: {
     running:
       'border border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)]',
-    success: 'border border-[var(--dcf-harness-color-success)] bg-[var(--dcf-harness-color-success)]',
-    failed: 'border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-color-danger)]',
-    suspended: 'border border-[var(--dcf-harness-color-warning)] bg-[var(--dcf-harness-color-warning)]',
+    success: 'border border-[var(--dcf-harness-color-success)] bg-[var(--dcf-harness-bg-2)]',
+    failed: 'border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)]',
+    suspended: 'border border-[var(--dcf-harness-color-warning)] bg-[var(--dcf-harness-bg-2)]',
     waiting:
       'border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)]',
   },

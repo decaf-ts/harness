@@ -143,7 +143,7 @@ export const chatMessageTheme = {
   toolSummary:
     'inline-flex min-h-6 min-w-6 cursor-pointer items-center text-[0.72rem] text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   toolJson:
-    'my-1 overflow-auto rounded-md bg-[var(--dcf-harness-fg)] p-2 font-mono text-xs text-[var(--dcf-harness-fg-muted)]',
+    'my-1 overflow-auto rounded-md bg-[var(--dcf-harness-alias-code-bg)] p-2 font-mono text-xs text-[var(--dcf-harness-alias-code-text)]',
   attachment:
     'inline-flex items-center gap-1 rounded-full border border-[var(--dcf-harness-color-warning)] bg-[var(--dcf-harness-bg-2)] px-2 py-1 text-xs text-[var(--dcf-harness-color-warning)]',
   attachmentMeta: 'text-[0.65rem] text-[var(--dcf-harness-fg-muted)]',

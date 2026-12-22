@@ -14,7 +14,7 @@ export interface IChatSuggestionDialogTheme {
 }
 
 export const chatSuggestionDialogTheme = {
-  root: 'dcf-chat-suggestion-dialog fixed inset-0 z-50 flex items-center justify-center bg-[var(--dcf-harness-fg)] p-4',
+  root: 'dcf-chat-suggestion-dialog fixed inset-0 z-50 flex items-center justify-center bg-[var(--dcf-harness-alias-surface-scrim)] p-4',
   panel:
     'w-full max-w-lg rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-5 text-[var(--dcf-harness-fg)] shadow-xl outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   header: 'flex items-start justify-between gap-4',

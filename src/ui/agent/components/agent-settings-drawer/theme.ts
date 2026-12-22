@@ -43,7 +43,7 @@ export const agentSettingsDrawerTheme = {
       'fixed inset-y-0 right-0 z-[41] max-h-screen w-[min(420px,100vw)] motion-safe:animate-[agent-settings-drawer-in_200ms_ease-out_both] motion-reduce:animate-none',
     panel: 'relative z-auto max-h-none w-full rounded-lg',
   },
-  scrim: 'fixed inset-0 z-40 bg-[var(--dcf-harness-fg)]',
+  scrim: 'fixed inset-0 z-40 bg-[var(--dcf-harness-alias-surface-scrim)]',
   header:
     'flex flex-none items-center justify-between gap-3 border-b-[0.5px] border-[var(--dcf-harness-color-border)] px-5 py-4',
   title: 'm-0 text-base font-semibold leading-6 text-[var(--dcf-harness-fg)]',
