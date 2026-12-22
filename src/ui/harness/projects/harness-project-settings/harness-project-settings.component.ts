@@ -104,9 +104,9 @@ export class HarnessProjectSettings implements IDecafComponent {
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
-  private readonly descriptionInput = viewChild<ElementRef<HTMLElement>>(
-    "settingsDescription"
-  );
+  private readonly descriptionInput = viewChild<unknown, ElementRef<HTMLElement>>("settingsDescription", {
+    read: ElementRef,
+  });
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input("");

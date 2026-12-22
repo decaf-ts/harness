@@ -154,7 +154,9 @@ export class DcfChatMessageActionsComponent implements IDecafComponent {
   );
 
   private readonly destroyRef = inject(DestroyRef);
-  private readonly moreButton = viewChild<ElementRef<HTMLElement>>('moreButton');
+  private readonly moreButton = viewChild<unknown, ElementRef<HTMLElement>>('moreButton', {
+    read: ElementRef,
+  });
   private copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {

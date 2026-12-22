@@ -113,7 +113,9 @@ export class HarnessProjectsPage implements IDecafComponent {
   private readonly fb = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   private readonly nameInput =
-    viewChild<ElementRef<HTMLElement>>("projectNameInput");
+    viewChild<unknown, ElementRef<HTMLElement>>("projectNameInput", {
+    read: ElementRef,
+  });
   private readonly dialogRef = viewChild<ElementRef<HTMLElement>>("dialog");
 
   private lastTrigger: HTMLElement | null = null;

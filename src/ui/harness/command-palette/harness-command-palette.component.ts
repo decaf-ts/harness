@@ -82,8 +82,9 @@ export class HarnessCommandPaletteComponent implements IDecafComponent {
   private readonly mediaService = inject(NgxMediaService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly browser = isPlatformBrowser(this.platformId);
-  private readonly searchInput =
-    viewChild<ElementRef<HTMLElement>>("searchInput");
+  private readonly searchInput = viewChild<unknown, ElementRef<HTMLElement>>("searchInput", {
+    read: ElementRef,
+  });
   /** Stable DOM id shared by the search label and the library input's inner control, derived from {@link uid}. */
   protected readonly searchInputId = computed(() => `${this.uid()}-search`);
 
