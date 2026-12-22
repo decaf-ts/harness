@@ -1560,6 +1560,79 @@
       "field": {
         "titlePlaceholder": "ex.: Meu projeto",
         "pathRequired": "Informe o caminho da pasta do workspace."
+      },
+      "fileLoading": "Carregando arquivo…",
+      "preview": {
+        "image": "Pré-visualização da imagem"
+      },
+      "files": {
+        "results": "Resultados: {count}",
+        "pick": "Escolha um workspace para navegar nos arquivos.",
+        "retry": "Tentar novamente",
+        "copied": "Caminho copiado",
+        "actions": {
+          "reload": "Recarregar arquivos",
+          "search": "Pesquisar arquivos",
+          "showHidden": "Mostrar arquivos ocultos",
+          "hideHidden": "Ocultar arquivos ocultos"
+        },
+        "searchPlaceholder": "Pesquisar arquivos e pastas",
+        "settings": {
+          "toggle": "Configurações da pesquisa",
+          "title": "Exclusões da pesquisa",
+          "close": "Fechar configurações da pesquisa",
+          "addPlaceholder": "Excluir um caminho de arquivo ou pasta",
+          "add": "Adicionar",
+          "remove": "Remover {path}",
+          "respectGitignore": "Respeitar arquivos de ignorados (.gitignore, etc.)",
+          "restore": "Restaurar padrões",
+          "invalid": {
+            "empty": "Informe um caminho de arquivo ou pasta.",
+            "nul": "Um caminho não pode conter caracteres NUL.",
+            "absolute": "Use um caminho relativo ao workspace, não um caminho absoluto.",
+            "parent": "Um caminho não pode conter segmentos . ou ..",
+            "glob": "Use um caminho literal; padrões com curingas não são suportados."
+          }
+        },
+        "level": {
+          "loading": "Carregando…",
+          "empty": "Esta pasta está vazia.",
+          "hiddenOnly": "Só há entradas ocultas nesta pasta.",
+          "truncated": "Existem mais entradas do que o servidor listou."
+        },
+        "error": {
+          "notFound": "Não encontrado",
+          "outside": "Fora do workspace",
+          "notDirectory": "Não é uma pasta",
+          "other": "Falha na leitura: {message}"
+        },
+        "search": {
+          "searching": "Pesquisando…",
+          "failed": "A pesquisa falhou: {reason}",
+          "noMatches": "Nenhum resultado",
+          "truncated": "Existem mais resultados do que a pesquisa retornou.",
+          "incomplete": "Algumas pastas não puderam ser lidas.",
+          "filters": {
+            "hidden": "entradas ocultas incluídas",
+            "excluded": "caminhos excluídos aplicados",
+            "ignored": "arquivos ignorados respeitados"
+          }
+        },
+        "resizeTree": "Redimensionar a árvore de arquivos",
+        "fileView": "Visualização do arquivo",
+        "toggleNavigator": "Alternar árvore de arquivos",
+        "closeFile": "Fechar arquivo",
+        "fileError": "Não foi possível abrir o arquivo: {reason}",
+        "menu": {
+          "label": "Ações do arquivo",
+          "open": "Abrir",
+          "showInFolder": "Mostrar na pasta",
+          "openIn": "Abrir em {app}",
+          "copyPath": "Copiar caminho",
+          "addToChat": "Adicionar ao chat",
+          "download": "Baixar",
+          "saveAs": "Salvar como..."
+        }
       }
     },
     "credentials": {

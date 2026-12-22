@@ -18,6 +18,8 @@ export {
 } from "./api/harness-api.service";
 export type { WorkflowRunStreamOptions } from "./api/harness-api.service";
 export { harnessErrorMessage } from "./api/errors";
+export { readSseStream } from "./api/sse";
+export type { ReadSseOptions, SseFrame } from "./api/sse";
 export type {
   AddAgentHierarchyNodeRequest,
   AgentHierarchyNodeInput,
@@ -298,7 +300,6 @@ export type { IPathInputEntry, IPathInputListing, PathInputPickMode, PathInputTa
 export { DcfHarnessNewWorkspaceDialogComponent } from "./workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component";
 export { HarnessWorkspacesPage } from "./workspaces/harness-workspaces-page/harness-workspaces-page.component";
 export { HarnessWorkspacesList } from "./workspaces/harness-workspaces-list/harness-workspaces-list.component";
-export { HarnessWorkspaceFilesTab } from "./workspaces/harness-workspace-files-tab/harness-workspace-files-tab.component";
 export { HarnessWorkspaceSessionsList } from "./workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component";
 export type {
   IHarnessSessionGroup,

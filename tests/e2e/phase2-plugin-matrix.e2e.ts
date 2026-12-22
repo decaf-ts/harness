@@ -459,12 +459,6 @@ const SPECS: PluginSpec[] = [
     routeSelector: '[data-testid="workspaces-page"]',
     contributions: [
       page("workspaces", "/workspaces", "HarnessWorkspacesPage"),
-      {
-        kind: "inspectorTab",
-        id: "workspaces.files",
-        title: "Files",
-        component: "HarnessWorkspaceFilesTab",
-      },
     ],
     endpoint: { path: "/workspaces", kind: "json", body: [] },
   },

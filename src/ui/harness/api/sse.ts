@@ -18,6 +18,11 @@ export interface SseFrame {
  */
 export interface ReadSseOptions {
   signal: AbortSignal;
+  /**
+   * Additional request headers, for example `Authorization: Bearer <token>`.
+   * The stream always sends `Accept: text/event-stream`.
+   */
+  headers?: Readonly<Record<string, string>>;
   onFrame: (frame: SseFrame) => void;
   onOpen?: () => void;
   onError?: (error: unknown) => void;
@@ -82,7 +87,10 @@ export async function readSseStream(url: string, options: ReadSseOptions): Promi
   try {
     response = await fetch(url, {
       method: 'GET',
-      headers: { Accept: 'text/event-stream' },
+      headers: {
+        Accept: 'text/event-stream',
+        ...(options.headers ?? {}),
+      },
       cache: 'no-store',
       signal,
     });
@@ -92,7 +100,12 @@ export async function readSseStream(url: string, options: ReadSseOptions): Promi
   }
   if (!response.ok || !response.body) {
     if (!signal.aborted) {
-      options.onError?.(new Error(`Workflow stream rejected with status ${response.status}`));
+      const status = response.status;
+      const error = Object.assign(
+        new Error(`Workflow stream rejected with status ${status}`),
+        { status }
+      );
+      options.onError?.(error);
     }
     return;
   }

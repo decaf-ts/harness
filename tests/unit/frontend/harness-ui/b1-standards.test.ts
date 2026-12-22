@@ -15,7 +15,7 @@ const B1_FOLDERS = [
   "src/ui/harness/shell/harness-shell",
   "src/ui/harness/workspaces",
   "src/ui/harness/workspaces/harness-file-preview",
-  "src/ui/harness/workspaces/harness-workspace-files-tab",
+  "plugins/files/src/ui/components/harness-workspace-files-tab",
 ];
 
 const B1_SCOPED_FILES = [
@@ -70,7 +70,7 @@ function scopedFiles(): string[] {
     "src/ui/harness/shell/harness-rail",
     "src/ui/harness/shell/harness-shell",
     "src/ui/harness/workspaces/harness-file-preview",
-    "src/ui/harness/workspaces/harness-workspace-files-tab",
+    "plugins/files/src/ui/components/harness-workspace-files-tab",
   ];
   const files = folders.flatMap((folder) => walk(folder));
   files.push("src/ui/harness/workspaces/harness-workspace-session.page.ts");
@@ -95,7 +95,7 @@ const COMPONENT_FOLDERS = [
   "src/ui/harness/shell/harness-shell",
   "src/ui/harness/workspaces",
   "src/ui/harness/workspaces/harness-file-preview",
-  "src/ui/harness/workspaces/harness-workspace-files-tab",
+  "plugins/files/src/ui/components/harness-workspace-files-tab",
 ];
 
 describe("batch B1 standards and native elements", () => {

@@ -53,15 +53,6 @@ export const workspacesBundle: HarnessBundle = {
       component: "HarnessWorkspacesPage",
       order: 30,
     });
-    contribute(ctx, {
-      kind: "inspectorTab",
-      id: "workspaces.files",
-      title: "Workspace Files",
-      description: "File tree for the selected workspace.",
-      component: "HarnessWorkspaceFilesTab",
-      scope: ["workspace"],
-      order: 20,
-    });
   },
 };
 

@@ -173,6 +173,36 @@ export interface WorkspaceFilesLaunchResult {
 }
 
 /**
+ * One application discovered by the open-with plugin
+ * @summary Subset of `GET /open-with/apps` the files menu needs to offer
+ * `Open in <app>` (AC 19, AC 20). `kind` classifies the row: file manager,
+ * terminal or editor.
+ * @interface WorkspaceFilesOpenWithApp
+ * @memberOf module:harness-files
+ */
+export interface WorkspaceFilesOpenWithApp {
+  /** Server-derived application id. */
+  readonly id: string;
+  /** Display name of the application. */
+  readonly name: string;
+  /** Application kind used to choose the fallback target. */
+  readonly kind: "file-manager" | "terminal" | "editor";
+  /** Authenticated icon URL, or `null` when no icon resolved. */
+  readonly icon: string | null;
+}
+
+/**
+ * Result of listing the applications discovered by open-with
+ * @summary Wire shape of `GET /open-with/apps`.
+ * @interface WorkspaceFilesAppsResult
+ * @memberOf module:harness-files
+ */
+export interface WorkspaceFilesAppsResult {
+  /** Discovered applications in menu order. */
+  readonly apps: readonly WorkspaceFilesOpenWithApp[];
+}
+
+/**
  * Failure of a transport request
  * @summary Carries the HTTP status when the server or the client knows one, so
  * the component can tell a disabled plugin (404) from a transient failure.
@@ -307,6 +337,16 @@ export interface IWorkspaceFilesTransport {
     path: string,
     signal?: AbortSignal
   ): Promise<WorkspaceFilesLaunchResult>;
+
+  /**
+   * List the applications discovered by the open-with plugin.
+   * @summary Optional so a transport that does not offer external
+   * applications still satisfies the contract; the component omits
+   * `Open in <app>` when the method is absent or fails.
+   * @param {AbortSignal} [signal] - cancels the request.
+   * @returns {Promise<WorkspaceFilesAppsResult>} discovered apps in menu order.
+   */
+  apps?(signal?: AbortSignal): Promise<WorkspaceFilesAppsResult>;
 }
 
 /**

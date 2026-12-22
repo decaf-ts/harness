@@ -33,7 +33,8 @@ contract as well.
 (`projects/harness-project-settings/`) follow the same contract.
 `GraphCanvas` (`graph/graph-canvas/`) follows the same contract.
 `HarnessProjectsPage` (`projects/harness-projects-page/`) follows the same contract.
-`HarnessWorkspaceFilesTab` (`workspaces/harness-workspace-files-tab/`) follows the same contract.
+`HarnessWorkspaceFilesTab` now lives in the files plugin (`@decaf-ts/harness-files/ui`,
+`plugins/files/src/ui/components/harness-workspace-files-tab/`) and follows the same contract.
 `HarnessWorkspacesPage` (`workspaces/harness-workspaces-page/`) follows the same contract.
 `HarnessCommandPaletteComponent` (`command-palette/`) and `HarnessBreadcrumbComponent`
 (`shell/harness-breadcrumb/`) follow the same contract.

@@ -8,7 +8,6 @@
 import { registerRightPanelEntry, HarnessRightPanelStubComponent } from '@harness/ui';
 
 const STUBS: ReadonlyArray<readonly [id: string, icon: string, order: number]> = [
-  ['files', 'folder-open', 20],
   ['review', 'file-diff', 110],
   ['sites', 'world-www', 120],
   ['sideConversation', 'message', 130],

@@ -15,6 +15,7 @@ import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
 import { uislot } from "../../slots/slot.decorator";
 import "../../plugins/browser-panel.registration";
+import "../../plugins/files-panel.registration";
 import "../../plugins/open-with.registration";
 import "../../plugins/inspector-panel.registration";
 import "../../plugins/terminal-panel.registration";
