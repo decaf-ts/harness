@@ -45,7 +45,7 @@ function harness(answer?: Reply) {
   const events: { seq: number; type: string; payload: Record<string, any> }[] = [];
   let preStep: (payload: object, next: (value?: unknown) => unknown) => unknown = () => undefined;
   const recall = new BrowserRecallService();
-  recall.configure({ history: async () => events });
+  recall.configure({ history: async () => events, getSession: async () => ({}) });
   const dispose = registerBrowserTools(
     {
       context: undefined as never,
@@ -68,12 +68,25 @@ function harness(answer?: Reply) {
         },
       },
     },
-    { runtime, settings: async () => settings, snapshot: () => settings, dataDir, recall: (id, input) => recall.recall(id, input) }
+    {
+      runtime,
+      settings: async () => settings,
+      snapshot: () => settings,
+      dataDir,
+      recall: (id, input) => recall.recall(id, input),
+    }
   );
-  const run = async (name: string, args: Record<string, unknown> = {}): Promise<IBrowserToolOutput & { meta?: any }> => {
+  const run = async (
+    name: string,
+    args: Record<string, unknown> = {}
+  ): Promise<IBrowserToolOutput & { meta?: any }> => {
     const result = await tools.get(name)!.execute(args, { sessionId: "s1" });
     // The registry stores a copy of the result under this shape.
-    events.push({ seq: events.length, type: "tool/result", payload: { call: { name }, result: { name, ...structuredClone(result) } } });
+    events.push({
+      seq: events.length,
+      type: "tool/result",
+      payload: { call: { name }, result: { name, ...structuredClone(result) } },
+    });
     return result;
   };
   const step = (turnId: string) => preStep({ sessionId: "s1", turnId }, (value) => value);
@@ -186,7 +199,10 @@ describe("browser tools", () => {
     const busy: boolean[] = [];
     runtime.subscribe((event) => event.type === "busy" && busy.push(event.busy));
     await runtime.getManager("s1").newTab();
-    const [first, second] = await Promise.all([run("browser_wait", { seconds: 0.05 }), run("browser_goto", { url: SHOP })]);
+    const [first, second] = await Promise.all([
+      run("browser_wait", { seconds: 0.05 }),
+      run("browser_goto", { url: SHOP }),
+    ]);
     expect(first.content).toContain("Waited 0.05 seconds");
     expect(second.isError).toBe(true);
     expect(second.content).toContain("A browser call is already running for this Session");
@@ -244,7 +260,9 @@ describe("browser tools", () => {
         "Browser URL changed; call browser_observe before using stale element or container references. No action performed."
       );
     }
-    expect(page().sessions.flatMap((session) => session.sent.filter(({ method }) => method.startsWith("Input.")))).toEqual([]);
+    expect(
+      page().sessions.flatMap((session) => session.sent.filter(({ method }) => method.startsWith("Input.")))
+    ).toEqual([]);
   });
 
   it("[C25] blocks a site that answers with a challenge and stops the turn after three failures", async () => {
@@ -252,7 +270,9 @@ describe("browser tools", () => {
     const challenge = "Our systems have detected unusual traffic from your computer network";
     const { run, step, page } = harness((method, params) => {
       const answer = shop.answer(method, params);
-      return method === "DOM.getDocument" ? JSON.parse(JSON.stringify(answer).replace('"idle"', JSON.stringify(challenge))) : answer;
+      return method === "DOM.getDocument"
+        ? JSON.parse(JSON.stringify(answer).replace('"idle"', JSON.stringify(challenge)))
+        : answer;
     });
     step("turn-1");
     const first = await run("browser_start", { url: SHOP });
@@ -325,7 +345,9 @@ describe("browser tools", () => {
       return { ...result, answer: result.isError ? undefined : JSON.parse(result.content.split("\n")[1]!) };
     };
     const { answer: list } = await recall({ mode: "bundles" });
-    expect(list.bundles).toEqual([expect.objectContaining({ tabId: "tab0", url: SHOP, firstEventSeq: 0, lastEventSeq: 1 })]);
+    expect(list.bundles).toEqual([
+      expect.objectContaining({ tabId: "tab0", url: SHOP, firstEventSeq: 0, lastEventSeq: 1 }),
+    ]);
     const [bundle] = list.bundles;
     const { answer: visit } = await recall({ bundleId: bundle.id });
     expect(visit.observations.map((source: { eventSeq: number }) => source.eventSeq)).toEqual([0, 1]);
@@ -338,14 +360,22 @@ describe("browser tools", () => {
     expect(span.value).toBe("Item 3");
     const { answer: exact } = await recall({ observationId, offset: span.sourceRef.start, limit: 6 });
     expect(exact.observation.content).toBe("Item 3");
-    expect(slice.sourceRecords[0].fields.map((field: { name: string; value: unknown }) => [field.name, field.value])).toEqual([
+    expect(
+      slice.sourceRecords[0].fields.map((field: { name: string; value: unknown }) => [field.name, field.value])
+    ).toEqual([
       ["/name", "Tea"],
       ["/price/value", 4],
     ]);
     const { answer: records } = await recall({ mode: "records" });
     expect(records).toMatchObject({ total: 2, nextOffset: null });
 
-    for (const bad of [{ mode: "facts" }, { limit: 31 }, { observationId: "obs-none" }, { observationId, limit: 12001 }, { offset: -1 }]) {
+    for (const bad of [
+      { mode: "facts" },
+      { limit: 31 },
+      { observationId: "obs-none" },
+      { observationId, limit: 12001 },
+      { offset: -1 },
+    ]) {
       expect((await recall(bad)).isError).toBe(true);
     }
   });

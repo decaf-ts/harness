@@ -291,7 +291,10 @@ function familyCandidates(family: ChromeFamily, input: IDiscoveryInput, fs: IDis
       return [keyed("exec-path", family, "BROWSER__EXECUTABLE_PATH", input.executablePath)];
     case "externals": {
       const root = externalsBuildDir(input.externalsDir, input.platform, input.arch);
-      const versions = fs.list(root).filter((name) => /^\d+(\.\d+)*$/.test(name)).sort(newestFirst);
+      const versions = fs
+        .list(root)
+        .filter((name) => /^\d+(\.\d+)*$/.test(name))
+        .sort(newestFirst);
       const builds = versions.flatMap((version) =>
         installedBuilds(pathOf(input.platform).join(root, version), input.platform, input.arch, fs)
       );
@@ -382,12 +385,38 @@ export interface ILinuxDepsPlan {
 
 // Unverified package names: they come from the distributions' own Chromium packages.
 const DNF_PACKAGES = [
-  "nss", "nspr", "atk", "at-spi2-atk", "at-spi2-core", "cups-libs", "libdrm", "libxkbcommon", "libXcomposite",
-  "libXdamage", "libXfixes", "libXrandr", "mesa-libgbm", "pango", "cairo", "alsa-lib",
+  "nss",
+  "nspr",
+  "atk",
+  "at-spi2-atk",
+  "at-spi2-core",
+  "cups-libs",
+  "libdrm",
+  "libxkbcommon",
+  "libXcomposite",
+  "libXdamage",
+  "libXfixes",
+  "libXrandr",
+  "mesa-libgbm",
+  "pango",
+  "cairo",
+  "alsa-lib",
 ];
 const PACMAN_PACKAGES = [
-  "nss", "nspr", "at-spi2-core", "libcups", "libdrm", "libxkbcommon", "libxcomposite", "libxdamage", "libxfixes",
-  "libxrandr", "mesa", "pango", "cairo", "alsa-lib",
+  "nss",
+  "nspr",
+  "at-spi2-core",
+  "libcups",
+  "libdrm",
+  "libxkbcommon",
+  "libxcomposite",
+  "libxdamage",
+  "libxfixes",
+  "libxrandr",
+  "mesa",
+  "pango",
+  "cairo",
+  "alsa-lib",
 ];
 
 const shown = (argv: readonly string[]): string =>

@@ -99,7 +99,7 @@ export class CDPClient {
     method: string,
     params: Record<string, unknown> | undefined,
     timeout: number,
-    sessionId: string | undefined,
+    sessionId: string | undefined
   ): Promise<T> {
     if (this.closed) throw new Error("[CDP] Session is closed");
     const target = this.sessionFor(sessionId, method);

@@ -26,7 +26,12 @@ describe("agent browser runtime", () => {
       return driver.launches[0]!;
     };
     const headless = await launch({});
-    expect(headless).toMatchObject({ pipe: true, headless: true, viewport: null, executablePath: "/usr/bin/google-chrome" });
+    expect(headless).toMatchObject({
+      pipe: true,
+      headless: true,
+      viewport: null,
+      executablePath: "/usr/bin/google-chrome",
+    });
     expect(headless.args).toEqual(["--disable-blink-features=AutomationControlled", "--window-size=1280,1043"]);
     expect((await launch({ noSandbox: true })).args.slice(0, 2)).toEqual(["--no-sandbox", "--disable-setuid-sandbox"]);
     const visible = await launch({ headless: false });
@@ -41,7 +46,11 @@ describe("agent browser runtime", () => {
       locale: "pt-BR",
     });
     expect(hostLocale({ LANG: "pt_BR.UTF-8" })).toBe("pt-BR");
-    expect([{}, { LANG: "C.UTF-8" }, { LC_ALL: "not a tag!" }].map((env) => hostLocale(env))).toEqual(["en-US", "en-US", "en-US"]);
+    expect([{}, { LANG: "C.UTF-8" }, { LC_ALL: "not a tag!" }].map((env) => hostLocale(env))).toEqual([
+      "en-US",
+      "en-US",
+      "en-US",
+    ]);
     const { service, driver } = runtime();
     await service.getManager("s1").newTab();
     expect(driver.launches[0]!.identity!(reported).userAgent).not.toContain("HeadlessChrome/");

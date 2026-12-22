@@ -1096,7 +1096,7 @@ export class DomService {
   async withClient<T>(fn: () => Promise<T>): Promise<T> {
     this.clientRefCount++;
     try {
-        return await fn();
+      return await fn();
     } finally {
       this.clientRefCount--;
       if (this.clientRefCount === 0) {

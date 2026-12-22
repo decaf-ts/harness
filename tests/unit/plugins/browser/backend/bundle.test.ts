@@ -22,7 +22,7 @@ async function activate(stored: Partial<IBrowserSettings> = {}) {
   await activateBrowser(
     {
       context: undefined as never,
-      sessions: { history: async () => [] },
+      sessions: { history: async () => [], getSession: async () => ({}) },
       tools: { register: (tool) => added(tools, tool.name) },
       prompts: { section: (section) => added(sections, section.name) },
       bus: {
@@ -85,7 +85,14 @@ describe("browser bundle", () => {
     expect(driver.launches).toHaveLength(1);
     await settings.update({ headless: false });
     await eventually(() => expect(driver.launches.map((entry) => entry.headless)).toEqual([true, false]));
-    await eventually(() => expect(runtime.peek("s1")?.listTabs().map((tab) => tab.url)).toEqual(["http://one.test/"]));
+    await eventually(() =>
+      expect(
+        runtime
+          .peek("s1")
+          ?.listTabs()
+          .map((tab) => tab.url)
+      ).toEqual(["http://one.test/"])
+    );
     await unwind();
   });
 });

@@ -8,8 +8,10 @@ import { BrowserError } from "../../shared/errors.js";
 import type { IBrowserSessionEvent } from "../memory/evidence.js";
 import { recallEvidence } from "../memory/recall.js";
 
-/** Part of the harness session log the recall reads. */
+/** Part of the harness session log the plugin reads. */
 export interface IBrowserSessionHistory {
+  /** Fails with a 404 error when the session does not exist. */
+  getSession(sessionId: string, ...args: MaybeContextualArg<any>): Promise<unknown>;
   history(sessionId: string, ...args: MaybeContextualArg<any>): Promise<readonly IBrowserSessionEvent[]>;
 }
 

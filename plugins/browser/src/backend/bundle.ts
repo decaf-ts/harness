@@ -10,12 +10,14 @@ import { BrowserSettings } from "../shared/models/BrowserSettings.js";
 import type { IBrowserSettings } from "../shared/settings.js";
 import type { IChromeProbe } from "./browser/chrome-probe.js";
 import type { IBrowserDriver } from "./browser/driver.js";
-import type { IBrowserLaunchConfig } from "./browser/manager.js";
+import { BrowserManager, type IBrowserLaunchConfig } from "./browser/manager.js";
+import { PlaywrightDriver } from "./browser/playwright-driver.js";
 import { type IBrowserConfig, resolveBrowserConfig } from "./config.js";
 import { BrowserController } from "./http/BrowserController.js";
 import { BrowserRecallService, type IBrowserSessionHistory } from "./services/BrowserRecallService.js";
 import { BrowserRuntimeService } from "./services/BrowserRuntimeService.js";
 import { BrowserSettingsService, type IBrowserSettingsStore } from "./services/BrowserSettingsService.js";
+import { BrowserViewRegistryService } from "./services/BrowserViewRegistryService.js";
 import { ChromeResolverService } from "./services/ChromeResolverService.js";
 import { BrowserToolSessions } from "./tools/browser-tool.js";
 import { type IBrowserToolRegistries, registerBrowserTools } from "./tools/register.js";
@@ -61,8 +63,34 @@ function agentLaunchConfig(settings: IBrowserSettings, chrome: ChromeResolverSer
   };
 }
 
+/** Launch settings of the browser the views share when they do not show the agent's. */
+function viewLaunchConfig(settings: IBrowserSettings, chrome: ChromeResolverService): IBrowserLaunchConfig {
+  return {
+    ...agentLaunchConfig(settings, chrome),
+    headless: true,
+    denyDownloads: true,
+    viewport: { width: 1280, height: 800 },
+  };
+}
+
+/** Whether the harness still knows a session; an archived one still exists. */
+async function sessionExists(sessions: IBrowserSessionHistory, sessionId: string): Promise<boolean> {
+  try {
+    await sessions.getSession(sessionId);
+    return true;
+  } catch (error) {
+    return (error as { code?: unknown }).code !== 404;
+  }
+}
+
 // The class of a service must be loaded for its key to resolve.
-void [BrowserSettingsService, ChromeResolverService, BrowserRuntimeService, BrowserRecallService];
+void [
+  BrowserSettingsService,
+  ChromeResolverService,
+  BrowserRuntimeService,
+  BrowserRecallService,
+  BrowserViewRegistryService,
+];
 
 /**
  * @description Start the browser plugin.
@@ -81,15 +109,29 @@ export async function activateBrowser(
   const chrome = Service.get<ChromeResolverService>("harness-browser-chrome");
   const runtime = Service.get<BrowserRuntimeService>("harness-browser-runtime");
   const recall = Service.get<BrowserRecallService>("harness-browser-recall");
+  const views = Service.get<BrowserViewRegistryService>("harness-browser-views");
+  const driver = options.driver ?? new PlaywrightDriver();
 
   settings.configure({ dataDir: config.dataDir, ...(options.settingsStore ? { store: options.settingsStore } : {}) });
   chrome.configure({ config, settings: () => settings.get(), ...(options.probe ? { probe: options.probe } : {}) });
   runtime.configure({
     launchConfig: () => agentLaunchConfig(settings.snapshot(), chrome),
-    ...(options.driver ? { driver: options.driver } : {}),
+    driver,
   });
   recall.configure(ctx.sessions);
   ctx.effect(() => runtime.dispose(), { label: "agent browsers" });
+  views.configure({
+    runtime,
+    requireChrome: () => chrome.require(),
+    createManager: () => new BrowserManager(viewLaunchConfig(settings.snapshot(), chrome), driver),
+    sessionExists: (sessionId) => sessionExists(ctx.sessions, sessionId),
+    headless: () => settings.snapshot().headless,
+    allowedLoopback: config.allowedLoopback,
+    maxViews: config.maxViews,
+    graceMs: config.graceMs,
+    log: (message) => log.warn(message),
+  });
+  ctx.effect(() => views.dispose(), { label: "browser views" });
 
   const calls = new BrowserToolSessions();
   let removeTools: (() => void) | undefined;

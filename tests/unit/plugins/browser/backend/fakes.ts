@@ -17,7 +17,10 @@ class Emitter {
     this.handlers.set(event, [...(this.handlers.get(event) ?? []), handler]);
   };
   off = (event: string, handler: DriverHandler): void => {
-    this.handlers.set(event, (this.handlers.get(event) ?? []).filter((entry) => entry !== handler));
+    this.handlers.set(
+      event,
+      (this.handlers.get(event) ?? []).filter((entry) => entry !== handler)
+    );
   };
   emit = (event: string, payload?: unknown): void => {
     for (const handler of this.handlers.get(event) ?? []) handler(payload);
@@ -89,7 +92,9 @@ export class FakePage extends Emitter implements IDriverPage {
     this.emit("framenavigated", this.main);
   }
   async createCDPSession(): Promise<FakeSession> {
-    const session = new FakeSession((method, params) => this.answer(method, params) ?? this.windowReply(method, params));
+    const session = new FakeSession(
+      (method, params) => this.answer(method, params) ?? this.windowReply(method, params)
+    );
     this.sessions.push(session);
     return session;
   }
