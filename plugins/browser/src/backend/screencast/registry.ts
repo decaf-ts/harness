@@ -318,6 +318,8 @@ export class ScreencastRegistry implements IBrowserViewSource {
     if (command.t === "tab-new") await agent.newTab();
     if (command.t === "tab-close") {
       await agent.closeTab(command.id);
+      // The view left while its tab was closing: the browser is no longer its to fill.
+      if (entry.ended || entry.mode !== "shared") return;
       // Closing the last tab leaves a blank one, never an empty browser.
       if (agent.listTabs().length === 0) await agent.newTab();
     }
@@ -348,6 +350,8 @@ export class ScreencastRegistry implements IBrowserViewSource {
   /** The agent's browser closed or restarted: the panel comes back, unless its session is gone. */
   private async onAgentGone(entry: IEntry, sessionId: string): Promise<void> {
     const exists = await this.options.sessionExists(sessionId);
+    // The view may have ended or moved to another session while the session was checked.
+    if (entry.ended || entry.mode !== "shared" || (entry.sessionId ?? "") !== sessionId) return;
     await this.end(
       entry,
       exists
