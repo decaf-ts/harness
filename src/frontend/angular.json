@@ -182,7 +182,12 @@
               "../../ui/agent/services/AgentChatLegacyChatTransportAdapter.spec.ts",
               "../../ui/agent/services/agentEnvelopeChunks.spec.ts",
               "../../ui/harness/modal/**/*.spec.ts",
-              "../../ui/harness/path-input/**/*.spec.ts"
+              "../../ui/harness/path-input/**/*.spec.ts",
+              "../../ui/agent/components/chat-skill-row/**/*.spec.ts",
+              "../../ui/agent/components/chat-reference-text/**/*.spec.ts",
+              "../../ui/agent/components/chat-message/**/*.spec.ts",
+              "../../ui/agent/components/harness-skill-source-preview/**/*.spec.ts",
+              "../../ui/harness/right-panel/**/*.spec.ts"
             ],
             "runnerConfig": "src/vitest.config.ts",
             "setupFiles": [
