@@ -524,6 +524,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
   });
 
   it('C11 slash at start and the plus button open the same menu', async () => {
+    expect(root().querySelector('ngx-decaf-chat-attachment-input')?.parentElement?.classList.contains('hidden')).toBe(true);
     typeInto('hello /');
     await flushAll();
     expect(root().querySelector('[data-testid="chat-slash-commands"]')).toBeNull();

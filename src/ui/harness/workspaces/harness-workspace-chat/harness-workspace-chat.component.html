@@ -285,16 +285,16 @@
         >
           <ngx-decaf-chat-icon name="plus" [size]="14" aria-hidden="true" />
         </ngx-decaf-button>
-        <ngx-decaf-chat-attachment-input
-          #attachmentInput
-          [theme]="attachmentInputTheme"
-          [iconSize]="14"
-          [showHint]="false"
-          [disabled]="running()"
-          [className]="'hidden'"
-          aria-hidden="true"
-          (filesSelected)="handleFilesSelected($event)"
-        />
+        <div class="hidden" aria-hidden="true">
+          <ngx-decaf-chat-attachment-input
+            #attachmentInput
+            [theme]="attachmentInputTheme"
+            [iconSize]="14"
+            [showHint]="false"
+            [disabled]="running()"
+            (filesSelected)="handleFilesSelected($event)"
+          />
+        </div>
         @if (contextReading(); as reading) {
           <ngx-decaf-chat-context-meter [used]="reading.used" [window]="reading.window" />
         }
