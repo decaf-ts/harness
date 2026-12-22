@@ -238,7 +238,7 @@ Columns: `current-name` (current `--dcf-*` token in `tokens.css` before the S1 r
 | `--dcf-ease-out` | `--dcf-harness-alias-motion-ease` | `--dcf-alias-motion-ease` | `cubic-bezier(0.23, 1, 0.32, 1)` | `cubic-bezier(0.23, 1, 0.32, 1)` | `--dcf-ease-out` tokens.css:384 |
 | `--dcf-font-family-base` | `--dcf-harness-alias-font-family-text` | `--dcf-alias-font-family-text` | `"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif` | `"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif` | `--dcf-font-family-base` tokens.css:310 |
 
-## Table B — user-suggestion tokens with no for-angular role (new harness tokens, 435 rows)
+## Table B — user-suggestion tokens with no for-angular role (new harness tokens, 436 rows)
 
 Columns as Table A; the for-angular column is `— (new harness token)`.
 
@@ -426,6 +426,7 @@ Columns as Table A; the for-angular column is `— (new harness token)`.
 | `--dcf-color-text-command-placeholder` | `--dcf-harness-color-text-command-placeholder` | — (new harness token) | `oklch(0.48 0 0)` | `oklch(0.720 0.002 250)` | `--dcf-color-text-command-placeholder` tokens.css:205 |
 | `--dcf-color-text-danger` | `--dcf-harness-color-text-danger` | — (new harness token) | `#9d0006` | `#ff8a80` | `--dcf-color-text-danger` tokens.css:328, 1057 |
 | — (new harness token) | `--dcf-harness-color-text-success` | — (new harness token) | `#166534` | `#4ade80` | success text counterpart of `--dcf-color-text-danger` tokens.css:344, 1073 |
+| — (new harness token) | `--dcf-harness-color-text-on-success` | — (new harness token) | `#041a0c` | `#041a0c` | dark ink for text on the success fill in both palettes tokens.css:345, 1074 |
 | `--dcf-color-text-import-muted` | `--dcf-harness-color-text-import-muted` | — (new harness token) | `oklch(0.48 0 0)` | `oklch(0.720 0.002 250)` | `--dcf-color-text-import-muted` tokens.css:206 |
 | `--dcf-color-text-import-sep` | `--dcf-harness-color-text-import-sep` | — (new harness token) | `oklch(0.48 0 0)` | `oklch(0.720 0.002 250)` | `--dcf-color-text-import-sep` tokens.css:207 |
 | `--dcf-color-text-import-title` | `--dcf-harness-color-text-import-title` | — (new harness token) | `oklch(0.18 0 0)` | `oklch(0.970 0.002 250)` | `--dcf-color-text-import-title` tokens.css:208 |
