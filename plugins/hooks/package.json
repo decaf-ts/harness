@@ -1,0 +1,228 @@
+{
+  "name": "@decaf-ts/harness-hooks",
+  "version": "0.1.0",
+  "description": "Claude Code and Codex command hooks for the decaf harness: lifecycle bridges, process runner, trust store and the Hooks settings section",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./shared": {
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
+    },
+    "./backend": {
+      "types": "./dist/backend/index.d.ts",
+      "default": "./dist/backend/index.js"
+    },
+    "./ui": {
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "hooks",
+      "capabilities": [
+        "controllers",
+        "services",
+        "events"
+      ],
+      "entry": "./dist/index.js",
+      "config": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "defaultTimeoutSec": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 600
+            },
+            "stderrSummaryMaxChars": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 10000
+            },
+            "maxStopContinuations": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "envPassthrough": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?!HARNESS__)(?!.*_(?:KEY|TOKEN|SECRET)$)(?!.*PASSWORD)[A-Z_][A-Z0-9_]*$"
+              },
+              "maxItems": 64
+            },
+            "projectDir": {
+              "type": "string",
+              "pattern": "^(?:$|/|~/|<workspace>/).*$",
+              "maxLength": 4096
+            },
+            "pluginRoot": {
+              "type": "string",
+              "pattern": "^(?:$|/|~/|<workspace>/).*$",
+              "maxLength": 4096
+            },
+            "sources": {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "scope", "dialect", "path"],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": ["user", "project"]
+                  },
+                  "dialect": {
+                    "type": "string",
+                    "enum": ["claude-code", "codex"]
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^(?:$|/|~/|<workspace>/).*$",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                }
+              }
+            }
+          }
+        },
+        "defaults": {
+          "enabled": false,
+          "defaultTimeoutSec": 600,
+          "stderrSummaryMaxChars": 500,
+          "maxStopContinuations": 3,
+          "envPassthrough": [],
+          "projectDir": "",
+          "pluginRoot": "",
+          "sources": [
+            {
+              "id": "user-claude-code",
+              "scope": "user",
+              "dialect": "claude-code",
+              "path": "~/.claude/settings.json"
+            },
+            {
+              "id": "project-claude-code",
+              "scope": "project",
+              "dialect": "claude-code",
+              "path": "<workspace>/.claude/settings.json"
+            }
+          ]
+        },
+        "volatile": [
+          "enabled",
+          "defaultTimeoutSec",
+          "stderrSummaryMaxChars",
+          "maxStopContinuations",
+          "envPassthrough",
+          "projectDir",
+          "pluginRoot",
+          "sources"
+        ]
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "test": "jest --runInBand --config jest.config.cjs",
+    "test:unit": "jest --runInBand --config jest.config.cjs --testPathPatterns=\"/tests/unit\" --passWithNoTests",
+    "lint": "eslint ."
+  },
+  "keywords": [
+    "decaf",
+    "plugin",
+    "hooks",
+    "claude-code",
+    "codex"
+  ],
+  "license": "AGPL-3.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/decaf-ts/harness.git"
+  },
+  "dependencies": {
+    "@decaf-ts/core": "^1.1.0",
+    "@decaf-ts/db-decorators": "^1.0.0",
+    "@decaf-ts/decoration": "^1.0.0",
+    "@decaf-ts/decorator-validation": "^1.26.1",
+    "@decaf-ts/ui-decorators": "^1.8.0",
+    "reflect-metadata": "^0.2.2"
+  },
+  "peerDependencies": {
+    "@angular/common": "^21.2.17",
+    "@angular/core": "^21.2.17",
+    "@decaf-ts/for-angular": "^1.7.2",
+    "@decaf-ts/for-nest": "^1.2.0",
+    "@decaf-ts/harness": "^0.5.0",
+    "@decaf-ts/harness-plugin-sdk": "^0.5.0",
+    "@decaf-ts/integrations": "^1.8.0",
+    "@decaf-ts/logging": "^1.0.0",
+    "@nestjs/common": "^12.5.1",
+    "@ngx-translate/core": "^17.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@angular/common": {
+      "optional": true
+    },
+    "@angular/core": {
+      "optional": true
+    },
+    "@decaf-ts/for-angular": {
+      "optional": true
+    },
+    "@decaf-ts/for-nest": {
+      "optional": true
+    },
+    "@decaf-ts/harness": {
+      "optional": true
+    },
+    "@decaf-ts/harness-plugin-sdk": {
+      "optional": true
+    },
+    "@decaf-ts/integrations": {
+      "optional": true
+    },
+    "@decaf-ts/logging": {
+      "optional": true
+    },
+    "@nestjs/common": {
+      "optional": true
+    },
+    "@ngx-translate/core": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "6.0.3"
+  }
+}
