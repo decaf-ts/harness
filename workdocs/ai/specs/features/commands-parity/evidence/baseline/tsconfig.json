@@ -29,6 +29,15 @@
       "@decaf-ts/harness-browser/ui": [
         "src/app/plugins/browser-ui.d.ts"
       ],
+      "@decaf-ts/harness-files/ui": [
+        "../../plugins/files/src/ui/index.ts"
+      ],
+      "@decaf-ts/harness-webhook/ui": [
+        "../../plugins/webhook/src/ui/public-api.ts"
+      ],
+      "@decaf-ts/harness-hooks/ui": [
+        "../../plugins/hooks/src/ui/public-api.ts"
+      ],
       "@decaf-ts/harness-terminal/ui": [
         "../../plugins/terminal/src/ui/public-api.ts"
       ],

@@ -247,6 +247,13 @@ S6 is committed on `spec/terminal-plugin-owned-ui`. The full live evidence is in
   next to the `+` button: `className="hidden"` was appended to the component's inner
   `inline-flex` root and lost to it. The input now sits in a `hidden` wrapper (and the workspace
   spec asserts the wrapper class); all 32 after screenshots were retaken on the fixed build.
+- **Regression gates.** `structure.py api`, `structure.py client`, C47 listing (9 spec files), C48
+  baseline (`agent-chat` spec, 43 tests) and the `check_proofs.py commands-parity` run pass.
+- **`DECISION FLAGGED FOR REVIEW: baseline tsconfig path mappings updated for plugin-owned UI`** -
+  `evidence/baseline/tsconfig.json` gained `@decaf-ts/harness-files/ui`,
+  `@decaf-ts/harness-webhook/ui` and `@decaf-ts/harness-hooks/ui`, matching the current
+  `src/frontend/tsconfig.json`; without them C48 failed before running on the plugins' UI entries
+  added after the baseline was written (`CLIENT-REPORT.md` had recorded the earlier blocked state).
 - **Screenshots (uncommitted).** AFTER: `evidence/after-{menu,fuzzy,empty-query,popup,chip,dialog,transcript-row,error-toast}-{wide,390}-{light,dark}.png`
   plus `after-export-missing-fflate-wide-light.png`. BEFORE (base revision `c4c5f21e`, built
   in its own scratch copy): `evidence/before-{menu,composer}-{wide,390}-{light,dark}.png` show the
