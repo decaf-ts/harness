@@ -241,6 +241,407 @@ was built and is not in the spec-lean schema. Reused for the backend scope:
 - planner: not available
 - implementer: not available
 
+## Implementation
+
+Build of 2026-12-21, on `spec/terminal-plugin-owned-ui`, one commit per slice from `c27607f` to
+`cd6a57e`. All 69 checks have a passing proof.
+
+### What was done
+
+- **S1, S9:** settings row, environment, platform module and discovery. A candidate counts only when
+  it launches. `GET /browser/chrome/status` explains the no-chrome state.
+- **S2, S3:** agent browser on `playwright-core` behind `IBrowserDriver`, protocol client and page
+  snapshot ported from dsh.
+- **S4:** 16 tools, `browser_recall`, approval rule, access stop and prompt section.
+- **S5 to S7:** event stream and commands, frame pacing, input, element selection, permissions,
+  sign-in, owned and shared views.
+- **S10:** the download runs the Playwright CLI in its own process group, with a filtered
+  environment, a size limit and a time limit. `pkexec` is used only for the Linux libraries.
+- **S11, S13:** `DcfHarnessBrowserChromeInstallComponent`, its feed and flow, the texts in English
+  and Portuguese, the structure test, and the plugin specs in the frontend runner.
+- **S8, S12:** README, AGENTS, PARITY, lockfile and `NOTICE`.
+
+### Data shape
+
+- Row `browser` of `harness_browser_settings`.
+- `tool/result` event, `payload.result.meta.browserContext`: `{version: 1, observation?, imageRuntimeId?,
+  imageDomId?, imageTabId?, accessFailure?}`.
+- `<externals>/chromium/<platform>-<arch>/<version>/chromium-<revision>/` with `INSTALLATION_COMPLETE`.
+- Views, install job and permission decisions live in memory.
+
+### Flagged decisions
+
+1. DECISION FLAGGED FOR REVIEW: `BROWSER__INSTALL_MAX_BYTES` defaults to 1 GiB vs the 256 MiB of the
+   plan. The unpacked build, with the headless shell the CLI adds, takes about 730 MB: the planned
+   value would fail every install. Adding `--no-shell` to the CLI would save about 295 MB; the
+   arguments stayed as AC 48 writes them.
+2. DECISION FLAGGED FOR REVIEW: identity through the `userAgent` and `locale` of the Playwright
+   context vs porting `auto-identity.ts`. Playwright does not expose the child sessions that file
+   needs, and its own values are right on popups and frames.
+3. DECISION FLAGGED FOR REVIEW: a tab the user selects by hand in a visible Chrome is not followed vs
+   dsh, which follows it. Playwright reports every page as visible. A popup does become the active tab.
+4. DECISION FLAGGED FOR REVIEW: the URL policy of an owned page uses the protocol `Fetch` pause vs
+   request interception of the driver, which does not see redirects.
+5. DECISION FLAGGED FOR REVIEW: the refused accesses of a turn are counted in memory vs read from the
+   session log before each step. A server restart forgets them.
+6. DECISION FLAGGED FOR REVIEW: event streams are written on the response vs the `@Sse` decorator,
+   which hides the back-pressure that AC 30 needs.
+7. DECISION FLAGGED FOR REVIEW: when the libraries are still missing, the panel does not open the view
+   by itself vs AC 58, which retries on every `ready`. The browser cannot open then, and the retry
+   would remove the command AC 54 wants kept. **Check again** retries.
+8. DECISION FLAGGED FOR REVIEW: on Windows the version is read by launching the browser vs
+   `--version`, which opens a window there and prints nothing. Not tested on a Windows machine.
+9. DECISION FLAGGED FOR REVIEW: after the first archive the install stays in `extracting` while the
+   CLI downloads the smaller ones vs going back to `downloading`, which AC 50 does not allow.
+10. DECISION FLAGGED FOR REVIEW: the structure test accepts `reflect-metadata` in `ui/` and `vitest`
+    in specs vs the literal import table. Existing files already use them.
+11. DECISION FLAGGED FOR REVIEW: the lockfile also loses `"dev": true` on `playwright-core` vs
+    changing only the entries of the plugin. With it, an install without dev dependencies would leave
+    the plugin without its driver.
+12. DECISION FLAGGED FOR REVIEW: `plugins/browser/NOTICE` was added vs not in the plan. Part of the
+    ported code came to dsh under the MIT license, which asks for its notice.
+13. DECISION FLAGGED FOR REVIEW: the primary button of the panel overlays uses the harness primary
+    tokens vs its old classes. In the dark palette it was white text on light grey.
+
+### Defects found and fixed on the way
+
+- `browser-feed.ts`: a server event named `error` also reaches `EventSource.onerror`, so the panel took
+  every server error for a lost connection and reconnected. Seen only against the real server; now
+  covered by `feed.spec.ts`.
+- `browser-panel.component.spec.ts` had never run. The panel opens its feed after the first render, so
+  `mount` now waits for it. One assertion read the `value` attribute of a property binding, which is
+  always null; it was removed, and the next line already checks the value itself.
+- `screencastNoChrome` sent the user to a settings screen that does not exist.
+
+### Points for attention
+
+- With `HARNESS__AUTH__TOKEN` set, the panel cannot work: `EventSource` sends no header, and the panel
+  registration does not pass `apiToken`. This was so before and also affects the install stream.
+- `chromePath` cannot be cleared through `PUT /browser/settings`: the shared validator refuses an
+  empty value.
+- Enabling the browser in the settings adds its tools at once. Disabling it keeps them, and they
+  answer that the browser is disabled.
+- Once authorized, the root command cannot be stopped: a cancel leaves it to finish by itself.
+- The dnf and pacman package names are not verified on those systems.
+- The real download was not run. macOS and Windows were covered only by pure tests.
+
+### Frontend report
+
+- **Skills:** `harness-ui-components`, `decaf-angular-component`, `decaf-angular-styling`,
+  `decaf-angular-testing`, `frontend-design`.
+- **Reference map:** target `plugins/browser/src/ui/components/harness-browser-chrome-install/`;
+  analog, the blocked notice of `browser-panel.component.html` and its slots in `ui/theme.ts`
+  (`blocked*`, `cardButton*`, `toolButton`); structure from
+  `src/ui/harness/chat/harness-rewind-confirm`; copy action from
+  `src/ui/agent/components/chat-code-block`; kit: `ngx-decaf-button`, `ngx-decaf-icon`,
+  `ngx-decaf-progress`; tokens `--dcf-harness-color-primary` and its contrast pair.
+- **Deviation:** native `details` for the manual commands, because the library has no accordion.
+- **Checked in the running app** (real server and Angular dev server, pretended host and download):
+  light and dark, offer, manual commands, progress, failure, libraries step, manual command, and the
+  view opening on a real Chrome after the install. Pictures in `evidence/ui/`. No picture of the
+  state before the change was taken.
+- **Quality:** focus moves with the action, status and failure are announced, icon buttons have names,
+  the section is named by its title, no password field: verified by spec. Contrast was judged by eye
+  only. Portuguese texts and a screen reader were not checked in the app.
+
+### Documented symbols
+
+Every exported symbol of `plugins/browser/src/backend/**`, `shared/view-source.ts`, the new types of
+`shared/protocol.ts`, the new classes of `shared/errors.ts`, `BROWSER_CHROME_INSTALL_PATH`,
+`ui/transport/browser-install-feed.ts`, `ui/helpers/install-flow.ts` and
+`DcfHarnessBrowserChromeInstallComponent` with its theme and README. Updated: `BrowserPanelComponent`
+(`noChrome`, `handleRetry`).
+
+### Proofs
+
+`npx tsc -p tsconfig.json --noEmit`, `npx tsc -p plugins/browser/tsconfig.json --noEmit`,
+`npm --prefix plugins/browser run build`, `npx eslint plugins/browser`, and
+`npx tsc -p tsconfig.app.json --noEmit` and `-p tsconfig.spec.json` in `src/frontend`: no output.
+
+Run unit:
+
+```
+    ✓ [C9] adds no tool and no prompt section while the settings turn the browser off (27 ms)
+    ✓ [C11] closes the browser of an archived session, and every browser when the plugin stops (65 ms)
+    ✓ [C45] restarts the running browsers when the headless setting changes (39 ms)
+    ✓ [C6] lets each source win when every earlier one is absent (110 ms)
+    ✓ [C6] falls through a candidate that is missing, not executable or does not launch, and records why (26 ms)
+    ✓ [C6] takes the newest complete build of the downloads and of the Playwright cache (30 ms)
+    ✓ [C6] shares one run between concurrent calls, remembers a pass and never a miss (84 ms)
+      ✓ [C6] checks the file, then launches it headless over the pipe and closes it (2 ms)
+      ✓ [C6] reports a launch that fails or does not end in time, and kills what it left (21 ms)
+    ✓ [C10] launches over the pipe with the window size, and without the sandbox only when asked (56 ms)
+    ✓ [C10] presents a headed identity in the language of the host (26 ms)
+    ✓ [C11] closes the browser and its sessions, and kills a process that does not end (3060 ms)
+    ✓ [C13] asks for a new start after the browser was closed from outside (52 ms)
+    ✓ [C14] fits the window to the viewport in at most four rounds (26 ms)
+    ✓ [C15] tells the viewers when a tool call starts and ends (1 ms)
+    ✓ [C45] restarts in the new mode with the same tabs in order and the same active tab (79 ms)
+    ✓ starts one browser for concurrent tabs, and follows the page a page opens (27 ms)
+    ✓ reports an executable that does not start, and closes a browser that was still starting (27 ms)
+    ✓ changes the visit only when the main frame navigates (26 ms)
+    ✓ [C16] starts with a complete, versioned observation with element and view markers (1013 ms)
+    ✓ [C17] renders the pruned accessibility tree as markdown, and html by default (1008 ms)
+    ✓ [C18] sends only what changed after an action, and everything when asked to observe (1010 ms)
+    ✓ [C19] puts what is seen after a navigation in a new visit (1008 ms)
+    ✓ [C20] registers the 16 tools in order plus the recall, and the prompt section (2 ms)
+    ✓ [C21] asks for approval for the 12 tools that act on a page, as the mode says (1 ms)
+    ✓ [C12] refuses a second call while one runs for the session (77 ms)
+    ✓ [C13] asks for a new start on the call after the browser was closed (25 ms)
+    ✓ [C22] returns the extraction guide alone, and needs a script or the guide
+    ✓ [C23] refuses a wait outside the allowed range without waiting (27 ms)
+    ✓ [C24] refuses numbers of a page that changed, and sends no input (1002 ms)
+    ✓ [C25] blocks a site that answers with a challenge and stops the turn after three failures (1008 ms)
+    ✓ [C26] saves a long script result and returns its start and its path (1034 ms)
+    ✓ [C27] saves one image per element found and says when some are missing (1010 ms)
+    ✓ [C28] recalls visits, exact slices and extracted records, and refuses bad arguments (1012 ms)
+    ✓ [C9] answers with an error while the browser is turned off
+    ✓ stops a call that takes longer than the limit, and runs the next one (60 ms)
+    ✓ [C30] fits the page to the clamped panel, loads the address and sends state, tabs and a frame (60 ms)
+    ✓ [C8] sends the no-chrome payload with the error and the close (2 ms)
+    ✓ [C44] closes with 1011 when the browser does not start (1 ms)
+    ✓ [C31] forwards a frame at once and acknowledges it one pace later (56 ms)
+    ✓ [C31] keeps the newest 64 frames for a viewer that falls behind (54 ms)
+    ✓ [C32] accepts the 23 commands at their own path (84 ms)
+    ✓ [C32] refuses a malformed or unknown command without reaching the view (2 ms)
+    ✓ [C33] refuses forbidden addresses with 423 and the reason, and lets local servers through (55 ms)
+    ✓ [C33] refuses a forbidden address on open and leaves a page ready for another one (53 ms)
+    ✓ [C34] answers 404 without a stream and 409 for the fifth page (207 ms)
+    ✓ [C35] sends mouse, wheel, keys and text as protocol input, a release after its press (63 ms)
+    ✓ [C36] shows dialogs and select lists, and answers them in the page (52 ms)
+    ✓ [C36] asks for sign-in one question at a time, never logs it, and gives up after 60 s (53 ms)
+    ✓ [C37] selects elements with capped fields, ends on Escape and limits the cursor events (159 ms)
+    ✓ [C38] stops the frames while the panel is dragged and resumes at the last size (77 ms)
+    ✓ [C38] applies one size at a time and skips the ones in between (103 ms)
+    ✓ [C40] emulates a fixed size, fits a headless window and leaves a visible one alone (77 ms)
+    ✓ [C40] reports the measured size of a visible browser (2 ms)
+    ✓ [C14] emulates the panel size when the window cannot be measured
+    ✓ [C39] lists the 13 rows in order and applies a decision with the protocol descriptors (53 ms)
+    ✓ [C39] marks a plain http site outside this machine as insecure (52 ms)
+    ✓ [C39] asks once for calls of the same row, one question at a time, and remembers the answer (53 ms)
+    ✓ [C39] denies a question after 60 s without storing it, and at once without a viewer (52 ms)
+    ✓ [C41] closes with 4404 when the session does not exist (8 ms)
+    ✓ [C41] shows the active tab through a session of its own and follows the agent (612 ms)
+    ✓ [C41] leaves the agent's pages open when the viewer goes (57 ms)
+    ✓ [C15] shows when the agent is working (51 ms)
+    ✓ [C41] brings a panel with a page of its own to the browser the agent opens (102 ms)
+    ✓ [C44] closes with 1012 while the session exists and with 4404 when it is gone (104 ms)
+    ✓ [C45] closes with 1012 when the browser restarts in another mode (60 ms)
+    ✓ [C44] closes with 1012 when the browser ends by itself (56 ms)
+    ✓ [C42] keeps the page 30 s for the viewer to come back, then closes it (52 ms)
+    ✓ [C43] denies downloads and file choosers and keeps links in the page (51 ms)
+    ✓ [C43] is not served when downloads cannot be denied (26 ms)
+    ✓ [C43] checks every main-frame request, redirects included, and follows popups into the page (75 ms)
+    ✓ [C44] releases every view, browser, timer and listener when the plugin stops (51 ms)
+    ✓ [C63] drives the transport through a source with no Chromium behind it (1 ms)
+    ✓ [C46] README.md names the routes, the configuration, the download and the deferred carrier (2 ms)
+    ✓ [C46] AGENTS.md names the routes, the configuration, the download and the deferred carrier
+    ✓ [C46] PARITY.md names the routes, the configuration, the download and the deferred carrier (1 ms)
+    ✓ [C46] documents the recall tool and the ported installer
+    ✓ [C64] README.md tells the discovery order and the seam of the views
+    ✓ [C64] AGENTS.md tells the discovery order and the seam of the views
+    ✓ [C64] PARITY.md tells the discovery order and the seam of the views
+    ✓ [C64] ships no code of the desktop carrier (8 ms)
+    ✓ [C47] depends on playwright-core only, and imports it only in the backend (5 ms)
+    ✓ [C50] answers 202 and downloads one build into the externals folder of its version (20 ms)
+    ✓ [C50] selects the portable archive of linux x64
+    ✓ [C50] selects the portable archive of linux arm64 (1 ms)
+    ✓ [C50] selects the portable archive of darwin x64
+    ✓ [C50] selects the portable archive of darwin arm64 (1 ms)
+    ✓ [C50] selects the portable archive of win32 x64
+    ✓ [C51] starts one download for simultaneous requests, and none once a browser is there (14 ms)
+    ✓ [C53] cancels the download, removes the partial files and does nothing when idle (13 ms)
+    ✓ [C53] cancels only the root step while the libraries are being installed (15 ms)
+    ✓ [C54] reports why it failed and removes the partial files (1225 ms)
+    ✓ [C55] starts again from an empty folder after a failure and after a cancel (28 ms)
+    ✓ [C57] refuses a machine without a published build (1 ms)
+    ✓ [C58] shows the exact command and ends ready when the step is installed (17 ms)
+    ✓ [C58] shows the exact command and ends ready when the step is declined (18 ms)
+    ✓ [C58] shows the exact command and ends ready when the step is unavailable (19 ms)
+    ✓ [C58] shows the exact command and ends ready when the step is failed (17 ms)
+    ✓ [C58] ends as failed when the libraries are still missing, and needs no step when none is (17 ms)
+    ✓ [C58] reads the end 0 of pkexec as installed
+    ✓ [C58] reads the end 126 of pkexec as declined (1 ms)
+    ✓ [C58] reads the end 127 of pkexec as unavailable
+    ✓ [C58] reads the end 1 of pkexec as failed
+    ✓ [C58] reads the end error of pkexec as unavailable (1 ms)
+    ✓ [C53] stops pkexec without waiting for it
+    ✓ [C50] runs the CLI with the target folder and none of the server keys (30 ms)
+    ✓ [C54] fails with the exit code and stops an archive that is too large (55 ms)
+    ✓ [C53] stops the CLI and the processes it started (37 ms)
+    ✓ [C53] kills a download that ignores the stop for 5 s (2 ms)
+    ✓ finds the CLI of the playwright-core the plugin depends on (1 ms)
+    ✓ [C66] keeps the downloads out of git and never runs an official installer (6 ms)
+    ✓ [C49] lists the linux browsers by name in PATH, then fixed and flatpak paths (2 ms)
+    ✓ [C49] tries a path found twice once, at its first position (1 ms)
+    ✓ [C49] lists the macOS bundles in the system folder, then in the user folder
+    ✓ [C49] lists the Windows paths under the three roots and skips an unset one (1 ms)
+    ✓ [C49] resolves the Playwright cache folder of each system
+    ✓ [C49] normalizes the architecture and lays the builds out by platform, architecture and version (1 ms)
+    ✓ [C49] selects the published build of each platform and none for win32 arm64
+    ✓ [C49] is pinned to the browser version of the installed playwright-core (1 ms)
+    ✓ [C49] resolves the libraries command from os-release (1 ms)
+    ✓ [C49] lists the manual commands of each system (1 ms)
+    ✓ [C49] needs a display on linux only, and spawns nothing itself
+    ✓ defines the panel identity, defaults and limits (2 ms)
+    ✓ defines the frame pacing constants (1 ms)
+    ✓ lists the 13 site permission rows in dsh order
+    ✓ exports the dsh defaults (2 ms)
+    ✓ accepts an empty patch and a valid full patch (1 ms)
+    ✓ rejects non-object payloads and wrong field types (1 ms)
+    ✓ rejects relative chromePath and outputDir (1 ms)
+    ✓ keeps outputDir inside the browser data dir
+    ✓ handles POSIX and Windows path helpers (1 ms)
+    ✓ builds the BrowserSettings model with defaults and provided values (1 ms)
+    ✓ exposes BaseError subclasses with status codes
+    ✓ [C67] keeps the agreed tree and reports what does not match it (3 ms)
+    ✓ [C68] keeps every import inside its layer and reports the ones that cross (32 ms)
+    ✓ [C62] has every text of the install screen in English and Portuguese, with the same values (4 ms)
+    ✓ parses allowlists and folds the always-allowed loopback set (1 ms)
+    ✓ classifies addresses and loopback shapes (1 ms)
+    ✓ refuses invalid and non-http schemes (1 ms)
+    ✓ allows public hosts and refuses link-local and dns failures
+    ✓ always allows loopback literals and localhost, but never the harness port (1 ms)
+    ✓ allows loopback-resolving names only through the explicit allowlist
+Test Suites: 13 passed, 13 total
+Tests:       142 passed, 142 total
+```
+
+Run integration:
+
+```
+    ✓ [C2] answers 404 on every browser route when the plugin is not enabled (56 ms)
+    ✓ [C1] boots from the allowlist with the browser bundle and no error, and is listed (341 ms)
+    ✓ [C3] serves the settings, their defaults and the display of the host (14 ms)
+    ✓ [C5] refuses an invalid field with 422 and saves nothing (22 ms)
+    ✓ [C48] explains the no-chrome state with platform, candidates and install options (9 ms)
+    ✓ [C7] reports the browser found, or that the plugin is turned off (37 ms)
+    ✓ [C2] answers 404 on every browser route once the plugin is disabled (62 ms)
+    ✓ [C52] streams every step of the install, and its current state to who arrives later (75 ms)
+    ✓ [C56] finds the installed browser with no restart, once it launches (11 ms)
+    ✓ [C53] answers 200 to a cancel with nothing to cancel (2 ms)
+    ✓ [C16] observes and drives a page, and shows it to a viewer (2652 ms)
+    ✓ [C30] opens a page of its own for a viewer without a session (334 ms)
+    ✓ [C4] returns the saved settings after the server restarts (4890 ms)
+    ✓ [C29] streams the events of a view, registered before its first command (41 ms)
+    ✓ [C34] answers 404 without a stream, 422 on a malformed body and 409 for the fifth page (36 ms)
+    ✓ [C33] keeps the harness itself out of reach of a view (19 ms)
+Test Suites: 1 skipped, 5 passed, 5 of 6 total
+Tests:       1 skipped, 16 passed, 17 total
+```
+
+Run ui:
+
+```
+ ✓ plugins/browser/src/ui/helpers/dev-fixture.spec.ts > dev fixture guard > recognizes the explicit query flag 1ms
+ ✓ plugins/browser/src/ui/helpers/dev-fixture.spec.ts > dev fixture guard > allows the fixture only in a dev build with an opt-in 0ms
+ ✓ plugins/browser/src/ui/helpers/reconnect-plan.spec.ts > closePlan > stops with notices for 4404, 4503 and unknown codes 2ms
+ ✓ plugins/browser/src/ui/helpers/reconnect-plan.spec.ts > closePlan > retries 1013 with the busy delay 0ms
+ ✓ plugins/browser/src/ui/helpers/reconnect-plan.spec.ts > closePlan > backs off on 1012, 1006, 1001 and 1005, then reports lost 1ms
+ ✓ plugins/browser/src/ui/helpers/frame-codec.spec.ts > frame codec > round-trips bytes through base64 2ms
+ ✓ plugins/browser/src/ui/helpers/frame-codec.spec.ts > frame codec > parses the binary frame header 0ms
+ ✓ plugins/browser/src/ui/helpers/frame-codec.spec.ts > frame codec > decodes SSE frame events and rejects malformed payloads 0ms
+ ✓ plugins/browser/src/ui/helpers/frame-codec.spec.ts > frame codec > draws only the newest decoded frame and closes older bitmaps 0ms
+ ✓ plugins/browser/src/ui/helpers/frame-codec.spec.ts > frame codec > skips corrupt frames 1ms
+ ✓ plugins/browser/src/ui/helpers/input-mapping.spec.ts > input mapping > maps canvas coordinates to page coordinates 1ms
+ ✓ plugins/browser/src/ui/helpers/input-mapping.spec.ts > input mapping > computes the CDP modifier bitmask and pointer buttons 0ms
+ ✓ plugins/browser/src/ui/helpers/input-mapping.spec.ts > input mapping > serializes text, resize and measures the panel 0ms
+ ✓ plugins/browser/src/ui/helpers/input-mapping.spec.ts > input mapping > tracks IME composition and emits one text on end 1ms
+ ✓ plugins/browser/src/ui/helpers/input-mapping.spec.ts > input mapping > resize follower > tells a drag from its end, sending nothing in between 2ms
+ ✓ plugins/browser/src/ui/helpers/input-mapping.spec.ts > input mapping > resize follower > cancels a drag without ending it 0ms
+ ✓ plugins/browser/src/ui/helpers/input-mapping.spec.ts > input mapping > computes toolbar and preview rules 1ms
+ ✓ plugins/browser/src/ui/helpers/client-url-policy.spec.ts > client URL policy > adds https to bare hosts and keeps explicit http(s) 2ms
+ ✓ plugins/browser/src/ui/helpers/client-url-policy.spec.ts > client URL policy > refuses invalid input and forbidden schemes 0ms
+ ✓ plugins/browser/src/ui/helpers/client-url-policy.spec.ts > client URL policy > blocks loopback spellings of the harness port first 1ms
+ ✓ plugins/browser/src/ui/helpers/client-url-policy.spec.ts > client URL policy > allows loopback literals and localhost on other ports 1ms
+ ✓ plugins/browser/src/ui/helpers/client-url-policy.spec.ts > client URL policy > requires the allowlist for other loopback-shaped authorities 0ms
+ ✓ plugins/browser/src/ui/helpers/client-url-policy.spec.ts > client URL policy > allows the GUI itself on a non-loopback deployment 0ms
+ ✓ plugins/browser/src/ui/helpers/client-url-policy.spec.ts > client URL policy > decides loopback sandbox allowance and harness port 0ms
+ ✓ plugins/browser/src/ui/helpers/feed.spec.ts > http browser feed > maps HTTP statuses and server close reasons to close codes 2ms
+ ✓ plugins/browser/src/ui/helpers/feed.spec.ts > http browser feed > closes the EventSource and reports 1006 on a transport error 52ms
+ ✓ plugins/browser/src/ui/helpers/feed.spec.ts > http browser feed > hands a server error event over instead of taking it for a lost connection 1ms
+ ✓ plugins/browser/src/ui/helpers/feed.spec.ts > http browser feed > addresses the stream and command routes by view id with an optional sessionId query 1ms
+ ✓ plugins/browser/src/ui/helpers/feed.spec.ts > http browser feed > reports backend unavailable when the stream route is missing 69ms
+ ✓ plugins/browser/src/ui/helpers/feed.spec.ts > http browser feed > maps an HTTP status carried by the error event 0ms
+ ✓ plugins/browser/src/ui/helpers/feed.spec.ts > http browser feed > honours server close events and closes the source 0ms
+ ✓ plugins/browser/src/ui/helpers/feed.spec.ts > http browser feed > maps server error close semantics and closes the stream 1ms
+ ✓ plugins/browser/src/ui/helpers/feed.spec.ts > http browser feed > closes the previous source on reopen and on close 0ms
+ ✓ plugins/browser/src/ui/helpers/install-flow.spec.ts > no-chrome install flow > [C59] offers the download with its version, host and size, and requests nothing before the click 3ms
+ ✓ plugins/browser/src/ui/helpers/install-flow.spec.ts > no-chrome install flow > [C60] sends one POST, follows one stream, cancels with DELETE and reports ready once 118ms
+ ✓ plugins/browser/src/ui/helpers/install-flow.spec.ts > no-chrome install flow > [C61] offers a retry with the message of each failure 152ms
+ ✓ plugins/browser/src/ui/helpers/install-flow.spec.ts > no-chrome install flow > [C65] shows the command being run, then only the one left to the user 152ms
+      Tests  37 passed (37)
+```
+
+Run panel:
+
+```
+ ✓ |harness-client| ../../plugins/browser/src/ui/components/harness-browser-chrome-install/harness-browser-chrome-install.component.spec.ts > DcfHarnessBrowserChromeInstallComponent > [C69] offers the download and the manual commands, and requests nothing by itself 106ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/components/harness-browser-chrome-install/harness-browser-chrome-install.component.spec.ts > DcfHarnessBrowserChromeInstallComponent > [C69] follows the install and reports ready once 32ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/components/harness-browser-chrome-install/harness-browser-chrome-install.component.spec.ts > DcfHarnessBrowserChromeInstallComponent > shows a failure as an alert, with a retry 19ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/components/harness-browser-chrome-install/harness-browser-chrome-install.component.spec.ts > DcfHarnessBrowserChromeInstallComponent > leaves the libraries command to the user and waits for a new check 24ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/components/harness-browser-chrome-install/harness-browser-chrome-install.component.spec.ts > DcfHarnessBrowserChromeInstallComponent > says that there is nothing to download, and keeps the manual commands 13ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/components/harness-browser-chrome-install/harness-browser-chrome-install.component.spec.ts > DcfHarnessBrowserChromeInstallComponent > copies a command and says so only when it worked 16ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/components/harness-browser-chrome-install/harness-browser-chrome-install.component.spec.ts > DcfHarnessBrowserChromeInstallComponent > names its section, follows the dark palette and releases the feed 17ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > renders the toolbar, address pill and canvas with accessible names and theme classes 172ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > does not ship fake data as default behaviour and never shows a no-session restriction 79ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > works without a session: toolbar and address bar stay enabled and navigation sends commands 72ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > reports the backend unavailable state without a session when the feed route is missing 71ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > uses the opt-in dev fixture with canned tabs and a static frame 67ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > sends an open command on connect and follows state and tab events 75ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > applies the client URL policy on navigate and reports refusals 67ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > toggles the free-size preview bar and sends resized dimensions 78ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > renders dialog, auth, select and permission ask overlays and answers them 108ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > opens the permissions modal, shows the 13 rows, applies changes and restores focus on Escape 125ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > annotates duplicate rows and disables rows on an insecure origin 107ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > sends canvas pointer, key, paste and composition input commands 67ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > forwards non-passive wheel input from the canvas 67ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > reacts to later feed and initialUrl changes and closes the replaced feed 116ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > shows blocked notices and retries a lost connection with backoff 210ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > [C69] offers the download when the server has no browser and opens the view again once it is ready 82ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > maps url-blocked loopback and link-local reasons to the loopback notice 67ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > reacts to the dark palette media signal and toggles inspection 64ms
+ ✓ |harness-client| ../../plugins/browser/src/ui/browser-panel.component.spec.ts > BrowserPanelComponent > avoids focusable aria-hidden nodes and dangling associations 84ms
+      Tests  26 passed (26)
+```
+
+The unfiltered `ng test harness-client --list-tests` lists the nine specs of the plugin.
+
+### Changed files
+
+- `./`: `.gitignore`, `PARITY.md`, `package-lock.json`
+- `plugins/browser/`: `AGENTS.md`, `NOTICE`, `README.md`, `package.json`
+- `plugins/browser/src/backend/`: `bundle.ts`, `config.ts`, `index.ts`, `platform.ts`
+- `plugins/browser/src/backend/browser/`: `browser-access.ts`, `browser-observation.ts`, `chrome-probe.ts`, `dom-utils.ts`, `driver.ts`, `extraction-guide.ts`, `identity.ts`, `manager.ts`, `output-limiter.ts`, `page-state.ts`, `page-tools.ts`, `playwright-driver.ts`, `runtime.ts`, `verification.ts`, `window-fit.ts`
+- `plugins/browser/src/backend/browser/operations/`: `index.ts`, `interactions.ts`, `navigation.ts`, `observe.ts`, `script.ts`, `scroll.ts`, `start.ts`, `tabs.ts`, `wait.ts`
+- `plugins/browser/src/backend/cdp/`: `client.ts`, `commands.ts`, `oopif-manager.ts`
+- `plugins/browser/src/backend/dom/`: `exploration.ts`, `service.ts`, `settle-monitor.ts`, `tool-markers.ts`
+- `plugins/browser/src/backend/dom/markdown/`: `ai-text.ts`, `pruner.ts`, `renderer.ts`
+- `plugins/browser/src/backend/dom/serializer/`: `renderer.ts`
+- `plugins/browser/src/backend/dom/snapshot/`: `lookup.ts`
+- `plugins/browser/src/backend/dom/tree/`: `attributes.ts`, `ax-fetch.ts`, `builder.ts`, `clickable-detector.ts`, `diff.ts`, `highlight.ts`, `inline-merger.ts`, `pruner.ts`, `render-info.ts`, `scroll-container.ts`, `visibility.ts`, `visual-element.ts`, `xpath.ts`
+- `plugins/browser/src/backend/dom/types/`: `ax.ts`, `cdp.ts`, `dom-node.ts`, `snapshot.ts`
+- `plugins/browser/src/backend/dom/utils/`: `index.ts`
+- `plugins/browser/src/backend/http/`: `BrowserController.ts`
+- `plugins/browser/src/backend/install/`: `installer.ts`, `playwright-installer.ts`, `privilege-runner.ts`
+- `plugins/browser/src/backend/memory/`: `evidence.ts`, `recall.ts`
+- `plugins/browser/src/backend/screencast/`: `core.ts`, `design-runtime.ts`, `page-scripts.ts`, `permissions.ts`, `registry.ts`, `sse-sink.ts`, `view-permissions.ts`, `view.ts`
+- `plugins/browser/src/backend/services/`: `BrowserInstallService.ts`, `BrowserRecallService.ts`, `BrowserRuntimeService.ts`, `BrowserSettingsService.ts`, `BrowserViewRegistryService.ts`, `ChromeResolverService.ts`
+- `plugins/browser/src/backend/tools/`: `browser-recall.tool.ts`, `browser-tool.ts`, `register.ts`, `schemas.ts`
+- `plugins/browser/src/shared/`: `constants.ts`, `errors.ts`, `index.ts`, `protocol.ts`, `view-source.ts`
+- `plugins/browser/src/ui/`: `browser-feed.ts`, `browser-panel.component.html`, `browser-panel.component.spec.ts`, `browser-panel.component.ts`, `index.ts`, `theme.ts`
+- `plugins/browser/src/ui/components/harness-browser-chrome-install/`: `README.md`, `harness-browser-chrome-install.component.html`, `harness-browser-chrome-install.component.scss`, `harness-browser-chrome-install.component.spec.ts`, `harness-browser-chrome-install.component.ts`, `theme.ts`
+- `plugins/browser/src/ui/helpers/`: `feed.spec.ts`, `install-flow.spec.ts`, `install-flow.ts`
+- `plugins/browser/src/ui/transport/`: `browser-install-feed.ts`
+- `src/frontend/`: `angular.json`, `tsconfig.spec.json`
+- `src/frontend/src/assets/i18n/`: `en.json`, `pt.json`
+- `tests/integration/server/`: `browser-plugin-boot.test.ts`, `browser-plugin-install.test.ts`, `browser-plugin-real-chrome.test.ts`, `browser-plugin-real-install.test.ts`, `browser-plugin-restart.test.ts`, `browser-plugin-support.ts`, `browser-plugin-view.test.ts`
+- `tests/unit/plugins/browser/`: `docs.test.ts`, `install.test.ts`, `platform.test.ts`, `structure.test.ts`, `texts.test.ts`
+- `tests/unit/plugins/browser/backend/`: `bundle.test.ts`, `chrome-resolver.test.ts`, `fakes.ts`, `runtime.test.ts`, `tools.test.ts`, `views.test.ts`
+- `tests/unit/plugins/browser/backend/fixtures/`: `shop-page.json`
+- `workdocs/ai/specs/features/browser-backend/`: `REPORT.md`, `checks.md`, `plan.md`
+- `workdocs/ai/specs/features/browser-backend/evidence/`: `BASELINE.md`, `DSH-MAP.md`
+
 ## Evidence index
 
 - `evidence/DSH-MAP.md` — dsh file:function → decaf map, divergences D1–D13, not-ported list.
@@ -248,3 +649,4 @@ was built and is not in the spec-lean schema. Reused for the backend scope:
 - `evidence/INSTALLER-CONTEXT.md` — playwright-core@1.65.0 installer/registry/CLI facts, dsh chrome-install facts, verified vs unverified manual commands.
 - `evidence/PROPOSALS.md` — P1/P2/P3 proposals from the one fix-proposal subagent.
 - `evidence/BASELINE.md`, `evidence/baseline-raw.log` — baseline gates and raw output.
+- `evidence/ui/`: pictures of the no-chrome screen in the running app.

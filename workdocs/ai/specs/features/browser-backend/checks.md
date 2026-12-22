@@ -4,7 +4,7 @@ Build: npx tsc -p tsconfig.json --noEmit; npx tsc -p plugins/browser/tsconfig.js
 Run unit: NODE_OPTIONS="--experimental-vm-modules" npx jest --testPathPatterns="tests/unit/plugins/browser" --runInBand --verbose
 Run integration: NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks" npx jest --testPathPatterns="tests/integration/server/browser-plugin" --runInBand --verbose
 Run ui: npx vitest run plugins/browser/src/ui/helpers --cache=false --reporter=verbose
-Run panel: NO_COLOR=1 npm run test:frontend -- ../../plugins/browser/src/ui/browser-panel.component.spec.ts ../../plugins/browser/src/ui/components/harness-browser-chrome-install/harness-browser-chrome-install.component.spec.ts
+Run panel: NO_COLOR=1 npm run test:frontend -- ../../../plugins/browser/src/ui/browser-panel.component.spec.ts ../../../plugins/browser/src/ui/components/harness-browser-chrome-install/harness-browser-chrome-install.component.spec.ts
 Plan: workdocs/ai/specs/features/browser-backend/plan.md
 
 69 checks in 13 slices · 9 one-way doors · 0 open, of which 0 block
@@ -299,3 +299,6 @@ Proof: run panel | ✓ harness-browser-chrome-install.component.spec.ts [C69]
 - **Boundary:** plan and checks frozen at base `c8730ab`; amended 2026-12-18 at base `4204e5e`; no source file edited
 - **Abandoned:** none
 - **Walked:** panel states exist (no-chrome Download/Advanced, install progress and deps command/fallback); no binding capture, so no picture proof
+- **Closed (2026-12-21, build):** C1-C69, each with its proof passing at the build head; outputs in `REPORT.md` `## Implementation`
+- **Corrected in the build:** the `Run panel` paths are relative to `src/frontend/src`, so they need `../../../`; with `../../` the runner answers "No tests found". No check claim changed
+- **Not run:** the real download behind `BROWSER_REAL_INSTALL=1` (C50, second proof) is skipped by default, as planned
