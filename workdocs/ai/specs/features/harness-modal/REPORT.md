@@ -199,3 +199,39 @@ New component: there is no BEFORE. They carry the translated labels.
 `IHarnessModalTheme`, `harnessModalTheme`, `HarnessModalSize`, `IHarnessModalSectionTheme`,
 `harnessModalSectionTheme`, `IModalLayer`, `pushModalLayer`, `removeModalLayer`, `isTopModalLayer`,
 `modalLayerCount`, `resetModalLayers`, `IModalSize`, `resizeModal`.
+
+## Fix round 1
+
+**Finding (Major):** a resize drag interrupted by fullscreen never ended. The drag was cleared only by
+a release on the handle or by closing; when the handle left the DOM mid-drag, the release never
+arrived, so `data-resizing` stayed, hovering the handle resized the dialog and the next drag was refused.
+
+**Fix:** an effect ends the drag whenever `canResize()` is `false`, which covers fullscreen and a
+mid-drag change of `size`, `resizable` or `headless`. Release, close and this effect now share one
+`endDrag()`. The size reached before the interruption is kept.
+
+| Commit | Content |
+| --- | --- |
+| `a52d9e7` | Failing spec first: 4 cases, one per cause |
+| `3dabb62` | Fix and component README |
+
+Spec before the fix, then after:
+
+```text
+      Tests  4 failed | 53 passed (57)
+      Tests  57 passed (57)
+```
+
+Reviewer's scripts on the rebuilt probe page (`evidence/fix1-review-head-*.log`):
+
+| Measure | Before | After |
+| --- | --- | --- |
+| `data-resizing` after the interrupted release | present | absent |
+| width while hovering with no button held | 542, 519, 525.5 | 542, 542, 542 |
+| next drag of +80 | 542 to 527 | 542 to 622 |
+
+The live scenario was repeated with the same results as before. C35 (18 tests), both `tsc`, `eslint` and
+the structure checks pass. `check_proofs.py` at `3dabb62`: 45 proofs pass, 0 fail; it exits 1 only because the
+tree holds other tasks' changes and this spec's uncommitted `evidence/`.
+
+**Documented symbols:** `endDrag` (private), new.

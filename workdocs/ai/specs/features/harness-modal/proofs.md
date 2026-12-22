@@ -1,7 +1,7 @@
 # harness-modal proofs
 
-**HEAD**: 4d4880c
-**Tree**: dirty - AGENTS.md, workdocs/ai/specs/features/harness-modal/evidence/
+**HEAD**: 3dabb62
+**Tree**: dirty - AGENTS.md, PARITY.md, plugins/browser/src/backend/bundle.ts, plugins/browser/src/backend/cdp/client.ts, plugins/browser/src/backend/dom/service.ts
 **Shell**: /bin/sh
 **Result**: 45 pass, 0 fail
 
@@ -58,41 +58,41 @@
 `Run unit` - exit 0
 
 ```
- ✓ |harness-client| ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > size, fullscreen and resize > [C26] lets a smaller inner box win over the minimum on a drag 15ms
- ✓ |harness-client| ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > size, fullscreen and resize > [C26] ignores other pointers and secondary buttons 17ms
- ✓ |harness-client| ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > size, fullscreen and resize > [C27] marks the drag until pointerup 15ms
- ✓ |harness-client| ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > size, fullscreen and resize > [C27] marks the drag until pointercancel 14ms
- ✓ |harness-client| ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > size, fullscreen and resize > [C30] stays open when a drag is released over the mask 14ms
- ✓ |harness-client| ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > size, fullscreen and resize > [C11] reopens windowed and at the preset size 19ms
+ ✓ |harness-client| ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > size, fullscreen and resize > [C27] ends a drag whose handle is removed by fullscreen, and accepts the next one 30ms
+ ✓ |harness-client| ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > size, fullscreen and resize > [C27] ends a drag whose handle is removed by size="full", and accepts the next one 29ms
+ ✓ |harness-client| ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > size, fullscreen and resize > [C27] ends a drag whose handle is removed by resizable off, and accepts the next one 31ms
+ ✓ |harness-client| ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > size, fullscreen and resize > [C27] ends a drag whose handle is removed by headless, and accepts the next one 31ms
+ ✓ |harness-client| ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > size, fullscreen and resize > [C30] stays open when a drag is released over the mask 18ms
+ ✓ |harness-client| ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > size, fullscreen and resize > [C11] reopens windowed and at the preset size 21ms
  ✓ |harness-client| ui/harness/modal/harness-modal/harness-modal.component.spec.ts > DcfHarnessModalComponent > size, fullscreen and resize > [C28] uses only harness tokens or light and dark pairs for colours 1ms
 
  Test Files  4 passed (4)
-      Tests  53 passed (53)
-   Start at  22:21:30
-   Duration  2.89s (transform 2.37s, setup 672ms, import 3.64s, tests 561ms, environment 1.17s)
+      Tests  57 passed (57)
+   Start at  22:28:59
+   Duration  3.26s (transform 2.55s, setup 792ms, import 3.91s, tests 735ms, environment 1.26s)
 
 
-vite-runner memory (8 workers): min: 0.7 GB, avg: 1.9 GB, max: 3.2 GB
+vite-runner memory (8 workers): min: 0.6 GB, avg: 1.8 GB, max: 3.2 GB
 ```
 
 `Run regression` - exit 0
 
 ```
- ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > does not cancel while a creation is in flight 9ms
- ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > resets the form each time it reopens 15ms
- ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > browses folders: lists directories, goes in and up, uses one and creates one 18ms
- ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > shows a browser alert when listing fails 12ms
- ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > renders every theme slot through the DOM 14ms
- ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > exposes the IDecafComponent surface 9ms
- ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > follows the media service dark palette and honours enableDarkMode 8ms
+ ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > does not cancel while a creation is in flight 13ms
+ ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > resets the form each time it reopens 25ms
+ ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > browses folders: lists directories, goes in and up, uses one and creates one 33ms
+ ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > shows a browser alert when listing fails 16ms
+ ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > renders every theme slot through the DOM 17ms
+ ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > exposes the IDecafComponent surface 11ms
+ ✓ |harness-client| ui/harness/workspaces/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec.ts > DcfHarnessNewWorkspaceDialogComponent > follows the media service dark palette and honours enableDarkMode 13ms
 
  Test Files  1 passed (1)
       Tests  18 passed (18)
-   Start at  22:21:43
-   Duration  2.58s (transform 1.15s, setup 182ms, import 1.71s, tests 315ms, environment 277ms)
+   Start at  22:29:15
+   Duration  3.36s (transform 1.51s, setup 224ms, import 2.24s, tests 453ms, environment 314ms)
 
 
-vite-runner memory (8 workers): min: 0.7 GB, avg: 1.9 GB, max: 2.9 GB
+vite-runner memory (8 workers): min: 0.6 GB, avg: 1.9 GB, max: 2.9 GB
 ```
 
 `node -e "for(const l of ['en','pt']){const m=require('./src/frontend/src/assets/i18n/'+l+'.json').harness.moda` - exit 0
@@ -128,7 +128,7 @@ chunk-NXSOUE6S.js   | ion-item_8-entry   |  68.52 kB |
 chunk-F4EAOP7P.js   | index              |  64.98 kB | 
 ...and 99 more lazy chunks files. Use "--verbose" to show all the files.
 
-Application bundle generation complete. [10.022 seconds] - 2026-12-22T01:21:57.065Z
+Application bundle generation complete. [11.228 seconds] - 2026-12-22T01:29:30.736Z
 
 Output location: /home/demerson/development/pdm/harness/dist/harness-modal-probe
 ```
