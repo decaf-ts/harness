@@ -133,11 +133,27 @@ export function renderSkillCatalog(catalog: readonly SkillSummary[]): string {
 }
 
 /**
+ * @description Neutralize envelope tags inside a skill body
+ * @summary Escapes the `<` of the block's own opening and closing
+ * `skill_content`/`skill_instructions` tags so a body cannot close the
+ * envelope early. Every other `<` and `&` in the body stays as written.
+ * @param {string} content - the raw skill instructions body.
+ * @return {string} the body with envelope tags neutralized.
+ * @function neutralizeSkillEnvelope
+ * @category Tools
+ */
+export function neutralizeSkillEnvelope(content: string): string {
+  return content.replace(/<(?=\/?skill_(?:content|instructions)\b)/gi, "&lt;");
+}
+
+/**
  * @description Render a loaded skill as a `<skill_content>` block
  * @summary Emits the resource guidance followed by the full skill instructions.
  * When the skill has a `SKILL.md` path, the base directory (the path with the
  * trailing `/SKILL.md` removed) is reported; otherwise the owning layer is named.
- * Names and source labels are attribute/text-escaped.
+ * Names and source labels are attribute/text-escaped. The body is printed raw
+ * except that its own envelope opening/closing tags are neutralized so code in
+ * a skill keeps its `<` and `&`.
  * @param {Object} skill - the loaded skill: `name`, `source`, and `content`
  * strings plus an optional `path` string pointing at its `SKILL.md`.
  * @returns {string} the skill content markup.
@@ -165,7 +181,7 @@ export function renderSkillContent(skill: {
     "</skill_resources>",
     "",
     "<skill_instructions>",
-    skill.content,
+    neutralizeSkillEnvelope(skill.content),
     "</skill_instructions>",
     "</skill_content>",
   ].join("\n");
@@ -185,9 +201,11 @@ const SKILL_TOOL_PARAMETERS: JsonSchema = {
 
 /**
  * @description Built-in `skill` tool backed by a skill registry
- * @summary With no name it returns the `<available_skills>` catalog and exposes
- * catalog data plus composer slash commands in `meta`. With a name it validates
- * kebab-case, loads the winning skill, and returns its `<skill_content>` block.
+ * @summary With no name it returns the `<available_skills>` catalog of
+ * model-invocable skills and exposes catalog data plus composer slash commands
+ * in `meta`. With a name it validates kebab-case, loads the winning skill,
+ * rejects a skill whose `modelInvocable` is false, and returns its
+ * `<skill_content>` block.
  * @class SkillTool
  * @extends Tool
  * @category Tools
@@ -226,22 +244,28 @@ export class SkillTool extends Tool {
 
   /**
    * @description List the skill catalog or load one skill
-   * @summary An omitted, `null`, or empty `name` lists the catalog and returns
-   * `skills`, `commands`, and `sessionId` metadata. Otherwise the name must be
-   * kebab-case; the loaded skill's name, source, path, and invocation are
-   * returned in `meta`.
+   * @summary An omitted, `null`, or empty `name` lists the model-invocable
+   * catalog and returns `skills`, `commands`, and `sessionId` metadata.
+   * Otherwise the name must be kebab-case; a skill with
+   * `modelInvocable: false` is rejected as not available for model invocation.
+   * The loaded skill's name, source, path, and invocation are returned in
+   * `meta`.
    * @param {Record<string, any>} args - optional `name`.
    * @param {ToolExecutionContext} context - supplies the session id.
    * @returns {Promise<ToolOutput>} the catalog or skill content markup.
-   * @throws {SkillError} when the name is not kebab-case or the skill is unknown
-   * or disappeared while loading (`SKILL_NOT_FOUND`, 404).
+   * @throws {SkillError} when the name is not kebab-case, the skill is unknown
+   * or disappeared while loading (`SKILL_NOT_FOUND`, 404), or the skill is not
+   * model-invocable (`SKILL_NOT_MODEL_INVOCABLE`, 403).
    */
   async execute(
     args: Record<string, any>,
     context: ToolExecutionContext
   ): Promise<ToolOutput> {
     if (args.name === undefined || args.name === null || args.name === "") {
-      const catalog = await this.skills.catalog();
+      const snapshot = await this.skills.snapshot();
+      const catalog = snapshot.skills.filter(
+        (entry) => entry.invocation.modelInvocable
+      );
       return {
         content: renderSkillCatalog(catalog),
         meta: { skills: catalog, commands: skillSlashCommands(catalog), sessionId: context.sessionId },
@@ -254,6 +278,13 @@ export class SkillTool extends Tool {
       );
     }
     const skill = await this.skills.load(name);
+    if (!skill.invocation.modelInvocable) {
+      throw new SkillError(
+        `Skill "${name}" is not available for model invocation`,
+        "SKILL_NOT_MODEL_INVOCABLE",
+        403
+      );
+    }
     return {
       content: renderSkillContent(skill),
       meta: {

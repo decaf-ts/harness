@@ -61,6 +61,7 @@ interface SkillsServiceLike {
 
 interface PublisherLike {
   digestFor(sessionId: string): string | undefined;
+  refreshAll(): Promise<void>;
 }
 
 async function service<T>(key: string): Promise<T> {
@@ -221,17 +222,16 @@ describe("harness server integration: skills parity", () => {
     expect(after.body.values.skills).toEqual(storedBefore);
   });
 
-  it("[C22] saving excludedSkills changes the next catalog without restart and survives a server restart", async () => {
+  it("[C22] saving excludedSkills and a description cap changes the next catalog without restart and survives a server restart", async () => {
     await resetSkills();
     const sessionId = await createSession("catalog settings");
     await sendAndWait(sessionId, "hello");
-    const publisher = await service<PublisherLike>("harness-skill-catalog");
-    await waitFor(
-      () => Promise.resolve(publisher.digestFor(sessionId)),
-      (digest) => typeof digest === "string" && digest.length === 64,
-      8000,
-      25
-    );
+    const catalogs = await catalogEvents(sessionId);
+    expect(catalogs).toHaveLength(1);
+    expect(catalogs[0].payload.initial).toBe(true);
+    expect(catalogs[0].payload.complete).toBe(true);
+    expect(catalogs[0].payload.message.content).toContain("`review`");
+    expect(catalogs[0].payload.message.content).toContain("`review-pr`");
 
     const saved = await saveSkills({
       catalogDescriptionMaxLength: 10,
@@ -248,13 +248,21 @@ describe("harness server integration: skills parity", () => {
 
     const updated = await waitFor(
       () => catalogEvents(sessionId),
-      (events) => events.length >= 1,
+      (events) => events.length >= 2,
       8000,
       25
     );
     const latest = updated[updated.length - 1];
+    expect(latest.payload.initial).toBe(false);
+    expect(latest.payload.complete).toBe(true);
     expect(latest.payload.message.content).not.toContain("`review`");
-    expect(latest.payload.message.content).toContain("`review-pr`");
+    expect(latest.payload.message.content).toContain(
+      "- `review-pr`: Review th…"
+    );
+    expect(
+      latest.payload.catalog.find((entry: any) => entry.name === "review-pr")
+        ?.description
+    ).toBe("Review th…");
 
     await restartServer();
 
@@ -266,6 +274,15 @@ describe("harness server integration: skills parity", () => {
       customRoots: [],
       watch: true,
     });
+    const freshSession = await createSession("catalog after restart");
+    await sendAndWait(freshSession, "hello");
+    const freshCatalogs = await catalogEvents(freshSession);
+    expect(freshCatalogs).toHaveLength(1);
+    expect(freshCatalogs[0].payload.initial).toBe(true);
+    expect(freshCatalogs[0].payload.message.content).not.toContain("`review`");
+    expect(freshCatalogs[0].payload.message.content).toContain(
+      "- `review-pr`: Review th…"
+    );
     await resetSkills();
   });
 
@@ -615,5 +632,100 @@ describe("harness server integration: skills parity", () => {
       modelInvocable: true,
       userInvocable: false,
     });
+  });
+
+  it("[C6] the first request is preceded by one initial catalog and later turns or a restart append none", async () => {
+    await resetSkills();
+    const sessionId = await createSession("initial catalog");
+    await sendAndWait(sessionId, "hello");
+    const events = await eventsOf(sessionId);
+    const catalogs = events.filter(
+      (event) => event.type === "skills/catalog-update"
+    );
+    expect(catalogs).toHaveLength(1);
+    expect(catalogs[0].payload.initial).toBe(true);
+    expect(catalogs[0].payload.complete).toBe(true);
+    expect(
+      catalogs[0].payload.catalog.map((entry: any) => entry.name)
+    ).toEqual(["only-model", "review", "review-pr"]);
+    const firstUserIndex = events.findIndex(
+      (event) => event.type === "user/message"
+    );
+    const firstRequestIndex = events.findIndex(
+      (event) => event.type === "request/header"
+    );
+    expect(catalogs[0].seq).toBeLessThan(events[firstUserIndex].seq);
+    expect(catalogs[0].seq).toBeLessThan(events[firstRequestIndex].seq);
+
+    await sendAndWait(sessionId, "second turn");
+    expect(await catalogEvents(sessionId)).toHaveLength(1);
+
+    await restartServer();
+    await sendAndWait(sessionId, "after restart");
+    expect(await catalogEvents(sessionId)).toHaveLength(1);
+  });
+
+  it("[C10] complete discovery with zero model-invocable skills appends no catalog, and removing every skill appends an empty catalog", async () => {
+    await resetSkills();
+    const sessionId = await createSession("published catalog");
+    await sendAndWait(sessionId, "hello");
+    expect(await catalogEvents(sessionId)).toHaveLength(1);
+
+    const harnessSkills = join(workspaceRoot, ".harness", "skills");
+    const projectAgentsSkills = join(workspaceRoot, ".agents", "skills");
+    const removals = [
+      join(harnessSkills, "review"),
+      join(harnessSkills, "review-pr"),
+      join(harnessSkills, "only-model"),
+      join(projectAgentsSkills, "only-user"),
+    ];
+    for (const directory of removals) {
+      rmSync(directory, { recursive: true, force: true });
+    }
+    const publisher = await service<PublisherLike>("harness-skill-catalog");
+    await publisher.refreshAll();
+    const afterRemoval = await waitFor(
+      () => catalogEvents(sessionId),
+      (events) => events.some((event) => event.payload.catalog.length === 0),
+      8000,
+      25
+    );
+    const empty = afterRemoval[afterRemoval.length - 1];
+    expect(empty.payload.initial).toBe(false);
+    expect(empty.payload.complete).toBe(true);
+    expect(empty.payload.catalog).toEqual([]);
+    expect(empty.payload.message.content).toContain(
+      "Do not use names from earlier skill catalogs."
+    );
+
+    const emptySession = await createSession("complete empty");
+    await sendAndWait(emptySession, "hello");
+    expect(await catalogEvents(emptySession)).toHaveLength(0);
+
+    writeSkill(
+      harnessSkills,
+      "review",
+      "description: Review staged changes carefully and report defects.\n",
+      "REVIEW BODY"
+    );
+    writeSkill(
+      harnessSkills,
+      "review-pr",
+      "description: Review the pull request against every repository rule.\n",
+      "Follow the PR review checklist."
+    );
+    writeSkill(
+      join(workspaceRoot, ".agents", "skills"),
+      "only-user",
+      "description: Only the user may invoke this skill.\ndisable-model-invocation: true\n",
+      "ONLY USER BODY"
+    );
+    writeSkill(
+      harnessSkills,
+      "only-model",
+      "description: Only the model may invoke this skill.\nuser-invocable: false\n",
+      "ONLY MODEL BODY"
+    );
+    await resetSkills();
   });
 });
