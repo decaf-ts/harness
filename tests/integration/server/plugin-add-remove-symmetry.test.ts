@@ -68,6 +68,18 @@ function realPlugins(): RealPlugin[] {
   return plugins.sort((left, right) => left.name.localeCompare(right.name));
 }
 
+/**
+ * Settings entries registered through `registerAlways`: they stay served, and catalogued, after
+ * their plugin is disabled. The list is exact, so any other entry left behind fails the test.
+ */
+const ALWAYS_SERVED: readonly string[] = [
+  "browser:model:BrowserSettings",
+  "files:controller:FilesSettingsController",
+  "files:model:FilesSettings",
+  "workflow:controller:WorkflowSettingsController",
+  "workflow:model:WorkflowPreferences",
+];
+
 interface CatalogBody {
   catalogRevision: number;
   panels: Array<Record<string, any>>;
@@ -133,9 +145,10 @@ function flattenCatalog(catalog: CatalogBody): Map<string, string> {
   return entries;
 }
 
-/** Content-only signature: deliberately excludes `catalogRevision`. */
-function contentSignature(catalog: CatalogBody): string {
+/** Content-only signature: deliberately excludes `catalogRevision` and the `ignored` keys. */
+function contentSignature(catalog: CatalogBody, ignored: readonly string[] = []): string {
   return [...flattenCatalog(catalog).entries()]
+    .filter(([key]) => !ignored.includes(key))
     .map(([key, value]) => `${key}=${value}`)
     .sort()
     .join("\n");
@@ -274,6 +287,7 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
     async () => {
       const report = newReport();
       const plugins = realPlugins();
+      const keptKeys: string[] = [];
 
       for (const plugin of plugins) {
         const before = await readCatalog(baseUrl);
@@ -309,6 +323,9 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
         const afterEntries = flattenCatalog(after);
         const addedKeys = differences(beforeEntries, afterEntries);
         const expectedContribution = addedKeys.length > 0;
+        const kept = addedKeys.filter((key) => ALWAYS_SERVED.includes(key));
+        const removable = addedKeys.filter((key) => !ALWAYS_SERVED.includes(key));
+        keptKeys.push(...kept);
         const enabledChanges = [...changes];
 
         if (expectedContribution) {
@@ -384,20 +401,20 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
             `disable ${plugin.name} bumps catalogRevision`
           );
           report.assertToEqual(
-            addedKeys,
+            removable,
             removedKeys,
-            `disable ${plugin.name} removes exactly the entries enable added`
+            `disable ${plugin.name} removes exactly the entries enable added, except the always-served ones`
           );
           report.assertToEqual(
-            addedKeys,
+            removable,
             unionIds(disabledChanges, "removed"),
             `disable ${plugin.name} delta shape matches removed entries`
           );
           for (const key of addedKeys) {
             report.assertToBe(
-              false,
+              kept.includes(key),
               finalEntries.has(key),
-              `disable ${plugin.name} removed ${key} from the catalog`
+              `disable ${plugin.name} keeps ${key} only when it is always served`
             );
           }
           const revalidated = await request<CatalogBody>(
@@ -411,9 +428,9 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
           const revalidatedEntries = flattenCatalog(revalidated.body);
           for (const key of addedKeys) {
             report.assertToBe(
-              false,
+              kept.includes(key),
               revalidatedEntries.has(key),
-              `stale ?rev response omits removed ${key} for ${plugin.name}`
+              `stale ?rev response keeps ${key} for ${plugin.name} only when it is always served`
             );
           }
         } else {
@@ -426,7 +443,7 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
 
         report.assertToBe(
           beforeSignature,
-          contentSignature(final),
+          contentSignature(final, kept),
           `catalog content for ${plugin.name} returns to the pre-enable snapshot`
         );
         report.assertToBe(
@@ -435,6 +452,12 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
           `pre-enable snapshot for ${plugin.name} is stable`
         );
       }
+
+      report.assertToEqual(
+        [...ALWAYS_SERVED],
+        keptKeys.sort(),
+        "every listed always-served entry was contributed and kept"
+      );
 
       await submitReport(reporter, report, {
         status: 200,
