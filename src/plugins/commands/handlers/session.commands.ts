@@ -1,4 +1,8 @@
 import { recordFeedback } from "../../../core/session/feedback";
+import {
+  loadFflate,
+  SESSION_EXPORT_UNAVAILABLE_MESSAGE,
+} from "../../../core/session/export";
 import type { CommandInvocation, CommandResult } from "../types";
 
 function callArgs(context: unknown): any[] {
@@ -303,16 +307,18 @@ export function createFeedbackCommandHandler(
 
 /**
  * @description Build the `/export` command handler
- * @summary Returns the download reference to `GET /sessions/:id/export` for
- * the invoking session; a path argument is refused with the dsh copy.
- * @return {function(CommandInvocation): CommandResult} the handler.
+ * @summary A path argument is refused with the dsh copy. Otherwise the
+ * optional `fflate` archive writer is checked on demand: when it is missing
+ * the handler answers with the clear install message, and when present it
+ * returns the download reference to `GET /sessions/:id/export`.
+ * @return {function(CommandInvocation): Promise<CommandResult>} the handler.
  * @function createExportCommandHandler
  * @category Commands
  */
 export function createExportCommandHandler(): (
   invocation: CommandInvocation
-) => CommandResult {
-  return (invocation) => {
+) => Promise<CommandResult> {
+  return async (invocation) => {
     if (invocation.rawInput.trim().length > 0) {
       return {
         kind: "error",
@@ -322,6 +328,11 @@ export function createExportCommandHandler(): (
     const sessionId = invocation.sessionId;
     if (!sessionId) {
       return { kind: "error", text: "The export command requires a session." };
+    }
+    try {
+      await loadFflate();
+    } catch {
+      return { kind: "error", text: SESSION_EXPORT_UNAVAILABLE_MESSAGE };
     }
     return {
       kind: "success",

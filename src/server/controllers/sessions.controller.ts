@@ -10,10 +10,11 @@ import {
   Query,
   Res,
   Sse,
+  StreamableFile,
   UseGuards,
 } from "@nestjs/common";
 import type { MessageEvent } from "@nestjs/common";
-import { DecafRequestContext } from "@decaf-ts/for-nest";
+import { DecafRequestContext, Service } from "@decaf-ts/for-nest";
 import { Observable } from "rxjs";
 import type { Session, SessionEvent } from "../../shared/session/models";
 import { HarnessError } from "../../shared/errors";
@@ -36,6 +37,7 @@ import {
 } from "../services/SessionsApiService";
 import type { SessionGraphSignal } from "../../core/session/graphInvolvement";
 import { CommandDispatcherService } from "../services/CommandDispatcherService";
+import { SessionExportService } from "../services/SessionExportService";
 import type {
   CommandDispatchRequest,
   CommandDispatchResult,
@@ -44,9 +46,16 @@ import type {
   CommandDescriptor,
   CommandExecution,
 } from "../../shared/commands/types";
+import { isFeedbackCategory } from "../../shared/commands/types";
+import { recordFeedback } from "../../core/session/feedback";
+import type { SessionLogService } from "../../core/session/SessionLogService";
 
 interface StatusWriter {
   status(code: number): unknown;
+}
+
+interface ResponseWriter extends StatusWriter {
+  setHeader(name: string, value: string | number): unknown;
 }
 
 /**
@@ -64,7 +73,9 @@ export class SessionsController {
     private readonly context: DecafRequestContext,
     private readonly sessions: SessionsApiService,
     private readonly bridge: SseBridgeService,
-    private readonly commands: CommandDispatcherService
+    private readonly commands: CommandDispatcherService,
+    private readonly exporter: SessionExportService,
+    @Service("harness-sessions") private readonly sessionLog?: SessionLogService
   ) {}
 
   /**
@@ -329,6 +340,93 @@ export class SessionsController {
       },
       this.context
     );
+  }
+
+  /**
+   * @description Export one session as a ZIP archive
+   * @summary Answers `application/zip` named `harness-session-<id>.zip`
+   * holding `session.jsonl`, `subagents/<id>.jsonl` and `attachments/<sha256>`.
+   * The archive writer is loaded on demand; without the optional `fflate`
+   * package this route answers 501 naming the package to install.
+   * @param {string} id - the session id.
+   * @param {ResponseWriter} response - response writer setting the archive headers.
+   * @return {Promise<StreamableFile>} the archive bytes.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Get(":id/export")
+  async exportSession(
+    @Param("id") id: string,
+    @Res({ passthrough: true }) response: ResponseWriter
+  ): Promise<StreamableFile> {
+    const archive = await this.exporter.exportSession(id, this.context);
+    response.setHeader("Content-Type", archive.contentType);
+    response.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${archive.filename}"`
+    );
+    response.setHeader("Content-Length", archive.bytes.byteLength);
+    return new StreamableFile(Buffer.from(archive.bytes));
+  }
+
+  /**
+   * @description Record a session feedback remark from a dialog surface
+   * @summary Validates the optional category and description and appends one
+   * `feedback/record` event with `source: 'dialog'`; no `command/*` event is
+   * written.
+   * @param {string} id - the session id.
+   * @param {Object} body - optional category and description.
+   * @return {Promise<{ seq: number }>} the appended event sequence.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Post(":id/feedback")
+  async recordSessionFeedback(
+    @Param("id") id: string,
+    @Body() body: { category?: unknown; description?: unknown } = {}
+  ): Promise<{ seq: number }> {
+    const category = body?.category;
+    if (category !== undefined && !isFeedbackCategory(category)) {
+      throw new HarnessError(
+        `Unknown feedback category "${String(category)}"`,
+        "ValidationError",
+        400
+      );
+    }
+    const description = body?.description;
+    if (description !== undefined && typeof description !== "string") {
+      throw new HarnessError(
+        "Feedback description must be a string",
+        "ValidationError",
+        400
+      );
+    }
+    if (typeof description === "string" && description.length > 8_000) {
+      throw new HarnessError(
+        "Feedback description must be at most 8000 characters",
+        "ValidationError",
+        400
+      );
+    }
+    await this.sessions.get(id, this.context);
+    if (!this.sessionLog) {
+      throw new HarnessError(
+        "Session feedback storage is unavailable",
+        "SessionFeedbackUnavailableError",
+        503
+      );
+    }
+    const seq = await recordFeedback(
+      this.sessionLog,
+      id,
+      {
+        ...(category !== undefined ? { category } : {}),
+        ...(description !== undefined ? { description } : {}),
+        source: "dialog",
+      },
+      this.context
+    );
+    return { seq };
   }
 
   /**

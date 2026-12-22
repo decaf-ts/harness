@@ -91,8 +91,10 @@ import { RunnerService } from "./services/RunnerService";
 import { BudgetService } from "./services/BudgetService";
 import { SkillsApiService } from "./services/SkillsApiService";
 import { CommandDispatcherService } from "./services/CommandDispatcherService";
+import { SessionExportService } from "./services/SessionExportService";
 import { TaskRoutingService } from "../core/task/TaskRoutingService";
 import type { SessionLogService } from "../core/session/SessionLogService";
+import type { AttachmentService } from "../core/attachment/AttachmentService";
 import type { CostService } from "../core/cost/CostService";
 
 function tryService<T>(key: string): T | undefined {
@@ -391,6 +393,17 @@ export function createHarnessServerModule(
           }),
         inject: [PluginLoaderService],
       },
+      {
+        provide: SessionExportService,
+        useFactory: () =>
+          new SessionExportService({
+            sessions: requireService<SessionLogService>(
+              "harness-sessions",
+              "session log"
+            ),
+            attachments: tryService<AttachmentService>("harness-attachments"),
+          }),
+      },
     ],
     exports: [
       SessionsApiService,
@@ -404,6 +417,7 @@ export function createHarnessServerModule(
       ContributionRegistry,
       TaskRoutingService,
       CommandDispatcherService,
+      SessionExportService,
     ],
   };
 }

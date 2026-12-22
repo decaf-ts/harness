@@ -253,6 +253,7 @@
     "concurrently": "^10.1.0",
     "echarts": "^6.1.0",
     "elkjs": "^0.12.1",
+    "fflate": "^0.8.4",
     "flatpickr": "^4.6.13",
     "jest-environment-jsdom": "^30.5.2",
     "jsdom": "^28.1.0",
@@ -260,6 +261,14 @@
     "tailwindcss": "^4.3.5",
     "typescript": "6.0.3",
     "vitest": "^4.1.12"
+  },
+  "peerDependencies": {
+    "fflate": "^0.8.4"
+  },
+  "peerDependenciesMeta": {
+    "fflate": {
+      "optional": true
+    }
   },
   "overrides": {
     "cross-spawn": "^7.1.2",
