@@ -24,6 +24,7 @@ import type {
   Tool,
   ToolCall,
   ToolDefinition,
+  ToolExecutionContext,
   ToolErrorInfo,
   ToolResult,
 } from "./Tool";
@@ -484,7 +485,7 @@ export class ToolRegistry extends Service {
     const started = Date.now();
     const tool = this.tools.get(call.name);
     let result: ToolResult;
-    let granted: ToolPipelineContext["escalation"];
+    let granted: ToolExecutionContext["sandboxGrant"];
     const definition: ToolDefinition =
       tool?.definition() ?? {
         name: call.name,
@@ -519,7 +520,7 @@ export class ToolRegistry extends Service {
         if (pre?.ask && decision?.kind !== "deny") {
           decision = await resolvePendingAsk(pre, this.config.approvalHandler);
           // The wider mode is granted by the answer to this very prompt.
-          if (!decision) granted = pre.escalation;
+          if (!decision) granted = pre.escalation?.mode;
         }
         result =
           decision && decision.kind === "deny"
@@ -567,7 +568,7 @@ export class ToolRegistry extends Service {
     timeoutMs: number | undefined,
     deadline: ToolDeadline | undefined,
     batchSignal: AbortSignal | undefined,
-    sandboxGrant: ToolPipelineContext["escalation"],
+    sandboxGrant: ToolExecutionContext["sandboxGrant"],
     ...args: MaybeContextualArg<any>[]
   ): Promise<ToolResult> {
     const started = Date.now();

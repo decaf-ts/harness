@@ -130,6 +130,24 @@ describe("harness server integration: one call, approved, in a wider mode", () =
     expect(existsSync(made("two"))).toBe(false);
   });
 
+  it("keeps saying it runs unconfined when a later listener asks too", async () => {
+    const bus = await libService<any>("harness-event-bus");
+    const dispose = bus.register("tools/pre-execute", "bail", (payload: any) => {
+      payload.ask = { reason: "a hook asks" };
+      return undefined;
+    });
+    try {
+      const id = await newSession();
+      const call = mkdir(id, "hooked", WIDER);
+      const asked = await answer(id, false);
+      expect(asked.reason).toContain("without isolation");
+      expect(asked.reason).toContain("a hook asks");
+      await call;
+    } finally {
+      dispose();
+    }
+  });
+
   it("runs nothing when the user refuses or does not answer", async () => {
     const id = await newSession();
     const denied = mkdir(id, "denied", WIDER);

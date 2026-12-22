@@ -392,7 +392,7 @@ export class PermissionPresetService extends Service {
     tool: { name: string };
     call: { args?: unknown };
     ask?: { reason?: string };
-    escalation?: SandboxMode;
+    escalation?: { mode: SandboxMode; reason: string };
   }): Promise<"allow" | "ask" | { deny: string } | undefined> {
     if (!payload.sessionId) return undefined;
     const { preset, selected } = await this.effective(payload.sessionId);
@@ -407,7 +407,7 @@ export class PermissionPresetService extends Service {
       }
       if (escalation) {
         payload.ask = { reason: escalation.reason };
-        payload.escalation = escalation.mode;
+        payload.escalation = escalation;
         return "ask";
       }
     }

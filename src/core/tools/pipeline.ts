@@ -85,9 +85,13 @@ export interface ToolPipelineContext {
   ask?: { reason?: string };
   /**
    * Wider sandbox mode the pending ask is for. It reaches the tool only when
-   * that ask is approved.
+   * that ask is approved. Its reason is always part of the prompt, also when a
+   * later listener replaces `ask`.
    */
-  escalation?: "read-only" | "workspace-write" | "danger-full-access";
+  escalation?: {
+    mode: "read-only" | "workspace-write" | "danger-full-access";
+    reason: string;
+  };
 }
 
 /**
@@ -349,7 +353,12 @@ export async function resolvePendingAsk(
   payload: ToolPipelineContext,
   approvalHandler?: ToolApprovalHandler
 ): Promise<ToolGuardDecision | undefined> {
-  const reason = payload.ask?.reason;
+  const asked = payload.ask?.reason;
+  const widening = payload.escalation?.reason;
+  const reason =
+    widening && asked !== widening
+      ? [widening, asked].filter(Boolean).join(" ")
+      : asked;
   if (!approvalHandler) {
     return {
       kind: "deny",
