@@ -27,3 +27,7 @@ Persist first and detect the fast-tier models afterwards, or use a much shorter 
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same
 change that completes it; in a team-mode session the orchestrator's closing commit does it, after
 the reviewer approves.
+
+## Resolution (2026-12-22)
+
+Create and update give the model listing 1.5 s instead of 8 s; a listing that fails keeps the stored fast models when the base URL did not change, and "Test" lists again with the full limit. Name resolution runs before that limit and is not bounded by it. Test: `plugins/providers/tests/unit/providers-service.test.ts`.

@@ -1,0 +1,5 @@
+proved true
+outside intact: OUTSIDE | moved: new
+no-clobber link: EEXIST
+mkdir/rename dir true
+rm ok

@@ -22,6 +22,17 @@ In `@decaf-ts/for-angular`, `src/terminal/components/terminal-emulator/`:
 - `terminal-cursor.ts`: `colorChannels` parses only hex and `rgb()`. An `oklch()` screen colour
   gives a wrong cursor contrast, which is why `--dcf-harness-bg` and `--dcf-harness-fg` are hex.
 
+More gaps found while rewriting the terminal tab (2026-12-22), all worked around in
+`plugins/terminal/src/ui/helpers/emulator-access.ts` through private fields of the component:
+
+- no link provider input, and no access to the selection (copy keys);
+- the custom key handler swallows Tab (`event.key !== 'Tab'`), so programs never get it;
+- `minimumContrastRatio` is fixed at 4.5, so colours a program asks for are changed;
+- no ready event, so the host polls each frame for the private `terminal`;
+- `write` has no completion callback (needed to drop the answers to old questions of a replay).
+
+When they exist, delete `emulator-access.ts`.
+
 ## Suggested start
 
 Add a `palette` input (background, foreground, ANSI colours) applied through `TerminalTheme`,

@@ -303,7 +303,7 @@ With the default `web` profile the server exposes:
 | `/sessions/:id/events` | `GET` | Durable event history (used by client replay) |
 | `/sessions/:id/messages` | `POST` | Enqueue a user message (`content`, `message`, or `input` in the body); returns immediately while the turn runs in the background |
 | `/sessions/:id/fork` | `POST` | Fork the session at a durable message (`{ messageId, title? }`) into a child session at the closing `turn/end` of the message's turn (or the event seq when none), with `origin: "fork"`; returns `{ sessionId, sourceSessionId, boundarySeq }` while the source stays active and listed (`400` unknown message, `404` unknown session) |
-| `/sessions/:id/turns/current/cancel` | `POST` | Abort the currently running turn (`{ reason?: string }`); returns `{ sessionId, cancelled }` (`cancelled: false` when idle, `404` for an unknown session); the agent loop records the cancelled `step/end` and `turn/end` |
+| `/sessions/:id/turns/current/cancel` | `POST` | Abort the currently running turn (`{ reason?: string, messageId?: string }`; with `messageId`, only the turn of that message, running or queued); returns `{ sessionId, cancelled }` (`cancelled: false` when idle, `404` for an unknown session); the agent loop records the cancelled `step/end` and `turn/end` |
 | `/settings` | `GET` / `PUT` | Read / partially update the settings singleton |
 | `/skills` | `GET` | Merged skill catalog |
 | `/skills/:name` | `POST` | Load a skill; save it when the body carries `content` (optional `layer`, default `project`) |

@@ -7,7 +7,7 @@
 
 | Check | Proof | Result |
 | --- | --- | --- |
-| C13 | `run unit / ✓ C13 exclusion rules normalize refuse and restore like dsh` | pass |
+| C13 | `run unit / ✓ C13 exclusion rules normalize refuse and restore` | pass |
 | C9 | `run unit / ✓ C9 search matches names and paths and never enters excluded or hidden directories` | pass |
 | C10 | `run unit / ✓ C10 gitignore applies only inside a git repository` | pass |
 | C11 | `run unit / ✓ C11 search enforces result entry and time budgets and never follows symlinks` | pass |

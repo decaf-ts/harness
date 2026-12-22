@@ -39,3 +39,7 @@ Attach the child to the workspace of its source when a rewind creates it, as `Se
 for a fork. The cause is in the API, which is outside the scope of the client tasks: it is only recorded here.
 
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same change that completes it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.
+
+## Resolution (2026-12-22)
+
+The rewind plugin attaches the child to the workspace of its source, also when a rewind is replayed. Children created before this stay out until replayed. Test: `tests/integration/server/rewind-plugin.test.ts`, STEP 2c.

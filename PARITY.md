@@ -109,7 +109,7 @@ is dropped (§3).
 
 | Upstream (group/pkg) | decaf equivalent | What replaced what |
 |:--|:--|:--|
-| `core/session`, `session/session-log-deepseek` | `src/shared/session/models.ts`, `src/core/session/SessionLogService.ts` (`harness-sessions`) | `Session`/`SessionEvent` decorated models + append-only log; `SessionEventTypeRegistry` ≈ upstream `SessionEventMap` |
+| `core/session`, `session/session-log-deepseek` | `src/shared/session/models.ts`, `src/core/session/SessionLogService.ts` (`harness-sessions`) | `Session`/`SessionEvent` decorated models + append-only log (a taken `seq` is skipped, never overwritten, also across processes); `SessionEventTypeRegistry` ≈ upstream `SessionEventMap` |
 | `core/agent`, `core/agent-loop` | `src/core/agent/Agent.ts`, `src/core/agent/AgentLoopService.ts` (`harness-agents`) | Turn/step loop, model-selection snapshot, durable-event appends |
 | `core/agent-default-model` | Model selection snapshot on `Agent` + `LlmSelector` env resolution | `src/core/llm/LlmSelector.ts` |
 | `core/agent-tool-presentation` | Tool/reasoning rendering by the agent chat components from the event envelope | No dedicated package; `@harness/agent` (`src/ui/agent`) + `src/frontend/src/app/transport/` |
@@ -124,6 +124,7 @@ is dropped (§3).
 
 | `web/tool-web`, `web/web-fetch-http` | `src/core/tools/builtin/web-fetch.tool.ts` | Host allowlist; `web-search-deepseek` dropped |
 | `skill/tool-skill`, skill loading | `src/core/skills/` — `SkillRegistryService.ts` (`harness-skills`), `SkillFsProvider.ts`, `SkillCatalogPublisher.ts` (`harness-skill-catalog`), `SkillInvocationService.ts` (`harness-skill-invocation`), `BundledSkillProvider.ts`, `tools/builtin/skill.tool.ts` | Five ranked filesystem roots (`project` 100 `<workspace>/.harness/skills` and `<projectRoot>/.harness/skills`, `project-agents` 200 `.agents/skills`, `custom` 300 `skills.customRoots`, `user` 400 `~/.decaf-harness/skills`, `user-agents` 500 `~/.agents/skills`; bundled providers keep their own rank), `SKILL.md` frontmatter with invocation keys `disable-model-invocation` and `user-invocable` (omitted = invocable), skip of files over 256 KiB, escaping symlinks and non-kebab names with one warning, `complete` discovery snapshot and incomplete-discovery warning, live `values.skills` preferences (`catalogDescriptionMaxLength`, `excludedSkills`, `customRoots`, `watch`), self-update `save()`. Catalog invalidation is mutation-triggered: `SkillFsProvider` watches each root, covering a not-yet-existing root with a watcher on its nearest existing ancestor that is promoted once the root appears, and the base bundle observes `tools/post-execute` for `fs_write`/`fs_edit` inside skill roots (`observeMutation`), so a first-time `SKILL.md` written by a tool refreshes the catalog without a restart. `SkillCatalogPublisher` mirrors the upstream available-skills replacement in-session: it appends one initial `skills/catalog-update` (user-role message carrying the model-invocable catalog, capped descriptions, completeness) before the first request of each agent session, then durable replacement catalogs whenever the digest changes. `SkillInvocationService` resolves a leading `/name` naming a user-invocable, non-excluded skill (and no host command) by appending a durable `developer/message` with the rendered `<skill_content>` block |
+| Settings > Skills (installed-skill library and import) | `src/core/skills/SkillLibrary.ts`, `GET/POST /skills/library*` (`skills.controller.ts`), `src/ui/harness/settings/harness-skills-settings/` | List of the global folder (`~/.decaf-harness/skills`), search, switch, preview, import from Claude Code, Codex CLI and OpenCode (copy or link), rescan and broken-link repair. Differences: a switch writes `excludedSkills` and never deletes the folder; copy sources are `SkillImport` rows (decaf persistence) instead of a cached catalog; importing again switches a skill on; a rescan writes only over folders an import created; a linked user skill is never saved through; a link in a user root may point into the three import folders |
 | `core/system-prompt` | `src/core/prompt/SystemPromptService.ts` (`harness-prompts`) | Ordered sections, dynamic contexts, tool-schema admission/ordering, waterfall assemble |
 | `guard/timeout-policy`, `guard/repeat-tool-reminder` | Guard contract in `src/core/tools/pipeline.ts` (`auto`/`ask`/`never`) | Approval/guard modes only; timeout policy and repeat reminders dropped in phase 1 |
 | `settings/settings` | `src/server/models/settings.model.ts`, `src/server/services/SettingsService.ts` (`harness-settings`) | Decorated model + REST merge instead of settings catalog services |
@@ -147,16 +148,16 @@ is dropped (§3).
 | Per-session auto-compact and fast-tier catalogue | `settings.autoCompact` (`auto`/`200k`/`1m`) validated by `SessionsApiService.setSettings` and honoured by `CompactionService.decisionFor` (`min(200000\|1000000, contextWindow)`); `LlmProviderDescriptor.fastModels` declared by `@llmProvider` or detected from a custom provider's `/models` (`service_tiers` id `priority`/name `fast`, `additional_speed_tiers` `fast`) and stored on the providers plugin row; `AgentChatModelSelection.fastMode` travels in the message body (spec `harness-chat-pixel-parity`, AD-001/AD-004/AD-005) |
 | `workspace/workspace` | `src/core/workspace/` — `WorkspaceRegistry`, `WorkspaceFiles`, `WorkspaceDirectoryPicker`; `src/server/controllers/workspace*.controller.ts` | Durable host-wide workspace registry + bounded file browse/pick surface; per-session working directory also lives in `src/core/session/working-directory.ts` |
 | `interaction/tool-ask-user` | `src/core/interaction/` — `InteractionService`, `PermissionPresetService`, `tools.ts` | Ask-user/permission interactions are a core service plus the tool guard `ask` mode (plan §3.6/§3.8) |
-| `plan/plan-mode`, `goal`, `schedule`, `preset` | `src/core/plan/`, `src/core/goal/`, `src/core/schedule/`, `src/core/preset/` | Ported in Phases 4.4–4.7: logged plan state + tools, event-sourced same-session goal, durable host-wide schedules, and the per-agent preset registry |
+| `plan/plan-mode`, `goal`, `schedule`, `preset` | `src/core/plan/`, `src/core/goal/`, `src/core/schedule/`, `src/core/preset/` | Ported in Phases 4.4–4.7: logged plan state + tools, event-sourced same-session goal, durable host-wide schedules (kept across a restart; one scheduler per data root, chosen by a lease file, delivers them), and the per-agent preset registry |
 | `session/message-quotes`, `session/session-title-*`, `session/session-stats`, `session/session-projection(-cache)`, `session/checkpoint-policy`, `session/working-directory` | `src/core/session/` — `SessionQueryService.ts`, `titles.ts`, `projections.ts`, `checkpoints.ts`, `working-directory.ts` | Session title/query/projection/stats, semantic checkpoints and the durable working-directory event are ported; the projection/State-Map seam is `stateMap.ts` + `projectionRegistry.ts` + `sessionData.ts` (§2.1); `session-telemetry(-otel)` and `session-turn-outline` remain dropped |
 | `core/session-data`, `session/session-projection`, `session/session-projection-cache`, `session/session-data-persisted` | `src/core/session/stateMap.ts`, `projectionRegistry.ts`, `sessionData.ts`; `SessionLogService.sessionData` | Decaf-native State Map, projection drive/publication, and provider-owned session data seam; no line-for-line port (§2.1) |
-| `session/fork`, `session/rewind` (retract the last user message and fork the completed work before it) | `src/core/session/fork.ts` — `findRewindBoundary`, `SESSION_END_SEED_EVENT`, `SESSION_REWIND_EVENT`; `SessionLogService.forkSession`/`forkBeforeMessage`; `plugins/rewind` (`@decaf-ts/harness-rewind`) — `POST /sessions/:id/rewind`; additive `SessionsController.fork` / `SessionsApiService.forkSession` — `POST /sessions/:id/fork` | Inclusive completed-turn fork: the child copies the prefix, records `parentSessionId`/`origin`/`inheritedEventCount`, and gets a `session/end-seed` boundary; the source stays readable and records `session/rewind` when archived through rewind. The plugin is idempotent per `(session, retracted message)`, cancels running source turns, and is absent when disabled. The additive fork route resolves a durable message id to the closing `turn/end` boundary (or the message seq), forks with `origin: "fork"` and leaves the source active and listed (AD-017). A new child inherits the source's `workspaceId`/`projectId`, and a workspace-scoped fork child is attached to its workspace |
-| Session turn cancel and tool signal (`POST /sessions/:id/turns/current/cancel`; `ConcurrencyLimits.signal`; `HarnessAgentChatTransport.cancel`) | `SessionsController.cancelTurn`, `SessionsApiService.cancelTurn` (delegates to `SessionLogService.cancelRunningTurns` and returns `{ sessionId, cancelled }` without appending `turn/end`), `ToolRegistry.execute`/`runOne`/`invoke`, `ToolExecutionContext.signal`, frontend `HarnessApiClient.cancelTurn` and transport cancel-before-abort | Decaf-only addition on the existing per-session `AbortController` registry: cancel aborts only the currently running turn and its in-flight/flight-pending tools (`ToolCancelledError` 499 for unstarted calls; `ToolExecutionContext.signal` combines timeout, deadline and batch signals) while keeping queued turns; the agent loop records `step/end` cancelled and `turn/end` `cancelled`/`aborted`; the transport treats the server call as best effort and still settles the local `workflow.cancelled` terminal |
+| `session/fork`, `session/rewind` (retract the last user message and fork the completed work before it) | `src/core/session/fork.ts` — `findRewindBoundary`, `SESSION_END_SEED_EVENT`, `SESSION_REWIND_EVENT`; `SessionLogService.forkSession`/`forkBeforeMessage`; `plugins/rewind` (`@decaf-ts/harness-rewind`) — `POST /sessions/:id/rewind`; additive `SessionsController.fork` / `SessionsApiService.forkSession` — `POST /sessions/:id/fork` | Inclusive completed-turn fork: the child copies the prefix, records `parentSessionId`/`origin`/`inheritedEventCount`, and gets a `session/end-seed` boundary; the source stays readable and records `session/rewind` when archived through rewind. The plugin is idempotent per `(session, retracted message)`, cancels running source turns, and is absent when disabled. The additive fork route resolves a durable message id to the closing `turn/end` boundary (or the message seq), forks with `origin: "fork"` and leaves the source active and listed (AD-017). A new child inherits the source's `workspaceId`/`projectId`, and a workspace-scoped fork child is attached to its workspace A rewind child is attached to the workspace of its source, also when the recorded rewind is replayed. |
+| Session turn cancel and tool signal (`POST /sessions/:id/turns/current/cancel`; `ConcurrencyLimits.signal`; `HarnessAgentChatTransport.cancel`) | `SessionsController.cancelTurn`, `SessionsApiService.cancelTurn` (delegates to `SessionLogService.cancelRunningTurns` and returns `{ sessionId, cancelled }` without appending `turn/end`), `ToolRegistry.execute`/`runOne`/`invoke`, `ToolExecutionContext.signal`, frontend `HarnessApiClient.cancelTurn` and transport cancel-before-abort | Decaf-only addition on the existing per-session `AbortController` registry: cancel with `messageId` cancels only that message's turn (running: aborted; queued: dropped before it starts); without it, it aborts only the currently running turn and its in-flight/flight-pending tools (`ToolCancelledError` 499 for unstarted calls; `ToolExecutionContext.signal` combines timeout, deadline and batch signals) while keeping queued turns; the agent loop records `step/end` cancelled and `turn/end` `cancelled`/`aborted`; the transport treats the server call as best effort and still settles the local `workflow.cancelled` terminal |
 | `attachment/*` (attachment service/store/normalize/projection) | `src/core/attachment/` — `AttachmentService` (`harness-attachments`), `AttachmentStore`, `normalize.ts`, `projection.ts`; `src/server/controllers/attachments.controller.ts` | Durable content-addressed attachments, upload route, image normalization and request projection (Phase 5.1) |
 | `deliverables` (`present` tool + workspace-change ledger) | `src/core/deliverables/` — `DeliverableService`, `ledger.ts`, `normalize.ts`, `projection.ts` | `present` tool, Deliverable model and workspace-change ledger (Phase 5.2) |
 | `document` (`office-kit`, `tool-document`, `skill-office`) | `plugins/office` (`@decaf-ts/harness-office`) | Three model-facing Office tools (`office_render`/`office_convert`/`office_recalculate`) over a sandboxed external engine; upstream native bindings replaced by a pluggable sandbox runner (Phase 5.3) |
 | `storage`, `spill` | `src/core/attachment/AttachmentStore.ts`, `src/core/tools/SpillStore.ts`, `src/core/tools/SpillPolicy.ts` | Content-addressed storage plus the token-budgeted spill store/retrieval policy |
-| `sandbox`, `subprocess`, `jobs` | `src/core/tools/SandboxPolicy.ts`, `src/core/tools/SubprocessService.ts`, `src/core/tools/builtin/job.service.ts` + `src/server/controllers/jobs.controller.ts` | Sandbox seam/policy, managed subprocess seam, and the background-job registry with HTTP observation (Phases 2.1–2.10) |
+| `sandbox`, `subprocess`, `jobs` | `src/core/tools/SandboxPolicy.ts`, `src/core/tools/SubprocessService.ts`, `src/core/tools/builtin/job.service.ts` + `src/server/controllers/jobs.controller.ts` | Sandbox seam/policy, managed subprocess seam, and the background-job registry with HTTP observation (Phases 2.1–2.10). One write decision (`tools/sandboxWrite.ts`) covers every file-changing tool; `job_create` is confined like `shell` |
 | `util/bwrap` + the `sandbox-local` runner chain (`SANDBOX_RUNNERS`: `bwrap`, `landlock`, `seatbelt`, `windows-acl`) | `plugins/sandbox-bwrap` (`@decaf-ts/harness-sandbox-bwrap`) — `BwrapSandboxProvider`, `bwrapProfileArgs`/`bwrapRunnerArgv`, denial/failure classification; core `SandboxPolicyService.registerProvider(...)` seam (`src/core/tools/SandboxPolicy.ts`) | P2-5 port of the Bubblewrap runner only. The plugin registers one `bwrap` provider through the reversible `registerProvider` seam and is **disabled by default** (allowlist activation); `landlock`/`seatbelt`/`windows-acl` are not ported. Profile construction mirrors upstream `util/bwrap` (read-only host root, fresh `/dev`, private PID `/proc`, `--die-with-parent`; `workspace-write` adds tmpfs `/tmp` plus writable binds). With the plugin disabled or absent the core policy stays **logical-only** (`loadLogicalOnlySandboxProvider`, `enforcement: partial`) and never claims OS enforcement. The runner confines the filesystem only — it is not a network sandbox |
 | `mcp`, `lsp` | `src/core/tools/McpToolBridge.ts`, `src/core/tools/builtin/lsp.tool.ts` | MCP tool bridge and the LSP navigation tool (Phase 3.5/3.6) |
 | `subagent`, `team` | `src/core/subagent/`, `src/core/team/` | Subagent service (spawn/fork, depth caps) and the agent-team task DAG (Phases 3.1–3.3) |
@@ -167,6 +168,7 @@ is dropped (§3).
 | `bundle/sdk-preset` (`packages/bundle/sdk-preset`, Web preset roster copied for the SDK) | `src/core/preset/builtins.ts` (`WEB_PRESETS`, `WEB_PRESET_IDS`) + `src/sdk/server.ts` (`HarnessSdkPresetRuntime`, `composeAgentPreset`) | The SDK profile registers the Web-equivalent preset roster (standard, chat, ptc, minimal, cordis), so an SDK host exposes the same preset ids as the Web bundle. Selection comes from `HarnessSdkRuntimeOptions.preset`, `initialize({preset})`, or `SdkStdioOptions.preset`; the composed id is pinned per session through the `sdk/session-preset` event and echoed in `InitializeResult.preset`/`SessionPromptResult.preset` |
 | `host`, `apps/cli`, `apps/web` | `src/server/host/` (`HostController`, `HostShellController`, `PluginInventoryService`, `StaticShellService`, `open-in-app`), `src/cli/` (`bin.ts` is the executable entry), `src/frontend/` | Host shell/static serving and the `harness` CLI (`serve`/`web`/`run`/`session`/`model`/`skills`/`plugin`/`config`); desktop/desktop-host/desktop-publisher remain dropped |
 | `interaction/commands`, `client/ui-commands`, `client/ui-input-trigger` (slash menu and dispatch kinds) | `src/shared/commands/` (`types.ts`, `parse-command.ts`, `builtin.ts`), `src/plugins/commands/` (`CommandRegistry.ts`, `errors.ts`, `handlers/`), `src/plugins/builtin/commands.bundle.ts`, `src/server/services/CommandDispatcherService.ts`, `GET/POST /sessions/:id/commands` (`sessions.controller.ts`); client `src/ui/agent/components/chat-slash-commands/` (`command-menu.ts`, `DcfChatSlashCommandsComponent`), `harness-command-popup-select/`, `harness-command-claim-chip/`, `src/ui/agent/services/harness-command-directory.service.ts`, `src/frontend/src/app/transport/harness-agent-command.transport.ts` | Door-2 descriptors carry `name`, optional `definitionId` and `input { hint, attachments? }` sorted by name; first-party definitions `harness.command.<name>` with `en`/`pt` aliases resolved by `definitionId` (exact name wins, AD-041). A typed line is bounded (8000 chars, 10 attachments), parsed, resolved, refused when attachments are undeclared, then appends `command/run` and `command/done` around a timeout-bounded handler (10 s default, 30 s cap, 120 s for `compact`); handler errors settle as `{ kind: 'error' }` with HTTP 200. The client menu follows the dsh layout: Add (File, Goal, Plan, Feedback) and Commands (Compact, Permission, Model, Export), plugin rows by name, user-invocable skills as the Skills section, fuzzy subsequence matching with prefix first, four dispatch kinds (`popupSelect`, `action`, `leadingInput`, `execute`), combobox keyboard model with `aria-activedescendant` on the textarea, popup select for `/model` and `/permission`, claim chip for leading-input rows, `/feedback` dialog, transcript command rows folded by `projectSessionCommands` with linked `feedback/record`/`session/compacted` presentations, `/model` selector mirror and `/export` blob download. The legacy `command/dispatch`, `command/result`, `command/error` events are dropped (OD-2, AD-040) |
+| Custom command files, Settings > Commands, import; `client/ui-commands` popup and client commands; `/context` | files and rules: `src/shared/commands/custom`, `src/core/commands`; records (`CustomCommandRecord`), `/custom-commands` routes and expansion: `CustomCommandService`; screen: `src/ui/harness/settings/harness-commands-settings`; client commands: `DcfHarnessClientCommandsService`. Differences: folders `<harness home>/commands` and `<workspace>/.harness/commands`; the global and the project command of one name are both usable (`global:<name>`, `project:<workspaceId>:<name>`), each conversation lists its own workspace; only files created here are edited or deleted; imports go to the user folder; custom commands are not contributions, the dispatcher lists them per session; the web chat sends the expanded prompt itself; `/context` focuses the context meter |
 | `goal/command-goal` | `src/plugins/commands/handlers/goal.command.ts` over `GoalService` | `/goal` grammar: bare shows the goal or usage, `<objective>` creates, `edit <objective>` edits, `pause`/`resume`/`clear` call `GoalService` with a `GoalRef`; control words count only as the whole input; attachments are checked before the mutation and appended as one user follow-up built by `AttachmentService.composeUserMessage` |
 | `compaction/command-compact` | `createCompactCommandHandler` in `src/plugins/commands/handlers/session.commands.ts` over `CompactionService.compact({ reason: 'manual' })` | `/compact` reports the replaced item count and estimated tokens saved, links the compaction event as `sourceEventSeq`, and keeps the three dsh texts (no arguments, no compactable history, busy agent); its 120 s handler bound sits above the 30 s host cap (OD-6) |
 | `feedback/command-feedback`, `client/ui-message-feedback` (feedback dialog) | `src/core/session/feedback.ts` (`recordFeedback`), `createFeedbackCommandHandler` and `recordSessionFeedback`, `POST /sessions/:id/feedback`, `src/ui/agent/components/harness-feedback-dialog/` (`DcfHarnessFeedbackDialogComponent`) | `/feedback <text>` records one `feedback/record` with `source: 'command'` after trimming and redacting; the bare `/feedback` (menu or send) opens the dialog with the seven fixed categories and an optional description, which posts through the feedback route with `source: 'dialog'`, shows a toast and adds no command row. The per-message Like/Dislike pair (`feedback/message-feedback`) stays dropped |
@@ -273,6 +275,10 @@ plugin without changing the seams recorded above.
 | for-angular `AgentChatTransport` + AI-SDK-compatible envelope vocabulary via `@decaf-ts/as-graph/shared` types (`GraphRunEventEnvelope`) (plan §0.12) | Optional `@ai-sdk/angular` peer compatibility; the UI never sees harness wire shapes. The as-graph *engine* is dropped (plan §2); only its shared event-envelope types are consumed by the client transport |
 | `Environment.accumulate` config with `GROUP__KEY` runtime overrides (plan §0.6) | decaf environment convention; immutable at runtime |
 | `@decaf-ts/utils/tests` reported-test helpers + no-mock testing (plan §0.13) | Real adapters, real subprocesses, real loopback HTTP servers preferred over mocks |
+| Core file readers work on one verified handle: the opened file is proved inside the workspace (through `/proc` on Linux; elsewhere two path resolutions are compared, a weaker check) | A folder swapped for a link between the check and the read cannot lead outside (`FileSystemService`) |
+| Built-in prices for `deepseek-flash` and `deepseek-v4-pro` (off-peak rates), registered for cost even when the provider no longer lists the model | Older sessions that name a model keep a cost |
+| With no explicit root option, boot refuses any `HARNESS__PERSISTENCE__*` variable and names the `PERSISTENCE__*` one that is read | A silently ignored variable would open the default data folder |
+| Saving a user-managed provider lists its models within 1.5 s | A silent provider host cannot hold the save |
 | Port-internal hardening (SAA-1847, in flight at this writing): allowlist-only plugin boot activation, Origin/Host write mediation + JSON content-type enforcement, activation audit log | Transport/plugin security hardening recorded at plan level; allowlist gating and Origin/Host mediation are in the tree (`PluginLoaderService.ts`, `bootstrap.ts`), the activation audit log lands with SAA-1847 — reflect its final state here once it does |
 | Bundled creator skills served by `BundledSkillProvider` (`harness-bundled`, rank 50, read-only, no watcher/no `save`) from tracked `skills/<name>/SKILL.md` directories: `harness-ui-contrib`, `harness-provider`, `harness-theme`, `harness-plugin-publish`, `creator-mode` (replacing the former `harness-plugin-creator` meta-skill) | First-party package data that teaches the model the v2 decorator surface (`@panel`/`@page`/`@flow`/`@theme`/`@locale`/`@uion`/`@llmProvider`), scoped themes, provider key sourcing, plugin packaging/install, and the metadata-first creator loop with per-step token budgets. Bundled skills are immutable and ship with the package. Upstream conveys equivalent guidance through its market/plugin-manager UX instead of skills |
 | `harness:source` prompt section (order `-940`) exposing the harness source checkout via `HARNESS__SOURCE__ROOT` (default `process.cwd()`) | Tells the model where the harness's own source lives so self-build tasks can read it. The value is resolved at read time from the process environment and never accumulated into the shared `Environment` — merging a `harness` group would clobber the sibling `tools`/`llm` config |
@@ -317,11 +323,8 @@ side column of file tree, editor, workspace changes, tasks, and side chat)
 absorbed by the harness client shell (`src/frontend/`), so nothing in
 `plugins/` ports it.
 
-### browser (`@decaf-ts/harness-browser`) — dsh skt-browser
+### browser (`@decaf-ts/harness-browser`)
 
-- Source: dsh `src/tools/browser/**`, `src/web-sidebar/extended/services/screencast*.ts`,
-  `src/web-sidebar/extended/client/**`; mapping and line references live in
-  `workdocs/ai/specs/browser-plugin/analysis.md` and `plugins/browser/README.md`.
 - Package `@decaf-ts/harness-browser`; v2 manifest
   `decaf.plugin = { apiVersion: 2, id: "browser", entry: "./dist/index.js" }` with
   capabilities `panels`, `models`, `tools`, `services`, `controllers`, `events`: shared
@@ -330,24 +333,27 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
 - Backend map (`plugins/browser/src/backend`; every key and default is in
   `plugins/browser/README.md`):
 
-  | dsh | decaf | Change |
-  | --- | --- | --- |
-  | `src/tools/browser/{browser-runtime,browser-access,output-limiter,browser-observation}.ts`, `src/tools/browser/browser/**` | `browser/**` | `puppeteer-core` replaced by `playwright-core` behind `IBrowserDriver` |
-  | `src/tools/browser/browser/{cdp,dom}/**` | `cdp/**`, `dom/**` | ported; record/replay, statistics and debug dumps dropped |
-  | `src/tools/browser/provider.ts`, `tool-schemas.ts` | `tools/**` | the 16 tools, the `tool:skt-browser` prompt section and the approval rule through `requiresApprovalFor` |
-  | `browser-evidence.ts`, `browser-evidence-recall.ts` | `memory/**`, `BrowserRecallService` | `browser_recall` reads `tool/result` events; the unused `facts` records are dropped |
-  | `src/web-sidebar/extended/services/screencast*.ts`, `client/design-runtime.ts` | `screencast/**`, `BrowserViewRegistryService` | implements `IBrowserViewSource`, the seam a later carrier replaces |
-  | `host.ts`, `shared/chrome.ts` | `platform.ts`, `ChromeResolverService` | order decided by the owner: `BROWSER__EXECUTABLE_PATH`, `externals`, `chromePath`, `CHROME_PATH`, Google Chrome, Chromium, Microsoft Edge, Playwright cache; a candidate must launch |
-  | `chrome-install.ts` | `install/**`, `BrowserInstallService` | `@puppeteer/browsers` replaced by the `playwright-core` CLI; portable build under `<externals>/chromium/<platform>-<arch>/<version>/` |
-  | settings file | `harness_browser_settings` row | decaf `ModelService` instead of a JSON file |
+  | decaf | Change from the source |
+  | --- | --- |
+  | `browser/**` | `puppeteer-core` replaced by `playwright-core` behind `IBrowserDriver` |
+  | `cdp/**`, `dom/**` | ported; record/replay, statistics and debug dumps dropped |
+  | `tools/**` | the 16 tools, the `tool:dcf-browser` prompt section and the approval rule through `requiresApprovalFor` |
+  | `memory/**`, `BrowserRecallService` | `browser_recall` reads `tool/result` events; the unused `facts` records are dropped |
+  | `screencast/**`, `BrowserViewRegistryService` | implements `IBrowserViewSource`, the seam a later carrier replaces |
+  | `platform.ts`, `ChromeResolverService` | order decided by the owner: `BROWSER__EXECUTABLE_PATH`, `externals`, `chromePath`, `CHROME_PATH`, Google Chrome, Chromium, Microsoft Edge, Playwright cache; a candidate must launch |
+  | `install/**`, `BrowserInstallService` | `@puppeteer/browsers` replaced by the `playwright-core` CLI; portable build under `<externals>/chromium/<platform>-<arch>/<version>/` |
+  | `shared/models/BrowserSettings.ts` | a `harness_browser_settings` row through `ModelService` instead of a JSON file |
+  | `ui/helpers/inspect-picks.ts`, composer references and chip | the chip sits above the plain-textarea composer and its block is appended to the sent message |
+  | `ui/transport/browser-settings-client.ts` | "Show browser window" reads and writes `/browser/settings` |
+  | `BrowserRuntimeService`, `BrowserTabService` | a session owns its browser until its tab is closed, it is archived or the server stops; open tabs are stored and come back stopped after a restart; one limit of 32 tabs, least recently used first |
 
-- Attribution of the code that came to dsh from `dsh-browser-use` (MIT): `plugins/browser/NOTICE`.
+- Attribution of the code that derives from `dsh-browser-use` (MIT): `plugins/browser/NOTICE`.
 - Added: `GET`/`POST`/`DELETE /browser/chrome/install` and the download screen of the panel, the
   Linux system-libraries step through `pkexec` with the manual command as fallback, and the
   `BROWSER__*` environment group (`BROWSER__EXTERNALS_DIR`, `BROWSER__INSTALL_TIMEOUT_MS`,
   `BROWSER__INSTALL_MAX_BYTES` and the others).
 - Viewer transport: the stream `GET /browser/view/:viewId/stream` (SSE) and the commands
-  `POST /browser/view/:viewId/:command` replace dsh's WebSocket `/sidebar/ws/browser`
+  `POST /browser/view/:viewId/:command` replace the WebSocket of the source
   (server-paced base64 frames, client ack dropped).
 - Frontend wiring: static plugin-UI import registers `BrowserPanelComponent` as entry
   `browser.panel` (`order: 100`) in the Workspace right-panel registry
@@ -360,8 +366,7 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   (harness capability claim), the context surface rewriting and its compaction pricing (decaf
   derives the turns from the append-only log), image parts in tool results (saved as files), and
   the legacy session translation of `host-compat.ts`.
-- Upstream `upstream/deepseek` has no browser plugin; the dsh tree is the only port source and
-  stays untouched.
+- Upstream `upstream/deepseek` has no browser plugin.
 
 ### terminal (`@decaf-ts/harness-terminal`) — dsh-tui 0.20.2
 
@@ -389,16 +394,41 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   registrations in the `terminalBundle` escape hatch.
 - Workspace right panel: app registration `terminal-panel.registration.ts` registers
   `TerminalComponent` as `terminal.panel` (`order: 30`, host inputs `sessionId`,
-  `apiBaseUrl`, `apiToken`; component in `plugins/terminal/src/ui/components/terminal`,
-  imported as `@decaf-ts/harness-terminal/ui`), mounting the `@decaf-ts/for-angular/terminal` emulator against the plugin's
-  `/terminal/pty/sessions` routes (open, 700 ms reconnect-snapshot polling resetting on
-  sequence/status changes, raw input with `submit: false`, resize, close on destroy
-  and, with `keepalive`, when the page is reloaded, left or closed; a page restored from the
-  back/forward cache opens a new session). Root
+  `workspaceId`, `apiBaseUrl`, `apiToken`, `savedState`, `saveState`, `instanceKey`; one tab per
+  terminal, up to three of the person per session, closing ends the shell; pin entries, hourglass,
+  agent tabs the user can type in and close, a pin mark on a pinned tab of another session and restore after a reload through `TERMINAL_PANEL_HOOKS` and
+  `DcfHarnessTerminalPanelService` (`plugins/terminal/src/ui/panel`); component in `plugins/terminal/src/ui/components/terminal`,
+  imported as `@decaf-ts/harness-terminal/ui`), mounting the `@decaf-ts/for-angular/terminal` emulator over the plugin's
+  `/terminal/live/:client` routes (one event stream per page, ordered input, replay on attach,
+  park when the session or workspace leaves, reconnect each 2 s with three tries). Colours come from
+  the application palettes (`src/shared/settings/theme-palettes.ts`, `WorkspacePreferences.terminalTheme`);
+  Tab, copy, links (printed, wrapped and OSC 8) and zoom are applied to the emulator by
+  `ui/helpers/emulator-access.ts` (`TICKET-21-12-2026-20`); Shift+Escape moves the focus to the tab
+  of the panel. The older `/terminal/pty/sessions` routes stay on the server. Root
   `package.json` declares `@xterm/xterm` and `@xterm/addon-fit`, the peers the plugin asks for.
 - Terminal transport: the component resolves it once, when it opens, in this order: the
   `transport` input, the app-wide `TERMINAL_PTY_TRANSPORT` bound by
-  `provideTerminalPtyTransport(Class)`, then `TerminalPtyClient` over the routes above.
+  `provideTerminalPtyTransport(Class)`, then `TerminalPtyClient` over the routes above; tabs with the
+  same backend share one `TerminalLiveConnection`.
+- Live terminal server: `TerminalLiveService` (`harness-terminal-live`) keeps the in-memory table by
+  tab id, limits the running user terminals of a session (three by default; a conversation without
+  a session id counts as one session per workspace),
+  parks terminals while their session is off screen, starts a 30 s reconnect grace when the last
+  page stream drops, keeps the last 1 MiB raw transcript for replay, pauses the process only while
+  every page showing it is behind, drops a page whose stream stops moving (10 s) or has 4 MB waiting, lets a
+  new stream of one page replace the old one, tracks agent waits and pins, and closes terminals
+  on `workspace/session-archived` or plugin disposal. `NodePtyBackend` implements the
+  `@decaf-ts/integrations` `PtyBackend` seam over the optional `node-pty` peer
+  (`TICKET-22-12-2026-09`); when it cannot load, `GET /terminal/status` reports the cause and
+  `npm install node-pty@^1.1.0` (missing) or `npm rebuild node-pty` (does not load) and attach
+  answers `503`. A user shell loses only the harness's own variables and the model providers' keys;
+  an agent shell loses every secret. `TerminalSettingsService`
+  (`harness-terminal-settings`) stores the `TerminalSettings` row, validates and applies question,
+  approval and agent-tool fields live and broadcasts `settings` events. The eight agent tools
+  (`terminal_create`, `terminal_list`, `terminal_send`, `terminal_read`, `terminal_wait_for`,
+  `terminal_resize`, `terminal_signal`, `terminal_close`) exist only while `agentTools` is on;
+  `terminal_create`/`terminal_send` require approval and `terminal_create` is confined by the
+  sandbox policy or refuses with `SANDBOX_UNAVAILABLE`.
 - UI build: the plugin `tsc` build excludes `src/ui`; the client compiles it from source through
   its TypeScript paths, and the package `./ui` subpath serves the `shared` build until the
   ng-packagr build exists.
@@ -473,6 +503,7 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
 | `playground/` | **Dropped** | Upstream dev harness; not a shipped capability. |
 | `agent-browser` skill stub (runtime fetch) | **Dropped** | Audit F-2: the body was fetched at runtime by the installed CLI; no static audited body ships in the tree. |
 | statechart test corpus/evidence (`.out`, `.exit`, `.tla`, `.cfg`, `.dot`, `scripts/test`) and `docs/guide` images | **Dropped** | Non-required dev evidence/assets; the statechart skill instructions and pinned scripts remain. |
+| file read, write, rename, delete, upload, chip store | `plugins/files/src/backend` `confined-files.ts`, `text-encoding.ts`, `FileTreeService`, `FileContentService`, `FileMutationService`, `FileUploadService`, `FileQuotesService`; routes `files/tree`, `content`, `create`, `rename`, `delete`, `upload`, `/files/sessions/:sessionId/quotes`; extras `/files/extras` | Work goes through the opened folder; a save checks a SHA-256 version and keeps encoding, ending and mode. Extras and create are ours. |
 
 Deliberate parity gaps recorded here: (1) `reasoning_effort` is accepted,
 validated, and recorded on the delegation event but the harness `runTurn` seam
@@ -499,12 +530,20 @@ plugin ports, not only for this one.
 - Source: `plugins/files/`; package `@decaf-ts/harness-files`; v2 manifest
   `decaf.plugin = { apiVersion: 2, id: "files", entry: "./lib/esm/index.js" }`
   with capabilities `panels`, `models`, `services`, `controllers`, `events`.
-  Layout is `shared/` (decorated `FilesSettings` model, pure contracts, search
-  rules and workspace-files wire types), `backend/` (services, walker, mention
-  rewrite, `FileSearchService`, `FileOpenService`, `FileWatchService`,
-  `FilesController`, `FilesWorkspaceController`, bundle), and `ui/` (the
+  Layout is `shared/` (decorated `FilesSettings` model with the door 6 fields
+  and `openInPlace`, pure contracts, excluded-pattern rules, the fixed extras
+  list of door 7 with its label keys, quote and workspace-files wire types),
+  `backend/` (services `FileSearchService`, `FileContentService`,
+  `FileMutationService`, `FileUploadService`, `FileTreeService`,
+  `FileWatchService`, `FilePreviewService`, `FilesExtrasService`,
+  `FileQuotesService`, `FileOpenService`, `ConfinedFiles`, `text-encoding`,
+  `extra-archive`, mention rewrite, `FilesController`,
+  `FilesWorkspaceController`, `FilesExtrasController`, `FilesQuotesController`,
+  `FilesPreviewController`, `FilesSettingsController`, bundle), and `ui/` (the
   plugin-owned Angular entry `@decaf-ts/harness-files/ui`: the shared model
-  re-export, `HarnessWorkspaceFilesTab`, helpers and the transport seam).
+  re-export, `HarnessWorkspaceFilesTab`, `DcfHarnessFileEditorComponent`,
+  `DcfHarnessFileFrameComponent`, `DcfHarnessFilesExtrasComponent`, helpers and
+  the workspace/extras transport seams).
 - Contribution: the `@panel({ id: "files.settings", slot: "sidebar", … })`
   decorator on `FilesSettings` replaces manual UI registration and the loader v2
   entry scan publishes it to the server contribution catalog. The imperative
@@ -513,12 +552,14 @@ plugin ports, not only for this one.
   they are not model metadata. The workspace tab is registered by the app as
   the right-panel entry `files.panel` (host inputs `workspaceId`,
   `workspacePath`, `defaultEditor`; `Mod+P` shortcut).
-- Activation posture: allowlist-only, identical to `terminal` and `workflow`.
-  The core `@path` widgets remain under `src/ui/files` and are imported through
+- Activation posture: default plugin (`DEFAULT_ENABLED_PLUGINS`); it can be
+  disabled. The core `@path` widgets remain under `src/ui/files` and are imported through
   `@harness/files`; the plugin `ui/` entry re-exports the shared decorated
   model and the host-agnostic workspace files tab with
   `WORKSPACE_FILES_TRANSPORT` (default `DcfHarnessWorkspaceFilesService`,
-  `provideWorkspaceFilesTransport`) and the optional `WORKSPACE_FILES_CHAT`.
+  `provideWorkspaceFilesTransport`), the optional `WORKSPACE_FILES_CHAT`,
+  `WORKSPACE_FILES_TABS`, and `WORKSPACE_FILES_EXTRAS` (root default
+  `DcfHarnessFilesExtrasService` for `/files/extras`).
 
 | upstream dsh-at-file surface | decaf replacement | What replaced what |
 |:--|:--|:--|
@@ -535,7 +576,8 @@ plugin ports, not only for this one.
 | `client/SettingsSection.tsx` — enable switch, pasted policy, global/workspace exact/regex/case filter manager | `ngx-decaf-at-file-settings` | Reimplemented in Angular; same scopes, rule kinds, case toggle, add/remove, restore-defaults and clear-workspace actions. |
 | `client/locales.ts` — zh/en copy | `src/ui/files/locales.ts` (`AT_FILE_EN`, `AT_FILE_PT`) | Ported to the harness's en/pt i18n surface; components render through `translateFallback`. |
 | `client/icons.tsx`, `styles.ts`, React components, Cordis lifecycle, Typert registry, schemastery, `dsh-invariants`, `cordis.patch.yml`, prebuilt `lib/`, screenshots | **Dropped** | Framework-specific mechanics reimplemented decaf-side (binding requirement 3: schemastery and the invariant companion are not ported; config stays in code); assets are not capability. |
-| workspace files tree, search, change stream, menus and file view (`packages/client/*`, `packages/api/workspace-files`, owner build `dsh/src/web-sidebar/extended`) | `plugins/files/src/ui` `HarnessWorkspaceFilesTab` (`@decaf-ts/harness-files/ui`), `GET /workspaces/:workspaceId/files/search`, `GET /workspaces/:workspaceId/files/changes`, `GET /workspaces/:workspaceId/files/download`, `POST /files/open` with `workspaceId`, `POST /open-with/launch-path`; right-panel entry `files.panel` (`Mod+P`) | Plugin-owned Angular component with `WORKSPACE_FILES_TRANSPORT` and optional `WORKSPACE_FILES_CHAT`; search preferences in `localStorage` key `dcf-harness-workspace-files-search.v1`; bounded non-recursive watches (64 dirs, 8 streams/workspace); download limit `files.download.maxBytes` (32 MiB). Editing, upload and extra viewers stay in `amendment-1.md` (not built). |
+| workspace files tree, search, change stream, menus and file view (`packages/client/*`, `packages/api/workspace-files`) | `plugins/files/src/ui` `HarnessWorkspaceFilesTab` (`@decaf-ts/harness-files/ui`), `GET /workspaces/:workspaceId/files/tree`, `.../search`, `.../changes`, `.../download`, `.../content`, `.../content/page`, `PUT .../content`, `.../create`, `.../rename`, `.../delete`, `.../upload`, `POST /files/open` with `workspaceId`, `POST /open-with/launch-path`; right-panel entry `files.panel` (`Mod+P`) | Plugin-owned Angular components with `WORKSPACE_FILES_TRANSPORT`, optional `WORKSPACE_FILES_CHAT` and `WORKSPACE_FILES_TABS`; excluded patterns applied on the server; saves compare the SHA-256 version (`409`), keep encoding/ending/mode and write through the proved folder; uploads replace an existing name unless `replace=false`; search preferences in `localStorage` key `dcf-harness-workspace-files-search.v1`; bounded non-recursive watches (64 dirs, 8 streams/workspace); download limit `files.download.maxBytes` (32 MiB). `openInPlace` (default off) keeps the one-tab-per-file behaviour of the right panel; on, files open inside the Files tab. |
+| optional extras (owner request, no upstream counterpart): `languages`, `pdf`, `word`, `powerpoint`, `sheets`, `mermaid` | `shared/extras.ts` fixed list with pinned SHA-512 and kept files; `backend/services/FilesExtrasService.ts` + `extra-archive.ts` + `GET/DELETE /files/extras*`; `ui/components/harness-files-extras` under the Files settings form; `helpers/editor-languages.ts` resolves the installed grammars into CodeMirror; `ui/components/harness-file-frame` renders documents in a `sandbox="allow-scripts"` frame by message; `GENUI_ENGINE_SOURCE` lets an installed `mermaid` extra feed `genui-mermaid` | Downloads happen only from the settings list, only from `registry.npmjs.org` / `cdn.sheetjs.com` without redirects, verified before opening; installed in `<harness home>/externals/files/<id>/<version>/` with `INSTALLED.json` last; every local install/cancel/remove requires loopback; served files are checked against the marker; the frame never gets an origin, token or storage, is made once per document, answers one `ready` and is dropped on a second load, has a content policy without network, form or base, and only shows the address of a link. |
 
 Deliberate parity gaps recorded here: (1) the `@path` dock's "open path" action
 remains an output only (the workspace files menu uses `POST /files/open`); (2)
@@ -588,7 +630,7 @@ keeps the user's plain `@path` prose.
 | `src/plugin/tool.ts` (`render_ui`, `validate_dsh_ui`) | `backend/tools/genui.tools.ts` (`render_ui`, `validate_decaf_ui`) | Both tools ported as structural harness tools. `render_ui` returns the repaired spec in `meta.presentationMeta`; the `native_fence_json`/dsh-go emission is dropped. `validate_decaf_ui` keeps the same `[genui-validation]` protocol, including `validated_json`/`repaired_json`. |
 | `src/plugin/fence-feedback.ts` (turn steering, budget 2, per-fence ledger, plugin source) | `backend/fences/feedback.ts` + `GenuiFenceFeedbackService` on `agent/turn-stopping` | The decaf boundary is emit-only, so a failed final fence enqueues one serialized repair turn on the same session instead of re-entering the current one. Caps survive as two consecutive corrections and one correction per fence body per repair sequence; each request is a durable `genui/fence-repair` event with plugin provenance. Misplaced-fence (inline-opener) detection is dropped with the mdast dependency. |
 | `src/plugin/index.ts` prompt sections + skill provider | `backend/prompts.ts`, `GenuiSkillProvider` | `genui:fence` and `genui:reference` sections register at order `900/901`; the audited `SKILL.md` ships under `skills/genui` and the provider wins catalog ties with rank `50` (bundled precedence). The async skill-availability swap is simplified to a static quick reference because the decaf prompt section API is synchronous. |
-| `src/plugin/index.ts` asset route | `GenuiAssetService` + `GenuiController` (`GET /genui/assets/:file`) | Flat-name regex, ETag/`If-None-Match`, versioned immutable cache, explicit content type; adds `X-Content-Type-Options: nosniff` (A-2). |
+| `src/plugin/index.ts` asset route | `GenuiAssetService` + `GenuiController` (`GET /genui/assets/:file`) + `GENUI_ENGINE_SOURCE` on `GenuiAssetLoaderService` | Flat-name regex, ETag/`If-None-Match`, versioned immutable cache, explicit content type; adds `X-Content-Type-Options: nosniff` (A-2). An engine the application does not ship (Mermaid) comes from the files plugin's installed `mermaid` extra when present, with the configured route as the fallback. |
 | Action loop (`client/index.tsx` conversation send, panel relay) | `GenuiActionService` + `GenuiController` (`POST /genui/actions`) | One server-side intake validates the request, checks the session, appends `genui/action` with plugin provenance, and enqueues `[genui-action]` through `SessionsApiService.sendMessage` — the same serialized seam as the composer. The client posts to the API-base `actionUrl` with the chat `sessionId`; each block provides its own `GenuiActionService` instance for per-block provenance. The 16 KiB payload cap and JSON-only shape bound the channel (A-5). |
 | `src/client/i18n/{en,zh,runtime}` | `shared/genui/i18n/**` | Ported for the server-side computed-text lookup; the Angular renderer owns the browser i18n binding. |
 | Host-side plugin index registration (`src/plugin/index.ts`) | `plugins/gen-ui/src/shared/models/GenuiSettings.ts` (`@panel` contribution) + `backend/bundle.ts` (`genuiBundle` escape hatch) | The plugin now exposes a decorator-driven `genui.settings` panel for the sidebar through loader v2, while the capability registrations that are not model metadata remain in the imperative bundle. |
@@ -705,6 +747,12 @@ pass-through to a vendor fetcher, no quota cooldown, and no CLI launcher.
   `src/backend` (sandboxed command runner through `harness-subprocess`,
   lifecycle bridge, sha256 trust store, local-only REST routes) and `src/ui`
   (`DcfHarnessHooksSettingsComponent`, transport token and HTTP client).
+- Managed hooks: `HookStore` (user hooks and trust as `@table` models through
+  the persistence, project hooks in
+  `<workspace>/.harness/settings[.local].json`), per-hook switch, confirmed
+  enable, import from Claude Code and Codex switched off, `deny` before `ask`.
+  Left out: protected hooks, plugin hooks and mods. Ours only: project
+  hooks run after sha256 trust, and the "Advanced" group.
 - Ported behavior: the seven Claude Code events and five Codex events on the
   core seams `agent/created`, `agent/pre-step` (step 0 input), `tools/pre-execute`,
   `tools/post-execute`, `agent/turn-stop-decision` and `session/event`
@@ -1275,7 +1323,7 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 | G-01 Core not replaceable | **Addressed (D1)** | WP5 | `ReplaceableService` + `HarnessRegistry` seams allow reversible replacement of `tools`, `prompts`, `llm`, `sessions`, `agents`; `PROTECTED_SEAM_KEYS` (guard/approval/secrets/credentials/evaluator/loader/config/audit/policy/creator-policy) always raise `CoreSeamCapabilityError`. |
 | G-02 `dependsOn` informational + skill drift | **Addressed** | WP2 + WP8.3 | `PluginLoaderService` enforces semver ranges, topological order, cycle paths, `missingDependencies`, and reactive `inject`; bundled creator skills and docs use the canonical `PLUGIN_CAPABILITIES` set with a freshness check. |
 | G-03 Creator not model-facing + fixed scaffold | **Addressed** | WP6.1/6.2 | `harness_improve` exposes `create`, `plan`, `build`, `preview`, `diff`, `get`, `list`, `audit`, `cancel`; generic `files` proposal source; scaffold retained as the smoke template. |
-| G-04 Entry-only cache bust / stale nested modules | **Addressed** | WP4.1 | Versioned full-package module snapshots under `plugins/module-cache/<name>/<digest>`; multi-file ESM/CJS update reloads nested modules from a fresh snapshot. |
+| G-04 Entry-only cache bust / stale nested modules | **Addressed** | WP4.1 | Versioned full-package module snapshots under `plugins/module-cache/<name>/<digest>`; multi-file ESM/CJS update reloads nested modules from a fresh snapshot. The cache is shared between processes: the prune leaves every folder another live process uses. |
 | G-05 `update()` no activation rollback | **Addressed** | WP4.2 | Transactional `update()`: snapshot swap, full-graph reload, verification, and restore of the previous snapshot on failure; `PluginManagementError` carries both original and restore errors. |
 | G-06 Approval not bound to preview / TOCTOU | **Addressed** | WP6.4 | Preview digest is recorded and bound to the approval and apply; apply re-hashes and rejects a mismatch with `409`; approval/apply are idempotent. |
 | G-07 No build/test stage | **Addressed** | WP6.3 | Sandboxed build/typecheck/test stage under the creator sandbox with scrubbed environment, no network by default, timeouts/output caps, and failure blocking preview. |
@@ -1342,10 +1390,41 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 - **Changed from dsh:** a click on a folder always enters it; "Use this folder" chooses it. `listEntries` answers `{ path, entries }` instead of an entry array, so the source can choose its own root.
 - **Not done:** the new workspace dialog keeps its own inline browser.
 
-## 13. Skills parity with dsh
+## 13. Skills parity
 
 - **Added:** `SkillInvocationPolicy` (`modelInvocable`, `userInvocable`) on every catalog entry; the five filesystem roots above with 256 KiB, symlink and kebab-case guards; the validated `values.skills` settings group (`GET/PUT /settings`, live through `SkillRegistryService.configure` into `SkillFsProvider`); `GET /skills/:name/source` returning at most 256 KiB of the path a provider listed (400 invalid name, 404 unknown/excluded); the initial session catalog before the first request and the `complete`/`initial` fields on `skills/catalog-update`; `SkillInvocationService` for `/name`.
-- **Added (client):** `ngx-decaf-chat-skill-row` reshaped to the dsh row (icon, `Skill`, name, running highlight, first error line on failure, bounded `Instructions` card with scrolling body) and always rendered outside folded tool groups; `/name` skill chips in `chat-reference-text` that open `ngx-decaf-harness-skill-source-preview` in a hidden `skill.source` right-panel entry through `requestRightPanelEntry` (`AGENT_SKILL_TRANSPORT` / `AGENT_SKILL_PREVIEW_OPENER`); the Skills settings section rendered from `SkillPreferencesSettings` (number field, two comma-separated list fields, watch switch, inline validation).
-- **Diverges from upstream:** the row highlight is `animate-pulse` + `motion-reduce:animate-none` instead of `TextShimmer`; the two settings lists are comma-separated text fields; the frontend owns the source preview in `src/ui/agent` (no plugin owns skills).
+- **Added (client):** `ngx-decaf-chat-skill-row` reshaped to one row (icon, `Skill`, name, running highlight, first error line on failure, bounded `Instructions` card with scrolling body) and always rendered outside folded tool groups; `/name` skill chips in `chat-reference-text` that open `ngx-decaf-harness-skill-source-preview` in a hidden `skill.source` right-panel entry through `requestRightPanelEntry` (`AGENT_SKILL_TRANSPORT` / `AGENT_SKILL_PREVIEW_OPENER`); the preferences of the Skills settings section (description limit, custom roots as one comma-separated field, watch switch, inline validation).
+- **Diverges from upstream:** the row highlight is `animate-pulse` + `motion-reduce:animate-none` instead of `TextShimmer`; the custom roots are one comma-separated text field; the frontend owns the source preview in `src/ui/agent` (no plugin owns skills).
 - **Not ported (out of scope in `skills-parity`):** `experimental/skill-badge` / `badge-skill-bundle` (OD-2), `connector/upstream-skills` (static vendoring plus `skills-lock.json` replaces source pinning), per-scope registry layers and `change_host`, the `/` menu component (supplied by `commands-parity`), hook events around skill loading (`hooks-parity`), and skill editing UI.
 - **Deferred:** slice W (host command precedence and the `/` menu skills group, C13/C15) waits for `commands-parity`.
+
+## 14. Git plugin
+
+- **Added:** `@decaf-ts/harness-git` (`plugins/git`, manifest id `git`, on by default in `DEFAULT_ENABLED_PLUGINS`) puts changes, history, branches and worktrees into one plugin: workspace-scoped reads (`status`, `marks`, `lines`, `blame`, `diff`, `commit-diff`, `show`, `file`, `branches`, `log`, `graph`, `worktrees`, `config`, `suggest`, `events`, `preview`), local-only change routes (`stage`, `unstage`, `commit`, `discard`, `revert`, `cherry-pick`, `suggest`, guarded `switch`, `create-branch`, `worktree-add`, `worktree-remove`), one managed git runner (no shell, 30 s, 8 MiB, inherited `GIT_*` removed, literal pathspecs, every path relative to the top of the selected checkout (`marks`, `lines`, `blame` and the preview stay relative to the workspace), reads without hooks, external diff, text conversion, fsmonitor, signature programs, merge drivers or transports, deletion of a `wt/` branch with commits of its own only when forced, a worktree removal without force refused (naming the loss) while its HEAD holds commits no branch, tag or remote has, a `core.worktree` outside the checkout refused), a sandboxed preview address that refuses `.git` paths, and the opt-in `git_worktree` model tool.
+- **Settings:** manifest defaults `autoIsolate` false, `autoBaseline` `current`, `worktreesPath` `.harness/worktrees`, `agentTool` false, `commitAiEnabled` true, `commitModel` empty; the live values are the `GitSettings` singleton row (`harness_git_settings`) through decaf persistence, updated from `onConfigChange` without a restart.
+- **Fitted to this code base:** the preview address carries a short-lived ticket so a sandboxed frame can load its local assets without a bearer token; the Session lens maps the harness file tools; an unlisted repository or checkout is refused instead of silently selecting the first one.
+- **Frontend:** the client entry `@decaf-ts/harness-git/ui` exports the shared contracts and the git transport/components; the frontend compiles it from source through its TypeScript paths.
+- **Screens:** the branch selector below the chat with its graph, create and worktree dialogs, the Changes tab (Git and Session sides, commit graph, diff preview and diff tab) and the `GitSettings` section; a removal names each loss before it is forced, a destructive question checks the branch again before acting, and the change stream connects again after it closes.
+- **Removal contract:** `GitWorktree.managed` marks the worktrees the harness may remove (only those offer Remove); a kept branch is named in `keptBranch` and worded by the client.
+
+## Server shutdown and settings of a plugin that is off
+
+- **Changed:** `HarnessServer.close()` ends every event stream before waiting and drops what is left after 5 s (`src/server/shutdown.ts`); the Nest signal hooks are gone, so the host handles the signals.
+- **Added:** `RootSseController` serves `catalog/stream`, the path the web client reads.
+- **Changed (client):** the settings section of a disabled plugin shows its switch and reads nothing; confirmations close with Escape and give the focus back.
+
+## Workspace right panel: memory only, hooks and unsaved text
+
+- **Changed:** tabs, panes, active tab, open state and recently closed tabs live in the memory of the page, per workspace and
+  session. The stored panel model, service and `/sessions/:id/panel` routes are gone. Browser tabs come back after a reload
+  from the browser plugin's own tab list.
+- **Added (client):** closing, reopening and tab-menu behaviour; `RightPanelEntry` hooks (`newInstance`, `unavailable`, `closed`,
+  `tabActions`, `restore`, `unsaved`, `badge` with context) and `setRightPanelGuests`.
+- **Added (files):** unsaved editor text is kept outside the editor; `FilesSettings.askUnsaved` (off by default) brings the
+  discard question back; a save of a deleted file creates it again.
+
+## Client first load: panel bodies on demand
+
+- **Changed (client):** `RightPanelEntry` and the chat branch seat take `loadComponent`; the Files, Changes, diff, Terminal,
+  Browser and branch components load with their first use (loading state, Retry). The shell reads each of those plugins
+  through a light `ui/shell` entry (`@decaf-ts/harness-<id>/ui/shell`).

@@ -30,3 +30,7 @@ time of the last call per session and close the ones that stay silent. Points to
 
 **The agent that resolves this MUST move this file to `<bugs-history-dir>` in the same change that completes
 it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.**
+
+Resolved (2026-12-22): the terminal screen now holds a live channel, and the server ends the terminals of a page
+that is gone after the reconnect grace (`TERMINAL__LIVE__GRACE_MS`, 30 s); a parked terminal of a session is kept on
+purpose. The `pty/sessions` routes, which no screen calls now, still end a session only on `close`.

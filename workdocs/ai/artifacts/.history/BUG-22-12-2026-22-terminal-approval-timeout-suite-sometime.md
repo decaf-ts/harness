@@ -29,3 +29,14 @@ something else. Reproduce by repeating the `Run server` command of
 
 **The agent that resolves this MUST move this file to `<bugs-history-dir>` in the same change that completes it;
 in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.**
+
+## Progress (2026-12-22)
+
+Done: `TerminalInteractionService` rejects the waiter when an interaction cannot be settled (timer, abort or
+the append of the settlement event). Test: `tests/unit/plugins/terminal/terminal-interaction-service.test.ts`.
+
+Still open: the group passed 19 of 20 runs. The failed run was not this code: the terminal plugin did not
+activate (`BUG-22-12-2026-41`) and the core approval broker waited for the whole test limit. Close after that
+bug is fixed and the runs all pass.
+
+Resolved (2026-12-22): the remaining failure was the module cache prune (`BUG-22-12-2026-41`). After its fix the group passed 20 of 20 runs in two parallel parts with a cold shared module cache; the old loader also passed 20 of 20, so the runs only support it and the proof is `tests/unit/plugins/module-snapshot-prune.test.ts`.

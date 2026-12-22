@@ -16,3 +16,7 @@ Start there: add a `@media (forced-colors: active)` block with system colours, l
 BUG-22-12-2026-04 added for the checkbox without `switcher`.
 
 The agent that resolves this MUST move this file to `<bugs-history-dir>` in the same change that completes it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.
+
+## Resolution
+
+Resolved 2026-12-22: forced-colors block for the library switch in `src/frontend/src/global.scss`; checked in the browser, on and off, with forced colors on and off.

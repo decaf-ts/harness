@@ -47,3 +47,7 @@ The failing suite uses `deepseek-chat`. Pricing only the two new models does not
 needs the second step.
 
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same change that completes it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.
+
+## Resolution (2026-12-22)
+
+`deepseek-flash` and `deepseek-v4-pro` have prices (off-peak rates, so peak hours show half of the real cost), and the built-in prices are registered also for models no provider lists. Tests: `tests/unit/core/ai/pricing.test.ts` and `tests/integration/core/workflow/workflow-rest-journey.test.ts`.

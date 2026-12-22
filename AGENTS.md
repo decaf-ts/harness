@@ -127,15 +127,15 @@ package is retired; this single package replaces both profiles.
   | `harness-plugin-publish` | scaffold, build, test, install, enable, update, publish |
   | `creator-mode` | the composite request -> metadata -> install -> enable -> verify loop with per-step token budgets |
 
-- **Build:** `npm run build:plugins` builds the six parity capability plugins,
-  then `@decaf-ts/harness-creator` into its package `dist/`. The standalone
-  backend-only `@decaf-ts/harness-office` plugin is not part of that script and
-  builds with `npm --prefix plugins/office run build`.
+- **Build:** `npm run build:plugins` builds `harness-plugin-sdk` and then every
+  package under `plugins/`, `@decaf-ts/harness-creator` (into its package
+  `dist/`) included.
 - **Enable:** add the package name to `plugins.enabled` (`PLUGINS__ENABLED__N`)
   with the plugin package discoverable under a configured `plugins.roots`,
   `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`.
-  `@decaf-ts/harness-genui` is a default plugin (`DEFAULT_ENABLED_PLUGINS`):
-  enabled on every boot unless `PLUGINS__DISABLED__N` disables it, and an
+  `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`,
+  `@decaf-ts/harness-files` and `@decaf-ts/harness-git` are default plugins (`DEFAULT_ENABLED_PLUGINS`):
+  enabled on every boot unless `PLUGINS__DISABLED__N` disables them, and an
   explicit `enabledPlugins` boot option replaces the whole allowlist. The
   creator bundle always registers the five first-party `SKILL.md` roots at
   rank 50 and, when the gated decaf subset is available, the decaf provider at
@@ -173,6 +173,7 @@ src/
     prompt/    system prompt and tool-schema assembly
     agent/     Agent model + turn/step loop
     skills/    skill registry, filesystem provider, catalog publisher and /name invocation
+    schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
   shared/      pure contracts shared by core, server, plugins and frontend:
                HarnessError hierarchy, Session/SessionEvent models,
                event-type registry, token/stats projections, @llmProvider
@@ -186,7 +187,7 @@ src/
 src/frontend/  for-angular app (Angular CLI project under src/):
                src/app shell, pages, transport, runtime, plugin contribution plane
 src/ui/        harness-owned Angular components consumed through the @harness/* aliases:
-  harness/     shell, chat, settings, workspaces, right panel, projects, workflow, graph, evals and shared UI
+  harness/     shell, chat, settings, workspaces, right panel (tabs held in the memory of the page, per workspace and session), projects, workflow, graph, evals and shared UI
   gen-ui/      declarative decaf-ui renderer components and themes
   slots/       slot contribution components
   agent/       agent chat, composer, slash-command menu, command popup/dialog/claim chip,
@@ -203,13 +204,14 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   dummy/       creator-mode acceptance demo: GET /dummy/ping and Click me panel
   evals/       eval-plane screens for suites, runs, results and prompt evaluation
   extensions-marketplace/ curated catalog of installable first-party plugins and Extensions page
-  files/       dsh-at-file capability port: bounded workspace path search, @path references, workspace search/change/download routes, and the plugin-owned workspace files tab UI (`plugins/files/src/ui`, `@decaf-ts/harness-files/ui`)
+  files/       dsh-at-file capability port: bounded workspace path search, @path references, workspace tree/search/content/save/mutations/upload/extras/quotes/preview routes, the plugin-owned workspace files tab UI (tree, editor, viewers, Files settings fields, extras list) in `plugins/files/src/ui` (`@decaf-ts/harness-files/ui`), and the sandboxed document frame for Word, PowerPoint, spreadsheets and rich PDF
   gen-ui/      dsh-genui capability port: decaf-ui fence, guard pipeline, render_ui/validate tools, action loop, skill
+  git/         git capability: status, branches, worktrees, diffs, commit-message suggestions, preview address and the git_worktree tool, plus the plugin-owned screens: branch selector with its dialogs, Changes tab with its Git and Session sides and diff preview (`plugins/git`, `@decaf-ts/harness-git`)
   hooks/       Claude Code and Codex command hooks: lifecycle bridges, sandboxed runner, project-file trust store and the Hooks settings section
   inbox/       core-event attention items, read/mark-read controllers, page and rail badge
   memory/      dsh-mnemon capability port: layered working/project/cross-session memory, provider registry, View/Route/Action receipts, prompt assembly, memory-backed skills
   modlens/     @liustack/modlens capability port: modlens_read_image vision bridge, provider failover, SSRF-guarded remote images, agent-CLI isolation, skill
-  office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe, built outside build:plugins
+  office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe
   open-with/   open-with backend: discovers installed editors, terminals and file managers, serves their icons and launches them in a workspace folder (client split button lives in `src/ui/harness/open-with`)
   projects/    projects page and settings contributions
   providers/   AI model provider screen and provider contributions
@@ -262,15 +264,23 @@ and pass the same list to any delegated agent:
 
 | Skill | Use it to |
 |:--|:--|
-| `harness-ui-components` | Create or place any component, screen or panel: plugin UI in `plugins/<id>/src/ui`, core UI in `src/ui`; naming `DcfHarness*` |
-| `decaf-angular-consumer` | Build or change any screen, component, theme or route in `src/frontend` (consumer-side rules, library-first, gap workflow) |
+| `harness-ui-components` | Create or place any component, screen or panel: what to reuse, wrap or create; menus, dialogs, transport; plugin UI in `plugins/<id>/src/ui`, core UI in `src/ui`; naming `DcfHarness*` |
+| `harness-plugin` | Any plugin: one model shared by server and screen, decaf persistence, porting a feature, UI contributions (`@panel`/`@page`) and their slots |
+| `decaf-angular` | Entry point for any screen, component, form, model or route with the library: read it first, it sends to the others |
 | `decaf-angular-styling` | Any visual change: Tailwind 4, tokens, dark mode |
 | `decaf-angular-component` | Component structure: mandatory `theme.ts` class map, `@Dynamic`, naming |
 | `decaf-angular-pages` | Pages, routes, menu; build page content with library components, never native elements |
 | `decaf-angular-renderer` | Rendering models or dynamic components through `ngx-decaf-renderer` |
+| `decaf-angular-overrides` | Change a default of the library without editing it |
+| `decaf-angular-providers` | Library providers of the application |
 | `decaf-angular-route-access` | `@uiguard`, `*visibleWhen`, access rules |
 | `decaf-angular-testing` | Any `*.spec.ts` |
-| `harness-plugin` | Plugin UI contributions (`@panel`/`@page`) and their slots |
+| `decaf-code-smells` | Before adding a class string or a wrapper element, and in every UI review |
+
+A feature with data and a screen loads `harness-plugin` **and** `harness-ui-components`.
+The `decaf-*` skills are exact copies of the library repository: never edit them here, copy
+the folder again when the library changes. What is specific to this repository goes in the two
+`harness-*` skills, which win here where they differ.
 
 Global skills: `frontend-design`, `angular`, `accessibility-audit`.
 
@@ -295,6 +305,8 @@ Hard rules (from the library contract):
 - **A plugin owns its UI.** A new component of a plugin's capability lives in
   `plugins/<id>/src/ui/components/<name>/` and is imported as
   `@decaf-ts/harness-<id>/ui`; `ui/` imports `../shared`, never `../backend`.
+  What the shell needs at start comes from the plugin's light
+  `ui/shell` entry; `src/frontend` reaches panel components only through a dynamic `import()` of `/ui`.
   Only product-core UI lives in `src/ui`. `src/frontend` is only the app shell:
   routes, registrations, boot wiring, i18n. Move existing components only when a
   task asks (skill `harness-ui-components`).
@@ -343,11 +355,8 @@ plus the plugin context types; the public shared subpath is
 ## Commands
 
 - `npm run build` / `npm run build:prod`
-- `npm run build:plugins` — builds the `plugins/*` npm-workspace packages
-  (`@decaf-ts/harness-terminal`, `@decaf-ts/harness-workflow`,
-  `@decaf-ts/harness-files`, `@decaf-ts/harness-genui`,
-  `@decaf-ts/harness-memory`, `@decaf-ts/harness-modlens`); required
-  before booting with a plugin allowlisted
+- `npm run build:plugins` — builds `harness-plugin-sdk` and every `plugins/*`
+  package; required before booting with a plugin allowlisted
 - `npm run test:unit` / `npm run test:integration`
 - `npm run parity:transcript` / `npm run parity:contract` / `npm run parity:ui`
   / `npm run parity:all` — per-plugin parity + demo gates (SAA-2210 phase 8);

@@ -502,3 +502,127 @@ Screenshots (`evidence/after-*.png`, 60 files): tree, tree-expanded, search, sea
 - `src/ui/harness/right-panel/harness-right-panel/harness-right-panel.component.ts`: `inputsFor` workspace context, `handleModP`.
 - `plugins/files/src/ui/components/harness-workspace-files-tab/*`: host-fill scss, fixed menu wrapper, AD-060..AD-065 state entries.
 - `workdocs/ai/specs/STATE.md`: AD-060 (search route), AD-061 (changes stream), AD-062 (download route), AD-063 (per-file open routes), AD-064 (search preferences key), AD-065 (host-agnostic UI and tokens).
+
+## Amendment 1
+
+Planned on 2026-12-22. **Base commit:** c9854bc76c36ccde94d5ae66875086e0b1aba05f. Criteria, doors and slices: `amendment-1.md`. Checks: `checks.md`.
+
+### Playbook of the amendment
+
+Feature, on the existing spec (planner steps: scenario, data shape, decisions, regression test, baseline). Scenario: the live walk of `IMPLEMENTER-PROMPT.md`. Data shape: `amendment-1.md`, Shape. The first delivery had one structural miss: its behaviour was
+never confirmed with the owner.
+
+### Slices, lanes and order
+
+| Order | Backend lane | Client lane | Size |
+| --- | --- | --- | --- |
+| 1 | K1, alone, before both; it only adds, so the old tab works until R1 | | small |
+| 2 | B1 tree, search, default plugin | R1 tree, header, search | medium / large |
+| 3 | B2 content and save | R2 menus | large / medium |
+| 4 | B3 create, rename, delete | R3 file view | medium / medium |
+| 5 | B4 upload | E1 editor | medium / large |
+| 6 | B5 extras | E2 create, rename, delete; E3 upload | large / medium |
+| 7 | B6 git | V1 viewers | small / large |
+| 8 | | X1 languages and settings; X2 documents; G1 git, chat, lines | large |
+| 9 | W1, both | | medium |
+
+The client lane is longer, and it is sequential: every slice but X2 changes the tab or the file view. After R3 the owner can already try the panel.
+
+### Shared files of the amendment
+
+| File | Slice | Also changed by |
+| --- | --- | --- |
+| `src/server/bootstrap.ts` | B2 | any server task; one block inside `createHostGuard` |
+| `src/core/config.ts`, `tests/unit/server/boot-config.test.ts` | B1 | any task that adds a default plugin |
+| `plugins/files/src/backend/bundle.ts` | B1 to B6, one lane | - |
+| `src/frontend/src/assets/i18n/en.json`, `pt.json` | each client slice | every frontend task |
+| `src/frontend/src/app/pages/settings/plugin-settings.registry.ts`, `components/main/main.component.*`, `services/harness-api.client.ts` | X1 | hooks, webhook, skills and commands tasks |
+| `src/ui/harness/workspaces/composer-insert.service.ts`, `harness-file-preview/` | R2, V1 | chat tasks |
+| root `package.json`, `package-lock.json` | E1 | any task that adds a package |
+| `AGENTS.md`, `README.md`, `PARITY.md`, `STATE.md` | B1, W1 | every task |
+
+### Owner's decisions of 2026-12-22, after planning
+
+The search stays as delivered; the editor sends to the chat too, chips included (amendment AC 213, 253, 258, door 11, slices K2 and B7). Nothing of the contracts and the backend is thrown away, and the UI keeps the search screen and `search-preferences.ts`. This replaces the flagged decision that removed the eye, the `.gitignore` filter, the rules panel and the result tree, and the state entry that superseded `AD-060`.
+
+- DECISION FLAGGED FOR REVIEW: the header keeps today's search control (behind its toggle) vs a field always on screen (AC 207) - the owner keeps the search as it is.
+- DECISION FLAGGED FOR REVIEW: chips are removed lazily (a request for an unknown session drops the row) vs a sweep at boot - the harness has no session deletion today.
+- DECISION FLAGGED FOR REVIEW: file and folder chips share the store of the quotes vs a store for quotes only - our composer draft does not survive a reload by itself.
+
+Git moves to its own plugin, `plugins/git` (owner's decision of 2026-12-22): B6, C60 and C77 go to the git spec. The git contracts of K1 stay until that plugin moves them to `@decaf-ts/harness-git/shared`.
+
+### Flagged decisions of the amendment
+
+Data rules kept:
+
+- DECISION FLAGGED FOR REVIEW: a save asks when the file changed on disk vs overwriting - the rule of the task.
+- DECISION FLAGGED FOR REVIEW: an upload asks before it replaces vs replacing at once - same rule.
+- DECISION FLAGGED FOR REVIEW: a save keeps encoding, line ending and mode vs writing UTF-8 with the default mode - same rule.
+- DECISION FLAGGED FOR REVIEW: no switch for the workspace fence and none for the HTML sandbox vs offering both switches - the first removes confinement, the second gives a page the rights of the harness.
+- DECISION FLAGGED FOR REVIEW: relative files of an HTML page are put into the document vs serving them by address - a frame cannot send our token. A page that fetches files from its own script will not find them.
+
+Shape:
+
+- DECISION FLAGGED FOR REVIEW: one Files tab, files opened in place vs one tab per file, new tab, open to the side - our right panel has one tab per entry.
+- DECISION FLAGGED FOR REVIEW: New file and New folder in the folder menu vs no such control - the owner asked for it, the design is ours.
+- DECISION FLAGGED FOR REVIEW: keep arrow keys, Ctrl+P, mark of the current file, truncated line, covering tree on a narrow panel and close control vs leaving them out - they add and do not change a gesture.
+- DECISION FLAGGED FOR REVIEW: remove the eye, the `.gitignore` filter, the rules panel, the result tree, Save as and the opener of the header vs keeping them - other controls do the same work. "Open with" on the root row replaces the opener.
+- DECISION FLAGGED FOR REVIEW: our tokens and icon sprite vs coloured file-type artwork - our design system wins.
+- DECISION FLAGGED FOR REVIEW: a folder in the search result opens in the tree vs opening it as a file, which is an error.
+- DECISION FLAGGED FOR REVIEW: applications found by the open-with plugin vs an SSH host and typed address templates - an address template would launch what the user typed.
+
+Extras and default:
+
+- DECISION FLAGGED FOR REVIEW: PDF opens in the viewer of the browser without a download, and a `pdf` extra adds a richer viewer vs PDF only as an extra - the browser already shows it; the owner also named PDF among the extras.
+- DECISION FLAGGED FOR REVIEW: `languages` is exact grammars for Markdown, HTML, CSS, PHP and Vue and stream modes for the rest vs a grammar per language - 10 packages and not 27; colours of some languages differ a little.
+- DECISION FLAGGED FOR REVIEW: SheetJS from `cdn.sheetjs.com` vs npm - the npm version has two published flaws and gets no fix. It is a second host allowed to the server.
+- DECISION FLAGGED FOR REVIEW: install, cancel and remove only from this machine vs any REST client - the rule of the task. A harness opened from another machine shows the extras and cannot install them.
+- DECISION FLAGGED FOR REVIEW: viewers in a frame with an opaque origin vs running them in the page - they read files nobody checked.
+- DECISION FLAGGED FOR REVIEW: `languages` runs in the page, trusted by its fixed version and integrity vs a frame for it too - a grammar works on the state of the editor.
+- DECISION FLAGGED FOR REVIEW: raw bodies through the Host guard for two routes vs a larger JSON limit - it changes `src/server`, after the same Host and Origin checks.
+- DECISION FLAGGED FOR REVIEW: enabling the plugin by default also turns on the `@path` rewrite of messages for everyone vs a separate switch - the setting "Path mentions" already turns it off.
+- DECISION FLAGGED FOR REVIEW: the core list and read routes stay open to `BUG-22-12-2026-32` vs fixing them here - the panel stops using them while the plugin is on; the bug has its own file.
+
+### State entries proposed (the orchestrator numbers them after AD-065)
+
+- `AD-060` and `AD-064` superseded: search takes the text only, names only; excluded patterns live in `FilesSettings`.
+- Content of workspace files is read and written by the files plugin with a SHA-256 version, through the opened folder; no save without a version.
+- Two routes accept raw bodies through the Host guard.
+- Extras: fixed list with SHA-512, harness home only, from this machine only, run in frames without the origin.
+- `@decaf-ts/harness-files` is a default plugin.
+
+### Baseline gates of the amendment
+
+At `c9854bc7`, 2026-12-22, one at a time, foreground:
+
+| Gate | Result |
+| --- | --- |
+| `Build:` line of `checks.md`: five typechecks and eslint, with `src/server/bootstrap.ts` and `src/core/config.ts` | exit 0 |
+| jest, unit: files, open-with, structure, `b1-standards`, `boot-config` | 27 suites, 140 tests, green |
+| jest, integration: search, changes, download, open, `files-open`, `files-plugin-v2`, `files-plugin-inactive`, `open-with-plugin`, `workspace-files-raw` | 9 suites, 24 tests, green |
+| frontend, `plugins/files/src/ui` | 5 files, 43 tests, green |
+| frontend, right panel, `files-panel.registration`, `main.component` | 3 files, 43 tests, green |
+| `check_structure.py` (first delivery) | `STRUCTURE OK` |
+| `check_structure_amendment_1.py` | fails by design until W1 |
+| `validate_plan.py` on `plan.md` and on `amendment-1.md`, `validate_checks.py` | exit 0, 0 errors |
+
+Not run: the full unit, integration and frontend suites, the rest of `Run host`, a production build.
+
+### Complexity of the amendment
+
+**9/10.** The plugin starts to write user files, download code and run viewers on files nobody checked; the client screen is replaced; a server guard and the default boot change; two lanes.
+
+### Regression test
+
+**required:** C49 to C51 (a save never loses bytes and never leaves the workspace), C52 (the Host guard still refuses raw bodies elsewhere) and C47 (default plugins), written before the code of their slices; existing: C18, C20, C23, C34, C37 and the picker suites of `tests/unit/plugins/files`.
+Reason: score 9, user data at risk, a public contract, and a default boot that other suites describe.
+
+### Tokens of the amendment
+
+- planner: input not available, output not available.
+
+## Amendment 1, backend lane
+
+K1, K2, B1 to B5 and B7 are committed; B6 moved to `plugins/git`. Commits, proofs, deviations and flagged decisions: `evidence/A1-BACKEND-REPORT.md`.
+
+- implementer (backend) tokens: input not available, output not available.

@@ -43,3 +43,7 @@ with two concurrent updates of different groups.
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same
 change that completes it; in a team-mode session the orchestrator's closing commit does it, after
 the reviewer approves.
+
+## Resolution (2026-12-22)
+
+`SettingsService.update` and `updateBrandingAssetVersion` now run their read, merge and write one at a time (one process only). Test: `tests/integration/server/settings-workspace-branding.test.ts`, two concurrent updates.

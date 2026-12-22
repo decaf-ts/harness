@@ -6,7 +6,11 @@
 
 **Approved** (amend 2 - placement, verbatim): 2026-12-21 - user: "a de arquivos hoje so fica la, mas eh um plugin pode ficar onde for chamado" ("la" is the right panel; it replaces the earlier topbar decision)
 
-**Amend 3 - owner plugin, verbatim**: 2026-12-21 - user: "veja que ja temos plugin pra isso dos arquivos, eh fazer por cima do nosso e nao escrever outro!, presta atenção. trazendo de lá a parte de edição e outras funcionalidades que nao temos", then "OU MELHOR PARIDADE DE COMPORTAMENTO". Building on `plugins/files` is applied here. Editing and the other missing dsh behaviours are new criteria the owner has not seen: they are in `amendment-1.md`, not approved, and this plan does not cover them.
+**Approved** (amend 4, verbatim): 2026-12-22 - user: "[...] tu ta pegando a porra das coisas do lugar errado, ja to vendo que vai ter que refazer. [...]"
+
+**Amend 4 in one line**: `amendment-1.md` is approved and wins over this file where they differ. A criterion that starts with "(Replaced by ...)" or "(Changed by ...)" is kept for its number only, or read with the amendment.
+
+**Amend 3 - owner plugin, verbatim**: 2026-12-21 - user: "veja que ja temos plugin pra isso dos arquivos, eh fazer por cima do nosso e nao escrever outro!, presta atenção. trazendo de lá a parte de edição e outras funcionalidades que nao temos", then "OU MELHOR PARIDADE DE COMPORTAMENTO". Building on `plugins/files` is applied here. Editing and the other missing behaviours are in `amendment-1.md`, approved on 2026-12-22 (amend 4).
 
 ## Problem
 
@@ -178,12 +182,12 @@ All three `GET` routes are served by the files plugin. While it is disabled they
 
 | One-way door | Literal shape | Alternative rejected |
 | --- | --- | --- |
-| 1. Workspace search route | `GET /workspaces/:workspaceId/files/search?q=<text>&exclude=<rule>&exclude=<rule>&hidden=false&gitignore=true` -> `200 { query, matches: [{ path, type: "file" \| "directory" }], count, truncated, incomplete }`, served by the files plugin. Budgets: `maxResults` 512, entry cap 100000, deadline 30000 ms (dsh `api/workspace-files/src/index.ts:228-233`). `.gitignore` is applied through `git ls-files -co --exclude-standard -z` spawned without a shell. | A second walker in `src/core/workspace`: the plugin has one (owner, amend 3). Bundling ripgrep as dsh does: a new binary dependency. |
+| 1. Workspace search route (superseded by door 1 of `amendment-1.md`) | `GET /workspaces/:workspaceId/files/search?q=<text>&exclude=<rule>&exclude=<rule>&hidden=false&gitignore=true` -> `200 { query, matches: [{ path, type: "file" \| "directory" }], count, truncated, incomplete }`, served by the files plugin. Budgets: `maxResults` 512, entry cap 100000, deadline 30000 ms. `.gitignore` is applied through `git ls-files -co --exclude-standard -z` spawned without a shell. | A second walker in `src/core/workspace`: the plugin has one (owner, amend 3). Bundling ripgrep: a new binary dependency. |
 | 2. Workspace change stream | `GET /workspaces/:workspaceId/files/changes?dir=.&dir=src` SSE. Frames are `ready`, then `change` `{ dirs: ["<rel dir>", ...] }`, coalesced over 200 ms. One non-recursive `fs.watch` per named directory with reference counting, at most 64 directories per stream and 8 streams per workspace. | One recursive `fs.watch` per workspace, the first version of this door: on this repository it blocked the server for 2.9 s and took 233535 inotify watches (`evidence/recursive-watch-probe.md`). One stream per directory: it runs out the six connections per origin of the browser. |
 | 3. Download route | `GET /workspaces/:workspaceId/files/download?path=<rel>` -> bytes with `application/octet-stream`, `Content-Disposition: attachment; filename="<sanitized>"; filename*=UTF-8''<encoded>`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Cache-Control: no-store`. Limit `files.download.maxBytes`, 33554432 by default. | Widening `files/raw` beyond images: it is an inline preview route that refuses non-images with `415` on purpose. The 1 MiB read limit of the core routes: dsh saves files up to 32 MiB. |
 | 4. Per-file open routes | `POST /files/open` accepts `workspaceId` beside `path` and `action`; with it the body is exact, the peer must be loopback and the reply path is relative. `POST /open-with/launch-path` takes exactly `{ workspaceId, appId, path }`. `path` is workspace-relative; NUL, absolute paths, `..` segments and paths over 4096 chars are refused before resolution, then the realpath must stay inside the root. | `POST /open-with/reveal` with its own argv builder: `FileOpenService` already reveals files on the three platforms. Adding `path` to `POST /open-with/launch`: open-with AC 7 makes a `path` key a `400`. |
-| 5. Search preference storage | `localStorage` key `dcf-harness-workspace-files-search.v1`, value `{ "<workspace root>": { rules?: [{ path, enabled }], showHidden?: boolean, respectGitignore?: boolean } }`. Only fields that differ from the defaults are stored, and a missing or malformed field reads as its default (dsh `search-rules.ts:174-220`). | A server settings group: the owner did not ask for cross-device sync, and the settings row is shared by every client. |
-| 6. Host contract of the plugin UI | `@decaf-ts/harness-files/ui` exports `HarnessWorkspaceFilesTab`, `WORKSPACE_FILES_TRANSPORT: InjectionToken<IWorkspaceFilesTransport>` with a root default, `provideWorkspaceFilesTransport(Class)`, and `WORKSPACE_FILES_CHAT: InjectionToken<{ addReference(path: string): void }>` without a default. Inputs: `workspaceId`, `workspacePath`, `defaultEditor`, `focusRequest`. | Injecting `WorkspaceService`: the component could live in one page only. An output for Add to chat: the right panel mounts through `ngComponentOutlet`, which binds no outputs. |
+| 5. Search preference storage (superseded by door 6 of `amendment-1.md`) | `localStorage` key `dcf-harness-workspace-files-search.v1`, value `{ "<workspace root>": { rules?: [{ path, enabled }], showHidden?: boolean, respectGitignore?: boolean } }`. Only fields that differ from the defaults are stored, and a missing or malformed field reads as its default. | A server settings group: the owner did not ask for cross-device sync, and the settings row is shared by every client. |
+| 6. Host contract of the plugin UI (extended by door 8 of `amendment-1.md`) | `@decaf-ts/harness-files/ui` exports `HarnessWorkspaceFilesTab`, `WORKSPACE_FILES_TRANSPORT: InjectionToken<IWorkspaceFilesTransport>` with a root default, `provideWorkspaceFilesTransport(Class)`, and `WORKSPACE_FILES_CHAT: InjectionToken<{ addReference(path: string): void }>` without a default. Inputs: `workspaceId`, `workspacePath`, `defaultEditor`, `focusRequest`. | Injecting `WorkspaceService`: the component could live in one page only. An output for Add to chat: the right panel mounts through `ngComponentOutlet`, which binds no outputs. |
 
 - Nothing else in this change is hard to reverse.
 
@@ -197,21 +201,21 @@ the dsh row geometry.
 
 **Acceptance Criteria**
 
-1. WHEN the tab opens for a workspace THEN it SHALL list the root, with no up button and no back-stack. WHEN the user activates a collapsed folder row THEN that folder SHALL expand in place below its row, keep every other expanded folder expanded, and set `aria-expanded="true"` on the row. Activating it again SHALL collapse it and its descendants.
-2. The tab SHALL order every level folders first, then the rest, each by `Intl.Collator(undefined, { numeric: true, sensitivity: "base" })` (dsh `FileTree.tsx:136-195`).
+1. (Replaced by amendment 1, AC 201, 203.) WHEN the tab opens for a workspace THEN it SHALL list the root, with no up button and no back-stack. WHEN the user activates a collapsed folder row THEN that folder SHALL expand in place below its row, keep every other expanded folder expanded, and set `aria-expanded="true"` on the row. Activating it again SHALL collapse it and its descendants.
+2. (Replaced by amendment 1, AC 204.) The tab SHALL order every level folders first, then the rest, each by `Intl.Collator(undefined, { numeric: true, sensitivity: "base" })`.
    - `file10`, `file2`, `B`, `a/` (folder) -> `a/`, `B`, `file2`, `file10`; `Zeta/` and `alpha/` -> `alpha/`, `Zeta/`
-3. The tab SHALL draw a closed-folder icon on a collapsed folder and an open-folder icon on an expanded one. A file SHALL get a 16 px file-type icon chosen by extension.
+3. (Replaced by amendment 1, AC 201, 205.) The tab SHALL draw a closed-folder icon on a collapsed folder and an open-folder icon on an expanded one. A file SHALL get a 16 px file-type icon chosen by extension.
    - `.ts` -> code; `.md` -> markdown/text; `png` -> image; `.json` -> json; `Makefile` -> generic file
-4. WHILE show-hidden is off (the default) the tab SHALL leave out every entry whose name starts with `.`, and the subtree below a hidden folder. WHEN the user presses the eye control THEN hidden entries SHALL be drawn subdued and the control SHALL report `aria-pressed="true"`.
-5. The tab SHALL give each directory exactly one state line from `FileSystemService.list`:
+4. (Replaced by amendment 1, AC 202.) WHILE show-hidden is off (the default) the tab SHALL leave out every entry whose name starts with `.`, and the subtree below a hidden folder. WHEN the user presses the eye control THEN hidden entries SHALL be drawn subdued and the control SHALL report `aria-pressed="true"`.
+5. (Replaced by amendment 1, AC 203, 205; the truncated and failure lines stay.) The tab SHALL give each directory exactly one state line from `FileSystemService.list`:
    - while its first listing is pending, a loading line
    - an empty listing, an empty line
    - a listing whose every entry is hidden while hidden entries are off, a hidden-only line
    - `truncated: true`, a truncated line after the drawn entries
    - a failed listing, a failure line by code: `FS_NOT_FOUND` -> not found, `FS_PATH_ESCAPE` -> outside the workspace, `FS_NOT_DIRECTORY` -> not a directory, any other error -> "Read failed: <message>"
    A failed re-list SHALL keep the entries already drawn.
-6. The tab SHALL indent each nested level by 22 px (`calc(16px + 6px)`, dsh `FileTree.module.css:9-10`). Each row button SHALL span the full row width with a hover fill on the whole row, inner padding `5px 10px`, a 6 px icon-label gap and a single-line label with ellipsis. The current row SHALL get the active fill. Every colour SHALL come from palette tokens with its `dark:` pair.
-7. IF an entry is a symlink or another non-file, non-directory type THEN the tab SHALL draw it with no expand and no open action and SHALL NOT descend into it.
+6. (Replaced by amendment 1, AC 201.) The tab SHALL indent each nested level by 22 px (`calc(16px + 6px)`). Each row button SHALL span the full row width with a hover fill on the whole row, inner padding `5px 10px`, a 6 px icon-label gap and a single-line label with ellipsis. The current row SHALL get the active fill. Every colour SHALL come from palette tokens with its `dark:` pair.
+7. (Replaced by amendment 1, AC 205.) IF an entry is a symlink or another non-file, non-directory type THEN the tab SHALL draw it with no expand and no open action and SHALL NOT descend into it.
 
 ### S2: Workspace search (P1)
 
@@ -220,17 +224,17 @@ exclusions, a hidden-entries filter and `.gitignore` respect.
 
 **Acceptance Criteria**
 
-8. WHEN the user types a query with more than whitespace THEN the tab SHALL call `GET /workspaces/:id/files/search` with the trimmed `q`, every enabled exclusion rule as `exclude`, `hidden` from the eye and `gitignore` from the settings. It SHALL draw the matches as a tree pruned to them, every level expanded, each occurrence of the query in a name wrapped in `<mark>` ignoring case, and a polite live line `Results: <count>`. A new query or preference change SHALL abort the running request. Clearing the field (clear control or Escape) SHALL draw the tree again with its expansion as it was.
-9. WHEN the search route runs THEN a query without `/` SHALL match entry names and a query with `/` SHALL match workspace-relative paths, both ignoring case. A rule without `/` SHALL exclude every entry of that name at any depth, and a rule with `/` SHALL exclude that one path. An excluded, hidden (when `hidden=false`) or ignored directory SHALL never be entered.
+8. (Replaced by amendment 1, AC 208.) WHEN the user types a query with more than whitespace THEN the tab SHALL call `GET /workspaces/:id/files/search` with the trimmed `q`, every enabled exclusion rule as `exclude`, `hidden` from the eye and `gitignore` from the settings. It SHALL draw the matches as a tree pruned to them, every level expanded, each occurrence of the query in a name wrapped in `<mark>` ignoring case, and a polite live line `Results: <count>`. A new query or preference change SHALL abort the running request. Clearing the field (clear control or Escape) SHALL draw the tree again with its expansion as it was.
+9. (Replaced by amendment 1, AC 206, 209.) WHEN the search route runs THEN a query without `/` SHALL match entry names and a query with `/` SHALL match workspace-relative paths, both ignoring case. A rule without `/` SHALL exclude every entry of that name at any depth, and a rule with `/` SHALL exclude that one path. An excluded, hidden (when `hidden=false`) or ignored directory SHALL never be entered.
    - `q=app` matches `src/App.ts` and folder `apps`; `q=src/app` matches `src/app.ts` but not `lib/app.ts`; `exclude=node_modules` skips `a/node_modules/x.js`; `exclude=src/gen` skips `src/gen` but not `lib/gen`
-10. IF `gitignore=true` and the workspace is inside a git repository THEN the route SHALL leave out the entries `git ls-files -co --exclude-standard` excludes. IF the workspace is not in a git repository THEN `.gitignore` SHALL NOT apply.
+10. (Replaced by amendment 1, AC 209: there is no `.gitignore` filter.) IF `gitignore=true` and the workspace is inside a git repository THEN the route SHALL leave out the entries `git ls-files -co --exclude-standard` excludes. IF the workspace is not in a git repository THEN `.gitignore` SHALL NOT apply.
     - `dist/` listed in `.gitignore` -> `dist/main.js` absent with `gitignore=true`, present with `gitignore=false`; the same tree with no `.git` -> present
-11. The route SHALL return at most 512 matches with `truncated: true` when more matched, and SHALL set `incomplete: true` when the walk passed 100000 entries or a directory could not be read. IF the walk passes 30000 ms THEN it SHALL answer `503` `WorkspaceSearchTimeout`. The walk SHALL NOT follow a symlink.
+11. (Changed by amendment 1, AC 209: 200 matches.) The route SHALL return at most 512 matches with `truncated: true` when more matched, and SHALL set `incomplete: true` when the walk passed 100000 entries or a directory could not be read. IF the walk passes 30000 ms THEN it SHALL answer `503` `WorkspaceSearchTimeout`. The walk SHALL NOT follow a symlink.
     - 513 matching files -> 512 matches, `truncated: true`, `count: 512`; a symlink `link -> /etc` -> no `link/passwd` match
-12. IF `q` is empty, longer than 256 characters or contains NUL, or there are more than 64 `exclude` values, or any `exclude` value fails dsh `normalizeRulePath` (empty, NUL, absolute, `.` or `..` segment, glob character `* ? [ ] { } !`) THEN the route SHALL answer `400` `ValidationError` and walk nothing. An unknown workspace SHALL answer `404`.
+12. (Replaced by amendment 1, AC 206, 209.) IF `q` is empty, longer than 256 characters or contains NUL, or there are more than 64 `exclude` values, or any `exclude` value fails `normalizeRulePath` (empty, NUL, absolute, `.` or `..` segment, glob character `* ? [ ] { } !`) THEN the route SHALL answer `400` `ValidationError` and walk nothing. An unknown workspace SHALL answer `404`.
     - `exclude=../x` -> `400`; `exclude=*.log` -> `400`; `exclude=/etc` -> `400`; `exclude=./dist/` -> accepted as `dist`
-13. WHEN the user opens search settings THEN a panel SHALL list the exclusion rules newest first, each with an enable checkbox, its path and a remove control. It SHALL have an add field that refuses invalid paths with the dsh reason text, a "Respect ignore files (.gitignore, etc.)" checkbox (checked by default), and a restore control shown only while the list differs from the dsh default list (`search-rules.ts:48-51`). Rule edits SHALL be saved when the panel closes. The eye and the `.gitignore` checkbox SHALL save at once.
-14. WHEN a search returns no match THEN the tab SHALL show "No matches", plus an information control naming the filters that were on (hidden, excluded, ignored). It SHALL show the truncated line when `truncated` and the incomplete line when `incomplete`. A failed search SHALL show the reason and a Retry control instead of an empty result.
+13. (Replaced by amendment 1, AC 206, 247.) WHEN the user opens search settings THEN a panel SHALL list the exclusion rules newest first, each with an enable checkbox, its path and a remove control. It SHALL have an add field that refuses invalid paths with the fixed reason text, a "Respect ignore files (.gitignore, etc.)" checkbox (checked by default), and a restore control shown only while the list differs from the default list. Rule edits SHALL be saved when the panel closes. The eye and the `.gitignore` checkbox SHALL save at once.
+14. (Replaced by amendment 1, AC 208.) WHEN a search returns no match THEN the tab SHALL show "No matches", plus an information control naming the filters that were on (hidden, excluded, ignored). It SHALL show the truncated line when `truncated` and the incomplete line when `incomplete`. A failed search SHALL show the reason and a Retry control instead of an empty result.
 
 ### S3: Header, reload and live refresh (P1)
 
@@ -238,12 +242,12 @@ The header shows the workspace path and the tab controls, and expanded levels fo
 
 **Acceptance Criteria**
 
-15. WHEN the tab renders for a workspace THEN its header SHALL show, in order:
+15. (Replaced by amendment 1, AC 207.) WHEN the tab renders for a workspace THEN its header SHALL show, in order:
     - the workspace root path, with subdued directories and a primary final segment; a clipped path keeps its trailing characters and shows the full path on hover
     - a reload control
     - a search toggle that expands or hides the search bar and focuses the field when it opens
     - the open-with split button of the open-with plugin, given this workspace's `workspaceId` and path
-16. WHEN the user presses reload THEN the tab SHALL re-list the root and every expanded directory in place, keeping drawn rows until each answer arrives. WHILE the search field holds text it SHALL also run the search again.
+16. (Changed by amendment 1, AC 207.) WHEN the user presses reload THEN the tab SHALL re-list the root and every expanded directory in place, keeping drawn rows until each answer arrives. WHILE the search field holds text it SHALL also run the search again.
 17. WHILE the tab is visible it SHALL hold one change stream that names the root and the expanded directories, at most 64, in tree order. WHEN a file is created, deleted or renamed directly inside a named directory THEN the stream SHALL send a `change` frame naming that directory within 1000 ms, and the tab SHALL re-list it with no user action. A change in a collapsed directory SHALL trigger no list request. WHEN the expanded set changes THEN the tab SHALL open the stream for the new set before it closes the earlier one.
 18. IF the change stream fails or closes THEN the tab SHALL keep working without live refresh and reconnect with backoff (1 s, 2 s, 4 s, capped at 30 s), re-listing the root and every expanded directory after a reconnect. IF a ninth stream is opened for one workspace THEN the server SHALL answer `429`. IF a `dir` value is absolute, holds NUL or a `..` segment, or there are more than 64 THEN it SHALL answer `400`; a `dir` whose realpath leaves the workspace SHALL answer `403`. WHEN the last stream that names a directory closes THEN the `fs.watch` handle of that directory SHALL be closed.
 
@@ -254,8 +258,8 @@ plugin; opening in a chosen application reuses the open-with discovery.
 
 **Acceptance Criteria**
 
-19. WHEN the user opens the context menu of a file row (right-click or the keyboard menu key) THEN a menu SHALL list, in order: Open, Show in folder (Finder on macOS), Open in <default app name>, Copy path, a separator, Add to chat, a separator, Download, Save as... (dsh "Open in sidebar" becomes "Open", and dsh "Open in float" is left out until open question 8 is answered). Each item SHALL have an icon and a label. WHEN the user opens the menu of a folder row THEN it SHALL list Show in folder and Copy path. Escape SHALL close either menu and return focus to the row.
-20. WHEN the user chooses an item THEN the tab SHALL do the following:
+19. (Replaced by amendment 1, AC 210.) WHEN the user opens the context menu of a file row (right-click or the keyboard menu key) THEN a menu SHALL list, in order: Open, Show in folder (Finder on macOS), Open in <default app name>, Copy path, a separator, Add to chat, a separator, Download, Save as... ("Open in float" is left out until open question 8 is answered). Each item SHALL have an icon and a label. WHEN the user opens the menu of a folder row THEN it SHALL list Show in folder and Copy path. Escape SHALL close either menu and return focus to the row.
+20. (Replaced by amendment 1, AC 210 to 214.) WHEN the user chooses an item THEN the tab SHALL do the following:
     - Open: open the file view inside the Files component
     - Show in folder: post `POST /files/open` with `{ workspaceId, path, action: "reveal" }`
     - Open in <app>: post `POST /open-with/launch-path` with `{ workspaceId, appId, path }`, where `appId` is the workspace `defaultEditor` when it is discovered, else the discovered file manager
@@ -268,8 +272,8 @@ plugin; opening in a chosen application reuses the open-with discovery.
     - `{ workspaceId, path: "src/a.ts" }` plus `appId` or `action` -> `201`; `path: "../etc/passwd"` -> `400`; `path: "link"` where `link -> /etc` -> `403`; `path: "missing.ts"` -> `404`; an extra key `command: "rm"` -> `400`
     - `POST /files/open` without `workspaceId` keeps its present contract
 22. WHEN reveal runs THEN `openCommandFor` SHALL build `open -R <abs>` on macOS, `explorer /select,<abs>` on Windows and `xdg-open <parent directory>` on Linux, spawned without a shell. WHEN launch-path runs THEN `buildLaunchSpec` SHALL substitute the file's absolute path for the `%f`/`%F`/`%u`/`%U` codes, and the working directory SHALL be the workspace root.
-23. IF `GET /workspaces/:id/files/download` gets a `path` that escapes the root (`403`), is missing (`404`), is a directory (`400`) or is above the download limit (`413`, 32 MiB by default as dsh `maxFileBytes`) THEN it SHALL send no bytes. A served file SHALL carry the five headers of door 3.
-24. IF the open-with plugin is disabled (its routes answer `404`) THEN the file menu SHALL leave out Open in <app> and the header SHALL render no opener. IF the files plugin is disabled THEN AC 38 applies.
+23. (Changed by amendment 1, AC 205: a link inside the workspace is served.) IF `GET /workspaces/:id/files/download` gets a `path` that escapes the root (`403`), is missing (`404`), is a directory (`400`) or is above the download limit (`413`, 32 MiB by default) THEN it SHALL send no bytes. A served file SHALL carry the five headers of door 3.
+24. (Replaced by amendment 1, AC 214.) IF the open-with plugin is disabled (its routes answer `404`) THEN the file menu SHALL leave out Open in <app> and the header SHALL render no opener. IF the files plugin is disabled THEN AC 38 applies.
 
 ### S5: Keyboard and current file (P2)
 
@@ -278,8 +282,8 @@ The tree is usable from the keyboard, and the file on view is marked and reveale
 **Acceptance Criteria**
 
 25. WHEN focus is in the search field and the user presses ArrowDown THEN focus SHALL move to the first drawn row. ArrowDown and ArrowUp SHALL move between rows in document order, ArrowUp on the first row SHALL return to the field, and Enter on a row SHALL act as a click. A key with a modifier or during IME composition SHALL be ignored.
-26. WHEN the user presses Ctrl+P (Cmd+P on macOS) while the workspace page is on screen THEN the host SHALL prevent the browser print dialog, show the right region (its drawer at narrow widths), open the Files entry of the right panel (one tab, added when absent) and send the component a focus request. WHEN the component receives a focus request THEN it SHALL open the search bar and focus the search field.
-27. WHILE a file is on view in the file view THEN its row SHALL carry `aria-current="true"` and the active fill. WHEN the file view shows a file whose ancestors are collapsed THEN the tab SHALL expand them one level at a time and scroll the row into view. IF the user collapses an ancestor during that reveal THEN the reveal SHALL end.
+26. (Changed by amendment 1, AC 208: the field is always on screen.) WHEN the user presses Ctrl+P (Cmd+P on macOS) while the workspace page is on screen THEN the host SHALL prevent the browser print dialog, show the right region (its drawer at narrow widths), open the Files entry of the right panel (one tab, added when absent) and send the component a focus request. WHEN the component receives a focus request THEN it SHALL open the search bar and focus the search field.
+27. (Changed by amendment 1, AC 215: the tree is closed while a file opens, so nothing is revealed.) WHILE a file is on view in the file view THEN its row SHALL carry `aria-current="true"` and the active fill. WHEN the file view shows a file whose ancestors are collapsed THEN the tab SHALL expand them one level at a time and scroll the row into view. IF the user collapses an ancestor during that reveal THEN the reveal SHALL end.
 
 ### S6: File view beside the tree (P2)
 
@@ -287,8 +291,8 @@ A file opens in its own view with the tree beside it, as dsh opens a file in its
 
 **Acceptance Criteria**
 
-28. WHEN the user activates a file row THEN the component SHALL replace the inline preview below the list with a file view (path header plus `HarnessFilePreviewComponent`), and the tree SHALL stay beside it. `fileSelected` SHALL still emit the entry. A close control SHALL return to the tree alone.
-29. WHILE the file view is shown the tree's layout SHALL follow the measured width of the component:
+28. (Replaced by amendment 1, AC 215.) WHEN the user activates a file row THEN the component SHALL replace the inline preview below the list with a file view (path header plus `HarnessFilePreviewComponent`), and the tree SHALL stay beside it. `fileSelected` SHALL still emit the entry. A close control SHALL return to the tree alone.
+29. (Replaced by amendment 1, AC 215.) WHILE the file view is shown the tree's layout SHALL follow the measured width of the component:
     - 560 px or more: beside the view, taking width from it
     - from 400 px up to 560 px: floating over its right part
     - under 400 px: covering the whole row
@@ -298,8 +302,8 @@ A file opens in its own view with the tree beside it, as dsh opens a file in its
     row THEN the tree SHALL hide so that the file shows, and the toggle SHALL bring it back (dsh
     README, "The navigator"). The right region is 320 px wide by default, so this is the first case
     a user meets.
-30. WHEN the user drags the separator, or presses ArrowLeft or ArrowRight on it (20 px per step), Home (minimum) or End (maximum), THEN the tree width SHALL change within the clamp. The separator SHALL expose `role="separator"`, `aria-orientation="vertical"` and `aria-valuemin`, `aria-valuemax` and `aria-valuenow`. A toggle SHALL hide and show the tree and report `aria-expanded`.
-31. The catalogues `src/frontend/src/assets/i18n/en.json` and `pt.json` SHALL hold a non-empty value for every translation key the component and the preview it hosts use: the new ones under `harness.workspaces.files.*`, plus `harness.workspaces.fileLoading` and `harness.workspaces.preview.image`, which are missing today.
+30. (Replaced by amendment 1, AC 216.) WHEN the user drags the separator, or presses ArrowLeft or ArrowRight on it (20 px per step), Home (minimum) or End (maximum), THEN the tree width SHALL change within the clamp. The separator SHALL expose `role="separator"`, `aria-orientation="vertical"` and `aria-valuemin`, `aria-valuemax` and `aria-valuenow`. A toggle SHALL hide and show the tree and report `aria-expanded`.
+31. (Changed by amendment 1, every new key.) The catalogues `src/frontend/src/assets/i18n/en.json` and `pt.json` SHALL hold a non-empty value for every translation key the component and the preview it hosts use: the new ones under `harness.workspaces.files.*`, plus `harness.workspaces.fileLoading` and `harness.workspaces.preview.image`, which are missing today.
 
 ### S7: Files entry of the right panel (P1)
 
@@ -309,20 +313,20 @@ is its only host.
 **Acceptance Criteria**
 
 32. WHEN the workspace page loads THEN the right panel SHALL list one Files entry, `files.panel`, with the label, description, icon and order (20) of the present `stub.files`, which it replaces. Opening it SHALL mount `HarnessWorkspaceFilesTab`.
-33. The host SHALL pass `workspaceId`, `workspacePath`, `defaultEditor` and the focus request as inputs. The component SHALL reach the server only through `WORKSPACE_FILES_TRANSPORT` and the chat only through `WORKSPACE_FILES_CHAT`, and SHALL import no host: neither `WorkspaceService`, the session strip, the chat component nor the right panel.
+33. (Changed by amendment 1, AC 254, door 8.) The host SHALL pass `workspaceId`, `workspacePath`, `defaultEditor` and the focus request as inputs. The component SHALL reach the server only through `WORKSPACE_FILES_TRANSPORT` and the chat only through `WORKSPACE_FILES_CHAT`, and SHALL import no host: neither `WorkspaceService`, the session strip, the chat component nor the right panel.
     - mounted alone in a test with a fake transport and `workspaceId="w1"` -> it lists the root of `w1`
 34. WHILE the component is hidden (its measured width is 0, as in an inactive right-panel tab) it SHALL keep its expanded set, search, file view and scroll, and SHALL hold no change stream. WHEN it is shown again THEN it SHALL open the stream and re-list the root and every expanded directory, keeping drawn rows until each answer arrives.
 35. WHEN `workspaceId` changes THEN the component SHALL abort the running requests, close the stream, clear the expanded set, the search text and the file view, and list the new workspace (dsh replaces a tree whose root changed). WHILE `workspaceId` is `null` it SHALL show the pick-a-workspace line and send no request.
 36. WHEN the component is destroyed THEN it SHALL close its stream, abort its requests and revoke its object URLs.
 37. `provideWorkspaceFilesTransport(Class)` SHALL replace the default client for the whole application, and the default client SHALL send the bearer token on every request, the change stream and the download included.
-38. IF the files plugin is disabled (its routes answer `404` while `files/list` answers `200`) THEN the component SHALL leave out the search control, Show in folder, Add to chat, Download and Save as..., SHALL stop reconnecting the stream, and SHALL keep the tree, reload and the file view working.
+38. (Changed by amendment 1, AC 256.) IF the files plugin is disabled (its routes answer `404` while `files/list` answers `200`) THEN the component SHALL leave out the search control, Show in folder, Add to chat, Download and Save as..., SHALL stop reconnecting the stream, and SHALL keep the tree, reload and the file view working.
 39. The session tab strip, the chat main slot and the tab state of `WorkspaceService` SHALL NOT change.
 
 ## Out of scope
 
 | Excluded | Why |
 | --- | --- |
-| Editing, saving, renaming, deleting and uploading files; git colours; the document viewers of dsh | New criteria, waiting for the owner in `amendment-1.md`. The gap table in `REPORT.md` maps each one. |
+| Editing, creating, renaming, deleting and uploading files; git state; the document viewers | In `amendment-1.md`. |
 | Any host other than the right panel | Owner decision, amend 2. The component is ready for another host; none is wired. |
 | The session tab strip, the chat main slot and the tab state of `WorkspaceService` | Another subject (coordinator, on the owner's words of 2026-12-21). |
 | Moving `HarnessFilePreviewComponent` and `src/ui/files` into the plugin | Core code uses both (`HarnessWorkspacesPage`, the chat `@` picker), and core may not import a plugin. |
@@ -340,7 +344,6 @@ is its only host.
 | Assumption | Chosen default | Rationale | Confirmed? |
 | --- | --- | --- | --- |
 | Visual parity source | Criteria carry the dsh CSS values cited by file and line. No capture binds until the owner supplies dsh screenshots. | No dsh capture came with the request, and the reference is source code. | n |
-| Reference that wins where the two dsh sources differ | Upstream, for everything it covers; the owner's build (`dsh/src/web-sidebar/extended`) only adds what upstream lacks | The approved criteria were written from upstream. | n |
 | Search engine | `indexWorkspace` plus `git ls-files -co --exclude-standard -z`, no new dependency | `rg` is not a harness dependency. | n |
 | Auto refresh toggle | Always on, no toggle drawn | dsh keeps its toggle hidden (`README.md:71`). | n |
 | Ctrl+P binding | Mod+P on the workspace page, overriding print, on web too | dsh uses Mod+P on desktop and Mod+Alt+P on web. The harness is a web client, but the owner names Ctrl+P. | n |
@@ -348,15 +351,13 @@ is its only host.
 | Copy path value | Absolute path: the workspace root joined with the relative path | dsh `menu.copyPath` copies the absolute path. | n |
 | Open in an application | The workspace `defaultEditor` when discovered, else the discovered file manager | Approved AC 20. dsh opens the application associated with the file type. | n |
 | Listing entry cap | Keep `maxListEntries` 1000 (dsh uses 2000) and show the truncated line | Existing server limit, and the truncated line makes the cut visible. | n |
-| Search preferences scope | Per workspace root, in browser `localStorage` (door 5) | Same as dsh. No server state. | n |
+| Search preferences scope | None: door 5 is superseded by door 6 of `amendment-1.md` | the patterns live in the settings. | n |
 
 **Open questions:**
 
 1. `blocks go-live` - Visual parity evidence: no dsh screenshots were supplied, so appearance is checked
    against the cited CSS values only. The limit stays visible in `REPORT.md`.
-2. `open` - The files plugin is not in `DEFAULT_ENABLED_PLUGINS` (`src/core/config.ts`), so on a default
-   boot AC 38 applies: tree and file view only. Recommended: enable it by default. It is not done here
-   because it also turns on the `@path` mention rewrite for everyone.
+2. Settled on 2026-12-22: the files plugin is on by default (`amendment-1.md`, AC 255).
 
 The questions of the first version were settled by the approval (recommended option applied) or
 removed by amend 2.
@@ -375,12 +376,6 @@ Every departure from it is an `Out of scope` row, an `Assumptions` row or a flag
 - Owner rule 2026-12-21 (`workdocs/ai/project/instructions.md`, Decisions; skill
   `harness-ui-components`): a plugin owns its UI, new classes are named `DcfHarness<Name><Type>`,
   existing names are not renamed. Binding for structure.
-- dsh upstream (reference, never modified): `upstream/packages/client/ui-sidebar-files/`,
-  `ui-sidebar-documentpreview/`, `ui-file-actions/`, `ui-file-drag/`, `ui-open-in-app/`,
-  `ui-reference/` and `upstream/packages/api/workspace-files/`, under
-  `/home/demerson/development/saaskit/harness`.
-- The owner's build (reference, never modified):
-  `/home/demerson/development/saaskit/harness/dsh/src/web-sidebar/extended/`.
 - `workdocs/ai/specs/.history/open-with-plugin/`, the delivered premise (AC 7 and AC 8).
 - `workdocs/ai/specs/.history/terminal-plugin-owned-ui/`, the model of a plugin that owns its UI.
 - `evidence/recursive-watch-probe.md`.

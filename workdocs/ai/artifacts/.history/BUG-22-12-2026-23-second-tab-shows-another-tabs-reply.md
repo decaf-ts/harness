@@ -27,3 +27,7 @@ folds and terminates on the first turn it sees, not on the turn of the message i
 ## Proof
 
 `workdocs/ai/tasks/BUG-22-12-2026-06-fork-and-rollback-fail-on-a-live-message/evidence/review-head-hostile.txt`, `## busyBack`.
+
+## Resolution
+
+Resolved 2026-12-22: the POST returns `messageId` and the transport folds only from the `turn/start` with that `inputId`; transport test STEP 8 and a two-tab browser run. Cross-tab Stop is `BUG-22-12-2026-42`.
