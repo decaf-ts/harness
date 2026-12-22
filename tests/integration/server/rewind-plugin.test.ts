@@ -60,6 +60,8 @@ interface LibSession {
   parentSessionId?: string;
   origin?: string;
   inheritedEventCount?: number;
+  workspaceId?: string;
+  projectId?: string;
 }
 
 interface LibSessionLog {
@@ -91,11 +93,13 @@ function sessionsOf(server: unknown): LibSessionLog {
 }
 
 async function seedConversation(
-  sessions: LibSessionLog
+  sessions: LibSessionLog,
+  scope: { workspaceId?: string; projectId?: string } = {}
 ): Promise<{ sourceSessionId: string; retractedId: string }> {
   const session = await sessions.createSession({
     title: "Rewind source",
     model: "mock",
+    ...scope,
   });
   const sourceSessionId = session.sessionId;
   const append = (type: string, payload: Record<string, any> = {}) =>
@@ -274,6 +278,43 @@ describe("harness server integration: rewind plugin enabled", () => {
       );
 
       await submitReport(reporter, report, { status: 200, data: { response: response.body } });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 2b - a scoped source rewinds into a child with the same workspace or project",
+    async () => {
+      const report = newReport();
+      const sessions = sessionsOf(server);
+      for (const scope of [{ workspaceId: "ws-1" }, { projectId: "project-1" }]) {
+        const { sourceSessionId, retractedId } = await seedConversation(
+          sessions,
+          scope
+        );
+        const response = await rewind(baseUrl, sourceSessionId, retractedId);
+        report.assertToBe(200, response.status, "rewind status");
+        const child = await sessions.getSession(response.body.newSessionId);
+        report.assertToBe("rewind", child.origin, "child origin");
+        report.assertToBe(sourceSessionId, child.parentSessionId, "child parent");
+        report.assertToBe(
+          (scope as { workspaceId?: string }).workspaceId,
+          child.workspaceId,
+          "child workspace"
+        );
+        report.assertToBe(
+          (scope as { projectId?: string }).projectId,
+          child.projectId,
+          "child project"
+        );
+        const source = await sessions.getSession(sourceSessionId);
+        report.assertToBe("archived", source.status, "source archived");
+        report.assertToBe(
+          child.workspaceId,
+          source.workspaceId,
+          "archived source keeps its workspace"
+        );
+      }
+      await submitReport(reporter, report, { status: 200, data: {} });
     }
   );
 

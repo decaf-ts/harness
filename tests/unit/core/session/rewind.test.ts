@@ -180,10 +180,13 @@ describe("SessionLogService rewind primitives against a real RAM log", () => {
     if (alias) Adapter.unregister(alias);
   });
 
-  async function seedConversation(): Promise<SeededConversation> {
+  async function seedConversation(
+    scope: { workspaceId?: string; projectId?: string } = {}
+  ): Promise<SeededConversation> {
     const session = await sessions.createSession({
       title: "Rewind source",
       model: "mock",
+      ...scope,
     });
     const sourceSessionId = session.sessionId;
     const append = (type: string, payload: Record<string, any> = {}) =>
@@ -470,6 +473,38 @@ describe("SessionLogService rewind primitives against a real RAM log", () => {
       report.assertToBe("rewind", first.origin, "origin preserved");
       report.assertToBe(3, first.inheritedEventCount, "inherited count preserved");
 
+      const scoped = await sessions.createSession({
+        title: "Scoped archive",
+        model: "mock",
+        provider: "mock",
+        workspaceId: "ws-archive",
+        settings: { autoCompact: "200k" },
+      });
+      await sessions.updateSessionStatus(scoped.sessionId, "archived");
+      const archived = await sessions.getSession(scoped.sessionId);
+      report.assertToBe("archived", archived.status, "scoped session archived");
+      report.assertToBe("ws-archive", archived.workspaceId, "workspace preserved");
+      report.assertToBe("mock", archived.provider, "provider preserved");
+      report.assertToEqual(
+        { autoCompact: "200k" },
+        archived.settings,
+        "settings preserved"
+      );
+      const projectScoped = await sessions.createSession({
+        title: "Project archive",
+        model: "mock",
+        projectId: "project-archive",
+      });
+      const archivedProject = await sessions.updateSessionStatus(
+        projectScoped.sessionId,
+        "archived"
+      );
+      report.assertToBe(
+        "project-archive",
+        archivedProject.projectId,
+        "project preserved"
+      );
+
       const second = await sessions.updateSessionStatus(
         session.sessionId,
         "archived"
@@ -482,6 +517,44 @@ describe("SessionLogService rewind primitives against a real RAM log", () => {
       );
 
       await submitReport(reporter, report, { status: 200, data: { second } });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 10 - fork and rewind children inherit the source workspace or project scope",
+    async () => {
+      const report = newReport();
+      const workspaceSource = await seedConversation({ workspaceId: "ws-1" });
+      const forked = await sessions.forkSession({
+        sourceSessionId: workspaceSource.sourceSessionId,
+        boundarySeq: 4,
+      });
+      const forkChild = await sessions.getSession(forked.childSessionId);
+      report.assertToBe("fork", forkChild.origin, "fork origin");
+      report.assertToBe("ws-1", forkChild.workspaceId, "fork inherits workspace");
+      report.assertToBe(undefined, forkChild.projectId, "fork has no project");
+
+      const rewound = await sessions.forkBeforeMessage({
+        sourceSessionId: workspaceSource.sourceSessionId,
+        retractedUserMessageId: workspaceSource.retractedId,
+      });
+      const rewindChild = await sessions.getSession(rewound.childSessionId);
+      report.assertToBe("rewind", rewindChild.origin, "rewind origin");
+      report.assertToBe("ws-1", rewindChild.workspaceId, "rewind inherits workspace");
+
+      const projectSource = await seedConversation({ projectId: "project-1" });
+      const projectFork = await sessions.forkSession({
+        sourceSessionId: projectSource.sourceSessionId,
+        boundarySeq: 4,
+      });
+      const projectChild = await sessions.getSession(projectFork.childSessionId);
+      report.assertToBe("project-1", projectChild.projectId, "fork inherits project");
+      report.assertToBe(undefined, projectChild.workspaceId, "fork has no workspace");
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { forkChild, rewindChild, projectChild },
+      });
     }
   );
 });

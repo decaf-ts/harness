@@ -2,7 +2,8 @@
  * @module harness/tests/integration/server/session-fork.test
  * @summary Integration coverage for `POST /sessions/:id/fork`: child creation at
  * the assistant turn boundary with `origin: "fork"`, the source left active and
- * listed, status validation, and the copied prefix/parent lineage.
+ * listed, status validation, the copied prefix/parent lineage, and the workspace
+ * scope and membership inherited by a child of a workspace-scoped source.
  *
  * Boots the real harness from `lib/esm` so the plugin package shares one
  * `@decaf-ts/core` and Nest instance with the server.
@@ -48,6 +49,8 @@ interface LibSession {
   parentSessionId?: string;
   origin?: string;
   inheritedEventCount?: number;
+  workspaceId?: string;
+  projectId?: string;
 }
 
 interface LibSessionLog {
@@ -230,5 +233,57 @@ describe("harness server integration: session fork route", () => {
     ).toBe(true);
     const listed = await request<LibSession[]>(`${baseUrl}/sessions`);
     expect(listed.body.map((entry) => entry.sessionId)).toContain(sourceSessionId);
+  });
+
+  it("a workspace-scoped fork child inherits the scope and joins the workspace sessions", async () => {
+    const sessions = sessionsOf(server);
+    const opened = await postJson<{ workspace: { workspaceId: string } }>(
+      `${baseUrl}/workspaces`,
+      { path: workspaceRoot }
+    );
+    const workspaceId = opened.body.workspace.workspaceId;
+    expect(workspaceId).toBeTruthy();
+    const created = await postJson<LibSession>(`${baseUrl}/sessions`, {
+      title: "Listed source",
+      workspaceId,
+    });
+    const sourceSessionId = created.body.sessionId;
+    await sessions.append(sourceSessionId, "turn/start", { turnId: "turn-1" });
+    const assistant = await sessions.append(
+      sourceSessionId,
+      "assistant/message",
+      { message: { id: "a-1", role: "assistant", content: "reply" } }
+    );
+    await sessions.append(sourceSessionId, "turn/end", {
+      turnId: "turn-1",
+      status: "completed",
+    });
+
+    const response = await fork(baseUrl, sourceSessionId, {
+      messageId: assistant.id,
+    });
+    expect(response.status).toBe(200);
+    const childId = response.body.sessionId;
+
+    const listed = await request<LibSession[]>(`${baseUrl}/sessions`);
+    const child = listed.body.find((entry) => entry.sessionId === childId);
+    expect(child).toMatchObject({
+      workspaceId,
+      parentSessionId: sourceSessionId,
+      origin: "fork",
+    });
+    expect(child?.projectId).toBeUndefined();
+
+    const workspaces = await request<
+      Array<{ workspaceId: string; sessionIds: string[] }>
+    >(`${baseUrl}/workspaces`);
+    const sessionIds = workspaces.body.find(
+      (entry) => entry.workspaceId === workspaceId
+    )?.sessionIds;
+    expect(sessionIds).toContain(childId);
+    expect(sessionIds).toContain(sourceSessionId);
+    expect(
+      listed.body.find((entry) => entry.sessionId === sourceSessionId)?.status
+    ).toBe("active");
   });
 });
