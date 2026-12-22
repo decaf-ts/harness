@@ -205,36 +205,36 @@ export function isValidHookPath(value: unknown): boolean {
  */
 export function normalizeHooksSettings(raw: unknown): HooksSettings {
   const record = isPlainObject(raw) ? raw : {};
-  const sources = Array.isArray(record.sources)
-    ? (record.sources as HookSourceConfig[])
+  const sources = Array.isArray(record['sources'])
+    ? (record['sources'] as HookSourceConfig[])
     : DEFAULT_HOOKS_SETTINGS.sources;
   return {
     enabled:
-      typeof record.enabled === "boolean"
-        ? record.enabled
+      typeof record['enabled'] === "boolean"
+        ? record['enabled']
         : DEFAULT_HOOKS_SETTINGS.enabled,
     defaultTimeoutSec:
-      typeof record.defaultTimeoutSec === "number"
-        ? record.defaultTimeoutSec
+      typeof record['defaultTimeoutSec'] === "number"
+        ? record['defaultTimeoutSec']
         : DEFAULT_HOOKS_SETTINGS.defaultTimeoutSec,
     stderrSummaryMaxChars:
-      typeof record.stderrSummaryMaxChars === "number"
-        ? record.stderrSummaryMaxChars
+      typeof record['stderrSummaryMaxChars'] === "number"
+        ? record['stderrSummaryMaxChars']
         : DEFAULT_HOOKS_SETTINGS.stderrSummaryMaxChars,
     maxStopContinuations:
-      typeof record.maxStopContinuations === "number"
-        ? record.maxStopContinuations
+      typeof record['maxStopContinuations'] === "number"
+        ? record['maxStopContinuations']
         : DEFAULT_HOOKS_SETTINGS.maxStopContinuations,
-    envPassthrough: Array.isArray(record.envPassthrough)
-      ? [...(record.envPassthrough as string[])]
+    envPassthrough: Array.isArray(record['envPassthrough'])
+      ? [...(record['envPassthrough'] as string[])]
       : [...DEFAULT_HOOKS_SETTINGS.envPassthrough],
     projectDir:
-      typeof record.projectDir === "string"
-        ? record.projectDir
+      typeof record['projectDir'] === "string"
+        ? record['projectDir']
         : DEFAULT_HOOKS_SETTINGS.projectDir,
     pluginRoot:
-      typeof record.pluginRoot === "string"
-        ? record.pluginRoot
+      typeof record['pluginRoot'] === "string"
+        ? record['pluginRoot']
         : DEFAULT_HOOKS_SETTINGS.pluginRoot,
     sources: sources.map((source) => ({ ...source })),
   };
@@ -258,7 +258,7 @@ function validateSources(
       errors[`sources.${index}`] = "invalid-source";
       return;
     }
-    const id = raw.id;
+    const id = raw['id'];
     if (typeof id !== "string" || !SOURCE_ID_PATTERN.test(id)) {
       errors[`sources.${index}.id`] = "invalid-source";
     } else if (seen.has(id)) {
@@ -266,13 +266,13 @@ function validateSources(
     } else {
       seen.add(id);
     }
-    if (!SOURCE_SCOPES.includes(raw.scope as HookSourceScope)) {
+    if (!SOURCE_SCOPES.includes(raw['scope'] as HookSourceScope)) {
       errors[`sources.${index}.scope`] = "invalid-source";
     }
-    if (!SOURCE_DIALECTS.includes(raw.dialect as HookDialect)) {
+    if (!SOURCE_DIALECTS.includes(raw['dialect'] as HookDialect)) {
       errors[`sources.${index}.dialect`] = "invalid-source";
     }
-    if (!isValidHookPath(raw.path)) {
+    if (!isValidHookPath(raw['path'])) {
       errors[`sources.${index}.path`] = "invalid-path";
     }
   });
@@ -298,7 +298,7 @@ export function validateHooksSettings(value: unknown): HooksValidationResult {
     return { valid: false, errors: { settings: "invalid-source" } };
   }
   const settings = normalizeHooksSettings(value);
-  if (typeof value.enabled !== "boolean") {
+  if (typeof value['enabled'] !== "boolean") {
     errors["enabled"] = "invalid-boolean";
   }
   if (
@@ -323,8 +323,8 @@ export function validateHooksSettings(value: unknown): HooksValidationResult {
     errors["maxStopContinuations"] = "invalid-continuations";
   }
   if (
-    !Array.isArray(value.envPassthrough) ||
-    !value.envPassthrough.every((name) => isValidPassthroughName(name))
+    !Array.isArray(value['envPassthrough']) ||
+    !value['envPassthrough'].every((name) => isValidPassthroughName(name))
   ) {
     errors["envPassthrough"] = "invalid-passthrough";
   }
@@ -337,7 +337,7 @@ export function validateHooksSettings(value: unknown): HooksValidationResult {
   if (settings.pluginRoot.length > 0 && !isValidHookPath(settings.pluginRoot)) {
     errors["pluginRoot"] = "invalid-path";
   }
-  validateSources(value.sources, errors);
+  validateSources(value['sources'], errors);
   return { valid: Object.keys(errors).length === 0, errors };
 }
 
