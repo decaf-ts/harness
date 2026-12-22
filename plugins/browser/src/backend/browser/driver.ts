@@ -82,6 +82,8 @@ export interface IBrowserLaunchOptions {
   /** Identity for every page from its first request, computed from the reported user agent. */
   readonly identity?: (reported: string) => IPresentedIdentity;
   readonly denyDownloads?: boolean;
+  /** Closes every window a page opens before its first request; `newPage` still works. */
+  readonly blockPopups?: boolean;
   /** Longest time to wait for the browser to start, in ms. */
   readonly timeoutMs?: number;
 }

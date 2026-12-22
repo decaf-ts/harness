@@ -6,7 +6,7 @@ import {
   type BrowserRuntimeEvent,
   BrowserRuntimeService,
 } from "../../../../../plugins/browser/src/backend/services/BrowserRuntimeService";
-import { FakeDriver, FakePage, launchConfig } from "./fakes";
+import { eventually, FakeDriver, FakePage, launchConfig } from "./fakes";
 
 function runtime(over: Partial<typeof launchConfig> = {}, restartWaitMs = 1000) {
   const driver = new FakeDriver();
@@ -158,6 +158,7 @@ describe("agent browser runtime", () => {
     const slow = new FakeDriver();
     const manager = new BrowserManager(launchConfig, slow);
     const opening = manager.newTab().catch(() => undefined);
+    await eventually(() => expect(slow.launches).toHaveLength(1));
     await manager.cleanup();
     await opening;
     expect(slow.browsers[0]!.close).toHaveBeenCalled();

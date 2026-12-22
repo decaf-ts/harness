@@ -6,7 +6,7 @@ import "reflect-metadata";
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { type MaybeContextualArg, Service, service } from "@decaf-ts/core";
-import { BrowserNoChromeError } from "../../shared/errors.js";
+import { BrowserError, BrowserNoChromeError } from "../../shared/errors.js";
 import type { BrowserChromeSource, IBrowserNoChromeInfo, IBrowserSearchedCandidate } from "../../shared/protocol.js";
 import type { IBrowserSettings } from "../../shared/settings.js";
 import { ChromeProbe, type IChromeProbe } from "../browser/chrome-probe.js";
@@ -48,6 +48,8 @@ export interface IChromeResolverOptions {
   readonly homedir?: string;
 }
 
+const stopped = (): BrowserError => new BrowserError("The browser discovery stopped");
+
 const hostFs: IDiscoveryFs = {
   list(directory) {
     try {
@@ -71,6 +73,7 @@ const hostFs: IDiscoveryFs = {
 @service("harness-browser-chrome")
 export class ChromeResolverService extends Service {
   private options: IChromeResolverOptions = {};
+  private life = new AbortController();
   private config: IBrowserConfig | undefined;
   private probe: IChromeProbe | undefined;
   private passed: IChromeResolution | undefined;
@@ -85,9 +88,17 @@ export class ChromeResolverService extends Service {
    * @param {IChromeResolverOptions} [options] - overrides; the defaults read the host.
    */
   configure(options: IChromeResolverOptions = {}): void {
+    this.life.abort(stopped());
+    this.life = new AbortController();
     this.options = options;
     this.config = options.config ?? resolveBrowserConfig();
     this.probe = options.probe ?? new ChromeProbe(new PlaywrightDriver());
+    this.invalidate();
+  }
+
+  /** Ends the search that runs: no further candidate is launched. */
+  dispose(): void {
+    this.life.abort(stopped());
     this.invalidate();
   }
 
@@ -101,6 +112,7 @@ export class ChromeResolverService extends Service {
    * @description Find a browser.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<IChromeResolution>} the browser, when one passed, and what was searched.
+   * @throws {BrowserError} when the plugin stopped.
    */
   async resolve(...args: MaybeContextualArg<any>): Promise<IChromeResolution> {
     const { log } = (await this.logCtx(args, "resolve", true)).for(this.resolve);
@@ -168,6 +180,8 @@ export class ChromeResolverService extends Service {
   }
 
   private async search(): Promise<IChromeResolution> {
+    const { signal } = this.life;
+    signal.throwIfAborted();
     const config = this.settledConfig();
     const settings = await this.options.settings?.();
     const probe = (this.probe ??= new ChromeProbe(new PlaywrightDriver()));
@@ -184,6 +198,7 @@ export class ChromeResolverService extends Service {
     );
     const searched: IBrowserSearchedCandidate[] = [];
     for (const { source, candidate, path, outcome } of candidates) {
+      signal.throwIfAborted();
       if (path === undefined) {
         searched.push({ source, candidate, outcome: outcome ?? "missing" });
         continue;

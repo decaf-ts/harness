@@ -9,6 +9,7 @@ import { BrowserNoChromeError } from "../../shared/errors.js";
 import type { IBrowserSettings } from "../../shared/settings.js";
 import { BrowserAccessGuard, detectAccessProblem } from "../browser/browser-access.js";
 import type { BrowserContextMeta } from "../browser/browser-observation.js";
+import { untilAborted } from "../browser/lifetime.js";
 import type { BrowserManager } from "../browser/manager.js";
 import { createOutputLimiter } from "../browser/output-limiter.js";
 import type { BrowserAttachment, BrowserOperation } from "../browser/runtime.js";
@@ -81,7 +82,12 @@ export interface IBrowserTool {
 
 /** What the tools need from the rest of the plugin. */
 export interface IBrowserToolHost {
-  readonly runtime: { getManager(sessionId: string): BrowserManager; setBusy(sessionId: string, busy: boolean): void };
+  readonly runtime: {
+    getManager(sessionId: string): BrowserManager;
+    setBusy(sessionId: string, busy: boolean): void;
+    /** Aborted when the session or the plugin ends. */
+    lifetime(sessionId: string): AbortSignal;
+  };
   /** Settings of this call. */
   settings(): Promise<IBrowserSettings>;
   /** Last known settings, for the approval rule, which cannot wait. */
@@ -240,22 +246,6 @@ async function saveImages(attachments: readonly BrowserAttachment[], outputDir: 
   );
 }
 
-/** Settles with the operation, or rejects as soon as the call is cancelled. */
-async function untilAborted<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {
-  let onAbort: (() => void) | undefined;
-  const aborted = new Promise<never>((_resolve, reject) => {
-    onAbort = () =>
-      reject(signal.reason instanceof Error ? signal.reason : new Error("Browser tool execution was aborted"));
-    if (signal.aborted) onAbort();
-    else signal.addEventListener("abort", onAbort, { once: true });
-  });
-  try {
-    return await Promise.race([operation, aborted]);
-  } finally {
-    if (onAbort !== undefined) signal.removeEventListener("abort", onAbort);
-  }
-}
-
 /** Approval rule and disabled check shared by the browser tools. */
 export abstract class BaseBrowserTool implements IBrowserTool {
   readonly requiresApproval = true;
@@ -278,11 +268,14 @@ export abstract class BaseBrowserTool implements IBrowserTool {
   }
 
   async execute(args: Record<string, unknown>, context: IBrowserToolContext): Promise<IBrowserToolOutput> {
+    // Taken before any wait: a session that ends meanwhile must not get a browser.
+    const lifetime = this.host.runtime.lifetime(context.sessionId);
+    const signal = AbortSignal.any([lifetime, ...(context.signal === undefined ? [] : [context.signal])]);
     const settings = await this.host.settings();
     if (!settings.enabled) {
       return failure(`${this.name} failed: the browser is disabled in the settings.`, "BrowserDisabledError");
     }
-    return this.run(args ?? {}, context, settings);
+    return this.run(args ?? {}, { ...context, signal }, settings);
   }
 
   protected abstract run(

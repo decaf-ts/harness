@@ -82,6 +82,8 @@ export class ScreencastView {
   viewport: IViewport = { w: 1280, h: 800, dpr: 1 };
   private viewer: IBrowserViewSink | undefined;
   private stopDrain: (() => void) | undefined;
+  /** Changes with every bind and unbind: a bind that waited for an older one stops. */
+  private turn = 0;
   private bound: { tab: IScreencastTab; cdp: ICdpSession; binding: IViewBinding; mainFrame?: string } | undefined;
   private readonly listeners: (() => void)[] = [];
   private pacer: FramePacer | undefined;
@@ -163,12 +165,20 @@ export class ScreencastView {
 
   /**
    * @description Show a tab.
+   * @summary It stops without an error when the view leaves the tab meanwhile.
    * @param {IScreencastTab} tab - tab to show.
    * @param {IViewBinding} binding - how the view is bound to it.
    * @throws {Error} when an owned page cannot be guarded or the screencast does not start.
    */
   async bind(tab: IScreencastTab, binding: IViewBinding): Promise<void> {
+    this.turn += 1;
+    const { turn } = this;
+    const left = (): boolean => this.turn !== turn;
     const cdp = binding.shared ? await tab.page.createCDPSession() : tab.cdpSession;
+    if (left()) {
+      if (binding.shared) await cdp.detach().catch(quiet);
+      return;
+    }
     this.bound = { tab, cdp, binding };
     this.frames = 0;
     this.lastState = "";
@@ -176,6 +186,8 @@ export class ScreencastView {
     this.listenToPage(tab);
     await cdp.send("Page.enable").catch(quiet);
     const mainFrame = (await cdp.send("Page.getFrameTree").catch(quiet))?.frameTree?.frame?.id as string | undefined;
+    // From here on, what was set was already released by the unbind.
+    if (left()) return;
     if (mainFrame === undefined && !binding.shared) throw new Error("The main frame of the page is unknown");
     this.bound = { tab, cdp, binding, ...(mainFrame === undefined ? {} : { mainFrame }) };
     // Only documents are paused, for the sign-in questions and, on an owned page, the URL policy.
@@ -183,13 +195,15 @@ export class ScreencastView {
     const guarded = cdp.send("Fetch.enable", { patterns, handleAuthRequests: true });
     if (binding.shared) await guarded.catch(quiet);
     else await guarded;
+    if (left()) return;
     this.permissions.install(tab, cdp);
     if (this.inspecting) await this.setInspection(true);
-    await this.refresh();
+    if (!left()) await this.refresh();
   }
 
   /** Stops showing the tab and releases the session of a shared view; the page stays open. */
   async unbind(): Promise<void> {
+    this.turn += 1;
     const { bound } = this;
     for (const stop of this.listeners.splice(0)) stop();
     this.stopPacer();
@@ -430,15 +444,20 @@ export class ScreencastView {
     const cdp = this.bound?.cdp;
     if (cdp === undefined || this.viewer === undefined || this.paused) return;
     this.stopPacer();
-    this.pacer = new FramePacer((seq, { data, w, h }) => this.send({ t: "frame", seq, w, h, jpeg: data }));
+    const pacer = new FramePacer((seq, { data, w, h }) => this.send({ t: "frame", seq, w, h, jpeg: data }));
+    this.pacer = pacer;
     await cdp.send("Page.stopScreencast").catch(quiet);
+    // The viewer or the page left, or a newer start took over.
+    if (this.pacer !== pacer) return;
     await cdp.send("Page.startScreencast", screencastParams(this.viewport, this.motion.motion));
   }
 
   /** The page started or stopped scrolling: the frames change size. */
   private async castAgain(cdp: ICdpSession): Promise<void> {
-    if (this.bound?.cdp !== cdp) return;
+    const { pacer } = this;
+    if (this.bound?.cdp !== cdp || pacer === undefined) return;
     await cdp.send("Page.stopScreencast").catch(quiet);
+    if (this.pacer !== pacer) return;
     await cdp.send("Page.startScreencast", screencastParams(this.viewport, this.motion.motion)).catch(quiet);
   }
 

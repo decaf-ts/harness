@@ -212,7 +212,8 @@ export class ScreencastRegistry implements IBrowserViewSource {
   }
 
   private async checkSession(entry: IEntry, sessionId: string): Promise<boolean> {
-    if (await this.options.sessionExists(sessionId)) return true;
+    const exists = await this.options.sessionExists(sessionId);
+    if (exists && !entry.ended) return true;
     if (entry.ended || entry.sessionId !== sessionId) return false;
     entry.view.send({ t: "error", code: "session-gone", message: "The session does not exist" });
     await this.end(entry, { code: CLOSE_SESSION_GONE, reason: "session-gone" });
@@ -231,7 +232,9 @@ export class ScreencastRegistry implements IBrowserViewSource {
         await this.showOwned(entry, url);
       }
     } catch (error) {
-      await this.failed(entry, error);
+      // The limit of views ends the view and still answers the command. For any other end, nobody
+      // is there to hear why the view did not open.
+      if (!entry.ended || error instanceof BrowserBusyError) await this.failed(entry, error);
     }
   }
 
@@ -254,6 +257,7 @@ export class ScreencastRegistry implements IBrowserViewSource {
 
   private async showAgent(entry: IEntry, sessionId: string, agent: BrowserManager): Promise<void> {
     await this.leavePage(entry);
+    if (entry.ended) return;
     entry.mode = "shared";
     entry.offs.push(agent.onChange(() => void this.follow(entry, agent).catch(quiet)));
     await this.follow(entry, agent);
@@ -273,11 +277,8 @@ export class ScreencastRegistry implements IBrowserViewSource {
       if (active !== undefined && entry.view.tab?.id !== active.id) {
         await entry.view.unbind();
         await entry.view.bind(active, { shared: true, headless: this.options.headless() });
-        // The viewer left while the page was being bound.
-        if (entry.ended) {
-          await entry.view.unbind();
-          return;
-        }
+        // The view left the agent while the page was being bound; its unbind released the page.
+        if (entry.ended || entry.mode !== "shared") return;
       }
       const titled = await Promise.all(
         tabs.map(async (tab) => {
@@ -285,6 +286,7 @@ export class ScreencastRegistry implements IBrowserViewSource {
           return { ...tab, title: title || tab.url };
         })
       );
+      if (entry.ended || entry.mode !== "shared") return;
       const event = tabsEvent(titled);
       const signature = JSON.stringify(event);
       if (signature !== entry.lastTabs) entry.view.send(event);
@@ -357,6 +359,7 @@ export class ScreencastRegistry implements IBrowserViewSource {
       return;
     }
     await this.leavePage(entry);
+    if (entry.ended) return;
     const owned = [...this.entries.values()].filter((other) => other.mode === "owned").length;
     if (owned >= this.options.maxViews) {
       const message = `At most ${this.options.maxViews} browser views can be open at the same time`;
@@ -367,6 +370,8 @@ export class ScreencastRegistry implements IBrowserViewSource {
     // Counted from here on, so that views opened at the same time respect the limit.
     entry.mode = "owned";
     await this.options.requireChrome();
+    // The end of the view already released the browser; another one would have no owner.
+    if (entry.ended) return;
     this.manager ??= this.options.createManager();
     const { manager } = this;
     const tab = await manager.newTab();
@@ -396,6 +401,8 @@ export class ScreencastRegistry implements IBrowserViewSource {
       .catch(() => cdp.send("Page.setDownloadBehavior", { behavior: "deny" }));
     await cdp.send("Page.setInterceptFileChooserDialog", { enabled: true });
     await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: SINGLE_PAGE_SCRIPT });
+    // The browser closes every new window at once; the address it was for loads in the page.
+    cdp.on("Page.windowOpen", ({ url }: { url: string }) => void this.followWindow(entry, url).catch(quiet));
     page.on("popup", (popup: IDriverPage) => void this.followPopup(entry, popup).catch(quiet));
     page.on("close", () => {
       // A page the view already left was closed by the view itself.
@@ -403,13 +410,17 @@ export class ScreencastRegistry implements IBrowserViewSource {
     });
   }
 
-  /** A window the page managed to open is closed, and its address loads in the page. */
-  private async followPopup({ view }: IEntry, popup: IDriverPage): Promise<void> {
+  /** Loads in the page the address of a window it asked for. */
+  private async followWindow({ view }: IEntry, url: string): Promise<void> {
+    if (!["", "about:blank"].includes(url)) await view.navigate(await view.allow(url));
+  }
+
+  /** A window that opened all the same is closed, and its address loads in the page. */
+  private async followPopup(entry: IEntry, popup: IDriverPage): Promise<void> {
     if (["", "about:blank"].includes(popup.url())) await popup.waitForNavigation({ timeout: 3000 }).catch(quiet);
     const target = popup.url();
     await popup.close().catch(quiet);
-    if (["", "about:blank"].includes(target)) return;
-    await view.navigate(await view.allow(target));
+    await this.followWindow(entry, target);
   }
 
   // Ends
@@ -417,12 +428,14 @@ export class ScreencastRegistry implements IBrowserViewSource {
   /** Leaves the page shown now: an owned one is closed, the agent's stays open. */
   private async leavePage(entry: IEntry): Promise<void> {
     const { view, mode } = entry;
+    // Taken before any wait: the tab belongs to this browser, not to one that comes later.
+    const { manager } = this;
     for (const off of entry.offs.splice(0)) off();
     const tab = view.tab;
     entry.mode = "pending";
     entry.lastTabs = "";
     await view.unbind();
-    if (mode === "owned" && tab !== undefined) await this.manager?.closeTab(tab.id).catch(quiet);
+    if (mode === "owned" && tab !== undefined) await manager?.closeTab(tab.id).catch(quiet);
   }
 
   private async end(entry: IEntry, close?: Omit<IBrowserCloseEvent, "t">): Promise<void> {

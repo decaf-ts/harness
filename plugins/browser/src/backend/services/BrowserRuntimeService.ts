@@ -26,6 +26,8 @@ export interface IBrowserRuntimeOptions {
 
 const RESTART_WAIT_MS = 30_000;
 
+const ended = (): Error => new Error("The session of this browser ended");
+
 /**
  * @description Owns the browser of every session.
  * @summary Registered as `harness-browser-runtime`. A browser starts with the first tab of its
@@ -41,6 +43,8 @@ export class BrowserRuntimeService extends Service {
   private readonly closing = new Map<string, Promise<void>>();
   private readonly listeners = new Set<(event: BrowserRuntimeEvent) => void>();
   private readonly busy = new Set<string>();
+  /** Ends of the sessions something waits for. */
+  private readonly lifetimes = new Map<string, AbortController>();
   private options: IBrowserRuntimeOptions | undefined;
   private driver: IBrowserDriver = new PlaywrightDriver();
 
@@ -59,6 +63,7 @@ export class BrowserRuntimeService extends Service {
     this.closing.clear();
     this.listeners.clear();
     this.busy.clear();
+    this.endLifetimes();
   }
 
   /** Number of sessions that have a browser. */
@@ -97,6 +102,22 @@ export class BrowserRuntimeService extends Service {
   }
 
   /**
+   * @description Signal of the life of a session, for what waits before it asks for a browser.
+   * @param {string} sessionId - harness session id.
+   * @returns {AbortSignal} aborted when the session is cleaned up or the plugin stops. A restart
+   * does not abort it. After a cleanup a new call gets a new signal.
+   */
+  lifetime(sessionId: string): AbortSignal {
+    if (this.options === undefined) return AbortSignal.abort(ended());
+    let controller = this.lifetimes.get(sessionId);
+    if (controller === undefined) {
+      controller = new AbortController();
+      this.lifetimes.set(sessionId, controller);
+    }
+    return controller.signal;
+  }
+
+  /**
    * @description The browser of a session, created on the first call.
    * @param {string} sessionId - harness session id.
    * @returns {BrowserManager} the manager; its process starts with the first tab.
@@ -119,6 +140,8 @@ export class BrowserRuntimeService extends Service {
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    */
   async cleanupSession(sessionId: string, ...args: MaybeContextualArg<any>): Promise<void> {
+    this.lifetimes.get(sessionId)?.abort(ended());
+    this.lifetimes.delete(sessionId);
     const { log } = (await this.logCtx(args, "cleanupSession", true)).for(this.cleanupSession);
     if (!this.managers.has(sessionId)) return;
     try {
@@ -147,8 +170,9 @@ export class BrowserRuntimeService extends Service {
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    */
   async dispose(...args: MaybeContextualArg<any>): Promise<void> {
-    const { log } = (await this.logCtx(args, "dispose", true)).for(this.dispose);
     this.options = undefined;
+    this.endLifetimes();
+    const { log } = (await this.logCtx(args, "dispose", true)).for(this.dispose);
     await Promise.all(
       [...this.managers.keys()].map(async (sessionId) => {
         await this.teardown(sessionId).catch((error: unknown) => {
@@ -159,6 +183,11 @@ export class BrowserRuntimeService extends Service {
         this.emit({ type: "restarted", sessionId });
       })
     );
+  }
+
+  private endLifetimes(): void {
+    for (const controller of this.lifetimes.values()) controller.abort(ended());
+    this.lifetimes.clear();
   }
 
   private emit(event: BrowserRuntimeEvent): void {
@@ -188,12 +217,14 @@ export class BrowserRuntimeService extends Service {
   }
 
   private async restart(sessionId: string): Promise<void> {
+    const lifetime = this.lifetime(sessionId);
     await this.waitIdle(sessionId, this.options?.restartWaitMs ?? RESTART_WAIT_MS);
     const old = this.managers.get(sessionId);
     if (old === undefined) return;
     const tabs = old.isStarted() ? old.listTabs() : [];
     await this.teardown(sessionId).catch(() => undefined);
-    if (this.options === undefined) return;
+    // The session ended with its old browser: nothing to reopen.
+    if (lifetime.aborted) return;
     if (tabs.length > 0) {
       const fresh = this.getManager(sessionId);
       const reopened: string[] = [];
@@ -213,8 +244,9 @@ export class BrowserRuntimeService extends Service {
     const manager = this.managers.get(sessionId);
     if (manager === undefined) return;
     const cleanup = manager.cleanup().finally(() => {
-      this.managers.delete(sessionId);
-      this.closing.delete(sessionId);
+      // A new activation may already have a browser for the same session.
+      if (this.managers.get(sessionId) === manager) this.managers.delete(sessionId);
+      if (this.closing.get(sessionId) === cleanup) this.closing.delete(sessionId);
     });
     this.closing.set(sessionId, cleanup);
     return cleanup;

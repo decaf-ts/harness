@@ -68,8 +68,14 @@ export function inspectDrainExpression(): string {
  */
 export const SINGLE_PAGE_SCRIPT = `(() => {
   window.open = (url) => { if (url !== undefined) window.location.href = String(url); return null; };
-  document.addEventListener('click', (event) => {
-    const anchor = event.target && event.target.closest ? event.target.closest('a[target]') : null;
-    if (anchor) anchor.setAttribute('target', '_self');
-  }, true);
+  const stay = (event) => {
+    const anchor = event.target && event.target.closest ? event.target.closest('a[href],area[href]') : null;
+    if (!anchor) return;
+    anchor.setAttribute('target', '_self');
+    if (!(event.ctrlKey || event.metaKey || event.shiftKey || event.button === 1)) return;
+    event.preventDefault();
+    window.location.href = anchor.href;
+  };
+  document.addEventListener('click', stay, true);
+  document.addEventListener('auxclick', stay, true);
 })()`;

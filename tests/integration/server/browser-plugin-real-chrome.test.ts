@@ -12,6 +12,11 @@ jest.setTimeout(120_000);
 const PAGE = `<!doctype html><title>Shop</title><h1>Shop</h1><button onclick="this.textContent='Sold'">Buy</button>
 <img alt="pic" width="80" height="60" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBADs=">`;
 
+/** Every way a page opens a window: a script, a link, a form, and the ones the base element targets. */
+const WINDOWS = `<!doctype html><base target="_blank"><title>Windows</title>
+<form id="get" action="/form"><input name="q" value="1"></form><form id="post" method="post" action="/posted"></form>
+<a id="link" href="/link">link</a><a id="ctrl" href="/ctrl">ctrl</a><iframe srcdoc="<a id=in target=_blank href='/inner'>x</a>"></iframe>`;
+
 /** Runs only where the discovery finds a browser; it never downloads one. */
 describe("harness server integration: real browser", () => {
   let server: HarnessServer;
@@ -19,11 +24,13 @@ describe("harness server integration: real browser", () => {
   let base = "";
   let siteUrl = "";
   let found = false;
+  const requests: string[] = [];
 
   beforeAll(async () => {
-    site = createServer((_request, response) => {
+    site = createServer((request, response) => {
+      requests.push(String(request.url));
       response.setHeader("content-type", "text/html");
-      response.end(PAGE);
+      response.end(request.url === "/windows" ? WINDOWS : PAGE);
     });
     await new Promise<void>((resolve) => site.listen(0, "127.0.0.1", resolve));
     siteUrl = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;
@@ -90,6 +97,57 @@ describe("harness server integration: real browser", () => {
       expect((await postJson(`${base}/view/own/nav`, harness)).status).toBe(423);
     } finally {
       stream.close();
+    }
+  });
+
+  it("[C43] sends no request for a window before the URL policy, and closes the browser with the view", async () => {
+    if (!found) return;
+    const views = await libService("harness-browser-views");
+    // The page of the previous test still waits for its viewer.
+    for (const { viewId } of views.snapshot()) await views.close(viewId);
+    // The site stands for the harness: an address no view may reach.
+    const refused = await openStream(`${base}/view/windows/stream`);
+    try {
+      const open = { t: "open", url: `${siteUrl}windows`, w: 640, h: 480, dpr: 1 };
+      expect((await postJson(`${base}/view/windows/open`, open)).status).toBe(200);
+      await refused.until("state", (event) => event["title"] === "Windows");
+      const entry = views.registry.entries.get("windows");
+      const { manager } = views.registry;
+      entry.harnessPort = Number(new URL(siteUrl).port);
+      const { page } = entry.view.tab;
+      const ways: [string, string][] = [
+        ["form", "document.getElementById('get').submit()"],
+        ["posted", "document.getElementById('post').submit()"],
+        ["link", "document.getElementById('link').click()"],
+        [
+          "ctrl",
+          "document.getElementById('ctrl').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }))",
+        ],
+        ["inner", "document.querySelector('iframe').contentDocument.getElementById('in').click()"],
+      ];
+      for (const [name, script] of ways) {
+        // A refused navigation leaves an error page: each way starts from the page again.
+        entry.harnessPort = undefined;
+        await page.goto(`${siteUrl}windows`, { waitUntil: "domcontentloaded" });
+        entry.harnessPort = Number(new URL(siteUrl).port);
+        requests.length = 0;
+        const errors = refused.events.filter((event) => event.event === "error").length;
+        await page.page.evaluate(script);
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        // A link inside a frame stays in its frame, which the policy does not cover.
+        const reached = requests.filter((url) => !url.includes("favicon") && url !== "/inner");
+        expect([name, reached, manager.listTabs().length]).toEqual([name, [], 1]);
+        if (name !== "inner") {
+          expect([name, refused.events.filter((event) => event.event === "error").length > errors]).toEqual([
+            name,
+            true,
+          ]);
+        }
+      }
+      await views.close("windows");
+      expect([manager.isStarted(), views.registry.manager]).toEqual([false, undefined]);
+    } finally {
+      refused.close();
     }
   });
 });

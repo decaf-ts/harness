@@ -74,6 +74,7 @@ function viewLaunchConfig(settings: IBrowserSettings, chrome: ChromeResolverServ
     ...agentLaunchConfig(settings, chrome),
     headless: true,
     denyDownloads: true,
+    blockPopups: true,
     viewport: { width: 1280, height: 800 },
   };
 }
@@ -122,6 +123,7 @@ export async function activateBrowser(
 
   settings.configure({ dataDir: config.dataDir, ...(options.settingsStore ? { store: options.settingsStore } : {}) });
   chrome.configure({ config, settings: () => settings.get(), probe });
+  ctx.effect(() => chrome.dispose(), { label: "browser discovery" });
   const cli = resolvePlaywrightCli(ctx.plugin.directory);
   install.configure({
     config,

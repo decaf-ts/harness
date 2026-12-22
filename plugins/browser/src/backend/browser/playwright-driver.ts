@@ -199,12 +199,40 @@ class PlaywrightPage implements IDriverPage {
 
 class PlaywrightBrowser implements IDriverBrowser {
   private readonly pages = new WeakMap<Page, IDriverPage>();
+  /** Pages being created by {@link newPage}, which are not windows of another page. */
+  private creating = 0;
 
   constructor(
     private readonly browser: Browser,
     private readonly context: BrowserContext,
     private readonly pid: number | undefined
   ) {}
+
+  /**
+   * Holds every new page before its first request: a page asked for by `newPage` is let go, a window
+   * opened by another page is closed. A window the browser itself opens, such as a link clicked with
+   * Ctrl, may send its first request before it is held.
+   */
+  async blockPopups(): Promise<void> {
+    const root = await this.browser.newBrowserCDPSession();
+    root.on("Target.attachedToTarget", ({ sessionId, targetInfo, waitingForDebugger }) => {
+      if (!waitingForDebugger) return;
+      const { targetId, openerId } = targetInfo;
+      const asked = openerId === undefined && this.creating > 0;
+      // Detaching from a held page lets it go.
+      const answer = asked
+        ? root.send("Target.detachFromTarget", { sessionId })
+        : root.send("Target.closeTarget", { targetId });
+      // It fails only when the page is already gone.
+      answer.catch(() => undefined);
+    });
+    await root.send("Target.setAutoAttach", {
+      autoAttach: true,
+      waitForDebuggerOnStart: true,
+      flatten: true,
+      filter: [{ type: "page" }],
+    });
+  }
 
   get connected(): boolean {
     return this.browser.isConnected();
@@ -215,7 +243,12 @@ class PlaywrightBrowser implements IDriverBrowser {
   }
 
   async newPage(): Promise<IDriverPage> {
-    return this.wrap(await this.context.newPage());
+    this.creating += 1;
+    try {
+      return this.wrap(await this.context.newPage());
+    } finally {
+      this.creating -= 1;
+    }
   }
 
   onPage(handler: (page: IDriverPage) => void): void {
@@ -289,7 +322,9 @@ export class PlaywrightDriver implements IBrowserDriver {
       });
       // Without a listener Playwright dismisses dialogs; the viewer answers them over the protocol.
       context.on("dialog", () => undefined);
-      return new PlaywrightBrowser(browser, context, pid);
+      const started = new PlaywrightBrowser(browser, context, pid);
+      if (options.blockPopups === true) await started.blockPopups();
+      return started;
     } catch (error) {
       await browser.close().catch(() => undefined);
       throw error;

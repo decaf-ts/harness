@@ -12,11 +12,13 @@ import { BrowserError, BrowserInstallError } from "../../shared/errors.js";
 import type { IBrowserInstallDeps, IBrowserInstallEvent } from "../../shared/protocol.js";
 import type { IBrowserConfig } from "../config.js";
 import type { IChromeProbe } from "../browser/chrome-probe.js";
+import { untilAborted } from "../browser/lifetime.js";
 import type { IChromeInstaller } from "../install/installer.js";
 import type { IChromePrivilegeRunner } from "../install/privilege-runner.js";
 import {
   answersVersionFlag,
   CHROMIUM_VERSION,
+  INSTALLATION_MARKER,
   chromeBuild,
   externalsBuildDir,
   installedBuilds,
@@ -64,11 +66,20 @@ export interface IBrowserInstallStart {
   readonly event: IBrowserInstallEvent;
 }
 
+/** Collaborators with the machine they work for. */
+type InstallHost = IBrowserInstallOptions & { platform: string; arch: string };
+
+/** One install request, from the search for a browser to the end of the download. */
 interface IInstallJob {
+  readonly host: InstallHost;
+  /** Folder of the browser version. */
+  readonly directory: string;
   /** Ends the whole job. */
   readonly abort: AbortController;
   /** Ends the root step only. */
   privilege?: AbortController;
+  /** Settles when it is known whether a download is needed. */
+  decided: Promise<boolean>;
   done: Promise<void>;
 }
 
@@ -100,15 +111,13 @@ async function sizeOf(directory: string): Promise<number> {
   return sizes.reduce((total, size) => total + size, 0);
 }
 
-const isRunning = ({ state }: IBrowserInstallEvent): boolean =>
-  state !== "idle" && state !== "ready" && state !== "failed";
-
 /**
  * @description The single install job of the server.
  * @summary Registered as `harness-browser-install`. It downloads the portable build into the
  * externals folder, checks that it runs, and on Linux tries to install the system libraries it
  * misses. The browser stays installed when that last step does not succeed: the panel then shows
- * the command to run by hand. A failed or cancelled download leaves no files.
+ * the command to run by hand. A failed or cancelled download leaves nothing behind, except a
+ * complete build that was there before it.
  * @class BrowserInstallService
  * @extends Service
  * @category Plugins
@@ -116,10 +125,10 @@ const isRunning = ({ state }: IBrowserInstallEvent): boolean =>
 @service("harness-browser-install")
 export class BrowserInstallService extends Service {
   private options: IBrowserInstallOptions | undefined;
+  /** Set when the plugin stops: no job starts until the next {@link configure}. */
+  private stopped = false;
   private event: IBrowserInstallEvent = IDLE;
   private job: IInstallJob | undefined;
-  /** An install request whose need is still being checked. */
-  private deciding: Promise<boolean> | undefined;
   /** Followers of the job, each with what to do when the service stops. */
   private readonly listeners = new Map<(event: IBrowserInstallEvent) => void, (() => void) | undefined>();
 
@@ -132,10 +141,11 @@ export class BrowserInstallService extends Service {
    * @param {IBrowserInstallOptions} options - collaborators.
    */
   configure(options: IBrowserInstallOptions): void {
+    this.job?.abort.abort();
     this.options = options;
+    this.stopped = false;
     this.event = IDLE;
     this.job = undefined;
-    this.deciding = undefined;
     this.releaseListeners();
   }
 
@@ -166,32 +176,37 @@ export class BrowserInstallService extends Service {
    */
   async start(...args: MaybeContextualArg<any>): Promise<IBrowserInstallStart> {
     const { log } = (await this.logCtx(args, "start", true)).for(this.start);
-    const { platform, arch, config } = this.host();
+    if (this.job !== undefined) {
+      // A request that arrives while the first one looks for a browser waits for its answer.
+      await this.job.decided;
+      return { started: false, event: this.event };
+    }
+    const host = this.host();
+    const { platform, arch, config } = host;
     if (chromeBuild(platform, arch) === undefined) {
       throw new BrowserInstallError("unsupported-platform", `No browser build exists for ${platform} ${arch}`);
     }
-    if (isRunning(this.event)) return { started: false, event: this.event };
-    // A request that arrives while the first one looks for a browser shares its answer.
-    const shared = this.deciding;
-    const deciding = (this.deciding ??= this.isNeeded());
-    const needed = await deciding.finally(() => {
-      if (this.deciding === deciding) this.deciding = undefined;
-    });
-    if (shared !== undefined || isRunning(this.event)) return { started: false, event: this.event };
-    if (!needed) {
-      if (this.event.state !== "ready") this.emit({ t: "install", state: "ready" });
-      return { started: false, event: this.event };
-    }
-    const job: IInstallJob = { abort: new AbortController(), done: Promise.resolve() };
+    // The job exists before the search, so that a cancel or the end of the plugin finds it.
+    const directory = externalsBuildDir(config.externalsDir, platform, arch, CHROMIUM_VERSION);
+    const abort = new AbortController();
+    const job: IInstallJob = {
+      host,
+      directory,
+      abort,
+      decided: this.decide(host, abort.signal),
+      done: Promise.resolve(),
+    };
     this.job = job;
-    this.emit({ t: "install", state: "downloading", progress: 0 });
-    const { event } = this;
-    job.done = this.run(job, externalsBuildDir(config.externalsDir, platform, arch, CHROMIUM_VERSION)).finally(() => {
-      if (this.job === job) this.job = undefined;
-      const { state, code, deps } = this.event;
-      log.info("The browser install ended", { state, code, deps: deps?.status });
-    });
-    return { started: true, event };
+    job.done = job.decided
+      .then((needed) => (needed ? this.run(job) : undefined))
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.job === job) this.job = undefined;
+        const { state, code, deps } = this.event;
+        log.info("The browser install ended", { state, code, deps: deps?.status });
+      });
+    const started = await job.decided;
+    return { started, event: this.event };
   }
 
   /**
@@ -210,6 +225,7 @@ export class BrowserInstallService extends Service {
   /** Stops the job and its followers with the plugin. */
   async dispose(): Promise<void> {
     const { job } = this;
+    this.stopped = true;
     job?.privilege?.abort();
     job?.abort.abort();
     await job?.done;
@@ -222,22 +238,33 @@ export class BrowserInstallService extends Service {
     for (const end of ends) end?.();
   }
 
-  private host(): IBrowserInstallOptions & { platform: string; arch: string } {
-    if (this.options === undefined) throw new BrowserError("The browser install is not available");
+  private host(): InstallHost {
+    if (this.options === undefined || this.stopped) throw new BrowserError("The browser install is not available");
     const { platform = process.platform, arch = process.arch } = this.options;
     return { ...this.options, platform, arch: normalizeArch(arch) };
   }
 
-  /** Whether there is no browser yet. A finished install counts even when its libraries are missing. */
-  private async isNeeded(): Promise<boolean> {
-    const { chrome } = this.host();
-    if (this.event.state === "ready" && this.executable() !== undefined) return false;
-    return (await chrome.resolve()).chrome === undefined;
+  /**
+   * Tells whether a download is needed, and says so to the followers: `downloading` when it is,
+   * `ready` when a browser is there. A cancelled search changes nothing.
+   */
+  private async decide(host: InstallHost, signal: AbortSignal): Promise<boolean> {
+    // A finished install counts even when its libraries are missing.
+    const installed = this.event.state === "ready" && this.executable(host) !== undefined;
+    let found: { chrome?: unknown };
+    try {
+      found = installed ? { chrome: true } : await untilAborted(host.chrome.resolve(), signal);
+    } catch (error) {
+      if (signal.aborted) return false;
+      throw error;
+    }
+    if (found.chrome === undefined) this.emit({ t: "install", state: "downloading", progress: 0 });
+    else if (this.event.state !== "ready") this.emit({ t: "install", state: "ready" });
+    return found.chrome === undefined;
   }
 
   /** Executable of the complete build, when there is one. */
-  private executable(): string | undefined {
-    const { platform, arch, config } = this.host();
+  private executable({ platform, arch, config }: InstallHost): string | undefined {
     const directory = externalsBuildDir(config.externalsDir, platform, arch, CHROMIUM_VERSION);
     const fs = { list: (path: string) => (existsSync(path) ? readdirSync(path) : []), exists: existsSync };
     return installedBuilds(directory, platform, arch, fs).find((path) => existsSync(path));
@@ -248,31 +275,33 @@ export class BrowserInstallService extends Service {
     for (const listener of [...this.listeners.keys()]) listener(event);
   }
 
-  private async run(job: IInstallJob, directory: string): Promise<void> {
-    const { chrome } = this.host();
+  private async run(job: IInstallJob): Promise<void> {
+    const { host, directory } = job;
+    // For example a build that waits for its Linux libraries: a new install must not cost it.
+    const complete = this.executable(host) !== undefined;
     try {
-      const deps = await this.download(job, directory);
+      const deps = await this.download(job);
       // The discovery must look again, or it would keep answering that there is no browser.
-      chrome.invalidate();
+      host.chrome.invalidate();
       this.emit({ t: "install", state: "ready", ...(deps === undefined ? {} : { deps }) });
     } catch (error) {
-      await rm(directory, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
-      if (job.abort.signal.aborted) {
-        this.emit(IDLE);
-        return;
-      }
       const { failure, detail } =
         error instanceof BrowserInstallError ? error : new BrowserInstallError("install-failed", "The install failed");
-      this.emit({ t: "install", state: "failed", code: failure, error: detail });
+      const cancelled = job.abort.signal.aborted;
+      const broken = !cancelled && failure === "install-verify-failed";
+      await (complete && !broken ? removeUnfinished(directory) : removeAll(directory)).catch(() => undefined);
+      this.emit(cancelled ? IDLE : { t: "install", state: "failed", code: failure, error: detail });
     }
   }
 
   /** Downloads and checks the build; returns how the Linux libraries step ended, if it ran. */
-  private async download(job: IInstallJob, directory: string): Promise<IBrowserInstallDeps | undefined> {
-    const { config, installer } = this.host();
+  private async download(job: IInstallJob): Promise<IBrowserInstallDeps | undefined> {
+    const { host, directory } = job;
+    const { config, installer } = host;
     // The marker is written last: without it, what is there comes from an interrupted install.
-    if (this.executable() === undefined) await rm(directory, { recursive: true, force: true });
+    if (this.executable(host) === undefined) await removeAll(directory);
     await mkdir(directory, { recursive: true });
+    job.abort.signal.throwIfAborted();
 
     const limit = new AbortController();
     const signal = AbortSignal.any([job.abort.signal, limit.signal]);
@@ -284,7 +313,7 @@ export class BrowserInstallService extends Service {
     const sampler = setInterval(() => {
       if (measuring) return;
       measuring = true;
-      void this.checkSize(directory)
+      void checkSize(directory, config.installMaxBytes)
         .catch((error: unknown) => limit.abort(error))
         .finally(() => (measuring = false));
     }, SIZE_SAMPLE_MS);
@@ -308,12 +337,13 @@ export class BrowserInstallService extends Service {
           throw error;
         });
       signal.throwIfAborted();
-      await this.checkSize(directory);
+      await checkSize(directory, config.installMaxBytes);
+      signal.throwIfAborted();
       if (this.event.state === "downloading") this.emit({ t: "install", state: "extracting" });
       this.emit({ t: "install", state: "verifying" });
-      const executable = this.executable();
+      const executable = this.executable(host);
       if (executable === undefined) throw unverified();
-      const missing = await this.verify(executable);
+      const missing = await verify(host, executable);
       signal.throwIfAborted();
       if (!missing) return undefined;
       clearTimeout(timer);
@@ -324,37 +354,15 @@ export class BrowserInstallService extends Service {
     }
   }
 
-  private async checkSize(directory: string): Promise<void> {
-    if ((await sizeOf(directory)) > this.host().config.installMaxBytes) {
-      throw new BrowserInstallError("install-too-large", "The browser build is larger than allowed");
-    }
-  }
-
-  /** Runs the build once: true when a system library is missing. Any other failure is thrown. */
-  private async verify(executable: string): Promise<boolean> {
-    const { checkVersion = this.versionCheck() } = this.host();
-    const { version, output } = await checkVersion(executable);
-    if (version === CHROMIUM_VERSION) return false;
-    if (missesSharedLibrary(output)) return true;
-    throw unverified();
-  }
-
-  private versionCheck(): (executable: string) => Promise<IVersionCheck> {
-    const { platform, probe } = this.host();
-    if (answersVersionFlag(platform)) return runVersion;
-    return async (executable) => {
-      const { version } = await probe.probe(executable);
-      return { output: "", ...(version === undefined ? {} : { version }) };
-    };
-  }
-
   /** Installs the libraries as root, with the user's consent. The browser stays whatever happens here. */
   private async installLibraries(job: IInstallJob, executable: string): Promise<IBrowserInstallDeps> {
-    const { privilege, cli, config, osRelease = readOsRelease } = this.host();
-    // The privileged process starts in another folder with another PATH: the paths must be absolute.
-    const { argv, command, manualCommand } = linuxDepsPlan(await osRelease(), process.execPath, cli);
+    const { privilege, cli, config, osRelease = readOsRelease } = job.host;
+    // Set before any wait: from here on a cancel ends this step and keeps the browser.
     const abort = new AbortController();
     job.privilege = abort;
+    // The privileged process starts in another folder with another PATH: the paths must be absolute.
+    const { argv, command, manualCommand } = linuxDepsPlan(await osRelease(), process.execPath, cli);
+    if (abort.signal.aborted) return { status: "declined", manualCommand };
     let expired = false;
     const timer = setTimeout(() => {
       expired = true;
@@ -363,7 +371,7 @@ export class BrowserInstallService extends Service {
     this.emit({ t: "install", state: "installing-deps", deps: { status: "running", command, manualCommand } });
     try {
       const outcome = await privilege.run(argv, { signal: abort.signal });
-      const complete = outcome === "installed" && !(await this.verify(executable).catch(() => true));
+      const complete = outcome === "installed" && !(await verify(job.host, executable).catch(() => true));
       if (complete) return { status: "installed" };
       return { status: outcome === "installed" || expired ? "failed" : outcome, manualCommand };
     } finally {
@@ -371,6 +379,38 @@ export class BrowserInstallService extends Service {
       delete job.privilege;
     }
   }
+}
+
+const removeAll = (directory: string): Promise<void> => rm(directory, { recursive: true, force: true, maxRetries: 3 });
+
+/** Removes what an install left without its marker, and keeps the complete builds. */
+async function removeUnfinished(directory: string): Promise<void> {
+  const unfinished = (await readdir(directory))
+    .map((name) => join(directory, name))
+    .filter((path) => !existsSync(join(path, INSTALLATION_MARKER)));
+  await Promise.all(unfinished.map(removeAll));
+}
+
+async function checkSize(directory: string, maxBytes: number): Promise<void> {
+  if ((await sizeOf(directory)) > maxBytes) {
+    throw new BrowserInstallError("install-too-large", "The browser build is larger than allowed");
+  }
+}
+
+/** Runs the build once: true when a system library is missing. Any other failure is thrown. */
+async function verify(host: InstallHost, executable: string): Promise<boolean> {
+  const { version, output } = await (host.checkVersion ?? versionCheck(host))(executable);
+  if (version === CHROMIUM_VERSION) return false;
+  if (missesSharedLibrary(output)) return true;
+  throw unverified();
+}
+
+function versionCheck({ platform, probe }: InstallHost): (executable: string) => Promise<IVersionCheck> {
+  if (answersVersionFlag(platform)) return runVersion;
+  return async (executable) => {
+    const { version } = await probe.probe(executable);
+    return { output: "", ...(version === undefined ? {} : { version }) };
+  };
 }
 
 function unverified(): BrowserInstallError {

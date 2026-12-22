@@ -48,6 +48,8 @@ export interface IBrowserLaunchConfig {
   viewport: { width: number; height: number };
   maxContextDeltas: number;
   denyDownloads?: boolean;
+  /** Closes the windows the pages open, before they load anything. */
+  blockPopups?: boolean;
   /** Called when the executable does not start, so that the caller stops trusting it. */
   onLaunchFailed?: () => void;
 }
@@ -130,8 +132,10 @@ export class BrowserManager {
   }
 
   private async launch(): Promise<IDriverBrowser> {
-    const { headless, noSandbox, viewport, denyDownloads } = this.launchConfig;
+    const { headless, noSandbox, viewport, denyDownloads, blockPopups } = this.launchConfig;
     const executablePath = await this.launchConfig.executablePath();
+    // The owner left while the executable was looked for.
+    if (this.cleanupPromise) throw new Error("Browser is closing");
     const args = ["--disable-blink-features=AutomationControlled"];
     // A headless page takes its size from its window, which the viewer fits to its panel.
     if (headless) args.push(`--window-size=${viewport.width},${viewport.height + HEADLESS_WINDOW_FRAME_HEIGHT}`);
@@ -145,6 +149,7 @@ export class BrowserManager {
         viewport: headless ? null : viewport,
         ...(headless ? { identity: (reported: string) => headedIdentity(reported) } : {}),
         ...(denyDownloads === true ? { denyDownloads } : {}),
+        ...(blockPopups === true ? { blockPopups } : {}),
       })
       .catch((error: unknown) => {
         this.launchConfig.onLaunchFailed?.();

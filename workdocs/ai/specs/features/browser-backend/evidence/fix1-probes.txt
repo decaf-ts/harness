@@ -1,0 +1,20 @@
+# Reviewer probes at the fix round 1 head, same scripts as review-head-race.txt, review-head-leak-real.txt and review-head-policy.txt
+# One 'chrome child process' is the shell that runs pgrep; the leak showed 2. /iframe and /popframe load inside a frame, which the policy does not cover.
+# policy.mjs runs with blockPopups: true, as the plugin configures the browser of its views.
+
+## race.mjs
+view dispose during open: browsers launched=0 cleaned=0 views=0
+view close during open: browsers launched=0 cleaned=0 views=0
+install dispose during start: started=false installerRuns=0 aborted=false state=idle
+install cancel during start: cancel answered=idle installerRuns=0 state=idle
+
+## leak-real.mjs
+panel closed (stream detach) while opening: views=0 browser still running=undefined chrome child processes=1
+plugin disabled (dispose) while opening: views=0 browser still running=undefined chrome child processes=1
+
+## policy.mjs
+/redirect | requests reaching the harness port: [] | errors: ["url-blocked:harness"] | last url: chrome-error://chromewebdata/
+/meta | requests reaching the harness port: [] | errors: ["url-blocked:harness"] | last url: chrome-error://chromewebdata/
+/iframe | requests reaching the harness port: ["/iframe"] | errors: [] | last url: http://127.0.0.1:SITE/iframe
+/popform | requests reaching the harness port: [] | errors: ["url-blocked:harness"] | last url: http://127.0.0.1:SITE/popform
+/popframe | requests reaching the harness port: ["/popframe"] | errors: [] | last url: http://127.0.0.1:SITE/popframe
