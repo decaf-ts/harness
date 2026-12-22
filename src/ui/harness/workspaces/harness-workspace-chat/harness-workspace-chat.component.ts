@@ -237,7 +237,7 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
 
   /** Transcript messages. */
   protected readonly messages = this.chat.messages;
-  /** Map of each assistant message id to the next user message id after it. */
+  /** Map of each assistant message id to the durable id of the next user message after it. */
   protected readonly rollbackTargets = computed<Map<string, string>>(() => {
     const messages = this.messages();
     const targets = new Map<string, string>();
@@ -245,7 +245,7 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
       if (messages[index].role !== "assistant") continue;
       for (let next = index + 1; next < messages.length; next += 1) {
         if (messages[next].role === "user") {
-          targets.set(messages[index].id, messages[next].id);
+          targets.set(messages[index].id, messages[next].durableId ?? messages[next].id);
           break;
         }
       }
@@ -518,14 +518,15 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   /**
    * @description Fork the conversation at an assistant message
    * @summary Delegates to {@link WorkspaceService.forkFromMessage}; the returned child opens
-   * as the active session while the source stays active and listed.
+   * as the active session while the source stays active and listed. A live message is named by
+   * its `durableId`, the only id the server knows.
    * @param {AgentChatMessageView} message Assistant transcript entry.
    * @return {void}
    */
   protected handleFork(message: AgentChatMessageView): void {
     const sessionId = this.page.activeSessionId() ?? this.chat.sessionId;
     if (!sessionId) return;
-    void this.page.forkFromMessage(sessionId, message.id);
+    void this.page.forkFromMessage(sessionId, message.durableId ?? message.id);
   }
 
   /** Tool name carried by a pending approval interaction, or `null`. */

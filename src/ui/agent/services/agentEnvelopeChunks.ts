@@ -11,6 +11,8 @@
  *   (cumulative payloads are diffed into deltas);
  * - `NODE_OUTPUT` reasoning / tool / code / attachment parts → `reasoning-*`,
  *   `tool-input-*` + `tool-output-*`, `custom` (`decaf.code`) and `file` chunks;
+ * - `NODE_OUTPUT` `durableMessageId` → a `message-metadata` chunk with `durableId`;
+ *   the message keeps its own id, so nothing rendered for it is recreated;
  * - `NODE_OUTPUT` structured output → a `data-structured-object` data part;
  * - terminal failures / cancellations → a `data-error` data part plus `finish`
  *   (the protocol has no error role);
@@ -192,6 +194,10 @@ export class AgentChatEnvelopeChunkProducer {
     const actions = actionNamesOf(envelope.payload);
     if (actions.length > 0) {
       chunks.push({ type: 'message-metadata', messageMetadata: { actions } });
+    }
+    const durableId = stringMemberOf(envelope.payload, 'durableMessageId');
+    if (durableId !== undefined) {
+      chunks.push({ type: 'message-metadata', messageMetadata: { durableId } });
     }
     chunks.push(...this.structuredObjectChunks(envelope));
     return chunks;

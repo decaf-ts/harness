@@ -63,6 +63,7 @@ export class AgentChatLegacyChatTransportAdapter implements AgentChatSdkTranspor
       replay: false,
       sessionId: request.sessionId,
       sideChannel: sideChannelOf(options.metadata) ?? this.sideChannel,
+      userMessageId: [...options.messages].reverse().find((message) => message.role === 'user')?.id,
       abortSignal: options.abortSignal,
       run: (handlers) => this.legacy.send(request, handlers),
     });
@@ -112,10 +113,11 @@ export class AgentChatLegacyChatTransportAdapter implements AgentChatSdkTranspor
     replay: boolean;
     sessionId?: string;
     sideChannel?: AgentChatSideChannelHandlers;
+    userMessageId?: string;
     abortSignal?: AbortSignal;
     run: (handlers: AgentChatTransportHandlers) => Promise<AgentChatRunDescriptor | void>;
   }): ReadableStream<UIMessageChunk> {
-    const { replay, sessionId, abortSignal, run, sideChannel } = options;
+    const { replay, sessionId, userMessageId, abortSignal, run, sideChannel } = options;
     let producer: AgentChatEnvelopeChunkProducer | undefined;
     let runId: string | undefined;
     let lastSequence = 0;
@@ -173,6 +175,9 @@ export class AgentChatLegacyChatTransportAdapter implements AgentChatSdkTranspor
                 abortSignal?.removeEventListener('abort', onAbort);
               },
               onError: (error) => sideChannel?.onError?.(error),
+              onUserMessageStored: (durableId) => {
+                if (userMessageId) sideChannel?.onUserMessageStored?.(userMessageId, durableId);
+              },
             };
             const descriptor = await run(handlers);
             if (descriptor && 'runId' in descriptor) runId = descriptor.runId;

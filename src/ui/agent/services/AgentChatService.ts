@@ -120,6 +120,7 @@ export class AgentChatService {
     onTelemetry: (telemetry) => this.mergeTelemetry(telemetry),
     onStructuredObject: (view) => this.structuredObject.set(view),
     onError: (error) => this.surfaceStreamError(error),
+    onUserMessageStored: (messageId, durableId) => this.setDurableId(messageId, durableId),
     onBackendAvailable: (available) => this.backendAvailable.set(available),
   };
 
@@ -294,6 +295,15 @@ export class AgentChatService {
     this.error.set(null);
   }
 
+  /** Records the id the backend stored a message under; the message keeps its own id. */
+  private setDurableId(messageId: string, durableId: string): void {
+    const messages = this.chat.messages;
+    if (!messages.some((message) => message.id === messageId)) return;
+    this.chat.messages = messages.map((message) =>
+      message.id === messageId ? { ...message, metadata: { ...(message.metadata ?? {}), durableId } } : message
+    );
+  }
+
   /** Merges a telemetry snapshot into the roundtrips signal and tracks the active run. */
   private mergeTelemetry(telemetry: AgentChatRoundtripTelemetry): void {
     const rows = this.roundtrips();
@@ -373,6 +383,7 @@ function agentChatMessagesFromUI(messages: AgentChatUIMessage[]): AgentChatMessa
     );
     return {
       id: message.id,
+      ...(metadata.durableId ? { durableId: metadata.durableId } : {}),
       role,
       content: role === 'error' ? (errorPart?.data.message ?? '') : text,
       attachments: metadata.attachments ?? [],

@@ -60,15 +60,22 @@ export class HarnessTurnFolder {
   private sequence = 0;
   private state: HarnessTurnState = { text: "", reasoning: "", step: 0 };
   private tools = new Map<string, HarnessToolState>();
+  /** Durable id of the `assistant/message` event whose content is folded next. */
+  private durableMessageId?: string;
 
   constructor(
     private readonly runId: string,
     private readonly workflowId: string = "harness",
   ) {}
 
-  /** Fold one live SSE frame. */
+  /**
+   * Fold one live SSE frame.
+   * @summary The durable `session/event` frame of an assistant message comes before its live
+   * `assistant/message` frame; it produces no envelope and only gives the live one its durable id.
+   */
   foldFrame(frame: HarnessSseFrame): HarnessFoldResult {
     if (frame.channel === "session/event") {
+      this.rememberDurableId(frame.data as Partial<HarnessSessionEvent>);
       return { envelopes: [], terminal: null };
     }
     return this.foldEvent(frame.channel, frame.data);
@@ -76,6 +83,7 @@ export class HarnessTurnFolder {
 
   /** Fold one durable session event (used for replay). */
   foldSessionEvent(event: HarnessSessionEvent): HarnessFoldResult {
+    this.rememberDurableId(event);
     return this.foldEvent(event.type, {
       ...(event.payload ?? {}),
       ts: event.ts,
@@ -97,6 +105,12 @@ export class HarnessTurnFolder {
       { status: "cancelled", reason: "client" },
       {},
     );
+  }
+
+  private rememberDurableId(event: Partial<HarnessSessionEvent> | undefined): void {
+    if (event?.type === "assistant/message" && typeof event.id === "string") {
+      this.durableMessageId = event.id;
+    }
   }
 
   private foldEvent(type: string, data: Record<string, any>): HarnessFoldResult {
@@ -331,10 +345,13 @@ export class HarnessTurnFolder {
       text: text || this.state.text,
       reasoning: reasoning || this.state.reasoning,
     };
+    const durableMessageId = this.durableMessageId;
+    this.durableMessageId = undefined;
     return this.single(
       GraphExecutionEventType.NODE_OUTPUT,
       {
         messageId: this.messageId(),
+        ...(durableMessageId ? { durableMessageId } : {}),
         response: this.state.text,
         streaming: false,
         parts: this.parts(false, blocks),

@@ -11,6 +11,7 @@ import type {
 import { HarnessError } from "@decaf-ts/harness/shared";
 import { WorkspaceService } from "@harness/ui";
 import { HarnessApiClient } from "../services/harness-api.client";
+import type { HarnessSessionEvent, HarnessSseFrame } from "../services/harness-api.client";
 import { HarnessTurnFolder } from "./harness-event-mapping";
 
 interface ActiveHarnessRun {
@@ -26,6 +27,8 @@ interface ActiveHarnessRun {
  *
  * `send` starts the session SSE stream, enqueues the user message over REST,
  * and maps harness frames to the run-envelope vocabulary the agent chat folds.
+ * The durable ids of the sent user message and of the assistant message come from
+ * the `session/event` frames of the same stream.
  * `replay` reads the durable session log and re-streams it. `cancel` posts the
  * server turn-cancel route before aborting the live stream and settling the
  * roundtrip locally; a failed server call is logged and the local terminal
@@ -64,9 +67,15 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       workspaceId,
     );
 
+    let stored = false;
     const stream = this.api.startEventStream(sessionId, {
       onFrame: (frame) => {
         this.workspace()?.recordLiveFrame(frame as never);
+        const durableId = stored ? undefined : storedUserMessageId(frame, request.message);
+        if (durableId) {
+          stored = true;
+          handlers.onUserMessageStored?.(durableId);
+        }
         this.consume(active, folder.foldFrame(frame));
       },
       onError: (error) => handlers.onError(error),
@@ -193,6 +202,22 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
     active.terminal = true;
     if (this.runs.get(runId) === active) this.runs.delete(runId);
   }
+}
+
+/**
+ * Durable id of the sent user message, read from its `session/event` frame.
+ * @summary The text must be the one sent: a message written to the session by another client
+ * must never lend its id to this one, because a rewind would then cut at the wrong message.
+ * @param {HarnessSseFrame} frame - live SSE frame.
+ * @param {string} message - text sent by this run.
+ * @return {string | undefined} the durable id, or `undefined` for any other frame.
+ */
+function storedUserMessageId(frame: HarnessSseFrame, message: string): string | undefined {
+  if (frame.channel !== "session/event") return undefined;
+  const event = frame.data as Partial<HarnessSessionEvent> | undefined;
+  if (event?.type !== "user/message" || event.payload?.["content"] !== message) return undefined;
+  const id = event.payload["id"];
+  return typeof id === "string" && id.length > 0 ? id : undefined;
 }
 
 /** Short session title derived from the first user message. */
