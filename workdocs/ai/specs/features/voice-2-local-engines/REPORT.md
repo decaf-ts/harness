@@ -43,3 +43,26 @@ required: the present `voice-settings`, `voice-engine-for-os` and `voice-service
 ## Tokens
 
 - Planner: not available
+
+## Lane B: audio cut and join (AC 19 to 22, door 4)
+
+Done in parallel with step 1, new files only. The rest of this step is not started.
+
+- `plugins/voice/src/shared/audio/cut.ts`: `AudioPiece`, `cutAtPauses`
+- `plugins/voice/src/shared/audio/join.ts`: `joinPieces`, with the MIT notice of OpenWhispr
+- `plugins/voice/src/shared/audio/silence.ts`: `dropSilenceArtifact`, the list of DSH unchanged
+- `plugins/voice/src/shared/audio/index.ts`
+- `plugins/voice/tests/unit/voice-audio.test.ts`: C19 to C22
+
+Left for lane A, in `plugins/voice/src/shared/index.ts`: `export * from "./audio/index.js";`
+
+Proof (run audio): `Tests:       4 passed, 4 total` (C19, C20, C21, C22). `npm --prefix plugins/voice run typecheck` and eslint on the new paths: exit 0.
+
+Decisions:
+
+- DECISION FLAGGED FOR REVIEW: a piece has at most 20 s with its overlap included (AC 19) vs 20 s of new audio plus 1 s of overlap (the "at most 21" of the prompt) - the criterion says at most 20.
+- DECISION FLAGGED FOR REVIEW: the cut is in the middle of a 100 ms window slid by 10 ms vs DSH's 100 ms grid cut at the window start - finds a pause off the grid and does not clip the next word.
+- DECISION FLAGGED FOR REVIEW: at an overlapped seam with no repeated word, the full stop before it is still removed vs kept - the cut was inside speech.
+- "um" is in the list of DSH and is also a Portuguese word: a piece with only "um" gives an empty text, as C22 asks.
+
+Tokens (lane B implementer): not available
