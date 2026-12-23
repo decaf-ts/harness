@@ -66,6 +66,11 @@ export type VoiceSettingsListener = (
   previous: VoiceSettings
 ) => void;
 
+/** Scheme, host and port of an endpoint; empty for none. */
+function originOf(endpoint: string): string {
+  return URL.canParse(endpoint) ? new URL(endpoint).origin : "";
+}
+
 function acceptsText(value: unknown, field: string): string {
   if (value === undefined || value === null) return "";
   if (typeof value !== "string") throw invalid(`${field} must be a text`);
@@ -87,6 +92,8 @@ function acceptsText(value: unknown, field: string): string {
 export class VoiceSettingsService extends Service {
   private persistence?: ModelService<VoiceSettings>;
   private secrets?: VoiceSecretStoreLike;
+  /** Saves run one at a time, so a key never ends beside the endpoint of another save. */
+  private writes: Promise<unknown> = Promise.resolve();
   private readonly listeners = new Set<VoiceSettingsListener>();
 
   constructor() {
@@ -143,30 +150,51 @@ export class VoiceSettingsService extends Service {
    * @summary A raw `credential` value is stored in the encrypted secret store under
    * {@link VOICE_SECRET_NAME} and replaced by its reference; clearing the field deletes the
    * secret. A reference passes through unchanged, so a save that did not touch the key keeps
-   * it.
+   * it. A saved key belongs to the origin of the endpoint it was typed for: a patch that moves
+   * the endpoint to another origin has to type a new key or empty it.
    * @param {unknown} patch - fields to change.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<VoiceSettings>} settings after the change.
+   * @throws {VoiceError} (400) a refused value; the message names the field.
    */
-  async update(patch: unknown, ...args: MaybeContextualArg<any>): Promise<VoiceSettings> {
-    const { log, ctxArgs } = (await this.logCtx(args, "update", true)).for(this.update);
+  update(patch: unknown, ...args: MaybeContextualArg<any>): Promise<VoiceSettings> {
+    const run = this.writes.then(() => this.save(patch, ...args));
+    this.writes = run.catch(() => undefined);
+    return run;
+  }
+
+  private async save(patch: unknown, ...args: MaybeContextualArg<any>): Promise<VoiceSettings> {
+    const { log, ctxArgs } = (await this.logCtx(args, "update", true)).for(this.save);
     if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
       throw invalid("A settings update requires an object body");
     }
     const validated = this.validatePatch(patch as Record<string, unknown>);
     const current = await this.get(...ctxArgs);
-    const credential = await this.resolveCredentialWrite(
-      String(validated.credential ?? current.credential),
-      current.credential
-    );
-    const merged = new VoiceSettings({
-      ...(current as unknown as Record<string, unknown>),
-      ...validated,
-      ...(credential !== undefined && { credential: credential.stored }),
-      id: VOICE_SETTINGS_ID,
-    });
-    this.assertRemoteEndpoint(merged);
-    const saved = await this.repo().update(merged, ...ctxArgs);
+    const wanted = String(validated.credential ?? current.credential);
+    if (isVoiceCredentialToken(wanted) && wanted !== current.credential && wanted !== voiceCredentialToken()) {
+      throw invalid("credential takes a key, not a reference to another secret");
+    }
+    const row = (credential: string): VoiceSettings =>
+      new VoiceSettings({
+        ...(current as unknown as Record<string, unknown>),
+        ...validated,
+        credential,
+        id: VOICE_SETTINGS_ID,
+      });
+    const next = row(wanted);
+    this.assertRemoteEndpoint(next);
+    const moved = Boolean(next.endpoint) && originOf(next.endpoint) !== originOf(current.endpoint);
+    // A reference, the unchanged one included, is not a new key.
+    if (moved && isVoiceCredentialToken(wanted)) {
+      throw invalid("credential must be typed again, or emptied, for an endpoint of another origin");
+    }
+    if (moved && wanted) {
+      // The row leaves the old host before the new key is stored, and the old key is gone.
+      await this.repo().update(row(""), ...ctxArgs);
+      await this.deleteSecret();
+    }
+    const credential = await this.resolveCredentialWrite(wanted, current.credential);
+    const saved = await this.repo().update(row(credential?.stored ?? current.credential), ...ctxArgs);
     for (const listener of this.listeners) {
       try {
         listener(saved, current);
@@ -197,18 +225,18 @@ export class VoiceSettingsService extends Service {
   /**
    * @description Resolves the bearer key of the remote backend
    * @summary Follows the reference stored on the row into the encrypted secret store. The
-   * key is handed to the recording engine and to the remote request only and is never logged, returned or echoed.
+   * key is handed to the recording engine and to the remote request only and is never logged,
+   * returned or echoed. Only the reference of the plugin's own secret is followed.
    * @param {VoiceSettings} settings - the settings row.
    * @return {Promise<string | undefined>} the key, or `undefined` when none is stored.
    */
   async resolveKey(settings: VoiceSettings): Promise<string | undefined> {
     const reference = settings.credential.trim();
-    if (!isVoiceCredentialToken(reference) || !this.secrets) return undefined;
-    const name = reference.slice("${credential:".length, -1).trim();
-    if (!name) return undefined;
+    // A row that names the secret of another owner gets no key.
+    if (reference !== voiceCredentialToken() || !this.secrets) return undefined;
     try {
-      if (!(await this.secrets.exists(name))) return undefined;
-      const key = await this.secrets.retrieve(name);
+      if (!(await this.secrets.exists(VOICE_SECRET_NAME))) return undefined;
+      const key = await this.secrets.retrieve(VOICE_SECRET_NAME);
       return key || undefined;
     } catch {
       // A store that cannot answer keeps the recording without a key; the endpoint refuses it.

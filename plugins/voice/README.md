@@ -61,7 +61,9 @@ explicit choice never goes to another engine. `POST /voice/start` answers `409` 
 
 A raw `credential` value is stored in the encrypted secret store under
 `HARNESS_VOICE_API_KEY` on save and the row keeps only its `${credential:...}` reference;
-clearing the field deletes the secret. No answer carries key material.
+clearing the field deletes the secret. No answer carries key material. Only that reference is
+accepted and followed. The key belongs to the origin of the endpoint it was typed for: moving the
+endpoint to another origin needs the key typed again or emptied, else `400` naming `credential`.
 
 ## UI
 

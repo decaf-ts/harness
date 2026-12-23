@@ -25,6 +25,8 @@ skill `harness-settings`.
 - The key of the remote backend lives only in the encrypted secret store
   (`HARNESS_VOICE_API_KEY`); rows, answers and logs carry only the `${credential:...}`
   reference. Never log the transcript, the audio or the key.
+- Only the reference of `HARNESS_VOICE_API_KEY` is accepted and resolved, and a saved key never
+  goes to an origin it was not typed for.
 - Native engines and packs load only in a child process, never in the server, with the scrubbed
   environment of the capture. Downloads come only from `shared/catalog.ts`, pinned by hash.
 - An explicit engine choice never goes to another engine: audio leaves the machine only for

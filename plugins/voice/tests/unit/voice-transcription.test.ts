@@ -174,4 +174,75 @@ describe("voice choice of the engine", () => {
     expect(log).not.toContain("segredo falado");
     expect(log).not.toContain("chave-muito-secreta");
   });
+
+  /** A second endpoint, another origin: what it receives. */
+  async function other() {
+    const keys: (string | undefined)[] = [];
+    const second = createServer((request, response) => {
+      request.resume();
+      request.on("end", () => {
+        keys.push(request.headers.authorization);
+        response.end(JSON.stringify({ text: "x" }));
+      });
+    });
+    await new Promise<void>((resolve) => second.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${(second.address() as AddressInfo).port}`;
+    return { url, keys, close: () => new Promise((resolve) => second.close(resolve)) };
+  }
+
+  const own = "${credential:HARNESS_VOICE_API_KEY}";
+
+  it("R1 keeps a saved key at the origin it was typed for", async () => {
+    const second = await other();
+    try {
+      await stack.settings.update({ backend: "remote", endpoint: base, credential: "key-of-first" });
+      for (const patch of [{ endpoint: second.url }, { endpoint: second.url, credential: own }]) {
+        await expect(stack.settings.update(patch)).rejects.toMatchObject({
+          code: 400,
+          message: expect.stringContaining("credential"),
+        });
+      }
+      // Emptying the address does not free the key either.
+      await stack.settings.update({ backend: "auto", endpoint: "" });
+      await expect(stack.settings.update({ endpoint: second.url })).rejects.toMatchObject({ code: 400 });
+      await stack.settings.update({ endpoint: base, credential: "key-of-first" });
+      await stack.settings.update({ backend: "remote", endpoint: `${base}/v1`, credential: own });
+      await ask();
+      expect(requests.at(-1)!.key).toBe("Bearer key-of-first");
+
+      // A row that cannot be saved leaves no new key beside the old host.
+      const repo = (stack.settings as any).repo();
+      const failing = jest.spyOn(repo, "update").mockRejectedValueOnce(new Error("disk full"));
+      await expect(stack.settings.update({ endpoint: second.url, credential: "key-of-second" })).rejects.toThrow();
+      failing.mockRestore();
+      expect(stack.secrets.stored.get("HARNESS_VOICE_API_KEY")).toBe("key-of-first");
+
+      await stack.settings.update({ endpoint: second.url, credential: "key-of-second" });
+      await ask();
+      expect(second.keys).toEqual(["Bearer key-of-second"]);
+      await stack.settings.update({ endpoint: base, credential: "" });
+      await ask();
+      expect(requests.at(-1)!.key).toBeUndefined();
+    } finally {
+      await second.close();
+    }
+  });
+
+  it("R2 follows only the reference of its own secret", async () => {
+    const foreign = "${credential:HARNESS_PROVIDER_6162_API_KEY}";
+    await stack.secrets.store("HARNESS_PROVIDER_6162_API_KEY", "fake-provider-key");
+    await stack.settings.update({ backend: "remote", endpoint: base });
+    await expect(stack.settings.update({ credential: foreign })).rejects.toMatchObject({
+      code: 400,
+      message: expect.stringContaining("credential"),
+    });
+    // A row an earlier version stored.
+    const repo = (stack.settings as any).repo();
+    const row = await stack.settings.get();
+    row.credential = foreign;
+    await repo.update(row);
+    expect(await stack.settings.resolveKey(await stack.settings.get())).toBeUndefined();
+    await ask();
+    expect(requests.at(-1)!.key).toBeUndefined();
+  });
 });
