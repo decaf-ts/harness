@@ -2046,9 +2046,6 @@
         "providers": "Registers the AI providers and runs the messages on them.",
         "hooks": "Runs command hooks around the work of the agent.",
         "webhook": "Creates sessions from signed GitHub webhooks.",
-        "genui": "Lets the agent answer with interactive screens in the chat.",
-        "memory": "Keeps what the agent learned across turns and sessions.",
-        "modlens": "Lets the agent read images through a vision model.",
         "git": "Shows status, branches, changes and worktrees of a repository.",
         "terminal": "Adds the terminal panel, questions to the user and approvals.",
         "workflow": "Adds workflow skills, roles and subagents."

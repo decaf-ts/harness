@@ -221,8 +221,19 @@ export class MemorySkillLifecycleService extends Service {
   @service("harness-memory-skill-ledger")
   protected ledger!: MemorySkillLedgerService;
 
+  private evolution?: boolean;
+
   constructor() {
     super();
+  }
+
+  /**
+   * @description Allows or refuses rename and merge, over the environment
+   * @param {boolean} evolution - value in force.
+   * @return {void}
+   */
+  configure(evolution: boolean): void {
+    this.evolution = evolution;
   }
 
   /**
@@ -526,7 +537,7 @@ export class MemorySkillLifecycleService extends Service {
   }
 
   private assertEvolution(): void {
-    if (!MemoryEnvironment.memory.skills.evolution) {
+    if (!(this.evolution ?? MemoryEnvironment.memory.skills.evolution)) {
       throw new MemorySkillEvolutionError(
         "Memory skill evolution is disabled by configuration"
       );

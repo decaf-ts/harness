@@ -82,7 +82,7 @@ describe("harness server integration: modlens plugin v2 contribution lifecycle",
       );
       report.assertToBeDefined(panel, "modlens.settings panel in catalog");
       report.assertToBe("modlens", panel?.pluginId, "panel plugin id");
-      report.assertToBe("sidebar", panel?.slot, "panel slot");
+      report.assertToBe("sidebar.settings", panel?.slot, "panel slot");
       report.assertToBe(
         "ModlensSettings",
         panel?.component,

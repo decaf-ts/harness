@@ -1951,9 +1951,6 @@
         "providers": "Cadastra os provedores de IA e envia as mensagens por eles.",
         "hooks": "Executa comandos (hooks) em volta do trabalho do agente.",
         "webhook": "Cria sessões a partir de webhooks assinados do GitHub.",
-        "genui": "Permite ao agente responder com telas interativas no chat.",
-        "memory": "Guarda o que o agente aprendeu entre turnos e sessões.",
-        "modlens": "Permite ao agente ler imagens por um modelo de visão.",
         "git": "Mostra status, branches, alterações e worktrees de um repositório.",
         "terminal": "Adiciona o painel de terminal, perguntas ao usuário e aprovações.",
         "workflow": "Adiciona skills de fluxo, papéis e subagentes."

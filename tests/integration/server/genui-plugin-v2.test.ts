@@ -77,7 +77,7 @@ describe("harness server integration: gen-ui plugin v2 contribution lifecycle", 
       );
       report.assertToBeDefined(panel, "genui.settings panel in catalog");
       report.assertToBe("genui", panel?.pluginId, "panel plugin id");
-      report.assertToBe("sidebar", panel?.slot, "panel slot");
+      report.assertToBe("sidebar.settings", panel?.slot, "panel slot");
       report.assertToBe("GenuiSettings", panel?.component, "panel component");
 
       const beforeDisable = catalog.body.catalogRevision;

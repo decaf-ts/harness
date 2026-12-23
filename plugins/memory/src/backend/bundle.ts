@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { expose } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { MemoryEnvironment } from "../shared/config";
@@ -21,6 +22,9 @@ import { createLocalProviderDefinition } from "./providers/local";
 import { MemoryCustomSkillRootProvider } from "./skill/MemoryCustomSkillRootProvider";
 import { MemorySkillProvider } from "./skill/MemorySkillProvider";
 import { MemorySkillController } from "./http/MemorySkillController";
+import { MemorySettingsController } from "./http/MemorySettingsController";
+import { MemorySettings, type MemorySettingsData } from "../shared/models/MemorySettings";
+import { MemorySettingsService } from "./services/MemorySettingsService";
 import { LayeredMemoryService } from "./services/LayeredMemoryService";
 import { MemoryProviderRegistryService } from "./services/MemoryProviderRegistryService";
 import { MemorySkillLedgerService } from "./services/MemorySkillLedgerService";
@@ -38,6 +42,9 @@ void MemorySkillLifecycleService;
 void MemorySnapshotService;
 void MemoryStrategyService;
 void MemoryViewService;
+void MemorySettingsService;
+// The service validates and merges every write: no generated route. Applied here, as `shared/` cannot import for-nest.
+expose("never")(MemorySettings);
 
 /**
  * @description Logger scoped to the memory plugin loader
@@ -132,8 +139,13 @@ interface TurnMemory {
  */
 export const memoryBundle: MemoryHarnessBundle = {
   name: "memory",
+  registerAlways(ctx: MemoryBundleContext): void {
+    ctx.effect(ctx.registerModel(MemorySettings, { always: true }));
+    if (ctx.registerController) ctx.effect(ctx.registerController(MemorySettingsController, { always: true }));
+  },
   async register(ctx: MemoryBundleContext): Promise<void> {
     const config = MemoryEnvironment.memory;
+    ctx.effect(ctx.registerModel(MemorySettings));
     if (!config.enabled) {
       log.info("Memory plugin is disabled by configuration");
       return;
@@ -147,37 +159,17 @@ export const memoryBundle: MemoryHarnessBundle = {
       "harness-memory-snapshots"
     );
 
+    const store = Service.get<MemorySettingsService>("harness-memory-settings");
+    const lifecycle = Service.get<MemorySkillLifecycleService>("harness-memory-skill-lifecycle");
+    const first = await store.get(ctx.context);
     ctx.effect(ctx.registerModel(MemoryEntry));
-    if (config.skills.enabled) {
+    if (first.skillsEnabled) {
       ctx.effect(ctx.registerModel(MemorySkillVersion));
       ctx.effect(ctx.registerModel(MemorySkillAlias));
     }
     ctx.effect(
       providers.registerProvider(createLocalProviderDefinition(memory))
     );
-    views.configure(
-      {
-        scenario: config.view.scenario,
-        budget: {
-          maxProjectionCharacters: config.view.maxProjectionCharacters,
-          maxRoutes: config.view.maxRoutes,
-          maxActions: config.view.maxActions,
-          maxEvidenceResults: config.view.maxEvidenceResults,
-          maxEvidenceCharacters: config.view.maxEvidenceCharacters,
-        },
-      },
-      ctx.context
-    );
-    snapshots.configure(
-      {
-        maxCharacters: config.snapshot.maxCharacters,
-        working: config.working.enabled,
-        project: config.project.enabled,
-        crossSession: config.crossSession.enabled,
-      },
-      ctx.context
-    );
-
     if (config.prompts.snapshotHistory) {
       ctx.effect(
         ctx.prompts.section(
@@ -209,161 +201,191 @@ export const memoryBundle: MemoryHarnessBundle = {
       );
     }
 
-    const turnMemory = new Map<string, TurnMemory>();
-    if (config.view.enabled || config.snapshot.enabled) {
-      /**
-       * @description Assemble memory into the prompt on `agent/pre-step`
-       * @summary Composes a View and builds a snapshot once per turn, caches
-       * them by session and turn id, appends the trusted strategy guidance, the
-       * rendered snapshot and the rendered View as quoted sections, and rewrites
-       * the system prompt. Composition is skipped on later steps of the same
-       * turn. Any failure is logged and the original payload is returned so the
-       * turn continues without memory.
-       * @param {MemoryStepPrePayload} payload - incoming step payload.
-       * @returns {Promise<MemoryStepPrePayload>} the updated payload.
-       * @mermaid
-       * sequenceDiagram
-       *   autonumber
-       *   participant B as agent/pre-step
-       *   participant H as memory handler
-       *   participant V as MemoryViewService
-       *   participant S as MemorySnapshotService
-       *   participant A as Prompt assembly
-       *   B->>H: MemoryStepPrePayload
-       *   activate H
-       *   alt first step of the turn
-       *     H->>V: compose(scope)
-       *     V-->>H: ComposableMemoryView
-       *     H->>S: build(sessionId)
-       *     S-->>H: MemorySnapshot
-       *     H->>H: cache by session and turn
-       *   end
-       *   H->>A: drop memory-owned sections
-       *   H->>A: append strategy, snapshot, View (quoted)
-       *   H-->>B: updated payload
-       *   deactivate H
-       */
-      const handler = async (
-        payload: MemoryStepPrePayload
-      ): Promise<MemoryStepPrePayload> => {
-        try {
-          if (!payload || !payload.assembly || !payload.sessionId) {
+    const disposers: Array<() => void> = [];
+    const keep = (disposer: () => void): void => {
+      disposers.push(disposer);
+    };
+    const remove = (): void => disposers.splice(0).reverse().forEach((dispose) => dispose());
+    /** Everything a saved setting changes; run again on each save. */
+    const apply = (settings: MemorySettingsData): void => {
+      remove();
+      lifecycle.configure(settings.skillsEvolution);
+      views.configure(
+        {
+          scenario: config.view.scenario,
+          budget: {
+            maxProjectionCharacters: settings.maxProjectionCharacters,
+            maxRoutes: config.view.maxRoutes,
+            maxActions: config.view.maxActions,
+            maxEvidenceResults: config.view.maxEvidenceResults,
+            maxEvidenceCharacters: config.view.maxEvidenceCharacters,
+          },
+        },
+        ctx.context
+      );
+      snapshots.configure(
+        {
+          maxCharacters: settings.maxSnapshotCharacters,
+          working: settings.workingEnabled,
+          project: settings.projectEnabled,
+          crossSession: settings.crossSessionEnabled,
+        },
+        ctx.context
+      );
+
+      const turnMemory = new Map<string, TurnMemory>();
+      if (settings.viewEnabled || settings.snapshotEnabled) {
+        /**
+         * @description Assemble memory into the prompt on `agent/pre-step`
+         * @summary Composes a View and builds a snapshot once per turn, caches
+         * them by session and turn id, appends the trusted strategy guidance, the
+         * rendered snapshot and the rendered View as quoted sections, and rewrites
+         * the system prompt. Composition is skipped on later steps of the same
+         * turn. Any failure is logged and the original payload is returned so the
+         * turn continues without memory.
+         * @param {MemoryStepPrePayload} payload - incoming step payload.
+         * @returns {Promise<MemoryStepPrePayload>} the updated payload.
+         * @mermaid
+         * sequenceDiagram
+         *   autonumber
+         *   participant B as agent/pre-step
+         *   participant H as memory handler
+         *   participant V as MemoryViewService
+         *   participant S as MemorySnapshotService
+         *   participant A as Prompt assembly
+         *   B->>H: MemoryStepPrePayload
+         *   activate H
+         *   alt first step of the turn
+         *     H->>V: compose(scope)
+         *     V-->>H: ComposableMemoryView
+         *     H->>S: build(sessionId)
+         *     S-->>H: MemorySnapshot
+         *     H->>H: cache by session and turn
+         *   end
+         *   H->>A: drop memory-owned sections
+         *   H->>A: append strategy, snapshot, View (quoted)
+         *   H-->>B: updated payload
+         *   deactivate H
+         */
+        const handler = async (
+          payload: MemoryStepPrePayload
+        ): Promise<MemoryStepPrePayload> => {
+          try {
+            if (!payload || !payload.assembly || !payload.sessionId) {
+              return payload;
+            }
+            let cached = turnMemory.get(payload.sessionId);
+            if (!cached || cached.turnId !== payload.turnId) {
+              const scope = {
+                sessionId: payload.sessionId,
+                agentId: payload.agentId,
+              };
+              cached = {
+                turnId: payload.turnId,
+                ...(settings.viewEnabled
+                  ? { view: await views.compose(scope, ctx.context) }
+                  : {}),
+                ...(settings.snapshotEnabled
+                  ? { snapshot: await snapshots.build(payload.sessionId, ctx.context) }
+                  : {}),
+              };
+              turnMemory.set(payload.sessionId, cached);
+            }
+            const sections = withoutMemorySections(payload.assembly).slice();
+            if (cached.view?.guidance?.system) {
+              sections.push({
+                name: STRATEGY_SECTION,
+                text: cached.view.guidance.system,
+                interpolate: false,
+              });
+            }
+            if (cached.snapshot) {
+              sections.push({
+                name: SNAPSHOT_CONTEXT_SECTION,
+                text: snapshots.render(cached.snapshot, ctx.context),
+                interpolate: false,
+              });
+            }
+            if (cached.view) {
+              sections.push({
+                name: VIEW_SECTION,
+                text: views.render(cached.view, ctx.context),
+                interpolate: false,
+              });
+            }
+            return {
+              ...payload,
+              assembly: {
+                ...payload.assembly,
+                sections,
+                system: renderSections(sections),
+              },
+            };
+          } catch (error: unknown) {
+            log.warn("Memory context assembly failed; the turn continues without it", {
+              error: error instanceof Error ? error.message : String(error),
+            });
             return payload;
           }
-          let cached = turnMemory.get(payload.sessionId);
-          if (!cached || cached.turnId !== payload.turnId) {
-            const scope = {
-              sessionId: payload.sessionId,
-              agentId: payload.agentId,
-            };
-            cached = {
-              turnId: payload.turnId,
-              ...(config.view.enabled
-                ? { view: await views.compose(scope, ctx.context) }
-                : {}),
-              ...(config.snapshot.enabled
-                ? { snapshot: await snapshots.build(payload.sessionId, ctx.context) }
-                : {}),
-            };
-            turnMemory.set(payload.sessionId, cached);
-          }
-          const sections = withoutMemorySections(payload.assembly).slice();
-          if (cached.view?.guidance?.system) {
-            sections.push({
-              name: STRATEGY_SECTION,
-              text: cached.view.guidance.system,
-              interpolate: false,
-            });
-          }
-          if (cached.snapshot) {
-            sections.push({
-              name: SNAPSHOT_CONTEXT_SECTION,
-              text: snapshots.render(cached.snapshot, ctx.context),
-              interpolate: false,
-            });
-          }
-          if (cached.view) {
-            sections.push({
-              name: VIEW_SECTION,
-              text: views.render(cached.view, ctx.context),
-              interpolate: false,
-            });
-          }
-          return {
-            ...payload,
-            assembly: {
-              ...payload.assembly,
-              sections,
-              system: renderSections(sections),
-            },
-          };
-        } catch (error: unknown) {
-          log.warn("Memory context assembly failed; the turn continues without it", {
-            error: error instanceof Error ? error.message : String(error),
-          });
-          return payload;
-        }
-      };
-      ctx.effect(
-        ctx.bus.register<MemoryStepPrePayload>(
-          "agent/pre-step",
-          "waterfall",
-          handler,
-          ctx.context,
-          {
-            description:
-              "Assembles the memory snapshot and View into the agent system prompt before each step.",
-          }
-        )
-      );
-    }
+        };
+        keep(
+          ctx.bus.register<MemoryStepPrePayload>(
+            "agent/pre-step",
+            "waterfall",
+            handler,
+            ctx.context,
+            {
+              description:
+                "Assembles the memory snapshot and View into the agent system prompt before each step.",
+            }
+          )
+        );
+      }
 
-    if (config.tools.viewRoute) {
-      ctx.effect(ctx.tools.register(new MemoryViewRouteTool(views), ctx.context));
-    }
-    if (config.tools.viewAction) {
-      ctx.effect(
-        ctx.tools.register(new MemoryViewActionTool(views), ctx.context)
-      );
-    }
-    if (config.skills.enabled) {
-      ctx.effect(
-        ctx.skills.registerProvider(
-          new MemorySkillProvider(memory),
-          ctx.context
-        )
-      );
-      const customRoot = (config.skills.customRoot ?? "").trim();
-      if (customRoot !== "") {
-        try {
-          ctx.effect(
-            ctx.skills.registerProvider(
-              new MemoryCustomSkillRootProvider({ root: customRoot }),
-              ctx.context
-            )
-          );
-        } catch (error: unknown) {
-          log.warn(
-            `The memory custom skill root is unavailable; continuing without it: ${
-              error instanceof Error ? error.message : String(error)
-            }`
-          );
+      if (settings.viewRoute) {
+        keep(ctx.tools.register(new MemoryViewRouteTool(views), ctx.context));
+      }
+      if (settings.viewAction) {
+        keep(
+          ctx.tools.register(new MemoryViewActionTool(views), ctx.context)
+        );
+      }
+      if (settings.skillsEnabled) {
+        keep(
+          ctx.skills.registerProvider(
+            new MemorySkillProvider(memory),
+            ctx.context
+          )
+        );
+        const customRoot = settings.skillsCustomRoot.trim();
+        if (customRoot !== "") {
+          try {
+            keep(
+              ctx.skills.registerProvider(
+                new MemoryCustomSkillRootProvider({ root: customRoot }),
+                ctx.context
+              )
+            );
+          } catch (error: unknown) {
+            log.warn(
+              `The memory custom skill root is unavailable; continuing without it: ${
+                error instanceof Error ? error.message : String(error)
+              }`
+            );
+          }
         }
       }
-      if (ctx.registerController) {
-        ctx.effect(ctx.registerController(MemorySkillController));
-      }
+    };
+    ctx.effect(remove);
+    apply(first);
+    ctx.effect(store.onChange(apply));
+
+    // The routes are mounted once: they follow a restart, or the plugin turned off and on.
+    if (first.skillsEnabled && ctx.registerController) {
+      ctx.effect(ctx.registerController(MemorySkillController));
     }
 
-    log.info("Registered memory harness bundle", {
-      working: config.working.enabled,
-      project: config.project.enabled,
-      crossSession: config.crossSession.enabled,
-      view: config.view.enabled,
-      snapshot: config.snapshot.enabled,
-      tools: config.tools,
-      skills: config.skills.enabled,
-    });
+    log.info("Registered memory harness bundle", { ...first, skillsCustomRoot: undefined });
   },
 };
 

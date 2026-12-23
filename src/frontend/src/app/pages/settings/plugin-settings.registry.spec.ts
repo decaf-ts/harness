@@ -147,7 +147,10 @@ describe('settings menu', () => {
   it('keeps each plugin section in its place', () => {
     const browser = { ...TERMINAL, pluginId: 'browser', id: 'browser.settings', title: 'Browser', order: 5 };
     const git = { ...TERMINAL, pluginId: 'git', id: 'git.settings', title: 'Git', order: 10 };
-    const entries = settingsEntries([browser, git, TERMINAL]);
+    const [genui, memory, modlens] = ['genui', 'memory', 'modlens'].map((pluginId, index) => (
+      { ...TERMINAL, pluginId, id: `${pluginId}.settings`, order: 6 + index }
+    ));
+    const entries = settingsEntries([browser, genui, memory, modlens, git, TERMINAL]);
     expect(entries.find(({ key }) => key === 'git')).toMatchObject({ plugin: 'git', label: 'Git', model: GitSettings });
     expect(entries.map(({ key }) => key)).toEqual([
       'general', 'hooks', 'webhooks', 'skills', 'commands', 'providers', 'browser', 'genui', 'memory',

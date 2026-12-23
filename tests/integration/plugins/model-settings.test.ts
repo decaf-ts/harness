@@ -27,6 +27,12 @@ describe("plugin and skill settings are stored as models", () => {
           PERSISTENCE__ROOT: join(root, "data"),
           HARNESS__WORKSPACE__ROOT: workspace,
           HARNESS__ATTACHMENTS__ROOT: join(root, "attachments"),
+          // What holds while no row was saved; a saved row wins over it.
+          GENUI__FENCE__FEEDBACK: "false",
+          MEMORY__TOOLS__VIEW_ROUTE: "false",
+          MODLENS__DEFAULTS__TIMEOUT_MS: "1234",
+          MODLENS__DEFAULTS__MODEL: "from-the-environment",
+          MODLENS__PROVIDERS__GEMINI_API__API_KEY: "not-a-real-key",
         },
         encoding: "utf8",
         timeout: 120_000,
@@ -50,6 +56,31 @@ describe("plugin and skill settings are stored as models", () => {
   }, 400_000);
 
   afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it.each([
+    ["genui", { fenceFeedback: false, renderUi: true }, { fenceFeedback: true, renderUi: false }],
+    ["memory", { viewRoute: false, viewAction: true }, { viewRoute: true, skillsCustomRoot: "" }],
+    ["modlens", { timeoutMs: 1234, model: "from-the-environment" }, { toolName: "kept_read_image", allowRemoteImages: false, model: "", timeoutMs: 1234 }],
+  ])("%s settings: the environment until saved, then the row, also while off and after a restart", (id, environment, kept) => {
+    expect(saved[id]).toMatchObject({ initial: environment, invalid: 400, unknown: 400, saved: 200, whileOff: false, tool: true });
+    expect(saved[id].unchanged).toEqual(saved[id].initial);
+    expect(saved[id].off).toBeLessThan(300);
+    expect(saved[id].on).toBeLessThan(300);
+    expect(read[id].settings).toMatchObject(kept);
+    expect(read[id].settings).toEqual(saved[id].answer);
+    expect(read[id].tool).toBe(true);
+    expect(read[id].generated).toBe(404);
+    expect(JSON.stringify([saved[id], read[id]])).not.toContain("not-a-real-key");
+    expect(stored(`harness_${id}_settings`)).toBe(true);
+  });
+
+  it.each([
+    ["genui", [true], [false]],
+    ["memory", [false], [true]],
+    ["modlens", [false, true], [true, false]],
+  ])("%s settings: a save applies without a restart", (id, before, after) => {
+    expect(saved[id].live).toEqual({ before, statuses: [200, 200], after });
+  });
 
   it("webhook settings: validated, applied at once and read back", () => {
     expect(saved.webhook).toMatchObject({ invalid: 400, unknown: 400, ingress: 400 });

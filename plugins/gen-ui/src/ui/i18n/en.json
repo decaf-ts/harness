@@ -1,0 +1,50 @@
+{
+  "settings": {
+    "genui": {
+      "id": {
+        "label": "Id"
+      },
+      "enabled": {
+        "label": "Enabled"
+      },
+      "fenceSection": {
+        "label": "Fence section",
+        "description": "How much the prompt teaches the decaf-ui block."
+      },
+      "fenceFeedback": {
+        "label": "Fence feedback",
+        "description": "Ask the model once to fix a block that cannot be drawn."
+      },
+      "renderUi": {
+        "label": "Render UI tool",
+        "description": "Register the render_ui tool."
+      },
+      "validate": {
+        "label": "Validate tool",
+        "description": "Register the validate_decaf_ui tool."
+      },
+      "actions": {
+        "label": "Action relay",
+        "description": "Send clicks of a drawn screen back to the model."
+      },
+      "assets": {
+        "label": "Lazy assets",
+        "description": "Serve the renderer bundles from this plugin."
+      },
+      "surface": {
+        "label": "HTTP surface",
+        "description": "Mount the /genui action and asset routes. Needs a restart, or the plugin turned off and on."
+      },
+      "fenceSections": {
+        "full": "Full",
+        "minimal": "Minimal",
+        "off": "Off"
+      }
+    },
+    "off": {
+      "about": {
+        "genui": "Lets the agent answer with interactive screens in the chat."
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "settings": {
+    "genui": {
+      "id": {
+        "label": "Id"
+      },
+      "enabled": {
+        "label": "Ativado"
+      },
+      "fenceSection": {
+        "label": "Seção do bloco decaf-ui",
+        "description": "Quanto o prompt ensina sobre o bloco decaf-ui."
+      },
+      "fenceFeedback": {
+        "label": "Correção do bloco",
+        "description": "Pede uma vez ao modelo que corrija um bloco que não pode ser desenhado."
+      },
+      "renderUi": {
+        "label": "Ferramenta de render",
+        "description": "Registra a ferramenta render_ui."
+      },
+      "validate": {
+        "label": "Ferramenta de validação",
+        "description": "Registra a ferramenta validate_decaf_ui."
+      },
+      "actions": {
+        "label": "Envio de ações",
+        "description": "Envia ao modelo os cliques de uma tela desenhada."
+      },
+      "assets": {
+        "label": "Arquivos sob demanda",
+        "description": "Serve os pacotes do renderizador por este plugin."
+      },
+      "surface": {
+        "label": "Rotas HTTP",
+        "description": "Monta as rotas /genui de ações e arquivos. Exige reiniciar, ou desligar e ligar o plugin."
+      },
+      "fenceSections": {
+        "full": "Completa",
+        "minimal": "Mínima",
+        "off": "Desligada"
+      }
+    },
+    "off": {
+      "about": {
+        "genui": "Permite ao agente responder com telas interativas no chat."
+      }
+    }
+  }
+}

@@ -74,13 +74,11 @@ allowlist.
 - All failures are `BaseError` subclasses from `src/shared/errors.ts`.
 - `MemoryEntry` uses `@pk()` alone; every other field is `@prop()`, and the
   array-typed `branches` field also carries `@list([String])`.
-- The `@panel({ id: "memory.settings", slot: "sidebar", … })` decorator on
-  `MemorySettings` is the plugin's client contribution; the loader v2 entry
-  scan publishes it to the server catalog. `MemoryEntry` carries the additive
-  `@uimodel`/`@uielement` metadata the shared model renderer consumes. The
-  `memoryBundle` escape hatch keeps the non-metadata registrations (model,
-  provider, View/snapshot config, prompt sections, `agent/pre-step`,
-  tools, skill provider) reversible through `ctx.effect`.
+- Settings: one `@table` model, `MemorySettings`, registered and saved by `harness-memory-settings`
+  through `GET`/`PUT /memory/settings`, which answer also while the plugin is off (`registerAlways`).
+  While no row is saved the `MEMORY__...` environment is in force; once saved, the row wins for the
+  fields of the model. The screen is the `HarnessPlugin` of `src/ui` (form, texts en/pt), and
+  `decaf.plugin.settings` of `package.json` repeats the `@panel` of the model. The skill version routes follow a restart, or the plugin off and on.
 - Config is `Environment.accumulate` under the `memory` group
   (`MEMORY__VIEW__MAX_PROJECTION_CHARACTERS`, `MEMORY__SNAPSHOT__ENABLED`, …).
 

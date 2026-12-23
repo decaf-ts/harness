@@ -1,10 +1,14 @@
 import "reflect-metadata";
+import { expose } from "@decaf-ts/for-nest";
 import { isAbsolute, join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { GenuiEnvironment } from "../shared/config";
 import type { GenuiBundleContext, GenuiHarnessBundle } from "../shared/contracts";
 import { GenuiController } from "./http/GenuiController";
+import { GenuiSettingsController } from "./http/GenuiSettingsController";
+import { GenuiSettings, type GenuiSettingsData } from "../shared/models/GenuiSettings";
+import { GenuiSettingsService } from "./services/GenuiSettingsService";
 import {
   GENUI_FENCE_SECTION,
   GENUI_FENCE_TEXT,
@@ -22,6 +26,9 @@ import { GENUI_VALIDATE_TOOL_LEGACY_NAME, RenderUiTool, ValidateGenuiTool } from
 void GenuiAssetService;
 void GenuiActionService;
 void GenuiFenceFeedbackService;
+void GenuiSettingsService;
+// The service validates and merges every write: no generated route. Applied here, as `shared/` cannot import for-nest.
+expose("never")(GenuiSettings);
 
 const log = Logging.for("HarnessGenuiPlugin");
 
@@ -49,115 +56,131 @@ const log = Logging.for("HarnessGenuiPlugin");
  */
 export const genuiBundle: GenuiHarnessBundle = {
   name: "genui",
-  register(ctx: GenuiBundleContext): void {
-    const settings = GenuiEnvironment.genui;
-    const fenceEnabled = settings.fence.section !== false;
+  registerAlways(ctx: GenuiBundleContext): void {
+    ctx.effect(ctx.registerModel(GenuiSettings, { always: true }));
+    if (ctx.registerController) ctx.effect(ctx.registerController(GenuiSettingsController, { always: true }));
+  },
+  async register(ctx: GenuiBundleContext): Promise<void> {
+    const store = Service.get<GenuiSettingsService>("harness-genui-settings");
     const actions = Service.get<GenuiActionService>("harness-genui-actions");
     const feedback = Service.get<GenuiFenceFeedbackService>(
       "harness-genui-fence-feedback"
     );
     const assets = Service.get<GenuiAssetService>("harness-genui-assets");
-
-    if (fenceEnabled) {
-      ctx.effect(
-        ctx.prompts.section(
-          {
-            name: GENUI_FENCE_SECTION,
-            description:
-              "Teaches the model how and when to render reply UI with the decaf-ui fence.",
-            order: GENUI_PROMPT_ORDER,
-            interpolate: false,
-            text:
-              settings.fence.section === "minimal"
-                ? GENUI_MINIMAL_FENCE_TEXT
-                : GENUI_FENCE_TEXT,
-          },
-          ctx.context
-        )
-      );
-    }
-    if (fenceEnabled || settings.tools.renderUi) {
-      ctx.effect(
-        ctx.prompts.section(
-          {
-            name: GENUI_REFERENCE_SECTION,
-            description:
-              "Provides the fallback GenUI component vocabulary and field quick reference.",
-            order: GENUI_PROMPT_ORDER + 1,
-            interpolate: false,
-            text: GENUI_QUICK_REFERENCE,
-          },
-          ctx.context
-        )
-      );
-    }
+    ctx.effect(ctx.registerModel(GenuiSettings));
 
     const provider = new GenuiSkillProvider(ctx.plugin.directory);
     ctx.effect(ctx.skills.registerProvider(provider, ctx.context));
 
-    if (settings.tools.renderUi) {
-      ctx.effect(ctx.tools.register(new RenderUiTool(), ctx.context));
-    }
-    if (settings.tools.validate) {
-      ctx.effect(
-        ctx.tools.register(new ValidateGenuiTool(fenceEnabled), ctx.context)
-      );
-      ctx.effect(
-        ctx.tools.register(
-          new ValidateGenuiTool(fenceEnabled, GENUI_VALIDATE_TOOL_LEGACY_NAME),
-          ctx.context
-        )
-      );
-    }
+    const disposers: Array<() => void> = [];
+    const keep = (disposer: () => void): void => {
+      disposers.push(disposer);
+    };
+    const remove = (): void => disposers.splice(0).reverse().forEach((dispose) => dispose());
+    /** Everything a saved setting changes; run again on each save. */
+    const apply = (settings: GenuiSettingsData): void => {
+      remove();
+      const fenceEnabled = settings.fenceSection !== "off";
 
-    actions.configure(settings.actions.enabled, ctx.context);
-    feedback.configure(settings.fence.feedback, ctx.context);
-    if (settings.fence.feedback) {
-      ctx.effect(
-        ctx.bus.register<Record<string, unknown>>(
-          "agent/turn-stopping",
-          "emit",
-          async (payload) => {
-            try {
-              await feedback.handleTurnStopping(payload, ctx.context);
-            } catch (error: unknown) {
-              log.warn(
-                "The genui fence-feedback loop failed; the turn is left untouched",
-                {
-                  error: error instanceof Error ? error.message : String(error),
-                }
-              );
+      if (fenceEnabled) {
+        keep(
+          ctx.prompts.section(
+            {
+              name: GENUI_FENCE_SECTION,
+              description:
+                "Teaches the model how and when to render reply UI with the decaf-ui fence.",
+              order: GENUI_PROMPT_ORDER,
+              interpolate: false,
+              text:
+                settings.fenceSection === "minimal"
+                  ? GENUI_MINIMAL_FENCE_TEXT
+                  : GENUI_FENCE_TEXT,
+            },
+            ctx.context
+          )
+        );
+      }
+      if (fenceEnabled || settings.renderUi) {
+        keep(
+          ctx.prompts.section(
+            {
+              name: GENUI_REFERENCE_SECTION,
+              description:
+                "Provides the fallback GenUI component vocabulary and field quick reference.",
+              order: GENUI_PROMPT_ORDER + 1,
+              interpolate: false,
+              text: GENUI_QUICK_REFERENCE,
+            },
+            ctx.context
+          )
+        );
+      }
+
+      if (settings.renderUi) {
+        keep(ctx.tools.register(new RenderUiTool(), ctx.context));
+      }
+      if (settings.validate) {
+        keep(
+          ctx.tools.register(new ValidateGenuiTool(fenceEnabled), ctx.context)
+        );
+        keep(
+          ctx.tools.register(
+            new ValidateGenuiTool(fenceEnabled, GENUI_VALIDATE_TOOL_LEGACY_NAME),
+            ctx.context
+          )
+        );
+      }
+
+      actions.configure(settings.actions, ctx.context);
+      feedback.configure(settings.fenceFeedback, ctx.context);
+      if (settings.fenceFeedback) {
+        keep(
+          ctx.bus.register<Record<string, unknown>>(
+            "agent/turn-stopping",
+            "emit",
+            async (payload) => {
+              try {
+                await feedback.handleTurnStopping(payload, ctx.context);
+              } catch (error: unknown) {
+                log.warn(
+                  "The genui fence-feedback loop failed; the turn is left untouched",
+                  {
+                    error: error instanceof Error ? error.message : String(error),
+                  }
+                );
+              }
+            },
+            ctx.context,
+            {
+              description:
+                "Checks finished turns for invalid decaf-ui fences and enqueues a repair turn when needed.",
             }
-          },
-          ctx.context,
-          {
-            description:
-              "Checks finished turns for invalid decaf-ui fences and enqueues a repair turn when needed.",
-          }
-        )
+          )
+        );
+      }
+
+      const { directory } = GenuiEnvironment.genui.assets;
+      assets.configure(
+        settings.assets
+          ? isAbsolute(directory)
+            ? directory
+            : join(ctx.plugin.directory, directory)
+          : undefined,
+        ctx.context
       );
-    }
+    };
 
-    if (settings.assets.enabled) {
-      const directory = isAbsolute(settings.assets.directory)
-        ? settings.assets.directory
-        : join(ctx.plugin.directory, settings.assets.directory);
-      assets.configure(directory, ctx.context);
-    }
+    const first = await store.get(ctx.context);
+    ctx.effect(remove);
+    apply(first);
+    ctx.effect(store.onChange(apply));
 
-    if (settings.surface.enabled && ctx.registerController) {
+    // The routes are mounted once: a change of `surface` needs a restart, or the plugin turned off and on.
+    if (first.surface && ctx.registerController) {
       ctx.effect(ctx.registerController(GenuiController));
     }
 
-    log.info("Registered genui harness bundle", {
-      fenceSection: settings.fence.section,
-      fenceFeedback: settings.fence.feedback,
-      renderUiTool: settings.tools.renderUi,
-      validateTool: settings.tools.validate,
-      actions: settings.actions.enabled,
-      assets: settings.assets.enabled,
-      surface: settings.surface.enabled,
-    });
+    log.info("Registered genui harness bundle", { ...first });
   },
 };
 
