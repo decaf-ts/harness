@@ -34,7 +34,7 @@ describe("the rows of the chat", () => {
     const source = read(join(ROOT, "plugins/workspaces/src/ui/components/chat/theme.ts"));
     const block = /((?:\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*))export const harnessWorkspaceToolTheme[^{]*\{([\s\S]*?)\n\};/.exec(source)!;
     const slots = [...block[2].matchAll(/^ {2}(\w+):/gm)].map((match) => match[1]);
-    const painted = /^(row|subagent|body|cardContent|diffBody|diffHeader|diffPath|diffLine|diffCounts)/;
+    const painted = /^(row|subagent|body|cardContent|diffBody|diffHeader|diffPath|diffLine|diffCount)/;
     expect(slots.filter((slot) => painted.test(slot))).toEqual([]);
     for (const slot of slots) expect(block[1]).toContain(`\`${slot}\``);
   });

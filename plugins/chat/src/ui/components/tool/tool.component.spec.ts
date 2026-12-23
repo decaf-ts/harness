@@ -410,6 +410,10 @@ describe('DcfHarnessChatToolComponent', () => {
           expect(block.classList.contains(token), `${name} ${token}`).toBe(true);
         }
       }
+      for (const block of blocks) {
+        expect(block.getAttribute('role'), name).toBe('group');
+        expect(block.getAttribute('aria-label'), name).toContain('harness.workspace.tools.');
+      }
       if (name === 'shell') expect(card.textContent).toMatch(/npm test[\s\S]*the output/);
       else if (name === 'fs_edit') expect(card.textContent).toMatch(/a\.ts[\s\S]*\+2[\s\S]*-1[\s\S]*- a[\s\S]*\+ b/);
       else {

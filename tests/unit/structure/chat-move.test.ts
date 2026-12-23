@@ -108,6 +108,9 @@ describe("the move of the chat into its plugin", () => {
     expect(await lint(config, chat, "../../../backend/bundle")).toBe(true);
     expect(await lint(config, chat, "../../../../../../src/frontend/src/app/app.config")).toBe(true);
     expect(await lint(config, chat, "../../../shared/types")).toBe(false);
+    for (const dynamic of [false, true]) {
+      expect(await lint(config, chat, "../../../../../git/src/backend/bundle", dynamic)).toBe(true);
+    }
     expect(await lint(config, chat, "@decaf-ts/harness-chat/backend")).toBe(true);
     expect(await lint(config, chat, "@decaf-ts/harness-files/backend")).toBe(true);
     expect(await lint(config, chat, "@decaf-ts/harness-files/backend", true)).toBe(true);

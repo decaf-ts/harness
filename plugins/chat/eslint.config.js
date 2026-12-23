@@ -4,7 +4,7 @@ import tseslint from "typescript-eslint";
 import eslintConfigPrettier from "eslint-config-prettier";
 
 // The browser side takes no server code, of this plugin or of another, and nothing of the application.
-const outsideUi = "^(?:\\.\\./)+(?:src/)?(?:backend|frontend)(?:/|$)|^@decaf-ts/harness[^/]*/backend(?:/|$)";
+const outsideUi = "^(?:\\.\\./)+(?:src/)?(?:backend|frontend)(?:/|$)|^\\.\\.?/(?:.*/)?src/backend(?:/|$)|^@decaf-ts/harness[^/]*/backend(?:/|$)";
 const outsideUiMessage = "the chat ui imports no backend folder and nothing of src/frontend";
 
 export default [

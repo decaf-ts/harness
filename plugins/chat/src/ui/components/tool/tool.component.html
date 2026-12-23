@@ -63,7 +63,7 @@
             @case ('shell') {
               <div [class]="t.bodyHeader" data-slot="command">{{ commandText() }}</div>
               @if (outputText()) {
-                <pre [class]="rowStatus() === 'failed' && !error() ? t.bodyError : t.bodyCode" data-slot="output" data-pane="output" tabindex="0">{{ outputText() }}</pre>
+                <pre [class]="rowStatus() === 'failed' && !error() ? t.bodyError : t.bodyCode" data-slot="output" data-pane="output" tabindex="0" role="group" [attr.aria-label]="'harness.workspace.tools.result' | translate">{{ outputText() }}</pre>
               }
             }
             @case ('edit') {
@@ -74,7 +74,7 @@
                   <span [class]="t.diffCountRemove">-{{ diff().removedCount }}</span>
                 </span>
               </div>
-              <div [class]="t.diffBody" data-slot="diff" tabindex="0">
+              <div [class]="t.diffBody" data-slot="diff" tabindex="0" role="group" [attr.aria-label]="('harness.workspace.tools.label.edit' | translate) + ' ' + diff().path">
                 @for (line of diff().removed; track $index) {
                   <div [class]="t.diffLine + ' ' + t.diffRemove" data-diff="removed">- {{ line }}</div>
                 }
@@ -94,15 +94,15 @@
                 }
               </div>
               <div [class]="t.bodyLabel" data-slot="arguments-label">{{ 'harness.workspace.tools.arguments' | translate }}</div>
-              <pre [class]="t.bodyJson" data-slot="arguments" data-pane="input" tabindex="0">{{ argumentsText() }}</pre>
+              <pre [class]="t.bodyJson" data-slot="arguments" data-pane="input" tabindex="0" role="group" [attr.aria-label]="'harness.workspace.tools.arguments' | translate">{{ argumentsText() }}</pre>
               @if (resultText()) {
                 <div [class]="t.bodyLabel" data-slot="result-label">{{ 'harness.workspace.tools.result' | translate }}</div>
-                <pre [class]="rowStatus() === 'failed' && !error() ? t.bodyError : t.bodyJson" data-slot="result" data-pane="output" tabindex="0">{{ resultText() }}</pre>
+                <pre [class]="rowStatus() === 'failed' && !error() ? t.bodyError : t.bodyJson" data-slot="result" data-pane="output" tabindex="0" role="group" [attr.aria-label]="'harness.workspace.tools.result' | translate">{{ resultText() }}</pre>
               }
             }
           }
           @if (rowStatus() === 'failed' && error()) {
-            <pre [class]="t.bodyError" data-slot="error" data-pane="output" tabindex="0">{{ error() }}</pre>
+            <pre [class]="t.bodyError" data-slot="error" data-pane="output" tabindex="0" role="group" [attr.aria-label]="'harness.workspace.tools.status.failed' | translate">{{ error() }}</pre>
           }
         </div>
       </ngx-decaf-card>
