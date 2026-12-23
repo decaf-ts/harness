@@ -598,15 +598,6 @@
       }
     },
     "settings": {
-      "active": {
-        "label": "Active",
-        "off": "This plugin is off, so changes here are not saved. What was saved comes back when it is turned on."
-      },
-      "card": {
-        "failed": "Something failed.",
-        "loadFailed": "The settings could not be read."
-      },
-      "cancel": "Cancel",
       "title": "Settings",
       "subtitle": "Global preferences. Session-specific options live with each conversation.",
       "back": "Back to conversation",
@@ -2013,6 +2004,20 @@
     "expandSidebar": "Expand sidebar"
   },
   "settings": {
+    "active": {
+      "label": "Active",
+      "off": "This plugin is off, so changes here are not saved. What was saved comes back when it is turned on."
+    },
+    "failure": {
+      "save": "Could not save.",
+      "load": "Could not read the settings again.",
+      "offline": "The server did not answer."
+    },
+    "card": {
+      "failed": "Something failed.",
+      "loadFailed": "The settings could not be read."
+    },
+    "cancel": "Cancel",
     "theme": {
       "label": "Theme",
       "palette": "Color palette",

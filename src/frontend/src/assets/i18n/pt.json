@@ -598,15 +598,6 @@
       }
     },
     "settings": {
-      "active": {
-        "label": "Ativo",
-        "off": "Este plugin está desativado: as alterações não são salvas. O que já estava salvo volta quando ele for ativado."
-      },
-      "card": {
-        "failed": "Algo falhou.",
-        "loadFailed": "Não foi possível ler as configurações."
-      },
-      "cancel": "Cancelar",
       "title": "Configurações",
       "subtitle": "Preferências globais. As opções específicas de cada sessão ficam com a conversa.",
       "back": "Voltar à conversa",
@@ -1918,6 +1909,20 @@
     "expandSidebar": "Expandir barra lateral"
   },
   "settings": {
+    "active": {
+      "label": "Ativo",
+      "off": "Este plugin está desativado: as alterações não são salvas. O que já estava salvo volta quando ele for ativado."
+    },
+    "failure": {
+      "save": "Não foi possível salvar.",
+      "load": "Não foi possível ler as configurações de novo.",
+      "offline": "O servidor não respondeu."
+    },
+    "card": {
+      "failed": "Algo falhou.",
+      "loadFailed": "Não foi possível ler as configurações."
+    },
+    "cancel": "Cancelar",
     "theme": {
       "label": "Tema",
       "palette": "Paleta de cores",
