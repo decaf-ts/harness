@@ -228,23 +228,9 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
   protected async deleteModel(): Promise<void> {
     const open = this.window();
     if (!open?.record) return;
-    const modal = await presentModalConfirm(
-      {
-        title: this.translate.instant("harness.ai.providers.deleteModelTitle"),
-        message: this.translate.instant("harness.ai.providers.deleteModelMessage", {
-          model: open.record.id,
-        }),
-        translatable: false,
-        role: "delete",
-        buttonColor: "error",
-      } as unknown as Parameters<typeof presentModalConfirm>[0],
-      undefined,
-      this.injector
-    );
-    await modal.present();
-    const { role } = await modal.onDidDismiss();
+    const confirmed = await this.confirmDeletion(open.record.id);
     // The window may have moved on while the question was open.
-    if (role !== "confirm" || this.window() !== open) return;
+    if (!confirmed || this.window() !== open) return;
     this.state.editingModel.set(null);
     this.write(this.models().filter((model) => model.id !== open.record!.id));
     // The next row's same action, else the previous, else the add button.
@@ -254,6 +240,24 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
         ? '[data-testid="provider-models-add"] button'
         : `[data-edit="${next}"] button`
     );
+  }
+
+  /** The confirmation of the library: whether the user accepted to delete the model. */
+  protected async confirmDeletion(model: string): Promise<boolean> {
+    const modal = await presentModalConfirm(
+      {
+        title: this.translate.instant("harness.ai.providers.deleteModelTitle"),
+        message: this.translate.instant("harness.ai.providers.deleteModelMessage", { model }),
+        translatable: false,
+        role: "delete",
+        buttonColor: "error",
+      } as unknown as Parameters<typeof presentModalConfirm>[0],
+      undefined,
+      this.injector
+    );
+    await modal.present();
+    const { role } = await modal.onDidDismiss();
+    return role === "confirm";
   }
 
   /**

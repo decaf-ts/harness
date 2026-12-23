@@ -13,16 +13,10 @@ import { harnessProvidersListTheme } from '../components/list/theme';
 import { harnessProvidersModelsTheme } from '../components/models/theme';
 import { harnessProvidersPaneTheme } from '../components/pane/theme';
 import { en, pt } from '../../../../../src/ui/harness/testing/catalogs';
+import { DcfHarnessProvidersModelsComponent } from '../components/models/models.component';
 import { DcfHarnessProvidersService } from '../services/providers.service';
 import { PROVIDERS_TRANSPORT } from '../transport/providers.transport';
 import { ProvidersLayoutModel } from './ProvidersLayoutModel';
-
-// The library confirmation does not answer in jsdom. The spy is created before the imports load.
-const { presentModalConfirm } = vi.hoisted(() => ({ presentModalConfirm: vi.fn() }));
-vi.mock('@decaf-ts/for-angular', async (original) => ({
-  ...(await original<typeof import('@decaf-ts/for-angular')>()),
-  presentModalConfirm,
-}));
 
 @Component({
   standalone: true,
@@ -440,7 +434,11 @@ describe('providers settings', () => {
 
     await addModel('alpha');
     await until(() => expect(dots()).toEqual(['ready']));
-    presentModalConfirm.mockResolvedValue({ present: vi.fn(), onDidDismiss: async () => ({ role: 'confirm' }) });
+    // The library confirmation does not answer in jsdom: its answer is given here.
+    vi.spyOn(
+      DcfHarnessProvidersModelsComponent.prototype as unknown as { confirmDeletion: () => Promise<boolean> },
+      'confirmDeletion'
+    ).mockResolvedValue(true);
     await click('provider-model-edit');
     await click('provider-model-delete');
     await until(() => expect(modelIds()).toEqual([]));
@@ -463,6 +461,20 @@ describe('providers settings', () => {
     await click('provider-model-cancel');
     await click('provider-model-edit', '[data-model="beta"] ');
     await until(() => expect(details().open).toBe(true));
+  });
+
+  it('takes the theme slots of its parts and follows the dark palette', async () => {
+    vi.spyOn(TestBed.inject(NgxMediaService), 'isDarkModeSignal').mockReturnValue(true);
+    await open(provider('acme'));
+    const tab = find('[role="tab"]')!;
+    for (const name of harnessProvidersListTheme.tab.split(' ')) expect(tab.classList).toContain(name);
+    for (const name of harnessProvidersPaneTheme.name.split(' '))
+      expect(find('[data-testid="provider-name"]')!.classList).toContain(name);
+    for (const name of harnessProvidersModelsTheme.row.split(' '))
+      expect(find('[data-testid="provider-model-row"]')!.classList).toContain(name);
+    await until(() =>
+      expect(find('ngx-decaf-harness-providers-list')!.classList).toContain(AngularEngineKeys.DARK_PALETTE_CLASS)
+    );
   });
 
   it('has the same texts in Portuguese', () => {
