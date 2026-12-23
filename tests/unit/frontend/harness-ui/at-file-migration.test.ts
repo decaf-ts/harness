@@ -28,12 +28,12 @@ function walk(rel: string, out: string[] = []): string[] {
 }
 
 describe("moved at-file components", () => {
-  it("C5 at-file components import from @harness/agent and none from the library agent entry", () => {
+  it("C5 at-file components take the fallback pipe from the library and none use the library agent entry", () => {
     for (const name of COMPONENTS) {
       const source = read(`${FILES_DIR}/components/${name}/${name}.component.ts`);
       expect({
         name,
-        importsPipe: /import\s*\{[^}]*\bAgentTranslateFallbackPipe\b[^}]*\}\s*from\s*['"]@harness\/agent['"]/s.test(
+        importsPipe: /import\s*\{[^}]*\bAgentTranslateFallbackPipe\b[^}]*\}\s*from\s*['"]@decaf-ts\/for-angular['"]/s.test(
           source
         ),
         libraryAgent: source.includes("@decaf-ts/for-angular/agent"),

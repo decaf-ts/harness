@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/chat/fallback-pipe.spec
+ * @module harness-ui/workspaces/fallback-pipe.spec
  * @summary The components outside the chat that take the fallback pipe from the library show the
  * fallback text of a key with no translation.
  */
@@ -16,8 +16,8 @@ import { AtFilePickerComponent } from '../../files/components/at-file-picker/at-
 import { AtFileSettingsComponent } from '../../files/components/at-file-settings/at-file-settings.component';
 import { HarnessRecoverableGroupComponent } from '../recovery/harness-recoverable-group/harness-recoverable-group.component';
 import { HarnessRecoveryCardComponent } from '../recovery/harness-recovery-card/harness-recovery-card.component';
-import { HarnessRewindConfirmComponent } from './harness-rewind-confirm/harness-rewind-confirm.component';
-import { HarnessSessionActivitiesComponent } from './session-activities/harness-session-activities.component';
+import { HarnessRewindConfirmComponent } from '../chat/harness-rewind-confirm/harness-rewind-confirm.component';
+import { HarnessSessionActivitiesComponent } from '../chat/session-activities/harness-session-activities.component';
 
 const CASES: Array<[string, Type<unknown>, Record<string, unknown>, string, ((component: any) => void)?]> = [
   [
