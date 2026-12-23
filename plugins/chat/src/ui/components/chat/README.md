@@ -89,8 +89,8 @@ When the composer is 468 px wide or less the approval selector shows only its ic
 current mode in a tooltip.
 
 While the component in the seat sets `workspaceComposerMicExpanded` (it records), the page sets
-`composerEndExpanded` in its host and the row is its own: the plus, context meter, model and approval selectors and Send are hidden with a class, not
-destroyed, so their state stays. Stop of a running agent stays visible.
+`composerEndExpanded` in its host and the row is its own: the plus, context meter, model and approval selectors are hidden with a class, not
+destroyed, so their state stays. Send and Stop of a running agent stay visible.
 
 A text that arrives later goes through `DcfHarnessComposerInsertService`: `captureInsertion()` takes
 the caret first and `insert(text, at)` puts the text there. A draft changed meanwhile gets it at the

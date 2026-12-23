@@ -878,8 +878,10 @@ describe("voice section of the settings", () => {
       await hide(false);
       await opened(2);
       expect(live()).toHaveLength(1);
-      await go("/another");
+      // At once, with no change detection: the page left behind is detached from it.
+      await TestBed.inject(Router).navigateByUrl("/another");
       expect(live()).toHaveLength(0);
+      await settle();
       await go("/");
       await opened(3);
       expect(live()).toHaveLength(1);

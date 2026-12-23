@@ -52,7 +52,7 @@ const METER_MS = 50;
     DcfTranslatePipe,
   ],
   templateUrl: "./microphone.component.html",
-  host: { class: "block w-full", "(document:visibilitychange)": "visible.set(!pageHidden())" },
+  host: { class: "block w-full", "(document:visibilitychange)": "handleVisibility()" },
 })
 export class DcfHarnessVoiceMicrophoneComponent {
   protected readonly store = inject(DcfHarnessVoiceSettingsService);
@@ -127,7 +127,12 @@ export class DcfHarnessVoiceMicrophoneComponent {
         filter((event) => event instanceof NavigationEnd),
         takeUntilDestroyed()
       )
-      .subscribe(() => this.here.set(path() === home));
+      .subscribe(() => {
+        const here = path() === home;
+        // Released here and not only by the effect: a page left behind runs no effect.
+        if (!here) this.release();
+        this.here.set(here);
+      });
     // Only another microphone, or looking again, opens it: never another field of the row.
     effect((onCleanup) => {
       this.device();
@@ -162,8 +167,10 @@ export class DcfHarnessVoiceMicrophoneComponent {
     if (on !== this.store.values()?.[field]) void this.store.save({ [field]: on });
   }
 
-  protected pageHidden(): boolean {
-    return document.hidden;
+  protected handleVisibility(): void {
+    // Released here and not only by the effect: a page left behind runs no effect.
+    if (document.hidden) this.release();
+    this.visible.set(!document.hidden);
   }
 
   /** Opens the chosen microphone for its level, then lists again: the names come with the permission. */

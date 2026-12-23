@@ -1791,9 +1791,11 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       hold = new Promise<void>((resolve) => (release = resolve));
     };
 
+    let browser: ReturnType<typeof fakeBrowser>;
+
     beforeEach(async () => {
       hold = undefined;
-      fakeBrowser();
+      browser = fakeBrowser();
       const server = {
         status: async () => ({
           enabled: true,
@@ -1875,6 +1877,24 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       expect(others.map(hidden)).toEqual([false, false, false, false]);
       release();
       await settle();
+    });
+
+    it('M14 cancels only a recording', async () => {
+      const store = TestBed.inject(DcfHarnessComposerInsertService);
+      store.nameDraft('ws-1', 'draft-1');
+      page.activeSessionId.set(null);
+      await flushAll();
+      await press('chat-mic-button');
+      // The first message of an unstarted conversation gives it its id: the same conversation.
+      page.activeSessionId.set('draft-1');
+      await settle();
+      expect(bar()).not.toBeNull();
+      page.activeSessionId.set('session-b');
+      await settle();
+      expect(bar()).toBeNull();
+      expect(root().querySelector('[data-testid="voice-mic-busy"]')).toBeNull();
+      expect(browser.tracks.length).toBeGreaterThan(0);
+      expect(browser.tracks.every((track) => track.stop.mock.calls.length > 0)).toBe(true);
     });
 
     it('M13 writes at the caret and does not send', async () => {
