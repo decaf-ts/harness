@@ -70,7 +70,7 @@ describe("ThemePaletteService", () => {
 
   it("emits light and dark overrides for every preset except the default", () => {
     const css = buildPaletteStylesheet();
-    expect(THEME_PALETTES.length).toBe(20);
+    expect(THEME_PALETTES.length).toBe(21);
     expect(css).not.toContain(`[${PALETTE_ATTRIBUTE}="harness"]`);
     for (const { id, light, dark } of THEME_PALETTES.slice(1)) {
       const root = `:root[${PALETTE_ATTRIBUTE}="${id}"]`;
@@ -144,8 +144,17 @@ describe("ThemePaletteService", () => {
   });
 
   it("themes the Tailwind gray scale", () => {
-    const tokens = rule(buildPaletteStylesheet(), modes[0].page);
+    const tokens = rule(buildPaletteStylesheet(), modes.find(({ name }) => name === "nord light")!.page);
     for (const step of [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950])
       expect(tokens[`--color-gray-${step}`], String(step)).toBeTruthy();
+  });
+
+  it("leaves the grays of the library to the For Angular preset", () => {
+    expect(THEME_PALETTES[1].id).toBe("for-angular");
+    for (const { page } of modes.filter(({ name }) => name.startsWith("for-angular"))) {
+      const tokens = rule(buildPaletteStylesheet(), page);
+      expect(tokens["--dcf-harness-color-primary"]).toBe("#5b2ecc");
+      expect(Object.keys(tokens).filter((name) => name.startsWith("--color-gray-"))).toEqual([]);
+    }
   });
 });

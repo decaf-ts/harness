@@ -1,6 +1,6 @@
 # palette
 
-One "Theme" row on one line: the menu of palette presets (name and swatch) and, on its right, the
+One "Theme" row: the menu of palette presets (name and swatch) and, on its right, the
 light / dark / system buttons (`src/ui/harness/theme/harness-theme-mode`). No inputs or outputs.
 
 - `ThemePaletteService` (`src/ui/harness/theme/theme-palette.service.ts`) injects the preset stylesheet, sets
@@ -11,4 +11,5 @@ light / dark / system buttons (`src/ui/harness/theme/harness-theme-mode`). No in
   which a test compares with `tokens.css`.
 - This is the only theme choice of the application: the terminals follow it too.
 - The control column of this row is wider than in the others, so the menu and the buttons fit on one
-  line; they stack only when the screen is too narrow.
+  line. The menu is as wide as its name, so the buttons stay beside it. When there is no room, as at
+  390 px with a long theme name, the buttons wrap under the menu.

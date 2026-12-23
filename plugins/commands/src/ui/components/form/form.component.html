@@ -1,0 +1,56 @@
+<ngx-decaf-harness-modal
+  [open]="!!window()"
+  (openChange)="$event || state.form.set(null)"
+  [title]="window()?.id ? '/' + window()!.name : ('settings.commands.newTitle' | translate)"
+>
+  @if (window(); as open) {
+    <div [class]="theme.form" data-testid="commands-form">
+      @if (open.id) {
+        <div [class]="theme.field">
+          <span [class]="theme.label">{{ "settings.commands.fieldName" | translate }}</span>
+          <span [class]="theme.value">/{{ open.name }}</span>
+        </div>
+        <div [class]="theme.field">
+          <span [class]="theme.label">{{ "settings.commands.fieldScope" | translate }}</span>
+          <span [class]="theme.value">{{ state.scopeName(open.scope) }}</span>
+        </div>
+      }
+      <ngx-decaf-renderer [model]="open.model" [globals]="open.globals" [handlers]="handlers" />
+      @if (state.formErrors().general; as message) {
+        <p [class]="theme.error" role="alert" data-testid="commands-form-error">{{ message }}</p>
+      }
+    </div>
+  }
+  <div dcfModalFooter [class]="theme.footer + ' justify-end'">
+    @if (window()?.id) {
+      <ngx-decaf-button
+        type="button"
+        color="danger"
+        fill="outline"
+        size="small"
+        data-testid="commands-delete"
+        (clickEvent)="state.remove(confirmDelete)"
+      >
+        {{ "settings.commands.delete" | translate }}
+      </ngx-decaf-button>
+    }
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      size="small"
+      data-testid="commands-cancel"
+      (clickEvent)="state.form.set(null)"
+    >
+      {{ "settings.commands.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      data-testid="commands-save"
+      (clickEvent)="save()"
+    >
+      {{ "settings.commands.save" | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

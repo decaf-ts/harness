@@ -47,12 +47,53 @@ light, `#66a4de` dark). The decaf `primary`, `secondary` and `tertiary` do not c
 
 Open: whether the grey focus stays or joins the brand one. The owner was asked and gave no decision.
 
+## What for-angular already covers
+
+`src/ui/harness/styles/variables.css` sets 329 names, compared with the installed package
+(`node_modules/@decaf-ts/for-angular`, assets and compiled code):
+
+| Names in `variables.css` | Count | Suggested end |
+|:--|--:|:--|
+| Defined by the library, set to the same value | at least 34 | delete the line |
+| Defined by the library, set to another value | up to 133 (106 are colours) | keep only a wanted difference |
+| Not defined by the library, but read by it | 85 | keep |
+| Neither defined nor read by the library | 77, of which 47 have no reader found here | delete the 47, review the rest |
+
+The comparison is by text, so equal values written differently fall in the second row: the font sizes below are such a
+case.
+
+## Base font size
+
+Settings > General > Theme > Font size must change the text of the whole application (owner, 2026-12-23). Today it changes
+only the conversation. It is the base font size of the theme, so it must override the variable of the library:
+`--dcf-font-size` (`0.875rem`, 14 px, the default of the field), in `assets/theme/variables.scss`. The library derives
+its text scale from it, and says there that this is the variable to override on `:root`.
+
+It has no effect today because `variables.css` (lines 419 to 430) fixes the scale again. Those lines bring nothing: at
+14 px the values are the same.
+
+| Name | Library | At 14 px | Harness |
+|:--|:--|--:|--:|
+| `--text-xs` | base - 0.125rem | 12 px | 12 px |
+| `--text-sm` | base | 14 px | 14 px |
+| `--text-base` | base + 0.125rem | 16 px | 16 px |
+| `--text-lg` | base + 0.1875rem | 17 px | 17 px |
+| `--text-xl` | base + 0.4375rem | 21 px | 21 px |
+
+Deleting those five overrides and setting `--dcf-font-size` from the preference makes the 666 uses of the `text-xs` to
+`text-lg` utilities follow. What does not follow is text with a fixed size in the class: about 330 uses, most of them
+`text-[11px]` (108), `text-[13px]` (55), `text-[10px]` (38), `text-[10.5px]` (36) and `text-[11.5px]` (30). On touch
+screens the library sets the base to 1rem: the preference must not undo that.
+
+The owner's view: the variables of for-angular already cover this, and the harness should not add its own on top.
+
 ## Where to start
 
-1. Brand colours: `tokens.css` lines 199 to 203, 947 and 948, their uses, and `paletteTokens` in
+1. Base font size: the smallest step and the one the owner is waiting for.
+2. Brand colours: `tokens.css` lines 199 to 203, 947 and 948, their uses, and `paletteTokens` in
    `theme-palette.service.ts` (line 95), the only place that says which colour of a theme each token takes.
-2. The 328 with no use, confirmed one by one.
-3. The six large names, one area at a time: grey replaces grey, so the owner has to look at the screens.
+3. The 328 with no use, confirmed one by one.
+4. The names of `variables.css` that the library covers, then the six large names, one area at a time: grey replaces grey, so the owner has to look at the screens.
 
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same change that completes
 it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.

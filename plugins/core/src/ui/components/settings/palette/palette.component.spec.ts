@@ -31,7 +31,7 @@ describe("HarnessThemeSettingsComponent", () => {
     trigger.click();
     await fixture.whenStable();
     const items = el.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]');
-    expect(items.length).toBe(20);
+    expect(items.length).toBe(21);
 
     [...items].find((item) => item.textContent?.includes("Nord"))!.click();
     await fixture.whenStable();
@@ -40,8 +40,9 @@ describe("HarnessThemeSettingsComponent", () => {
     expect(el.querySelector('[role="menu"]')).toBeNull();
     // One menu, then the mode buttons beside it.
     expect(el.querySelectorAll("ngx-decaf-dropdown")).toHaveLength(1);
-    const controls = trigger.closest(".flex-1")!.parentElement!;
-    expect(controls.lastElementChild!.tagName).toBe("NGX-DECAF-HARNESS-THEME-MODE");
+    const controls = el.querySelector("ngx-decaf-harness-theme-mode")!.parentElement!;
+    expect(controls.children).toHaveLength(2);
+    expect(controls.firstElementChild!.contains(trigger)).toBe(true);
 
     el.querySelector<HTMLButtonElement>(
       '[data-testid="theme-mode-system"] button, button[data-testid="theme-mode-system"]'

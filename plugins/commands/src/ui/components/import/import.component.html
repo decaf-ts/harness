@@ -1,0 +1,183 @@
+<ngx-decaf-harness-modal
+  [open]="!!state.importing()"
+  (openChange)="$event || state.importing.set(null)"
+  [title]="'settings.commands.importTitle' | translate"
+>
+  @if (state.importing(); as open) {
+    <div [class]="theme.dialog" data-testid="commands-import-dialog">
+      <div [class]="theme.target">
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.iconButton"
+          data-testid="commands-rescan"
+          [ariaLabel]="'settings.commands.rescan' | translate"
+          (clickEvent)="state.rescan()"
+        >
+          <ngx-decaf-icon name="refresh" size="small" aria-hidden="true" />
+        </ngx-decaf-button>
+      </div>
+      <div [class]="theme.selectAll">
+        <ngx-decaf-checkbox
+          [for]="uid() + '-all'"
+          name="selectAll"
+          [switcher]="false"
+          label="settings.commands.selectAll"
+          [className]="theme.toggle"
+          [checked]="
+            state.importable().length > 0 &&
+            open.selected.size === state.importable().length
+          "
+          [disabled]="!state.importable().length"
+          data-testid="commands-select-all"
+          (changeEvent)="selectAll()"
+        ></ngx-decaf-checkbox>
+        <span [class]="theme.muted">
+          {{
+            "settings.commands.selectedCount"
+              | translate: { n: open.selected.size, m: state.importable().length }
+          }}
+        </span>
+      </div>
+      @if (open.busy && !open.scan.length) {
+        <p [class]="theme.state" role="status">
+          {{ "settings.commands.loading" | translate }}
+        </p>
+      }
+      @for (harness of open.scan; track harness.id) {
+        <div [class]="theme.group">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.groupToggle"
+            [attr.data-testid]="'commands-group-' + harness.id"
+            [ariaExpanded]="open.open.has(harness.id)"
+            (clickEvent)="toggleGroup(harness.id)"
+          >
+            <ngx-decaf-icon
+              [name]="
+                open.open.has(harness.id) ? 'chevron-up' : 'chevron-down'
+              "
+              size="small"
+              aria-hidden="true"
+            />
+            <span [class]="theme.groupTitle">{{
+              "settings.commands.harness." + harness.id | translate
+            }}</span>
+            <span [class]="theme.muted">{{ countImportable(harness) }}</span>
+            @if (!harness.installed) {
+              <span [class]="theme.muted">{{
+                "settings.commands.notInstalled" | translate
+              }}</span>
+            }
+          </ngx-decaf-button>
+          @if (open.open.has(harness.id)) {
+            <div [class]="theme.groupBody">
+              @for (candidate of harness.candidates; track candidate.path) {
+                <div
+                  [class]="
+                    theme.candidate +
+                    (candidate.importable ? '' : ' ' + theme.candidateSkipped)
+                  "
+                  data-testid="commands-candidate"
+                >
+                  <ngx-decaf-checkbox
+                    [for]="
+                      uid() + '-candidate-' + candidate.name + '-' + harness.id
+                    "
+                    [name]="candidate.path"
+                    [switcher]="false"
+                    [label]="'/' + candidate.name"
+                    [className]="theme.toggle"
+                    [checked]="open.selected.has(candidate.path)"
+                    [disabled]="!candidate.importable"
+                    (changeEvent)="select(candidate.path)"
+                  ></ngx-decaf-checkbox>
+                  <div [class]="theme.rowMain">
+                    <p [class]="theme.rowText">{{ candidate.description }}</p>
+                  </div>
+                  @if (candidate.skipReason) {
+                    <span [class]="theme.muted">{{
+                      "settings.commands.skip." + candidate.skipReason
+                        | translate
+                    }}</span>
+                  }
+                </div>
+              } @empty {
+                <p [class]="theme.muted">
+                  {{ "settings.commands.noCandidates" | translate }}
+                </p>
+              }
+            </div>
+          }
+        </div>
+      }
+      @for (result of failures(); track result.path) {
+        <p [class]="theme.error" role="alert">
+          {{ result.name }}:
+          {{
+            state.errorText(result.reason ?? { code: "operationFailed", params: {} })
+          }}
+        </p>
+      }
+      @if (open.error) {
+        <p [class]="theme.error" role="alert">{{ open.error }}</p>
+      }
+    </div>
+  }
+  <div dcfModalFooter [class]="theme.footer">
+    @if (state.importing(); as open) {
+      <div [class]="theme.scope">
+        <ngx-decaf-select
+          [required]="true"
+          [for]="uid() + '-mode'"
+          name="importMode"
+          [className]="theme.input"
+          data-testid="commands-import-mode"
+          [ariaLabel]="'settings.commands.importMode' | translate"
+          [options]="modeOptions"
+          [translatable]="true"
+          [value]="open.mode"
+          (changeEvent)="
+            state.patchImport({
+              mode: textOf($event) === 'symlink' ? 'symlink' : 'copy',
+            })
+          "
+        ></ngx-decaf-select>
+      </div>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.buttonPrimary"
+        data-testid="commands-import-run"
+        [disabled]="open.busy || !open.selected.size"
+        (clickEvent)="state.runImport()"
+      >
+        {{
+          "settings.commands.importTo"
+            | translate: { scope: state.scopeName(userScope) }
+        }}
+      </ngx-decaf-button>
+      <span [class]="theme.muted">{{
+        "settings.commands.importModeInfo" | translate
+      }}</span>
+      @if (open.results) {
+        <span
+          [class]="theme.muted"
+          role="status"
+          data-testid="commands-import-results"
+        >
+          {{
+            "settings.commands.importResults"
+              | translate
+                : {
+                    imported: countResults("imported"),
+                    skipped: countResults("skipped"),
+                    failed: countResults("failed"),
+                  }
+          }}
+        </span>
+      }
+    }
+  </div>
+</ngx-decaf-harness-modal>

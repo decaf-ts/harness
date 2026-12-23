@@ -26,10 +26,10 @@ const dot = "size-2 rounded-full";
 export const themeSettingsTheme = {
   row: "sm:grid-cols-[minmax(max-content,1fr)_auto]!",
   controls: "flex flex-wrap items-center gap-2",
-  menu: "relative flex-1 sm:min-w-52",
+  menu: "relative",
   trigger: `dropdown-toggle flex h-9 w-full min-w-36 cursor-pointer items-center justify-between gap-2 rounded-lg border border-[var(--dcf-harness-color-border)] bg-transparent px-3 text-sm text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] ${focus}`,
   panel:
-    "absolute end-0 top-full z-[1100] mt-1 max-h-72 w-60 overflow-y-auto rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-1 text-sm text-[var(--dcf-harness-fg)] shadow-lg",
+    "absolute start-0 top-full z-[1100] mt-1 max-h-72 w-60 overflow-y-auto sm:start-auto sm:end-0 rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-1 text-sm text-[var(--dcf-harness-fg)] shadow-lg",
   item,
   itemCurrent: `${item} bg-[var(--dcf-harness-bg-2)] font-medium`,
   name: "min-w-0 flex-1 truncate",

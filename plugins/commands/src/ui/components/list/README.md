@@ -1,11 +1,11 @@
 # list
 
-`DcfHarnessCommandsListComponent` (`ngx-decaf-harness-commands-list`): Settings > Commands, the custom slash
-commands of the user (`<harness home>/commands`) or of one workspace (`<workspace>/.harness/commands`).
-Every command has a switch; only the ones created here are edited and deleted. Imports go into the user folder.
+`DcfHarnessCommandsListComponent` (`ngx-decaf-harness-commands-list`): the rows of Settings > Commands, inside the
+frame of the layout (`../../layout/CommandsLayoutModel.ts`), with the loading, failure and empty states. Every command has
+a switch; only the ones created here have an edit button.
 
-- The title, the scope, the search and the actions stay over the card; the card holds only the rows, or the
-  loading, failure and empty states.
-- It reaches the server only through `COMMANDS_TRANSPORT` (`../../transport/token.ts`).
+- The title, the buttons, the scope, the search and the counts are in the layout model.
+- The state is in `DcfHarnessCommandsService` (`../../services/state.service.ts`). The list starts it, hands it to the
+  handler of the buttons, and holds the two windows, `form` and `import`.
 
-Specs: `list.component.spec.ts` and `../../layout/CommandsLayoutModel.spec.ts`.
+Spec: `../../layout/CommandsLayoutModel.spec.ts`.

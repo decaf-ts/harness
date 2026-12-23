@@ -147,10 +147,10 @@ function grayScale(p: IThemePalette, dark: boolean): string {
 }
 
 /** Token declarations of one palette. */
-const declarations = (p: IThemePalette, dark: boolean): string =>
+const declarations = (p: IThemePalette, dark: boolean, libraryGrays = false): string =>
   [...paletteTokens(p, dark)]
     .map(([name, value]) => `--dcf-harness-${name}:${value};`)
-    .join("") + grayScale(p, dark);
+    .join("") + (libraryGrays ? "" : grayScale(p, dark));
 
 /** Swatch colours: the tokens the preset applies. The default preset has its tokens in the CSS. */
 function swatch(id: string, p: IThemePalette, dark: boolean): string {
@@ -178,12 +178,12 @@ export function buildPaletteStylesheet(
   presets: readonly IThemePreset[] = THEME_PALETTES
 ): string {
   return presets
-    .map(({ id, light, dark }) => {
+    .map(({ id, light, dark, libraryGrays }) => {
       const item = `[data-dcf-swatch="${id}"]`;
       const swatches = `${item}{${swatch(id, light, false)}}.dcf-palette-dark ${item}{${swatch(id, dark, true)}}`;
       if (id === DEFAULT_PALETTE_ID) return swatches;
       const root = `:root[${PALETTE_ATTRIBUTE}="${id}"]`;
-      return `${swatches}${root}{${declarations(light, false)}}${root}.dcf-palette-dark,${root} .dcf-palette-dark{${declarations(dark, true)}}`;
+      return `${swatches}${root}{${declarations(light, false, libraryGrays)}}${root}.dcf-palette-dark,${root} .dcf-palette-dark{${declarations(dark, true, libraryGrays)}}`;
     })
     .join("\n");
 }

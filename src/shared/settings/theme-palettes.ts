@@ -31,6 +31,8 @@ export interface IThemePreset {
   readonly label: string;
   readonly dark: IThemePalette;
   readonly light: IThemePalette;
+  /** Keeps the Tailwind grays the library uses, instead of a scale calculated from the palette. */
+  readonly libraryGrays?: true;
 }
 
 export const DEFAULT_PALETTE_ID = "harness";
@@ -67,6 +69,27 @@ export const THEME_PALETTES: readonly IThemePreset[] = [
       text: "#121212", muted: "#636363", accent: "#338ad3", primary: "#1f1f1f",
       red: "#e7000b", orange: "#c2412d", yellow: "#ca8a04", green: "#16a34a",
       blue: "#2563eb", purple: "#9333ea", cyan: "#3d7a7a",
+    },
+  },
+  // Colours of `@decaf-ts/for-angular`: its `assets/theme/variables.scss`, `assets/tailwind.theme.css`
+  // and, for the grays, the Tailwind scale they point to. The library has no yellow, orange, purple
+  // or cyan role: they take its warning, primary and tertiary. In dark, `accent` and `purple` are its
+  // `primary-300` and `primary-400` steps, because the primary itself is not readable as text there.
+  {
+    id: "for-angular",
+    label: "For Angular",
+    libraryGrays: true,
+    dark: {
+      bg: "#101828", sidebar: "#101828", panel: "#1e2939", element: "#364153",
+      text: "#ffffff", muted: "#99a1af", accent: "#a49deb", primary: "#5b2ecc",
+      red: "#dc2626", orange: "#ffa420", yellow: "#ffa420", green: "#00bfa5",
+      blue: "#2563eb", purple: "#8476e0", cyan: "#0891b2",
+    },
+    light: {
+      bg: "#ffffff", sidebar: "#ffffff", panel: "#f9fafb", element: "#f3f4f6",
+      text: "#101828", muted: "#535862", accent: "#5b2ecc", primary: "#5b2ecc",
+      red: "#dc2626", orange: "#ffa420", yellow: "#ffa420", green: "#00bfa5",
+      blue: "#2563eb", purple: "#5b2ecc", cyan: "#0891b2",
     },
   },
   {

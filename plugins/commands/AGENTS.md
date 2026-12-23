@@ -10,7 +10,8 @@ The dispatcher, the built-in commands, the slash menu and the command palette ar
   record. It imports nothing of `@decaf-ts/harness`: a built plugin cannot resolve it. `contracts.ts` repeats the two sides of
   `src/backend/server/services/commandSource.ts`: the host answers on `harness-commands` and the plugin provides
   `command-source`.
-- `src/ui/` holds the settings layout with one component. `shell.ts` (`@decaf-ts/harness-commands/ui/shell`) is what the
+- `src/ui/` holds the settings layout: `layout/` (the model of the screen, with the title, buttons and filter), `handlers/`,
+  `services/` (the state, in the root injector), `components/` (list: the rows; form and import: the windows) and `transport/`. `shell.ts` (`@decaf-ts/harness-commands/ui/shell`) is what the
   application loads at start, with no component; the chat takes from it the client that expands a typed line.
 - The texts of `src/ui/i18n` are also read by the slash menu (`settings.commands.scope`) and by the chat
   (`settings.commands.errors`).
