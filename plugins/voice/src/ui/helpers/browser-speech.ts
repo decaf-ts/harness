@@ -75,10 +75,13 @@ export class BrowserSpeech {
     const api = new Api();
     let failure: VoiceCaptureError | undefined;
     let restarts = 0;
+    let listened = false;
     let before = "";
     api.onstart = api.onaudiostart = () => {
       restarts = 0;
-      listener.heard();
+      // Only the first time: a restart is not a voice, and the silence goes on counting.
+      if (!listened) listener.heard();
+      listened = true;
     };
     api.onspeechstart = () => listener.heard();
     api.lang = language;

@@ -129,6 +129,19 @@ describe("DictationRun", () => {
     expect(onEnd).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "denied" }));
   });
 
+  it("C22 ends in silence while the browser restarts sooner than the limit", async () => {
+    const onEnd = vi.fn();
+    await run.start(options({ silenceSeconds: 10 }, { engine: "browser", onEnd }));
+    const speech = browser.speeches.at(-1)!;
+    speech.onstart!();
+    await vi.advanceTimersByTimeAsync(7000);
+    speech.onend!();
+    speech.onstart!();
+    speech.onaudiostart!();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
   it("C24 loses only the piece that failed", async () => {
     browser.seconds = 50;
     let call = 0;
