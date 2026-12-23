@@ -7,7 +7,8 @@ function installed(...families: string[]): void {
     font: "",
     measureText(): { width: number } {
       const first = /"([^"]+)"/.exec(this.font)?.[1];
-      return { width: first && families.includes(first) ? 999 : this.font.length - (first ? first.length + 4 : 0) };
+      // Anything else is missing and falls back to the generic, the last of the list.
+      return { width: first && families.includes(first) ? 999 : this.font.split(/px |, /).at(-1)!.length };
     },
   };
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
@@ -46,5 +47,35 @@ describe("terminal font list", () => {
     expect(defaultTerminalFont(code)).toBe("Liberation Mono");
     installed();
     expect(defaultTerminalFont(code)).toBeUndefined();
+  });
+
+  /** `monospace` is always known to the browser, with the width of the fallback. */
+  const known = (generic: string): number => (generic === "monospace" ? 10 : 50);
+
+  /** A canvas where the given CSS entries (quoted family or generic keyword) have these widths. */
+  function widths(known: Record<string, number>): void {
+    const context = {
+      font: "",
+      measureText(): { width: number } {
+        const [first, generic] = this.font.replace("72px ", "").split(", ");
+        const base: Record<string, number> = { monospace: 10, serif: 20, "sans-serif": 30 };
+        return { width: known[first] ?? base[generic ?? first] };
+      },
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+  }
+
+  it.each([
+    ["ui-monospace", "SF Mono"],
+    ["system-ui", undefined],
+    ["monospace", undefined],
+  ])("stops at %s when the browser resolves it", (generic, expected) => {
+    widths({ [generic]: known(generic), '"Menlo"': 40 });
+    expect(defaultTerminalFont(`"Geist Mono", ${generic}, "Menlo", monospace`)).toBe(expected);
+  });
+
+  it("finds a font as wide as monospace", () => {
+    widths({ '"Liberation Mono"': 10 });
+    expect(defaultTerminalFont('"Geist Mono", ui-monospace, "Liberation Mono", monospace')).toBe("Liberation Mono");
   });
 });

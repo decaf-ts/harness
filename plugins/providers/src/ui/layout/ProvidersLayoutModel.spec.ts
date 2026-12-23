@@ -192,7 +192,7 @@ describe('providers settings', () => {
     // The library line, in the border colour of the theme; the frame is the section around the grid.
     expect(grid.classList).toContain('[&>*::before]:border-[var(--dcf-harness-color-border)]!');
     expect(grid.closest('ngx-decaf-section')!.firstElementChild!.classList).toContain('border');
-    expect(grid.classList).toContain('max-sm:[&>*::before]:hidden');
+    expect(grid.classList).toContain('max-[640px]:[&>*::before]:hidden');
     expect(grid.classList).toContain('gap-y-3');
     expect(grid.classList).not.toContain('items-center');
     expect(columns.map((item) => item.tagName)).toEqual(['NGX-DECAF-COL', 'NGX-DECAF-COL']);

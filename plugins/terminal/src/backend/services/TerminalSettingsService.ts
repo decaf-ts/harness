@@ -16,6 +16,7 @@ import type {
   TerminalSettingsPatch,
 } from "../../shared/live";
 import { TerminalError } from "../../shared/errors";
+import { SELECT_DEFAULT_VALUE } from "@decaf-ts/harness-plugin-sdk/utils";
 import { terminalSettingsOf } from "../../shared/settings";
 import { TerminalEnvironment } from "../config";
 import { TerminalInteractionService } from "./TerminalInteractionService";
@@ -79,7 +80,7 @@ export class TerminalSettingsService extends Service {
     const { log } = (await this.logCtx(args, "get", true)).for(this.get);
     const row = await this.ensure(...args);
     log.debug("Read terminal settings", { id: row.id });
-    return terminalSettingsOf(row);
+    return this.settingsOf(row);
   }
 
   /**
@@ -101,13 +102,13 @@ export class TerminalSettingsService extends Service {
     }
     const validated = this.validatePatch(patch);
     const current = await this.ensure(...args);
-    const previous = terminalSettingsOf(current);
+    const previous = this.settingsOf(current);
     const merged = this.merge(current, validated);
     const saved = await this.repo().update(
       new TerminalSettings(merged),
       ...ctxArgs
     );
-    const next = terminalSettingsOf(saved);
+    const next = this.settingsOf(saved);
     log.info("Updated terminal settings", {
       fields: Object.keys(validated).sort(),
     });
@@ -219,7 +220,7 @@ export class TerminalSettingsService extends Service {
         if (typeof value !== "string") {
           throw invalid(`${key} must be a string`);
         }
-        result[key] = value;
+        result[key] = key === "fontFamily" ? this.fontOf(value) : value;
         continue;
       }
       if ((TIMEOUT_FIELDS as readonly string[]).includes(key)) {
@@ -251,11 +252,22 @@ export class TerminalSettingsService extends Service {
     return result as Partial<TerminalSettingsData>;
   }
 
+  /** `default` is the value of the default entry of the font select, never the name of a font. */
+  private fontOf(value: string): string {
+    return value === SELECT_DEFAULT_VALUE ? "" : value;
+  }
+
+  /** Settings of a row, one already stored with the font `default` included. */
+  private settingsOf(row: TerminalSettings): TerminalSettingsData {
+    const settings = terminalSettingsOf(row);
+    return { ...settings, fontFamily: this.fontOf(settings.fontFamily) };
+  }
+
   private merge(
     current: TerminalSettings,
     patch: Partial<TerminalSettingsData>
   ): TerminalSettingsData {
-    const base = terminalSettingsOf(current);
+    const base = this.settingsOf(current);
     return { ...base, ...patch };
   }
 

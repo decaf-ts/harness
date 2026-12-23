@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { ModelService } from "@decaf-ts/core";
+import { TerminalSettings } from "../../../../plugins/terminal/src/shared/models/TerminalSettings";
 import { TerminalError } from "../../../../plugins/terminal/src/shared/errors";
 import { TerminalSettingsService } from "../../../../plugins/terminal/src/backend/services/TerminalSettingsService";
 import { TerminalInteractionService } from "../../../../plugins/terminal/src/backend/services/TerminalInteractionService";
@@ -129,5 +131,20 @@ describe("terminal settings service", () => {
     await settings.update({ enabled: false });
     expect((await settings.update({ fontSize: 13 })).enabled).toBe(false);
     expect((await settings.get()).enabled).toBe(false);
+  });
+
+  it("reads the font `default` as empty when it writes and when it reads the row", async () => {
+    expect((await settings.update({ fontFamily: "default" })).fontFamily).toBe("");
+    const repo = ModelService.forModel<TerminalSettings, ModelService<TerminalSettings>>(TerminalSettings);
+    expect((await repo.read("terminal")).fontFamily).toBe("");
+
+    await repo.update(new TerminalSettings({ ...(await repo.read("terminal")), fontFamily: "default" }));
+    expect((await settings.get()).fontFamily).toBe("");
+    await settings.update({ fontSize: 13 });
+    expect((await repo.read("terminal")).fontFamily).toBe("");
+
+    // No other word changes meaning.
+    expect((await settings.update({ fontFamily: "Default Mono" })).fontFamily).toBe("Default Mono");
+    await settings.update({ fontFamily: "" });
   });
 });

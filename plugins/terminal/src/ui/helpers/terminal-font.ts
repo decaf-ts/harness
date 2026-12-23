@@ -22,7 +22,8 @@ const ICON_FONTS = [
   '"MesloLGS NF"',
 ];
 
-const GENERIC = /^(monospace|ui-monospace|serif|sans-serif|system-ui)$/i;
+/** A generic family keyword, unquoted. */
+export const GENERIC = /^(monospace|ui-monospace|serif|sans-serif|system-ui)$/i;
 const KEYWORD = /^(inherit|initial|unset|revert|revert-layer)$/i;
 
 /** A family name, quoted or not, or a `var()`; nothing that could end the CSS declaration. */

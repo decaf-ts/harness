@@ -39,9 +39,15 @@ export class TerminalPlugin extends HarnessPlugin {
       getComputedStyle(document.documentElement).getPropertyValue("--dcf-harness-font-mono").trim()
     );
     const key = `settings.terminal.fontFamily.${font ? "defaultNamed" : "default"}`;
+    // `get` waits for a catalogue still loading; a missing text comes back as the key.
+    const text = await new Promise<unknown>((resolve) =>
+      this.translate ? this.translate.get(key, { font }).subscribe(resolve) : resolve(undefined)
+    );
+    // ponytail: the text keeps the language of the load. Following a change live needs the settings item
+    // to give the select a new `options` function on `onLangChange`.
     setTerminalFontOptions(
       installedTerminalFonts(),
-      this.translate?.instant(key, { font }) ?? "Default",
+      typeof text === "string" && text !== key ? text : "Default",
       String(this.loaded["fontFamily"] ?? "")
     );
     return this.formValues(this.loaded);

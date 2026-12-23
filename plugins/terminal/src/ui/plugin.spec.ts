@@ -109,4 +109,15 @@ describe("TerminalPlugin", () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
+
+  it("never shows a key when the catalogue has not the text of the default", async () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ fontFamily: "" })));
+    const plugin = new TerminalPlugin();
+    Object.assign(plugin, { translate: TestBed.inject(TranslateService) });
+
+    await plugin.loadSettings({ baseUrl: "http://x" });
+    expect(getTerminalFontOptions()[0]!.text).toBe("Default");
+    vi.unstubAllGlobals();
+  });
 });

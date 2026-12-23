@@ -186,7 +186,7 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
     gap: "small",
     centered: false,
     theme: {
-      layout: "gap-y-3 dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]! max-sm:[&>*::before]:hidden",
+      layout: "gap-y-3 dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]! max-[640px]:[&>*::before]:hidden",
     },
   })
   override main!: string;
