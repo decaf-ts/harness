@@ -129,6 +129,35 @@ describe("DcfHarnessSettingsItemComponent", () => {
     renderer.destroy();
   });
 
+  it("gives every option a text, for a list, a function and a promise, and keeps the other fields", async () => {
+    TestBed.configureTestingModule({
+      imports: [DcfRendererComponent, DcfHarnessSettingsItemComponent],
+      providers: [provideTranslateService()],
+    });
+    let live: unknown[] = [];
+    const list = ["a", { value: "", text: "None" }, { value: "" }, { value: "b", text: "B", disabled: true }, "a"];
+    for (const options of [list, () => live, async () => live]) {
+      const renderer = TestBed.createComponent(DcfRendererComponent);
+      // The list of a function is filled after the model is declared.
+      live = list;
+      renderer.componentRef.setInput("definition", {
+        tag: "ngx-decaf-harness-settings-item",
+        props: { name: "field", label: "Name", type: "select", required: true, startEmpty: false, value: "b", formControl: new FormControl("b"), options },
+      });
+      await vi.waitFor(() => {
+        renderer.detectChanges();
+        const select = renderer.debugElement.query((node) => node.componentInstance instanceof DcfSelectComponent);
+        const drawn = (select.componentInstance as DcfSelectComponent).options() as { value: unknown; text: string; disabled?: boolean }[];
+        expect(drawn.map(({ value, text, disabled }) => [value, text, !!disabled])).toEqual([
+          ["a", "a", false],
+          ["default", "None", false],
+          ["b", "B", true],
+        ]);
+      });
+      renderer.destroy();
+    }
+  });
+
   it("draws no helper when there is none", () => {
     const root = mount();
     fixture.componentInstance.helper.set(undefined);

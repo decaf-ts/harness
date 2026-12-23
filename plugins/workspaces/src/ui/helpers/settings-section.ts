@@ -2,13 +2,13 @@
  * @module harness-workspaces/ui/helpers/settings-section
  * @description The Workspace group of the settings page: load and save of {@link WorkspaceSettings}.
  */
+import { providerModelOptions } from "@decaf-ts/harness-plugin-sdk/utils";
 import {
   decodeProviderModel,
   encodeProviderModel,
   setEditorOptionsFromApps,
   setProviderModelOptions,
   type OpenWithAppRow,
-  type ProviderModelOption,
 } from "../../shared/models/WorkspaceSettings";
 import { WORKSPACE_SETTINGS_FIELDS, type WorkspaceSettingsValues } from "../../shared/settings";
 
@@ -30,21 +30,13 @@ async function load(api: WorkspaceSettingsApi): Promise<Record<string, unknown>>
   const values = await api.workspaceSettings();
   const providers = await api.aiProviders().catch(() => []);
   const selected = await api.providerDefault().catch(() => null);
-  const options: ProviderModelOption[] = [];
-  for (const provider of Array.isArray(providers) ? providers : []) {
-    for (const model of provider.models ?? []) {
-      options.push({
-        value: encodeProviderModel(provider.id, model),
-        text: `${provider.label ?? provider.id} / ${model}`,
-      });
-    }
-  }
   const defaultModel = selected ? encodeProviderModel(selected.provider, selected.model) : "";
-  // A stored pick the catalogue no longer lists stays visible.
-  if (selected && !options.some((option) => option.value === defaultModel)) {
-    options.push({ value: defaultModel, text: `${selected.provider} / ${selected.model}` });
-  }
-  setProviderModelOptions(options);
+  setProviderModelOptions(
+    providerModelOptions(providers, encodeProviderModel, {
+      // A stored pick the catalogue no longer lists stays visible.
+      stored: selected && { value: defaultModel, text: `${selected.provider} / ${selected.model}` },
+    })
+  );
   const openWith = await api.openWithApps({ quiet: true }).catch(() => undefined);
   setEditorOptionsFromApps(Array.isArray(openWith?.apps) ? openWith.apps : []);
   return { ...values, defaultModel, defaultEditor: values.defaultEditor ?? "" };

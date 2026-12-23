@@ -7,7 +7,7 @@
  * in `code`.
  */
 import { HarnessError } from "@decaf-ts/harness/shared";
-import { readSseStream } from "@harness/ui";
+import { readSseStream } from "@decaf-ts/harness-plugin-sdk/sse";
 import type { TerminalPtyTransport } from "../../shared/contracts";
 import type {
   TerminalAttachRequest,

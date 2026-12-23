@@ -7,6 +7,7 @@
  * token when one is configured; failures surface as harness errors.
  */
 import { HarnessError } from "@decaf-ts/harness/shared";
+import { isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
 import type {
   HookPluginStatus,
   HookSourcesResponse,
@@ -67,17 +68,13 @@ function errorMessageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 function mapPluginStatus(value: unknown): HookPluginStatus | undefined {
-  if (!isRecord(value)) return undefined;
+  if (!isPlainObject(value)) return undefined;
   const config = value["config"];
   const current =
-    isRecord(config) && isRecord(config["current"])
+    isPlainObject(config) && isPlainObject(config["current"])
       ? config["current"]
-      : isRecord(config)
+      : isPlainObject(config)
         ? config
         : undefined;
   return {
@@ -128,7 +125,7 @@ export class HooksSettingsClient implements HooksSettingsTransport {
         ? `?workspace=${encodeURIComponent(workspace.trim())}`
         : "";
     const payload = await this.request("GET", `/hooks/sources${query}`);
-    if (!isRecord(payload) || !Array.isArray(payload["sources"])) {
+    if (!isPlainObject(payload) || !Array.isArray(payload["sources"])) {
       throw new HarnessHooksClientError(
         "GET /hooks/sources returned an unexpected response"
       );
@@ -186,7 +183,7 @@ export class HooksSettingsClient implements HooksSettingsTransport {
     if (!Array.isArray(payload)) return undefined;
     const match = payload.find(
       (entry) =>
-        isRecord(entry) &&
+        isPlainObject(entry) &&
         (entry["name"] === HOOKS_PLUGIN_PACKAGE || entry["id"] === HOOKS_PLUGIN_ID)
     );
     return mapPluginStatus(match);

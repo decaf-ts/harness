@@ -88,7 +88,7 @@ import type {
   EvalSuiteView,
   EvalVariantResult,
 } from '../evals/types';
-import { readSseStream } from './sse';
+import { readSseStream } from '@decaf-ts/harness-plugin-sdk/sse';
 
 /**
  * @description Result of validating an unsaved workflow document.

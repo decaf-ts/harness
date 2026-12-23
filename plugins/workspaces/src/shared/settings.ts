@@ -2,6 +2,7 @@
  * @module harness-workspaces/shared/settings
  * @description Rules of the values of {@link WorkspaceSettings}.
  */
+import { oneOf } from "@decaf-ts/harness-plugin-sdk/utils";
 import { WorkspaceSettingsValidationError } from "./errors";
 import {
   DEFAULT_TURN_RAIL_THRESHOLD,
@@ -89,20 +90,6 @@ function normalizeDefaultEditor(value: unknown): string | null {
   return value;
 }
 
-function normalizeMode<T extends string>(
-  value: unknown,
-  allowed: readonly [T, ...T[]],
-  field: string
-): T {
-  if (value === undefined || value === null || value === "") return allowed[0];
-  if (typeof value === "string" && (allowed as readonly string[]).includes(value)) {
-    return value as T;
-  }
-  throw validationError(
-    `${field} must be one of ${allowed.join(", ")}`
-  );
-}
-
 /**
  * Reader of each field: the valid value, the default for an empty one, or a throw whose message
  * starts with the field, which the form uses to find the row.
@@ -110,8 +97,8 @@ function normalizeMode<T extends string>(
 const READERS: {
   readonly [Field in WorkspaceSettingsField]: (value: unknown) => WorkspaceSettingsValues[Field];
 } = {
-  sidebarCollapse: (value) => normalizeMode(value, SIDEBAR_COLLAPSE_MODES, "sidebarCollapse"),
-  sidebarActions: (value) => normalizeMode(value, SIDEBAR_ACTIONS_MODES, "sidebarActions"),
+  sidebarCollapse: (value) => oneOf(value, SIDEBAR_COLLAPSE_MODES, "sidebarCollapse", SIDEBAR_COLLAPSE_MODES[0], validationError),
+  sidebarActions: (value) => oneOf(value, SIDEBAR_ACTIONS_MODES, "sidebarActions", SIDEBAR_ACTIONS_MODES[0], validationError),
   workFolder: normalizeWorkFolder,
   turnRailThreshold: normalizeTurnRailThreshold,
   defaultEditor: normalizeDefaultEditor,

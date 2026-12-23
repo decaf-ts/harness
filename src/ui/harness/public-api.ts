@@ -18,8 +18,6 @@ export {
 } from "./api/harness-api.service";
 export type { WorkflowRunStreamOptions } from "./api/harness-api.service";
 export { harnessErrorMessage } from "./api/errors";
-export { readSseStream } from "./api/sse";
-export type { ReadSseOptions, SseFrame } from "./api/sse";
 export type {
   AddAgentHierarchyNodeRequest,
   AgentHierarchyNodeInput,

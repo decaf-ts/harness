@@ -41,6 +41,28 @@
       },
       "default": "./lib/esm/shared/webhook-path.js"
     },
+    "./sse": {
+      "import": {
+        "types": "./lib/types/shared/sse.d.mts",
+        "default": "./lib/esm/shared/sse.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/sse.d.cts",
+        "default": "./lib/cjs/shared/sse.cjs"
+      },
+      "default": "./lib/esm/shared/sse.js"
+    },
+    "./utils": {
+      "import": {
+        "types": "./lib/types/shared/utils.d.mts",
+        "default": "./lib/esm/shared/utils.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/utils.d.cts",
+        "default": "./lib/cjs/shared/utils.cjs"
+      },
+      "default": "./lib/esm/shared/utils.js"
+    },
     "./testing": {
       "import": {
         "types": "./lib/types/testing/index.d.mts",

@@ -1,8 +1,15 @@
 /**
+ * @module harness-plugin-sdk/shared/sse
+ * @description Reader of a server-sent-events stream, for the client of any plugin.
+ * @summary Browser and Node safe, with no dependency; published as
+ * `@decaf-ts/harness-plugin-sdk/sse`.
+ */
+
+/**
  * @description One parsed server-sent-events frame.
  * @interface SseFrame
- * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @category Plugins
+ * @memberOf module:harness-plugin-sdk/shared/sse
  */
 export interface SseFrame {
   event: string;
@@ -13,8 +20,8 @@ export interface SseFrame {
 /**
  * @description Options for {@link readSseStream}.
  * @interface ReadSseOptions
- * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @category Plugins
+ * @memberOf module:harness-plugin-sdk/shared/sse
  */
 export interface ReadSseOptions {
   signal: AbortSignal;
@@ -37,8 +44,8 @@ export interface ReadSseOptions {
  * @param {string} raw - the chunk between two blank-line separators.
  * @return {SseFrame|null} the frame, or `null` when it carries no data.
  * @function parseSseChunk
- * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @category Plugins
+ * @memberOf module:harness-plugin-sdk/shared/sse
  */
 export function parseSseChunk(raw: string): SseFrame | null {
   const lines = raw.split(/\r?\n/u);
@@ -79,8 +86,8 @@ export function parseSseChunk(raw: string): SseFrame | null {
  * `Authorization`) and frame callbacks.
  * @return {Promise<void>} resolves when the stream ends.
  * @function readSseStream
- * @category Harness UI
- * @memberOf module:for-angular/harness-ui/api
+ * @category Plugins
+ * @memberOf module:harness-plugin-sdk/shared/sse
  */
 export async function readSseStream(url: string, options: ReadSseOptions): Promise<void> {
   const { signal } = options;

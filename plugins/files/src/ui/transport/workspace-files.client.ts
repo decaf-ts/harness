@@ -12,12 +12,12 @@
  */
 import { HttpClient, HttpParams } from "@angular/common/http";
 import { Injectable, inject } from "@angular/core";
+import { readSseStream } from "@decaf-ts/harness-plugin-sdk/sse";
 import {
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   HarnessUiApi,
   harnessErrorMessage,
-  readSseStream,
 } from "@harness/ui";
 import type {
   WorkspaceDirectoryResult,

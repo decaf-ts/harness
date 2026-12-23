@@ -7,6 +7,7 @@ import { pk, table } from "@decaf-ts/core";
 import { prop } from "@decaf-ts/decoration";
 import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { parseSelectOptions } from "@decaf-ts/harness-plugin-sdk/utils";
 import {
   BROWSER_APPROVAL_MODES,
   BROWSER_SETTINGS_TABLE,
@@ -69,7 +70,7 @@ export class BrowserSettings extends Model {
     label: "browser.settings.approvalMode",
     type: "select",
     startEmpty: false,
-    options: BROWSER_APPROVAL_MODES.map((value) => ({ value, text: `browser.settings.approvalModes.${value}` })),
+    options: parseSelectOptions(BROWSER_APPROVAL_MODES, { label: "browser.settings.approvalModes" }),
   })
   approvalMode!: BrowserApprovalMode;
 

@@ -9,6 +9,7 @@ import {
   isWebhookPath,
   WEBHOOK_PATH_PATTERN,
 } from "@decaf-ts/harness-plugin-sdk/webhook-path";
+import { isPlainObject, valueOrDefault } from "@decaf-ts/harness-plugin-sdk/utils";
 import type { WebhookSettings } from "./contracts.js";
 
 export { WEBHOOK_PATH_PATTERN };
@@ -63,10 +64,6 @@ export interface WebhookValidationResult {
   readonly errors: Record<string, WebhookValidationErrorCode>;
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 /**
  * @description Merge a stored configuration over the defaults
  * @param {unknown} [raw] - stored or partial configuration.
@@ -83,18 +80,11 @@ export function normalizeWebhookSettings(raw: unknown): WebhookSettings {
       : fallback;
   };
   return {
-    enabled:
-      typeof record['enabled'] === "boolean"
-        ? record['enabled']
-        : DEFAULT_WEBHOOK_SETTINGS.enabled,
+    enabled: valueOrDefault(record['enabled'], DEFAULT_WEBHOOK_SETTINGS.enabled),
     source: textValue("source", DEFAULT_WEBHOOK_SETTINGS.source),
     path: textValue("path", DEFAULT_WEBHOOK_SETTINGS.path),
     secretEnv: textValue("secretEnv", DEFAULT_WEBHOOK_SETTINGS.secretEnv),
-    maxBodyBytes:
-      typeof record['maxBodyBytes'] === "number" &&
-      !isRedactedWebhookValue(record['maxBodyBytes'])
-        ? record['maxBodyBytes']
-        : DEFAULT_WEBHOOK_SETTINGS.maxBodyBytes,
+    maxBodyBytes: valueOrDefault(record['maxBodyBytes'], DEFAULT_WEBHOOK_SETTINGS.maxBodyBytes),
   };
 }
 

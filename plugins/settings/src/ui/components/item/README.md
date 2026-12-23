@@ -9,6 +9,8 @@
   engine gives it the props and the form control; `checkbox` (any boolean) is drawn by
   `ngx-decaf-checkbox`, every other `type` by `ngx-decaf-crud-field`. Reference: `BrowserSettings`.
 - A prop reaches the input only when the item declares it as an input: add the missing one there.
+- `options` (a list, or a function that gives one) go through `parseSelectOptions` of
+  `@decaf-ts/harness-plugin-sdk/utils`: no option without a text, none repeated, a blank value is `default`.
 - In a template, it draws the control projected in it.
 - Inputs: `label`, `helperText` (text or translation key), `required` (mark only), `theme`,
   `className`.
