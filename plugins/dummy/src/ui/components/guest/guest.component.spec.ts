@@ -59,6 +59,24 @@ it("draws the card of another plugin in the injector of that plugin, and nothing
   expect(root.childElementCount).toBe(0);
 });
 
+it("draws the cards of several plugins by their order", async () => {
+  @Component({ selector: "test-last", template: `<p class="ordered">last</p>` })
+  class LastComponent {}
+  @Component({ selector: "test-first", template: `<p class="ordered">first</p>` })
+  class FirstComponent {}
+  @panel({ id: "last.card", pluginId: "last", slot: "settings.dummy.card", component: "Last", order: 5 })
+  class LastCard {
+    static readonly components = { Last: async () => LastComponent };
+  }
+  @panel({ id: "first.card", pluginId: "first", slot: "settings.dummy.card", component: "First", order: -1 })
+  class FirstCard {
+    static readonly components = { First: async () => FirstComponent };
+  }
+  const removals = [LastCard, FirstCard].map((card) => registerPluginPanels([card], injector()));
+  await until(() => expect([...root.querySelectorAll(".ordered")].map((card) => card.textContent)).toEqual(["first", "last"]));
+  for (const remove of removals) remove();
+});
+
 it("says that a card did not load, and asks for it again", async () => {
   load.mockRejectedValueOnce(new Error("offline"));
   @panel({ id: "late.card", pluginId: "other", slot: "settings.dummy.card", component: "LateCard" })
@@ -66,8 +84,8 @@ it("says that a card did not load, and asks for it again", async () => {
     static readonly components = { LateCard: () => load() };
   }
   const remove = registerPluginPanels([LateCard], injector());
-  await until(() => expect(root.querySelector('[data-testid="dummy-guest-failed"]')).not.toBeNull());
-  root.querySelector<HTMLElement>('[data-testid="dummy-guest-failed"] button')!.click();
+  await until(() => expect(root.querySelector('[data-testid="settings-card-error"]')).not.toBeNull());
+  root.querySelector<HTMLElement>('[data-testid="settings-card-retry"] button')!.click();
   await until(() => expect(root.querySelector("#card")).not.toBeNull());
   remove();
 });

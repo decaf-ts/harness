@@ -1,7 +1,14 @@
-<ngx-decaf-harness-settings-card title="dummy.notes.title" [className]="className()" data-testid="dummy-notes">
+<ngx-decaf-harness-settings-card
+  title="dummy.notes.title"
+  [className]="className()"
+  [loading]="!notes() && !error()"
+  [error]="error()"
+  [errorTitle]="notes() ? 'dummy.notes.failed' : 'dummy.notes.loadFailed'"
+  (retryEvent)="run()"
+>
   @if (notes(); as rows) {
     <form novalidate (submit)="handleAdd($event)">
-      <ngx-decaf-harness-settings-item [theme]="rowTheme" label="dummy.notes.new" helperText="dummy.notes.newHint">
+      <ngx-decaf-harness-settings-item [theme]="addTheme" label="dummy.notes.new" helperText="dummy.notes.newHint">
         <ngx-decaf-input
           type="text"
           name="dummy-note"
@@ -44,36 +51,16 @@
         subtitle="dummy.notes.emptyHint"
       />
     }
-  } @else if (!error()) {
-    <div [class]="resolvedTheme().state">
-      <ngx-decaf-spinner name="crescent" color="primary" [label]="'main.loading' | translate" />
-    </div>
-  }
-  @if (error(); as message) {
-    <div [class]="resolvedTheme().state">
-      <ngx-decaf-alert
-        data-testid="dummy-notes-error"
-        color="danger"
-        [header]="(notes() ? 'dummy.notes.failed' : 'dummy.notes.loadFailed') | translate"
-        [message]="message"
-        [translatable]="false"
-        [closable]="false"
-        [animated]="false"
-      >
-        @if (!notes()) {
-          <ngx-decaf-button type="button" fill="outline" size="small" data-testid="dummy-notes-retry" (clickEvent)="load()">
-            {{ "settings.retry" | translate }}
-          </ngx-decaf-button>
-        }
-      </ngx-decaf-alert>
-    </div>
   }
 </ngx-decaf-harness-settings-card>
 
-<ngx-decaf-harness-dummy-delete-dialog
+<ngx-decaf-harness-settings-delete-dialog
+  title="dummy.notes.confirm.title"
+  text="dummy.notes.confirm.body"
+  confirmLabel="dummy.notes.confirm.delete"
+  [name]="asking()?.text ?? ''"
   [open]="!!asking()"
   (openChange)="$event || asking.set(null)"
   [busy]="busy()"
-  [text]="asking()?.text ?? ''"
   (confirmEvent)="handleDelete()"
 />

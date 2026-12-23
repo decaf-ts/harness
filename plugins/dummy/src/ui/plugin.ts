@@ -12,7 +12,7 @@ import {
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
-import { DEFAULT_DUMMY_SETTINGS, DummySettings } from "./models";
+import { DummySettings } from "./models";
 import { DummyPingCard, DummyPingPanel } from "./panels";
 import { DUMMY_SLOTS } from "./slots";
 
@@ -63,7 +63,7 @@ export class DummyPlugin extends HarnessPlugin {
    */
   override saveSettings(api: HarnessPluginApi, { repeat, ...values }: HarnessPluginSettings): Promise<HarnessPluginSettings> {
     const blank = String(repeat ?? "").trim() === "";
-    const filled = this.withDefaults(values, { letters: DEFAULT_DUMMY_SETTINGS.letters });
+    const filled = this.withDefaults(values, { letters: new DummySettings().letters });
     return super.saveSettings(api, { ...filled, id: undefined, ...(!blank && { repeat: Number(repeat) }) });
   }
 }

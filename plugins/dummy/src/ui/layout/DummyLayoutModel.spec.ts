@@ -7,24 +7,27 @@ import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
+import { getPluginContributions, type PanelContribution } from "@decaf-ts/ui-decorators/plugin";
 import { HARNESS_UI_API_BASE, setActivePlugins } from "@harness/ui";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, expect, it, vi } from "vitest";
 import en from "../i18n/en.json";
 import pt from "../i18n/pt.json";
-import { DEFAULT_DUMMY_SETTINGS } from "../models";
+import { DEFAULT_DUMMY_SETTINGS } from "../../shared/models/DummySettings";
+import { DummySettings } from "../models";
 import { DummyPlugin } from "../plugin";
+import { DummyLayoutModel } from "./DummyLayoutModel";
 
-let fixture: ComponentFixture<DcfRendererComponent>;
+let fixture: ComponentFixture<DcfRendererComponent> | undefined;
 const all = (selector: string, root: ParentNode = document): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(selector)];
 const until = (check: () => void): Promise<void> =>
   vi.waitFor(() => {
-    fixture.detectChanges();
+    fixture!.detectChanges();
     check();
   }, 4000);
 
 afterEach(() => {
-  fixture.destroy();
+  fixture?.destroy();
   document.body.replaceChildren();
   setActivePlugins(null);
   vi.unstubAllGlobals();
@@ -72,11 +75,20 @@ it.each([
   expect(all(".dcf-card", notes)).toHaveLength(1);
   expect(all("section.border")).toEqual([]);
   // The space of General between two cards: each one in a row of its own, with the gap of the library.
-  const rows = all("ngx-decaf-harness-dummy-group, ngx-decaf-harness-dummy-guest").map((card) => card.closest("ngx-decaf-grid")!);
+  const rows = all("ngx-decaf-harness-settings-group, ngx-decaf-harness-dummy-guest").map((card) => card.closest("ngx-decaf-grid")!);
   expect(rows[0].nextElementSibling).toBe(rows[1]);
   for (const row of rows) expect(row.classList).toContain("dcf-grid-medium");
   // And none over the tabs, which the title only for screen readers would leave.
   expect(all('[role="tablist"]')[0].closest("ngx-decaf-grid")!.classList).toContain("dcf-grid-collapse");
   expect(document.body.textContent).not.toMatch(/dummy\.(?!settings\b)/);
   expect(request.mock.calls.map(([url]) => url).sort()).toEqual(["http://x/dummy/notes", "http://x/dummy/settings"]);
+});
+
+it("has both forms of the settings page, and the layout has its own title and order", async () => {
+  const plugin = new DummyPlugin();
+  expect(plugin.settings).toBe(DummySettings);
+  expect(await plugin.layout()).toBe(DummyLayoutModel);
+  const [ofLayout] = getPluginContributions(DummyPlugin, "panel") as PanelContribution[];
+  const [ofModel] = getPluginContributions(DummySettings, "panel") as PanelContribution[];
+  for (const panel of [ofLayout, ofModel]) expect(panel).toMatchObject({ id: "dummy.settings", title: "dummy.settings.title", order: 200 });
 });

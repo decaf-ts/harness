@@ -1,5 +1,10 @@
-<ngx-decaf-harness-settings-card title="dummy.card.title" [className]="className()" data-testid="dummy-ping-card">
-  <ngx-decaf-harness-settings-item label="dummy.card.label" helperText="dummy.card.hint" [className]="resolvedTheme().row">
-    <ngx-decaf-harness-dummy-ping [theme]="resolvedTheme().ping" [apiBaseUrl]="apiBaseUrl" [apiToken]="apiToken" />
-  </ngx-decaf-harness-settings-item>
+<ngx-decaf-harness-settings-card title="dummy.layout.card.title" [className]="className()" data-testid="dummy-ping-card">
+  <ul [class]="rowsClass">
+    <li>
+      <ngx-decaf-harness-settings-item [theme]="rowTheme" label="dummy.layout.card.label" helperText="dummy.layout.card.hint">
+        <p itemText role="status" [class]="resolvedTheme().reply">{{ failed() ? ("dummy.ping.failed" | translate) : reply() }}</p>
+        <ngx-decaf-button type="button" fill="outline" size="small" label="dummy.ping.click" (clickEvent)="handlePing()" />
+      </ngx-decaf-harness-settings-item>
+    </li>
+  </ul>
 </ngx-decaf-harness-settings-card>

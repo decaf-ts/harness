@@ -4,7 +4,8 @@
  */
 import { HarnessError } from "@decaf-ts/harness/shared";
 import { failureReason } from "@decaf-ts/harness-plugin-sdk/utils";
-import type { DummyNote, DummyNotesTransport } from "../models";
+import type { DummyNotesTransport } from "../../shared/notes";
+import type { DummyNote } from "../models";
 
 /**
  * @description Client of `/dummy/notes`

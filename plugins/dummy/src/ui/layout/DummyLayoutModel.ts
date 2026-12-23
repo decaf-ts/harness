@@ -4,23 +4,29 @@
  * @summary A layout is a model: each property is a position (`top`, `left`, `main`, `right`, `bottom`, `footer`) and `@uislot`
  * says what is drawn there, a component or a model with more positions. There is no logic, class or spacing here.
  *
- * To add a card: one component that draws `ngx-decaf-harness-settings-card`, in the next free position of the model of its tab and
+ * To add a card: a group of fields needs no component, `DcfHarnessSettingsGroupComponent` of the core draws it; anything else is a
+ * component that draws `ngx-decaf-harness-settings-card`. It goes in the next free position of the model of its tab and
  * in the next `row`; raise the number of rows of that model. To add a tab: one model as the ones below, and a line in `tabs`.
  * A page with only one group of fields needs none of this: form A, in `DummyPlugin`.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout } from "@decaf-ts/ui-decorators";
 import { DcfCardTitleComponent, DcfSectionComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsTabsComponent, harnessSettingsHeading } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsGroupComponent, DcfHarnessSettingsTabsComponent, harnessSettingsHeading } from "@decaf-ts/harness-core/ui";
+import type { HarnessPluginApi, HarnessPluginSettings } from "@decaf-ts/harness-core/ui/shell";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
-import { DcfHarnessDummyGroupComponent } from "../components/group/group.component";
 import { DcfHarnessDummyGuestComponent } from "../components/guest/guest.component";
 import { DcfHarnessDummyNotesComponent } from "../components/notes/notes.component";
+import { DummySettings } from "../models";
+import { DummyPlugin } from "../plugin";
+
+/** The cards of fields read and save as the class of the plugin says, with its conversions. */
+const plugin = new DummyPlugin();
 
 // The space between the cards: one row of the layout for each card, with the `medium` gap of the library, 24px at any width. In
 // the same row they would be 12px apart. The gap goes here, since a tab is drawn from its model alone.
 /**
- * @description First tab: `top` the fields of the settings, `main` the card another plugin adds
+ * @description First tab: `top` the fields of the settings, `main` the cards other plugins add
  * @summary In a copy: with no card of others, delete `main` and make the rows 1; with one more group of fields, add a position as
  * `top`, in the next row.
  * @class DummyGeneralModel
@@ -34,10 +40,17 @@ export class DummyGeneralModel extends Model {
   }
 
   // One card for each group: a second group is another line as this one, with its title and its `fields` of the same model.
-  @uislot(DcfHarnessDummyGroupComponent, { title: "dummy.groups.answer", fields: ["reply", "repeat", "letters", "lines"], row: 1 })
+  @uislot(DcfHarnessSettingsGroupComponent, {
+    title: "dummy.layout.answer",
+    settings: DummySettings,
+    fields: ["reply", "repeat", "letters", "lines"],
+    load: (api: HarnessPluginApi) => plugin.loadSettings(api),
+    save: (api: HarnessPluginApi, values: HarnessPluginSettings) => plugin.saveSettings(api, values),
+    row: 1,
+  })
   top!: string;
 
-  // The last one of the tab: it draws nothing while no plugin brings a card.
+  // The last one of the tab: it draws nothing while no plugin brings one.
   @uislot(DcfHarnessDummyGuestComponent, { row: 2 })
   main!: string;
 }
@@ -77,7 +90,7 @@ export class DummyLayoutModel extends HarnessLayoutModel {
     DcfSectionComponent,
     DcfCardTitleComponent,
     DcfHarnessSettingsTabsComponent,
-    DcfHarnessDummyGroupComponent,
+    DcfHarnessSettingsGroupComponent,
     DcfHarnessDummyGuestComponent,
     DcfHarnessDummyNotesComponent,
   ];
@@ -98,8 +111,8 @@ export class DummyLayoutModel extends HarnessLayoutModel {
 
   @uislot(DcfHarnessSettingsTabsComponent, {
     tabs: [
-      { title: "dummy.tabs.general", layout: DummyGeneralModel },
-      { title: "dummy.tabs.notes", layout: DummyNotesModel },
+      { title: "dummy.layout.general", layout: DummyGeneralModel },
+      { title: "dummy.layout.notes", layout: DummyNotesModel },
     ],
     row: 2,
   })

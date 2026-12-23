@@ -1,36 +1,5 @@
 {
   "dummy": {
-    "tabs": {
-      "general": "Geral",
-      "notes": "Notas"
-    },
-    "groups": {
-      "answer": "Resposta",
-      "loadFailed": "Não foi possível ler as configurações."
-    },
-    "notes": {
-      "title": "Notas guardadas",
-      "new": "Nova nota",
-      "newHint": "Um texto curto que o servidor guarda.",
-      "add": "Adicionar",
-      "delete": "Excluir nota",
-      "empty": "Nenhuma nota ainda",
-      "emptyHint": "Escreva uma acima.",
-      "failed": "A mudança não foi salva.",
-      "loadFailed": "Não foi possível ler as notas.",
-      "confirm": {
-        "title": "Excluir esta nota?",
-        "body": "Ela sai do servidor e não pode ser recuperada.",
-        "cancel": "Cancelar",
-        "confirm": "Excluir"
-      }
-    },
-    "card": {
-      "title": "Cartão de outro plugin",
-      "label": "Perguntar ao servidor",
-      "hint": "Chama a rota de exemplo com as configurações acima.",
-      "failed": "Não foi possível carregar este cartão."
-    },
     "ping": {
       "title": "Plugin de exemplo",
       "description": "Chama o lado do servidor do plugin de exemplo.",
@@ -51,6 +20,32 @@
       },
       "lines": "Uma por linha",
       "linesHint": "Cada repetição fica em uma linha própria."
+    },
+    "layout": {
+      "general": "Geral",
+      "notes": "Notas",
+      "answer": "Resposta",
+      "card": {
+        "title": "Cartão de outro plugin",
+        "label": "Perguntar ao servidor",
+        "hint": "Chama a rota de exemplo com as configurações acima."
+      }
+    },
+    "notes": {
+      "title": "Notas guardadas",
+      "new": "Nova nota",
+      "newHint": "Um texto curto que o servidor guarda.",
+      "add": "Adicionar",
+      "delete": "Excluir nota",
+      "empty": "Nenhuma nota ainda",
+      "emptyHint": "Escreva uma acima.",
+      "failed": "A mudança não foi salva.",
+      "loadFailed": "Não foi possível ler as notas.",
+      "confirm": {
+        "title": "Excluir esta nota?",
+        "body": "Ela sai do servidor e não pode ser recuperada.",
+        "delete": "Excluir"
+      }
     }
   },
   "settings": {

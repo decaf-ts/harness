@@ -59,16 +59,16 @@ describe("DcfHarnessDummyNotesComponent", () => {
     const { remove } = open("one", "two");
     await until(() => expect(labels()).toEqual(["one", "two"]));
     button("dummy-note-delete").click();
-    await until(() => expect(all("dummy-delete-dialog-text")[0]?.textContent).toBe("one"));
-    button("dummy-delete-dialog-cancel").click();
-    await until(() => expect(all("dummy-delete-dialog-text")).toHaveLength(0));
+    await until(() => expect(all("settings-delete-dialog-name")[0]?.textContent).toBe("one"));
+    button("settings-delete-dialog-cancel").click();
+    await until(() => expect(all("settings-delete-dialog-name")).toHaveLength(0));
     expect(remove).not.toHaveBeenCalled();
     button("dummy-note-delete").click();
-    await until(() => expect(all("dummy-delete-dialog-confirm")).toHaveLength(1));
-    button("dummy-delete-dialog-confirm").click();
+    await until(() => expect(all("settings-delete-dialog-confirm")).toHaveLength(1));
+    button("settings-delete-dialog-confirm").click();
     await until(() => expect(labels()).toEqual(["two"]));
     expect(remove).toHaveBeenCalledExactlyOnceWith("one");
-    expect(all("dummy-delete-dialog-text")).toHaveLength(0);
+    expect(all("settings-delete-dialog-name")).toHaveLength(0);
     await until(() => expect(document.activeElement).toBe(button("dummy-note-delete")));
   });
 
@@ -78,15 +78,17 @@ describe("DcfHarnessDummyNotesComponent", () => {
     add.mockRejectedValueOnce(new Error("too many"));
     type("two");
     button("dummy-note-add").click();
-    await until(() => expect(all("dummy-notes-error")[0]?.textContent).toContain("too many"));
+    await until(() => expect(all("settings-card-error")[0]?.textContent).toContain("too many"));
     expect(input().value).toBe("two");
     remove.mockRejectedValueOnce(new Error("gone"));
     button("dummy-note-delete").click();
-    await until(() => expect(all("dummy-delete-dialog-confirm")).toHaveLength(1));
-    button("dummy-delete-dialog-confirm").click();
-    await until(() => expect(all("dummy-notes-error")[0]?.textContent).toContain("gone"));
+    await until(() => expect(all("settings-delete-dialog-confirm")).toHaveLength(1));
+    button("settings-delete-dialog-confirm").click();
+    await until(() => expect(all("settings-card-error")[0]?.textContent).toContain("gone"));
     expect(labels()).toEqual(["one"]);
-    expect(all("dummy-notes-retry")).toHaveLength(0);
+    button("settings-card-retry").click();
+    await until(() => expect(all("settings-card-error")).toHaveLength(0));
+    expect([input().value, labels()]).toEqual(["two", ["one"]]);
   });
 
   it("shows the wait, then a failed read with Retry", async () => {
@@ -94,9 +96,9 @@ describe("DcfHarnessDummyNotesComponent", () => {
     list.mockRejectedValueOnce(new Error("offline"));
     fixture.detectChanges();
     expect(document.querySelector("ngx-decaf-spinner")).not.toBeNull();
-    await until(() => expect(all("dummy-notes-error")[0]?.textContent).toContain("offline"));
+    await until(() => expect(all("settings-card-error")[0]?.textContent).toContain("offline"));
     expect(input()).toBeNull();
-    button("dummy-notes-retry").click();
+    button("settings-card-retry").click();
     await until(() => expect(labels()).toEqual(["one"]));
   });
 });

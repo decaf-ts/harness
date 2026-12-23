@@ -1,36 +1,5 @@
 {
   "dummy": {
-    "tabs": {
-      "general": "General",
-      "notes": "Notes"
-    },
-    "groups": {
-      "answer": "Answer",
-      "loadFailed": "The settings could not be read."
-    },
-    "notes": {
-      "title": "Saved notes",
-      "new": "New note",
-      "newHint": "A short text the server keeps.",
-      "add": "Add",
-      "delete": "Delete note",
-      "empty": "No notes yet",
-      "emptyHint": "Write one above.",
-      "failed": "The change was not saved.",
-      "loadFailed": "The notes could not be read.",
-      "confirm": {
-        "title": "Delete this note?",
-        "body": "It is removed from the server and cannot be brought back.",
-        "cancel": "Cancel",
-        "confirm": "Delete"
-      }
-    },
-    "card": {
-      "title": "Card of another plugin",
-      "label": "Ask the server",
-      "hint": "Calls the example route with the settings above.",
-      "failed": "This card could not be loaded."
-    },
     "ping": {
       "title": "Dummy plugin",
       "description": "Calls the server side of the example plugin.",
@@ -51,6 +20,32 @@
       },
       "lines": "One per line",
       "linesHint": "Each repetition goes in a line of its own."
+    },
+    "layout": {
+      "general": "General",
+      "notes": "Notes",
+      "answer": "Answer",
+      "card": {
+        "title": "Card of another plugin",
+        "label": "Ask the server",
+        "hint": "Calls the example route with the settings above."
+      }
+    },
+    "notes": {
+      "title": "Saved notes",
+      "new": "New note",
+      "newHint": "A short text the server keeps.",
+      "add": "Add",
+      "delete": "Delete note",
+      "empty": "No notes yet",
+      "emptyHint": "Write one above.",
+      "failed": "The change was not saved.",
+      "loadFailed": "The notes could not be read.",
+      "confirm": {
+        "title": "Delete this note?",
+        "body": "It is removed from the server and cannot be brought back.",
+        "delete": "Delete"
+      }
     }
   },
   "settings": {

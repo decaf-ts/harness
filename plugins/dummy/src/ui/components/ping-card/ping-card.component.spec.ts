@@ -19,8 +19,8 @@ it("draws the ping as one row of a card, on the address and token of the applica
   const fixture = TestBed.createComponent(DcfHarnessDummyPingCardComponent);
   fixture.detectChanges();
   const root = fixture.nativeElement as HTMLElement;
-  expect(root.querySelector('[data-testid="settings-card-title"]')!.textContent!.trim()).toBe("dummy.card.title");
-  root.querySelector<HTMLElement>('[data-testid="settings-item"] ngx-decaf-harness-dummy-ping button')!.click();
+  expect(root.querySelector('[data-testid="settings-card-title"]')!.textContent!.trim()).toBe("dummy.layout.card.title");
+  root.querySelector<HTMLElement>('[data-testid="settings-item"] button')!.click();
   await vi.waitFor(() => {
     fixture.detectChanges();
     expect(root.querySelector('[role="status"]')!.textContent!.trim()).toBe("HI\nHI");

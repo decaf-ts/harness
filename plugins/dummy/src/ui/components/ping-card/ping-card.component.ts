@@ -3,12 +3,17 @@
  * @description The card a plugin adds to the settings page of another one.
  * @summary It gets no input from the page: the address and the token come from the application.
  */
-import { ChangeDetectionStrategy, Component, computed, inject, input, model } from "@angular/core";
-import { Dynamic, generateRandomValue, mergeTheme } from "@decaf-ts/for-angular";
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, signal } from "@angular/core";
+import { DcfButtonComponent, DcfTranslatePipe, Dynamic, generateRandomValue, mergeTheme } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
+import {
+  DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsItemComponent,
+  harnessSettingsRowTheme,
+  harnessSettingsRowsClass,
+} from "@decaf-ts/harness-core/ui";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
-import { DcfHarnessDummyPingComponent } from "../ping/ping.component";
+import { ping } from "../../transport/ping.client";
 import type { IDummyPingCardTheme } from "./theme";
 import { dummyPingCardTheme } from "./theme";
 
@@ -21,7 +26,7 @@ import { dummyPingCardTheme } from "./theme";
 @Component({
   selector: "ngx-decaf-harness-dummy-ping-card",
   standalone: true,
-  imports: [DcfHarnessDummyPingComponent, DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent],
+  imports: [DcfButtonComponent, DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent, DcfTranslatePipe],
   templateUrl: "./ping-card.component.html",
   styleUrl: "./ping-card.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,6 +46,22 @@ export class DcfHarnessDummyPingCardComponent implements IDecafComponent {
   /** Shared contract; the card inside follows the palette of the media service. */
   readonly enableDarkMode = input(true);
 
-  protected readonly apiBaseUrl = inject(HARNESS_UI_API_BASE);
-  protected readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true })?.();
+  protected readonly rowTheme = harnessSettingsRowTheme;
+  protected readonly rowsClass = harnessSettingsRowsClass;
+  private readonly baseUrl = inject(HARNESS_UI_API_BASE);
+  private readonly token = inject(HARNESS_UI_API_TOKEN, { optional: true });
+
+  /** Last answer of the server. */
+  protected readonly reply = signal("");
+  protected readonly failed = signal(false);
+
+  /** Asks the server and shows its answer; the token is read on each call, as it may change. */
+  protected async handlePing(): Promise<void> {
+    try {
+      this.reply.set(await ping(this.baseUrl, this.token?.()));
+      this.failed.set(false);
+    } catch {
+      this.failed.set(true);
+    }
+  }
 }

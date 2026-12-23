@@ -11,39 +11,35 @@ import {
   ElementRef,
   Injector,
   type OnInit,
-  computed,
   inject,
   input,
   model,
   signal,
 } from "@angular/core";
 import {
-  DcfAlertComponent,
   DcfButtonComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
-  DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
-  mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsDeleteDialogComponent,
   DcfHarnessSettingsEmptyComponent,
   DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsRowsComponent,
   focusAfterDelete,
+  harnessSettingsFieldActionTheme,
   harnessSettingsRowTheme,
   withinLimit,
 } from "@decaf-ts/harness-core/ui";
 import { formatValidationError } from "@decaf-ts/harness/shared";
-import { DUMMY_NOTE_MAX_LENGTH, type DummyNote } from "../../models";
+import { DUMMY_NOTE_MAX_LENGTH } from "../../../shared/notes";
+import type { DummyNote } from "../../models";
 import { DUMMY_NOTES_TRANSPORT } from "../../transport/notes.transport";
-import { DcfHarnessDummyDeleteDialogComponent } from "../delete-dialog/delete-dialog.component";
-import type { IDummyNotesTheme } from "./theme";
-import { dummyNotesTheme } from "./theme";
 
 /**
  * @description List of the notes (`ngx-decaf-harness-dummy-notes`)
@@ -55,16 +51,14 @@ import { dummyNotesTheme } from "./theme";
   selector: "ngx-decaf-harness-dummy-notes",
   standalone: true,
   imports: [
-    DcfAlertComponent,
     DcfButtonComponent,
-    DcfHarnessDummyDeleteDialogComponent,
     DcfHarnessSettingsCardComponent,
+    DcfHarnessSettingsDeleteDialogComponent,
     DcfHarnessSettingsEmptyComponent,
     DcfHarnessSettingsItemComponent,
     DcfHarnessSettingsRowsComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
-    DcfSpinnerComponent,
     DcfTranslatePipe,
     SlicePipe,
   ],
@@ -77,9 +71,6 @@ export class DcfHarnessDummyNotesComponent implements OnInit, IDecafComponent {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  /** Consumer theme override. */
-  readonly theme = input<Partial<IDummyNotesTheme>>();
-  protected readonly resolvedTheme = computed(() => mergeTheme<IDummyNotesTheme>(dummyNotesTheme, this.theme()));
   /** Caller-provided classes, on the card. */
   readonly className = input("");
   /** Unique component instance id. */
@@ -91,6 +82,7 @@ export class DcfHarnessDummyNotesComponent implements OnInit, IDecafComponent {
   /** Shared contract; the card inside follows the palette of the media service. */
   readonly enableDarkMode = input(true);
 
+  protected readonly addTheme = harnessSettingsFieldActionTheme;
   protected readonly rowTheme = harnessSettingsRowTheme;
   protected readonly maxLength = DUMMY_NOTE_MAX_LENGTH;
   /** The notes, `null` until they are read. */
@@ -105,20 +97,14 @@ export class DcfHarnessDummyNotesComponent implements OnInit, IDecafComponent {
   protected readonly asking = signal<DummyNote | null>(null);
 
   ngOnInit(): void {
-    void this.load();
-  }
-
-  /** Reads the notes. */
-  protected async load(): Promise<void> {
-    await this.run(() => this.transport.list());
+    void this.run();
   }
 
   /** Adds the note typed, which stays in the field when the server refuses it. */
-  protected async handleAdd(event: Event): Promise<void> {
+  protected handleAdd(event: Event): void {
     event.preventDefault();
     const text = this.text().trim();
-    if (!text || this.busy()) return;
-    if (await this.run(() => this.transport.add(text))) this.text.set("");
+    if (text && !this.busy()) void this.run(() => this.transport.add(text), () => this.text.set(""));
   }
 
   /** Deletes the note of the question, once it was confirmed. */
@@ -132,16 +118,18 @@ export class DcfHarnessDummyNotesComponent implements OnInit, IDecafComponent {
     focusAfterDelete(this.injector, host, "dummy-note-delete", index, () => host.querySelector<HTMLElement>('input[name="dummy-note"]'));
   }
 
-  /** One request, whose answer is the list; says whether it was done. */
-  private async run(request: () => Promise<DummyNote[]>): Promise<boolean> {
+  /**
+   * One request, whose answer is the list. Without one it reads the list, which is also what Retry does: a change that failed is
+   * asked for again by the user, on the list as it is now.
+   */
+  protected async run(request = (): Promise<DummyNote[]> => this.transport.list(), done?: () => void): Promise<void> {
     this.busy.set(true);
-    this.error.set("");
     try {
       this.notes.set(await withinLimit(request()));
-      return true;
+      this.error.set("");
+      done?.();
     } catch (error: unknown) {
       this.error.set(formatValidationError(error));
-      return false;
     } finally {
       this.busy.set(false);
     }

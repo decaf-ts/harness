@@ -4,7 +4,7 @@
  */
 import { InjectionToken, inject } from "@angular/core";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
-import type { DummyNotesTransport } from "../models";
+import type { DummyNotesTransport } from "../../shared/notes";
 import { DummyNotesClient } from "./notes.client";
 
 /**

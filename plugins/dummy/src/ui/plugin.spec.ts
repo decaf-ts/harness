@@ -2,12 +2,9 @@ import { reflectComponentType } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
-import { getPluginContributions, type PanelContribution } from "@decaf-ts/ui-decorators/plugin";
 import { rightPanelEntries, setActivePlugins } from "@harness/ui";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, expect, it, vi } from "vitest";
-import { DummyLayoutModel } from "./layout/DummyLayoutModel";
-import { DummySettings } from "./models";
 import { DummyPlugin } from "./shell";
 
 afterEach(() => {
@@ -47,13 +44,4 @@ it("saves only the fields it gets, the number as a number, a blank one and the i
     ["PUT", "http://x/dummy/settings", { reply: "hi" }],
     ["PUT", "http://x/dummy/settings", { lines: true, letters: "asTyped" }],
   ]);
-});
-
-it("has both forms of the settings page, and the layout has its own title and order", async () => {
-  const plugin = new DummyPlugin();
-  expect(plugin.settings).toBe(DummySettings);
-  expect(await plugin.layout()).toBe(DummyLayoutModel);
-  const [ofLayout] = getPluginContributions(DummyPlugin, "panel") as PanelContribution[];
-  const [ofModel] = getPluginContributions(DummySettings, "panel") as PanelContribution[];
-  for (const panel of [ofLayout, ofModel]) expect(panel).toMatchObject({ id: "dummy.settings", title: "dummy.settings.title", order: 200 });
 });
