@@ -13,9 +13,15 @@ export interface IHarnessSettingsPageTheme {
   readonly panel: string;
 }
 
+/**
+ * Class of a column of cards, with the space between them: the tabs of General, and any component of a layout that draws more than
+ * one card.
+ */
+export const harnessSettingsCardsClass = "flex w-full flex-col gap-6";
+
 export const harnessSettingsPageTheme = {
   root: "flex w-full flex-col text-sm text-[var(--dcf-harness-fg)]",
   title: "mb-4!",
   hiddenTitle: "sr-only",
-  panel: "flex w-full flex-col gap-6 pt-6",
+  panel: `${harnessSettingsCardsClass} pt-6`,
 } as const satisfies IHarnessSettingsPageTheme;

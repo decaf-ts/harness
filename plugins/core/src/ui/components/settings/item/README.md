@@ -16,6 +16,7 @@
   `required` (mark only), `theme`, `className`. `[itemText]` projects more lines under the helper.
 - A row of a list (Hooks, Skills, Commands): `[theme]="harnessSettingsRowTheme"`, inside a list with
   `harnessSettingsRowsClass`.
+- A field with a button beside it (add one more to a list): `[theme]="harnessSettingsFieldActionTheme"`, the field first.
 - Accessible name: after each render the row sets `aria-labelledby` and adds its helper to
   `aria-describedby` on the first control inside it, and points the label `for` at that control.
   A control with several focusable parts (the theme menus) names its own parts.

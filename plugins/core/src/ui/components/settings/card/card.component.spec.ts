@@ -8,10 +8,15 @@ import { harnessSettingsCardTheme } from "./theme";
 
 @Component({
   imports: [DcfHarnessSettingsCardComponent],
-  template: `<ngx-decaf-harness-settings-card [title]="title()" [theme]="theme()"><p id="row">Row</p></ngx-decaf-harness-settings-card>`,
+  template: `<ngx-decaf-harness-settings-card
+    [title]="title()" [theme]="theme()" [loading]="loading()" [error]="error()" errorTitle="failed" (retryEvent)="retries = retries + 1"
+  ><p id="row">Row</p></ngx-decaf-harness-settings-card>`,
 })
 class HostComponent {
   readonly title = signal<string | undefined>("Branding");
+  readonly loading = signal(false);
+  readonly error = signal("");
+  retries = 0;
   readonly theme = signal<Record<string, string> | undefined>(undefined);
 }
 
@@ -54,5 +59,20 @@ describe("DcfHarnessSettingsCardComponent", () => {
     fixture.detectChanges();
     expect(root.querySelector('[data-testid="settings-card-body"]')!.className).toBe("text-lg");
     expect(root.querySelector(".dcf-card")!.classList).toContain(harnessSettingsCardTheme.card);
+  });
+
+  it("draws a wait in the place of the content, and a failure under it with Retry", () => {
+    const { loading, error } = fixture.componentInstance;
+    loading.set(true);
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="settings-card-loading"] ngx-decaf-spinner')).not.toBeNull();
+    expect(root.querySelector("#row")).toBeNull();
+    loading.set(false);
+    error.set("offline");
+    fixture.detectChanges();
+    const alert = root.querySelector<HTMLElement>('[data-testid="settings-card-error"]')!;
+    expect([alert.querySelector('[role="alert"]')!.textContent, !!root.querySelector("#row")]).toEqual([expect.stringMatching(/failed[\s\S]*offline/), true]);
+    alert.querySelector<HTMLElement>('[data-testid="settings-card-retry"] button')!.click();
+    expect(fixture.componentInstance.retries).toBe(1);
   });
 });

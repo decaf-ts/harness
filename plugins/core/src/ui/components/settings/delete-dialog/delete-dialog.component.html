@@ -1,0 +1,39 @@
+<ngx-decaf-harness-modal
+  [open]="open()"
+  (openChange)="open.set($event)"
+  [title]="title() | translate"
+  [className]="className()"
+  [closeOnEscape]="!busy()"
+  data-testid="settings-delete-dialog"
+>
+  <ngx-decaf-harness-modal-section>
+    <p [class]="resolvedTheme().body">{{ text() | translate }}</p>
+    @if (name()) {
+      <p [class]="resolvedTheme().name" data-testid="settings-delete-dialog-name">{{ name() }}</p>
+    }
+  </ngx-decaf-harness-modal-section>
+  <div dcfModalFooter [class]="resolvedTheme().footer">
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      data-modal-autofocus
+      data-testid="settings-delete-dialog-cancel"
+      [disabled]="busy()"
+      (clickEvent)="open.set(false)"
+    >
+      {{ "settings.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="danger"
+      data-testid="settings-delete-dialog-confirm"
+      [disabled]="busy()"
+      (clickEvent)="handleConfirm()"
+    >
+      @if (busy()) {
+        <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+      }
+      {{ confirmLabel() | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

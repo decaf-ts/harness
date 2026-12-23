@@ -24,12 +24,16 @@ export { HarnessBrandingAssetRowComponent } from "./components/settings/asset-ro
 export { DcfHarnessSettingsCardComponent } from "./components/settings/card/card.component";
 export { harnessSettingsCardSurfaceClass } from "./components/settings/card/theme";
 export type { IHarnessSettingsCardTheme } from "./components/settings/card/theme";
+export { DcfHarnessSettingsDeleteDialogComponent } from "./components/settings/delete-dialog/delete-dialog.component";
+export type { IHarnessSettingsDeleteDialogTheme } from "./components/settings/delete-dialog/theme";
 export { DcfHarnessSettingsEmptyComponent } from "./components/settings/empty/empty.component";
 export type { IHarnessSettingsEmptyTheme } from "./components/settings/empty/theme";
 export { DcfHarnessSettingsFormComponent } from "./components/settings/form/form.component";
+export { DcfHarnessSettingsGroupComponent } from "./components/settings/group/group.component";
 export { DcfHarnessSettingsItemComponent } from "./components/settings/item/item.component";
 export type { IHarnessSettingsItemTheme } from "./components/settings/item/theme";
-export { harnessSettingsRowTheme, harnessSettingsRowsClass } from "./components/settings/item/theme";
+export { harnessSettingsFieldActionTheme, harnessSettingsRowTheme, harnessSettingsRowsClass } from "./components/settings/item/theme";
+export { harnessSettingsCardsClass } from "./components/settings/page/theme";
 export { DcfHarnessSettingsRowsComponent } from "./components/settings/rows/rows.component";
 export type { IHarnessSettingsRowsTheme } from "./components/settings/rows/theme";
 export { DcfHarnessSettingsPreviewComponent } from "./components/settings/preview/preview.component";

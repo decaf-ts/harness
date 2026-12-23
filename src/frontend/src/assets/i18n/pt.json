@@ -598,6 +598,11 @@
       }
     },
     "settings": {
+    "card": {
+      "failed": "Algo falhou.",
+      "loadFailed": "Não foi possível ler as configurações."
+    },
+    "cancel": "Cancelar",
       "title": "Configurações",
       "subtitle": "Preferências globais. As opções específicas de cada sessão ficam com a conversa.",
       "back": "Voltar à conversa",

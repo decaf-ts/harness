@@ -3,7 +3,7 @@
  * @description Card of one group of settings.
  * @summary Owns the card layout of the settings: the title of the group above the card and a content
  * area without inset, so the rows and their dividers reach both card edges. Select panels and
- * menus open past the card. The rows are `ngx-decaf-harness-settings-item`.
+ * menus open past the card. It also draws the wait and the failure of its content. The rows are `ngx-decaf-harness-settings-item`.
  */
 import {
   ChangeDetectionStrategy,
@@ -14,11 +14,15 @@ import {
   inject,
   input,
   model,
+  output,
   untracked,
 } from "@angular/core";
 import {
   AngularEngineKeys,
+  DcfAlertComponent,
+  DcfButtonComponent,
   DcfCardComponent,
+  DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -38,7 +42,7 @@ import { harnessSettingsCardTheme } from "./theme";
 @Component({
   selector: "ngx-decaf-harness-settings-card",
   standalone: true,
-  imports: [DcfCardComponent, DcfTranslatePipe],
+  imports: [DcfAlertComponent, DcfButtonComponent, DcfCardComponent, DcfSpinnerComponent, DcfTranslatePipe],
   templateUrl: "./card.component.html",
   styleUrl: "./card.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,6 +62,14 @@ export class DcfHarnessSettingsCardComponent implements IDecafComponent {
 
   /** Title of the group over the card, as text or translation key; none is drawn while it is empty. */
   readonly title = input<string | undefined>();
+  /** Whether the content is still being read: a wait takes its place. */
+  readonly loading = input(false);
+  /** Why something failed, already in the language of the user; shown under the content with Retry. */
+  readonly error = input("");
+  /** What failed, as a translation key. */
+  readonly errorTitle = input("settings.card.failed");
+  /** Retry was pressed. */
+  readonly retryEvent = output<void>();
   /** Caller-provided classes joined to the card. */
   readonly className = input("");
   /** Unique component instance id. */

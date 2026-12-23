@@ -6,6 +6,8 @@ adds its own card only when it brings its title too (a layout with `static ownCa
 
 - Inputs: `title` (text or translation key, small and muted, an `h2` that names the region; nothing is drawn while empty, which is
   how a page without groups looks), `theme`, `className`.
+- `loading` draws a wait in the place of the content. `error` (text of the reason) and `errorTitle` (key of what failed) draw the
+  failure under the content, with Retry: `(retryEvent)`. A card never brings its own wait or failure.
 - Composes `ngx-decaf-card`.
 - **Do not regress:** the content area has no inset, so rows and dividers reach both edges. Content
   that is not a row brings its own `px-6`.
