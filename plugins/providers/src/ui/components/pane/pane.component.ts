@@ -3,7 +3,7 @@
  * @description Header and save notice of the selected provider.
  * @summary The right position of the providers section holds the form of the model; this component
  * gives what no model does around it. `part="header"`: name (renamed in place), switch, connection
- * test, the menu with Rename and Delete and the confirmation of a removal. `part="status"`: the save
+ * test, Cancel on a new provider, the menu with Rename and Delete and the confirmation of a removal. `part="status"`: the save
  * notice, the failed save with its retry and the failure of an action.
  */
 import {
@@ -146,6 +146,13 @@ export class DcfHarnessProvidersPaneComponent implements IDecafComponent {
       this.state.patch({ label: typed });
   }
 
+  /** Drops the new provider. A rename in progress goes with it, or it would rename the next one. */
+  protected cancel(): void {
+    this.renaming.set(null);
+    this.state.discardDraft();
+    this.focusTab();
+  }
+
   /** Asks with the sessions that run on the provider, and removes only on confirm. */
   protected async askRemoval(): Promise<void> {
     this.menuOpen.set(false);
@@ -192,11 +199,21 @@ export class DcfHarnessProvidersPaneComponent implements IDecafComponent {
     return role === "confirm";
   }
 
-  /** The tabs are in the other position of the section. */
+  /**
+   * Focuses the selected tab, or the Add provider button when the list is empty. Both are in other
+   * positions of the section; the search stays on this page, as the outlet keeps earlier ones.
+   */
   private focusTab(): void {
-    const page = this.host.nativeElement.ownerDocument;
+    const page: ParentNode =
+      this.host.nativeElement.closest(".ion-page") ?? this.host.nativeElement.ownerDocument;
     const id = this.state.selectedId();
-    setTimeout(() => page.querySelector<HTMLElement>(`[data-testid="provider-tab-${id}"] button`)?.focus());
+    const add = this.translate.instant("harness.ai.providers.addProvider");
+    setTimeout(() => {
+      const target = id
+        ? page.querySelector<HTMLElement>(`[data-testid="provider-tab-${id}"] button`)
+        : [...page.querySelectorAll("button")].find((button) => button.textContent?.trim() === add);
+      target?.focus();
+    });
   }
 
   private focus(selector: string, select = false): void {

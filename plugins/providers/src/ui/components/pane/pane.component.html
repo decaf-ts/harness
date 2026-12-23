@@ -44,6 +44,21 @@
           }
           {{ "harness.ai.providers.testConnection" | translate }}
         </ngx-decaf-button>
+        @if (draft) {
+          <!-- The press keeps the focus where it is: leaving a field saves it, and that would create the draft. -->
+          <ngx-decaf-button
+            type="button"
+            fill="clear"
+            color="medium"
+            size="small"
+            data-testid="provider-cancel"
+            [disabled]="state.save().saving"
+            (mousedown)="$event.preventDefault()"
+            (clickEvent)="cancel()"
+          >
+            {{ "harness.ai.providers.cancel" | translate }}
+          </ngx-decaf-button>
+        }
         <div [class]="resolvedTheme().menuAnchor">
           <ngx-decaf-button
             type="button"

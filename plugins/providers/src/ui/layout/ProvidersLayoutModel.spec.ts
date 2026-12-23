@@ -251,6 +251,72 @@ describe('providers settings', () => {
     expect(transport['create']).not.toHaveBeenCalled();
   });
 
+  /**
+   * Presses Cancel as a browser does: unless the press is prevented, it takes the focus from the field,
+   * which fires `change` before the click.
+   */
+  const pressCancel = async (field: HTMLInputElement): Promise<void> => {
+    const button = find('[data-testid="provider-cancel"] button')!;
+    if (button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))) {
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+      field.dispatchEvent(new Event('blur'));
+    }
+    button.click();
+    await settle();
+  };
+  /** Types without leaving the field. */
+  const keyIn = async (field: HTMLInputElement, value: string): Promise<void> => {
+    field.value = value;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+  };
+
+  it('cancels the new provider of an empty list: nothing is created and the empty state returns', async () => {
+    await open();
+    await press(en['harness'].ai.providers.addProvider);
+    await keyIn(input('baseUrl'), 'acme.test/v1');
+    await pressCancel(input('baseUrl'));
+    await until(() => expect(find('[data-testid="provider-empty"]')).not.toBeNull());
+    expect(find('[role="tab"]')).toBeNull();
+    expect(find('form')!.hidden).toBe(true);
+    expect(find('[data-testid="provider-cancel"]')).toBeNull();
+    expect(transport['create']).not.toHaveBeenCalled();
+    expect(transport['update']).not.toHaveBeenCalled();
+    await until(() => expect(document.activeElement?.textContent?.trim()).toBe(en['harness'].ai.providers.addProvider));
+    await press(en['harness'].ai.providers.addProvider);
+    expect(input('baseUrl').value).toBe('');
+  });
+
+  it('cancels back to the saved provider, which keeps its address and its name', async () => {
+    await open(provider('acme'));
+    expect(find('[data-testid="provider-cancel"]')).toBeNull();
+    await press(en['harness'].ai.providers.addProvider);
+    await click('provider-menu');
+    await click('provider-rename');
+    await keyIn(find<HTMLInputElement>('input[name="provider-name"]')!, 'Half typed');
+    await keyIn(input('baseUrl'), 'other.test/v1');
+    await pressCancel(input('baseUrl'));
+    expect(tabs()).toEqual(['Provider acme']);
+    expect(find('input[name="provider-name"]')).toBeNull();
+    expect(input('baseUrl').value).toBe('https://acme.test/v1');
+    await until(() => expect(document.activeElement).toBe(find('[role="tab"]')));
+    expect(transport['create']).not.toHaveBeenCalled();
+    expect(transport['update']).not.toHaveBeenCalled();
+  });
+
+  it('turns Cancel off while the new provider is being created', async () => {
+    let create!: () => void;
+    const served = transport['create'].getMockImplementation() as (body: object) => unknown;
+    transport['create'].mockImplementationOnce((body) => new Promise((resolve) => (create = () => resolve(served(body)))));
+    await open();
+    await press(en['harness'].ai.providers.addProvider);
+    await type(input('baseUrl'), 'acme.test/v1');
+    expect(find<HTMLButtonElement>('[data-testid="provider-cancel"] button')!.disabled).toBe(true);
+    create();
+    await until(() => expect(find('[data-testid="provider-cancel"]')).toBeNull());
+    expect(tabs()).toEqual([en['harness'].ai.providers.newProvider]);
+  });
+
   it('saves a field when it is left, one request at a time, the newest values last', async () => {
     let answer!: () => void;
     const served = transport['update'].getMockImplementation() as (id: string, body: object) => unknown;

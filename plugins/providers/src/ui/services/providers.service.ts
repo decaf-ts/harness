@@ -346,6 +346,7 @@ export class DcfHarnessProvidersService {
   discardDraft(): void {
     if (this.creation || !this.draft()) return;
     this.request = undefined;
+    this.asking.delete(DRAFT_PROVIDER);
     this.draft.set(null);
     this.forget(DRAFT_PROVIDER);
     if (this.selectedId() === DRAFT_PROVIDER) this.open(this.providers()[0]?.id ?? "");

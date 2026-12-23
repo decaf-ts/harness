@@ -80,7 +80,7 @@ settings page).
 | Position | What it is |
 |:--|:--|
 | Left | `DcfHarnessProvidersListComponent`: the providers as tabs, each with a dot: ready, needs setup or turned off |
-| Right, header | `DcfHarnessProvidersPaneComponent`: name (renamed in place), switch, "Test connection", menu with Rename and Delete |
+| Right, header | `DcfHarnessProvidersPaneComponent`: name (renamed in place), switch, "Test connection", "Cancel" on a new provider, menu with Rename and Delete |
 | Right, form | the model `CustomProvider` (base URL, API format, key) drawn by the renderer (`ngx-decaf-crud-form`), with `ProvidersFormHandler` |
 | Right, models | `DcfHarnessProvidersModelsComponent`; its window is the model `CustomProviderModel` |
 | Right, notices | the pane: save notice, failed save |
@@ -88,7 +88,7 @@ settings page).
 There is no save button: a field saves when it is left or on Enter, a switch, a select, the order and a model
 at once, one request per provider at a time (the save queue of the settings,
 `DcfHarnessSettingsSaveQueueService`). A new provider is a draft until its address is valid, then it is created by itself;
-leaving before that discards it. A stored key does
+leaving before that discards it, and so does "Cancel", which is off while the creation runs. A stored key does
 not follow the address to another host: the address waits until the key is typed. A typed key is sent with the
 address it was typed for (`apiKeyOrigin`), and dropped when the address moves to another host; the server
 refuses one that does not match.
