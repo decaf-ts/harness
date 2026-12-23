@@ -41,9 +41,9 @@ export const harnessProvidersListTheme = {
   tab: `${ITEM} justify-between border border-transparent aria-selected:border-[var(--dcf-harness-color-border)] aria-selected:bg-[var(--dcf-harness-interactive-hover)]`,
   tabName: "min-w-0 truncate",
   dot: {
-    ready: "size-2 shrink-0 rounded-full bg-success-600",
-    missing: "size-2 shrink-0 rounded-full bg-warning-500",
-    off: "size-2 shrink-0 rounded-full bg-gray-400 dark:bg-gray-500",
+    ready: "size-2 shrink-0 rounded-full bg-success-700",
+    missing: "size-2 shrink-0 rounded-full bg-warning-600",
+    off: "size-2 shrink-0 rounded-full bg-gray-500",
   },
   panel: "flex min-w-0 flex-1 flex-col gap-4 p-4 md:p-6",
   header: "flex flex-wrap items-center gap-2",

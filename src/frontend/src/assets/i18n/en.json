@@ -483,7 +483,8 @@
         "cancel": "Cancel",
         "deleteModel": "Delete model",
         "deleteModelTitle": "Delete model",
-        "deleteModelMessage": "Delete {model} from this provider?"
+        "deleteModelMessage": "Delete {model} from this provider?",
+        "lastModel": "A provider needs at least one model. Turn it off, or delete the provider."
       },
       "budget": {
         "title": "Budgets & caps",

@@ -30,20 +30,18 @@
   </div>
 
   @if (state.loadError(); as message) {
-    <div [class]="theme.actions" role="alert" data-testid="provider-load-error">
-      <p [class]="theme.error">
-        {{ "harness.ai.providers.loadError" | translate: { message: message } }}
-      </p>
-      <ngx-decaf-button
-        type="button"
-        fill="outline"
-        size="small"
-        data-testid="provider-retry"
-        (clickEvent)="state.load()"
-      >
+    <ngx-decaf-alert
+      data-testid="provider-load-error"
+      color="danger"
+      [closable]="false"
+      [animated]="false"
+      [translatable]="false"
+      [message]="'harness.ai.providers.loadError' | translate: { message: message }"
+    >
+      <ngx-decaf-button type="button" fill="outline" size="small" data-testid="provider-retry" (clickEvent)="state.load()">
         {{ "settings.retry" | translate }}
       </ngx-decaf-button>
-    </div>
+    </ngx-decaf-alert>
   }
 
   @if (state.loading() && !state.entries().length) {
@@ -54,12 +52,12 @@
       [label]="'main.loading' | translate"
     />
   } @else if (!state.entries().length && !state.loadError()) {
-    <ngx-decaf-card size="blank">
-      <div [class]="theme.panel" data-testid="provider-empty">
-        <p [class]="theme.name">{{ "harness.ai.providers.emptyRecords" | translate }}</p>
-        <p [class]="theme.muted">{{ "harness.ai.providers.emptyRecordsHint" | translate }}</p>
-      </div>
-    </ngx-decaf-card>
+    <ngx-decaf-empty-state
+      data-testid="provider-empty"
+      title="harness.ai.providers.emptyRecords"
+      subtitle="harness.ai.providers.emptyRecordsHint"
+      [showIcon]="false"
+    />
   } @else if (state.entries().length) {
     <ngx-decaf-card size="blank" [className]="theme.card">
       <div [class]="theme.side">
@@ -106,8 +104,8 @@
               <div
                 [class]="theme.name"
                 data-rename
-                (keydown.enter)="endRename(true)"
-                (keydown.escape)="endRename(false)"
+                (keydown.enter)="endRename(true, true)"
+                (keydown.escape)="endRename(false, true)"
                 (focusout)="endRename(true)"
               >
                 <ngx-decaf-input
@@ -224,14 +222,18 @@
             }
           </div>
           @if (state.save().error; as message) {
-            <div [class]="theme.actions" role="alert" data-testid="provider-save-error">
-              <p [class]="theme.error">
-                {{ "harness.ai.providers.submitError" | translate: { message: message } }}
-              </p>
+            <ngx-decaf-alert
+              data-testid="provider-save-error"
+              color="danger"
+              [closable]="false"
+              [animated]="false"
+              [translatable]="false"
+              [message]="'harness.ai.providers.submitError' | translate: { message: message }"
+            >
               <ngx-decaf-button type="button" fill="outline" color="danger" size="small" data-testid="provider-save-retry" (clickEvent)="state.retry()">
                 {{ "settings.retry" | translate }}
               </ngx-decaf-button>
-            </div>
+            </ngx-decaf-alert>
           }
           @if (state.failure(); as message) {
             <p [class]="theme.error" role="alert" data-testid="provider-action-error">

@@ -8,6 +8,7 @@
  */
 import { Injectable, computed, inject, signal } from "@angular/core";
 import type { FormGroup } from "@angular/forms";
+import { HarnessError } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
 import { providerAddress, providerHostChanged } from "../../shared/address";
 import type {
@@ -26,6 +27,21 @@ import { PROVIDERS_TRANSPORT } from "../transport/providers.transport";
 export interface ProviderFormRef {
   /** Group of the form; its fields register after the form itself. */
   readonly formGroup?: FormGroup;
+}
+
+/** Longest a save may take before the queue of its provider moves on. */
+const SAVE_LIMIT_MS = 30_000;
+
+/** Fails a request the server does not answer, so that one hung save does not stop the next ones. */
+function bounded<T>(request: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new HarnessError(`The server did not answer in ${SAVE_LIMIT_MS / 1000} seconds.`)),
+      SAVE_LIMIT_MS
+    );
+  });
+  return Promise.race([request, limit]).finally(() => clearTimeout(timer));
 }
 
 /** Id of the draft: no stored provider can have it. */
@@ -91,7 +107,8 @@ export class DcfHarnessProvidersService {
   private readonly pending = new Map<string, ProviderUpdateRequest>();
   /** Changes the server refused: sent again with the next one, or on retry. */
   private readonly failed = new Map<string, ProviderUpdateRequest>();
-  private readonly running = new Set<string>();
+  /** The queue of each provider being saved. */
+  private readonly running = new Map<string, Promise<void>>();
   private creating = false;
 
   /** The saved providers, with the changes on the way. */
@@ -152,8 +169,14 @@ export class DcfHarnessProvidersService {
       const rows = await this.transport.list();
       this.server.clear();
       rows.forEach((row) => this.server.set(row.id, row));
+      const before = this.current();
       this.providers.set(rows.map((row) => this.overlay(row)));
-      if (!this.current()) this.open(this.entries()[0]?.id ?? "");
+      const after = this.current();
+      if (!after) this.open(this.entries()[0]?.id ?? "");
+      // Changed elsewhere and nothing waits to be saved: the form is filled again, or leaving
+      // the section would write the old values back.
+      else if (before && !this.running.has(after.id) && !this.failed.has(after.id) &&
+        (before.baseUrl !== after.baseUrl || before.protocol !== after.protocol)) this.open(after.id);
     } catch (error) {
       this.loadError.set(reasonOf(error));
     } finally {
@@ -204,7 +227,8 @@ export class DcfHarnessProvidersService {
    * @method
    */
   commitForm(): void {
-    const group = this.form?.formGroup;
+    // The fields register after the form: until they do, it holds nothing to save.
+    const group = this.form?.formGroup?.get("baseUrl") ? this.form.formGroup : undefined;
     const row = this.entries().find(({ id }) => id === this.formOwner);
     if (!group || !row) return;
     const patch: ProviderUpdateRequest = {};
@@ -259,6 +283,11 @@ export class DcfHarnessProvidersService {
     void this.run(id);
   }
 
+  /** Resolves once the changes of a provider have been sent. */
+  async settled(id = this.selectedId()): Promise<void> {
+    await this.running.get(id);
+  }
+
   /** Sends again what the server refused. */
   retry(): void {
     const id = this.selectedId();
@@ -271,6 +300,8 @@ export class DcfHarnessProvidersService {
     const id = this.selectedId();
     if (id === DRAFT_PROVIDER || this.tests()[id] === null) return;
     this.tests.update((tests) => ({ ...tests, [id]: null }));
+    // What was just typed is tested, not what was saved before it.
+    await this.settled(id);
     const result = await this.transport.test(id).catch((error: unknown) => ({
       ok: false,
       providerId: id,
@@ -287,6 +318,7 @@ export class DcfHarnessProvidersService {
     const key = `${id} ${model}`;
     if (id === DRAFT_PROVIDER || this.modelTests()[key] === null) return;
     this.modelTests.update((tests) => ({ ...tests, [key]: null }));
+    await this.settled(id);
     const result = await this.transport.testModel(id, model).catch((error: unknown) => ({
       ok: false,
       providerId: id,
@@ -342,6 +374,8 @@ export class DcfHarnessProvidersService {
   }
 
   private open(id: string): void {
+    // The form on screen belongs to the provider before, until the next one is drawn.
+    this.form = undefined;
     this.selectedId.set(id);
     this.formOwner = id;
     this.sentKey = "";
@@ -376,15 +410,22 @@ export class DcfHarnessProvidersService {
   }
 
   /** Sends the waiting changes of one provider, one request at a time. */
-  private async run(id: string): Promise<void> {
-    if (this.running.has(id)) return;
-    this.running.add(id);
+  private run(id: string): Promise<void> {
+    let queue = this.running.get(id);
+    if (!queue) {
+      queue = this.drain(id);
+      this.running.set(id, queue);
+    }
+    return queue;
+  }
+
+  private async drain(id: string): Promise<void> {
     let error = "";
     this.setSave(id, { saving: true });
     for (let patch = this.pending.get(id); patch; patch = this.pending.get(id)) {
       this.pending.delete(id);
       try {
-        const saved = await this.transport.update(id, patch);
+        const saved = await bounded(this.transport.update(id, patch));
         error = "";
         if (!this.server.has(id)) break;
         this.server.set(id, saved);
@@ -410,14 +451,14 @@ export class DcfHarnessProvidersService {
     this.setSave(DRAFT_PROVIDER, { saving: true });
     const { label, protocol, baseUrl, models, enabled, apiKey } = sent;
     try {
-      const saved = await this.transport.create({
+      const saved = await bounded(this.transport.create({
         label,
         protocol,
         baseUrl,
         models,
         enabled,
         ...(apiKey ? { apiKey } : {}),
-      });
+      }));
       const now = this.draft();
       this.server.set(saved.id, saved);
       this.providers.update((rows) => [...rows, saved]);

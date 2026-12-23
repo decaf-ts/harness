@@ -483,7 +483,8 @@
         "cancel": "Cancelar",
         "deleteModel": "Excluir modelo",
         "deleteModelTitle": "Excluir modelo",
-        "deleteModelMessage": "Excluir {model} deste provedor?"
+        "deleteModelMessage": "Excluir {model} deste provedor?",
+        "lastModel": "Um provedor precisa de ao menos um modelo. Desligue-o ou exclua o provedor."
       },
       "budget": {
         "title": "Orçamentos e limites",

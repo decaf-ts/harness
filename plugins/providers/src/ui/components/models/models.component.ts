@@ -20,8 +20,10 @@ import {
 import type { FormGroup } from "@angular/forms";
 import { IonReorder, IonReorderGroup } from "@ionic/angular";
 import {
+  DcfAlertComponent,
   DcfBadgeComponent,
   DcfButtonComponent,
+  DcfCardComponent,
   DcfCheckboxComponent,
   DcfIconComponent,
   DcfRendererComponent,
@@ -73,8 +75,10 @@ function sizeOf(tokens: number): string {
   selector: "ngx-decaf-harness-providers-models",
   standalone: true,
   imports: [
+    DcfAlertComponent,
     DcfBadgeComponent,
     DcfButtonComponent,
+    DcfCardComponent,
     DcfCheckboxComponent,
     DcfHarnessModalComponent,
     HarnessInnerAriaDirective,
@@ -114,6 +118,8 @@ export class DcfHarnessProvidersModelsComponent {
   /** The order is changed on the full list only. */
   protected readonly filtered = computed(() => this.rows().length !== this.models().length);
   protected readonly loading = signal(false);
+  /** Why the model of the window cannot be deleted. */
+  protected readonly refusal = signal("");
   /** What the last listing gave: a translation key and its values. */
   protected readonly notice = signal<{ key: string; reason?: string; count?: number } | null>(null);
 
@@ -194,6 +200,7 @@ export class DcfHarnessProvidersModelsComponent {
   }
 
   protected edit(index: number): void {
+    this.refusal.set("");
     this.state.editingModel.set({ index });
   }
 
@@ -201,6 +208,11 @@ export class DcfHarnessProvidersModelsComponent {
   protected async deleteModel(): Promise<void> {
     const open = this.window();
     if (!open?.record) return;
+    // The server refuses a saved provider with no model, and would refuse every save after it.
+    if (this.state.selectedId() !== DRAFT_PROVIDER && this.models().length === 1) {
+      this.refusal.set(this.translate.instant("harness.ai.providers.lastModel"));
+      return;
+    }
     const modal = await presentModalConfirm(
       {
         title: this.translate.instant("harness.ai.providers.deleteModelTitle"),
@@ -233,6 +245,8 @@ export class DcfHarnessProvidersModelsComponent {
     if (!provider || this.loading()) return;
     const { address } = providerAddress(provider.baseUrl);
     if (!address) return;
+    // A key just typed is on its way: the listing uses the stored one.
+    await this.state.settled();
     const asked = this.asked();
     this.loading.set(true);
     this.notice.set(null);

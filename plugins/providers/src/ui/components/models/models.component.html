@@ -41,6 +41,7 @@
   }
 
   @if (models().length) {
+    <ngx-decaf-card size="blank">
     <ion-reorder-group [class]="theme.list" [disabled]="filtered()" (ionReorderEnd)="handleDrag($event)">
       @for (row of rows(); track row.model.id) {
         @let model = row.model;
@@ -119,11 +120,18 @@
         </div>
       }
     </ion-reorder-group>
+    </ngx-decaf-card>
   } @else {
-    <p [class]="theme.empty" data-testid="provider-models-empty">
-      <ngx-decaf-icon name="info-circle" size="small" aria-hidden="true" />
-      {{ "harness.ai.providers.modelsEmpty" | translate }}
-    </p>
+    <ngx-decaf-alert
+      data-testid="provider-models-empty"
+      color="light"
+      icon="info-circle"
+      [borders]="true"
+      [closable]="false"
+      [animated]="false"
+      [translatable]="false"
+      [message]="'harness.ai.providers.modelsEmpty' | translate"
+    />
   }
 </div>
 
@@ -136,6 +144,9 @@
     <div data-testid="provider-model-window">
       <ngx-decaf-renderer [model]="open.model" [globals]="formGlobals" [handlers]="formHandlers" />
     </div>
+  }
+  @if (refusal()) {
+    <p [class]="theme.error" role="alert" data-testid="provider-model-refusal">{{ refusal() }}</p>
   }
   <div dcfModalFooter [class]="theme.footer">
     @if (window()?.record) {

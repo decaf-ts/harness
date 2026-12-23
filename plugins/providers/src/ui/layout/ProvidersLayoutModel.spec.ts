@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Component } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { TranslateParser, TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { DcfRendererComponent, I18nParser } from '@decaf-ts/for-angular';
 import { en, pt } from '../../../../../src/ui/harness/testing/catalogs';
@@ -66,6 +67,7 @@ describe('providers settings', () => {
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
+        provideRouter([]),
         provideTranslateService({ parser: { provide: TranslateParser, useClass: I18nParser } }),
         { provide: PROVIDERS_TRANSPORT, useValue: transport },
       ],
@@ -367,6 +369,48 @@ describe('providers settings', () => {
     await type(find<HTMLInputElement>('[data-testid="provider-models-search"] input')!, 'm3');
     await until(() => expect(modelIds()).toEqual(['m3']));
     expect(find<HTMLButtonElement>('[data-handle]')!.disabled).toBe(true);
+  });
+
+  it('writes nothing of one provider into another when the arrows are faster than the form', async () => {
+    await open(provider('acme'), provider('other'), provider('third'));
+    const tab = (index: number): void => {
+      all('[role="tab"]')[index].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    };
+    tab(0);
+    tab(1);
+    fixture.destroy();
+    expect(transport['update']).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing while the address is being typed', async () => {
+    await open(provider('acme'));
+    const field = input('baseUrl');
+    for (const value of ['h', 'https://ac']) {
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle();
+    }
+    expect(field.value).toBe('https://ac');
+    expect(transport['update']).not.toHaveBeenCalled();
+  });
+
+  it('tests with the key just typed, after it is saved', async () => {
+    let answer!: (value: unknown) => void;
+    transport['update'].mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await open(provider('acme'));
+    await type(input('apiKey'), 'new-key');
+    await click('provider-test');
+    expect(transport['test']).not.toHaveBeenCalled();
+    answer(provider('acme'));
+    await until(() => expect(transport['test']).toHaveBeenCalledOnce());
+  });
+
+  it('refuses to delete the only model of a saved provider', async () => {
+    await open(provider('acme', { models: [{ id: 'alpha' }] }));
+    await click('provider-model-edit');
+    await click('provider-model-delete');
+    expect(find('[data-testid="provider-model-refusal"]')!.textContent).toContain(en['harness'].ai.providers.lastModel);
+    expect(transport['update']).not.toHaveBeenCalled();
   });
 
   it('has the same texts in Portuguese', () => {

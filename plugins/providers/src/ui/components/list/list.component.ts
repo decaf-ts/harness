@@ -18,10 +18,12 @@ import {
   untracked,
 } from "@angular/core";
 import {
+  DcfAlertComponent,
   DcfButtonComponent,
   DcfCardComponent,
   DcfCheckboxComponent,
   DcfDropdownComponent,
+  DcfEmptyStateComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
   DcfRendererComponent,
@@ -48,10 +50,12 @@ import { harnessProvidersListTheme, type IHarnessProvidersListTheme } from "./th
   selector: "ngx-decaf-harness-providers-list",
   standalone: true,
   imports: [
+    DcfAlertComponent,
     DcfButtonComponent,
     DcfCardComponent,
     DcfCheckboxComponent,
     DcfDropdownComponent,
+    DcfEmptyStateComponent,
     DcfHarnessModalComponent,
     HarnessInnerAriaDirective,
     DcfHarnessProvidersModelsComponent,
@@ -106,8 +110,12 @@ export class DcfHarnessProvidersListComponent implements OnInit, OnDestroy {
     this.state.commitForm();
   }
 
+  /** A select has no native change event. A text field has one, when it is left. */
   protected handleFormEvent(event: unknown): void {
-    if ((event as { name?: unknown } | null)?.name === "changeEvent") this.commit();
+    const { name, event: source } = (event ?? {}) as { name?: unknown; event?: { target?: unknown } };
+    const target = source?.target;
+    const typed = target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement;
+    if (name === "changeEvent" && !typed) this.commit();
   }
 
   /** Arrows, Home and End move through the providers, as tabs do. */
@@ -143,11 +151,15 @@ export class DcfHarnessProvidersListComponent implements OnInit, OnDestroy {
     if (this.renaming() !== null) this.renaming.set(textOf(event));
   }
 
-  /** Takes the typed name; a blank one keeps the old name. */
-  protected endRename(save: boolean): void {
+  /**
+   * Takes the typed name; a blank one keeps the old name. From the keyboard, the focus goes back
+   * to the menu that started it.
+   */
+  protected endRename(save: boolean, refocus = false): void {
     const typed = this.renaming()?.trim();
     if (this.renaming() === null) return;
     this.renaming.set(null);
+    if (refocus) this.focus('[data-testid="provider-menu"] button');
     if (save && typed && typed !== this.state.current()?.label)
       this.state.patch({ label: typed });
   }
