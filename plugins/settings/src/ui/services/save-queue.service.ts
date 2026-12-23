@@ -105,6 +105,11 @@ export class DcfHarnessSettingsSaveQueueService {
     return this.queues.get(key)?.next?.value as T | undefined;
   }
 
+  /** What is being sent under a key and not answered yet. */
+  sending<T>(key: string): T | undefined {
+    return this.queues.get(key)?.sending?.value as T | undefined;
+  }
+
   /** The newest value of a key not answered yet: the waiting one, else the one being sent. */
   latest<T>(key: string): T | undefined {
     const queue = this.queues.get(key);

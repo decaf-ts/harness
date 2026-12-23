@@ -214,7 +214,10 @@ describe('providers settings', () => {
       enabled: true,
     });
     await type(input('apiKey'), 'typed-key');
-    expect(transport['update']).toHaveBeenLastCalledWith('new', { apiKey: 'typed-key' });
+    expect(transport['update']).toHaveBeenLastCalledWith('new', {
+      apiKey: 'typed-key',
+      apiKeyOrigin: 'https://acme.test/v1',
+    });
     await until(() => expect(input('apiKey').value).toBe(''));
     await addModel('alpha', { contextWindow: '64000' });
     expect(transport['update']).toHaveBeenLastCalledWith('new', { models: [{ id: 'alpha', contextWindow: 64000 }] });
@@ -269,7 +272,11 @@ describe('providers settings', () => {
     await flip(switchOf('provider-enabled'));
     expect(transport['update']).toHaveBeenLastCalledWith('acme', { enabled: false });
     await type(input('apiKey'), 'new-key');
-    expect(transport['update']).toHaveBeenLastCalledWith('acme', { baseUrl: 'https://moved.test/v1', apiKey: 'new-key' });
+    expect(transport['update']).toHaveBeenLastCalledWith('acme', {
+      baseUrl: 'https://moved.test/v1',
+      apiKey: 'new-key',
+      apiKeyOrigin: 'https://moved.test/v1',
+    });
     expect(input('apiKey').value).toBe('');
   });
 
@@ -322,6 +329,24 @@ describe('providers settings', () => {
     const row = find('[data-model="gamma"]')!.textContent!;
     expect(row).toContain('500K');
     expect(row).toContain(en['harness'].ai.providers.vision);
+  });
+
+  it('waits for the draft being created before asking for its models', async () => {
+    let create!: () => void;
+    const served = transport['create'].getMockImplementation() as (body: object) => unknown;
+    transport['create'].mockImplementationOnce((body) => new Promise((resolve) => (create = () => resolve(served(body)))));
+    transport['models'].mockResolvedValue({ supported: true, models: [{ id: 'alpha' }] });
+    await open();
+    await press(en['harness'].ai.providers.addProvider);
+    await until(() => expect(input('baseUrl')).not.toBeNull());
+    await type(input('baseUrl'), 'acme.test/v1');
+    find<HTMLButtonElement>('[data-testid="provider-models-fetch"] button')!.click();
+    fixture.detectChanges();
+    expect(transport['models']).not.toHaveBeenCalled();
+    create();
+    await until(() => expect(modelIds()).toEqual(['alpha']));
+    expect(transport['models']).toHaveBeenCalledWith(expect.objectContaining({ id: 'new' }));
+    expect(transport['update']).toHaveBeenCalledWith('new', { models: [{ id: 'alpha', enabled: false }] });
   });
 
   it('drops a listing that answers after another provider was selected', async () => {

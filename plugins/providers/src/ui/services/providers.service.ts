@@ -55,10 +55,11 @@ type Row = ProviderSettingsView & { apiKey?: string };
 
 const IDLE: ProviderSaveState = { saving: false, error: "", saved: false };
 
-/** A patch without the key, which no row on screen holds. */
+/** A patch without the key and its host, which no row on screen holds. */
 function shown(patch: ProviderUpdateRequest): Partial<Row> {
   const rest = { ...patch };
   delete rest.apiKey;
+  delete rest.apiKeyOrigin;
   return rest as Partial<Row>;
 }
 
@@ -95,13 +96,25 @@ export class DcfHarnessProvidersService {
   private protocolChanges?: Subscription;
   /** Provider the form on screen was filled with. */
   private formOwner = "";
-  /** Key already sent from the form, so Enter and leaving the field send it once. */
-  private sentKey = "";
+  /**
+   * The key in the form and the address it was typed for: it is sent once, and never to another
+   * host.
+   */
+  private typed?: { key: string; origin: string };
+  /** Providers whose typed key was dropped because the address moved: their form asks again. */
+  private readonly asking = new Set<string>();
   /** The rows as the server last answered. */
   private readonly server = new Map<string, ProviderSettingsView>();
   /** Changes the server refused: sent again with the next one, or on retry. */
   private readonly failed = new Map<string, ProviderUpdateRequest>();
-  private creating = false;
+  /** Why the last refused change of a provider was refused. */
+  private readonly failures = new Map<string, string>();
+  /** The creation in progress, if any. */
+  private creation?: Promise<void>;
+  /** The create request not answered yet: a retry waits for it instead of sending another. */
+  private request?: { sent: Row; answer: Promise<ProviderSettingsView>; done: boolean };
+  /** A create failed: it may have been stored, so the list is read before another one. */
+  private doubtful = false;
 
   /** The saved providers, with the changes on the way. */
   readonly providers = signal<readonly ProviderSettingsView[]>([]);
@@ -173,16 +186,53 @@ export class DcfHarnessProvidersService {
       }
     }
     this.formOwner = "";
-    this.sentKey = "";
+    this.typed = undefined;
     this.protocolChanges?.unsubscribe();
     const group = this.form?.formGroup;
     if (!row || !group?.get("baseUrl")) return;
     group.reset({ protocol: row.protocol, baseUrl: row.baseUrl, apiKey: "" });
     this.formOwner = row.id;
+    if (this.asking.has(row.id)) this.askForKey();
     // A select has no native change event: its control says it changed.
     this.protocolChanges = group
       .get("protocol")
       ?.valueChanges.subscribe(() => this.commitForm());
+  }
+
+  /** Says on the key field that the key has to be typed for the new host. */
+  private askForKey(): void {
+    refuseField(
+      this.form?.formGroup?.get("apiKey"),
+      this.translate.instant("harness.ai.providers.keyForNewHost")
+    );
+  }
+
+  /** Empties the key field of a provider whose key was dropped, and asks for it. */
+  private dropKey(id: string): void {
+    this.asking.add(id);
+    if (this.formOwner !== id) return;
+    this.typed = undefined;
+    this.form?.formGroup?.get("apiKey")?.setValue("");
+    this.askForKey();
+  }
+
+  /**
+   * The one place a request with a key is built: a key goes only to the host it was typed for.
+   * When a merge, a retry or a draft moved the address since, the key is dropped, and with it an
+   * address the stored key does not follow.
+   */
+  private bound<T extends ProviderUpdateRequest>(id: string, change: T, stored?: ProviderSettingsView): T {
+    if (!change.apiKey) return change;
+    const target = change.baseUrl || stored?.baseUrl || "";
+    const origin = change.apiKeyOrigin || target;
+    if (!target || !providerHostChanged(origin, target))
+      return origin ? { ...change, apiKeyOrigin: origin } : change;
+    const rest = { ...change };
+    delete rest.apiKey;
+    delete rest.apiKeyOrigin;
+    if (stored?.hasCredential && providerHostChanged(stored.baseUrl, target)) delete rest.baseUrl;
+    this.dropKey(id);
+    return rest;
   }
 
   /**
@@ -237,7 +287,9 @@ export class DcfHarnessProvidersService {
 
   /** Forgets a draft the server never took. */
   discardDraft(): void {
-    if (this.creating || !this.draft()) return;
+    if (this.creation || !this.draft()) return;
+    this.request = undefined;
+    this.doubtful = false;
     this.draft.set(null);
     this.forget(DRAFT_PROVIDER);
     if (this.selectedId() === DRAFT_PROVIDER) this.open(this.providers()[0]?.id ?? "");
@@ -279,11 +331,17 @@ export class DcfHarnessProvidersService {
         if (address !== row.baseUrl) patch.baseUrl = address;
       }
     }
-    // A key goes with the address it is for, never on its own to the one before.
-    const moved = !problem && address !== row.baseUrl;
-    if (apiKey && !problem && (apiKey !== this.sentKey || moved)) {
-      this.sentKey = apiKey;
-      patch.apiKey = apiKey;
+    if (apiKey && !problem) {
+      const fresh = this.typed?.key !== apiKey;
+      if (fresh) this.typed = { key: apiKey, origin: address! };
+      else this.typed!.origin ||= address!;
+      // A key goes with the address it is for, one the server may not have taken yet included.
+      if (fresh || address !== row.baseUrl) {
+        patch.apiKey = apiKey;
+        patch.apiKeyOrigin = this.typed!.origin;
+        if (address && address !== this.server.get(row.id)?.baseUrl) patch.baseUrl = address;
+        this.asking.delete(row.id);
+      }
     }
     if (Object.keys(patch).length) this.patch(patch, row.id);
   }
@@ -297,15 +355,35 @@ export class DcfHarnessProvidersService {
    */
   patch(change: ProviderUpdateRequest, id = this.selectedId()): void {
     if (id === DRAFT_PROVIDER) {
-      this.draft.update((draft) => draft && ({ ...draft, ...change } as Row));
+      const draft = this.draft();
+      if (draft) this.draft.set(this.bound(id, { ...draft, ...change } as Row & ProviderUpdateRequest) as Row);
       void this.create();
       return;
     }
     if (!this.server.has(id)) return;
     this.replace(id, shown(change));
+    this.supersede(id, change);
+    this.send(id, change);
+  }
+
+  /**
+   * A newer value replaces a refused one. What the server refused is not sent with other changes:
+   * it waits for the retry, so a bad value cannot hold a rename or a switch.
+   */
+  private supersede(id: string, change: ProviderUpdateRequest): void {
     const refused = this.failed.get(id);
-    this.failed.delete(id);
-    this.send(id, { ...refused, ...change });
+    if (!refused) return;
+    const rest = { ...refused } as Record<string, unknown>;
+    for (const field of Object.keys(change)) delete rest[field];
+    let kept = rest as ProviderUpdateRequest;
+    // The address moved: a refused key typed for the old one goes.
+    if (change.baseUrl && kept.apiKey && providerHostChanged(kept.apiKeyOrigin ?? "", change.baseUrl)) {
+      delete kept.apiKey;
+      delete kept.apiKeyOrigin;
+      this.dropKey(id);
+    }
+    if (Object.keys(kept).length) this.failed.set(id, kept);
+    else this.failed.delete(id);
   }
 
   /** Resolves once the changes of a provider have been sent. */
@@ -327,32 +405,48 @@ export class DcfHarnessProvidersService {
 
   private async update(id: string, patch: ProviderUpdateRequest): Promise<void> {
     const key = this.queueKey(id);
+    const stored = this.server.get(id);
+    if (!stored) return;
+    const request = this.bound(id, patch, stored);
+    if (!Object.keys(request).length) {
+      this.replace(id, { baseUrl: stored.baseUrl });
+      return this.settle(id);
+    }
     try {
-      const saved = await withinLimit(this.transport.update(id, patch));
+      const saved = await withinLimit(this.transport.update(id, request));
       if (!this.server.has(id)) return;
       this.server.set(id, saved);
-      this.replace(id, this.overlay(saved));
-      if (patch.apiKey) this.clearKey(id, patch.apiKey);
-      if (!this.queue.waiting(key)) this.setSave(id, { saved: true });
+      const waiting = this.queue.waiting<ProviderUpdateRequest>(key);
+      this.replace(id, { ...saved, ...shown({ ...this.failed.get(id), ...waiting }) });
+      if (request.apiKey) this.clearKey(id, request.apiKey);
+      if (!waiting) this.settle(id);
     } catch (error) {
       if (!this.server.has(id)) return;
-      // A newer change that waits takes the refused one with it.
-      if (this.queue.waiting(key))
-        void this.queue.push(key, patch, (next) => this.update(id, next), {
-          merge: (waiting, refused) => ({ ...refused, ...waiting }),
-        });
-      else {
-        this.failed.set(id, patch);
-        this.setSave(id, { error: reasonOf(error) });
-      }
+      this.failed.set(id, { ...this.failed.get(id), ...request });
+      this.failures.set(id, reasonOf(error));
+      // What a newer change sets replaces what was just refused.
+      const waiting = this.queue.waiting<ProviderUpdateRequest>(key);
+      if (waiting) this.supersede(id, waiting);
+      else this.settle(id);
     }
+  }
+
+  /** The notice once nothing waits: saved, or why something is still refused. */
+  private settle(id: string): void {
+    this.setSave(id, this.failed.has(id) ? { error: this.failures.get(id) ?? "" } : { saved: true });
   }
 
   /** Sends again what the server refused. */
   retry(): void {
     const id = this.selectedId();
-    if (id === DRAFT_PROVIDER) void this.create();
-    else this.patch({}, id);
+    if (id === DRAFT_PROVIDER) {
+      void this.create();
+      return;
+    }
+    const refused = this.failed.get(id);
+    if (!refused) return;
+    this.failed.delete(id);
+    this.send(id, refused);
   }
 
   /** Asks the provider on screen for its models with its stored key. */
@@ -443,14 +537,23 @@ export class DcfHarnessProvidersService {
   private forget(id: string): void {
     this.queue.drop(this.queueKey(id));
     this.failed.delete(id);
+    this.failures.delete(id);
     this.saves.update((saves) =>
       Object.fromEntries(Object.entries(saves).filter(([key]) => key !== id))
     );
   }
 
+  /** The row as the server answered it, with the changes refused, on the way and waiting. */
   private overlay(row: ProviderSettingsView): ProviderSettingsView {
-    const waiting = this.queue.waiting<ProviderUpdateRequest>(this.queueKey(row.id));
-    return { ...row, ...shown({ ...this.failed.get(row.id), ...waiting }) };
+    const key = this.queueKey(row.id);
+    return {
+      ...row,
+      ...shown({
+        ...this.failed.get(row.id),
+        ...this.queue.sending<ProviderUpdateRequest>(key),
+        ...this.queue.waiting<ProviderUpdateRequest>(key),
+      }),
+    };
   }
 
   private replace(id: string, change: Partial<ProviderSettingsView>): void {
@@ -463,46 +566,90 @@ export class DcfHarnessProvidersService {
     this.saves.update((saves) => ({ ...saves, [id]: { ...IDLE, ...state } }));
   }
 
+  /** Resolves once the draft being created is stored or refused. */
+  async created(): Promise<void> {
+    await this.creation;
+  }
+
   /** Creates the draft once it has a valid address; its models may come later. */
-  private async create(): Promise<void> {
-    const sent = this.draft();
-    if (!sent || this.creating || !sent.baseUrl) return;
-    this.creating = true;
+  private create(): Promise<void> {
+    if (this.creation) return this.creation;
+    const draft = this.draft();
+    if (!draft?.baseUrl) return Promise.resolve();
     this.setSave(DRAFT_PROVIDER, { saving: true });
-    const { label, protocol, baseUrl, models, enabled, apiKey } = sent;
+    this.creation = this.attempt(draft);
+    return this.creation;
+  }
+
+  private async attempt(draft: Row): Promise<void> {
     try {
-      const saved = await withinLimit(this.transport.create({
-        label,
-        protocol,
-        baseUrl,
-        models,
-        enabled,
-        ...(apiKey ? { apiKey } : {}),
-      }));
-      const now = this.draft();
-      this.server.set(saved.id, saved);
-      this.providers.update((rows) => [...rows, saved]);
-      this.draft.set(null);
-      this.forget(DRAFT_PROVIDER);
-      this.setSave(saved.id, { saved: true });
-      if (this.selectedId() === DRAFT_PROVIDER) {
-        this.selectedId.set(saved.id);
-        this.formOwner = saved.id;
-        if (apiKey) this.clearKey(saved.id, apiKey);
+      if (!this.request && this.doubtful) {
+        // The create that failed may have been stored: that row is the draft.
+        const found = (await withinLimit(this.transport.list())).find(
+          (row) =>
+            !this.server.has(row.id) &&
+            row.label === draft.label &&
+            row.baseUrl === draft.baseUrl &&
+            row.protocol === draft.protocol
+        );
+        if (found) return this.adopt(found, { ...draft, apiKey: undefined });
       }
-      // What changed while the request ran is an edit of the new provider.
-      const later: Record<string, unknown> = {};
-      for (const field of ["label", "protocol", "baseUrl", "models", "enabled", "apiKey"] as const) {
-        if (now && now[field] !== sent[field]) later[field] = now[field];
+      if (!this.request) {
+        const { label, protocol, baseUrl, models, enabled, apiKey } = draft;
+        const request = {
+          sent: draft,
+          done: false,
+          answer: this.transport.create({
+            label,
+            protocol,
+            baseUrl,
+            models,
+            enabled,
+            ...(apiKey ? { apiKey, apiKeyOrigin: (draft as ProviderUpdateRequest).apiKeyOrigin } : {}),
+          }),
+        };
+        request.answer.finally(() => (request.done = true)).catch(() => undefined);
+        this.request = request;
       }
-      if (Object.keys(later).length) this.patch(later as ProviderUpdateRequest, saved.id);
-      this.creating = false;
+      const { answer, sent } = this.request;
+      this.adopt(await withinLimit(answer), sent);
     } catch (error) {
-      this.creating = false;
+      // Still unanswered after the limit: the request is kept. Refused or lost: it goes.
+      if (this.request?.done) {
+        this.request = undefined;
+        this.doubtful = true;
+      }
+      this.creation = undefined;
       this.setSave(DRAFT_PROVIDER, { error: reasonOf(error) });
       // Changed meanwhile: the newer values may be accepted.
-      if (this.draft() && this.draft() !== sent) void this.create();
+      if (!this.request && this.draft() && this.draft() !== draft) void this.create();
     }
+  }
+
+  /** The stored provider takes the place of the draft; what changed meanwhile is saved on it. */
+  private adopt(saved: ProviderSettingsView, sent: Row): void {
+    const now = this.draft();
+    this.request = undefined;
+    this.doubtful = false;
+    this.server.set(saved.id, saved);
+    this.providers.update((rows) => [...rows.filter((row) => row.id !== saved.id), saved]);
+    this.draft.set(null);
+    this.forget(DRAFT_PROVIDER);
+    if (this.asking.delete(DRAFT_PROVIDER)) this.asking.add(saved.id);
+    this.setSave(saved.id, { saved: true });
+    if (this.selectedId() === DRAFT_PROVIDER) {
+      this.selectedId.set(saved.id);
+      this.formOwner = saved.id;
+      if (sent.apiKey) this.clearKey(saved.id, sent.apiKey);
+    }
+    // What changed while the request ran is an edit of the new provider.
+    const later: Record<string, unknown> = {};
+    for (const field of ["label", "protocol", "baseUrl", "models", "enabled", "apiKey"] as const) {
+      if (now && now[field] !== sent[field]) later[field] = now[field];
+    }
+    if (later["apiKey"]) later["apiKeyOrigin"] = (now as ProviderUpdateRequest).apiKeyOrigin;
+    this.creation = undefined;
+    if (Object.keys(later).length) this.patch(later as ProviderUpdateRequest, saved.id);
   }
 
   private clearKey(id: string, key: string): void {
@@ -513,7 +660,7 @@ export class DcfHarnessProvidersService {
     setTimeout(() => {
       if (textOf(control?.value).trim() !== key) return;
       control?.setValue("");
-      this.sentKey = "";
+      this.typed = undefined;
     });
   }
 }

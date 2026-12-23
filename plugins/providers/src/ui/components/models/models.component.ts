@@ -266,8 +266,13 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
    * is dropped.
    */
   protected async fetch(): Promise<void> {
+    if (!this.state.current() || this.loading()) return;
+    this.loading.set(true);
+    // A provider being created is waited for: its id changes, and the answer is for the new one.
+    await this.state.created();
+    this.loading.set(false);
     const provider = this.state.current();
-    if (!provider || this.loading()) return;
+    if (!provider) return;
     const { address } = providerAddress(provider.baseUrl);
     if (!address) return;
     // A key just typed is on its way: the listing uses the stored one.

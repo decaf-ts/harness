@@ -107,7 +107,7 @@
               [switcher]="true"
               [harnessInnerAria]="{ 'aria-label': 'harness.ai.providers.useModel' | translate: { model: model.id } }"
               [checked]="model.enabled !== false"
-              (checkedChange)="toggle(row.index, $event)"
+              (changeEvent)="toggle(row.index, $event)"
             />
           </div>
           <div role="status" data-testid="provider-model-result">
