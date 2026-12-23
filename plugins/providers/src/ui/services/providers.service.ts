@@ -405,7 +405,7 @@ export class DcfHarnessProvidersService {
     if (!refused) return;
     const rest = { ...refused } as Record<string, unknown>;
     for (const field of Object.keys(change)) delete rest[field];
-    let kept = rest as ProviderUpdateRequest;
+    const kept = rest as ProviderUpdateRequest;
     // The address moved: a refused key typed for the old one goes.
     if (change.baseUrl && kept.apiKey && providerHostChanged(kept.apiKeyOrigin ?? "", change.baseUrl)) {
       delete kept.apiKey;
