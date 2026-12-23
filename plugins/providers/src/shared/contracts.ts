@@ -68,11 +68,14 @@ export interface ProviderSettingsView
  * (lossless uppercase hex of the provider id's UTF-8 bytes): a caller cannot
  * rename or claim another provider's secret, and raw key material is rejected
  * as a name.
+ * The server sets `defaultModel` to the first enabled model; a supplied one is only checked
+ * to be in the list.
  * @interface ProviderWriteRequest
  * @category Providers
  */
 export interface ProviderWriteRequest {
-  id: string;
+  /** Made from `label` when omitted; it never changes afterwards. */
+  id?: string;
   label?: string;
   baseUrl: string;
   /** Protocol id; the default one when omitted. Only a protocol with a client is accepted. */
@@ -253,6 +256,22 @@ export interface ProviderConnectionTestResult {
 }
 
 /**
+ * @description Secret-safe result of the test of one model
+ * @summary Never carries the key or a provider body.
+ * @interface ProviderModelTestResult
+ * @category Providers
+ */
+export interface ProviderModelTestResult {
+  ok: boolean;
+  providerId: string;
+  model: string;
+  status?: number;
+  latencyMs: number;
+  reason?: string;
+  timedOut?: boolean;
+}
+
+/**
  * @description Request to list the models of a provider, saved or not
  * @summary The address, protocol and key are the ones of the form. `id` names a
  * saved provider, whose stored credential is used only while `baseUrl` is the
@@ -309,6 +328,13 @@ export interface ProviderContributionLike extends ProviderDescriptorLike {
   kind: "llm-provider";
   /** Context window of the models that declare one, by model id. */
   contextWindows?: Record<string, number>;
+  /** Levels, parameters, output limit and vision of the models that declare them, by model id. */
+  modelSettings?: Record<
+    string,
+    Pick<ProviderModelRecord, "maxTokens" | "vision" | "reasoningParameters"> & {
+      efforts?: string[];
+    }
+  >;
   service?: new (...args: any[]) => unknown;
 }
 

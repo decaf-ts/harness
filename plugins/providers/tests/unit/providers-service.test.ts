@@ -438,7 +438,8 @@ describe("ProvidersService secret redaction", () => {
       values: { apiKey: "${credential:FORM_KEY}", model: "model-b" },
     });
     expect(saved.credentialRef).toBe("${credential:FORM_KEY}");
-    expect(saved.defaultModel).toBe("model-b");
+    // The order of the list sets the default; a submitted one is only checked.
+    expect(saved.defaultModel).toBe("model-a");
   });
 
   // saveSettings maps an empty apiKey to a cleared credential reference, so the

@@ -121,11 +121,13 @@ Handlers pass the decaf request context and never return resolved key material.
 | `PUT` | `/providers/:id/settings` | `{ values: Record<string, unknown> }` | The updated `ProviderSettingsView`. |
 | `POST` | `/providers/models` | `{ baseUrl, protocol?, id?, apiKey?, credentialRef? }` | `{ supported, models, reason? }`: the live listing of an address, saved or not. The stored key goes only to the stored address of the row `id`. |
 | `POST` | `/providers/:id/test` | - | Secret-safe `ProviderConnectionTestResult`. |
+| `POST` | `/providers/:id/test-model` | `{ model }` | Secret-safe `ProviderModelTestResult`: one minimal message to that model. |
 | `GET` | `/providers/default` | - | The persisted `ProviderDefaultView`, or an empty response when unset. |
 | `PUT` | `/providers/default` | `{ provider: string; model?: string }` | The persisted `ProviderDefaultView`. |
 
 `ProviderSettingsView` carries `id`, `label`, `protocol`, `baseUrl`, `models`
-(records `{ id, name?, contextWindow?, maxTokens? }`),
+(records `{ id, name?, contextWindow?, maxTokens?, enabled?, vision?,
+reasoningEfforts?, reasoningParameters? }`; `enabled` appears only when `false`),
 `defaultModel`, `enabled`, optional `order`, optional `credentialRef`, and
 `hasCredential` plus timestamps. `credentialRef` is the stored reference token,
 never a resolved secret. The connection-test result carries `ok`, `providerId`,
@@ -142,6 +144,24 @@ One rule settles the base URL in the form and in the server
 (`src/shared/address.ts`): without a scheme it gets `https://`; `http://`, a
 user, a query or a fragment is refused; a pasted full endpoint
 (`.../chat/completions`) is cut to its base.
+
+## Models
+
+- Only enabled models are offered, in the order of the row, and `defaultModel` is
+  the first of them: the server sets it. A submitted one is only checked to be in
+  the list. With every model off the provider is not offered.
+- `maxTokens` is sent as `max_tokens`; a smaller value of the caller wins.
+- `reasoningEfforts` are free-text levels, low to high. A request sends the level
+  as `reasoning_effort`, or the parameters `reasoningParameters` maps it to. The
+  mapping cannot set what the server builds (`model`, `messages`, `stream`,
+  `stream_options`, `tools`, `tool_choice`, `max_tokens`) and has at most 4000
+  characters. A provider whose models bring no level keeps the table of
+  `REASONING_EFFORTS`.
+- `vision` is published only; the server blocks nothing.
+- `GET /ai/providers` publishes levels and vision in `modelCapabilities`, by model.
+- A create without `id` makes one from `label`; it never changes.
+- The model listing of the host is requested on create and when the address,
+  protocol or key changes, not on other saves.
 
 ## Persistence
 
@@ -167,8 +187,8 @@ format:
   an unavailable provider or model. An invalid persisted default is left unset
   on boot rather than failing startup.
 - Removing or disabling a provider that is the current default clears the
-  default; editing a provider so it no longer offers the default model does the
-  same.
+  default; turning off or removing the default model does the same, and a
+  selector bound to that model moves to the provider's first enabled one.
 - The default selection is stored once; per-session provider overrides never
   write this row.
 
@@ -199,6 +219,8 @@ views, events, and logs expose only the reference token and a
 
 `POST /providers/:id/test` calls only the stored provider base URL plus the
 derived `/models` path; a caller can never supply an arbitrary URL.
+`POST /providers/:id/test-model` calls only the chat path under the stored URL,
+with `POST`, one output token and the same rules below.
 
 - `https` only; embedded credentials, query strings, and fragments are rejected
   before any request.

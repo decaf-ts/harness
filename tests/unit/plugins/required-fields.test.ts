@@ -7,6 +7,7 @@ import { GitSettingsService } from "../../../plugins/git/src/backend/services/Gi
 import { GitSettings, defaultGitSettingsRow } from "../../../plugins/git/src/shared/models/GitSettings";
 import { HookTrustRecord } from "../../../plugins/hooks/src/backend/models/HookTrustRecord";
 import { CustomProvider } from "../../../plugins/providers/src/shared/models/CustomProvider";
+import { CustomProviderModel } from "../../../plugins/providers/src/shared/models/CustomProviderModel";
 import { ProviderDefault } from "../../../plugins/providers/src/shared/models/ProviderDefault";
 import { HooksSettingsRecord } from "../../../plugins/hooks/src/backend/models/HooksSettingsRecord";
 import { UserHookRecord } from "../../../plugins/hooks/src/backend/models/UserHookRecord";
@@ -60,6 +61,7 @@ const cases: [string, any, string[]][] = [
     }),
     ["id", "label", "protocol", "baseUrl", "models", "defaultModel", "enabled", "createdAt", "updatedAt"],
   ],
+  ["CustomProviderModel", new CustomProviderModel({ id: "alpha" }), ["id", "enabled"]],
   [
     "ProviderDefault",
     new ProviderDefault({ id: "default", provider: "acme", model: "alpha", updatedAt: 1 }),

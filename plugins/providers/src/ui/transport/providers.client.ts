@@ -6,6 +6,7 @@ import { HarnessError, type LlmProviderDescriptor } from "@decaf-ts/harness/shar
 import type {
   ProviderConnectionTestResult,
   ProviderDefaultView,
+  ProviderModelTestResult,
   ProviderModelsRequest,
   ProviderModelsResult,
   ProviderPinnedSession,
@@ -67,6 +68,10 @@ export class ProvidersClient implements ProvidersTransport {
 
   test(id: string): Promise<ProviderConnectionTestResult> {
     return this.request("POST", `${this.path(id)}/test`);
+  }
+
+  testModel(id: string, model: string): Promise<ProviderModelTestResult> {
+    return this.request("POST", `${this.path(id)}/test-model`, { model });
   }
 
   models(body: ProviderModelsRequest): Promise<ProviderModelsResult> {

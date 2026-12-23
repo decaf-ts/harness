@@ -25,6 +25,7 @@ import {
   type ProviderDefaultView,
   type ProviderModelsRequest,
   type ProviderModelsResult,
+  type ProviderModelTestResult,
   type ProviderPinnedSession,
   type ProviderRemovalResult,
   type ProviderSettingsSave,
@@ -58,12 +59,16 @@ import {
 } from "../../shared/models/ProviderDefault";
 import {
   isModelId,
+  isReasoningLevel,
   listProviderModels,
+  MAX_REASONING_LEVELS,
   requireProviderAddress,
   testProviderConnection,
+  testProviderModel,
   type TestProviderConnectionOptions,
 } from "./connection-test";
 import { providerHostChanged } from "../../shared/address";
+import type { LlmCore } from "@decaf-ts/harness/llm";
 
 /** Organization id used by the single-organization scoped credential store. */
 const DEFAULT_ORGANIZATION_ID = "organization";
@@ -165,6 +170,8 @@ export interface ProvidersAttachOptions {
   ) => () => void;
   /** Name resolution and transport of the calls to `/models`; replaced only by tests. */
   egress?: Pick<TestProviderConnectionOptions, "resolveHost" | "fetchImpl">;
+  /** The host's LLM module, which builds and sends the test of one model. */
+  llmCore?: LlmCore;
 }
 
 function isNotFound(error: unknown): boolean {
@@ -216,6 +223,81 @@ function coerceTokens(value: unknown, field: string): number | undefined {
   return tokens;
 }
 
+/** Body keys the server builds; a reasoning mapping may not replace them. */
+const BUILT_BODY_KEYS = [
+  "model",
+  "messages",
+  "stream",
+  "stream_options",
+  "tools",
+  "tool_choice",
+  "max_tokens",
+];
+/** Longest reasoning mapping of one model, as JSON. */
+const MAX_REASONING_PARAMETERS_LENGTH = 4_000;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object") return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function isJson(value: unknown, depth = 0): boolean {
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
+    return true;
+  }
+  if (typeof value === "number") return Number.isFinite(value);
+  if (depth > 8 || !(Array.isArray(value) || isPlainObject(value))) return false;
+  return Object.values(value).every((entry) => isJson(entry, depth + 1));
+}
+
+function coerceReasoningEfforts(value: unknown): string[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  const levels = Array.isArray(value)
+    ? value.map((level) => (typeof level === "string" ? level.trim() : level))
+    : undefined;
+  const unique = [...new Set(levels?.filter((level) => level !== ""))];
+  if (
+    !levels ||
+    unique.length > MAX_REASONING_LEVELS ||
+    !unique.every(isReasoningLevel)
+  ) {
+    throw new ProviderValidationError(
+      `reasoningEfforts must be a list of at most ${MAX_REASONING_LEVELS} words of at most 64 characters`
+    );
+  }
+  return unique.length ? (unique as string[]) : undefined;
+}
+
+function coerceReasoningParameters(
+  value: unknown,
+  levels: string[] | undefined
+): Record<string, Record<string, unknown>> | undefined {
+  if (value === undefined || value === null) return undefined;
+  const refuse = (reason: string): never => {
+    throw new ProviderValidationError(`reasoningParameters ${reason}`);
+  };
+  if (!isPlainObject(value) || !isJson(value)) {
+    return refuse("must be a plain JSON object");
+  }
+  if (JSON.stringify(value).length > MAX_REASONING_PARAMETERS_LENGTH) {
+    return refuse(`must have at most ${MAX_REASONING_PARAMETERS_LENGTH} characters`);
+  }
+  for (const [level, parameters] of Object.entries(value)) {
+    if (!levels?.includes(level)) {
+      refuse(`names "${level.slice(0, 64)}", which is not in reasoningEfforts`);
+    }
+    if (!isPlainObject(parameters)) refuse("of a level must be a JSON object");
+    const built = BUILT_BODY_KEYS.find((key) =>
+      Object.prototype.hasOwnProperty.call(parameters, key)
+    );
+    if (built) refuse(`cannot set "${built}", which the server builds`);
+  }
+  return Object.keys(value).length
+    ? (value as Record<string, Record<string, unknown>>)
+    : undefined;
+}
+
 function coerceModel(entry: unknown): CustomProviderModel | undefined {
   const source =
     typeof entry === "string" ? { id: entry } : (entry as Record<string, unknown>);
@@ -232,11 +314,26 @@ function coerceModel(entry: unknown): CustomProviderModel | undefined {
   const name = typeof source.name === "string" ? source.name.trim() : "";
   const contextWindow = coerceTokens(source.contextWindow, "contextWindow");
   const maxTokens = coerceTokens(source.maxTokens, "maxTokens");
+  const optionalBoolean = (field: "enabled" | "vision"): boolean | undefined =>
+    source[field] === undefined || source[field] === null || source[field] === ""
+      ? undefined
+      : coerceBoolean(source[field], field);
+  const enabled = optionalBoolean("enabled");
+  const vision = optionalBoolean("vision");
+  const reasoningEfforts = coerceReasoningEfforts(source.reasoningEfforts);
+  const reasoningParameters = coerceReasoningParameters(
+    source.reasoningParameters,
+    reasoningEfforts
+  );
   return new CustomProviderModel({
     id,
     ...(name ? { name: name.slice(0, 200) } : {}),
     ...(contextWindow ? { contextWindow } : {}),
     ...(maxTokens ? { maxTokens } : {}),
+    ...(enabled !== undefined ? { enabled } : {}),
+    ...(vision !== undefined ? { vision } : {}),
+    ...(reasoningEfforts ? { reasoningEfforts } : {}),
+    ...(reasoningParameters ? { reasoningParameters } : {}),
   });
 }
 
@@ -279,6 +376,16 @@ function plainAddress(value: string): string {
 
 function modelIds(provider: CustomProvider): string[] {
   return provider.models.map((model) => model.id);
+}
+
+/** The models a provider offers, in the order of preference. */
+function enabledModels(models: CustomProviderModel[]): CustomProviderModel[] {
+  return models.filter((model) => model.enabled !== false);
+}
+
+/** The first enabled model; with all off, the first one, as the row requires a value. */
+function preferredModel(models: CustomProviderModel[]): string {
+  return (enabledModels(models)[0] ?? models[0])?.id;
 }
 
 function coerceBoolean(value: unknown, field: string): boolean {
@@ -471,7 +578,8 @@ export class ProvidersService extends Service {
 
   /**
    * @description Add a custom provider
-   * @summary Validates the descriptor fields (id, label, base URL, models,
+   * @summary An omitted id is made from the label. `defaultModel` is the first enabled model.
+   * Validates the descriptor fields (id, label, base URL, models,
    * default model, enabled, order) before any credential is provisioned, so an
    * invalid request never creates or rotates a secret, rejects
    * built-in/duplicate ids, and persists the row. A raw `apiKey` is provisioned into the encrypted secret
@@ -503,7 +611,9 @@ export class ProvidersService extends Service {
     if (!request || typeof request !== "object") {
       throw new ProviderValidationError("A provider create request is required");
     }
-    const id = this.normalizeId(request.id);
+    const id = request.id
+      ? this.normalizeId(request.id)
+      : await this.idFromLabel(request.label, ...args);
     if (RESERVED_PROVIDER_IDS.has(id)) {
       throw new ProviderConflictError(
         `"${id}" is a built-in provider and cannot be user-managed`
@@ -586,7 +696,10 @@ export class ProvidersService extends Service {
 
   /**
    * @description Update a custom provider
-   * @summary Merges only the supplied fields, validates the resulting
+   * @summary `defaultModel` is always the first enabled model, and the host's model listing is
+   * requested only when the address, protocol or key changes. A saved global default whose model
+   * is no longer offered is cleared, and a selector bound to it moves to the first enabled model.
+   * Merges only the supplied fields, validates the resulting
    * descriptor fields (label, base URL, models, default model, enabled, order)
    * before provisioning any credential, and resolves credential changes before
    * the row is persisted, so a rejected patch leaves the stored row, secret,
@@ -640,13 +753,7 @@ export class ProvidersService extends Service {
       "models" in patch && patch.models !== undefined
         ? coerceModels(patch.models)
         : [...current.models];
-    // A default that left the list with this change gives its place to the first model.
-    const defaultModel = this.normalizeDefaultModel(
-      "defaultModel" in patch
-        ? patch.defaultModel
-        : models.find((model) => model.id === current.defaultModel)?.id,
-      models
-    );
+    const defaultModel = this.normalizeDefaultModel(patch.defaultModel, models);
     if (patch.apiKey && patch.credentialRef) {
       throw new ProviderValidationError(
         "Supply either credentialRef or apiKey, not both"
@@ -707,12 +814,20 @@ export class ProvidersService extends Service {
     const persistedBindingId = refChanged
       ? credentialBindingId ?? ""
       : credentialBindingId;
-    const fastModels = await this.detectFastModels(
-      current.id,
-      baseUrl,
-      persistedRef,
-      persistedBindingId
-    );
+    // The listing calls the provider with its key: only a new address, protocol or key does it.
+    const relist =
+      baseUrl !== current.baseUrl ||
+      protocol !== current.protocol ||
+      refChanged ||
+      !!provisioned;
+    const fastModels = relist
+      ? await this.detectFastModels(
+          current.id,
+          baseUrl,
+          persistedRef,
+          persistedBindingId
+        )
+      : undefined;
     const next = new CustomProvider({
       id: current.id,
       label,
@@ -1002,6 +1117,57 @@ export class ProvidersService extends Service {
   }
 
   /**
+   * @description Send one minimal message to a model of a saved provider
+   * @summary Works on a model or provider that is off. Uses the stored address and credential
+   * reference, under the same egress and credential rules as {@link ProvidersService.test};
+   * nothing is stored.
+   * @param {string} providerId - the provider.
+   * @param {string} model - one of its models.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<ProviderModelTestResult>} the secret-safe result.
+   * @throws {ProviderValidationError} when the model is not one of the provider.
+   * @throws {ProviderNotFoundError} when the provider is not user-managed.
+   * @method
+   */
+  async testModel(
+    providerId: string,
+    model: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProviderModelTestResult> {
+    const { log } = (await this.logCtx(args, "testModel", true)).for(
+      this.testModel
+    );
+    const row = await this.requireRow(providerId, ...args);
+    if (!modelIds(row).includes(model)) {
+      throw new ProviderValidationError("The model is not one of the provider");
+    }
+    const { llmCore } = this.deps;
+    if (!llmCore) {
+      throw new ProvidersError(
+        "No LLM client is available to test a model",
+        "ProviderTestError",
+        503
+      );
+    }
+    const result = await testProviderModel({
+      ...this.deps.egress,
+      llmCore,
+      providerId: row.id,
+      model,
+      baseUrl: row.baseUrl,
+      credentialRef: row.credentialRef,
+      resolveCredential: (reference) =>
+        this.resolveCredential(reference, row.id, row.credentialBindingId),
+    });
+    log.info(`Tested a model of LLM provider "${row.id}"`, {
+      ok: result.ok,
+      status: result.status,
+      latencyMs: result.latencyMs,
+    });
+    return result;
+  }
+
+  /**
    * @description List the models of a provider, saved or still in the form
    * @summary Uses the key typed in the form, or the credential of the saved row
    * named by `id`. That credential, and any reference in the request, goes only to
@@ -1104,8 +1270,24 @@ export class ProvidersService extends Service {
     const llm = this.deps.llm;
     if (!llm) return;
     this.unregister(row.id);
+    const offered = enabledModels(row.models);
+    // Every model off: the provider is simply not offered.
+    if (!offered.length) return;
+    const modelSettings = Object.fromEntries(
+      offered.flatMap(
+        ({ id, maxTokens, vision, reasoningEfforts, reasoningParameters }) => {
+          const settings = {
+            ...(maxTokens ? { maxTokens } : {}),
+            ...(typeof vision === "boolean" ? { vision } : {}),
+            ...(reasoningEfforts?.length ? { efforts: [...reasoningEfforts] } : {}),
+            ...(reasoningParameters ? { reasoningParameters } : {}),
+          };
+          return Object.keys(settings).length ? [[id, settings]] : [];
+        }
+      )
+    );
     const contextWindows = Object.fromEntries(
-      row.models.flatMap(({ id, contextWindow }) =>
+      offered.flatMap(({ id, contextWindow }) =>
         contextWindow ? [[id, contextWindow]] : []
       )
     );
@@ -1113,8 +1295,9 @@ export class ProvidersService extends Service {
       kind: "llm-provider",
       id: row.id,
       label: row.label,
-      models: modelIds(row),
+      models: offered.map((model) => model.id),
       contextWindows,
+      modelSettings,
       ...(Array.isArray(row.fastModels) ? { fastModels: [...row.fastModels] } : {}),
       defaultModel: row.defaultModel,
       baseUrl: row.baseUrl,
@@ -1176,10 +1359,22 @@ export class ProvidersService extends Service {
   private async alignDefaultSelection(
     provider: CustomProvider
   ): Promise<void> {
-    const snapshot = this.deps.llm?.defaultSelectionSnapshot;
-    if (!snapshot || snapshot.provider !== provider.id) return;
-    if (!provider.enabled || !modelIds(provider).includes(snapshot.model)) {
-      await this.deps.llm?.applyDefaultSelection?.(undefined);
+    const llm = this.deps.llm;
+    const offered = provider.enabled
+      ? enabledModels(provider.models).map((model) => model.id)
+      : [];
+    const snapshot = llm?.defaultSelectionSnapshot;
+    if (snapshot?.provider === provider.id && !offered.includes(snapshot.model)) {
+      await llm?.applyDefaultSelection?.(undefined);
+    }
+    // Without a default, the selector falls back to its bound model, even one just turned off.
+    if (
+      llm?.ready &&
+      llm.provider === provider.id &&
+      offered.length &&
+      !offered.includes(llm.modelName ?? "")
+    ) {
+      await llm.selectProvider?.(provider.id, { model: offered[0] });
     }
   }
 
@@ -1219,6 +1414,34 @@ export class ProvidersService extends Service {
     return id;
   }
 
+  /**
+   * A new id made from the name: lowercase ASCII words joined by dashes, with a number added
+   * while it is reserved or in use.
+   */
+  private async idFromLabel(
+    label: unknown,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string> {
+    const slug = this.normalizeLabel(label)
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, "-")
+      .replace(/^[^a-z]+|[-._]+$/g, "")
+      .slice(0, 58);
+    const base = slug.length > 1 ? slug : "provider";
+    const used = new Set([
+      ...RESERVED_PROVIDER_IDS,
+      ...(this.deps.llm?.providers?.().map((entry) => entry.id) ?? []),
+      ...(await this.listRows(...args)).map((row) => row.id),
+    ]);
+    let id = base;
+    for (let next = 2; used.has(id) || id in Object.prototype; next++) {
+      id = `${base}-${next}`;
+    }
+    return id;
+  }
+
   private normalizeLabel(value: unknown): string {
     const label = typeof value === "string" ? value.trim() : "";
     if (!label) {
@@ -1232,13 +1455,13 @@ export class ProvidersService extends Service {
     models: CustomProviderModel[]
   ): string {
     const model = typeof value === "string" ? value.trim() : "";
-    if (!model) return models[0].id;
-    if (!models.some((entry) => entry.id === model)) {
+    if (model && !models.some((entry) => entry.id === model)) {
       throw new ProviderValidationError(
         `Default model "${model}" must be one of the provider models`
       );
     }
-    return model;
+    // The order of the list is the preference: the server sets the default.
+    return preferredModel(models);
   }
 
   private view(row: CustomProvider): ProviderSettingsView {
@@ -1285,6 +1508,7 @@ export class ProvidersService extends Service {
     row.models = providerModelRecords(row.models).map(
       (record) => new CustomProviderModel(record)
     );
+    row.defaultModel = preferredModel(row.models) ?? row.defaultModel;
     row.protocol ??= DEFAULT_PROVIDER_PROTOCOL;
     // As read before the field was required: a row without it was never registered.
     row.enabled ??= false;

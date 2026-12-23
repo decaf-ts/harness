@@ -264,9 +264,9 @@ describe("harness server integration: providers plugin boot, CRUD, selection, de
       );
       report.assertToBe(200, tokenSettings.status, "token settings accepted");
       report.assertToBe(
-        "custom-b",
+        "custom-a",
         tokenSettings.body.defaultModel,
-        "settings model applied"
+        "the first enabled model stays the default"
       );
       report.assertToBe(
         "${credential:PROVIDERS_TEST_KEY}",

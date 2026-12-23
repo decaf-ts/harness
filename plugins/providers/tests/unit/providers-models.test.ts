@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { Adapter, Repository } from "@decaf-ts/core";
 import { HarnessFilesystemAdapter } from "../../../../src/backend/core/persistence/HarnessFilesystemAdapter";
 import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import * as llmCore from "../../../../src/backend/core/llm/public";
+import { createChatCompletionsAdapter } from "../../src/backend/adapters";
 import { ProvidersService } from "../../src/backend/services/ProvidersService";
 import { ProviderEgressError, ProviderValidationError } from "../../src/shared/errors";
 import { CustomProvider } from "../../src/shared/models/CustomProvider";
@@ -41,8 +43,10 @@ describe("model records, protocol and listing of a provider", () => {
     Repository.forModel(CustomProvider, ALIAS);
     llm = newSelector();
     service = new ProvidersService();
+    llm.registerAdapter("*", createChatCompletionsAdapter(llmCore));
     await service.attach({
       llm,
+      llmCore,
       egress: {
         resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
         fetchImpl: (async (url: unknown, init: RequestInit = {}) => {
@@ -191,6 +195,167 @@ describe("model records, protocol and listing of a provider", () => {
       expect(calls).toEqual([]);
     }
   );
+
+  /** The body a turn on `model` would send, through the registered adapter. */
+  const bodyOf = async (model: string, more: Record<string, unknown> = {}) => {
+    await llm.ensureReady();
+    const client = (await llm.clientFor("acme", model)) as unknown as {
+      buildRequestBody(request: unknown): Record<string, unknown>;
+    };
+    return client.buildRequestBody({ messages: [], ...more });
+  };
+  const thinker = {
+    id: "alpha",
+    maxTokens: 500,
+    vision: true,
+    reasoningEfforts: ["low", "deep"],
+    reasoningParameters: { deep: { thinking: { budget: 9 } } },
+  };
+
+  it("keeps the model fields on disk and sends what the model declares", async () => {
+    await service.create(request({ models: [thinker, { id: "plain" }] }));
+    await restart();
+    expect((await service.get("acme")).models).toEqual([thinker, { id: "plain" }]);
+    expect(llm.providerDescriptor("acme")).toMatchObject({
+      modelCapabilities: { alpha: { efforts: ["low", "deep"], vision: true } },
+    });
+    expect(llm.providerDescriptor("acme")?.efforts).toBeUndefined();
+
+    const deep = await bodyOf("alpha", { reasoning: { effort: "deep" } });
+    expect(deep).toMatchObject({ thinking: { budget: 9 }, max_tokens: 500 });
+    expect(deep).not.toHaveProperty("reasoning_effort");
+    expect(await bodyOf("alpha", { reasoning: { effort: "low" }, maxTokens: 9 })).toMatchObject({
+      reasoning_effort: "low",
+      max_tokens: 9,
+    });
+    expect((await bodyOf("alpha", { maxTokens: 900 })).max_tokens).toBe(500);
+    const plain = await bodyOf("plain", { reasoning: { effort: "low" } });
+    expect(plain).not.toHaveProperty("reasoning_effort");
+    expect(plain).not.toHaveProperty("max_tokens");
+  });
+
+  it("keeps the effort table for a provider whose models bring no level", async () => {
+    await service.create(request({ id: "openai" }));
+    expect(llm.effortsOf("openai", "alpha")).toContain("high");
+    expect(llm.providerDescriptor("openai")?.efforts).toContain("high");
+  });
+
+  it("refuses a reasoning mapping that the server or the model does not allow", async () => {
+    const mappings = [
+      ...["model", "messages", "stream", "stream_options", "tools", "tool_choice", "max_tokens"].map(
+        (key) => ({ deep: { [key]: 1 } })
+      ),
+      { other: {} },
+      { deep: 1 },
+      { deep: { at: new Date() } },
+      { deep: { text: "x".repeat(5000) } },
+      [],
+    ];
+    for (const reasoningParameters of mappings) {
+      await expect(
+        service.create(request({ models: [{ ...thinker, reasoningParameters } as never] }))
+      ).rejects.toBeInstanceOf(ProviderValidationError);
+    }
+  });
+
+  it("offers the enabled models in order and takes the first as the default", async () => {
+    const created = await service.create(
+      request({ models: [{ id: "off", enabled: false }, { id: "beta" }, { id: "gamma" }] })
+    );
+    expect(created.defaultModel).toBe("beta");
+    expect(llm.providers().find((entry) => entry.id === "acme")?.models).toEqual(["beta", "gamma"]);
+    const none = await service.update("acme", { models: [{ id: "beta", enabled: false }] });
+    expect(none).toMatchObject({ defaultModel: "beta", models: [{ id: "beta", enabled: false }] });
+    expect(llm.hasProvider("acme")).toBe(false);
+  });
+
+  it("moves the chat off a default model that is turned off", async () => {
+    await service.create(request({ models: ["alpha", "beta"] }));
+    await service.setDefault("acme", "alpha");
+    await service.update("acme", { models: [{ id: "alpha", enabled: false }, { id: "beta" }] });
+    expect(await service.getDefault()).toBeUndefined();
+    expect(llm.resolveSelection()).toMatchObject({ provider: "acme", model: "beta" });
+  });
+
+  it("asks the provider again only when the address or the key changes", async () => {
+    await service.create(request());
+    calls.length = 0;
+    await service.update("acme", { label: "B", enabled: false, order: 2 });
+    await service.update("acme", { models: ["beta", "alpha"] });
+    expect(calls).toEqual([]);
+    await service.update("acme", { baseUrl: `${BASE_URL}/other` });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("makes a free id from the name, once", async () => {
+    const make = (label: string) =>
+      service.create({ label, baseUrl: BASE_URL, models: ["alpha"] });
+    expect((await make("Ácme Gateway!")).id).toBe("acme-gateway");
+    expect((await make("Acme  gateway")).id).toBe("acme-gateway-2");
+    expect((await make("Mock")).id).toBe("mock-2");
+    expect((await make("123")).id).toBe("provider");
+    expect((await make("constructor")).id).toBe("constructor-2");
+    expect((await service.update("acme-gateway", { label: "Other" })).id).toBe("acme-gateway");
+  });
+
+  it("tests one model with a minimal message and repeats nothing of a refusal", async () => {
+    await service.create(
+      request({ models: [{ id: "alpha", enabled: false }], apiKey: undefined })
+    );
+    expect(await service.testModel("acme", "alpha")).toMatchObject({
+      ok: false,
+      reason: "The provider has no API key",
+    });
+    process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS = "MODEL_TEST_KEY";
+    process.env.MODEL_TEST_KEY = "secret-key";
+    try {
+      await service.update("acme", { credentialRef: "${credential:MODEL_TEST_KEY}" });
+      calls.length = 0;
+      let sent: unknown;
+      answer = async (init) => {
+        sent = JSON.parse(String(init.body));
+        return new Response('data: {"choices":[]}\n\n');
+      };
+      expect(await service.testModel("acme", "alpha")).toMatchObject({ ok: true, status: 200 });
+      expect(sent).toMatchObject({ model: "alpha", max_tokens: 1 });
+      expect(calls).toEqual([{ url: `${BASE_URL}/chat/completions`, auth: "Bearer secret-key" }]);
+
+      for (const [reply, reason] of [
+        [new Response("echo secret-key", { status: 401 }), "rejected"],
+        [new Response("echo secret-key", { status: 500 }), "status 500"],
+        [new Response('data: {"error":"echo secret-key"}\n\n'), "did not answer"],
+      ] as const) {
+        answer = async () => reply;
+        const result = await service.testModel("acme", "alpha");
+        expect(result).toMatchObject({ ok: false, reason: expect.stringContaining(reason) });
+        expect(JSON.stringify(result)).not.toContain("secret-key");
+      }
+      await expect(service.testModel("acme", "ghost")).rejects.toBeInstanceOf(
+        ProviderValidationError
+      );
+    } finally {
+      delete process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS;
+      delete process.env.MODEL_TEST_KEY;
+    }
+  });
+
+  it("reads vision and reasoning levels the listing tells, and no other", async () => {
+    answer = async () =>
+      Response.json({
+        data: [
+          { id: "a", architecture: { input_modalities: ["text", "image"] }, reasoning: { supported_efforts: ["high", "low"] } },
+          { id: "b", input_modalities: ["text"] },
+          { id: "c", capabilities: { vision: true }, reasoning: { supported_efforts: null } },
+          { id: "vision-thinking", supported_parameters: ["reasoning"] },
+        ],
+      });
+    expect((await list()).models).toEqual([
+      { id: "a", vision: true, reasoningEfforts: ["low", "high"] },
+      { id: "b", vision: false },
+      { id: "c", vision: true },
+      { id: "vision-thinking" },
+    ]);
+  });
 
   it("lists the records with the fields the provider gives", async () => {
     answer = async () =>

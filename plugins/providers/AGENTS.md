@@ -19,7 +19,9 @@
 
 ## Rules
 
-- A provider is listed because it has an enabled row. An adapter lists nothing.
+- A provider is listed because it has an enabled row with an enabled model. An adapter lists nothing.
+- The order of `models` is the preference: the server sets `defaultModel` to the first enabled one.
+- A save calls the provider only when the address, protocol or key changes.
 - Screen parts are built with the settings components (`@decaf-ts/harness-settings/ui`) and library buttons
   and inputs; a `theme.ts` holds only what no component gives. Default values are `DEFAULT_CUSTOM_PROVIDER`.
 - The base URL goes through `providerAddress` (`src/shared/address.ts`) in the form and in the server.

@@ -121,7 +121,7 @@ describe("ProvidersController route surface", () => {
       providerId: "ignored",
       values: { model: "model-b", apiKey: "${credential:FORM_KEY}" },
     });
-    expect(saved.defaultModel).toBe("model-b");
+    expect(saved.defaultModel).toBe("model-a");
     expect(saved.credentialRef).toBe("${credential:FORM_KEY}");
 
     await expect(
