@@ -28,3 +28,5 @@ Item 1 no longer fails: the installed `for-nest` 1.2.0 declares `invokeRuntimeCo
 
 Item 1 fails there: the three diagnostics are back, `npm run build` exits with them, and every server test that boots
 from `lib` fails with `does not provide an export named 'invokeRuntimeController'` (seen with `files-extras.test.ts`).
+
+Later the same day, with the worktree packages matching the main checkout: item 1 passes (`npm run build` exit 0).

@@ -118,5 +118,5 @@ Proof: `npm --prefix plugins/voice run test:unit`
 - **Settled mid-build:** none
 - **Dispatched:** none
 - **Boundary:** none
-- **Abandoned:** C18 to C21 not run: the server does not load with the installed `for-nest` (`BUG-21-12-2026-23`)
+- **Abandoned:** none
 - **Walked:** no screen in this spec

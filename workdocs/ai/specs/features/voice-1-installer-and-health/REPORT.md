@@ -57,14 +57,18 @@ required: `npm --prefix plugins/voice run test:unit` (C22), the 83 present tests
 | C1 to C13 (run core) | `Tests: 13 passed, 13 total` |
 | C14 to C17 (run voice) | 4 passed |
 | C22 (`npm --prefix plugins/voice run test:unit`) | `Tests: 92 passed, 92 total` (includes the neighbour's audio tests) |
-| **C18 to C21 (run server)** | **not proven: 4 failed before booting** - `SyntaxError: The requested module '@decaf-ts/for-nest' does not provide an export named 'invokeRuntimeController'` |
+| C18 to C21 (run server) | `Tests: 4 passed, 4 total` |
+| `tests/integration/server/files-extras.test.ts` | `Tests: 1 passed, 1 total` |
 | `tests/unit/structure` | `Tests: 89 passed, 89 total` |
 | voice typecheck, eslint of the changed folders | exit 0 |
-| `npx tsc -p tsconfig.json --noEmit`, `npm run build` | **fail**, 3 errors in files whose lines this run did not write, all missing exports of the installed `@decaf-ts/for-nest` 1.2.0 |
+| `npx tsc -p tsconfig.json --noEmit`, `npm run build` | exit 0 |
 
-The server block is not from this change: `tests/integration/server/files-extras.test.ts` fails the same way. See
-`BUG-21-12-2026-23`. The server test of C18 to C21 is written and has never run; a unit test asks the controller the
-rules of C19, C20 and C21 (403, 404, 409, `pkexec` arguments). C18, the 401s and the HTTP statuses stay unproven.
+## After the review
+
+- Blocker fixed: `bootstrap.ts` imported `ExternalInstallerService` only as a type, so the built server did not boot (`No Service found for harness-external-installer`). Now a side-effect import plus the type import. It was mine: the earlier run blamed the server failure on `for-nest` alone and never reached this.
+- Also fixed: a download job published `ready` or `failed` before removing its temporary folders (C3 failed 1 run in 8); the final state now comes after the cleanup. 15 of 15 runs pass.
+- The `for-nest` errors of the first run are gone with the updated worktree packages.
+- The server tests need the plugins they enable built (`core`, `workspaces`, `files`, `voice`).
 
 ## Live scenario result
 
