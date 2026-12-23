@@ -17,8 +17,12 @@ A layout is a model too. It extends `HarnessLayoutModel` and fills positions wit
 
 ## Positions and frame
 
+Columns are declared with `ngx-decaf-layout`: the model says how many, each property says its column. The
+application has no rule for the width classes the library columns emit, so `className` gives them their size
+(`plugins/providers/src/ui/layout/theme.ts`, a container query on the section around them).
+
 ```ts
-@uilayout("ngx-decaf-section", 4)
+@uilayout("ngx-decaf-layout", 4)
 @model()
 export class ProvidersCardModel extends Model {
   @uislot(DcfHarnessProvidersListComponent, "main", undefined, { layout: 1 })
@@ -29,7 +33,7 @@ export class ProvidersCardModel extends Model {
   detail!: string;                         // the other three
 }
 
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank" })
+@uilayout("ngx-decaf-section", 1, 1, { body: "blank", className: providersCardTheme.container })
 @model()
 export class ProvidersLayoutModel extends HarnessLayoutModel {
   static readonly ownCard = true;          // the section draws its own title and frame
@@ -38,7 +42,7 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
   @uichild(ProvidersHeadingModel.name, "ngx-decaf-section", { flexMode: true })
   heading?: ProvidersHeadingModel;         // title, text and buttons: library components, none of ours
 
-  @uichild(ProvidersCardModel.name, "ngx-decaf-section", { framed: true })
+  @uichild(ProvidersCardModel.name, "ngx-decaf-layout", { className: providersCardTheme.card })
   card?: ProvidersCardModel;
 }
 ```

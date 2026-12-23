@@ -9,6 +9,7 @@ import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uichild, uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
 import {
   DcfCrudFieldComponent,
+  DcfLayoutComponent,
   DcfPasswordFieldComponent,
   DcfRendererComponent,
   DcfSectionComponent,
@@ -126,7 +127,7 @@ export class ProviderDetailModel extends Model {
  * @class ProvidersCardModel
  * @extends Model
  */
-@uilayout("ngx-decaf-section", 4)
+@uilayout("ngx-decaf-layout", 4)
 @model()
 export class ProvidersCardModel extends Model {
   constructor(args: ModelArg<ProvidersCardModel> = {}) {
@@ -146,7 +147,7 @@ export class ProvidersCardModel extends Model {
  * @class ProvidersLayoutModel
  * @extends HarnessLayoutModel
  */
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank" })
+@uilayout("ngx-decaf-section", 1, 1, { body: "blank", className: providersCardTheme.container })
 @model()
 export class ProvidersLayoutModel extends HarnessLayoutModel {
   /** Read by the settings page: the section draws its own title and frame. */
@@ -154,6 +155,7 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
   // Components drawn by name: listed here, the build keeps them.
   static ngxProviders = [
     DcfSectionComponent,
+    DcfLayoutComponent,
     DcfCrudFieldComponent,
     DcfPasswordFieldComponent,
     DcfHarnessProvidersListComponent,
@@ -168,12 +170,7 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
   @uichild(ProvidersHeadingModel.name, "ngx-decaf-section", { flexMode: true })
   heading?: ProvidersHeadingModel;
 
-  @uichild(ProvidersCardModel.name, "ngx-decaf-section", {
-    framed: true,
-    // The list beside the form: see `./theme`. Columns stretch, so the line runs the whole height.
-    className: providersCardTheme.root,
-    theme: { layout: providersCardTheme.layout },
-    centered: false,
-  })
+  // The layout declares the two columns; the classes only give them a size and draw the frame.
+  @uichild(ProvidersCardModel.name, "ngx-decaf-layout", { className: providersCardTheme.card })
   card?: ProvidersCardModel;
 }

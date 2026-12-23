@@ -22,7 +22,9 @@ describe("the stylesheet of the application", () => {
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
     });
-    const names = `${providersCardTheme.root} ${providersCardTheme.layout}`.split(" ");
+    const names = `${providersCardTheme.container} ${providersCardTheme.card}`.split(" ");
+    // The layout component declares the columns, and nothing here sizes its own width classes.
+    expect(css).not.toContain("dcf-width-1-4");
     // `@container` alone is a property, not a rule of its own name.
     expect(css).toContain("container-type: inline-size");
     for (const name of names.filter((entry) => entry !== "@container")) {

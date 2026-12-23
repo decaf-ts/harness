@@ -182,14 +182,16 @@ describe('providers settings', () => {
     expect(root().textContent).not.toContain('harness.ai.');
   });
 
-  it('lays the list and the selected provider out as the two positions of one section', async () => {
+  it('lays the list and the selected provider out as the two columns of one layout', async () => {
     await open(provider('acme'));
     const list = find('ngx-decaf-harness-providers-list')!;
     const grid = list.closest('ngx-decaf-grid')!;
     const columns = [...grid.children];
-    for (const name of providersCardTheme.layout.split(' ')) expect(grid.classList).toContain(name);
-    expect(grid.closest('[data-testid="section"]')!.classList).toContain(providersCardTheme.root);
-    expect(columns).toHaveLength(2);
+    // The grid of the columns belongs to the layout component itself, not to a section.
+    expect(grid.parentElement!.parentElement!.tagName).toBe('NGX-DECAF-LAYOUT');
+    for (const name of providersCardTheme.card.split(' ')) expect(grid.classList).toContain(name);
+    expect(grid.closest(`.\\${providersCardTheme.container}`)).not.toBeNull();
+    expect(columns.map((column) => column.tagName)).toEqual(['NGX-DECAF-COL', 'NGX-DECAF-COL']);
     expect(columns[0].contains(list)).toBe(true);
     expect(columns[1].querySelector('form')).not.toBeNull();
   });

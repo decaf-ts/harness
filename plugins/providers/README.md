@@ -74,9 +74,8 @@ While enabled the plugin contributes the `providers` capabilities (`models`,
 ### Settings screen (`./ui`)
 
 `ProvidersLayoutModel` (`src/ui/layout`) draws title, text, "Refresh providers" and "Add provider" with library
-components, then one framed section with two positions, side by side from 40rem of section width and stacked
-below it (`src/ui/layout/theme.ts`: utilities, since the application loads no width or grid classes of the library). It brings its own frame (`static ownCard`, read by the
-settings page).
+components, then one framed layout (`ngx-decaf-layout`) with two columns, side by side from 40rem of width and
+stacked below it (`src/ui/layout/theme.ts`: the application has no rule for the width classes of the layout).
 
 | Position | What it is |
 |:--|:--|
