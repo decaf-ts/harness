@@ -93,6 +93,11 @@ describe('DcfHarnessChatRewindDialogComponent', () => {
     expect(names).toEqual(['Cancel', 'Roll back and continue']);
     expect(kitButton('confirm').color()).toBe('danger');
     expect(kitButton('cancel').color()).not.toBe('danger');
+    for (const id of ['cancel', 'confirm']) {
+      // The default control height of the library, with no class of ours on the button.
+      expect(kitButton(id).size()).toBe('default');
+      expect(kitButton(id).className()).toBe('');
+    }
   });
 
   it('emits the answer, and nothing while busy', async () => {
@@ -107,6 +112,24 @@ describe('DcfHarnessChatRewindDialogComponent', () => {
     confirm().click();
     expect(confirmed).toHaveBeenCalledTimes(1);
     expect([confirm().disabled, get(root, 'cancel')!.querySelector('button')!.disabled]).toEqual([true, true]);
+  });
+
+  it.each<[string, (root: HTMLElement) => void]>([
+    ['Escape', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))],
+    ['the close button', (root) => root.querySelector<HTMLElement>('[data-testid="modal-close"] button')!.click()],
+    ['a click on the mask', (root) => root.querySelector('[role="dialog"]')!.parentElement!.click()],
+  ])('stays open while busy, and closes after it, with %s', async (_name, close) => {
+    const root = await mount({ busy: true });
+    close(root);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.open()).toBe(true);
+    expect(root.querySelector('[role="dialog"]')).not.toBeNull();
+    fixture.componentRef.setInput('busy', false);
+    fixture.detectChanges();
+    close(root);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.open()).toBe(false);
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('draws every theme slot and follows the shared component contract', async () => {

@@ -285,14 +285,15 @@ describe('DcfHarnessChatComponent with any host', () => {
       await chat.flush();
       expect([button('confirm').disabled, button('cancel').disabled]).toEqual([true, true]);
       expect(get('rewind-dialog-confirm')!.querySelector('ngx-decaf-spinner')).not.toBeNull();
-      // Closed while it runs: it goes on, and nothing can be asked meanwhile.
+      // It stays open while it runs, so it does not look cancelled, and nothing else is asked.
       get('modal-close')!.querySelector('button')!.click();
       await chat.flush();
       await ask();
-      expect(question()).toBeNull();
+      expect(root().querySelectorAll('[data-testid="rewind-dialog-facts"]')).toHaveLength(1);
       finish(undefined);
       await chat.flush();
       expect(chat.host.rollbackToMessage).toHaveBeenCalledExactlyOnceWith('s1', 'a1');
+      expect(question()).toBeNull();
       await ask();
       expect(question()).not.toBeNull();
     });

@@ -18,7 +18,7 @@ It only asks: `ngx-decaf-harness-chat` runs the rewind.
 | Name | Default | Purpose |
 |:--|:--|:--|
 | `open` | `false` | Two-way; Cancel, Escape, the mask and the close button write `false` |
-| `busy` | `false` | The rewind runs: both buttons are disabled and the destructive one shows a spinner |
+| `busy` | `false` | The rewind runs: both buttons are disabled, the destructive one shows a spinner, and nothing closes the window |
 | `reply` | `''` | Text of the chosen reply; its start is quoted, as text, under "Chosen reply" |
 | `confirmEvent` | output | The user confirmed; never emitted while `busy` |
 
@@ -26,7 +26,7 @@ Plus the `IDecafComponent` members: `className`, `uid`, `locale`, `refreshing`, 
 
 ## Contracts
 
-- Cancel has the first focus; the destructive button is last.
+- Cancel has the first focus; the destructive button is last. Both keep the default control height of the library.
 - One text covers every reply: what was saved is kept, the rest of a stopped reply is lost. The quote promises nothing.
 - Texts: `rewind.confirm.*`. Test hooks: `rewind-dialog`, `-facts`, `-reply`, `-cancel`, `-confirm`.
 

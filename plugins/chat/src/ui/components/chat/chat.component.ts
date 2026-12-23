@@ -236,7 +236,7 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     readonly messageId: string;
     readonly reply: string;
   } | null>(null);
-  /** Whether the confirmed roll back runs; closing the question does not clear it. */
+  /** Whether the confirmed roll back runs; the question stays open until it ends. */
   protected readonly rewinding = signal(false);
   private readonly secretInput = viewChild<ElementRef<HTMLInputElement>>("secretInput");
   /**

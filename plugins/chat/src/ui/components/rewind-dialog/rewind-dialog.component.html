@@ -3,6 +3,7 @@
   (openChange)="open.set($event)"
   [title]="'rewind.confirm.title' | translate"
   [className]="className()"
+  [closeOnEscape]="!busy()"
   data-testid="rewind-dialog"
 >
   <ngx-decaf-harness-modal-section>
@@ -24,7 +25,6 @@
     <ngx-decaf-button
       type="button"
       fill="outline"
-      size="small"
       data-modal-autofocus
       data-testid="rewind-dialog-cancel"
       [disabled]="busy()"
@@ -35,7 +35,6 @@
     <ngx-decaf-button
       type="button"
       color="danger"
-      size="small"
       data-testid="rewind-dialog-confirm"
       [disabled]="busy()"
       (clickEvent)="handleConfirm()"

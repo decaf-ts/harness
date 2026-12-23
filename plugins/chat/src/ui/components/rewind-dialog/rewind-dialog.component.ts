@@ -2,7 +2,7 @@
  * @module harness-chat/ui/components/rewind-dialog/rewind-dialog.component
  * @description The question the chat asks before it rolls a conversation back.
  */
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, model, output } from '@angular/core';
 import {
   DcfButtonComponent,
   DcfSpinnerComponent,
@@ -44,7 +44,7 @@ const PREVIEW_LENGTH = 200;
 export class DcfHarnessChatRewindDialogComponent implements IDecafComponent {
   /** Whether the question is open (two-way); every way of closing it writes `false`. */
   readonly open = model(false);
-  /** Whether the rewind runs; disables both actions. */
+  /** Whether the rewind runs; disables both actions and keeps the window open. */
   readonly busy = input(false);
   /** Text of the reply the user chose. */
   readonly reply = input('');
@@ -71,6 +71,18 @@ export class DcfHarnessChatRewindDialogComponent implements IDecafComponent {
     const letters = Array.from(this.reply().replace(/\s+/g, ' ').trim());
     return letters.slice(0, PREVIEW_LENGTH).join('') + (letters.length > PREVIEW_LENGTH ? '…' : '');
   });
+
+  constructor() {
+    // The modal closes on its button and on the mask whatever the caller says: while the rewind runs no click
+    // reaches it, so the window does not go away as if the rewind had been cancelled.
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
+      'click',
+      (event) => {
+        if (this.busy()) event.stopPropagation();
+      },
+      { capture: true }
+    );
+  }
 
   /** Emits the answer once: nothing while the rewind already runs. */
   protected handleConfirm(): void {
