@@ -193,8 +193,32 @@ knows Claude Code (`claude`), with the provider id `claude-cli`. A CLI starts of
 | `GET`, `POST` | `/cli/:id/profiles` | `{ name }` | The logins of the CLI; a new one. |
 | `PUT`, `DELETE` | `/cli/:id/profiles/:profile` | `CliProfileUpdateRequest` | The login after it; `{}`. |
 
-A part that is not made yet answers `501`. An unknown CLI is `404`, a bad value `400`, and a CLI that is not installed or
-not signed in `409` where it has to be asked.
+An unknown CLI is `404`, a bad value `400`, and a CLI that is not installed or not signed in `409` where it has to be
+asked. While a CLI is off, its models are not fetched (`409`) and its quota is the last known one, `stale`: nothing is
+started.
+
+A profile is a login of the user. `terminal` is the one of this computer; each other has a folder
+`<harness home>/cli/<cli>/<id>/`, mode `0700`, where the user signs in with the command answered. A name has 1 to 64
+characters and is not repeated. Two profiles on one account: the later one is `repeated` and answers no conversation.
+The default one, `terminal` and one that is answering are not removed.
+
+### Conversations
+
+A conversation runs in the folder of its workspace, on the profile it started with, and resumes the session the program
+keeps for it. Every tool that changes something asks, by the sandbox mode of the conversation.
+
+The setting `way` says how it is answered:
+
+- `auto` (default): one process stays open for each conversation. When it fails before anything was shown, the message is
+  answered by a process of its own.
+- `live`: the same, without that replacement, except to rebuild a session the program lost.
+- `turn`: one process for each message.
+
+A kept process ends after 10 idle minutes, when the conversation is archived, when the CLI, the plugin or the server
+stops and when its profile is removed. No more than 5 are kept: a new one ends the one idle longest, and with all busy
+the message is answered by a process of its own. A new model, reasoning level or setting takes a new process, which
+resumes the session; a new approval mode needs none. With `isolated` off, a change to the files of Claude Code is read
+by the next process.
 
 - `command` is an absolute path or a name on `PATH`; empty, the installed one. `timeLimit` is in minutes, from 1 to 1440.
 - `environment` is a list of `{ name, value, secret }`. The value of a secret one is stored encrypted and never answered; sent without a

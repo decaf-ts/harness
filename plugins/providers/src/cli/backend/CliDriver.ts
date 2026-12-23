@@ -142,6 +142,9 @@ export interface CliDriver {
   usage(config: CliConfig): Promise<CliUsage>;
   /** One message answered by a process of its own. */
   turn(request: CliRequest): AsyncIterable<CliChunk>;
-  /** A process that stays open for more messages, when the CLI can do it. */
+  /**
+   * A process that stays open for more messages, when the CLI can do it. `request` is its first
+   * message, which fixes how it starts.
+   */
   open?(request: CliRequest): Promise<CliConversation>;
 }

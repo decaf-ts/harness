@@ -69,6 +69,17 @@
   driver takes out what changes account, address or model; then come the variables of the user.
 - A login that expired and can be renewed starts nothing but a conversation: its renewal token works once. A driver
   answers `stale`, and `CliService` completes it with the last known login.
+- `CliGate` decides every tool: a read passes, a write follows the rule of core (`isSandboxData`, `assertSandboxWrite`),
+  anything else asks; a doubt denies or asks. A driver names what each tool does (`CliToolCall.access`) and asks `forbids`
+  before the rules of its program. The system prompt and tools of the harness never reach a CLI. After something was
+  shown, an error has `noFallback`.
+- `CliConversations` keeps the processes that stay (`CliDriver.open`): one for each conversation, at most 5. What a
+  process is started with is its `signature`: a message that needs something else takes a new one. The `gate`, `forbids`
+  and signal are the ones of each message. Whatever removes something a process uses ends it first
+  (`closeProfile`, `end`).
+- Models and quota are control requests to a process that receives no message. `CliQuota` keeps the last answer of each
+  profile in memory for 5 minutes, asks a running conversation of the profile first, gives the last one as `stale` when
+  the CLI cannot be asked, and starts nothing while the CLI is off.
 - `CliProvider` is the one settings model of this part. The default profile is its field `profile`. Secrets are in the encrypted
   store, by `cliSecretName`; no answer has their value.
 - The provider id is `<cli>-cli` (`cliProviderId`). Its contribution carries the service class: the selector binds a registered

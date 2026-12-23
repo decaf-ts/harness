@@ -333,8 +333,8 @@ export class CliProfiles {
 
   /**
    * @description Remove a profile, with its folder and its secrets
-   * @summary The conversations that used it go on with the default one. The folder is removed only
-   * when its real path is the one the harness made.
+   * @summary The conversations that used it go on with the default one, and the processes kept open
+   * on it end first. The folder is removed only when its real path is the one the harness made.
    * @param {string} cli - id of the CLI.
    * @param {string} profile - id of the profile.
    * @param {...any} args - optional decaf context arguments.
