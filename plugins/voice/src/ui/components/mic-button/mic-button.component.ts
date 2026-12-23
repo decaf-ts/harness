@@ -174,9 +174,11 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       if (this.pollTimer !== undefined) clearInterval(this.pollTimer);
       document.removeEventListener("keydown", this.handleKeydown, true);
       document.removeEventListener("keyup", this.handleKeyup, true);
+      window.removeEventListener("blur", this.handleBlur);
     });
     document.addEventListener("keydown", this.handleKeydown, true);
     document.addEventListener("keyup", this.handleKeyup, true);
+    window.addEventListener("blur", this.handleBlur);
   }
 
   /** Starts or stops the recording, following the phase; a pending limit text is delivered. */
@@ -303,7 +305,8 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
 
   /**
    * A key held down for a moment records until it is let go; a quick release keeps the
-   * recording, so the next press ends it.
+   * recording, so the next press ends it. A release past the hold threshold while the start
+   * is still preparing cancels it: no recording begins with no key held.
    * @param {KeyboardEvent} event - the document keyup, captured.
    * @returns {void}
    */
@@ -312,6 +315,21 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     if (!status || !this.keyDownAt || event.code !== status.shortcut) return;
     const heldMs = Date.now() - this.keyDownAt;
     this.keyDownAt = 0;
-    if (this.phase() === "recording" && heldMs >= HOLD_MS) void this.stop();
+    if (heldMs < HOLD_MS) return;
+    const phase = this.phase();
+    if (phase === "recording") void this.stop();
+    else if (phase === "preparing") void this.cancel();
+  };
+
+  /**
+   * The window lost the focus: the key is gone. A hold released this way cancels a start
+   * that is still preparing, and only clears the hold of a live recording.
+   * @returns {void}
+   */
+  private readonly handleBlur = (): void => {
+    if (!this.keyDownAt) return;
+    const heldMs = Date.now() - this.keyDownAt;
+    this.keyDownAt = 0;
+    if (heldMs >= HOLD_MS && this.phase() === "preparing") void this.cancel();
   };
 }

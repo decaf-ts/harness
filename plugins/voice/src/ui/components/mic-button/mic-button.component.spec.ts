@@ -29,6 +29,8 @@ class FakeTransport implements VoiceTransport {
   stopText = "spoken words";
   /** When set, the next start/stop/cancel rejects with this message. */
   fail: string | null = null;
+  /** The phase a start lands in: `preparing` when the model is being downloaded. */
+  startPhase: VoiceStatusView["phase"] = "recording";
 
   async status(): Promise<VoiceStatusView> {
     this.routes.push("status");
@@ -38,7 +40,11 @@ class FakeTransport implements VoiceTransport {
   async start(): Promise<VoiceStatusView> {
     this.routes.push("start");
     if (this.fail) throw new HarnessError(this.fail, "VoiceClientError", 409);
-    mockStatus = { ...mockStatus, phase: "recording", recording: { startedAt: Date.now(), maxSeconds: 29 } };
+    mockStatus = {
+      ...mockStatus,
+      phase: this.startPhase,
+      recording: this.startPhase === "recording" ? { startedAt: Date.now(), maxSeconds: 29 } : null,
+    };
     return mockStatus;
   }
 
@@ -226,6 +232,65 @@ describe("the voice mic button", () => {
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
     expect(called("cancel")).toBe(true);
+  });
+
+  it("a key released while it is preparing cancels the pending start", async () => {
+    transport.startPhase = "preparing";
+    fixture = await mount();
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: "F8" }));
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(600);
+    document.dispatchEvent(new KeyboardEvent("keyup", { code: "F8" }));
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(called("cancel")).toBe(true);
+    // The cancel reached the server: no recording opens without the key down.
+    await vi.advanceTimersByTimeAsync(1000);
+    fixture.detectChanges();
+    expect(tooltip(fixture)).not.toBe("voice.mic.recording");
+  });
+
+  it("a short tap during preparing still records", async () => {
+    transport.startPhase = "preparing";
+    fixture = await mount();
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: "F8" }));
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(100);
+    document.dispatchEvent(new KeyboardEvent("keyup", { code: "F8" }));
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(called("cancel")).toBe(false);
+    // The prepare settles into the recording the tap asked for.
+    mockStatus = statusOf({ phase: "recording", recording: { startedAt: Date.now(), maxSeconds: 29 } });
+    await vi.advanceTimersByTimeAsync(1000);
+    fixture.detectChanges();
+    expect(tooltip(fixture)).toBe("voice.mic.recording");
+    expect(called("cancel")).toBe(false);
+  });
+
+  it("losing the window while it is preparing cancels the pending start", async () => {
+    transport.startPhase = "preparing";
+    fixture = await mount();
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: "F8" }));
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(600);
+    window.dispatchEvent(new Event("blur"));
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(called("cancel")).toBe(true);
+  });
+
+  it("losing the window clears the key held", async () => {
+    fixture = await mount();
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: "F8" }));
+    await vi.advanceTimersByTimeAsync(600);
+    window.dispatchEvent(new Event("blur"));
+    // The key is gone with the window: a late keyup of a cleared hold ends nothing.
+    document.dispatchEvent(new KeyboardEvent("keyup", { code: "F8" }));
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(called("stop")).toBe(false);
   });
 
   it("ignores its own key events, so the click is the only start from the button", async () => {
