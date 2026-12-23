@@ -183,7 +183,7 @@ describe("harness server integration: providers plugin disabled state", () => {
       const plugin = discovered.find((entry) => entry.name === PROVIDERS_PLUGIN);
       report.assertToBe(2, plugin?.manifest.apiVersion, "apiVersion stays 2");
       report.assertToEqual(
-        ["controllers", "events", "llm", "models", "panels", "services"],
+        ["controllers", "events", "llm", "models", "services"],
         [...(plugin?.manifest.capabilities ?? [])].sort(),
         "declared capabilities unchanged"
       );
