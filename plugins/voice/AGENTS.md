@@ -10,9 +10,11 @@ skill `harness-settings`.
   status view and the `VoiceError` hierarchy. No `node:*`, Nest or Angular import.
 - `src/backend/`: `bundle.ts` registers the model, the controller and the service; `loopback.ts`
   holds the machine-only decision (same rule as `plugins/open-with/src/backend/loopback.ts`);
-  `engines/` holds the `VoiceEngine` contract and the for-os implementation; `services/` holds
-  `VoiceSettingsService` (`harness-voice-settings`, encrypted-store credential handling) and
-  `VoiceService` (`harness-voice`, the recording state machine).
+  `engines/` holds the `VoiceEngine` contract, the for-os implementation, the resolver, the
+  child process of Whisper and Parakeet and the remote request; `install/` the plans; `services/`
+  holds `VoiceSettingsService` (`harness-voice-settings`, encrypted-store credential handling),
+  `VoiceService` (`harness-voice`, the recording state machine), `VoiceTranscriptionService`,
+  `VoiceModelsService`, `VoiceGpuService` and `VoiceHealthService`.
 - `src/ui/`: `plugin.ts` (`VoicePlugin`), `panels.ts` (the `chat-region.composer.microphone`
   seat), `transport/voice.client.ts` (routes + the `VOICE_TRANSPORT` token) and
   `components/mic-button/`. `src/ui` never imports `src/backend`.
@@ -23,6 +25,10 @@ skill `harness-settings`.
 - The key of the remote backend lives only in the encrypted secret store
   (`HARNESS_VOICE_API_KEY`); rows, answers and logs carry only the `${credential:...}`
   reference. Never log the transcript, the audio or the key.
+- Native engines and packs load only in a child process, never in the server, with the scrubbed
+  environment of the capture. Downloads come only from `shared/catalog.ts`, pinned by hash.
+- An explicit engine choice never goes to another engine: audio leaves the machine only for
+  `remote`, or for `auto` with an address and a key. Redirects are not followed.
 - `VoiceService` builds and probes the engine through one shared check (`checkEngine`): at
   `attach()`, after a settings change and, while it is not available, at most every 10 seconds of
   status polling. A probe never prepares (no download) nor opens the microphone; while the seat
@@ -31,12 +37,14 @@ skill `harness-settings`.
 - What the plugin needs is a row of `VoiceHealthService` (`harness-voice-health`); a repair only
   starts a plan registered in code on `ctx.installer` (`backend/install/`). The installer is used
   as local types: a built plugin cannot import the core.
-- Start, stop, cancel and the health fix and cancel answer only to the machine itself; a recording is cancelled when the
+- Start, stop, cancel, the health fix and cancel, and every route that installs or removes a
+  model or a pack answer only to the machine itself; a recording is cancelled when the
   plugin goes off or the server stops (`VoiceService.dispose()`).
 
 ## Tests
 
 `tests/unit/**/*.test.ts` (`npm run test:unit`): settings, service, for-os engine (fake module),
-loopback. Angular specs beside `src/ui`: the mic button states, shortcut and Escape; the empty
+loopback, models, graphics card, worker and choice of the engine (fake engine packages, fake
+installer). Angular specs beside `src/ui`: the mic button states, shortcut and Escape; the empty
 seat keeps the disabled button (`src/ui/harness/workspaces/harness-workspace-chat` spec).
 No real microphone, model or network in a test.
