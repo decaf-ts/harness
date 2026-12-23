@@ -21,6 +21,8 @@ import { DcfHarnessDummyNotesComponent } from "../components/notes/notes.compone
 // the same row they would be 12px apart. The gap goes here, since a tab is drawn from its model alone.
 /**
  * @description First tab: `top` the fields of the settings, `main` the card another plugin adds
+ * @summary In a copy: with no card of others, delete `main` and make the rows 1; with one more group of fields, add a position as
+ * `top`, in the next row.
  * @class DummyGeneralModel
  * @extends Model
  */
@@ -42,6 +44,7 @@ export class DummyGeneralModel extends Model {
 
 /**
  * @description Second tab: `main` the list of records
+ * @summary In a copy with no list, delete this class and its line in `tabs`.
  * @class DummyNotesModel
  * @extends Model
  */
@@ -57,7 +60,10 @@ export class DummyNotesModel extends Model {
 }
 
 /**
- * @description Settings section of the dummy plugin: `top` the title, `main` the tabs
+ * @description Form B, the settings section of the plugin: `top` the title, `main` the tabs
+ * @summary Use it when the page is more than fields; else delete this file and the `layout` line of `DummyPlugin`, for form A. A
+ * copy changes the title, the `tabs` and `ngxProviders`, which lists every component the models of this file name. With one tab
+ * only, `main` is its model, `@uislot(DummyGeneralModel, { row: 2 })`, and `top` loses its `className`.
  * @class DummyLayoutModel
  * @extends HarnessLayoutModel
  */

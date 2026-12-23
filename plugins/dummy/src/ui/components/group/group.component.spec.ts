@@ -1,6 +1,7 @@
 import { EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { NgxRenderingEngine } from "@decaf-ts/for-angular";
+import { DcfHarnessSettingsSaveQueueService } from "@decaf-ts/harness-core/ui";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_DUMMY_SETTINGS } from "../../models";
@@ -88,6 +89,36 @@ describe("DcfHarnessDummyGroupComponent", () => {
     find('[data-testid="dummy-group-retry"] button')!.click();
     await until(() => expect(find('[data-testid="dummy-group-error"]')).toBeNull());
     expect(save.mock.calls).toEqual([[{ reply: "hi" }], [{ reply: "hi" }]]);
+  });
+
+  it("sends a value put back while another change waits", async () => {
+    const { save } = open();
+    await until(() => expect(input("reply")).not.toBeNull());
+    let answer!: (values: Record<string, unknown>) => void;
+    save.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    type("reply", "hi");
+    await until(() => expect(save).toHaveBeenCalledExactlyOnceWith({ reply: "hi" }));
+    type("repeat", "3");
+    type("reply", DEFAULT_DUMMY_SETTINGS.reply);
+    answer({ ...DEFAULT_DUMMY_SETTINGS, reply: "hi" });
+    await until(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save.mock.lastCall![0]).toMatchObject({ reply: DEFAULT_DUMMY_SETTINGS.reply });
+  });
+
+  it("reads the settings only after a save still on its way", async () => {
+    const { load } = open();
+    let sent = (): void => undefined;
+    const saving = TestBed.inject(DcfHarnessSettingsSaveQueueService).push(
+      "dummy.settings.reply,repeat,letters,lines",
+      {},
+      () => new Promise<void>((resolve) => (sent = resolve))
+    );
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(load).not.toHaveBeenCalled();
+    sent();
+    await saving;
+    await until(() => expect(input("reply")).not.toBeNull());
   });
 
   it("shows the wait, then a failed load with Retry", async () => {

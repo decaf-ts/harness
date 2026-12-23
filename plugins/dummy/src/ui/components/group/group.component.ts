@@ -34,6 +34,8 @@ import { dummyGroupTheme } from "./theme";
 
 /**
  * @description Card of a group of settings (`ngx-decaf-harness-dummy-group`)
+ * @summary Only for form B; form A needs no component for the fields. A copy changes the import of the model and `new
+ * DummySettings`, and places the component once for each group, with other `title` and `fields`.
  * @class DcfHarnessDummyGroupComponent
  * @category Harness UI
  */
@@ -113,6 +115,8 @@ export class DcfHarnessDummyGroupComponent implements OnInit, IDecafComponent {
   private async load(): Promise<void> {
     this.error.set("");
     try {
+      // A save of a card that was just left goes first, or the old value would be read.
+      await this.queue.settled(this.key());
       this.saved = await withinLimit(this.transport.load());
       this.model.set(new DummySettings(this.saved));
     } catch (error: unknown) {
@@ -125,7 +129,12 @@ export class DcfHarnessDummyGroupComponent implements OnInit, IDecafComponent {
     const controls = (this.renderer() as unknown as { ownedSession?: { formGroup?: FormGroup } } | undefined)?.ownedSession?.formGroup
       ?.controls;
     if (!controls) return;
-    const known: HarnessPluginSettings = { ...this.saved, ...this.queue.latest<HarnessPluginSettings>(this.key()) };
+    // What the server will hold: the saved values, then what is being sent, then what waits.
+    const known: HarnessPluginSettings = {
+      ...this.saved,
+      ...this.queue.sending<HarnessPluginSettings>(this.key()),
+      ...this.queue.waiting<HarnessPluginSettings>(this.key()),
+    };
     const changed: HarnessPluginSettings = {};
     for (const field of this.fields()) {
       const control = controls[field];

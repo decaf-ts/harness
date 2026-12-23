@@ -12,6 +12,7 @@ export const DUMMY_NOTES_LIMIT = 100;
 /**
  * One note of the list, the example of a record: a list is its own model with one row for each item, never a field of the
  * settings. The server stores this class and the screen draws it; only `DummyNotesService` writes it.
+ * A copy with no list deletes it, with `backend/notes.*` and `ui/components/{notes,delete-dialog}/`.
  */
 @table(DUMMY_NOTES_TABLE)
 @model()

@@ -36,16 +36,16 @@ it("has a card in the right panel, which opens only while the plugin is on", asy
   expect(card().loadComponent).toBeUndefined();
 });
 
-it("saves only the fields it gets, the number as a number, a blank one and the id left out", async () => {
+it("saves only the fields it gets, the number as a number, a blank one and the id left out, a cleared select as its default", async () => {
   const request = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response("{}"));
   vi.stubGlobal("fetch", request);
   const plugin = new DummyPlugin();
   for (const repeat of ["3", ""]) await plugin.saveSettings({ baseUrl: "http://x" }, { id: "dummy", reply: "hi", repeat, other: 1 });
-  await plugin.saveSettings({ baseUrl: "http://x" }, { lines: true });
+  await plugin.saveSettings({ baseUrl: "http://x" }, { lines: true, letters: null });
   expect(request.mock.calls.map(([url, { method, body }]) => [method, url, JSON.parse(body as string)])).toEqual([
     ["PUT", "http://x/dummy/settings", { reply: "hi", repeat: 3 }],
     ["PUT", "http://x/dummy/settings", { reply: "hi" }],
-    ["PUT", "http://x/dummy/settings", { lines: true }],
+    ["PUT", "http://x/dummy/settings", { lines: true, letters: "asTyped" }],
   ]);
 });
 

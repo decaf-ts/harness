@@ -24,7 +24,9 @@ export const DEFAULT_DUMMY_SETTINGS = {
 /**
  * The stored row and the form of the settings page at once, one field of each kind: text, number, select and switch. Both forms
  * of the page draw this class: alone in one card (`settings` of `DummyPlugin`), or as one card among others (`DummyLayoutModel`).
- * A new option is one more field here, with its default and its rule in `settings.service.ts`; never a second model.
+ * Every copy with settings keeps this class. It changes the names, the table, the `@panel` and its copy in `package.json`, and
+ * replaces the fields. A new option is one more field here, with its default and its rule in `settings.service.ts`; never a second
+ * model. A plugin with no settings deletes this file and `backend/settings.*`.
  * `decaf.plugin.settings` of package.json repeats the `@panel`, for when the plugin is off.
  */
 @table(DUMMY_SETTINGS_TABLE)
