@@ -84,6 +84,8 @@ export interface VoiceGpuView {
   enabled: boolean;
   variant: VoiceGpuVariant | "";
   state: VoiceInstallState["state"];
+  /** Share of the running install, 0 to 1. */
+  progress?: number;
   /** Drivers that did not install or load, and why. */
   failures: { variant: VoiceGpuVariant; reason: string }[];
 }

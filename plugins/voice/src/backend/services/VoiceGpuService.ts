@@ -139,9 +139,12 @@ export class VoiceGpuService extends Service {
     const { platform = process.platform, arch = process.arch } = this.options;
     const size = variants[0] && VOICE_GPU_PACKS[`${platform}-${arch}`]?.[variants[0]]?.unpackedBytes;
     let state: VoiceInstallState["state"] = "absent";
+    let progress: number | undefined;
     for (const variant of variants) {
-      const now = await this.planState(variant);
+      const install = await this.installState(variant);
+      const now = install?.state ?? "absent";
       if (now === "ready" || RUNNING.includes(now)) state = now;
+      if (RUNNING.includes(now)) progress = install?.progress;
     }
     if (this.turningOn && state === "absent") state = "downloading";
     else if (!this.turningOn && state === "absent" && this.failures.size) state = "failed";
@@ -152,6 +155,7 @@ export class VoiceGpuService extends Service {
       enabled: Boolean(settings?.gpuEnabled),
       variant: settings?.gpuVariant ?? "",
       state,
+      ...(progress !== undefined && { progress }),
       failures: [...this.failures].map(([variant, reason]) => ({ variant, reason })),
     };
   }
@@ -235,9 +239,12 @@ export class VoiceGpuService extends Service {
     await this.settings!.update({ gpuEnabled: false, gpuVariant: "" });
   }
 
+  private async installState(variant: VoiceGpuVariant): Promise<VoiceInstallState | undefined> {
+    return this.installer?.state(gpuPlanId(variant)).catch(() => undefined);
+  }
+
   private async planState(variant: VoiceGpuVariant): Promise<VoiceInstallState["state"]> {
-    const state = await this.installer?.state(gpuPlanId(variant)).catch(() => undefined);
-    return state?.state ?? "absent";
+    return (await this.installState(variant))?.state ?? "absent";
   }
 
   private async detect(): Promise<VoiceGpuCard | null> {
