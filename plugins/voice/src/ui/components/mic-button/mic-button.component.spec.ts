@@ -1,0 +1,233 @@
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { TranslateModule } from "@ngx-translate/core";
+import { HarnessError } from "@decaf-ts/harness/shared";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { DcfHarnessComposerInsertService } from "@harness/ui";
+import type { VoiceStatusView } from "../../../shared/models/VoiceSettings";
+import { VOICE_TRANSPORT, type VoiceTransport } from "../../transport/voice.client";
+import { DcfHarnessVoiceMicButtonComponent } from "./mic-button.component";
+
+/** The status the fake transport answers, changed by the running test. */
+let mockStatus: VoiceStatusView;
+
+function statusOf(overrides: Partial<VoiceStatusView> = {}): VoiceStatusView {
+  return {
+    enabled: true,
+    backend: "native",
+    shortcut: "F8",
+    phase: "idle",
+    engineAvailable: true,
+    recording: null,
+    hasPendingText: false,
+    ...overrides,
+  };
+}
+
+/** The transport of the tests: a log of the routes, the phase transitions and a failure knob. */
+class FakeTransport implements VoiceTransport {
+  readonly routes: string[] = [];
+  stopText = "spoken words";
+  /** When set, the next start/stop/cancel rejects with this message. */
+  fail: string | null = null;
+
+  async status(): Promise<VoiceStatusView> {
+    this.routes.push("status");
+    return mockStatus;
+  }
+
+  async start(): Promise<VoiceStatusView> {
+    this.routes.push("start");
+    if (this.fail) throw new HarnessError(this.fail, "VoiceClientError", 409);
+    mockStatus = { ...mockStatus, phase: "recording", recording: { startedAt: Date.now(), maxSeconds: 29 } };
+    return mockStatus;
+  }
+
+  async stop(): Promise<string> {
+    this.routes.push("stop");
+    if (this.fail) throw new HarnessError(this.fail, "VoiceClientError", 500);
+    mockStatus = { ...mockStatus, phase: "idle", recording: null };
+    return this.stopText;
+  }
+
+  async cancel(): Promise<void> {
+    this.routes.push("cancel");
+    if (this.fail) throw new HarnessError(this.fail, "VoiceClientError", 500);
+    mockStatus = { ...mockStatus, phase: "idle", recording: null };
+  }
+}
+
+let transport: FakeTransport;
+let fixture: ComponentFixture<DcfHarnessVoiceMicButtonComponent> | null = null;
+
+async function mount(): Promise<ComponentFixture<DcfHarnessVoiceMicButtonComponent>> {
+  const created = TestBed.createComponent(DcfHarnessVoiceMicButtonComponent);
+  created.detectChanges();
+  // The first poll answers, so the phase is known.
+  await vi.advanceTimersByTimeAsync(1000);
+  created.detectChanges();
+  return created;
+}
+
+function button(created: ComponentFixture<DcfHarnessVoiceMicButtonComponent>): HTMLButtonElement {
+  return created.nativeElement.querySelector('[data-testid="chat-mic-button"] button') as HTMLButtonElement;
+}
+
+function tooltip(created: ComponentFixture<DcfHarnessVoiceMicButtonComponent>): string {
+  return (created.nativeElement.querySelector('[role="tooltip"]') as HTMLElement).textContent!.trim();
+}
+
+function called(route: string): boolean {
+  return transport.routes.some((asked) => asked === route);
+}
+
+async function press(key: string, init: KeyboardEventInit = {}): Promise<void> {
+  document.dispatchEvent(new KeyboardEvent("keydown", { code: key, ...init }));
+  document.dispatchEvent(new KeyboardEvent("keyup", { code: key, ...init }));
+  await vi.advanceTimersByTimeAsync(0);
+  fixture!.detectChanges();
+}
+
+describe("the voice mic button", () => {
+  let insert: DcfHarnessComposerInsertService;
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    mockStatus = statusOf();
+    transport = new FakeTransport();
+    await TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot(), DcfHarnessVoiceMicButtonComponent],
+      providers: [{ provide: VOICE_TRANSPORT, useValue: transport }],
+    }).compileComponents();
+    insert = TestBed.inject(DcfHarnessComposerInsertService);
+  });
+
+  afterEach(async () => {
+    if (fixture) {
+      fixture.destroy();
+      fixture = null;
+    }
+    vi.useRealTimers();
+  });
+
+  it("renders the usable button with its phase, and polls the status", async () => {
+    fixture = await mount();
+    expect(button(fixture).hasAttribute("aria-disabled")).toBe(false);
+    expect(tooltip(fixture)).toBe("voice.mic.idle");
+    const polls = transport.routes.filter((route) => route === "status").length;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(transport.routes.filter((route) => route === "status").length).toBeGreaterThan(polls);
+  });
+
+  it("starts on a click and shows the recording state", async () => {
+    fixture = await mount();
+    button(fixture).click();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(called("start")).toBe(true);
+    expect(button(fixture).getAttribute("aria-pressed")).toBe("true");
+    expect(tooltip(fixture)).toBe("voice.mic.recording");
+  });
+
+  it("stops on the next click and puts the transcript at the caret", async () => {
+    fixture = await mount();
+    const spy = vi.spyOn(insert, "insert");
+    button(fixture).click();
+    await vi.advanceTimersByTimeAsync(0);
+    mockStatus = statusOf({ phase: "recording", recording: { startedAt: 1, maxSeconds: 29 } });
+    await vi.advanceTimersByTimeAsync(1000);
+    fixture.detectChanges();
+    button(fixture).click();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(called("stop")).toBe(true);
+    expect(spy).toHaveBeenCalledWith("spoken words");
+  });
+
+  it("shows preparing while the model is prepared, and keeps the button disabled", async () => {
+    mockStatus = statusOf({ phase: "preparing" });
+    fixture = await mount();
+    expect(tooltip(fixture)).toBe("voice.mic.preparing");
+    expect(button(fixture).hasAttribute("aria-disabled")).toBe(true);
+  });
+
+  it("is disabled with the reason while dictation is off", async () => {
+    mockStatus = statusOf({ enabled: false });
+    fixture = await mount();
+    expect(tooltip(fixture)).toBe("voice.mic.off");
+    expect(button(fixture).hasAttribute("aria-disabled")).toBe(true);
+    expect(button(fixture).getAttribute("aria-pressed")).not.toBe("true");
+  });
+
+  it("is disabled with the reason when the engine is unavailable", async () => {
+    mockStatus = statusOf({ engineAvailable: false, detail: "ffmpeg is missing" });
+    fixture = await mount();
+    expect(tooltip(fixture)).toContain("voice.mic.off");
+    expect(button(fixture).hasAttribute("aria-disabled")).toBe(true);
+  });
+
+  it("shows the failure reason in the tooltip after a refused start", async () => {
+    transport.fail = "A recording is already in progress";
+    fixture = await mount();
+    button(fixture).click();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(tooltip(fixture)).toContain("voice.mic.error");
+    expect(tooltip(fixture)).toContain("A recording is already in progress");
+  });
+
+  it("the key starts and a second key ends the recording, and repeat is ignored", async () => {
+    fixture = await mount();
+    await press("F8");
+    expect(called("start")).toBe(true);
+    mockStatus = statusOf({ phase: "recording", recording: { startedAt: 1, maxSeconds: 29 } });
+    await vi.advanceTimersByTimeAsync(1000);
+    fixture.detectChanges();
+    // A held key fires repeated keydowns: none of them ends the recording.
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: "F8", repeat: true }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(called("stop")).toBe(false);
+    await press("F8");
+    expect(called("stop")).toBe(true);
+  });
+
+  it("a key held down records until it is let go", async () => {
+    fixture = await mount();
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: "F8" }));
+    await vi.advanceTimersByTimeAsync(600);
+    document.dispatchEvent(new KeyboardEvent("keyup", { code: "F8" }));
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(called("stop")).toBe(true);
+  });
+
+  it("a quick release keeps the recording, so the next press ends it", async () => {
+    fixture = await mount();
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: "F8" }));
+    await vi.advanceTimersByTimeAsync(100);
+    document.dispatchEvent(new KeyboardEvent("keyup", { code: "F8" }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(called("stop")).toBe(false);
+    mockStatus = statusOf({ phase: "recording", recording: { startedAt: 1, maxSeconds: 29 } });
+    await vi.advanceTimersByTimeAsync(1000);
+    fixture.detectChanges();
+    await press("F8");
+    expect(called("stop")).toBe(true);
+  });
+
+  it("escape cancels the recording", async () => {
+    mockStatus = statusOf({ phase: "recording", recording: { startedAt: 1, maxSeconds: 29 } });
+    fixture = await mount();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape" }));
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(called("cancel")).toBe(true);
+  });
+
+  it("ignores its own key events, so the click is the only start from the button", async () => {
+    fixture = await mount();
+    button(fixture).focus();
+    button(fixture).dispatchEvent(new KeyboardEvent("keydown", { code: "F8", bubbles: true }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(called("start")).toBe(false);
+  });
+});

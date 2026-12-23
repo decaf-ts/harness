@@ -118,6 +118,7 @@ export class VoiceService extends Service {
     return {
       enabled: settings.enabled,
       backend: settings.backend,
+      shortcut: settings.shortcut,
       phase: this.phase,
       engineAvailable: this.engineAvailable,
       ...(this.engineDetail && { detail: this.engineDetail }),

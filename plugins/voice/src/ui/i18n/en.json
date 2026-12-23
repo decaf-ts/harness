@@ -1,0 +1,40 @@
+{
+  "voice": {
+    "settings": {
+      "title": "Voice",
+      "description": "Microphone dictation for the chat composer.",
+      "id": "Id",
+      "enabled": "Enabled",
+      "backend": "Backend",
+      "backendNative": "Local model (on this machine)",
+      "backendRemote": "Remote endpoint",
+      "language": "Language",
+      "languageAuto": "Detect automatically",
+      "languageHelp": "The local model does not list Portuguese; for Portuguese use a remote endpoint.",
+      "endpoint": "Endpoint (remote only)",
+      "model": "Model (remote only)",
+      "credential": "API key (remote only)",
+      "device": "Microphone device",
+      "deviceHelp": "Empty uses the default microphone.",
+      "keywords": "Keywords",
+      "maxRecordingSeconds": "Recording limit (seconds)",
+      "shortcut": "Key"
+    },
+    "mic": {
+      "panel": "Microphone",
+      "idle": "Record a message",
+      "preparing": "Preparing the recognition model…",
+      "recording": "Recording — press again to transcribe",
+      "transcribing": "Transcribing…",
+      "off": "Voice dictation is off",
+      "error": "Voice failed"
+    }
+  },
+  "settings": {
+    "off": {
+      "about": {
+        "voice": "Voice dictation: the chat microphone records, transcribes and inserts the text. Off, the microphone button stays disabled."
+      }
+    }
+  }
+}

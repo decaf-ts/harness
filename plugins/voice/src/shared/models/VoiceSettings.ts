@@ -202,6 +202,8 @@ export interface VoiceStatusView {
   readonly enabled: boolean;
   /** Configured recognition backend (`native` or `remote`). */
   readonly backend: VoiceBackend;
+  /** Keyboard key that starts and ends a recording, as a `KeyboardEvent.code` name. */
+  readonly shortcut: string;
   /** Phase of the dictation service. */
   readonly phase: VoicePhase;
   /** Whether the recording engine of this machine could be loaded (`@decaf-ts/for-os` present). */

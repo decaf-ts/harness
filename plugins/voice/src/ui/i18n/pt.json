@@ -1,0 +1,40 @@
+{
+  "voice": {
+    "settings": {
+      "title": "Voz",
+      "description": "Ditado pelo microfone para o campo de mensagem do chat.",
+      "id": "Id",
+      "enabled": "Ativado",
+      "backend": "Reconhecimento",
+      "backendNative": "Modelo local (nesta máquina)",
+      "backendRemote": "Serviço remoto",
+      "language": "Idioma",
+      "languageAuto": "Detectar automaticamente",
+      "languageHelp": "O modelo local não lista português; para português use um serviço remoto.",
+      "endpoint": "Endereço (somente remoto)",
+      "model": "Modelo (somente remoto)",
+      "credential": "Chave de API (somente remoto)",
+      "device": "Dispositivo de microfone",
+      "deviceHelp": "Vazio usa o microfone padrão.",
+      "keywords": "Palavras-chave",
+      "maxRecordingSeconds": "Limite da gravação (segundos)",
+      "shortcut": "Tecla"
+    },
+    "mic": {
+      "panel": "Microfone",
+      "idle": "Gravar uma mensagem",
+      "preparing": "Preparando o modelo de reconhecimento…",
+      "recording": "Gravando — pressione de novo para transcrever",
+      "transcribing": "Transcrevendo…",
+      "off": "O ditado por voz está desativado",
+      "error": "Falha de voz"
+    }
+  },
+  "settings": {
+    "off": {
+      "about": {
+        "voice": "Ditado por voz: o microfone do chat grava, transcreve e insere o texto. Desativado, o botão do microfone continua desabilitado."
+      }
+    }
+  }
+}

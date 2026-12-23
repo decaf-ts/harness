@@ -57,6 +57,8 @@
       "@decaf-ts/harness-core/ui/shell": ["../../plugins/core/src/ui/shell.ts"],
       "@decaf-ts/harness-usage/ui": ["../../plugins/usage/src/ui/public-api.ts"],
       "@decaf-ts/harness-usage/ui/shell": ["../../plugins/usage/src/ui/shell.ts"],
+      "@decaf-ts/harness-voice/ui": ["../../plugins/voice/src/ui/public-api.ts"],
+      "@decaf-ts/harness-voice/ui/shell": ["../../plugins/voice/src/ui/shell.ts"],
       "@decaf-ts/harness-workspaces/ui": ["../../plugins/workspaces/src/ui/public-api.ts"],
       "@decaf-ts/harness-workspaces/ui/shell": ["../../plugins/workspaces/src/ui/shell.ts"],
       "@decaf-ts/harness-providers/ui": ["../../plugins/providers/src/ui/public-api.ts"],

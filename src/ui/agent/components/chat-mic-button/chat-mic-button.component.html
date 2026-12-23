@@ -5,7 +5,7 @@
     color="medium"
     shape="round"
     [className]="buttonClass()"
-    [ariaLabel]="'harness.workspace.composer.micDisabled' | translate"
+    [ariaLabel]="label() || ('harness.workspace.composer.micDisabled' | translate)"
     [ariaPressed]="recording()"
     data-testid="chat-mic-button"
     (clickEvent)="handleClick($event)"
@@ -13,6 +13,6 @@
     <ngx-decaf-icon name="microphone" [size]="18" />
   </ngx-decaf-button>
   <span [class]="resolvedTheme().tooltip" role="tooltip">
-    {{ 'harness.workspace.composer.micDisabled' | translate }}
+    {{ label() || ('harness.workspace.composer.micDisabled' | translate) }}
   </span>
 </span>

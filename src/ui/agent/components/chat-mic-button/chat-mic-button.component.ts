@@ -33,6 +33,12 @@ export class DcfChatMicButtonComponent implements IDecafComponent {
   readonly disabled = input(true);
   /** Recording state reflected through `aria-pressed`. */
   readonly recording = input(false);
+  /**
+   * Raw accessible name and tooltip, already translated, in place of the translated
+   * disabled-microphone key; empty keeps today's text. A stateful host (the voice plugin) sets
+   * it per phase, with the failure reason when there is one.
+   */
+  readonly label = input('');
   readonly uid = input('dcf-chat-mic-button');
   readonly locale = model('');
   readonly refreshing = model(false);

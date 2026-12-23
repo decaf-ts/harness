@@ -1,0 +1,10 @@
+<span [class]="resolvedTheme().root" [attr.data-uid]="uid()" data-testid="voice-mic-button">
+  <ngx-decaf-chat-mic-button
+    [disabled]="disabled()"
+    [recording]="recording()"
+    [label]="label()"
+    [theme]="buttonTheme()"
+    [uid]="uid()"
+    (toggleEvent)="handleToggle()"
+  />
+</span>

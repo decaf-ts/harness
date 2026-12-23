@@ -12,3 +12,4 @@
 @source "../../../plugins/workspaces/src/ui/**/*.{html,ts}";
 @source "../../../plugins/providers/src/ui/**/*.{html,ts}";
 @source "../../../plugins/usage/src/ui/**/*.{html,ts}";
+@source "../../../plugins/voice/src/ui/**/*.{html,ts}";

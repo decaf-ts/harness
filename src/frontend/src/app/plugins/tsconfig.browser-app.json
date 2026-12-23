@@ -31,6 +31,8 @@
       "@decaf-ts/harness-core/ui/shell": ["../../plugins/core/src/ui/shell.ts"],
       "@decaf-ts/harness-usage/ui": ["../../plugins/usage/src/ui/public-api.ts"],
       "@decaf-ts/harness-usage/ui/shell": ["../../plugins/usage/src/ui/shell.ts"],
+      "@decaf-ts/harness-voice/ui": ["../../plugins/voice/src/ui/public-api.ts"],
+      "@decaf-ts/harness-voice/ui/shell": ["../../plugins/voice/src/ui/shell.ts"],
       "@decaf-ts/harness-workspaces/ui": ["../../plugins/workspaces/src/ui/public-api.ts"],
       "@decaf-ts/harness-workspaces/ui/shell": ["../../plugins/workspaces/src/ui/shell.ts"],
       "@decaf-ts/harness-providers/ui": ["../../plugins/providers/src/ui/public-api.ts"],
@@ -68,7 +70,9 @@
     "../../../../../plugins/usage/src/ui/**/*.ts",
     "../../../../../plugins/usage/src/shared/**/*.ts",
     "../../../../../plugins/workspaces/src/ui/**/*.ts",
-    "../../../../../plugins/workspaces/src/shared/**/*.ts"
+    "../../../../../plugins/workspaces/src/shared/**/*.ts",
+    "../../../../../plugins/voice/src/ui/**/*.ts",
+    "../../../../../plugins/voice/src/shared/**/*.ts"
   ],
   "exclude": [
     "../../../../../plugins/browser/src/ui/**/*.spec.ts",
@@ -81,6 +85,7 @@
     "../../../../../plugins/commands/src/ui/**/*.spec.ts",
     "../../../../../plugins/core/src/ui/**/*.spec.ts",
     "../../../../../plugins/usage/src/ui/**/*.spec.ts",
-    "../../../../../plugins/workspaces/src/ui/**/*.spec.ts"
+    "../../../../../plugins/workspaces/src/ui/**/*.spec.ts",
+    "../../../../../plugins/voice/src/ui/**/*.spec.ts"
   ]
 }
