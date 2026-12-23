@@ -32,6 +32,7 @@ export interface IChatToolTheme {
   readonly bodyCard: string;
   readonly cardContent: string;
   readonly bodyHeader: string;
+  readonly bodyTitle: string;
   readonly bodyCode: string;
   readonly bodyLabel: string;
   readonly bodyJson: string;
@@ -51,6 +52,9 @@ export interface IChatToolTheme {
   readonly subagentTask: string;
   readonly subagentStatus: string;
 }
+
+/** Heading of the opened row card; only the shell command adds `pre-wrap`, so a title never draws template whitespace. */
+const bodyHeading = 'min-w-0 px-4 pt-3 pb-2 font-mono text-sm wrap-anywhere text-[var(--dcf-harness-fg)]';
 
 /** Tailwind theme for the tool-call card. */
 export const chatToolTheme = {
@@ -102,8 +106,8 @@ export const chatToolTheme = {
   rowBody: `${chatCardHost} block pb-1`,
   bodyCard: chatCard,
   cardContent: 'flex min-w-0 flex-col',
-  bodyHeader:
-    'min-w-0 px-4 pt-3 pb-2 font-mono text-sm whitespace-pre-wrap wrap-anywhere text-[var(--dcf-harness-fg)]',
+  bodyHeader: `${bodyHeading} whitespace-pre-wrap`,
+  bodyTitle: bodyHeading,
   bodyCode: `${chatBlock} text-[var(--dcf-harness-fg-muted)]`,
   bodyLabel: 'px-4 pt-1 pb-1 text-xs font-medium text-[var(--dcf-harness-fg-muted)]',
   bodyJson: `${chatBlock} text-[var(--dcf-harness-fg-muted)]`,

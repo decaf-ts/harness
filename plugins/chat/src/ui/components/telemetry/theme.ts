@@ -98,8 +98,7 @@ export const chatTelemetryTheme = {
   turnGroup: 'flex min-w-0 flex-col gap-2',
   turnGroupTrigger: chatLine,
   turnGroupLabel: 'min-w-0 truncate',
-  turnCount:
-    'shrink-0 bg-[var(--dcf-harness-bg-2)]! px-1.5! py-0! text-[var(--dcf-harness-fg-muted)]!',
+  turnCount: 'shrink-0',
   turnGroupRows: 'flex min-w-0 flex-col gap-2',
   turnRowWrap: 'flex min-w-0 flex-col gap-2',
   turnRow: chatLine,

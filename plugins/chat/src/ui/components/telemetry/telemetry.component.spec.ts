@@ -435,6 +435,20 @@ describe('DcfHarnessChatTelemetryComponent', () => {
     }
   });
 
+  it('leaves the shape and colour of the injected-context counter to the badge', () => {
+    const f = mount({
+      variant: 'turn',
+      turn: { status: 'completed', startedAt: 0, entries: [{ seq: 1, kind: 'system', title: 'prompt', text: 'x' }] },
+    });
+    element(f).querySelector<HTMLButtonElement>('[data-testid="turn-trigger"] button')!.click();
+    f.detectChanges();
+    const badge = f.debugElement.query(By.directive(DcfBadgeComponent));
+    const instance = badge.componentInstance as DcfBadgeComponent;
+    expect(instance.shape()).toBe('rounded');
+    expect(instance.size()).toBe('small');
+    expect((badge.nativeElement.firstElementChild as HTMLElement).className).not.toMatch(/(^|[\s:])bg-/);
+  });
+
   it('renders a failed turn as an alert card with a scrollable message and retry', () => {
     const f = mount({
       variant: 'turn',

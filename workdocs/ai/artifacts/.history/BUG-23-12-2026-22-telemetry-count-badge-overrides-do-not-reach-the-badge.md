@@ -9,3 +9,5 @@ checked in a browser.
 `color="light"`.
 
 Fix: target the span (`*:` variants), or drop the overrides and keep the look of the library.
+
+Resolved 2026-12-23: the counter is a `size="small" color="light" shape="rounded"` badge and `turnCount` keeps only `shrink-0` on the wrapper.

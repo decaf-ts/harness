@@ -287,6 +287,16 @@ describe('DcfHarnessChatCodeBlockComponent', () => {
     const fixture = mount({ code: 'x' });
     expect(fixture.debugElement.query((node) => node.componentInstance instanceof DcfButtonComponent)).toBeTruthy();
   });
+  it('gives every highlighted token the mono font through the rule of the code surface', () => {
+    const scss = readFileSync(
+      join(process.cwd(), '../../plugins/chat/src/ui/components/code-block/code-block.component.scss'),
+      'utf8'
+    ).replace(/\/\*[\s\S]*?\*\//g, '');
+    const selector = scss.match(/([^{}]+)\{[^{}]*font-family[^{}]*\}/)![1].trim();
+    const tokens = element(mount({ code: TYPESCRIPT, language: 'ts' })).querySelectorAll('[data-token]');
+    expect(tokens.length).toBeGreaterThan(0);
+    for (const token of Array.from(tokens)) expect(token.matches(selector)).toBe(true);
+  });
   it('exposes accessible names and states from translated keys and lets inputs override them', () => {
     const host = element(mount({ code: 'x', title: 'Example code' }));
     expect(host.querySelector('[data-slot="title"]')?.textContent).toContain('Example code');

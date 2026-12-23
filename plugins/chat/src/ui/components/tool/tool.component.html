@@ -84,7 +84,7 @@
               </div>
             }
             @default {
-              <div [class]="t.bodyHeader" data-slot="title">
+              <div [class]="t.bodyTitle" data-slot="title">
                 @if (rowKind() === 'subagent') {
                   {{ subagentName() }}
                 } @else if (rowLabelKey()) {

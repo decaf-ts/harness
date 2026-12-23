@@ -64,7 +64,7 @@
               (clickEvent)="handleToggleContext()"
             >
               <span [ngClass]="t.turnGroupLabel" data-slot="group-label">{{ 'component.agent.chat_telemetry.turn.injected_context' | translate }}</span>
-              <ngx-decaf-badge size="small" color="light" [className]="t.turnCount" data-slot="group-count">{{ injections().length }}</ngx-decaf-badge>
+              <ngx-decaf-badge size="small" color="light" shape="rounded" [className]="t.turnCount" data-slot="group-count">{{ injections().length }}</ngx-decaf-badge>
               <ngx-decaf-harness-chat-icon name="chevron-right" [size]="14" [className]="t.turnChevron + ' ' + (contextOpen() ? t.turnChevronOpen : '')" />
             </ngx-decaf-button>
             @if (contextOpen()) {

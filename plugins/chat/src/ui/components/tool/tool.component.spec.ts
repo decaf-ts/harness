@@ -395,6 +395,12 @@ describe('DcfHarnessChatToolComponent', () => {
     expect(failed.querySelector('[data-slot="failed"]')?.textContent).toContain('harness.workspace.tools.status.failed');
   });
 
+  it('draws no template whitespace in the title of the opened tool card', () => {
+    const fixture = row('fs_read', { path: 'a.ts' }, { toolOutput: 'x', open: true });
+    const title = element(fixture).querySelector('[data-slot="title"]')!;
+    expect(title.className).not.toContain('whitespace-pre');
+  });
+
   it('C19 the opened tool row is a library card with a bounded text block, for every kind', () => {
     for (const [name, toolInput] of KINDS) {
       const fixture = row(name, toolInput, { toolOutput: 'the output', open: true });
