@@ -294,6 +294,11 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   protected readonly page = inject(WorkspaceService);
   /** Oldest pending terminal approval interaction of the active session, or `null`. */
   protected readonly pendingApproval = this.page.pendingApproval;
+  /** A click on Allow or Deny decides: the Confirm button of the library card is not shown. */
+  protected readonly approvalCardTheme = { actions: "hidden" };
+  /** Whether a decision is on its way; a second click must not answer twice. */
+  protected readonly answeringApproval = signal(false);
+  private readonly secretInput = viewChild<ElementRef<HTMLInputElement>>("secretInput");
   /**
    * Request shown by the approval card, compared by interaction id: every poll brings new objects for
    * the same request, and a new payload would clear the row and the text the user already chose.
@@ -430,6 +435,8 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   });
 
   constructor() {
+    // The box that asks for the PIN takes the keyboard.
+    effect(() => this.secretInput()?.nativeElement.focus());
     effect(() => {
       const mode = this.preferences.general().sessionPermission;
       untracked(() => this.page.setNewSessionMode(mode || null));
@@ -1461,12 +1468,26 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   protected async handleApprovalDecision(decision: TerminalApprovalDecision): Promise<void> {
     const interaction = this.pendingApproval();
     if (!interaction) return;
-    const answered = await this.page.answerApproval(
-      interaction.id,
-      decision.approved,
-      decision.instead
-    );
-    if (answered) this.composer()?.focus();
+    this.answeringApproval.set(true);
+    try {
+      const answered = await this.page.answerApproval(
+        interaction.id,
+        decision.approved,
+        decision.instead
+      );
+      if (answered) this.composer()?.focus();
+    } finally {
+      this.answeringApproval.set(false);
+    }
+  }
+
+  /** Decide on the click that chooses Allow or Deny; the row selected itself just before. */
+  protected handleApprovalClick(event: MouseEvent, card: TerminalApprovalComponent): void {
+    // The second click of a double click could answer the next request.
+    if (event.detail > 1) return;
+    if ((event.target as Element).closest('[data-terminal-approval-option][role="radio"]')) {
+      card.confirm();
+    }
   }
 
   /**

@@ -32,12 +32,12 @@ function pipeline(): CreatorPipelineService {
 }
 
 interface ApprovalAccessServiceLike {
-  verify(headers?: ApprovalAccessHeaders): { actor: string };
+  verify(headers?: ApprovalAccessHeaders): Promise<{ actor: string }>;
 }
 
-function requireApprovalAccess(
+async function requireApprovalAccess(
   headers: ApprovalAccessHeaders | undefined
-): { actor: string } {
+): Promise<{ actor: string }> {
   let service: ApprovalAccessServiceLike | undefined;
   try {
     const candidate = Service.get<any>(
@@ -183,12 +183,12 @@ export class CreatorRequestsController {
    * @return {Promise<CreatorRequestView>} the updated request view.
    */
   @Post("requests/:id/approve")
-  approve(
+  async approve(
     @Param("id") id: string,
     @Body() body: ApproveCreatorRequestInput,
     @Headers() headers?: ApprovalAccessHeaders
   ): Promise<CreatorRequestView> {
-    const grant = requireApprovalAccess(headers);
+    const grant = await requireApprovalAccess(headers);
     const input = body && typeof body === "object" ? body : {};
     return pipeline().approve(id, {
       approved: input.approved,
@@ -205,11 +205,11 @@ export class CreatorRequestsController {
    * @return {Promise<CreatorRequestView>} the `applied` request view.
    */
   @Post("requests/:id/apply")
-  apply(
+  async apply(
     @Param("id") id: string,
     @Headers() headers?: ApprovalAccessHeaders
   ): Promise<CreatorRequestView> {
-    const grant = requireApprovalAccess(headers);
+    const grant = await requireApprovalAccess(headers);
     return pipeline().apply(id, { actor: grant.actor });
   }
 
@@ -220,11 +220,11 @@ export class CreatorRequestsController {
    * @return {Promise<CreatorRequestView>} the `rolled_back` request view.
    */
   @Post("requests/:id/rollback")
-  rollback(
+  async rollback(
     @Param("id") id: string,
     @Headers() headers?: ApprovalAccessHeaders
   ): Promise<CreatorRequestView> {
-    const grant = requireApprovalAccess(headers);
+    const grant = await requireApprovalAccess(headers);
     return pipeline().rollback(id, { actor: grant.actor });
   }
 

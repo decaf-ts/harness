@@ -221,7 +221,9 @@
         "escalation_wider": "This call will run in a wider mode. Approving covers this call only.",
         "escalation_reason": "Justification given by the model:",
         "token_label": "Approval token printed by the server when it started",
-        "token_save": "Save token"
+        "token_save": "Save token",
+        "pin_label": "Confirmation PIN",
+        "pin_save": "Confirm PIN"
       },
       "inspector": {
         "title": "Session info",
@@ -2068,6 +2070,25 @@
       "turnRailThreshold": {
         "label": "Turn rail after",
         "description": "The turn marks beside the chat show once a session has more turns than this. 0 always shows them."
+      },
+      "approvalPin": {
+        "heading": "Approval PIN",
+        "label": "Ask a PIN to approve",
+        "off": "Off: one click on Allow or Deny decides.",
+        "on": "On: approving, denying and widening the approval mode ask the PIN.",
+        "create": "Create PIN",
+        "change": "Change PIN",
+        "remove": "Remove PIN",
+        "current": "Current PIN",
+        "next": "New PIN (4 characters or more)",
+        "repeat": "Repeat the new PIN",
+        "save": "Save",
+        "cancel": "Cancel",
+        "mismatch": "The two new PINs differ.",
+        "short": "The PIN needs 4 to 64 characters, with no space at either end.",
+        "wrong": "The current PIN is wrong.",
+        "paused": "Too many wrong PINs; wait a minute and try again.",
+        "failed": "The PIN could not be saved."
       }
     },
     "branding": {

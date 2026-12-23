@@ -24,7 +24,7 @@ const COMMANDS_CONTRACT = /^import \{ CustomCommandsClient \} from ["']@decaf-ts
 
 /** The workspace settings are a group of the general ones, which the application draws and stores by hand. */
 const WORKSPACES_CONTRACT =
-  /^import (type )?\{ (WORKSPACE_SECTION|workspaceSettingsValues|WorkspaceSettingsValues) \} from ["']@decaf-ts\/harness-workspaces\/ui["'];$/gm;
+  /^import (type )?\{ (WORKSPACE_SECTION|DcfHarnessWorkspacesApprovalPinComponent|workspaceSettingsValues|WorkspaceSettingsValues) \} from ["']@decaf-ts\/harness-workspaces\/ui["'];$/gm;
 
 /** The "File mentions" group of the general settings, and what the chat and the generated UI ask the files plugin. */
 const FILES_CONTRACT =

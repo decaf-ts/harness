@@ -107,7 +107,10 @@ and previews update live while a reply streams.
   turn finish and by a quiet poll) renders above the composer in a translucent dock
   (`data-testid="workspace-approval-dock"`, max-width 744 px) using `ngx-decaf-terminal-approval`
   from `@decaf-ts/for-angular/terminal`. "Always allow" is hidden (`disableAlways`), because the server records
-  one call; the free text ("Tell the model what to do instead") denies with that text as the reason. Decisions post
+  one call; the free text ("Tell the model what to do instead") denies with that text as the reason on Enter. One click (or
+  Enter) on Allow or Deny decides: the card's Confirm button is hidden. Nothing is typed unless the server refuses with
+  401; then `GET /approvals/access` says what to ask (the PIN, or a token the operator configured), a box appears and its
+  submit sends the same decision again. The PIN goes with that call only and is never stored. Decisions post
   `POST /terminal/interactions/:id/answer`, remove the dock on success and refocus the composer;
   a disabled terminal plugin (404) or failing request renders no dock and logs no console error.
 - **Roll back to here / Fork.** Assistant action rows carry both labeled buttons

@@ -15,3 +15,15 @@ export class WorkspaceSettingsValidationError extends InternalError {
     super(msg, "WorkspaceSettingsValidationError", 400);
   }
 }
+
+/**
+ * @description A missing or wrong confirmation PIN (401), or too many wrong ones (429)
+ * @class WorkspaceApprovalPinError
+ * @extends InternalError
+ * @category Plugins
+ */
+export class WorkspaceApprovalPinError extends InternalError {
+  constructor(msg: string, code: 401 | 429 = 401) {
+    super(msg, "WorkspaceApprovalPinError", code);
+  }
+}

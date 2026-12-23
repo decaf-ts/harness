@@ -37,8 +37,8 @@ export interface IHarnessWorkspaceChatTheme {
   readonly approvalDock: string;
   readonly approvalCard: string;
   readonly approvalWarning: string;
-  readonly tokenForm: string;
-  readonly tokenInput: string;
+  readonly secretForm: string;
+  readonly secretInput: string;
   readonly errorBlock: string;
   readonly errorTitleRow: string;
   readonly errorTitle: string;
@@ -93,9 +93,9 @@ export const harnessWorkspaceChatTheme = {
   approvalCard: 'border-0!',
   approvalWarning:
     'flex flex-col gap-1 break-words px-3 py-2 text-sm text-[var(--dcf-harness-color-danger)]',
-  tokenForm:
+  secretForm:
     'mx-auto flex w-full min-w-0 max-w-[calc(var(--dcf-chat-width,768px)-24px)] flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-200',
-  tokenInput:
+  secretInput:
     'min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-gray-900 focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100',
   errorBlock: 'mt-[-6px] flex w-full min-w-0 flex-col items-start gap-1.5',
   errorTitleRow: 'inline-flex items-center gap-1.5 text-[var(--dcf-harness-color-danger)]',

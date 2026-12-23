@@ -221,7 +221,9 @@
         "escalation_wider": "Esta chamada vai rodar em um modo mais amplo. Aprovar vale só para esta chamada.",
         "escalation_reason": "Justificativa dada pelo modelo:",
         "token_label": "Token de aprovação impresso pelo servidor ao iniciar",
-        "token_save": "Salvar token"
+        "token_save": "Salvar token",
+        "pin_label": "PIN de confirmação",
+        "pin_save": "Confirmar PIN"
       },
       "inspector": {
         "title": "Informação da sessão",
@@ -1973,6 +1975,25 @@
       "turnRailThreshold": {
         "label": "Marcas de turnos após",
         "description": "As marcas de turnos ao lado da conversa aparecem quando a sessão tem mais turnos do que este número. 0 mostra sempre."
+      },
+      "approvalPin": {
+        "heading": "PIN de aprovação",
+        "label": "Pedir PIN para aprovar",
+        "off": "Desligado: um clique em Permitir ou Negar decide.",
+        "on": "Ligado: aprovar, negar e ampliar o modo de aprovação pedem o PIN.",
+        "create": "Criar PIN",
+        "change": "Trocar PIN",
+        "remove": "Remover PIN",
+        "current": "PIN atual",
+        "next": "Novo PIN (4 caracteres ou mais)",
+        "repeat": "Repita o novo PIN",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "mismatch": "Os dois PINs novos são diferentes.",
+        "short": "O PIN precisa de 4 a 64 caracteres, sem espaço no começo ou no fim.",
+        "wrong": "O PIN atual está errado.",
+        "paused": "Muitos PINs errados; espere um minuto e tente de novo.",
+        "failed": "Não foi possível salvar o PIN."
       }
     },
     "branding": {

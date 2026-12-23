@@ -1,0 +1,11 @@
+# approval-pin
+
+`ngx-decaf-harness-workspaces-approval-pin`: the optional PIN of approvals, a card under the
+Workspace group of Settings > General. No inputs and no outputs.
+
+- Off by default; Allow or Deny then decides on one click.
+- `GET /workspace-settings/pin` answers `{ enabled }`; `PUT` takes `{ pin, currentPin }`, an empty
+  `pin` removes it. Never autosave: a form of the row, with Save and Cancel.
+- Do not regress: the PIN is never kept in the browser, and the server never answers its hash.
+
+Contract spec: `approval-pin.component.spec.ts` (`npm run test:frontend`).

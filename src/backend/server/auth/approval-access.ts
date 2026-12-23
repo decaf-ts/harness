@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
   APPROVAL_ACCESS_SERVICE_KEY,
+  APPROVAL_PIN_HEADER,
   APPROVAL_TOKEN_HEADER,
   approvalAccessConfigured,
   resolveApprovalAccessConfig,
@@ -12,6 +13,29 @@ import {
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import { withHarnessContext } from "../../core/context";
 import { HarnessError } from "../../../shared/errors";
+
+/** Bind hosts and forwarded addresses that are this computer. */
+const LOOPBACK = /^(localhost|::1|\[::1\]|(::ffff:)?127(\.\d{1,3}){3})$/i;
+
+/** The part of the workspace settings that keeps the confirmation PIN. */
+interface ApprovalPinStore {
+  pinEnabled(): Promise<boolean>;
+  checkPin(pin: string): Promise<void>;
+}
+
+/** What the page has to type to approve, or `null` when a click is enough. */
+export type ApprovalSecret = "pin" | "token" | null;
+
+function header(headers: ApprovalAccessHeaders | undefined, name: string): string {
+  const value = headers?.[name];
+  return (Array.isArray(value) ? value.join(",") : (value ?? "")).trim();
+}
+
+function forwardedFromElsewhere(headers?: ApprovalAccessHeaders): boolean {
+  return header(headers, "x-forwarded-for")
+    .split(",")
+    .some((address) => !!address.trim() && !LOOPBACK.test(address.trim()));
+}
 
 interface NonceRecord {
   actor: string;
@@ -33,11 +57,13 @@ export interface ApprovalSession {
 }
 
 /**
- * @description Human approval credential verification and nonce issuance
- * @summary Verifies approval decisions and creator apply/rollback requests
- * against a configured human credential or a server-issued single-use nonce.
- * Loopback alone is never treated as authentication, and the recorded actor is
- * derived from the verified credential or nonce rather than client input.
+ * @description Who may approve, and nonce issuance
+ * @summary A configured human credential, or a single-use nonce made from one,
+ * approves from anywhere. With no credential configured, a server bound to this
+ * computer takes the decision as it is; any other bind refuses. When the user
+ * set a confirmation PIN, that loopback decision (and one carried by the API
+ * token, which the page sends by itself) also needs the PIN. The recorded actor
+ * is never client input.
  * @class ApprovalAccessService
  * @category Server
  */
@@ -45,84 +71,134 @@ export interface ApprovalSession {
 export class ApprovalAccessService extends Service {
   private readonly nonces = new Map<string, NonceRecord>();
   private readonly maxNonces = 1024;
-  private bootToken?: string;
+  private loopback = false;
 
   /**
-   * @description Create the approval token of this process, when none is configured
-   * @summary Held in memory only (never in the environment, which child
-   * processes inherit). The caller shows it to the person who started the server.
-   * @return {string | undefined} the token, or `undefined` when a credential is
-   * configured.
+   * @description Record the address the server listens on
+   * @summary Closed until called: only a loopback bind lets a decision in without a credential.
+   * @param {string} host - the bind host.
+   * @return {void}
    * @method
    */
-  issueBootToken(): string | undefined {
-    if (approvalAccessConfigured(resolveApprovalAccessConfig(process.env))) {
-      return undefined;
-    }
-    this.bootToken ??= randomBytes(24).toString("base64url");
-    return this.bootToken;
-  }
-
-  private config() {
-    const config = resolveApprovalAccessConfig(process.env);
-    return this.bootToken && !approvalAccessConfigured(config)
-      ? { ...config, approvalToken: this.bootToken }
-      : config;
+  bind(host: string): void {
+    this.loopback = LOOPBACK.test(host);
   }
 
   /**
-   * @description Verifies a human approval credential from request headers
+   * @description What the page has to ask after a refused decision
+   * @return {Promise<ApprovalSecret>} `pin`, `token` or `null`.
+   * @method
+   */
+  async secret(): Promise<ApprovalSecret> {
+    const config = resolveApprovalAccessConfig(process.env);
+    // The page has no way to send these by itself: it has to ask.
+    if ((config.approvalToken || config.hostToken) && !config.authToken) {
+      return "token";
+    }
+    if (await this.pinStore()?.pinEnabled()) return "pin";
+    return approvalAccessConfigured(config) ? "token" : null;
+  }
+
+  /**
+   * @description Verifies that a request may record a human decision
    * @param {ApprovalAccessHeaders} [headers] The request headers.
    * @param {...MaybeContextualArg<any>} args Trailing decaf contextual arguments.
-   * @return {ApprovalAccessGrant} the verified actor and credential source.
-   * @throws {HarnessError} with status 401 when the credential is missing or invalid.
+   * @return {Promise<ApprovalAccessGrant>} the verified actor and credential source.
+   * @throws {HarnessError} with status 401 when the credential or PIN is missing or invalid.
    * @method
    */
-  verify(
+  async verify(
     headers?: ApprovalAccessHeaders,
     ...args: MaybeContextualArg<any>[]
-  ): ApprovalAccessGrant {
+  ): Promise<ApprovalAccessGrant> {
     const { log } = this.logCtx(withHarnessContext(args), this.verify);
-    const decision = this.decide(headers);
-    if (!decision.allowed) {
+    const config = resolveApprovalAccessConfig(process.env);
+    const decision = verifyApprovalAccess(headers, {
+      config,
+      consumeNonce: (token) => this.consume(token),
+    });
+    let grant: ApprovalAccessGrant;
+    if (decision.allowed) {
+      grant = decision;
+    } else if (
+      !approvalAccessConfigured(config) &&
+      this.loopback &&
+      !forwardedFromElsewhere(headers)
+    ) {
+      grant = { allowed: true, actor: config.actor, via: "loopback" };
+    } else {
       log.warn("Rejected an approval access attempt", {
         status: decision.status,
       });
       throw new HarnessError(
-        decision.reason,
+        approvalAccessConfigured(config)
+          ? decision.reason
+          : "Approving from another computer requires a configured approval credential (HARNESS__APPROVAL__TOKEN, HARNESS__AUTH__TOKEN or HARNESS__HOST__DESKTOP_SECRET)",
         "ApprovalUnauthorizedError",
         decision.status
       );
     }
-    log.debug("Authorized a human approval credential", { via: decision.via });
-    return decision;
+    await this.checkPin(grant, headers);
+    log.debug("Authorized a human approval", { via: grant.via });
+    return grant;
+  }
+
+  /** The PIN layer: an operator credential and a nonce made after it need none. */
+  private async checkPin(
+    grant: ApprovalAccessGrant,
+    headers?: ApprovalAccessHeaders
+  ): Promise<void> {
+    if (grant.via !== "loopback" && grant.via !== "auth-token") return;
+    const store = this.pinStore();
+    if (!(await store?.pinEnabled())) return;
+    const pin = header(headers, APPROVAL_PIN_HEADER);
+    if (!pin) {
+      throw new HarnessError(
+        "Approving requires the confirmation PIN",
+        "ApprovalPinRequiredError",
+        401
+      );
+    }
+    await store!.checkPin(pin);
+  }
+
+  /** The workspaces plugin, which can never be turned off, keeps the PIN. */
+  private pinStore(): ApprovalPinStore | undefined {
+    try {
+      return Service.get<ApprovalPinStore & Service>("harness-workspace-settings");
+    } catch {
+      return undefined;
+    }
   }
 
   /**
    * @description Issues a short-lived single-use approval token
    * @param {ApprovalAccessHeaders} [headers] Request headers carrying a static human credential.
    * @param {...MaybeContextualArg<any>} args Trailing decaf contextual arguments.
-   * @return {ApprovalSession} the issued token, expiry, and derived actor.
+   * @return {Promise<ApprovalSession>} the issued token, expiry, and derived actor.
    * @throws {HarnessError} with status 401 when the credential is missing or invalid.
    * @method
    */
-  issueSession(
+  async issueSession(
     headers?: ApprovalAccessHeaders,
     ...args: MaybeContextualArg<any>[]
-  ): ApprovalSession {
+  ): Promise<ApprovalSession> {
     const { log } = this.logCtx(withHarnessContext(args), this.issueSession);
-    const config = this.config();
+    const config = resolveApprovalAccessConfig(process.env);
     const decision = verifyApprovalAccess(headers, { config });
     if (!decision.allowed) {
       log.warn("Rejected an approval session request", {
         status: decision.status,
       });
       throw new HarnessError(
-        decision.reason,
+        approvalAccessConfigured(config)
+          ? decision.reason
+          : "Approving from another computer requires a configured approval credential (HARNESS__APPROVAL__TOKEN, HARNESS__AUTH__TOKEN or HARNESS__HOST__DESKTOP_SECRET)",
         "ApprovalUnauthorizedError",
         decision.status
       );
     }
+    await this.checkPin(decision, headers);
     const token = randomBytes(32).toString("base64url");
     const expiresAt = Date.now() + config.nonceTtlMs;
     this.prune();
@@ -153,14 +229,6 @@ export class ApprovalAccessService extends Service {
    */
   clear(): void {
     this.nonces.clear();
-  }
-
-  private decide(headers?: ApprovalAccessHeaders) {
-    const config = this.config();
-    return verifyApprovalAccess(headers, {
-      config,
-      consumeNonce: (token) => this.consume(token),
-    });
   }
 
   private consume(token: string): { actor: string } | undefined {

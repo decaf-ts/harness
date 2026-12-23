@@ -25,7 +25,7 @@ those live in `src/backend/core`. Current state only; no changelog.
 | `controllers/skills.controller.ts` | `GET /skills`, `GET /skills/:name/source`, `POST /skills/:name` (load, or save when `content` is supplied; over 256 KiB or a non-writable layer is `400` `ValidationError`). |
 | `controllers/plugins.controller.ts` | `GET /plugins` (status includes compatibility, managed/uninstalled, effects, unwind errors, config, missing dependencies/services, approval channel), `GET /plugins/:id/detail` (live surface catalogue + generated README section), `GET /plugins/ui-contributions` (revisioned client-plane contribution catalog with the served `catalogRevision` short-circuit, plus the `settings` sections of the installed plugins, on or off), `GET /plugins/:id/ui/index.js` and `GET /plugins/:id/theme/:file` (plugin UI/theme assets), `POST /plugins/:id/enable`, `POST /plugins/:id/disable`, `POST /plugins/:id/config` (runtime config update). Plugin self-management (install/remove/update) is tool-only — the `harness_plugins` tool — and has no REST route. |
 | `auth/approval-access.ts` | `harness-approval-access` service verifying human credentials (`HARNESS__APPROVAL__TOKEN`, `HARNESS__AUTH__TOKEN`, `HARNESS__HOST__TOKEN`, or the desktop secret) and issuing/consuming short-lived single-use approval nonces. Recorded actors derive from `HARNESS__APPROVAL__ACTOR` (default `human`) or the nonce principal. Used by the approval broker, creator controller, and approval-kind terminal interaction routes. |
-| `controllers/approvals.controller.ts` | Approval broker for guarded-tool approvals: `GET /approvals`, `GET /approvals/:id`, `POST /approvals/session` (authenticated single-use nonce issuance), `POST /approvals/:id` (human-only decision), and SSE `/sse/approvals/stream` (`approval/requested`, `approval/resolved`). The web-app bundle installs the broker as the `ToolRegistry` approval handler by default (`HARNESS__APPROVAL__BROKER`); enabling the terminal plugin replaces that handler with `TerminalApprovalService`, routing guarded-tool approvals to approval-kind `POST /terminal/interactions/:id/answer` and `/cancel` (restoring the prior handler on disable). `GET /plugins` reports `approvalChannel`: `interactive` when guard mode is `ask` and a human approval handler is configured (broker or terminal), otherwise `unavailable`. Creator `approve`/`apply`/`rollback` use the dedicated `POST /creator/requests/:id/approve\|apply\|rollback` routes rather than the broker; all human approval mutations share the same credential/nonce check. |
+| `controllers/approvals.controller.ts` | Approval broker for guarded-tool approvals: `GET /approvals`, `GET /approvals/access`, `GET /approvals/:id`, `POST /approvals/session` (authenticated single-use nonce issuance), `POST /approvals/:id` (human-only decision), and SSE `/sse/approvals/stream` (`approval/requested`, `approval/resolved`). The web-app bundle installs the broker as the `ToolRegistry` approval handler by default (`HARNESS__APPROVAL__BROKER`); enabling the terminal plugin replaces that handler with `TerminalApprovalService`, routing guarded-tool approvals to approval-kind `POST /terminal/interactions/:id/answer` and `/cancel` (restoring the prior handler on disable). `GET /plugins` reports `approvalChannel`: `interactive` when guard mode is `ask` and a human approval handler is configured (broker or terminal), otherwise `unavailable`. Creator `approve`/`apply`/`rollback` use the dedicated `POST /creator/requests/:id/approve\|apply\|rollback` routes rather than the broker; all human approval mutations share the same credential/nonce check. |
 | `controllers/events.controller.ts` | `GET /sse/events/stream` and `GET /events/stream` as SSE, with optional `?sessionId=` filter. |
 
 ## Transport security
@@ -60,8 +60,15 @@ those live in `src/backend/core`. Current state only; no changelog.
 - Human approval mutations (`POST /approvals/:id`, `POST /approvals/session`,
   creator `POST /creator/requests/:id/approve|apply|rollback`, and
   approval-kind `POST /terminal/interactions/:id/answer` and
-  `POST /terminal/interactions/:id/cancel`) are human-only even on loopback:
-  they require `x-harness-approval-token` or `Authorization: Bearer` matching
+  `POST /terminal/interactions/:id/cancel`) pass `ApprovalAccessService`,
+  as does widening a session mode. With no credential configured, a server
+  whose bind host is loopback (`bind`, called by `listen`) takes them as they
+  are, unless `x-forwarded-for` names another computer; every other bind
+  refuses. The owner accepts that a local process can then answer them. An
+  optional PIN (`x-harness-approval-pin`, hashed in the workspace settings,
+  five wrong ones pause a minute) is then required, also for a request that
+  carries only the API token. `GET /approvals/access` tells the page what to
+  ask. With a credential configured they require `x-harness-approval-token` or `Authorization: Bearer` matching
   `HARNESS__APPROVAL__TOKEN`, `HARNESS__AUTH__TOKEN`, or
   `HARNESS__HOST__TOKEN`, a `x-harness-desktop-secret` matching
   `HARNESS__HOST__DESKTOP_SECRET` or `HARNESS__HOST__DESKTOP__SECRET`, or a
@@ -77,10 +84,8 @@ those live in `src/backend/core`. Current state only; no changelog.
   terminal answer/cancel stays unauthenticated. Read-only `GET /approvals`,
   `GET /approvals/:id`, `GET /terminal/interactions`, and read-only
   creator/status routes stay usable on loopback. Local-process trust boundary:
-  loopback is not a human identity; possession of the configured
-  secret/session or nonce is treated as human presence, so an agent sharing
-  the same OS user, environment, or filesystem can still obtain a secret that
-  is not held out-of-band in the human UI/desktop channel.
+  loopback is not a human identity; an agent sharing the same OS user can
+  answer approvals unless a PIN or a credential it cannot read is set.
 - `organizationId` on the scoping routes is caller-asserted; it is
   defense-in-depth only, not an authorization boundary. Multi-tenant isolation
   requires a tenant identity source and remains a follow-up.

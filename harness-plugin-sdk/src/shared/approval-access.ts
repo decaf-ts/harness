@@ -19,6 +19,15 @@ export const APPROVAL_ACCESS_SERVICE_KEY = "harness-approval-access";
 export const APPROVAL_TOKEN_HEADER = "x-harness-approval-token";
 
 /**
+ * @description Header carrying the optional confirmation PIN the user set
+ * @type {string}
+ * @const APPROVAL_PIN_HEADER
+ * @memberOf module:harness-plugin-sdk
+ * @category Plugins
+ */
+export const APPROVAL_PIN_HEADER = "x-harness-approval-pin";
+
+/**
  * @description Header carrying the desktop session secret
  * @type {string}
  * @const APPROVAL_DESKTOP_SECRET_HEADER
@@ -70,7 +79,8 @@ export type ApprovalCredentialSource =
   | "auth-token"
   | "host-token"
   | "desktop-secret"
-  | "nonce";
+  | "nonce"
+  | "loopback";
 
 /**
  * @description Successful human approval access verification

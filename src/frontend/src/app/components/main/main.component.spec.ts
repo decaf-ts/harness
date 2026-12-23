@@ -874,7 +874,7 @@ describe('settings form save', () => {
       expect(panels().map((panel) => panel.hidden)).toEqual([tab !== 0, tab !== 1]);
       expect(panels()[0].querySelectorAll('form')).toHaveLength(3);
       const group = (name: string): string => `settings.general.sections.${name}`;
-      expect(cards(panels()[0])).toEqual([group('preferences'), group('workspace'), group('files'), 'harness.files.extras.title']);
+      expect(cards(panels()[0])).toEqual([group('preferences'), group('workspace'), 'settings.workspace.approvalPin.heading', group('files'), 'harness.files.extras.title']);
       expect(cards(panels()[1])).toEqual([group('appearance'), group('branding'), group('texts')]);
       expect(headings()).toEqual(['settings.menu.general']);
       expect(root().querySelector('[role="tablist"]')!.closest('.dcf-card')).toBeNull();

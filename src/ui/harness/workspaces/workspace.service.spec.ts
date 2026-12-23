@@ -38,6 +38,7 @@ describe('WorkspaceService fork and rewind', () => {
     selectSessionPermission: vi.fn(),
     sessionApprovals: vi.fn(),
     respondApproval: vi.fn(),
+    approvalAccess: vi.fn(),
     forkSession: vi.fn(),
     rewindSession: vi.fn(),
   };
@@ -57,6 +58,7 @@ describe('WorkspaceService fork and rewind', () => {
     api.selectSessionPermission.mockReset();
     api.sessionApprovals.mockReset().mockResolvedValue([]);
     api.respondApproval.mockReset().mockResolvedValue({});
+    api.approvalAccess.mockReset().mockResolvedValue({ secret: 'token' });
     api.forkSession.mockReset().mockResolvedValue({ sessionId: 'child' });
     api.rewindSession.mockReset().mockResolvedValue({ childSessionId: 'child' });
     error = signal<string | null>(null);
@@ -79,16 +81,34 @@ describe('WorkspaceService fork and rewind', () => {
     service.openTabs.set(TABS);
   });
 
-  it('shows the mode the server applies, and asks for the token to widen it', async () => {
+  it('shows the mode the server applies, and asks for what the server wants to widen it', async () => {
     api.selectSessionPermission.mockRejectedValueOnce({ code: 401 });
     service.selectApprovalMode('full');
-    await vi.waitFor(() => expect(service.approvalTokenNeeded()).toBe(true));
+    await vi.waitFor(() => expect(service.approvalSecret()).toBe('token'));
     expect(service.approvalMode()).toBe('edits');
 
     api.selectSessionPermission.mockResolvedValueOnce({ mode: 'full', enforced: false });
-    service.submitApprovalToken('secret');
+    service.submitApprovalSecret('secret');
     await vi.waitFor(() => expect(service.approvalMode()).toBe('full'));
     expect(api.selectSessionPermission).toHaveBeenLastCalledWith('source', 'full');
+  });
+
+  it('repeats a widening with the PIN for that call only, and says why a wrong one failed', async () => {
+    api.approvalAccess.mockResolvedValue({ secret: 'pin' });
+    api.selectSessionPermission.mockRejectedValueOnce({ code: 401 });
+    service.selectApprovalMode('full');
+    await vi.waitFor(() => expect(service.approvalSecret()).toBe('pin'));
+
+    api.selectSessionPermission.mockRejectedValueOnce({ code: 401, message: 'Wrong PIN' });
+    service.submitApprovalSecret('0000');
+    await vi.waitFor(() => expect(error()).toBe('Wrong PIN'));
+    expect(service.approvalSecret()).toBe('pin');
+
+    api.selectSessionPermission.mockResolvedValueOnce({ mode: 'full', enforced: false });
+    service.submitApprovalSecret('4821');
+    await vi.waitFor(() => expect(service.approvalMode()).toBe('full'));
+    expect(api.selectSessionPermission).toHaveBeenLastCalledWith('source', 'full', { credential: { pin: '4821' } });
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain('4821');
   });
 
   it('applies the default mode with the first message of a new conversation, and only there', async () => {
@@ -130,20 +150,20 @@ describe('WorkspaceService fork and rewind', () => {
   it('never applies the waiting mode to a conversation opened after the request', async () => {
     api.selectSessionPermission.mockRejectedValue({ code: 401 });
     service.selectApprovalMode('full');
-    await vi.waitFor(() => expect(service.approvalTokenNeeded()).toBe(true));
+    await vi.waitFor(() => expect(service.approvalSecret()).toBe('token'));
     api.selectSessionPermission.mockClear();
 
     service.activeSessionId.set('child');
-    service.submitApprovalToken('secret');
+    service.submitApprovalSecret('secret');
     expect(api.selectSessionPermission).not.toHaveBeenCalled();
     TestBed.tick();
-    expect(service.approvalTokenNeeded()).toBe(false);
+    expect(service.approvalSecret()).toBeNull();
 
     service.activeSessionId.set('source');
     service.selectApprovalMode('full');
     service.activeSessionId.set('child');
     await new Promise((resolve) => setTimeout(resolve));
-    expect(service.approvalTokenNeeded()).toBe(false);
+    expect(service.approvalSecret()).toBeNull();
   });
 
   it('keeps the answer of a selection when the mode is read while it is on its way', async () => {

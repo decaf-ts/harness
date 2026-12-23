@@ -70,9 +70,13 @@ design; update it with every token or menu change.
     conversation starts in `edits` (`HARNESS__SANDBOX__MODE` sets another
     default, which alone never skips a command prompt). A child session is never
     wider than its parent, and a schedule a session wrote never reaches a wider
-    conversation; widening takes the human approval credential, or an
-    approval when the model asks. With no credential configured the server
-    prints a token when it starts. In a confined mode no tool or sandboxed
+    conversation; widening takes the same check as a human approval, or an
+    approval when the model asks. With no credential configured, a server
+    listening on this computer only takes Allow, Deny or a widening as it is,
+    so a local process can also send it (the owner's choice); any other bind
+    refuses. An optional PIN (Settings > General > Approval PIN, off by
+    default, kept hashed in the workspace settings) is then asked. A configured
+    credential stays required. In a confined mode no tool or sandboxed
     command writes the persistence root, also when it sits inside the
     workspace. Without a usable sandbox runner a confined command stays
     refused; `shell` and `job_create` may ask (`sandbox_permissions`,

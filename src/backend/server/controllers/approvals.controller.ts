@@ -31,7 +31,7 @@ function approvalAccess(): ApprovalAccessService {
 
 /**
  * @description REST controller exposing pending tool approvals and decisions
- * @summary Serves `GET /approvals`, `GET /approvals/:id`,
+ * @summary Serves `GET /approvals`, `GET /approvals/access`, `GET /approvals/:id`,
  * `POST /approvals/session`, and human-only `POST /approvals/:id` over the
  * approval broker service.
  * @class ApprovalsController
@@ -51,6 +51,17 @@ export class ApprovalsController {
   @Get()
   list() {
     return broker().pending();
+  }
+
+  /**
+   * @description What the page has to ask after a refused decision
+   * @return {Promise<object>} `{ secret: "pin" | "token" | null }`.
+   * @method
+   * @memberOf ApprovalsController
+   */
+  @Get("access")
+  async access() {
+    return { secret: await approvalAccess().secret() };
   }
 
   /**
@@ -98,7 +109,7 @@ export class ApprovalsController {
    * @memberOf ApprovalsController
    */
   @Post(":id")
-  respond(
+  async respond(
     @Param("id") id: string,
     @Body()
     body: {
@@ -109,7 +120,7 @@ export class ApprovalsController {
     },
     @Headers() headers?: ApprovalAccessHeaders
   ) {
-    const grant = approvalAccess().verify(headers ?? {});
+    const grant = await approvalAccess().verify(headers ?? {});
     if (!body || typeof body !== "object" || typeof body.approved !== "boolean") {
       throw new HarnessError(
         "Approval responses require an explicit boolean approved flag",

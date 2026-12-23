@@ -1,9 +1,13 @@
 import "reflect-metadata";
+import { Adapter, ModelService, Service } from "@decaf-ts/core";
+import { RamAdapter } from "@decaf-ts/core/ram";
 import {
   resolveApprovalAccessConfig,
   verifyApprovalAccess,
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import { ApprovalAccessService } from "../../../src/backend/server/auth/approval-access";
+import { WorkspaceSettingsService } from "../../../plugins/workspaces/src/backend/services/WorkspaceSettingsService";
+import { WorkspaceSettings } from "../../../plugins/workspaces/src/shared/models/WorkspaceSettings";
 
 const CONFIG = resolveApprovalAccessConfig({
   HARNESS__APPROVAL__TOKEN: "approval-secret",
@@ -101,55 +105,49 @@ describe("ApprovalAccessService single-use approval sessions", () => {
     }
   });
 
-  it("rejects session issuance without a strong credential", () => {
+  it("rejects session issuance without a strong credential", async () => {
     const service = new ApprovalAccessService();
-    expect(() => service.issueSession({})).toThrow(
-      expect.objectContaining({ code: 401 })
-    );
-    expect(() =>
+    await expect(service.issueSession({})).rejects.toMatchObject({ code: 401 });
+    await expect(
       service.issueSession({ "x-harness-approval-token": "wrong" })
-    ).toThrow(expect.objectContaining({ code: 401 }));
+    ).rejects.toMatchObject({ code: 401 });
   });
 
-  it("issues a short-lived token that is accepted once and rejected on replay", () => {
+  it("issues a short-lived token that is accepted once and rejected on replay", async () => {
     const service = new ApprovalAccessService();
     const headers = { "x-harness-approval-token": TOKEN };
-    const session = service.issueSession(headers);
+    const session = await service.issueSession(headers);
     expect(session.actor).toBe(ACTOR);
     expect(session.header).toBe("x-harness-approval-token");
     expect(session.singleUse).toBe(true);
     expect(session.token).not.toBe(TOKEN);
 
     const nonceHeaders = { "x-harness-approval-token": session.token };
-    expect(service.verify(nonceHeaders)).toMatchObject({
+    await expect(service.verify(nonceHeaders)).resolves.toMatchObject({
       allowed: true,
       actor: ACTOR,
       via: "nonce",
     });
-    expect(() => service.verify(nonceHeaders)).toThrow(
-      expect.objectContaining({ code: 401 })
-    );
+    await expect(service.verify(nonceHeaders)).rejects.toMatchObject({ code: 401 });
   });
 
-  it("consumes an explicit nonce header even when a valid bearer is also present", () => {
+  it("consumes an explicit nonce header even when a valid bearer is also present", async () => {
     process.env.HARNESS__AUTH__TOKEN = "unit-auth-token";
     try {
       const service = new ApprovalAccessService();
-      const session = service.issueSession({
+      const session = await service.issueSession({
         "x-harness-approval-token": TOKEN,
       });
       const headers = {
         "x-harness-approval-token": session.token,
         authorization: "Bearer unit-auth-token",
       };
-      expect(service.verify(headers)).toMatchObject({
+      await expect(service.verify(headers)).resolves.toMatchObject({
         allowed: true,
         actor: ACTOR,
         via: "nonce",
       });
-      expect(() => service.verify(headers)).toThrow(
-        expect.objectContaining({ code: 401 })
-      );
+      await expect(service.verify(headers)).rejects.toMatchObject({ code: 401 });
     } finally {
       delete process.env.HARNESS__AUTH__TOKEN;
     }
@@ -158,12 +156,116 @@ describe("ApprovalAccessService single-use approval sessions", () => {
   it("rejects an expired single-use token", async () => {
     process.env.HARNESS__APPROVAL__NONCE_TTL_MS = "15";
     const service = new ApprovalAccessService();
-    const session = service.issueSession({
+    const session = await service.issueSession({
       "x-harness-approval-token": TOKEN,
     });
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(() =>
+    await expect(
       service.verify({ "x-harness-approval-token": session.token })
-    ).toThrow(expect.objectContaining({ code: 401 }));
+    ).rejects.toMatchObject({ code: 401 });
+  });
+});
+
+describe("ApprovalAccessService without a configured credential", () => {
+  const PIN = "4821";
+  const KEYS = [
+    "HARNESS__APPROVAL__TOKEN",
+    "HARNESS__AUTH__TOKEN",
+    "HARNESS__HOST__TOKEN",
+    "HARNESS__HOST__DESKTOP_SECRET",
+    "HARNESS__HOST__DESKTOP__SECRET",
+  ];
+  const previous = new Map(KEYS.map((key) => [key, process.env[key]]));
+  const pinned = (pin: string) => ({ "x-harness-approval-pin": pin });
+  let settings: WorkspaceSettingsService;
+  let lookup: jest.SpyInstance;
+  let service: ApprovalAccessService;
+
+  const listening = (host: string) => {
+    const access = new ApprovalAccessService();
+    access.bind(host);
+    return access;
+  };
+
+  beforeAll(() => {
+    new RamAdapter({ user: "harness" }, "approval-pin");
+    Adapter.setCurrent("approval-pin");
+  });
+
+  beforeEach(async () => {
+    KEYS.forEach((key) => delete process.env[key]);
+    await ModelService.forModel(WorkspaceSettings).delete("workspace").catch(() => undefined);
+    settings = new WorkspaceSettingsService();
+    const get = Service.get.bind(Service);
+    lookup = jest.spyOn(Service, "get").mockImplementation(((key: any) => {
+      if (key === "harness-workspace-settings") return settings;
+      if (key === "harness-settings") return { get: async () => ({ values: {} }) };
+      return get(key);
+    }) as never);
+    service = listening("127.0.0.1");
+  });
+
+  afterEach(() => lookup.mockRestore());
+
+  afterAll(() => {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  it("takes the decision of this computer as it is", async () => {
+    await expect(service.verify({})).resolves.toMatchObject({ via: "loopback" });
+    await expect(service.secret()).resolves.toBeNull();
+  });
+
+  it("refuses when not listening on this computer only", async () => {
+    for (const access of [new ApprovalAccessService(), listening("0.0.0.0"), listening("192.168.0.10")]) {
+      await expect(access.verify({})).rejects.toMatchObject({ code: 401 });
+    }
+    await expect(
+      service.verify({ "x-forwarded-for": "192.168.0.20" })
+    ).rejects.toMatchObject({ code: 401 });
+  });
+
+  it("asks a set PIN, and refuses without it or with a wrong one", async () => {
+    await settings.setPin({ pin: PIN });
+    await expect(service.secret()).resolves.toBe("pin");
+    await expect(service.verify({})).rejects.toMatchObject({ code: 401 });
+    await expect(service.verify(pinned("0000"))).rejects.toMatchObject({ code: 401 });
+    await expect(service.verify(pinned(PIN))).resolves.toMatchObject({ via: "loopback" });
+    await expect(listening("0.0.0.0").verify(pinned(PIN))).rejects.toMatchObject({ code: 401 });
+  });
+
+  it("asks the PIN also when the page sends the API token by itself", async () => {
+    process.env.HARNESS__AUTH__TOKEN = "unit-auth-token";
+    await settings.setPin({ pin: PIN });
+    const bearer = { authorization: "Bearer unit-auth-token" };
+    await expect(service.verify(bearer)).rejects.toMatchObject({ code: 401 });
+    await expect(service.issueSession(bearer)).rejects.toMatchObject({ code: 401 });
+    await expect(service.verify({ ...bearer, ...pinned(PIN) })).resolves.toMatchObject({ via: "auth-token" });
+    delete process.env.HARNESS__AUTH__TOKEN;
+  });
+
+  it("keeps the PIN hashed, through other saves, and changes it only with the current one", async () => {
+    await settings.setPin({ pin: PIN });
+    await settings.save({ workFolder: "docs" });
+    const row = await ModelService.forModel(WorkspaceSettings).read("workspace");
+    expect((row as WorkspaceSettings).approvalPinHash).toMatch(/.+:.+/);
+    expect((row as WorkspaceSettings).approvalPinHash).not.toContain(PIN);
+    await expect(settings.get()).resolves.not.toHaveProperty("approvalPinHash");
+    await expect(settings.setPin({ pin: "" })).rejects.toMatchObject({ code: 401 });
+    await expect(settings.setPin({ pin: "9999", currentPin: "0000" })).rejects.toMatchObject({ code: 401 });
+    await expect(settings.setPin({ pin: "12" })).rejects.toMatchObject({ code: 400 });
+    await expect(settings.setPin({ pin: "", currentPin: PIN })).resolves.toEqual({ enabled: false });
+    await expect(service.verify({})).resolves.toMatchObject({ via: "loopback" });
+  });
+
+  it("pauses after five wrong PINs", async () => {
+    await settings.setPin({ pin: PIN });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await expect(settings.checkPin("0000")).rejects.toMatchObject({ code: 401 });
+    }
+    await expect(settings.checkPin(PIN)).rejects.toMatchObject({ code: 429 });
   });
 });

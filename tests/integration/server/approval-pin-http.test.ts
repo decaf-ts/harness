@@ -1,0 +1,67 @@
+import "reflect-metadata";
+import { postJson, request, serverUrl } from "./server-support";
+import { bootHarnessFromLib } from "./terminal-server-support";
+
+const KEYS = [
+  "HARNESS__APPROVAL__TOKEN",
+  "HARNESS__AUTH__TOKEN",
+  "HARNESS__HOST__TOKEN",
+  "HARNESS__HOST__DESKTOP_SECRET",
+  "HARNESS__SANDBOX__MODE",
+];
+process.env.HARNESS__LLM__PROVIDER = "mock";
+KEYS.forEach((key) => delete process.env[key]);
+
+jest.setTimeout(60000);
+
+const PIN = "4821";
+const pinned = { "x-harness-approval-pin": PIN };
+
+describe("harness server integration: approving without a credential, with and without a PIN", () => {
+  let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
+  let base = "";
+
+  beforeAll(async () => {
+    server = await bootHarnessFromLib({
+      persistence: { adapter: "ram", alias: "approval-pin-http" },
+      port: 0,
+      host: "127.0.0.1",
+      patchPath: false,
+      pluginRoots: [],
+    });
+    base = serverUrl(server);
+  });
+
+  afterAll(async () => {
+    await server?.close();
+  });
+
+  const widen = async (headers?: Record<string, string>) => {
+    const id = (await postJson<Record<string, any>>(`${base}/sessions`, {})).body.sessionId;
+    return (await postJson(`${base}/sessions/${id}/permission`, { mode: "full" }, headers)).status;
+  };
+  const access = async () => (await request<any>(`${base}/approvals/access`)).body;
+  const setPin = (body: object) =>
+    request<any>(`${base}/workspace-settings/pin`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  it("asks nothing by default and the PIN only once it is set", async () => {
+    expect(await access()).toEqual({ secret: null });
+    expect(await widen()).toBe(200);
+
+    expect((await setPin({ pin: PIN })).status).toBe(200);
+    expect(await access()).toEqual({ secret: "pin" });
+    expect((await request<any>(`${base}/workspace-settings/pin`)).body).toEqual({ enabled: true });
+    expect(JSON.stringify((await request(`${base}/workspace-settings`)).body)).not.toContain("approvalPin");
+    expect(await widen()).toBe(401);
+    expect(await widen({ "x-harness-approval-pin": "0000" })).toBe(401);
+    expect(await widen(pinned)).toBe(200);
+
+    expect((await setPin({ pin: "" })).status).toBe(401);
+    expect((await setPin({ pin: "", currentPin: PIN })).status).toBe(200);
+    expect(await widen()).toBe(200);
+  });
+});

@@ -39,6 +39,8 @@ import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
 import { modelKey } from '../../agent/utils/modelKey';
 import { findModel, modelOfProvider, startingModel } from './model-choice';
 import type {
+  WorkspaceApprovalAccess,
+  WorkspaceApprovalSecret,
   HarnessSession,
   HarnessSessionEvent,
   WorkspaceEventStream,
@@ -147,6 +149,14 @@ function reasoningOf(efforts: readonly string[] | undefined): AgentChatModelReas
 
 /** Session-storage key of the approval token of this tab. */
 const APPROVAL_TOKEN_KEY = 'dcf-harness-approval-token';
+
+/** A refused decision, and how to send it again with what was typed. */
+interface WaitingApproval {
+  sessionId: string;
+  /** Pending interaction it answers; absent for a mode change. */
+  interactionId?: string;
+  retry: (access?: WorkspaceApprovalAccess) => void;
+}
 
 function isUnauthorized(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === 401;
@@ -268,12 +278,12 @@ export class WorkspaceService {
   readonly queued = signal<WorkspaceQueuedMessage[]>([]);
   /** Pending approval interactions of the active session, oldest first. */
   readonly pendingApprovals = signal<TerminalInteractionSnapshot[]>([]);
-  /** Whether the server asked for the approval token of the person who started it. */
-  readonly approvalTokenNeeded = signal(false);
+  /** What the server asked to be typed before a decision: the PIN, or the token the operator configured. */
+  readonly approvalSecret = signal<WorkspaceApprovalSecret | null>(null);
   /** Ids of the pending approvals that come from the tool approval broker. */
   private brokerApprovalIds = new Set<string>();
-  /** Mode waiting for the approval token. */
-  private pendingMode: { sessionId: string; mode: WorkspaceApprovalMode } | null = null;
+  /** The refused decision or mode change that the typed secret repeats. */
+  private waiting: WaitingApproval | null = null;
   /** Mode a new conversation starts in, or `null` for the one of the server. */
   private newSessionMode: WorkspaceApprovalMode | null = null;
   /** Conversations without a message whose mode the person did not choose. */
@@ -444,11 +454,8 @@ export class WorkspaceService {
     effect(() => {
       const sessionId = this.activeSessionId() ?? this.draftSessionId();
       untracked(() => {
-        // A widening waits for the token of one conversation only.
-        if (this.pendingMode && this.pendingMode.sessionId !== sessionId) {
-          this.pendingMode = null;
-          this.approvalTokenNeeded.set(false);
-        }
+        // What waits for a secret belongs to one conversation only.
+        if (this.waiting && this.waiting.sessionId !== sessionId) this.stopWaiting();
         void this.loadPermission(sessionId);
       });
     });
@@ -575,6 +582,10 @@ export class WorkspaceService {
     this.pendingApprovals.set(
       [...broker, ...terminal].sort((left, right) => (left.createdAt ?? 0) - (right.createdAt ?? 0))
     );
+    const answering = this.waiting?.interactionId;
+    if (answering && !this.pendingApprovals().some((entry) => entry.id === answering)) {
+      this.stopWaiting();
+    }
   }
 
   /**
@@ -613,22 +624,44 @@ export class WorkspaceService {
   }
 
   /**
-   * @description Keep the approval token for this tab and retry the waiting mode change
-   * @summary The change is retried only while its own conversation is the open one.
-   * @param {string} token - the token the server printed when it started, or the configured one.
+   * @description Repeat what was refused, with what the person typed
+   * @summary The PIN goes with that one call. The token an operator configured is kept for this tab.
+   * The call is repeated only while its own conversation is the open one.
+   * @param {string} typed - the PIN, or the configured token.
    * @return {void}
    */
-  submitApprovalToken(token: string): void {
-    const value = token.trim();
+  submitApprovalSecret(typed: string): void {
+    const value = typed.trim();
     if (!value) return;
-    this.tokenStorage()?.setItem(APPROVAL_TOKEN_KEY, value);
-    (globalThis as Record<string, unknown>)['HARNESS_APPROVAL_TOKEN'] = value;
-    this.approvalTokenNeeded.set(false);
-    const pending = this.pendingMode;
-    this.pendingMode = null;
-    if (pending && pending.sessionId === this.composerSessionId()) {
-      this.selectApprovalMode(pending.mode);
+    const secret = this.approvalSecret();
+    const waiting = this.waiting;
+    if (secret === 'token') {
+      this.tokenStorage()?.setItem(APPROVAL_TOKEN_KEY, value);
+      (globalThis as Record<string, unknown>)['HARNESS_APPROVAL_TOKEN'] = value;
     }
+    this.stopWaiting();
+    this.chat.error.set(null);
+    if (waiting && waiting.sessionId === this.composerSessionId()) {
+      waiting.retry(secret === 'pin' ? { credential: { pin: value } } : undefined);
+    }
+  }
+
+  private stopWaiting(): void {
+    this.waiting = null;
+    this.approvalSecret.set(null);
+  }
+
+  /** Ask for what the server wants; a typed value it refused also shows why. */
+  private async askSecret(waiting: WaitingApproval, error: unknown, typed: boolean): Promise<void> {
+    const secret = await this.api.approvalAccess().then(
+      (answer) => answer.secret,
+      () => null
+    );
+    if (waiting.sessionId !== this.composerSessionId()) return;
+    if (typed || !secret) this.chat.error.set(errorMessageOf(error));
+    if (!secret) return;
+    this.waiting = waiting;
+    this.approvalSecret.set(secret);
   }
 
   /** Schedules the next quiet pending-approval refresh while a session is active. */
@@ -664,20 +697,35 @@ export class WorkspaceService {
    * @param {string} [reason] - optional denial reason.
    * @return {Promise<boolean>} whether the answer was accepted.
    */
-  async answerApproval(id: string, approved: boolean, reason?: string): Promise<boolean> {
+  async answerApproval(
+    id: string,
+    approved: boolean,
+    reason?: string,
+    access?: WorkspaceApprovalAccess
+  ): Promise<boolean> {
+    const sessionId = this.composerSessionId();
     try {
       if (this.brokerApprovalIds.has(id)) {
-        await this.api.respondApproval(id, {
+        const body = {
           approved,
           ...(reason ? { reason: reason.slice(0, APPROVAL_REASON_MAX_CHARS) } : {}),
-        });
+        };
+        await (access ? this.api.respondApproval(id, body, access) : this.api.respondApproval(id, body));
       } else {
-        await this.api.answerTerminalInteraction(id, { approved }, reason, { quiet: true });
+        await this.api.answerTerminalInteraction(id, { approved }, reason, { quiet: true, ...access });
       }
     } catch (error) {
-      if (isUnauthorized(error)) this.approvalTokenNeeded.set(true);
+      if (isUnauthorized(error) && sessionId) {
+        const retry = (next?: WorkspaceApprovalAccess): void =>
+          void this.answerApproval(id, approved, reason, next);
+        await this.askSecret({ sessionId, interactionId: id, retry }, error, !!access);
+      } else if (access) {
+        // Too many wrong PINs, for instance.
+        this.chat.error.set(errorMessageOf(error));
+      }
       return false;
     }
+    if (this.waiting?.interactionId === id) this.stopWaiting();
     this.pendingApprovals.update((list) => list.filter((entry) => entry.id !== id));
     void this.refreshPendingApprovals();
     this.scheduleApprovalRefresh();
@@ -938,16 +986,20 @@ export class WorkspaceService {
   /**
    * @description Choose the approval mode of the current conversation
    * @summary The server applies and stores it; the composer shows its answer.
-   * Widening without the approval token keeps the old mode and asks for it.
+   * A widening the server refuses keeps the old mode and asks for the PIN or token.
    * @param {WorkspaceApprovalMode} mode - the chosen mode.
    * @return {void}
    */
-  selectApprovalMode(mode: WorkspaceApprovalMode): void {
+  selectApprovalMode(mode: WorkspaceApprovalMode, access?: WorkspaceApprovalAccess): void {
     const sessionId = this.composerSessionId();
     if (!sessionId) return;
     this.untouched.delete(sessionId);
     const seq = ++this.permissionSeq;
-    const write: Promise<void> = this.api.selectSessionPermission(sessionId, mode).then(
+    const write: Promise<void> = (
+      access
+        ? this.api.selectSessionPermission(sessionId, mode, access)
+        : this.api.selectSessionPermission(sessionId, mode)
+    ).then(
       (view) => {
         // A late answer never paints another conversation.
         if (seq !== this.permissionSeq || sessionId !== this.composerSessionId()) return;
@@ -959,8 +1011,8 @@ export class WorkspaceService {
         if (isUnauthorized(error)) {
           // The conversation was left while the server answered: nothing to widen.
           if (sessionId !== this.composerSessionId()) return;
-          this.pendingMode = { sessionId, mode };
-          this.approvalTokenNeeded.set(true);
+          const retry = (next?: WorkspaceApprovalAccess): void => this.selectApprovalMode(mode, next);
+          void this.askSecret({ sessionId, retry }, error, !!access);
           // The composer shows the mode that is really applied.
           queueMicrotask(() => void this.loadPermission(sessionId));
           return;
@@ -976,7 +1028,7 @@ export class WorkspaceService {
   /**
    * @description Set the mode new conversations start in
    * @summary It is applied with the first message, through the same route as a choice in the
-   * composer: a mode wider than the one of the server still needs the approval token. Conversations
+   * composer: a mode wider than the one of the server passes the same approval check. Conversations
    * that have a message, or whose mode was chosen, keep theirs.
    * @param {WorkspaceApprovalMode | null} mode - the mode, or `null` for the one of the server.
    * @return {void}

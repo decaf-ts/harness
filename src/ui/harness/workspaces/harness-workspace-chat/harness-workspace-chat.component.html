@@ -218,27 +218,31 @@
           </div>
         }
         <ngx-decaf-terminal-approval
+          #approvalCard
           [payload]="approvalRequest()?.payload ?? null"
           [className]="theme.approvalCard"
+          [theme]="approvalCardTheme"
+          [disabled]="answeringApproval()"
+          (click)="handleApprovalClick($event, approvalCard)"
           (decideEvent)="handleApprovalDecision($event)"
         />
       </div>
     }
-    @if (page.approvalTokenNeeded()) {
+    @if (page.approvalSecret(); as secret) {
       <form
-        [class]="theme.tokenForm"
-        data-testid="workspace-approval-token"
-        (submit)="$event.preventDefault(); page.submitApprovalToken(tokenInput.value)"
+        [class]="theme.secretForm"
+        data-testid="workspace-approval-secret"
+        (submit)="$event.preventDefault(); page.submitApprovalSecret(secretInput.value)"
       >
-        <label for="workspace-approval-token" role="alert">{{ 'harness.workspace.approval.token_label' | translate }}</label>
+        <label for="workspace-approval-secret" role="alert">{{ 'harness.workspace.approval.' + secret + '_label' | translate }}</label>
         <input
-          #tokenInput
-          id="workspace-approval-token"
+          #secretInput
+          id="workspace-approval-secret"
           type="password"
           autocomplete="off"
-          [class]="theme.tokenInput"
+          [class]="theme.secretInput"
         />
-        <ngx-decaf-button type="submit" size="small">{{ 'harness.workspace.approval.token_save' | translate }}</ngx-decaf-button>
+        <ngx-decaf-button type="submit" size="small">{{ 'harness.workspace.approval.' + secret + '_save' | translate }}</ngx-decaf-button>
       </form>
     }
     <ngx-decaf-chat-composer

@@ -247,7 +247,7 @@ export class SessionsController {
    * @param {ApprovalAccessHeaders} [headers] - human credential or nonce.
    * @return {Promise<object>} the mode now applied, as `GET` returns it.
    * @throws {HarnessError} `400` for an unknown mode, `401` when widening
-   * without a valid credential.
+   * without a valid credential or PIN.
    */
   @Post(":id/permission")
   @HttpCode(200)
@@ -267,7 +267,7 @@ export class SessionsController {
     const presets = permissionService();
     const preset = PERMISSION_MODE_PRESETS[mode];
     if (await presets.widens(id, preset)) {
-      CoreService.get<ApprovalAccessService>(APPROVAL_ACCESS_SERVICE_KEY).verify(
+      await CoreService.get<ApprovalAccessService>(APPROVAL_ACCESS_SERVICE_KEY).verify(
         headers ?? {}
       );
     }

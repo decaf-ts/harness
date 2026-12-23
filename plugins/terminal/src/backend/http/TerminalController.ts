@@ -39,7 +39,7 @@ import {
 } from "../services/TerminalLiveService";
 
 interface ApprovalAccessServiceLike {
-  verify(headers?: ApprovalAccessHeaders): ApprovalAccessGrant;
+  verify(headers?: ApprovalAccessHeaders): Promise<ApprovalAccessGrant>;
 }
 
 function surface(): TerminalSurfaceService {
@@ -98,14 +98,14 @@ interface LiveHttpResponse {
 
 /**
  * Verify a human approval credential through the server-side approval access
- * service. Loopback alone is never authentication; a missing verifier fails
- * closed with 401.
+ * service. The verifier decides what a loopback request
+ * needs; a missing verifier fails closed with 401.
  * @param {ApprovalAccessHeaders} headers - approval access headers carrying the human credential or nonce.
  * @returns {TerminalApprovalAuthorization} the verified actor and credential source.
  */
-function verifyApproval(
+async function verifyApproval(
   headers: ApprovalAccessHeaders | undefined
-): TerminalApprovalAuthorization {
+): Promise<TerminalApprovalAuthorization> {
   let service: ApprovalAccessServiceLike | undefined;
   try {
     const candidate = Service.get<any>(
@@ -124,7 +124,7 @@ function verifyApproval(
       401
     );
   }
-  const grant = service.verify(headers ?? {});
+  const grant = await service.verify(headers ?? {});
   const actor =
     grant && typeof grant.actor === "string" ? grant.actor.trim() : "";
   if (!grant || grant.allowed !== true || !actor) {
@@ -256,7 +256,7 @@ export class TerminalController {
   ): Promise<TerminalInteractionSnapshot> {
     const current = await surface().snapshot(id, this.context);
     const authorization =
-      current.kind === "approval" ? verifyApproval(headers) : undefined;
+      current.kind === "approval" ? await verifyApproval(headers) : undefined;
     if (!body || typeof body !== "object" || !body.answer || typeof body.answer !== "object") {
       throw new TerminalError(
         "An answer submission requires an answer object",
@@ -286,7 +286,7 @@ export class TerminalController {
   ): Promise<TerminalInteractionSnapshot> {
     const current = await surface().snapshot(id, this.context);
     const authorization =
-      current.kind === "approval" ? verifyApproval(headers) : undefined;
+      current.kind === "approval" ? await verifyApproval(headers) : undefined;
     return surface().cancel(id, body?.reason, authorization, this.context);
   }
 

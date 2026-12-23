@@ -359,6 +359,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     selectSessionPermission: vi.fn(),
     sessionApprovals: vi.fn(),
     respondApproval: vi.fn(),
+    approvalAccess: vi.fn(),
   };
 
   const transport = {
@@ -785,9 +786,6 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     const request = () => ({ id: 'a1', tool: 'shell', args: { command: 'ls' }, createdAt: 1 });
     const card = () => root().querySelector('ngx-decaf-terminal-approval') as HTMLElement;
     const rows = () => Array.from(card().querySelectorAll<HTMLElement>('[data-terminal-approval-option]'));
-    const confirm = () =>
-      Array.from(card().querySelectorAll('button')).find((entry) => entry.textContent?.trim() === 'Confirm')!;
-
     beforeEach(async () => {
       api.respondApproval.mockReset().mockResolvedValue({});
       api.sessionApprovals.mockImplementation(async () => [request()]);
@@ -805,11 +803,35 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
       expect(root().querySelector('ngx-decaf-chat-approval')).toBeNull();
     });
 
-    it('approves the call', async () => {
+    it('decides on one click of Allow or Deny, with no Confirm button and nothing to type', async () => {
+      const actions = Array.from(card().querySelectorAll('button')).find((entry) => entry.textContent?.trim() === 'Confirm')!;
+      expect(actions.closest('.hidden')).not.toBeNull();
       rows()[0].click();
-      confirm().click();
       await flushAll();
-      expect(api.respondApproval).toHaveBeenCalledWith('a1', { approved: true });
+      expect(api.respondApproval).toHaveBeenCalledExactlyOnceWith('a1', { approved: true });
+      expect(root().querySelector('[data-testid="workspace-approval-secret"]')).toBeNull();
+    });
+
+    it('denies on one click', async () => {
+      rows()[1].click();
+      await flushAll();
+      expect(api.respondApproval).toHaveBeenCalledExactlyOnceWith('a1', { approved: false });
+    });
+
+    it('asks the PIN when the server wants it, and sends the decision again with it', async () => {
+      api.respondApproval.mockRejectedValueOnce({ code: 401 });
+      api.approvalAccess.mockResolvedValue({ secret: 'pin' });
+      rows()[0].click();
+      const box = () => root().querySelector<HTMLFormElement>('[data-testid="workspace-approval-secret"]');
+      await vi.waitFor(async () => {
+        await flushAll();
+        expect(box()).not.toBeNull();
+      });
+      box()!.querySelector('input')!.value = '4821';
+      box()!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await flushAll();
+      expect(api.respondApproval).toHaveBeenLastCalledWith('a1', { approved: true }, { credential: { pin: '4821' } });
+      expect(box()).toBeNull();
     });
 
     it('denies with the typed text as the reason, kept when a poll brings the same request again', async () => {
@@ -822,7 +844,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
       await flushAll();
       expect(input.value).toBe('use pnpm');
 
-      confirm().click();
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       await flushAll();
       expect(api.respondApproval).toHaveBeenCalledWith('a1', { approved: false, reason: 'use pnpm' });
     });

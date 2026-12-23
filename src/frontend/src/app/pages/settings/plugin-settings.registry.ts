@@ -16,6 +16,7 @@ import { WEBHOOK_SECTION } from "@decaf-ts/harness-webhook/ui";
 import { ProvidersClient, providersApiOf } from "@decaf-ts/harness-providers/ui/shell";
 import { FILES_SECTION } from "@decaf-ts/harness-files/ui";
 import { GENERAL_SECTION, type GeneralSettingsGroup } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessWorkspacesApprovalPinComponent } from "@decaf-ts/harness-workspaces/ui";
 import { WORKSPACE_SECTION } from "@decaf-ts/harness-workspaces/ui";
 import type { HarnessPreferencesService } from "@harness/ui";
 import type {
@@ -110,6 +111,9 @@ function providersOf(api: HarnessApiClient) {
 const WORKSPACE_BLOCK: PluginSettingsEntry = {
   ...WORKSPACE_SECTION,
   model: WORKSPACE_SECTION.model as unknown as PluginSettingsModel,
+  // The PIN of approvals is a secret: its own card and form, never a field of the autosaved model.
+  below: DcfHarnessWorkspacesApprovalPinComponent,
+  belowHeading: "settings.workspace.approvalPin.heading",
   load: (api) => {
     const providers = providersOf(api);
     return WORKSPACE_SECTION.load({
