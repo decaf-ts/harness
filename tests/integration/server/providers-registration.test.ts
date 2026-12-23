@@ -352,6 +352,53 @@ describe("the built server runs only the providers the user registered", () => {
       }
     );
 
+    it.each(["openai-completions", "anthropic-messages"] as const)(
+      "%s: the message after a save carries the new key, also to the new address",
+      async (protocol) => {
+        const open = async () => {
+          if (protocol === "openai-completions") {
+            const api = await fakeProvider(true);
+            return { url: api.url, keys: () => api.seen.filter((e) => e.url.endsWith("/chat/completions")).map((e) => e.auth), close: () => api.close() };
+          }
+          const api = await new FormatServer(protocol).start();
+          return {
+            url: api.url,
+            keys: () => api.requests.filter((e) => e.method === "POST").map((e) => String(e.headers["x-api-key"])),
+            close: () => api.stop(),
+          };
+        };
+        const bearer = protocol === "openai-completions" ? "Bearer " : "";
+        const first = await open();
+        const second = await open();
+        const id = `rotated-${protocol}`;
+        const model = "claude-sonnet-4-5";
+        const message = async (at: { keys(): string[] }): Promise<string> => {
+          const before = at.keys().length;
+          expect((await send(await newSession(), { provider: id, model })).status).toBe(201);
+          return (await waitFor(async () => at.keys(), (keys) => keys.length > before, 20000))[before];
+        };
+        try {
+          const body = row(id, { protocol, baseUrl: first.url, models: [model], apiKey: "key-A" });
+          expect((await postJson(`${server!.url}/providers`, body)).status).toBe(201);
+          expect(await message(first)).toBe(`${bearer}key-A`);
+
+          // the same address, another key
+          expect((await putJson(`${server!.url}/providers/${id}`, { apiKey: "key-B" })).status).toBe(200);
+          expect(await message(first)).toBe(`${bearer}key-B`);
+
+          // another address and another key in one save
+          const moved = { baseUrl: second.url, apiKey: "key-C" };
+          expect((await putJson(`${server!.url}/providers/${id}`, moved)).status).toBe(200);
+          expect(await message(second)).toBe(`${bearer}key-C`);
+          expect(first.keys()).not.toContain(`${bearer}key-C`);
+        } finally {
+          await request(`${server!.url}/providers/${id}`, { method: "DELETE" });
+          await first.close();
+          await second.close();
+        }
+      }
+    );
+
     it("[C11] is on by default; off, its routes answer 404 and no row is listed", async () => {
       expect((await request(`${server!.url}/providers`)).status).toBe(200);
       expect((await toggle("disable")).status).toBeLessThan(300);
