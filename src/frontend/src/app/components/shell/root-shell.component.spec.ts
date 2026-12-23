@@ -101,6 +101,36 @@ function createWithMenuHeader() {
   return { fixture, el: fixture.nativeElement as HTMLElement, shell, menu };
 }
 
+/** Replaces `matchMedia` with one that answers width queries and fires `change` on `resize`. */
+function stubViewport(initial: number) {
+  let width = initial;
+  const lists: { media: string; matches: boolean; listeners: Set<(event: MediaQueryListEvent) => void> }[] = [];
+  const matches = (query: string): boolean => {
+    const [, bound, px] = /\((min|max)-width:\s*([\d.]+)px\)/.exec(query) ?? [];
+    if (!bound) return false;
+    return bound === 'min' ? width >= Number(px) : width <= Number(px);
+  };
+  vi.stubGlobal('matchMedia', (media: string) => {
+    const listeners = new Set<(event: MediaQueryListEvent) => void>();
+    const list = { media, matches: matches(media), listeners };
+    lists.push(list);
+    return Object.assign(list, {
+      addEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener),
+      addListener: (listener: (event: MediaQueryListEvent) => void) => listeners.add(listener),
+      removeListener: (listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener),
+    });
+  });
+  return (next: number): void => {
+    width = next;
+    for (const list of lists) {
+      if (list.matches === matches(list.media)) continue;
+      list.matches = !list.matches;
+      list.listeners.forEach((listener) => listener({ matches: list.matches, media: list.media } as MediaQueryListEvent));
+    }
+  };
+}
+
 const root = (el: HTMLElement) => q(el, 'root-shell')!;
 const grid = (el: HTMLElement) => q(el, 'root-shell-grid')!;
 
@@ -137,6 +167,7 @@ describe('RootShellComponent', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     localStorage.removeItem(SHELL_LAYOUT_PERSIST_NAME);
   });
 
@@ -251,6 +282,7 @@ describe('RootShellComponent', () => {
   });
 
   it('renders the library imenu next to the content column inside ion-split-pane', () => {
+    stubViewport(1400);
     const { fixture, el, menu } = create();
     const pane = el.querySelector('ion-split-pane')!;
     const imenu = pane.querySelector('ngx-decaf-imenu')!;
@@ -310,6 +342,7 @@ describe('RootShellComponent', () => {
   });
 
   it('renders the header actions on their own row below the logo row and above the page-left header', () => {
+    stubViewport(1400);
     const { fixture, el, menu } = createWithMenuHeader();
     menu.fixed.set(true);
     menu.collapsed.set(false);
@@ -336,7 +369,41 @@ describe('RootShellComponent', () => {
     expect(listActions.compareDocumentPosition(q(el, 'page-left-header')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it.each(['icons', 'hidden'] as const)(
+    'opens the small-screen drawer expanded and without the pin when the menu was collapsed (%s mode)',
+    (sidebarCollapse) => {
+      const resize = stubViewport(1400);
+      const { fixture, el, menu } = createWithMenuHeader();
+      const prefs = TestBed.inject(HarnessPreferencesService);
+      prefs.workspace.set({ ...prefs.workspace(), sidebarCollapse });
+      menu.fixed.set(false);
+      menu.collapsed.set(true);
+      fixture.detectChanges();
+      expect(q(el, 'root-shell-menu-pin') !== null).toBe(sidebarCollapse === 'icons');
+
+      const expectExpandedDrawer = () => {
+        fixture.detectChanges();
+        const ionMenu = el.querySelector('ngx-decaf-imenu ion-menu')!;
+        expect(menu.collapsed()).toBe(false);
+        expect(ionMenu.classList.contains('dcf-collapsed')).toBe(false);
+        expect(q(el, 'page-left-header')).not.toBeNull();
+        expect(q(el, 'root-shell-menu-pin')).toBeNull();
+      };
+      resize(1199);
+      expectExpandedDrawer();
+
+      // A page entry applies the stored choice again while the drawer is in use.
+      menu.collapsed.set(true);
+      expectExpandedDrawer();
+
+      resize(1400);
+      fixture.detectChanges();
+      expect(menu.collapsed()).toBe(true);
+    }
+  );
+
   it('reveals the collapsed rail pin only on hover or keyboard focus inside the logo slot', () => {
+    stubViewport(1400);
     const { fixture, el, menu } = createWithMenuHeader();
     menu.fixed.set(false);
     menu.collapsed.set(true);

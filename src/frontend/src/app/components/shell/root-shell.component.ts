@@ -426,7 +426,7 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
   /** Whether the active route hides both the menu and the header (login layout). */
   protected readonly minimal = computed(() => !this.menuService.visible() && !this.menuService.headerVisible());
   /** Whether the viewport is below the split-pane breakpoint, where the sidebar is a drawer. */
-  private readonly compact = signal(false);
+  protected readonly compact = signal(false);
 
   /** Whether the header renders: below the split-pane breakpoint, or wider when explicitly enabled. */
   protected readonly headerOn = computed(
@@ -604,6 +604,14 @@ export class RootShellComponent extends DcfModelDirective<ShellModel> {
       sync();
       query.addEventListener('change', sync);
       onCleanup(() => query.removeEventListener('change', sync));
+    });
+
+    // The drawer has no rail or pinned mode. The library resets both flags only when the breakpoint
+    // is crossed, so state applied later (stored choice, page entry) is reset here.
+    effect(() => {
+      if (!this.compact() || (!this.menuService.collapsed() && !this.menuService.fixed())) return;
+      this.menuService.collapsed.set(false);
+      this.menuService.fixed.set(false);
     });
 
     effect((onCleanup) => {
