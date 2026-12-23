@@ -2002,7 +2002,7 @@ them through the allowlist or patch overlay:
 ```text
 PLUGINS__ENABLED__0=providers
 PLUGINS__ENABLED__1=runners
-PLUGINS__ENABLED__2=cost
+PLUGINS__ENABLED__2=usage
 ```
 
 **Disable semantics.** Removing the `usage` plugin removes the Usage page;
