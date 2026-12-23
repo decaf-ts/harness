@@ -59,7 +59,8 @@ Not in `DEFAULT_ENABLED_PLUGINS`: enabling it is the owner's word. Either
 - or `POST /plugins/voice/enable` on a running server (the approval-gated `harness_plugins`
   tool does the same).
 
-Then turn it on in Settings, Voice (`enabled`), and pick the backend.
+Dictation is on with the plugin (the `Enabled` switch of Settings, Voice, is the switch of the plugin). Pick the
+backend there.
 
 ## Tests
 

@@ -35,7 +35,7 @@ it("takes the microphone seat of the composer while the plugin is on", async () 
   expect(workspaceComposerMicEntry()).toBeNull();
 });
 
-it("saves the seconds as a number and a blank one left out", async () => {
+it("saves the seconds as a number, a blank one left out and a cleared select as its default", async () => {
   const request = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response("{}"));
   vi.stubGlobal("fetch", request);
   const plugin = new VoicePlugin();
@@ -45,8 +45,10 @@ it("saves the seconds as a number and a blank one left out", async () => {
       { id: "voice", enabled: true, maxRecordingSeconds: seconds }
     );
   }
+  await plugin.saveSettings({ baseUrl: "http://x" }, { backend: null, language: null, maxRecordingSeconds: null });
   expect(request.mock.calls.map(([url, { method, body }]) => [method, url, JSON.parse(body as string)])).toEqual([
     ["PUT", "http://x/voice/settings", { id: "voice", enabled: true, maxRecordingSeconds: 12 }],
     ["PUT", "http://x/voice/settings", { id: "voice", enabled: true }],
+    ["PUT", "http://x/voice/settings", { backend: "native", language: "auto" }],
   ]);
 });

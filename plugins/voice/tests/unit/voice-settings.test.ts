@@ -29,7 +29,7 @@ describe("voice settings service", () => {
   it("start with the defaults and keep a valid patch", async () => {
     expect({ ...(await service.get()) }).toEqual({
       id: "voice",
-      enabled: false,
+      enabled: true,
       backend: "native",
       language: "auto",
       endpoint: "",

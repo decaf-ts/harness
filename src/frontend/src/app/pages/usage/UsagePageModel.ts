@@ -7,11 +7,11 @@
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
 import { DcfHarnessUsageScreensComponent } from "@decaf-ts/harness-usage/ui";
-import { HarnessLayoutModel, uislot } from "@harness/slots";
+import { HarnessPageModel, uislot } from "@harness/slots";
 
 @uilayout("ngx-decaf-section", true, 1, { body: "blank", className: "mx-auto w-full max-w-6xl p-4 md:p-6" })
 @model()
-export class UsagePageModel extends HarnessLayoutModel {
+export class UsagePageModel extends HarnessPageModel {
   static ngxProviders = [DcfHarnessUsageScreensComponent];
 
   constructor(args: ModelArg<UsagePageModel> = {}) {

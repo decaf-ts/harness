@@ -29,7 +29,8 @@ export type VoiceShortcutCode = string;
 /** Default of every field, with the fixed id of the only row. */
 export const DEFAULT_VOICE_SETTINGS = {
   id: VOICE_SETTINGS_ID,
-  enabled: false,
+  // The settings page shows the state of the plugin in this field: a stored `false` would hide behind a switch that is on.
+  enabled: true,
   backend: "native" as VoiceBackend,
   language: "auto" as VoiceLanguage,
   endpoint: "",

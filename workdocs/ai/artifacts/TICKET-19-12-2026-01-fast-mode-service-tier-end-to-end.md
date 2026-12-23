@@ -49,7 +49,7 @@ done. The orchestrator dispatches that small change separately. Revert it when S
   - `buildOpenAiRequestBody` spreads `request.extra` last (`src/core/llm/LlmService.ts:755-781`;
     `extra` declared at `:177`).
 - No Codex, Claude, Copilot or Grok provider exists in `src/core/llm` or `plugins/providers`.
-- Cost: `plugins/cost/src` has no price or tier concept. `LlmUsage` has no `serviceTier`
+- Cost: `plugins/usage/src` has no price or tier concept. `LlmUsage` has no `serviceTier`
   (`src/core/llm/LlmService.ts:62-68`).
 
 ## OpenAI API facts (checked against current docs)
@@ -135,7 +135,7 @@ done. The orchestrator dispatches that small change separately. Revert it when S
   reset to standard like both other harnesses?
 - **Q3 (undecided).** Wire value `priority` (works on every fast model; the choice of both other
   harnesses) or `fast` (newer models resolve it to a dedicated Fast tier)?
-- **Q4 (undecided).** Add a cost multiplier now, which needs a price table in `plugins/cost`, or only
+- **Q4 (undecided).** Add a cost multiplier now, which needs a price table in `plugins/usage`, or only
   record the served tier?
 - **Q5 (undecided).** Support fast as a `-fast` model id variant (Copilot/ACP style), or only
   request-field providers?

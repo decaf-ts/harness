@@ -7,7 +7,7 @@
  * notice. The list, the header and the models are the ones of the providers section.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
-import { uichild, uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
+import { uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
 import { DcfCrudFieldComponent, DcfRendererComponent, DcfSectionComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
@@ -62,7 +62,7 @@ export class CliFormModel extends Model {
     super(args);
   }
 
-  @uislot(DcfRendererComponent, "main", CLI_FORM)
+  @uislot(DcfRendererComponent, CLI_FORM)
   main!: string;
 }
 
@@ -78,10 +78,10 @@ export class CliBelowModel extends Model {
     super(args);
   }
 
-  @uislot(DcfHarnessProvidersQuotaComponent, "main")
+  @uislot(DcfHarnessProvidersQuotaComponent)
   top!: string;
 
-  @uislot(DcfHarnessProvidersModelsComponent, "main")
+  @uislot(DcfHarnessProvidersModelsComponent)
   bottom!: string;
 }
 
@@ -97,16 +97,16 @@ export class CliDetailModel extends Model {
     super(args);
   }
 
-  @uislot(DcfHarnessProvidersPaneComponent, "main", { part: "header" })
+  @uislot(DcfHarnessProvidersPaneComponent, { part: "header" })
   top!: string;
 
-  @uichild(CliFormModel.name, "ngx-decaf-section", { breakpoint: "medium" })
+  @uislot(CliFormModel, { breakpoint: "medium" })
   main?: CliFormModel;
 
-  @uichild(CliBelowModel.name, "ngx-decaf-section", { breakpoint: "medium" })
+  @uislot(CliBelowModel, { breakpoint: "medium" })
   bottom!: string;
 
-  @uislot(DcfHarnessProvidersPaneComponent, "main", { part: "status" })
+  @uislot(DcfHarnessProvidersPaneComponent, { part: "status" })
   footer!: string;
 }
 
@@ -122,11 +122,11 @@ export class CliBodyModel extends Model {
     super(args);
   }
 
-  @uislot(DcfHarnessProvidersListComponent, "main", undefined, { layout: 1 })
+  @uislot(DcfHarnessProvidersListComponent, {}, { layout: 1 })
   left!: string;
 
-  // The width goes on the `@uichild`, as in the providers section.
-  @uichild(CliDetailModel.name, "ngx-decaf-section", { breakpoint: "medium", col: 3 })
+  // The width goes in the props, as in the providers section.
+  @uislot(CliDetailModel, { breakpoint: "medium", col: 3 })
   main!: string;
 }
 
@@ -153,11 +153,11 @@ export class CliLayoutModel extends HarnessLayoutModel {
     super(args);
   }
 
-  @uichild(CliHeadingModel.name, "ngx-decaf-section", { flexMode: true, breakpoint: "medium" })
+  @uislot(CliHeadingModel, { flexMode: true, breakpoint: "medium" })
   override top!: string;
 
   // The frame and the columns of the providers section (`ProvidersLayoutModel`).
-  @uichild(CliBodyModel.name, "ngx-decaf-section", {
+  @uislot(CliBodyModel, {
     framed: true,
     cols: 4,
     breakpoint: "medium",
