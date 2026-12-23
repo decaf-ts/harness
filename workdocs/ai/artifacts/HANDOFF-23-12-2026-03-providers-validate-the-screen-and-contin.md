@@ -65,8 +65,6 @@ Known and open:
 - `BUG-23-12-2026-08`: under jest with RAM persistence the git and settings plugins do not register; the real command works.
 - Red before this work: 6 screen tests (`asset-row`, `chat-message-editor`, `harness-path-input`; `BUG-23-12-2026-02` and `-03`) and
   `checkbox-switch-css` (`BUG-23-12-2026-04`).
-- Folders `/tmp/harness-jest-home-*` left by old test runs: their removal was refused by the permission check; the owner can delete
-  them. New runs leave none.
 
 ## Open decisions
 
