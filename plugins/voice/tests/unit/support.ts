@@ -141,6 +141,8 @@ export interface FakeEngineControl {
   text?: string | string[];
   failLoad?: string;
   failVariant?: boolean;
+  /** Whisper throws on a piece; Parakeet does not. */
+  failWhisper?: boolean;
   silent?: boolean;
   crash?: boolean;
 }
@@ -163,7 +165,8 @@ function answer(file, language) {
 exports.initWhisper = async (options, variant) => {
   if (control().failLoad) throw new Error(control().failLoad);
   log({ load: { engine: 'whisper', options, variant: variant || null } });
-  return { transcribeFile: (file, { language }) => ({ promise: new Promise((resolve) => {
+  return { transcribeFile: (file, { language }) => ({ promise: new Promise((resolve, reject) => {
+    if (control().failWhisper) return reject(new Error('decode failed'));
     if (control().failVariant && variant) return process.exit(4);
     if (control().silent) return;
     resolve({ result: answer(file, language) });

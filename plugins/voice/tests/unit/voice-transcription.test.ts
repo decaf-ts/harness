@@ -5,6 +5,7 @@ import { dirname } from "node:path";
 import type { AddressInfo } from "node:net";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { Logging, LogLevel } from "@decaf-ts/logging";
+import { AUTO_ORDER } from "../../src/backend/engines/resolver.js";
 import { PARAKEET_MODEL_ID } from "../../src/shared/catalog.js";
 import { piece, until, voiceStack } from "./support.js";
 
@@ -60,25 +61,72 @@ describe("voice choice of the engine", () => {
     expect(await resolved()).toBe("browser");
     await stack.settings.update({ credential: "a-key" });
     expect(await resolved()).toBe("remote");
+    stack.installer.ready(...PARAKEET);
+    expect(await resolved()).toBe("parakeet");
     await stack.settings.update({ whisperModel: "turbo" });
     stack.installer.ready(...WHISPER);
     expect(await resolved()).toBe("whisper");
-    stack.installer.ready(...PARAKEET);
-    expect(await resolved()).toBe("parakeet");
   });
 
   it("C24 automatic goes to the next engine", async () => {
     stack.installer.ready(...PARAKEET, ...WHISPER);
     await stack.settings.update({ whisperModel: "turbo" });
-    // Only Parakeet fails: its library does not decode.
-    stack.engines.control({ failDecode: true } as object);
-    expect((await ask()).engine).toBe("whisper");
-    expect((await ask()).engine).toBe("whisper");
-    const parakeet = () => stack.engines.calls().filter((call) => call.load?.engine === "parakeet").length;
-    expect(parakeet()).toBe(1);
+    // Only Whisper fails.
+    stack.engines.control({ failWhisper: true });
+    expect((await ask()).engine).toBe("parakeet");
+    expect((await ask()).engine).toBe("parakeet");
+    const whisper = () => stack.engines.calls().filter((call) => call.load?.engine === "whisper").length;
+    const before = whisper();
     await stack.settings.update({ keywords: "again" });
     await ask();
-    expect(parakeet()).toBe(2);
+    expect(whisper()).toBe(before + 1);
+  });
+
+  it("N1 automatic follows the constant, for-os first", async () => {
+    expect(AUTO_ORDER).toEqual(["native", "whisper", "parakeet", "remote", "browser"]);
+    await stack.close();
+    let forOs = true;
+    stack = await voiceStack({ transcription: { load: async () => (forOs ? ({} as never) : null) } });
+    stack.installer.ready(...PARAKEET, ...WHISPER);
+    await stack.settings.update({ whisperModel: "turbo", endpoint: base, credential: "a-key" });
+    expect(await resolved()).toBe("native");
+    forOs = false;
+    expect(await resolved()).toBe("whisper");
+    await stack.settings.update({ whisperModel: "" });
+    expect(await resolved()).toBe("parakeet");
+    // Parakeet goes with its install.
+    const parakeet = jest.spyOn(stack.models, "modelReady").mockResolvedValue(false);
+    expect(await resolved()).toBe("remote");
+    await stack.settings.update({ endpoint: "", credential: "" });
+    expect(await resolved()).toBe("browser");
+    parakeet.mockRestore();
+  });
+
+  it("N2 automatic goes on when for-os fails", async () => {
+    let tried = 0;
+    const module = {
+      createEngine: () => ({
+        prepare: async () => undefined,
+        dispose: async () => undefined,
+        transcript: async () => {
+          tried += 1;
+          throw new Error("model failed");
+        },
+      }),
+      createEngineContext: () => ({}),
+      createRuntime: () => ({}),
+    };
+    await stack.close();
+    stack = await voiceStack({ transcription: { load: async () => module as never } });
+    stack.installer.ready(...WHISPER);
+    await stack.settings.update({ whisperModel: "turbo" });
+    stack.engines.control({ text: ["first", "second", "third"] });
+    expect(await ask()).toMatchObject({ engine: "whisper", text: "first" });
+    expect((await ask()).engine).toBe("whisper");
+    expect(tried).toBe(1);
+    await stack.settings.update({ keywords: "again" });
+    expect((await ask()).engine).toBe("whisper");
+    expect(tried).toBe(2);
   });
 
   it("C25 an explicit choice never changes engine", async () => {

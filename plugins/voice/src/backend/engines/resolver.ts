@@ -1,9 +1,9 @@
 /**
  * @module harness-voice/backend/engines/resolver
  * @description Which engine a dictation uses
- * @summary An explicit choice never goes to another engine. `auto` walks Parakeet, the active
- * Whisper model, the endpoint with an address and a key, and the browser, skipping an engine
- * that failed to load until the settings or the installs change.
+ * @summary An explicit choice never goes to another engine. `auto` walks the light model of
+ * for-os, the active Whisper model, Parakeet, the endpoint with an address and a key, and the
+ * browser, skipping an engine that failed to load until the settings or the installs change.
  */
 import { PARAKEET_MODEL_ID } from "../../shared/catalog.js";
 import type { VoiceEngineId, VoiceEngineState, VoiceSettings } from "../../shared/models/VoiceSettings.js";
@@ -19,7 +19,7 @@ export interface EngineResolverSeams {
 }
 
 /** The order of `auto`; the browser is always last. */
-export const AUTO_ORDER: readonly VoiceEngineId[] = ["parakeet", "whisper", "remote", "browser"];
+export const AUTO_ORDER: readonly VoiceEngineId[] = ["native", "whisper", "parakeet", "remote", "browser"];
 
 /**
  * @description Gives the chosen engine, or walks the order of `auto`
