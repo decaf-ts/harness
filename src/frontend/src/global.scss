@@ -127,9 +127,8 @@ ngx-decaf-imenu[data-menu-instant] aside.dcf-menu-panel {
 }
 
 // Library switch (checkbox with `switcher`): label text on the left, switch on the right. The
-// library sizes track and knob from the field height (36px, 44px on touch); 1.5rem gives 40x24px.
+// library scales track and knob from the field height token, so no size is set here.
 ngx-decaf-checkbox label:has(> input[role="switch"]) {
-  --dcf-control-height: 1.5rem;
   display: flex;
   width: 100%;
   flex-direction: row-reverse;
