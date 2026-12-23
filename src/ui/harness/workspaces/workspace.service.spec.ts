@@ -10,6 +10,7 @@ import { NgxTranslateService } from '@decaf-ts/for-angular';
 import { AgentChatService } from '@harness/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
+import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
 import { registerNewSessionTarget } from './workspace-new-session.registry';
 import { WorkspaceService } from './workspace.service';
 
@@ -63,6 +64,7 @@ describe('WorkspaceService fork and rewind', () => {
       providers: [
         provideRouter([]),
         { provide: HARNESS_WORKSPACE_API, useValue: api },
+        { provide: HARNESS_PROVIDERS_API, useValue: api },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
         {
           provide: AgentChatService,

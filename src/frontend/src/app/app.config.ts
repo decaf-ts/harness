@@ -23,6 +23,7 @@ import { WORKSPACE_FILES_CHAT, WORKSPACE_FILES_EXTRAS, WORKSPACE_FILES_TABS } fr
 import type { IFilesExtrasTransport } from '@decaf-ts/harness-files/ui/shell';
 import { FILES_TABS } from './plugins/files-tabs.provider';
 import { DcfHarnessFilesChatService } from './plugins/files-chat.provider';
+import { provideProvidersChat } from './plugins/providers-chat.provider';
 import { BROWSER_PICK_CHAT } from '@decaf-ts/harness-browser/ui/shell';
 import { DcfHarnessTerminalPanelService } from '@decaf-ts/harness-terminal/ui/shell';
 import { DcfHarnessPluginActivity } from './plugins/plugin-activity.provider';
@@ -98,6 +99,8 @@ export const appConfig: ApplicationConfig = {
     { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
     { provide: HARNESS_PREFERENCES_API, useExisting: HarnessApiClient },
     { provide: SKILL_LIBRARY_TRANSPORT, useExisting: HarnessApiClient },
+    // Which providers the chat and the preferences see: asked through the providers plugin.
+    provideProvidersChat(),
     { provide: AGENT_CHAT_TRANSPORT, useExisting: HarnessAgentChatTransport },
     { provide: AGENT_COMMAND_TRANSPORT, useExisting: HarnessAgentCommandTransport },
     { provide: AGENT_SKILL_TRANSPORT, useExisting: HarnessApiClient },

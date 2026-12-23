@@ -25,6 +25,7 @@ import { GENERAL_VALUES } from '../../testing/general-values';
 import { HarnessPreferencesService } from '../../settings/harness-preferences.service';
 import { DcfHarnessComposerInsertService } from '../composer-insert.service';
 import { HARNESS_WORKSPACE_API } from '../workspace-api';
+import { HARNESS_PROVIDERS_API } from '../../settings/harness-providers-api';
 import { sessionTranscript } from '../harness-session-transcript';
 import { WorkspaceService } from '../workspace.service';
 import { HarnessWorkspaceChatComponent } from './harness-workspace-chat.component';
@@ -65,6 +66,7 @@ describe('HarnessWorkspaceChatComponent message ids', () => {
         provideRouter([]),
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: HARNESS_WORKSPACE_API, useValue: {} },
+        { provide: HARNESS_PROVIDERS_API, useValue: {} },
         { provide: HarnessPreferencesService, useValue: { generalDefaults: GENERAL_VALUES, general: signal({ ...GENERAL_VALUES }) } },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
         { provide: WorkspaceService, useValue: page },
@@ -164,6 +166,7 @@ describe('HarnessWorkspaceChatComponent roll back against the session log', () =
         provideRouter([]),
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: HARNESS_WORKSPACE_API, useValue: api },
+        { provide: HARNESS_PROVIDERS_API, useValue: api },
         { provide: HarnessPreferencesService, useValue: { generalDefaults: GENERAL_VALUES, general: signal({ ...GENERAL_VALUES }) } },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
@@ -421,6 +424,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
       providers: [
         provideRouter([]),
         { provide: HARNESS_WORKSPACE_API, useValue: api },
+        { provide: HARNESS_PROVIDERS_API, useValue: api },
         { provide: WORKSPACE_FILES_CHAT, useExisting: DcfHarnessComposerInsertService },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: transport },
         {
@@ -1500,6 +1504,7 @@ describe('HarnessWorkspaceChatComponent composer reference', () => {
         provideRouter([]),
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: HARNESS_WORKSPACE_API, useValue: {} },
+        { provide: HARNESS_PROVIDERS_API, useValue: {} },
         { provide: HarnessPreferencesService, useValue: { generalDefaults: GENERAL_VALUES, general: signal({ ...GENERAL_VALUES }) } },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
         { provide: WorkspaceService, useValue: page },

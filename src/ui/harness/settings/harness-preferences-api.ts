@@ -92,13 +92,6 @@ export interface HarnessPreferencesApi {
   saveGeneralSettings(
     values: Partial<HarnessGeneralValues>
   ): Promise<HarnessGeneralValues>;
-  /** Read the default provider/model quietly (`null` when absent or unavailable). */
-  providerDefault(): Promise<{ provider: string; model: string } | null>;
-  /** Persist the default provider/model through `PUT /providers/default`. */
-  setProviderDefault(
-    provider: string,
-    model?: string
-  ): Promise<{ provider: string; model?: string }>;
   /** Upload one branding asset as JSON base64. */
   uploadBrandingAsset(
     target: BrandingTarget,

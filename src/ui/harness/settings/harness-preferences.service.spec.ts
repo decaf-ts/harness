@@ -3,6 +3,7 @@ import { TranslateService, provideTranslateService } from "@ngx-translate/core";
 import { DCF_LANG_STORAGE_KEY, NgxStorage } from "@decaf-ts/for-angular";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HARNESS_PREFERENCES_API } from "./harness-preferences-api";
+import { HARNESS_PROVIDERS_API } from "./harness-providers-api";
 import type { HarnessGeneralValues, HarnessWorkspaceValues } from "./harness-preferences-api";
 import { HarnessPreferencesService } from "./harness-preferences.service";
 import { GENERAL_VALUES, WORKSPACE_VALUES } from "../testing/general-values";
@@ -21,6 +22,7 @@ describe("HarnessPreferencesService general preferences", () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService({ lang: "en" }),
+        { provide: HARNESS_PROVIDERS_API, useValue: { providerDefault: async () => null } },
         {
           provide: HARNESS_PREFERENCES_API,
           useValue: {
@@ -30,7 +32,6 @@ describe("HarnessPreferencesService general preferences", () => {
             workspaceSettings,
             saveWorkspaceSettings,
             generalSettings,
-            providerDefault: async () => null,
             saveGeneralSettings,
           },
         },

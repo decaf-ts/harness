@@ -4,6 +4,7 @@ import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
 import { SkillSettings } from '@decaf-ts/harness/shared';
 import type { HarnessApiClient } from '../../services/harness-api.client';
 import { findPluginSettings } from './plugin-settings.registry';
+import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
 
 // The browser entry pulls packages the runner cannot load; its section is not looked at here.
 vi.mock('@decaf-ts/harness-browser/ui', () => ({ BrowserSettings: class {} }));
@@ -19,8 +20,9 @@ describe('git settings section', () => {
       pluginStatuses: async () => [
         { id: 'git', name: '@decaf-ts/harness-git', enabled: false, config: { current: { commitModel: 'gone/m' } } },
       ],
-      aiProviders: async () => [{ id: 'p', label: 'P', models: ['m'] }],
     } as unknown as HarnessApiClient;
+    const catalogue = async () => new Response('[{"id":"p","label":"P","models":["m"]}]');
+    vi.stubGlobal('fetch', catalogue);
     const values = await entry.load!(api);
     expect(values).toMatchObject({ enabled: false, autoIsolate: false, commitModel: 'gone/m' });
     // The default first, and the stored model that left the list last.
@@ -31,7 +33,9 @@ describe('git settings section', () => {
     await entry.save!(api, { ...values, commitModel: 'default' });
     expect(JSON.parse((chosen.mock.calls[0][1] as RequestInit).body as string).config.commitModel).toBe('');
     const empty = { ...api, pluginStatuses: async () => [] } as unknown as HarnessApiClient;
+    vi.stubGlobal('fetch', catalogue);
     expect(await entry.load!(empty)).toMatchObject({ commitModel: 'default' });
+    vi.stubGlobal('fetch', catalogue);
     await entry.load!(api);
 
     const send = vi.fn(async (..._args: unknown[]) => new Response('{}', { status: 201 }));
@@ -101,5 +105,31 @@ describe('webhooks settings section', () => {
       enabled: true,
       maxBodyBytes: 4096,
     });
+  });
+});
+
+describe('workspace settings block', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks the providers plugin for the models, and stores the default with no preferences given', async () => {
+    const block = findPluginSettings('general')!.tabs![0].blocks![0];
+    const answers: Record<string, string> = {
+      'GET http://x/ai/providers': '[{"id":"p","label":"P","models":["m"]}]',
+      'GET http://x/providers/default': '{"provider":"p","model":"m","updatedAt":1}',
+      'PUT http://x/providers/default': '{"provider":"p","model":"m","updatedAt":2}',
+    };
+    const send = vi.fn(async (url: string, init: RequestInit) => new Response(answers[`${init.method} ${url}`]));
+    vi.stubGlobal('fetch', send);
+    const api = {
+      baseUrl: 'http://x',
+      workspaceSettings: async () => workspaceSettingsValues(),
+      saveWorkspaceSettings: vi.fn(async () => workspaceSettingsValues()),
+      openWithApps: async () => ({ apps: [] }),
+    } as unknown as HarnessApiClient;
+    const values = await block.load!(api);
+    expect(values['defaultModel']).toBeTruthy();
+    await block.save!(api, values);
+    const [url, init] = send.mock.calls.at(-1)!;
+    expect([init.method, url, init.body]).toEqual(['PUT', 'http://x/providers/default', '{"provider":"p","model":"m"}']);
   });
 });

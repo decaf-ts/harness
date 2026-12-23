@@ -1200,11 +1200,6 @@ export class HarnessApiClient {
     return this.request<HarnessRoutingPlan>("PUT", "/ai/routing", { policy });
   }
 
-  /** List the configured LLM providers and their models. */
-  async aiProviders(): Promise<LlmProviderDescriptor[]> {
-    return this.request<LlmProviderDescriptor[]>("GET", "/ai/providers");
-  }
-
   /**
    * @description Create (or return an existing) durable session.
    * @summary Accepts initial provider/model selection and optional
@@ -1223,43 +1218,6 @@ export class HarnessApiClient {
     workspaceId?: string;
   }): Promise<HarnessSession> {
     return this.request<HarnessSession>("POST", "/sessions", input);
-  }
-
-  /**
-   * @description Read the global default provider and model.
-   * @summary Calls `GET /providers/default` quietly; returns `null` when no
-   * complete default selection is stored.
-   * @returns {Promise<Object|null>} an object with `provider` and `model`, or
-   * `null`.
-   * @method
-   */
-  async providerDefault(): Promise<{ provider: string; model: string } | null> {
-    const value = await this.request<{
-      provider?: string;
-      model?: string;
-    } | null>("GET", "/providers/default", undefined, { quiet: true });
-    if (!value || !value.provider || !value.model) return null;
-    return { provider: value.provider, model: value.model };
-  }
-
-  /**
-   * @description Store the global default provider and model
-   * @summary Calls `PUT /providers/default` with the provider id and optional
-   * model id; the providers plugin validates the selection.
-   * @param {string} provider - provider id.
-   * @param {string} [model] - model id.
-   * @returns {Promise<Object>} the persisted default.
-   * @method
-   */
-  async setProviderDefault(
-    provider: string,
-    model?: string,
-  ): Promise<{ provider: string; model?: string }> {
-    return this.request<{ provider: string; model?: string }>(
-      "PUT",
-      "/providers/default",
-      model ? { provider, model } : { provider },
-    );
   }
 
   /**

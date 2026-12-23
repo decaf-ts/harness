@@ -77,7 +77,8 @@ describe('settings form save', () => {
       saveFilesSetting: vi.fn().mockResolvedValue(undefined),
       pluginStatuses: vi.fn().mockResolvedValue([]),
       setPluginEnabled: vi.fn(),
-      aiProviders: vi.fn().mockResolvedValue([]),
+      // The sections ask the providers plugin over `fetch`, on this address.
+      baseUrl: 'http://harness.test' as unknown as Mock,
     };
     preferences = {
       branding: vi.fn().mockReturnValue({}),
@@ -793,11 +794,10 @@ describe('settings form save', () => {
     };
 
     beforeEach(() => {
+      vi.stubGlobal('fetch', async () => new Response('', { status: 404 }));
       api['pluginStatuses'].mockResolvedValue([{ ...FILES, enabled: true }]);
       api['workspaceSettings'].mockResolvedValue(workspaceSettingsValues({ workFolder: 'notes' }));
-      api['providerDefault'] = vi.fn().mockResolvedValue(null);
       api['openWithApps'] = vi.fn().mockResolvedValue({ apps: [] });
-      api['setProviderDefault'] = vi.fn();
     });
 
     it.each([

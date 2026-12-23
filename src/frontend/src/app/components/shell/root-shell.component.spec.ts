@@ -9,6 +9,7 @@ import { generalSettingsValues } from '@decaf-ts/harness-settings/ui';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
 import {
   HARNESS_PREFERENCES_API,
+  HARNESS_PROVIDERS_API,
   HARNESS_UI_API_BASE,
   HarnessPreferencesService,
   HarnessRightPanelComponent,
@@ -141,12 +142,17 @@ describe('RootShellComponent', () => {
         provideTranslateService(),
         provideRouter([{ path: '', children: [] }]),
         {
+          provide: HARNESS_PROVIDERS_API,
+          useValue: {
+            providerDefault: async () => null,
+            setProviderDefault: async (provider: string, model?: string) => ({ provider, model }),
+          },
+        },
+        {
           provide: HARNESS_PREFERENCES_API,
           useValue: {
             generalDefaults: generalSettingsValues(), workspaceDefaults: workspaceSettingsValues(),
             settings: async () => ({ values: {} }),
-            providerDefault: async () => null,
-            setProviderDefault: async (provider: string, model?: string) => ({ provider, model }),
             uploadBrandingAsset: async () => ({ version: 1 }),
             deleteBrandingAsset: async () => undefined,
           },

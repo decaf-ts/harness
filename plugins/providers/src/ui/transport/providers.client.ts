@@ -1,8 +1,8 @@
 /**
  * @module harness-providers/ui/transport/providers.client
- * @description HTTP client of the providers screen.
+ * @description HTTP client of the providers plugin.
  */
-import { HarnessError } from "@decaf-ts/harness/shared";
+import { HarnessError, type LlmProviderDescriptor } from "@decaf-ts/harness/shared";
 import type {
   ProviderConnectionTestResult,
   ProviderDefaultView,
@@ -49,6 +49,10 @@ export class ProvidersClient implements ProvidersTransport {
     return this.request("GET", "/providers");
   }
 
+  available(): Promise<LlmProviderDescriptor[]> {
+    return this.request("GET", "/ai/providers");
+  }
+
   create(body: ProviderWriteRequest): Promise<ProviderSettingsView> {
     return this.request("POST", "/providers", body);
   }
@@ -69,11 +73,15 @@ export class ProvidersClient implements ProvidersTransport {
     return this.request("POST", "/providers/models", body);
   }
 
-  getDefault(): Promise<ProviderDefaultView | undefined> {
-    return this.request("GET", "/providers/default");
+  async getDefault(): Promise<ProviderDefaultView | undefined> {
+    const stored = await this.request<ProviderDefaultView | null | undefined>(
+      "GET",
+      "/providers/default"
+    );
+    return stored?.provider && stored.model ? stored : undefined;
   }
 
-  setDefault(provider: string, model: string): Promise<ProviderDefaultView> {
+  setDefault(provider: string, model?: string): Promise<ProviderDefaultView> {
     return this.request("PUT", "/providers/default", { provider, model });
   }
 

@@ -6,7 +6,6 @@
  * provides {@link HARNESS_WORKSPACE_API} bound to its own client (for example with `useExisting`).
  */
 import { InjectionToken } from '@angular/core';
-import type { LlmProviderDescriptor } from '@decaf-ts/harness/shared';
 import type {
   TerminalApprovalDecision,
   TerminalInteractionSnapshot,
@@ -185,8 +184,6 @@ export interface HarnessWorkspaceApi {
   branch(workspaceId: string): Promise<{ branch: string | null }>;
   /** List durable sessions newest first. */
   listSessions(): Promise<HarnessSession[]>;
-  /** Read the configured LLM provider catalogue. */
-  aiProviders(): Promise<LlmProviderDescriptor[]>;
   /** Read a session's durable event history. */
   history(sessionId: string): Promise<HarnessSessionEvent[]>;
   /** Replace the session's stored settings object through `POST /sessions/:id/settings`. */

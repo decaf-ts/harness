@@ -1358,16 +1358,6 @@ export class HarnessUiApi {
   // ---- Providers, routing and cost -------------------------------------
 
   /**
-   * @description List the configured model providers.
-   * @return {Observable<unknown>} the provider catalog as returned by `GET /ai/providers`.
-   * @method
-   * @memberOf HarnessUiApi
-   */
-  aiProviders(): Observable<unknown> {
-    return this.http.get<unknown>(this.url('/ai/providers'));
-  }
-
-  /**
    * @description Read the provider routing configuration.
    * @return {Observable<unknown>} the routing document as returned by `GET /ai/routing`.
    * @method

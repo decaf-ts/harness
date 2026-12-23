@@ -21,6 +21,7 @@ import {
 } from "@decaf-ts/harness-webhook/ui";
 import { MemorySettings } from "@decaf-ts/harness-memory/ui";
 import { ProvidersLayoutModel } from "@decaf-ts/harness-providers/ui";
+import { ProvidersClient } from "@decaf-ts/harness-providers/ui/shell";
 import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
 import {
   TerminalPtyClient,
@@ -57,6 +58,7 @@ import {
 } from "@harness/ui";
 import type { HarnessApiClient } from "../../services/harness-api.client";
 import { resolveHarnessApiToken } from "../../services/harness-api.client";
+import { providersApiOf } from "../../plugins/providers-chat.provider";
 /** Constructor of a decorated settings model. */
 export type PluginSettingsModel = new (
   props?: Record<string, unknown>
@@ -129,12 +131,28 @@ let loadedTerminalSettings:
   | Awaited<ReturnType<TerminalPtyClient["getSettings"]>>
   | undefined;
 
+/** What the sections ask the providers plugin, on the address and token of the application. */
+function providersOf(api: HarnessApiClient) {
+  return providersApiOf(
+    new ProvidersClient(api.baseUrl, { token: resolveHarnessApiToken() })
+  );
+}
+
 /** Workspace group under the general settings. */
 const WORKSPACE_BLOCK: PluginSettingsEntry = {
   ...WORKSPACE_SECTION,
   model: WorkspaceSettings as unknown as PluginSettingsModel,
   heading: WORKSPACE_SECTION.label,
   autosave: true,
+  load: (api) => {
+    const providers = providersOf(api);
+    return WORKSPACE_SECTION.load({
+      workspaceSettings: () => api.workspaceSettings(),
+      openWithApps: (options) => api.openWithApps(options),
+      aiProviders: providers.aiProviders,
+      providerDefault: providers.providerDefault,
+    });
+  },
   save: (api, values, preferences) =>
     WORKSPACE_SECTION.save(
       api,
@@ -142,7 +160,7 @@ const WORKSPACE_BLOCK: PluginSettingsEntry = {
       preferences ?? {
         saveWorkspace: (patch) => api.saveWorkspaceSettings(patch),
         saveDefaultProvider: async (provider, model) => {
-          await api.setProviderDefault(provider, model);
+          await providersOf(api).setProviderDefault(provider, model);
         },
       }
     ),
@@ -360,7 +378,7 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
         | { enabled?: boolean; config?: { current?: Record<string, unknown> } }
         | undefined;
       const current = status?.config?.current ?? {};
-      const providers = await api.aiProviders().catch(() => []);
+      const providers = await providersOf(api).aiProviders().catch(() => []);
       const options: GitCommitModelOption[] = [
         {
           value: GIT_COMMIT_MODEL_DEFAULT,

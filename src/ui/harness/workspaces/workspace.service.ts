@@ -35,6 +35,7 @@ import { mergeActionTranscript, mergeCommandTranscript, nextUserMessageId, sessi
 import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
+import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
 import type {
   HarnessSession,
   HarnessSessionEvent,
@@ -228,6 +229,7 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
 @Injectable({ providedIn: 'root' })
 export class WorkspaceService {
   private readonly api = inject(HARNESS_WORKSPACE_API);
+  private readonly providersApi = inject(HARNESS_PROVIDERS_API);
   private readonly chat = inject(AgentChatService);
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
   private readonly router = inject(Router);
@@ -1199,7 +1201,7 @@ export class WorkspaceService {
 
   private async loadModels(): Promise<void> {
     try {
-      const providers = await this.api.aiProviders();
+      const providers = await this.providersApi.aiProviders();
       const models = modelsOf(Array.isArray(providers) ? providers : []);
       this.models.set(models);
       this.noProvider.set(models.length === 0);

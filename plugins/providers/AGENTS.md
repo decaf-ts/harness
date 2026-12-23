@@ -11,6 +11,10 @@
   `import type` only, because a value import does not resolve from the built plugin.
 - `src/ui/` holds the settings layout: `layout/` (the model with its two parts), `handlers/` (the form),
   `components/` (list, models, picker), `services/`, `transport/`. It never imports `../backend`.
+- The requests about providers live once, in `src/ui/transport`. `src/ui/shell.ts`
+  (`@decaf-ts/harness-providers/ui/shell`) is what the application loads at start: no component in it. The
+  application answers the core contract `HARNESS_PROVIDERS_API` with it
+  (`src/frontend/src/app/plugins/providers-chat.provider.ts`); `src/ui` never imports this plugin.
 - No vendor code: no address, model, key name or adapter of a vendor. One adapter by protocol.
 
 ## Rules

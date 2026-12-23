@@ -31,6 +31,7 @@ import type {
   BrandingVersions,
 } from "@decaf-ts/harness/shared";
 import { HARNESS_PREFERENCES_API } from "./harness-preferences-api";
+import { HARNESS_PROVIDERS_API } from "./harness-providers-api";
 import type {
   HarnessBranding,
   HarnessGeneralValues,
@@ -59,6 +60,7 @@ function browserLanguage(): "en" | "pt" {
 @Injectable({ providedIn: "root" })
 export class HarnessPreferencesService {
   private readonly api = inject(HARNESS_PREFERENCES_API);
+  private readonly providers = inject(HARNESS_PROVIDERS_API);
   private readonly router = inject(Router, { optional: true });
   private readonly destroyRef = inject(DestroyRef, { optional: true });
   private readonly translate = inject(TranslateService, { optional: true });
@@ -165,7 +167,7 @@ export class HarnessPreferencesService {
       // The settings plugin is off: keep the defaults.
     }
     try {
-      const selected = await this.api.providerDefault();
+      const selected = await this.providers.providerDefault();
       this.defaultProvider.set(selected);
     } catch {
       this.defaultProvider.set(null);
@@ -210,7 +212,7 @@ export class HarnessPreferencesService {
    * @method
    */
   async saveDefaultProvider(provider: string, model: string): Promise<void> {
-    const stored = await this.api.setProviderDefault(provider, model);
+    const stored = await this.providers.setProviderDefault(provider, model);
     this.defaultProvider.set({
       provider: stored?.provider ?? provider,
       model: stored?.model ?? model,

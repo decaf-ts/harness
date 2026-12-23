@@ -82,6 +82,12 @@ While enabled the plugin contributes the `providers` capabilities (`panels`,
 
 They share `DcfHarnessProvidersService`, over the token `PROVIDERS_TRANSPORT`.
 
+### What the application uses (`./ui/shell`)
+
+`PROVIDERS_TRANSPORT`, `ProvidersTransport` and `ProvidersClient`, with no component. The chat, the
+preferences and the Git and Workspace sections ask the available providers (`GET /ai/providers`) and the
+default one through it. With the plugin off the list still answers and there is no default.
+
 ### Backend
 
 The backend module is imported dynamically only when the context exposes the

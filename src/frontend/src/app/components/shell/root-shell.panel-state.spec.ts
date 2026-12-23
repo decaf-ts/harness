@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { generalSettingsValues } from '@decaf-ts/harness-settings/ui';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
-import { HARNESS_PREFERENCES_API, HARNESS_UI_API_BASE, DcfHarnessRightPanelStateService, WorkspaceService } from '@harness/ui';
+import { HARNESS_PREFERENCES_API, HARNESS_PROVIDERS_API, HARNESS_UI_API_BASE, DcfHarnessRightPanelStateService, WorkspaceService } from '@harness/ui';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RootShellComponent } from './root-shell.component';
@@ -19,6 +19,7 @@ describe('RootShellComponent and the panel of a session', () => {
         provideTranslateService(),
         provideRouter([]),
         { provide: HARNESS_PREFERENCES_API, useValue: { generalDefaults: generalSettingsValues(), workspaceDefaults: workspaceSettingsValues(), settings: async () => ({ values: {} }) } },
+        { provide: HARNESS_PROVIDERS_API, useValue: { providerDefault: async () => null } },
         { provide: HARNESS_UI_API_BASE, useValue: 'http://127.0.0.1:9' },
         { provide: WorkspaceService, useValue: { activeSessionId: signal(null), activeWorkspaceId: signal(null), activeWorkspace: signal(null) } },
         { provide: DcfHarnessRightPanelStateService, useValue: { key, isOpen: () => false, state: () => undefined, patch } },
