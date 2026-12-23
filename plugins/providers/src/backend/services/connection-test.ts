@@ -2,6 +2,7 @@ import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import {
   egressFetch,
+  isBlockedHostname,
   isWebError,
   resolveEgressTarget,
   type EgressPolicy,
@@ -275,9 +276,11 @@ LOCAL.addSubnet("192.168.0.0", 16);
 LOCAL.addAddress("::1", "ipv6");
 LOCAL.addSubnet("fc00::", 7, "ipv6");
 
-/** The IPv6 metadata address of one cloud sits inside the private range. */
+/** Cloud metadata and credential addresses that sit inside the private range. */
 const METADATA = new BlockList();
 METADATA.addAddress("fd00:ec2::254", "ipv6");
+METADATA.addAddress("fd00:ec2::23", "ipv6");
+METADATA.addAddress("fd20:ce::254", "ipv6");
 
 function isLocalAddress(address: string): boolean {
   const family = isIP(address) === 6 ? "ipv6" : "ipv4";
@@ -287,7 +290,8 @@ function isLocalAddress(address: string): boolean {
 /**
  * The policy that lets the address of a provider be on this machine or on the local network:
  * its host is allowed only when every address it resolves to is one of those, and those
- * addresses are then the only ones the request may use. Anything else keeps the default rules.
+ * addresses are then the only ones the request may use. A name the shared policy blocks, other
+ * than `localhost`, is never allowed this way. Anything else keeps the default rules.
  */
 async function providerPolicy(
   url: string,
@@ -300,6 +304,8 @@ async function providerPolicy(
   };
   const host = canonicalHost(new URL(url).hostname);
   if (allowlist.includes(host)) return policy;
+  const name = host.replace(/\.+$/, "");
+  if (!isIP(name) && name !== "localhost" && isBlockedHostname(name)) return policy;
   const resolve =
     options.resolveHost ?? ((name: string) => lookup(name, { all: true }));
   // A name that does not resolve is left to the policy, which says so.

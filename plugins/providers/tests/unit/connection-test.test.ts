@@ -146,6 +146,25 @@ describe("connection-test egress negatives", () => {
     expect(calls).toHaveLength(reached ? 1 : 0);
   });
 
+  it.each([
+    ["a metadata name on a private address", "http://metadata.google.internal/v1", "10.0.0.1"],
+    ["a metadata name on a metadata IPv6", "http://metadata.google.internal/v1", "fd20:ce::254"],
+    ["a metadata IPv6 literal", "http://[fd20:ce::254]/v1", "fd20:ce::254"],
+    ["the pod identity IPv6 literal", "http://[fd00:ec2::23]/v1", "fd00:ec2::23"],
+  ])("refuses %s without a request", async (_label, baseUrl, address) => {
+    const { fetchImpl, calls } = captureFetch(async () => jsonResponse({}));
+    await expect(
+      testProviderConnection({
+        providerId: "p",
+        baseUrl,
+        fetchImpl,
+        env: {} as NodeJS.ProcessEnv,
+        resolveHost: async () => [{ address, family: address.includes(":") ? 6 : 4 }],
+      })
+    ).rejects.toBeInstanceOf(ProviderEgressError);
+    expect(calls).toHaveLength(0);
+  });
+
   it("lists the models of a server on this machine over http", async () => {
     const server = createServer((request, response) => {
       response.setHeader("content-type", "application/json");
