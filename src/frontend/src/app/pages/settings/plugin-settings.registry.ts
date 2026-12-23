@@ -143,6 +143,7 @@ const ADDED_TABS: Readonly<Record<string, readonly PluginSettingsEntry[]>> = {
       model: WEBHOOK_SECTION.model as unknown as PluginSettingsModel,
       load: (api) => WEBHOOK_SECTION.load(apiTarget(api)),
       save: (api, values) => WEBHOOK_SECTION.save(apiTarget(api), values),
+      autosave: true,
     },
   ],
 };
@@ -190,6 +191,7 @@ function publishedEntries(sections: readonly HarnessSettingsSection[]): PluginSe
         model: plugin.settings as unknown as PluginSettingsModel,
         load: (api) => plugin.loadSettings(apiTarget(api)),
         save: async (api, values) => void (await plugin.saveSettings(apiTarget(api), values)),
+        autosave: true,
       }),
     ];
   });

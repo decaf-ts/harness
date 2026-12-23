@@ -1,10 +1,13 @@
 <ngx-decaf-harness-settings-card>
   @if (model(); as current) {
-    <ngx-decaf-renderer [tag]="form" [model]="current" [globals]="globals" [handlers]="handlers" />
+    <ngx-decaf-renderer [tag]="form" [model]="current" [globals]="globals" (listenEvent)="handleEvent($event)" />
   }
   @if (error()) {
     <p [class]="theme.error" role="alert" data-testid="skills-preferences-error">
       {{ "settings.skills.error" | translate }} {{ error() }}
     </p>
+    <ngx-decaf-button type="button" color="danger" fill="outline" size="small" data-testid="skills-preferences-retry" (clickEvent)="commit()">
+      {{ "settings.retry" | translate }}
+    </ngx-decaf-button>
   }
 </ngx-decaf-harness-settings-card>

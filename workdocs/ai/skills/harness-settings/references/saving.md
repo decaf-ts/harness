@@ -1,13 +1,13 @@
 # Saving a settings page
 
-## Button or on change
+## Saved on each change
 
 | Page | Saves | How |
 |:--|:--|:--|
-| Model of a plugin (`settings`) | with the Update button | the page calls `saveSettings`, reads the values again and shows a toast |
+| Model of a plugin (`settings`) | on each change | no Update button: a switch or select at once, text and numbers when the field is left or on Enter; the page calls `saveSettings`, reads the values again and shows a toast |
 | Layout | on each change | each change is a patch sent through `DcfHarnessSettingsSaveQueueService` (`@decaf-ts/harness-core/ui`): one request at a time per key, the newest values last. Never a second queue |
 
-On change for a model form (`autosave`) exists only for the hand-written sections (General, Theme, Workspace, Files): a plugin cannot declare it.
+A plugin declares nothing: the registry sets `autosave` on every model section. A window that creates or edits one record keeps its Save and Cancel.
 
 ```ts
 queue.push("memory", values, (next) => api.save(next));

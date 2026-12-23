@@ -54,6 +54,15 @@
           >
             {{ "settings.hooks.saveError" | translate: { message: message } }}
           </p>
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.button"
+            data-testid="hooks-save-retry"
+            (clickEvent)="commit()"
+          >
+            {{ "settings.hooks.retry" | translate }}
+          </ngx-decaf-button>
         }
 
         @if (saved()) {
@@ -75,6 +84,8 @@
         [class]="theme.form"
         data-testid="hooks-form"
         (submit)="handleSubmit($event)"
+        (change)="commit()"
+        (keydown.enter)="handleSubmit($event)"
       >
         <ngx-decaf-harness-settings-item label="settings.hooks.enabled">
           <ngx-decaf-checkbox
@@ -83,7 +94,7 @@
             [switcher]="true"
             [checked]="formEnabled()"
             data-testid="hooks-enabled"
-            (changeEvent)="formEnabled.set(valueOf($event) === 'true')"
+            (changeEvent)="formEnabled.set(valueOf($event) === 'true'); commit()"
           ></ngx-decaf-checkbox>
         </ngx-decaf-harness-settings-item>
 
@@ -513,22 +524,6 @@
             </ul>
           }
         </section>
-
-        <div [class]="theme.actions + ' px-6 py-4'">
-          <ngx-decaf-button
-            type="submit"
-            [unstyled]="true"
-            [className]="
-              saveDisabled()
-                ? theme.buttonPrimary + ' ' + theme.buttonDisabled
-                : theme.buttonPrimary
-            "
-            data-testid="hooks-save"
-            [disabled]="saveDisabled()"
-          >
-            {{ "settings.hooks.save" | translate }}
-          </ngx-decaf-button>
-        </div>
       </form>
     }
   </ngx-decaf-harness-settings-card>

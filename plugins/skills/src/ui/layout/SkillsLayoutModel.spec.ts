@@ -109,12 +109,12 @@ describe("skills section of the settings", () => {
     roots.dispatchEvent(new Event("input", { bubbles: true }));
     roots.dispatchEvent(new Event("change", { bubbles: true }));
     fixture.detectChanges();
-    find<HTMLElement>('[data-testid="submit-btn"] button')!.click();
+    expect(find('[data-testid="submit-btn"]')).toBeNull();
     await until(() =>
       expect(transport.saveSkillPreferences).toHaveBeenCalledWith({ ...stored, customRoots: ["/x", "/y"] })
     );
-    // Let the form drawn again from the saved values finish before the screen goes.
-    await until(() => expect(find<HTMLInputElement>('input[name="customRoots"]')?.value).toBe("/x, /y"));
+    // The form is not drawn again after a save: what is in the field stays.
+    expect(find<HTMLInputElement>('input[name="customRoots"]')).toBe(roots);
     await settle();
   });
 });
