@@ -1,0 +1,25 @@
+@if (card(); as entry) {
+  @if (componentOf(entry); as type) {
+    <ng-container [ngComponentOutlet]="type" [ngComponentOutletEnvironmentInjector]="entry.injector" />
+  } @else {
+    <ngx-decaf-harness-settings-card [className]="className()">
+      <div [class]="resolvedTheme().state">
+        @if (componentFailed(entry)) {
+          <ngx-decaf-alert
+            data-testid="dummy-guest-failed"
+            color="danger"
+            message="dummy.card.failed"
+            [closable]="false"
+            [animated]="false"
+          >
+            <ngx-decaf-button type="button" fill="outline" size="small" (clickEvent)="retryComponent(entry)">
+              {{ "settings.retry" | translate }}
+            </ngx-decaf-button>
+          </ngx-decaf-alert>
+        } @else {
+          <ngx-decaf-spinner name="crescent" color="primary" [label]="'main.loading' | translate" />
+        }
+      </div>
+    </ngx-decaf-harness-settings-card>
+  }
+}

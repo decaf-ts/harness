@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
 import { prop } from "@decaf-ts/decoration";
-import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
+import { max, min, Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import { parseSelectOptions } from "@decaf-ts/harness-plugin-sdk/utils";
@@ -59,8 +59,10 @@ export class DummySettings extends Model {
   @uielement("ngx-decaf-harness-settings-item", { label: "dummy.settings.reply", type: "text" })
   reply!: string;
 
-  /** How many times the answer is written, 1 to 10. */
+  /** How many times the answer is written, 1 to 10; the page checks it too, and shows the error under the field. */
   @required()
+  @min(1)
+  @max(10)
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
     label: "dummy.settings.repeat",

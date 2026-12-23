@@ -36,7 +36,8 @@ describe("creator scaffold", () => {
     // documents of the reference itself, and the specs that need the whole workspaces plugin.
     const notTaken = /^(theme|assets|skills)\/|\.spec\.ts$|^(LICENSE\.md|eslint\.config\.js|\.decaf-scaffold\.json)$|components\/ping\/README\.md$/;
     // The list of notes and the settings layout: a plugin made from a prompt has the form of its model only.
-    const layoutExample = /^src\/(backend\/notes\.|shared\/models\/DummyNote)/;
+    const layoutExample =
+      /^src\/(backend\/notes\.|shared\/models\/DummyNote|ui\/(layout|models|slots\.ts|transport\/(notes|settings)\.|components\/(group|notes|delete-dialog|guest|ping-card)\/))/;
     const expected = files(join(process.cwd(), "plugins", "dummy"))
       .filter((path) => !notTaken.test(path) && !layoutExample.test(path))
       .map((path) => path.replace("DummySettings", "Settings"));

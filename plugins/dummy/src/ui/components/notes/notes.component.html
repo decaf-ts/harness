@@ -1,0 +1,79 @@
+<ngx-decaf-harness-settings-card title="dummy.notes.title" [className]="className()" data-testid="dummy-notes">
+  @if (notes(); as rows) {
+    <form novalidate (submit)="handleAdd($event)">
+      <ngx-decaf-harness-settings-item [theme]="rowTheme" label="dummy.notes.new" helperText="dummy.notes.newHint">
+        <ngx-decaf-input
+          type="text"
+          name="dummy-note"
+          autocomplete="off"
+          [maxlength]="maxLength"
+          [value]="text()"
+          (inputEvent)="text.set($event.value ?? '')"
+        />
+        <ngx-decaf-button type="submit" color="primary" data-testid="dummy-note-add" [disabled]="busy() || !text().trim()">
+          {{ "dummy.notes.add" | translate }}
+        </ngx-decaf-button>
+      </ngx-decaf-harness-settings-item>
+    </form>
+    @if (rows.length) {
+      <ngx-decaf-harness-settings-rows #list [rows]="rows">
+        @for (note of rows | slice: 0 : list.count(); track note.id) {
+          <div role="listitem" data-testid="dummy-note">
+            <ngx-decaf-harness-settings-item [theme]="rowTheme" [literal]="true" [label]="note.text">
+              <ngx-decaf-button
+                type="button"
+                fill="clear"
+                color="medium"
+                size="small"
+                data-testid="dummy-note-delete"
+                [ariaLabel]="('dummy.notes.delete' | translate) + ': ' + note.text"
+                [disabled]="busy()"
+                (clickEvent)="asking.set(note)"
+              >
+                <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
+              </ngx-decaf-button>
+            </ngx-decaf-harness-settings-item>
+          </div>
+        }
+      </ngx-decaf-harness-settings-rows>
+    } @else {
+      <ngx-decaf-harness-settings-empty
+        data-testid="dummy-notes-empty"
+        icon="notes"
+        title="dummy.notes.empty"
+        subtitle="dummy.notes.emptyHint"
+      />
+    }
+  } @else if (!error()) {
+    <div [class]="resolvedTheme().state">
+      <ngx-decaf-spinner name="crescent" color="primary" [label]="'main.loading' | translate" />
+    </div>
+  }
+  @if (error(); as message) {
+    <div [class]="resolvedTheme().state">
+      <ngx-decaf-alert
+        data-testid="dummy-notes-error"
+        color="danger"
+        [header]="(notes() ? 'dummy.notes.failed' : 'dummy.notes.loadFailed') | translate"
+        [message]="message"
+        [translatable]="false"
+        [closable]="false"
+        [animated]="false"
+      >
+        @if (!notes()) {
+          <ngx-decaf-button type="button" fill="outline" size="small" data-testid="dummy-notes-retry" (clickEvent)="load()">
+            {{ "settings.retry" | translate }}
+          </ngx-decaf-button>
+        }
+      </ngx-decaf-alert>
+    </div>
+  }
+</ngx-decaf-harness-settings-card>
+
+<ngx-decaf-harness-dummy-delete-dialog
+  [open]="!!asking()"
+  (openChange)="$event || asking.set(null)"
+  [busy]="busy()"
+  [text]="asking()?.text ?? ''"
+  (confirmEvent)="handleDelete()"
+/>

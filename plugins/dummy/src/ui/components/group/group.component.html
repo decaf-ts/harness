@@ -1,0 +1,26 @@
+<ngx-decaf-harness-settings-card [title]="title()" [className]="className()" data-testid="dummy-group">
+  @if (model(); as settings) {
+    <ngx-decaf-renderer [tag]="form" [model]="settings" [globals]="globals()" (listenEvent)="handleEvent($event)" />
+  } @else if (!error()) {
+    <div [class]="resolvedTheme().state">
+      <ngx-decaf-spinner name="crescent" color="primary" [label]="'main.loading' | translate" />
+    </div>
+  }
+  @if (error(); as message) {
+    <div [class]="resolvedTheme().state">
+      <ngx-decaf-alert
+        data-testid="dummy-group-error"
+        color="danger"
+        [header]="(model() ? 'main.settingsSaveError' : 'dummy.groups.loadFailed') | translate"
+        [message]="message"
+        [translatable]="false"
+        [closable]="false"
+        [animated]="false"
+      >
+        <ngx-decaf-button type="button" fill="outline" size="small" data-testid="dummy-group-retry" (clickEvent)="handleRetry()">
+          {{ "settings.retry" | translate }}
+        </ngx-decaf-button>
+      </ngx-decaf-alert>
+    </div>
+  }
+</ngx-decaf-harness-settings-card>

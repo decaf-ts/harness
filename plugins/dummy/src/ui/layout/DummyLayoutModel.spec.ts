@@ -1,0 +1,82 @@
+/**
+ * @module harness-dummy/ui/layout/DummyLayoutModel.spec
+ * @summary Form B drawn for real from its layout model, on a fake server.
+ */
+import { EnvironmentInjector } from "@angular/core";
+import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
+import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
+import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
+import { HARNESS_UI_API_BASE, setActivePlugins } from "@harness/ui";
+import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { afterEach, expect, it, vi } from "vitest";
+import en from "../i18n/en.json";
+import pt from "../i18n/pt.json";
+import { DEFAULT_DUMMY_SETTINGS } from "../models";
+import { DummyPlugin } from "../plugin";
+
+let fixture: ComponentFixture<DcfRendererComponent>;
+const all = (selector: string, root: ParentNode = document): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(selector)];
+const until = (check: () => void): Promise<void> =>
+  vi.waitFor(() => {
+    fixture.detectChanges();
+    check();
+  }, 4000);
+
+afterEach(() => {
+  fixture.destroy();
+  document.body.replaceChildren();
+  setActivePlugins(null);
+  vi.unstubAllGlobals();
+});
+
+it.each([
+  ["en", en, ["General", "Notes"], ["Answer", "Card of another plugin", "Saved notes"]],
+  ["pt", pt, ["Geral", "Notas"], ["Resposta", "Cartão de outro plugin", "Notas guardadas"]],
+])("draws tabs over cards as General does: %s", async (language, texts, tabs, cards) => {
+  const request = vi.fn(async (url: string) =>
+    Response.json(url.endsWith("/notes") ? [{ id: "1", text: "kept", order: 1 }] : { ...DEFAULT_DUMMY_SETTINGS })
+  );
+  vi.stubGlobal("fetch", request);
+  setActivePlugins(["dummy"]);
+  const plugin = new DummyPlugin();
+  TestBed.configureTestingModule({
+    providers: [
+      provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+      provideRouter([]),
+      provideHarnessPlugins([plugin]),
+      { provide: HARNESS_UI_API_BASE, useValue: "http://x" },
+    ],
+  });
+  const translate = TestBed.inject(TranslateService);
+  translate.setTranslation(language, texts);
+  translate.use(language);
+  TestBed.tick();
+  const Layout = await plugin.layout();
+  // The engine keeps the injector of the first screen it drew: a later one needs a live one.
+  NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
+  fixture = TestBed.createComponent(DcfRendererComponent);
+  fixture.componentRef.setInput("model", new Layout());
+  document.body.appendChild(fixture.nativeElement);
+  await until(() => expect(all('[data-testid="settings-card-title"]').map((title) => title.textContent!.trim())).toEqual(cards));
+  await until(() => expect(all('input[name="reply"], [data-testid="dummy-note"]')).toHaveLength(2));
+
+  expect(all('[role="tab"]').map((tab) => tab.textContent!.trim())).toEqual(tabs);
+  const [title] = all('[role="heading"][aria-level="1"]');
+  expect(title.classList).toContain("sr-only");
+  expect(title.closest('[role="tabpanel"]')).toBeNull();
+  // The tabs are outside every card, and each card is in one tab.
+  expect(all('.dcf-card [role="tab"]')).toEqual([]);
+  const [general, notes] = all('[role="tabpanel"]');
+  expect(all(".dcf-card", general)).toHaveLength(2);
+  expect(all(".dcf-card", notes)).toHaveLength(1);
+  expect(all("section.border")).toEqual([]);
+  // The space of General between two cards: each one in a row of its own, with the gap of the library.
+  const rows = all("ngx-decaf-harness-dummy-group, ngx-decaf-harness-dummy-guest").map((card) => card.closest("ngx-decaf-grid")!);
+  expect(rows[0].nextElementSibling).toBe(rows[1]);
+  for (const row of rows) expect(row.classList).toContain("dcf-grid-medium");
+  // And none over the tabs, which the title only for screen readers would leave.
+  expect(all('[role="tablist"]')[0].closest("ngx-decaf-grid")!.classList).toContain("dcf-grid-collapse");
+  expect(document.body.textContent).not.toMatch(/dummy\.(?!settings\b)/);
+  expect(request.mock.calls.map(([url]) => url).sort()).toEqual(["http://x/dummy/notes", "http://x/dummy/settings"]);
+});
