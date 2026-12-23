@@ -23,7 +23,8 @@ Plus the `IDecafComponent` members: `className`, `uid`, `locale`, `refreshing`, 
   gives `null` for the whole list, and the caller keeps its own rendering. Nothing is guessed: no priority, owner or state.
 - `status` is `pending`, `in_progress` or `completed`; each row carries it as `data-status`.
 - An empty list draws a text with `role="status"` and no table.
-- It sits inside a card: no surface, border or radius of its own.
+- It sits inside a card: no surface, border or radius of its own. The state label has no fill and no muted colour, so
+  it stays at 4.5:1 or better in every theme preset (its spec computes it).
 - Test hooks: `chat-plan-table`, `chat-plan-count`, `chat-plan-step-<index>`, `chat-plan-state-<index>`, `chat-plan-empty`.
 - The native `<table>` (caption and `th scope="col"`) stays: the rows do not fit the model-driven `ngx-decaf-table`.
 

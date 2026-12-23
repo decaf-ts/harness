@@ -100,7 +100,7 @@ export class DcfHarnessChatPlanTableComponent implements IDecafComponent {
   }
 
   /**
-   * @description State pill classes for one step status.
+   * @description State label classes for one step status.
    * @summary Base state slot plus the tone keyed by the step status (`pending`,
    * `in_progress`, `completed`).
    * @param {ChatPlanStepStatus} status - Step status.

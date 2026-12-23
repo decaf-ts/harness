@@ -12,6 +12,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { NgxMediaService } from '@decaf-ts/for-angular';
 
+import { buildPaletteStylesheet } from '../../../../../../src/ui/harness/theme/theme-palette.service';
 import { en } from '../../../../../../src/ui/harness/testing/catalogs';
 import { DcfHarnessChatPlanTableComponent } from './plan-table.component';
 import type { ChatPlanStep } from './plan-table.model';
@@ -133,6 +134,32 @@ describe('DcfHarnessChatPlanTableComponent', () => {
     expectClasses(byTestId(fixture, 'chat-plan-state-0'), chatPlanTableTheme.stateTone.completed);
     expectClasses(byTestId(fixture, 'chat-plan-state-1'), chatPlanTableTheme.stateTone.in_progress);
     expectClasses(byTestId(fixture, 'chat-plan-state-2'), chatPlanTableTheme.stateTone.pending);
+  });
+
+  it('keeps every state readable on the card in every theme preset', () => {
+    const luminance = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((at) => {
+        const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const tokenOf = (classes: string, utility: string) => new RegExp(`(?:^| )${utility}-\\[var\\((--dcf-harness-[\\w-]+)\\)\\]`).exec(classes)?.[1];
+    // The default preset has its tokens in tokens.css: `chat-rows-contrast.test.ts` covers them.
+    const blocks = [...buildPaletteStylesheet().matchAll(/(:root\[[^{}]+)\{([^}]*)\}/g)];
+    expect(blocks).toHaveLength(40);
+    const low: string[] = [];
+    for (const [, selector, body] of blocks) {
+      const tokens = Object.fromEntries(body.split(';').map((entry) => entry.split(':')));
+      for (const [status, tone] of Object.entries(chatPlanTableTheme.stateTone)) {
+        const classes = `${chatPlanTableTheme.state} ${tone}`;
+        const text = luminance(tokens[tokenOf(classes, 'text')!]);
+        const surface = luminance(tokens[tokenOf(classes, 'bg') ?? '--dcf-harness-bg-1']);
+        const ratio = (Math.max(text, surface) + 0.05) / (Math.min(text, surface) + 0.05);
+        if (!(ratio >= 4.5)) low.push(`${selector} ${status} ${ratio.toFixed(2)}`);
+      }
+    }
+    expect(low).toEqual([]);
   });
 
   it('renders every theme slot and stateTone key through the DOM from the theme constant', () => {

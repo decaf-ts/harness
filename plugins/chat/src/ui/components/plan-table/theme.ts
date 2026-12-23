@@ -20,7 +20,7 @@ export interface IChatPlanTableTheme {
   readonly number: string;
   readonly label: string;
   readonly state: string;
-  /** Text colour of the state label. */
+  /** Weight and colour of the state label. No fill and no muted colour: neither reaches 4.5:1 in every theme preset. */
   readonly stateTone: Readonly<Record<ChatPlanStepStatus, string>>;
   readonly row: string;
   readonly cell: string;
@@ -32,7 +32,7 @@ export const chatPlanTableTheme = {
   root: 'dcf-harness-chat-plan-table min-w-0 pb-2 text-sm text-[var(--dcf-harness-fg)]',
   header: 'flex items-center gap-2 px-4 pt-3 pb-2',
   title: 'min-w-0 font-medium',
-  count: 'shrink-0 rounded-lg bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 text-xs tabular-nums text-[var(--dcf-harness-fg-muted)]',
+  count: 'shrink-0 text-xs tabular-nums',
   table: 'w-full border-collapse',
   columnHeader:
     'border-b border-[var(--dcf-harness-color-border)] px-2 py-1 text-left text-xs font-medium text-[var(--dcf-harness-fg-muted)] first:pl-4 last:pr-4',
@@ -40,10 +40,10 @@ export const chatPlanTableTheme = {
   columnState: 'w-28',
   number: 'tabular-nums text-[var(--dcf-harness-fg-muted)]',
   label: 'wrap-anywhere',
-  state: 'inline-block rounded-lg bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 text-xs whitespace-nowrap',
+  state: 'text-xs whitespace-nowrap',
   stateTone: {
-    pending: 'text-[var(--dcf-harness-fg-muted)]',
-    in_progress: 'text-[var(--dcf-harness-fg)]',
+    pending: 'text-[var(--dcf-harness-fg)]',
+    in_progress: 'font-semibold text-[var(--dcf-harness-fg)]',
     completed: 'text-[var(--dcf-harness-color-text-success)]',
   },
   row: 'border-b border-[var(--dcf-harness-color-border)] last:border-b-0',
