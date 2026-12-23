@@ -29,3 +29,14 @@ the owner wants no voice class at all.
 - Not run: voice frontend specs (no UI file changed), a real card, `pkexec` or download.
 - JSDoc follows the neighbouring core files; the `@mermaid`/`@example` blocks of the global
   documentation prompts were not added.
+
+## Review fix
+
+An `enable()` still detecting the card when the consumer was disposed wrote the row and started a
+download. `dispose()` now sets a flag that `enable()` checks after `card()`; one unit test.
+`core/gpu` and `core/externals` unit, `tests/unit/structure`, voice unit, voice integration (after
+`npm run build`), root `tsc --noEmit` and ESLint on the changed files were run again.
+
+## Tokens
+
+- Implementer: not available.

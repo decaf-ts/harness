@@ -80,6 +80,7 @@ export class GpuDriverService extends Service implements GpuDrivers {
     const { installer, pollMs = 500 } = this.options;
     this.detected = undefined;
     let turningOn: { abort: AbortController; done: Promise<void> } | undefined;
+    let disposed = false;
     // Why each driver failed, until the next try; nothing of it has to come back.
     const failures = new Map<GpuVariant, string>();
     const packs = Object.entries(consumer.plans) as [GpuVariant, NonNullable<GpuConsumer["plans"]["cuda"]>][];
@@ -172,7 +173,8 @@ export class GpuDriverService extends Service implements GpuDrivers {
       enable: async (...args) => {
         const { log, ctxArgs } = (await this.logCtx(args, "enable", true)).for(this.attach);
         const variants = gpuVariants(await this.card()).filter((variant) => consumer.plans[variant]);
-        if (!variants.length || !installer) return undefined;
+        // Asked again: the consumer may have been disposed while the card was detected.
+        if (disposed || !variants.length || !installer) return undefined;
         if (!turningOn) {
           const abort = new AbortController();
           failures.clear();
@@ -219,6 +221,7 @@ export class GpuDriverService extends Service implements GpuDrivers {
         );
       },
       dispose: () => {
+        disposed = true;
         turningOn?.abort.abort();
         for (const dispose of disposers.splice(0)) dispose();
       },

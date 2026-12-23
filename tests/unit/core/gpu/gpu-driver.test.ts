@@ -105,6 +105,20 @@ describe("core graphics drivers", () => {
     gpu.attach(one.declared).dispose();
   });
 
+  it("starts nothing when disposed while the card is detected", async () => {
+    let answer!: (output: string) => void;
+    gpu.configure({ installer, run: () => new Promise((resolve) => (answer = resolve)) });
+    const one = consumer("one");
+    const writes: GpuChoice[] = [];
+    const acceleration = gpu.attach({ ...one.declared, write: async (next) => void writes.push(next) });
+    const enabling = acceleration.enable();
+    await until(() => answer);
+    acceleration.dispose();
+    answer("NVIDIA, 8.9\n");
+    expect(await enabling).toBeUndefined();
+    expect(writes).toEqual([]);
+  });
+
   it("has nothing to turn on without a card or an installer", async () => {
     gpu.configure({ run: async () => "NVIDIA, 8.9\n" });
     expect(await gpu.attach(consumer("one").declared).enable()).toBeUndefined();
