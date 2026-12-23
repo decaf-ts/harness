@@ -68,9 +68,9 @@
       },
       "enable": "Enable skill",
       "delete": "Delete skill",
-      "deleteConfirm": "Delete the skill {name}? Its folder is removed from the global skills folder. This cannot be undone.",
+      "deleteConfirm": "Delete the skill {name}? Only its copy in ~/.decaf-harness/skills is removed: if you imported it from another agent, the original stays. A skill created directly in that folder has no other copy. This cannot be undone.",
       "notInFolder": "This skill is not in the global skills folder: it cannot be deleted here.",
-      "deleteLinkConfirm": "Delete the skill {name}? It is a link: only the link is removed from the global skills folder, the original folder and its files stay."
+      "deleteLinkConfirm": "Delete the skill {name}? Only the link in ~/.decaf-harness/skills is removed: the original skill and its files stay."
     }
   }
 }
