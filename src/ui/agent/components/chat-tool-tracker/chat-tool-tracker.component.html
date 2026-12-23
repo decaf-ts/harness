@@ -1,10 +1,10 @@
 <section [ngClass]="elementClass()" data-slot="root" [attr.data-status]="resolvedStatus()" [attr.aria-label]="label() || ('component.agent.chat_tool_tracker.title' | translate)">
-  <header [ngClass]="theme.header" data-slot="header"><ngx-decaf-chat-icon name="gps" [size]="16" aria-hidden="true" /><h3 [ngClass]="theme.title" data-slot="title">{{ 'component.agent.chat_tool_tracker.title' | translate }}</h3>
+  <header [ngClass]="theme.header" data-slot="header"><ngx-decaf-harness-chat-icon name="gps" [size]="16" aria-hidden="true" /><h3 [ngClass]="theme.title" data-slot="title">{{ 'component.agent.chat_tool_tracker.title' | translate }}</h3>
     <span [ngClass]="theme.status" data-slot="status">{{ ('component.agent.chat_tool_tracker.status.' + resolvedStatus()) | translate }}</span></header>
   <div [ngClass]="theme.timeline" data-slot="timeline">
     @for (step of steps(); track step.id; let index = $index, last = $last) {
       <div [ngClass]="theme.step" data-slot="step" [attr.data-step]="step.id" [attr.data-state]="stepState(index)">
-        <span [ngClass]="[theme.node, theme.stepState[stepState(index)]]" data-slot="node" aria-hidden="true"><ngx-decaf-chat-icon [name]="step.icon" [size]="18" /></span>
+        <span [ngClass]="[theme.node, theme.stepState[stepState(index)]]" data-slot="node" aria-hidden="true"><ngx-decaf-harness-chat-icon [name]="step.icon" [size]="18" /></span>
         <span [ngClass]="theme.stepLabel" data-slot="step-label">{{ ('component.agent.chat_tool_tracker.step.' + step.id) | translate }}</span>
       </div>
       @if (!last) { <div [ngClass]="theme.connector" data-slot="connector" aria-hidden="true"><span [ngClass]="theme.connectorFill" data-slot="connector-fill" [ngStyle]="{ width: progressValue() + '%' }"></span></div> }

@@ -66,7 +66,6 @@ export interface IHooksSettingsTheme {
   /** Destructive action button. */
   readonly buttonDanger: string;
   /** Extra classes of a disabled in-flight action. */
-  readonly buttonDisabled: string;
   /** Enabled switch label row. */
   readonly toggle: string;
   /** Source row list reset. */
@@ -135,7 +134,6 @@ export const hooksSettingsTheme = {
     "min-h-8 cursor-pointer rounded-lg border border-primary-500 bg-primary-500 px-3 text-sm font-semibold text-white hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-primary-400 dark:bg-primary-500 dark:hover:bg-primary-400 dark:focus-visible:outline-primary-400",
   buttonDanger:
     "min-h-8 cursor-pointer rounded-lg border border-gray-200 bg-white px-3 text-sm font-semibold text-error-600 hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-error-400 dark:hover:bg-error-500/10 dark:focus-visible:outline-primary-400",
-  buttonDisabled: "cursor-progress opacity-70",
   toggle: "inline-flex items-center gap-2 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-900 dark:text-white",
   list: "border-y border-[var(--dcf-harness-color-border)]",
   rowItem: {

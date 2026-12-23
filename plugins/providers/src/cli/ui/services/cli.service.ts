@@ -157,7 +157,8 @@ export class DcfHarnessProvidersCliService implements ProvidersViewState {
       views.forEach((view) => this.server.set(view.id, view));
       this.views.set(views.map((view) => this.pending(view)));
       this.loaded.update((count) => count + 1);
-      if (!this.view()) this.selectedId.set(views[0]?.id ?? "");
+      // No row opens by itself; one whose CLI is gone closes.
+      if (!this.view()) this.selectedId.set("");
       if (!this.queue.busy(this.queueKey(this.selectedId())) && !this.failed.has(this.selectedId())) this.fill();
     } catch (error) {
       this.loadError.set(reasonOf(error));

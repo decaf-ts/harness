@@ -30,6 +30,21 @@ function boundaryBlock(files, patterns, message) {
   };
 }
 
+/**
+ * `no-restricted-imports` does not see `import()`: the same specifier rule for it.
+ *
+ * @param {string} regex - import-specifier regular expression, as in `boundaryBlock`.
+ * @param {string} message - the boundary explanation shown on a violation.
+ * @returns {Array} the `no-restricted-syntax` rule entry.
+ */
+function dynamicImportRule(regex, message) {
+  return ["error", { selector: `ImportExpression[source.value=/${regex.replaceAll("/", "\\u002F")}/]`, message }];
+}
+
+// The contracts are the only path of the chat that `src/ui` takes, by package name or by relative path.
+const chatBeyondShared = "^@decaf-ts/harness-chat(?!/shared$)(?:/|$)|(?:^|/)plugins/chat/src/(?:ui|backend)(?:/|$)";
+const chatBeyondSharedMessage = "src/ui may import only @decaf-ts/harness-chat/shared";
+
 export default [
   { files: ["**/*.{js,mjs,cjs,ts}"] },
   {
@@ -174,4 +189,14 @@ export default [
     ],
     "the frontend may import only @decaf-ts/harness/shared, plugin shared/ui entries and @decaf-ts/harness-plugin-sdk"
   ),
+  // The chat is a plugin: `src/ui` takes only its contracts. The frozen `src/ui/agent` and the at-file
+  // composer use its components until they are deleted.
+  {
+    files: ["src/ui/**/*.ts"],
+    rules: {
+      ...boundaryBlock("src/ui/**/*.ts", [{ regex: chatBeyondShared }], chatBeyondSharedMessage).rules,
+      "no-restricted-syntax": dynamicImportRule(chatBeyondShared, chatBeyondSharedMessage),
+    },
+    ignores: ["src/ui/agent/**", "src/ui/files/components/at-file-composer/**"],
+  },
 ];

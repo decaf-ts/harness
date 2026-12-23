@@ -1,0 +1,44 @@
+<ngx-decaf-harness-chat [host]="chatHost">
+  <ng-container chatComposerEnd>
+    <ngx-decaf-harness-workspace-approval-selector [class.hidden]="micExpanded()" [disabled]="running()" />
+    @if (micSeat(); as seat) {
+      <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="micSeatInputs()" [ngComponentOutletEnvironmentInjector]="seat.entry.injector" />
+    } @else {
+      <ngx-decaf-harness-chat-mic-button />
+    }
+  </ng-container>
+  <ng-container chatFooter>
+  @if (page.activeWorkspace(); as workspace) {
+    <div [class]="theme.footer" data-testid="workspace-footer">
+      <span [class]="theme.footerItem" data-testid="workspace-footer-folder">
+        <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon name="folder" [size]="14" /></span>
+        <span [class]="theme.footerLabel">{{ workspace.title }}</span>
+      </span>
+      @if (branchSeat(); as seat) {
+        <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="branchSeatInputs()" [ngComponentOutletEnvironmentInjector]="seat.entry.injector" />
+      } @else if (page.branch(); as branch) {
+        <span
+          [class]="theme.footerItem"
+          data-testid="workspace-footer-branch"
+          [attr.title]="branch"
+          [attr.aria-label]="('harness.workspace.footer.branch' | translate) + ': ' + branch"
+        >
+          <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon name="git-branch" [size]="14" /></span>
+          <span [class]="theme.footerBranch" data-slot="branch" [attr.title]="branch">{{ truncatedBranch(branch) }}</span>
+        </span>
+      }
+      @for (counter of footerCounters(); track counter.id) {
+        <span
+          [class]="theme.footerItem"
+          [attr.data-testid]="'workspace-footer-' + counter.id"
+          [attr.title]="'harness.workspace.footer.' + counter.id | translate: { count: counter.label }"
+        >
+          <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon [name]="counter.icon" [size]="14" /></span>
+          <span [class]="theme.footerCounterLabel">{{ 'harness.workspace.footer.' + counter.id | translate: { count: counter.label } }}</span>
+          <span [class]="theme.footerCounterValue" aria-hidden="true">{{ counter.label }}</span>
+        </span>
+      }
+    </div>
+  }
+  </ng-container>
+</ngx-decaf-harness-chat>

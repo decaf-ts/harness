@@ -26,7 +26,6 @@ import {
   AngularEngineKeys,
   DcfButtonComponent,
   DcfCheckboxComponent,
-  DcfEmptyStateComponent,
   DcfIconComponent,
   DcfTranslatePipe,
   Dynamic,
@@ -42,6 +41,7 @@ import type {
   SkillLibraryRow,
 } from "@decaf-ts/harness/shared";
 import {
+  DcfHarnessSettingsEmptyComponent,
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsPreviewComponent,
@@ -67,9 +67,9 @@ function messageOf(error: unknown): string {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DcfHarnessSettingsEmptyComponent,
     DcfButtonComponent,
     DcfCheckboxComponent,
-    DcfEmptyStateComponent,
     DcfIconComponent,
     DcfTranslatePipe,
     SlicePipe,

@@ -10,7 +10,7 @@
       [attr.data-kind]="tool.kind"
       (clickEvent)="select(tool)"
     >
-      <ngx-decaf-chat-icon [name]="iconFor(tool)" [size]="14" [className]="theme.icon" aria-hidden="true" />
+      <ngx-decaf-harness-chat-icon [name]="iconFor(tool)" [size]="14" [className]="theme.icon" aria-hidden="true" />
       <span [class]="theme.label" data-slot="label">{{ labelKeyFor(tool) | translate }}</span>
     </ngx-decaf-button>
   }

@@ -31,7 +31,6 @@ import {
   AngularEngineKeys,
   DcfButtonComponent,
   DcfCheckboxComponent,
-  DcfEmptyStateComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
@@ -46,6 +45,7 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import { DcfHarnessModalComponent, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
 import {
+  DcfHarnessSettingsEmptyComponent,
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsRowsComponent,
@@ -123,9 +123,9 @@ function codeOf(error: unknown): string {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DcfHarnessSettingsEmptyComponent,
     DcfButtonComponent,
     DcfCheckboxComponent,
-    DcfEmptyStateComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,

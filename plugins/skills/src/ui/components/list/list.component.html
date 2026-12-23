@@ -29,7 +29,7 @@
         {{ "settings.skills.loading" | translate }}
       </p>
     } @else if (!filtered().length && !error()) {
-      <ngx-decaf-empty-state
+      <ngx-decaf-harness-settings-empty
         data-testid="skills-empty"
         icon="tool"
         [title]="

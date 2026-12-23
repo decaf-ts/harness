@@ -21,7 +21,7 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { agentSidebarTheme } from './theme';
 import type { IAgentSidebarTheme } from './theme';
-import { AgentTranslateFallbackPipe } from '../../i18n/agent-translate-fallback.pipe';
+import { AgentTranslateFallbackPipe } from '@decaf-ts/harness-chat/ui';
 import { HarnessInnerAriaDirective } from '../../../harness/shell/harness-rail/harness-inner-aria.directive';
 
 /** Plugin lifecycle state shown in the sidebar status list. */

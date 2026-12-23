@@ -94,7 +94,7 @@
       "fontFamily": {
         "label": "Font family",
         "default": "Default",
-        "defaultNamed": "Default ({{font}})"
+        "defaultNamed": "Default ({font})"
       },
       "fontSize": {
         "label": "Font size"

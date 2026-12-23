@@ -1,7 +1,7 @@
 <article [ngClass]="[theme.root, active() ? theme.active : confirming() ? theme.confirming : theme.defaultState]" [attr.data-chat-id]="entry().id" [attr.data-state]="active() ? 'active' : confirming() ? 'confirming' : 'default'" [attr.aria-current]="active() ? 'true' : null">
   <div [ngClass]="theme.row" data-slot="row">
     <ngx-decaf-button [unstyled]="true" [className]="theme.main" [harnessInnerAria]="{ 'data-slot': 'main' }" (clickEvent)="handleOpen()">
-      <span [ngClass]="theme.icon" data-slot="icon" aria-hidden="true"><ngx-decaf-chat-icon name="bot" [size]="16" /></span>
+      <span [ngClass]="theme.icon" data-slot="icon" aria-hidden="true"><ngx-decaf-harness-chat-icon name="bot" [size]="16" /></span>
       <span [ngClass]="theme.body" data-slot="body">
         <span [ngClass]="theme.title" data-slot="title">{{ title() || ('component.agent.history_item.untitled' | translate) }}</span>
         @if (preview()) { <span [ngClass]="theme.preview" data-slot="preview">{{ preview() }}</span> }

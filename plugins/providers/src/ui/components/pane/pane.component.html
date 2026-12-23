@@ -1,7 +1,8 @@
 @if (state.current(); as provider) {
   @let draft = provider.id === draftId;
   @if (part() === "header") {
-    <div [class]="resolvedTheme().root + ' ' + className()">
+    <div [class]="(state.program ? resolvedTheme().rows : resolvedTheme().root) + ' ' + className()">
+      @if (!state.program) {
       <div [class]="resolvedTheme().header">
         @if (renaming() !== null) {
           <div
@@ -23,7 +24,6 @@
         } @else {
           <h3 [class]="resolvedTheme().name" data-testid="provider-name">{{ provider.label }}</h3>
         }
-        @if (!state.program) {
           <ngx-decaf-checkbox
             [name]="uid() + '-enabled'"
             data-testid="provider-enabled"
@@ -93,17 +93,18 @@
               </button>
             </ngx-decaf-dropdown>
           </div>
-        }
       </div>
+      }
       @if (state.program; as program) {
-        <ul [class]="resolvedTheme().facts">
-          @for (fact of program.facts(); track fact.key) {
-            <li data-testid="provider-fact">{{ fact.key | translate: fact.params ?? {} }}</li>
-          }
-        </ul>
+        <ngx-decaf-harness-settings-item label="harness.ai.cli.status">
+          <ul [class]="resolvedTheme().facts">
+            @for (fact of program.facts(); track fact.key) {
+              <li data-testid="provider-fact">{{ fact.key | translate: fact.params ?? {} }}</li>
+            }
+          </ul>
+        </ngx-decaf-harness-settings-item>
         @if (program.command(); as command) {
-          <div [class]="resolvedTheme().command" data-testid="provider-command">
-            <p [class]="resolvedTheme().muted">{{ command.label | translate }}</p>
+          <ngx-decaf-harness-settings-item data-testid="provider-command" [label]="command.label">
             <div [class]="resolvedTheme().commandRow">
               <code [class]="resolvedTheme().code">{{ command.value }}</code>
               <ngx-decaf-button
@@ -117,7 +118,7 @@
                 {{ (copied() === command.value ? "harness.ai.cli.copied" : "harness.ai.cli.copy") | translate }}
               </ngx-decaf-button>
             </div>
-          </div>
+          </ngx-decaf-harness-settings-item>
         }
         <ngx-decaf-harness-settings-item [label]="program.enabled.label" [helperText]="program.enabled.help">
           <ngx-decaf-checkbox
@@ -144,7 +145,7 @@
       </div>
     </div>
   } @else {
-    <div [class]="resolvedTheme().root + ' ' + className()">
+    <div [class]="resolvedTheme().root + ' ' + (state.program ? resolvedTheme().inset : '') + ' ' + className()">
       <div role="status" data-testid="provider-notice">
         @if (state.save().saving) {
           <p [class]="resolvedTheme().muted">{{ "harness.ai.providers.saving" | translate }}</p>

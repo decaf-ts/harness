@@ -46,8 +46,8 @@ design; update it with every token or menu change.
 5. Default UI targets the DeepSeek `dsh web` surface: session sidebar,
    conversation/chat, composer, tool/reasoning rendering, settings drawer.
 6. Config uses `Environment.accumulate` nested `__` groups; immutable at runtime.
-7. New generic chat/layout components live in the `for-angular` agent area and
-   are consumed as published components.
+7. Chat components live in `plugins/chat/src/ui`; a generic layout component belongs
+   to the `for-angular` library and is consumed as a published component.
 8. Every harness service uses core `@service(...)`; `@injectable`/`@inject` are
    reserved for non-service values. Every public/protected service method takes
    trailing contextual args and resolves `{ log, ctx }` via `logCtx(...)`.
@@ -70,9 +70,13 @@ design; update it with every token or menu change.
     conversation starts in `edits` (`HARNESS__SANDBOX__MODE` sets another
     default, which alone never skips a command prompt). A child session is never
     wider than its parent, and a schedule a session wrote never reaches a wider
-    conversation; widening takes the human approval credential, or an
-    approval when the model asks. With no credential configured the server
-    prints a token when it starts. In a confined mode no tool or sandboxed
+    conversation; widening takes the same check as a human approval, or an
+    approval when the model asks. With no credential configured, a server
+    listening on this computer only takes Allow, Deny or a widening as it is,
+    so a local process can also send it (the owner's choice); any other bind
+    refuses. An optional PIN (Settings > General > Approval PIN, off by
+    default, kept hashed in the workspace settings) is then asked. A configured
+    credential stays required. In a confined mode no tool or sandboxed
     command writes the persistence root, also when it sits inside the
     workspace. Without a usable sandbox runner a confined command stays
     refused; `shell` and `job_create` may ask (`sandbox_permissions`,
@@ -163,10 +167,10 @@ package is retired; this single package replaces both profiles.
   `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`.
   `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`,
   `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`, `@decaf-ts/harness-skills`,
-  `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces` and `@decaf-ts/harness-usage` are default plugins
+  `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage` and `@decaf-ts/harness-chat` are default plugins
   (`DEFAULT_ENABLED_PLUGINS`): enabled on every boot unless `PLUGINS__DISABLED__N` disables them, and an
   explicit `enabledPlugins` boot option replaces the whole allowlist. The plugins of `LOCKED_PLUGINS`
-  (`@decaf-ts/harness-core`, `@decaf-ts/harness-workspaces`) can never be turned off or removed: neither
+  (`@decaf-ts/harness-core`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-chat`) can never be turned off or removed: neither
   those options, the patch overlay, the routes nor the `harness_plugins` tool reach them. The
   creator bundle always registers the five first-party `SKILL.md` roots at
   rank 50 and, when the gated decaf subset is available, the decaf provider at
@@ -222,8 +226,7 @@ src/ui/        harness-owned Angular components consumed through the @harness/* 
   harness/     shell, chat, settings, workspaces, right panel (tabs held in the memory of the page, per workspace and session), projects, workflow, graph, evals and shared UI
   gen-ui/      declarative decaf-ui renderer components and themes
   slots/       slot contribution components
-  agent/       agent chat, composer, slash-command menu, command popup/dialog/claim chip,
-               command directory, sidebar, header, skill source preview and settings drawer components
+  agent/       frozen: components no screen draws, listed in `src/ui/agent/UNUSED.md`
   files/       core @path picker/dock/settings and workspace file preview components (the workspace files tab lives in plugins/files)
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
   audit/       append-only activity trail from core events, read controllers, page and rail badge
@@ -231,6 +234,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   board-github/ GitHub board source for the board page
   board-jira/  Jira board source for the board page
   browser/     agent browser tools, live screencast panel, site permissions and the browser settings section
+  chat/        the chat plugin, on and locked: the chat component `ngx-decaf-harness-chat` with its parts, services and tokens (`plugins/chat/src/ui`, `@decaf-ts/harness-chat/ui`, `.../ui/shell`), the `shared` contracts (`@decaf-ts/harness-chat/shared`) and an empty server bundle
   commands/    custom slash commands: the command files of the user and of each workspace, their switches, the import from other agents, the `/custom-commands` routes and the settings layout (`plugins/commands/src/ui`, `@decaf-ts/harness-commands/ui`); the dispatcher and the built-in commands stay in core
   core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`) and the base class of a plugin in the browser, `HarnessPlugin` (`plugins/core/src/ui/plugin`, `@decaf-ts/harness-core/ui/shell`)
   usage/       what the AI calls cost and what is left at each provider: the two screens, their widgets, `/usage/accounts` with one reader by host, on by default
@@ -260,7 +264,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   voice/       microphone dictation for the chat composer, default off: capture in the browser (the server opens no microphone), settings row, `/voice` routes (install and repair answer only to the machine), local engines downloaded into `externals`, the light model of `@decaf-ts/for-os` (optional peer, one import) and the composer microphone seat (`plugins/voice/src/ui`, `@decaf-ts/harness-voice/ui`)
   webhook/     signed GitHub webhook ingress: raw-body signature verification, session-creating rules and the webhooks tab of the Git settings page
   workflow/    dsh-pstack capability port: skills, models, roles, subagents, presets, readonly, poteto
-  workspaces/  workspaces page and files inspector contributions, and the workspace settings: the one `WorkspaceSettings` model, its route and its group of the settings page (`@decaf-ts/harness-workspaces/ui`)
+  workspaces/  workspaces page and files inspector contributions, the Workspace binding of the chat (`ngx-decaf-harness-workspaces-chat`), and the workspace settings: the one `WorkspaceSettings` model, its route and its group of the settings page (`@decaf-ts/harness-workspaces/ui`)
 tests/         unit and integration suites (tests/unit, tests/integration);
                Angular unit specs are *.spec.ts beside their source in src/frontend/src,
                src/ui and plugins/*/src/ui
@@ -348,15 +352,17 @@ Hard rules (from the library contract):
   yet. `src/frontend` is only the app shell:
   routes, registrations, boot wiring, i18n. Move existing components only when a
   task asks (skill `harness-ui-components`).
-- **Harness, gen-ui, slots, agent and core files components live in `src/ui`, not in
-  `@decaf-ts/for-angular`.** The sources under `src/ui/harness`, `src/ui/gen-ui`,
-  `src/ui/slots`, `src/ui/agent` and `src/ui/files` are the only copy of those
+- **Harness, gen-ui, slots and core files components live in `src/ui`, not in
+  `@decaf-ts/for-angular`.** `src/ui/agent` is frozen: nothing outside it imports it
+  (`src/ui/agent/UNUSED.md`); `src/ui` takes from the chat plugin only
+  `@decaf-ts/harness-chat/shared`. The sources under `src/ui/harness`, `src/ui/gen-ui`,
+  `src/ui/slots` and `src/ui/files` are the only copy of those
   components for this repository (the owner moved them out of the library). The
   workspace files tab is plugin UI in `plugins/files/src/ui`, imported as
   `@decaf-ts/harness-files/ui`.
   Import them through the `tsconfig` aliases `@harness/ui`
   (`src/ui/harness/public-api.ts`), `@harness/gen-ui`, `@harness/slots`,
-  `@harness/agent` and `@harness/files` (`src/ui/files/public-api.ts`), never
+  and `@harness/files` (`src/ui/files/public-api.ts`), never
   from `@decaf-ts/for-angular/harness-ui`, `.../gen-ui`, `.../slots`, `.../agent`
   or `.../files`:
   those library entries resolve through the `node_modules` symlink to the old

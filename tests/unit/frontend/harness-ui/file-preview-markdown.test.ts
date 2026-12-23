@@ -8,7 +8,7 @@ import {
   type ChatMarkdownHeadingBlock,
   type ChatMarkdownListBlock,
   type ChatMarkdownTableBlock,
-} from "../../../../src/ui/agent/utils/markdown";
+} from "../../../../plugins/chat/src/shared/markdown";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const PREVIEW_DIR =
@@ -25,10 +25,10 @@ describe("file preview shared markdown parser", () => {
     const theme = read(`${PREVIEW_DIR}/theme.ts`);
 
     expect(component).toMatch(
-      /import\s*\{[^}]*\bparseChatMarkdown\b[^}]*\}\s*from\s*["']@harness\/agent["']/s
+      /import\s*\{[^}]*\bparseChatMarkdown\b[^}]*\}\s*from\s*["']@decaf-ts\/harness-chat\/shared["']/s
     );
     expect(component).toMatch(
-      /import\s*\{[^}]*\bisSafeMarkdownHref\b[^}]*\}\s*from\s*["']@harness\/agent["']/s
+      /import\s*\{[^}]*\bisSafeMarkdownHref\b[^}]*\}\s*from\s*["']@decaf-ts\/harness-chat\/shared["']/s
     );
     expect(component).toContain("parseChatMarkdown(segment.markdown)");
 

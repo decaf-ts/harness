@@ -23,7 +23,6 @@ import { TranslateService } from "@ngx-translate/core";
 import {
   DcfAlertComponent,
   DcfButtonComponent,
-  DcfEmptyStateComponent,
   DcfIconComponent,
   DcfSpinnerComponent,
   DcfTranslatePipe,
@@ -32,13 +31,14 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { resolveProviderMark } from "@harness/agent";
+import { resolveProviderMark } from "@decaf-ts/harness-chat/shared";
 import { HarnessInnerAriaDirective } from "@harness/ui";
 import { ProvidersHeadingHandler } from "../../handlers/heading.handler";
 import { followTheme } from "../../helpers/theme";
 import { DcfHarnessProvidersService } from "../../services/providers.service";
 import { PROVIDERS_STATE, type ProvidersViewRow } from "../../services/state";
 import { harnessProvidersListTheme, type IHarnessProvidersListTheme } from "./theme";
+import { DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
 
 /**
  * @description Providers list (`ngx-decaf-harness-providers-list`)
@@ -50,9 +50,9 @@ import { harnessProvidersListTheme, type IHarnessProvidersListTheme } from "./th
   selector: "ngx-decaf-harness-providers-list",
   standalone: true,
   imports: [
+    DcfHarnessSettingsEmptyComponent,
     DcfAlertComponent,
     DcfButtonComponent,
-    DcfEmptyStateComponent,
     DcfIconComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,

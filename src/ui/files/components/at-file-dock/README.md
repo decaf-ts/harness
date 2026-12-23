@@ -10,8 +10,7 @@ workspace index, so only real references are shown. It owns no state and perform
 passes the draft text and the indexed paths, the dock computes the mentions and emits the removal
 span or the activated path. Every visual class comes from [`theme.ts`](./theme.ts)
 (`atFileDockTheme`) and the host palette follows `NgxMediaService` (`dcf-palette-dark`). Its translation pipe
-`AgentTranslateFallbackPipe` is imported from `@harness/agent` (never
-`@decaf-ts/for-angular/agent`).
+`AgentTranslateFallbackPipe` is imported from `@decaf-ts/for-angular`.
 
 ## Consumer API
 

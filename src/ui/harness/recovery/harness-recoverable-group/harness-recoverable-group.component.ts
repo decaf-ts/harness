@@ -16,10 +16,10 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  AgentTranslateFallbackPipe,
 } from "@decaf-ts/for-angular";
 import { HarnessInnerAriaDirective } from "../../shell/harness-rail/harness-inner-aria.directive";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { AgentTranslateFallbackPipe } from "../../../agent";
 import type { IHarnessRecoverableGroupTheme } from "./theme";
 import { harnessRecoverableGroupTheme } from "./theme";
 import type { SessionAutoResumeItem } from "../harness-recovery.types";

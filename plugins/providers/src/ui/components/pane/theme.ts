@@ -18,9 +18,10 @@
  * @property {string} success - a text of what worked.
  * @property {string} error - a text of what failed.
  * @property {string} facts - what is known of an installed program.
- * @property {string} command - the command to run, with what it is for.
  * @property {string} commandRow - the command and its copy button.
  * @property {string} code - the command itself.
+ * @property {string} rows - the block of an installed program, made of settings rows.
+ * @property {string} inset - added to the notices of an installed program, which are not in a row.
  */
 export interface IHarnessProvidersPaneTheme {
   readonly root: string;
@@ -35,9 +36,10 @@ export interface IHarnessProvidersPaneTheme {
   readonly success: string;
   readonly error: string;
   readonly facts: string;
-  readonly command: string;
   readonly commandRow: string;
   readonly code: string;
+  readonly rows: string;
+  readonly inset: string;
 }
 
 export const harnessProvidersPaneTheme = {
@@ -53,7 +55,8 @@ export const harnessProvidersPaneTheme = {
   success: "m-0 text-xs text-[var(--dcf-harness-color-text-success)]",
   error: "m-0 text-xs break-words text-[var(--dcf-harness-color-text-danger)]",
   facts: "m-0 flex list-none flex-col gap-0.5 p-0 text-sm text-[var(--dcf-harness-fg-muted)]",
-  command: "flex min-w-0 flex-col gap-1",
   commandRow: "flex min-w-0 flex-wrap items-center gap-2",
   code: "min-w-0 rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] px-2 py-1 font-mono text-[length:calc(var(--dcf-font-size)*13/14)] break-all select-all",
+  rows: "flex min-w-0 flex-col text-sm text-[var(--dcf-harness-fg)]",
+  inset: "px-6 has-[p,ngx-decaf-alert]:py-3",
 } as const satisfies IHarnessProvidersPaneTheme;

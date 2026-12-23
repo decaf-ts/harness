@@ -7,7 +7,7 @@ import { AngularEngineKeys, DcfButtonComponent, DcfEmptyStateComponent, NgxMedia
 import { firstValueFrom } from 'rxjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AgentChatConsoleRow } from '../../types';
+import type { AgentChatConsoleRow } from '@decaf-ts/harness-chat/shared';
 import { DcfChatArtifactConsoleComponent } from './chat-artifact-console.component';
 import { chatArtifactConsoleTheme } from './theme';
 import { hasUtility } from '../../../harness/testing/app-css';

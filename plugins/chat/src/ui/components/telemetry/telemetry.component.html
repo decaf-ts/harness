@@ -1,0 +1,229 @@
+@let t = resolvedTheme();
+@if (variant() === 'turn') {
+  @if (turn(); as current) {
+    <section [ngClass]="turnRootClass()" data-slot="root" data-testid="turn-telemetry">
+      <div [ngClass]="t.turnHeader" data-slot="turn-header">
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="t.turnTrigger"
+          [ariaLabel]="turnLabel()"
+          [ariaExpanded]="hasEntries() ? panelOpen() : undefined"
+          [ariaControls]="hasEntries() ? contentId() : undefined"
+          data-testid="turn-trigger"
+          (clickEvent)="handleTogglePanel()"
+        >
+          @if (hasEntries()) {
+            <ngx-decaf-harness-chat-icon name="chevron-right" [size]="14" [className]="t.turnChevron + ' ' + (panelOpen() ? t.turnChevronOpen : '')" />
+          }
+          <span [ngClass]="t.turnLabel" data-slot="turn-label" data-testid="turn-label">{{ turnLabel() }}</span>
+        </ngx-decaf-button>
+      </div>
+      @if (current.status === 'failed') {
+        <ngx-decaf-card
+          size="blank"
+          [borders]="true"
+          [enableDarkMode]="enableDarkMode()"
+          [ngClass]="[t.turnCardHost, t.turnError]"
+          [className]="t.turnBody"
+          data-slot="turn-error"
+          role="alert"
+          data-testid="turn-error"
+        >
+          <div [ngClass]="t.turnCardContent">
+            <div [ngClass]="t.turnErrorTitleRow">
+              <ngx-decaf-harness-chat-icon name="alert-circle" [size]="16" />
+              <span [ngClass]="t.turnErrorTitle">{{ 'harness.workspace.turn.error_title' | translate }}</span>
+            </div>
+            <pre [ngClass]="t.turnErrorMessage" data-slot="error-message" tabindex="0">{{ errorText() }}</pre>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="t.turnRetry"
+              [ariaLabel]="'harness.workspace.turn.retry' | translate"
+              data-testid="turn-retry"
+              (clickEvent)="handleRetry()"
+            >
+              <ngx-decaf-harness-chat-icon name="refresh" [size]="14" />
+              <span>{{ 'harness.workspace.turn.retry' | translate }}</span>
+            </ngx-decaf-button>
+          </div>
+        </ngx-decaf-card>
+      }
+      @if (panelOpen()) {
+        <div [ngClass]="t.turnPanel" data-slot="panel" [id]="contentId()" role="region" [attr.aria-label]="'component.agent.chat_telemetry.turn.panel' | translate" data-testid="turn-panel">
+          <div [ngClass]="t.turnGroup" data-slot="injected-context">
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="t.turnGroupTrigger"
+              [ariaLabel]="'component.agent.chat_telemetry.turn.injected_context' | translate"
+              [ariaExpanded]="contextOpen()"
+              [ariaControls]="rowId(0, 'group')"
+              data-testid="turn-context-toggle"
+              (clickEvent)="handleToggleContext()"
+            >
+              <span [ngClass]="t.turnGroupLabel" data-slot="group-label">{{ 'component.agent.chat_telemetry.turn.injected_context' | translate }}</span>
+              <ngx-decaf-badge size="small" color="light" [className]="t.turnCount" data-slot="group-count">{{ injections().length }}</ngx-decaf-badge>
+              <ngx-decaf-harness-chat-icon name="chevron-right" [size]="14" [className]="t.turnChevron + ' ' + (contextOpen() ? t.turnChevronOpen : '')" />
+            </ngx-decaf-button>
+            @if (contextOpen()) {
+              <div [ngClass]="t.turnGroupRows" data-slot="injection-rows" [id]="rowId(0, 'group')">
+                @for (entry of injections(); track rowKey(entry, $index)) {
+                  <div [ngClass]="t.turnRowWrap" data-slot="injection-row">
+                    <ngx-decaf-button
+                      type="button"
+                      [unstyled]="true"
+                      [className]="t.turnRow"
+                      [ariaLabel]="rowLabel(entry)"
+                      [ariaExpanded]="isRowOpen(rowKey(entry, $index))"
+                      [ariaControls]="rowId($index, 'body')"
+                      data-testid="turn-injection-row"
+                      (clickEvent)="handleToggleRow(rowKey(entry, $index))"
+                    >
+                      <span [ngClass]="t.turnRowLabel" data-slot="row-label">{{ rowLabel(entry) }}</span>
+                      <ngx-decaf-harness-chat-icon name="chevron-right" [size]="14" [className]="t.turnChevron + ' ' + (isRowOpen(rowKey(entry, $index)) ? t.turnChevronOpen : '')" />
+                    </ngx-decaf-button>
+                    @if (isRowOpen(rowKey(entry, $index))) {
+                      <ngx-decaf-card size="blank" [borders]="true" [enableDarkMode]="enableDarkMode()" [ngClass]="t.turnCardHost" [className]="t.turnBody" data-slot="injection-body" [uid]="rowId($index, 'body')" data-testid="turn-injection-body">
+                        <div [ngClass]="t.turnCardContent">
+                          <div [ngClass]="t.turnBodyHeader" data-slot="body-header">{{ loadedLabel(entry) }}</div>
+                          <pre [ngClass]="t.turnPre" data-slot="turn-pre" data-testid="turn-injection-text" tabindex="0">{{ entry.text ?? '' }}</pre>
+                        </div>
+                      </ngx-decaf-card>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+          @for (entry of entryRows(); track rowKey(entry, $index)) {
+            <div [ngClass]="t.turnRowWrap" data-slot="entry-row" data-testid="turn-entry-row" [attr.data-entry-kind]="entry.kind">
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="t.turnRow"
+                [ariaLabel]="entryLabel(entry)"
+                [ariaExpanded]="isRowOpen(rowKey(entry, $index))"
+                [ariaControls]="rowId($index, 'entry-body')"
+                data-testid="turn-entry-trigger"
+                (clickEvent)="handleToggleRow(rowKey(entry, $index))"
+              >
+                <span [ngClass]="t.turnRowLabel" data-slot="entry-label">{{ entryLabel(entry) }}</span>
+                <ngx-decaf-harness-chat-icon name="chevron-right" [size]="14" [className]="t.turnChevron + ' ' + (isRowOpen(rowKey(entry, $index)) ? t.turnChevronOpen : '')" />
+              </ngx-decaf-button>
+              @if (isRowOpen(rowKey(entry, $index))) {
+                <ngx-decaf-card size="blank" [borders]="true" [enableDarkMode]="enableDarkMode()" [ngClass]="t.turnCardHost" [className]="t.turnBody" data-slot="entry-body" [uid]="rowId($index, 'entry-body')" data-testid="turn-entry-body">
+                  <div [ngClass]="t.turnCardContent">
+                    <div [ngClass]="t.turnBodyHeader" data-slot="entry-body-header">{{ entry.title }}</div>
+                    <pre [ngClass]="t.turnPre" data-slot="turn-pre" data-testid="turn-entry-text" tabindex="0">{{ entryBody(entry) }}</pre>
+                  </div>
+                </ngx-decaf-card>
+              }
+            </div>
+          }
+        </div>
+      }
+      <span [ngClass]="t.turnSrOnly" role="status" aria-live="polite" data-slot="announce" data-testid="turn-announce">{{ announcement() }}</span>
+    </section>
+  }
+} @else {
+<section [ngClass]="elementClass()" data-slot="root" [attr.aria-label]="title() || ('component.agent.chat_telemetry.title' | translate)">
+  <ngx-decaf-button type="button" [unstyled]="true" [className]="t.trigger"
+    [harnessInnerAria]="{ 'data-slot': 'trigger' }"
+    [ariaLabel]="title() || ('component.agent.chat_telemetry.title' | translate)" [ariaExpanded]="expanded()"
+    [ariaControls]="contentId()" (clickEvent)="handleToggle()">
+    <ngx-decaf-harness-chat-icon name="info" [size]="15" />
+    <span [ngClass]="t.title" data-slot="title">{{ title() || ('component.agent.chat_telemetry.title' | translate) }}</span>
+    <span [ngClass]="t.count" data-slot="count">{{ roundtrips().length }}</span>
+    <ngx-decaf-icon [name]="expanded() ? 'chevron-up' : 'chevron-down'" [size]="15" />
+  </ngx-decaf-button>
+  @if (expanded()) {
+    <div [ngClass]="t.content" data-slot="content" [id]="contentId()" role="region" [attr.aria-label]="title() || ('component.agent.chat_telemetry.title' | translate)">
+      @if (hasRows()) {
+          <ul [ngClass]="t.rows" data-slot="rows">
+          @for (row of roundtrips(); track row.runId) {
+            <li [ngClass]="t.row" data-slot="row" [attr.data-status]="row.status" [attr.data-replayed]="row.replayed ? 'true' : null">
+              <div [ngClass]="t.summary" data-slot="summary">
+                <span [ngClass]="t.run" data-slot="run">{{ row.runId }}</span>
+                @if (durationOf(row); as duration) {
+                  <span [ngClass]="t.duration" data-slot="duration">
+                    {{ duration.value }}
+                    {{ duration.unitKey | translate }}
+                  </span>
+                }
+                <span [ngClass]="[t.status, handleStatusTone(row.status)]" data-slot="status">
+                  {{ ('component.agent.chat_telemetry.status.' + row.status) | translate }}
+                </span>
+                @if (row.replayed) {
+                  <span [ngClass]="t.replayed" data-slot="replayed">
+                    {{ 'component.agent.chat_telemetry.replayed' | translate }}
+                  </span>
+                }
+                <span [ngClass]="t.nodes" data-slot="nodes">
+                  {{ row.completedNodeCount ?? 0 }}/{{ row.nodeCount ?? 0 }}
+                </span>
+                @if (row.totalTokens !== undefined) {
+                  <span [ngClass]="t.tokens" data-slot="tokens">
+                    {{ row.totalTokens }}
+                    {{ 'component.agent.chat_telemetry.tokens_short' | translate }}
+                  </span>
+                }
+              </div>
+
+              @if (row.error?.message) {
+                <p [ngClass]="t.error" data-slot="error" role="alert" aria-live="assertive">{{ row.error?.message }}</p>
+              }
+
+              @if (hasMetadata(row)) {
+                <dl [ngClass]="t.metadata" data-slot="metadata">
+                  @if (row.functionId) {
+                    <div [ngClass]="t.meta" data-slot="meta">
+                      <dt>{{ 'component.agent.chat_telemetry.function_id' | translate }}</dt>
+                      <dd>{{ row.functionId }}</dd>
+                    </div>
+                  }
+                  @if (row.traceId) {
+                    <div [ngClass]="t.meta" data-slot="meta">
+                      <dt>{{ 'component.agent.chat_telemetry.trace_id' | translate }}</dt>
+                      <dd [ngClass]="t.mono" data-slot="mono">{{ row.traceId }}</dd>
+                    </div>
+                  }
+                  @if (row.promptTokens !== undefined) {
+                    <div [ngClass]="t.meta" data-slot="meta">
+                      <dt>{{ 'component.agent.chat_telemetry.prompt_tokens' | translate }}</dt>
+                      <dd>{{ row.promptTokens }}</dd>
+                    </div>
+                  }
+                  @if (row.completionTokens !== undefined) {
+                    <div [ngClass]="t.meta" data-slot="meta">
+                      <dt>{{ 'component.agent.chat_telemetry.completion_tokens' | translate }}</dt>
+                      <dd>{{ row.completionTokens }}</dd>
+                    </div>
+                  }
+                  @if (row.totalTokens !== undefined) {
+                    <div [ngClass]="t.meta" data-slot="meta">
+                      <dt>{{ 'component.agent.chat_telemetry.total_tokens' | translate }}</dt>
+                      <dd>{{ row.totalTokens }}</dd>
+                    </div>
+                  }
+                </dl>
+                @if (row.runtimeContext !== undefined) {
+                  <div [ngClass]="t.context" data-slot="context">
+                    <span [ngClass]="t.contextTitle" data-slot="context-title">
+                      {{ 'component.agent.chat_telemetry.runtime_context' | translate }}
+                    </span>
+                    <pre [ngClass]="t.json" data-slot="json" tabindex="0">{{ contextText(row.runtimeContext) }}</pre>
+                  </div>
+                }
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <div [ngClass]="t.empty" data-slot="empty"><ngx-decaf-empty-state [className]="t.emptyState" [title]="'component.agent.chat_telemetry.empty' | translate" [showIcon]="false" [translatable]="false" /></div>
+      }
+    </div>
+  }
+</section>
+}

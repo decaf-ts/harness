@@ -1,11 +1,11 @@
 import { Component, ElementRef, OnInit, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { AgentTranslateFallbackPipe } from '@harness/agent';
 import {
   AngularEngineKeys,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  AgentTranslateFallbackPipe,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { AtFileService } from '../../services/AtFileService.js';

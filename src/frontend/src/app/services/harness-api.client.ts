@@ -968,6 +968,9 @@ export const HARNESS_APPROVAL_TOKEN_HEADER = "x-harness-approval-token";
 /** Header carrying the desktop session secret for human approval actions. */
 export const HARNESS_DESKTOP_SECRET_HEADER = "x-harness-desktop-secret";
 
+/** Header carrying the optional confirmation PIN. */
+export const HARNESS_APPROVAL_PIN_HEADER = "x-harness-approval-pin";
+
 /** Kind of approval credential the client can enter or resolve. */
 export type HarnessApprovalCredentialKind =
   | "approval-token"
@@ -984,6 +987,8 @@ export interface HarnessApprovalCredential {
   apiToken?: string;
   /** One-time approval nonce sent as `x-harness-approval-token`. */
   nonce?: string;
+  /** Confirmation PIN typed for this one call; never stored. */
+  pin?: string;
 }
 
 /** Server-issued short-lived single-use approval session token. */
@@ -2463,7 +2468,7 @@ export class HarnessApiClient {
   /**
    * @description Choose the approval mode of a session
    * @summary Narrowing needs no credential. When the server refuses with 401 the
-   * request is repeated once with the human approval credential.
+   * request is repeated once with the configured human credential, if there is one.
    * @param {string} sessionId - the session, started or not.
    * @param {string} mode - `agent`, `edits`, `auto` or `full`.
    * @return {Promise<WorkspaceSessionPermission>} the mode now applied.
@@ -2473,15 +2478,26 @@ export class HarnessApiClient {
   async selectSessionPermission(
     sessionId: string,
     mode: "agent" | "edits" | "auto" | "full",
+    access?: HarnessApprovalAccessInput,
   ): Promise<WorkspaceSessionPermission> {
     const path = `/sessions/${encodeURIComponent(sessionId)}/permission`;
+    if (access?.credential?.pin) {
+      const headers = await this.approvalAuthHeaders(access.credential);
+      return this.request<WorkspaceSessionPermission>("POST", path, { mode }, { headers, quiet: true });
+    }
     try {
       return await this.request<WorkspaceSessionPermission>("POST", path, { mode }, { quiet: true });
     } catch (error) {
       if ((error as { code?: number }).code !== 401) throw error;
       const headers = await this.approvalAuthHeaders();
+      if (!Object.keys(headers).length) throw error;
       return this.request<WorkspaceSessionPermission>("POST", path, { mode }, { headers });
     }
+  }
+
+  /** What the page has to type after a refused decision: the PIN, the configured token or nothing. */
+  async approvalAccess(): Promise<{ secret: "pin" | "token" | null }> {
+    return this.request<{ secret: "pin" | "token" | null }>("GET", "/approvals/access");
   }
 
   /** Pending tool approvals of a session and of its children. */
@@ -2591,6 +2607,7 @@ export class HarnessApiClient {
     return this.request<TerminalInteractionSnapshot>(
       "POST",
       `/terminal/interactions/${encodeURIComponent(id)}/answer`,
+      { answer: payloadAnswer, ...(reason ? { reason } : {}) },
       { ...(headers ? { headers } : {}), quiet: access?.quiet },
     );
   }
@@ -2819,6 +2836,14 @@ export class HarnessApiClient {
     if (resolved.nonce) {
       return { [HARNESS_APPROVAL_TOKEN_HEADER]: resolved.nonce };
     }
+    if (credential?.pin) {
+      return {
+        ...approvalCredentialHeaders(resolved),
+        [HARNESS_APPROVAL_PIN_HEADER]: credential.pin,
+      };
+    }
+    // Nothing to prove with: the server of this computer takes the decision as it is.
+    if (!hasStaticApprovalCredential(resolved)) return {};
     const session = await this.approvalSession(credential);
     const token =
       typeof session?.token === "string" ? session.token.trim() : "";

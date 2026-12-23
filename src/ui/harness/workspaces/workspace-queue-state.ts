@@ -8,7 +8,7 @@
 import type {
   AgentChatModelSelection,
   AgentChatStagedAttachment,
-} from "@harness/agent";
+} from "@decaf-ts/harness-chat/shared";
 
 /** Minimal storage surface needed by the queue helpers. */
 export interface WorkspaceQueueStorage {

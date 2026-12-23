@@ -18,12 +18,12 @@
             <ngx-decaf-button type="button" [className]="theme.iconButton" [unstyled]="true"
               [aria-label]="'component.agent.knowledge_base_selector.upload' | translate"
               [attr.title]="'component.agent.knowledge_base_selector.upload' | translate" data-action="upload"
-              (clickEvent)="openFilePicker()"><ngx-decaf-chat-icon name="upload" [size]="16" /></ngx-decaf-button>
+              (clickEvent)="openFilePicker()"><ngx-decaf-harness-chat-icon name="upload" [size]="16" /></ngx-decaf-button>
           }
           <ngx-decaf-button type="button" [className]="theme.iconButton" [unstyled]="true"
             [aria-label]="'component.agent.knowledge_base_selector.close' | translate"
             [attr.title]="'component.agent.knowledge_base_selector.close' | translate" data-action="close"
-            (clickEvent)="requestClose()"><ngx-decaf-chat-icon name="x" [size]="16" /></ngx-decaf-button>
+            (clickEvent)="requestClose()"><ngx-decaf-harness-chat-icon name="x" [size]="16" /></ngx-decaf-button>
         </div>
       </header>
 
@@ -51,7 +51,7 @@
             @if (uploadEnabled()) {
               <ngx-decaf-button type="button" [className]="theme.uploadAction" [unstyled]="true"
                 data-testid="chat-knowledge-base-upload-action" data-action="upload-empty" (clickEvent)="openFilePicker()">
-                <ngx-decaf-chat-icon name="upload" [size]="15" />{{ 'component.agent.knowledge_base_selector.upload' | translate }}
+                <ngx-decaf-harness-chat-icon name="upload" [size]="15" />{{ 'component.agent.knowledge_base_selector.upload' | translate }}
               </ngx-decaf-button>
             }
           </div>
@@ -90,7 +90,7 @@
                     <ngx-decaf-button type="button" [className]="theme.iconButton" [unstyled]="true"
                       [attr.title]="('component.agent.knowledge_base_selector.upload' | translate) + ': ' + entry.label"
                       [aria-label]="('component.agent.knowledge_base_selector.upload' | translate) + ': ' + entry.label"
-                      (clickEvent)="openFilePicker(entry.id)"><ngx-decaf-chat-icon name="upload" [size]="15" /></ngx-decaf-button>
+                      (clickEvent)="openFilePicker(entry.id)"><ngx-decaf-harness-chat-icon name="upload" [size]="15" /></ngx-decaf-button>
                   }
                   @if (deleteEnabled()) {
                     <ngx-decaf-button type="button" [className]="theme.danger" [unstyled]="true"
@@ -98,8 +98,8 @@
                       [attr.title]="('component.agent.knowledge_base_selector.delete' | translate) + ': ' + entry.label"
                       [aria-label]="('component.agent.knowledge_base_selector.delete' | translate) + ': ' + entry.label"
                       (clickEvent)="requestDelete(entry)">
-                      @if (isDeleting(entry.id)) { <ngx-decaf-chat-icon name="loader" [size]="15" /> }
-                      @else { <ngx-decaf-chat-icon name="trash" [size]="15" /> }
+                      @if (isDeleting(entry.id)) { <ngx-decaf-harness-chat-icon name="loader" [size]="15" /> }
+                      @else { <ngx-decaf-harness-chat-icon name="trash" [size]="15" /> }
                     </ngx-decaf-button>
                   }
                 </div>
@@ -115,16 +115,16 @@
             <ul [class]="theme.queueList" role="list">
               @for (row of uploads(); track trackUpload($index, row)) {
                 <li [class]="theme.queueRow" data-testid="chat-knowledge-base-queue-row" [attr.data-status]="row.status">
-                  @if (row.status === 'uploading' || row.status === 'queued') { <ngx-decaf-chat-icon name="loader" [size]="14" /> }
-                  @else if (row.status === 'done') { <ngx-decaf-chat-icon name="check" [size]="14" /> }
-                  @else { <ngx-decaf-chat-icon name="info" [size]="14" /> }
+                  @if (row.status === 'uploading' || row.status === 'queued') { <ngx-decaf-harness-chat-icon name="loader" [size]="14" /> }
+                  @else if (row.status === 'done') { <ngx-decaf-harness-chat-icon name="check" [size]="14" /> }
+                  @else { <ngx-decaf-harness-chat-icon name="info" [size]="14" /> }
                   <span [class]="theme.queueName">{{ row.name }}</span>
                   <span [class]="theme.queueStatus" data-testid="chat-knowledge-base-queue-status">{{ statusKey(row) | translate }}</span>
                   @if (row.status === 'done' || row.status === 'error') {
                     <ngx-decaf-button type="button" [className]="theme.queueDismiss" [unstyled]="true"
                       data-testid="chat-knowledge-base-queue-dismiss"
                       [aria-label]="('component.agent.knowledge_base_selector.dismiss' | translate) + ': ' + row.name"
-                      (clickEvent)="dismissUpload(row.id)"><ngx-decaf-chat-icon name="x" [size]="12" /></ngx-decaf-button>
+                      (clickEvent)="dismissUpload(row.id)"><ngx-decaf-harness-chat-icon name="x" [size]="12" /></ngx-decaf-button>
                   }
                 </li>
               }

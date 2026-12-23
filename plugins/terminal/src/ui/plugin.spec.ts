@@ -3,7 +3,8 @@ import { TestBed } from "@angular/core/testing";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
 import { HARNESS_UI_API_BASE, WorkspaceService, rightPanelEntries, rightPanelGuests, setActivePlugins } from "@harness/ui";
-import { TranslateService, provideTranslateService } from "@ngx-translate/core";
+import { TranslateService, provideTranslateService, provideTranslateParser } from "@ngx-translate/core";
+import { I18nParser } from "@decaf-ts/for-angular";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TerminalInfo, TerminalStreamOptions } from "../shared/live";
 import { TERMINAL_PANEL_ID, resetTerminalTabs } from "./panel/terminal-tabs";
@@ -87,7 +88,7 @@ describe("TerminalPlugin", () => {
   });
 
   it("names the installed font the default stands for", async () => {
-    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    TestBed.configureTestingModule({ providers: [provideTranslateService({ parser: provideTranslateParser(I18nParser) })] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation("en", en);
     translate.use("en");

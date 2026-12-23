@@ -10,6 +10,7 @@ In `plugins/core/src/ui/components/settings/`, imported from `@decaf-ts/harness-
 | `DcfHarnessSettingsCardComponent` (`ngx-decaf-harness-settings-card`) | the card of one group, its title above it | a layout with `static ownCard`; else never: the application draws one per group |
 | `DcfHarnessSettingsPageComponent` (`ngx-decaf-harness-settings-page`) | container, heading, tabs | never: the application renders it |
 | `DcfHarnessSettingsTabsComponent` (`ngx-decaf-harness-settings-tabs`) | tabs over the cards | when a layout needs tabs: `@uislot(DcfHarnessSettingsTabsComponent, { tabs: [{ title, layout: Model }] })` |
+| `DcfHarnessSettingsEmptyComponent` (`ngx-decaf-harness-settings-empty`) | the empty state without a surface of its own | every empty state of a plugin screen, inside a card or frame; never `ngx-decaf-empty-state` |
 | `DcfHarnessSettingsRowsComponent` (`ngx-decaf-harness-settings-rows`) | the infinite list of the library around the rows of a list | every list of records of a layout |
 | `harnessSettingsHeading`, `bindSettingsFilter`, `nameRefreshButton` | title line with its buttons; filter, count and search line | over a list: Commands, Skills, Hooks |
 | `HarnessThemeSettingsComponent` | the Theme row | only in the Theme tab |

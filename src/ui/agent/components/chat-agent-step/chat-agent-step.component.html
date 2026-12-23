@@ -10,7 +10,7 @@
       @if (busy()) {
         <ngx-decaf-spinner name="dots" size="small" [label]="('component.agent.chat_agent_step.status.' + resolvedStatus()) | translate" />
       } @else {
-        @if (statusIcon()) { <ngx-decaf-chat-icon [name]="statusIcon()" [size]="15" /> }
+        @if (statusIcon()) { <ngx-decaf-harness-chat-icon [name]="statusIcon()" [size]="15" /> }
       }
     </span>
     <div [ngClass]="theme.heading" data-slot="heading">

@@ -1,7 +1,7 @@
 /**
  * @module agent/components/agent-composer-shell/theme
  * @description Visual slots of the composer shell.
- * @summary Tailwind utility map for the card that wraps `ngx-decaf-chat-composer`.
+ * @summary Tailwind utility map for the card that wraps `ngx-decaf-harness-chat-composer`.
  * The embedded composer is a child component; its flattened presentation lives in the
  * component stylesheet as an irreducible `::ng-deep` exception.
  */
@@ -21,7 +21,7 @@ export interface IAgentComposerShellTheme {
   readonly card: string;
   /** Projected accessory slot row. */
   readonly accessory: string;
-  /** Wrapper around the embedded `ngx-decaf-chat-composer`. */
+  /** Wrapper around the embedded `ngx-decaf-harness-chat-composer`. */
   readonly editor: string;
   /** Tools row holding the permissions trigger and projected tools. */
   readonly tools: string;

@@ -1,4 +1,4 @@
-import type { AgentChatAgentStepStatus } from '../../types';
+import type { AgentChatAgentStepStatus } from '@decaf-ts/harness-chat/shared';
 
 /** Tailwind class slots rendered by the agent-step component. */
 export interface IChatAgentStepTheme {

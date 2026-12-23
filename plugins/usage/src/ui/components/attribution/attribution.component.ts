@@ -16,7 +16,6 @@ import {
   DcfCardComponent,
   DcfCardDescriptionComponent,
   DcfCardTitleComponent,
-  DcfEmptyStateComponent,
   DcfProgressComponent,
   DcfTranslatePipe,
   Dynamic,
@@ -38,6 +37,7 @@ import { downloadUsage } from "../../helpers/export";
 import { formatCount, formatMoney } from "../../helpers/format";
 import { followTheme } from "../../helpers/theme";
 import { harnessUsageAttributionTheme, type IHarnessUsageAttributionTheme } from "./theme";
+import { DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
 
 /** What a provider allows and what was used of it, in `unit`. */
 export interface HarnessProviderLimit {
@@ -82,6 +82,7 @@ const DAILY_BUDGET = "harness.ai.usage.dailyBudget";
   selector: "ngx-decaf-harness-usage-attribution",
   standalone: true,
   imports: [
+    DcfHarnessSettingsEmptyComponent,
     DcfAlertComponent,
     DcfApexBarChartComponent,
     DcfApexLineChartComponent,
@@ -90,7 +91,6 @@ const DAILY_BUDGET = "harness.ai.usage.dailyBudget";
     DcfCardComponent,
     DcfCardDescriptionComponent,
     DcfCardTitleComponent,
-    DcfEmptyStateComponent,
     DcfProgressComponent,
     DcfTranslatePipe,
     NgClass,

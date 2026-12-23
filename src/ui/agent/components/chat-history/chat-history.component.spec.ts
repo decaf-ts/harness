@@ -16,9 +16,9 @@ import {
 import { Subject, of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 
-import { AGENT_CHAT_HISTORY_SOURCE } from '../../tokens/agent-chat.tokens';
-import type { AgentChatHistoryEntry, AgentChatHistoryPageQuery, AgentChatHistorySource } from '../../types';
-import { InMemoryAgentChatHistorySource } from '../../services/InMemoryAgentChatHistorySource';
+import { AGENT_CHAT_HISTORY_SOURCE } from '@decaf-ts/harness-chat/ui';
+import type { AgentChatHistoryEntry, AgentChatHistoryPageQuery, AgentChatHistorySource } from '@decaf-ts/harness-chat/shared';
+import { InMemoryAgentChatHistorySource } from '@decaf-ts/harness-chat/ui';
 import { DcfChatHistoryItemComponent } from '../chat-history-item/chat-history-item.component';
 import { DcfChatHistoryComponent } from './chat-history.component';
 import { chatHistoryTheme } from './theme';

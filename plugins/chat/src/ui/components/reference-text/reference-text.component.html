@@ -1,0 +1,48 @@
+<span [class]="elementClass()">
+  @for (token of tokens(); track $index) {
+    @if (token.kind === 'text') {
+      <span [class]="theme.run" data-slot="run">{{ token.value }}</span>
+    } @else if (canPreview(asReference(token))) {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.chip + ' ' + theme.chips[asReference(token).reference] + ' ' + theme.chipAction"
+        [ariaLabel]="asReference(token).raw"
+        [attr.title]="asReference(token).raw"
+        data-slot="chip"
+        data-interactive="true"
+        [attr.data-reference-kind]="asReference(token).reference"
+        (clickEvent)="openSkill(asReference(token).value)"
+      >
+        <ng-container
+          [ngTemplateOutlet]="chipContent"
+          [ngTemplateOutletContext]="{ $implicit: asReference(token) }"
+        />
+      </ngx-decaf-button>
+    } @else {
+      <!-- Chip accent: theme.chips[kind]; entries theme.chips.file, theme.chips.folder, theme.chips.skill. -->
+      <span
+        [class]="theme.chip + ' ' + theme.chips[asReference(token).reference]"
+        data-slot="chip"
+        [attr.data-reference-kind]="asReference(token).reference"
+        [attr.title]="asReference(token).raw"
+        [attr.aria-label]="asReference(token).raw"
+      >
+        <ng-container
+          [ngTemplateOutlet]="chipContent"
+          [ngTemplateOutletContext]="{ $implicit: asReference(token) }"
+        />
+      </span>
+    }
+  }
+</span>
+
+<ng-template #chipContent let-chip>
+  <ngx-decaf-harness-chat-icon
+    [name]="chip.reference === 'skill' ? 'sparkles' : 'file'"
+    [size]="13"
+  />
+  <span [class]="theme.label" data-slot="label">
+    {{ chip.label }}
+  </span>
+</ng-template>

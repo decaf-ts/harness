@@ -51,7 +51,7 @@ template uses; they are not part of the consumer contract.
 ## i18n keys and fallbacks
 
 The group title and every status label render through `AgentTranslateFallbackPipe`
-(`translateFallback`), so a missing key shows the literal fallback instead of the raw key:
+(`translateFallback`, from `@decaf-ts/for-angular`), so a missing key shows the literal fallback instead of the raw key:
 
 | Key | Fallback |
 | --- | --- |

@@ -227,12 +227,19 @@ export interface HarnessWorkspaceApi {
   /** Choose the approval mode; widening rejects with status 401 without the human credential. */
   selectSessionPermission(
     sessionId: string,
-    mode: 'agent' | 'edits' | 'auto' | 'full'
+    mode: 'agent' | 'edits' | 'auto' | 'full',
+    access?: WorkspaceApprovalAccess
   ): Promise<WorkspaceSessionPermission>;
+  /** What the page has to type after a refused decision. */
+  approvalAccess(): Promise<{ secret: WorkspaceApprovalSecret | null }>;
   /** Pending tool approvals of a session and of its children. */
   sessionApprovals(sessionId: string): Promise<WorkspaceApprovalRequest[]>;
-  /** Approve or deny one tool call; needs the human credential. */
-  respondApproval(id: string, body: { approved: boolean }): Promise<unknown>;
+  /** Approve or deny one tool call; the server may ask for the PIN or the configured token. */
+  respondApproval(
+    id: string,
+    body: { approved: boolean; reason?: string },
+    access?: WorkspaceApprovalAccess
+  ): Promise<unknown>;
   /** List the pending terminal interactions, optionally for one session. */
   terminalInteractions(
     sessionId?: string,
@@ -243,7 +250,7 @@ export interface HarnessWorkspaceApi {
     id: string,
     answer: TerminalQuestionResult | TerminalApprovalDecision,
     reason?: string,
-    options?: { quiet?: boolean }
+    options?: { quiet?: boolean } & WorkspaceApprovalAccess
   ): Promise<TerminalInteractionSnapshot>;
   /** Cancel a pending terminal interaction. */
   cancelTerminalInteraction(
@@ -251,6 +258,14 @@ export interface HarnessWorkspaceApi {
     reason?: string,
     options?: { quiet?: boolean }
   ): Promise<TerminalInteractionSnapshot>;
+}
+
+/** What an approval may need typed. */
+export type WorkspaceApprovalSecret = 'pin' | 'token';
+
+/** The PIN typed for one decision; never stored. */
+export interface WorkspaceApprovalAccess {
+  credential?: { pin?: string };
 }
 
 /** Injection token of the Workspace page API contract. */

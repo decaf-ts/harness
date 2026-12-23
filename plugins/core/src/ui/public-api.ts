@@ -24,6 +24,8 @@ export { HarnessBrandingAssetRowComponent } from "./components/settings/asset-ro
 export { DcfHarnessSettingsCardComponent } from "./components/settings/card/card.component";
 export { harnessSettingsCardSurfaceClass } from "./components/settings/card/theme";
 export type { IHarnessSettingsCardTheme } from "./components/settings/card/theme";
+export { DcfHarnessSettingsEmptyComponent } from "./components/settings/empty/empty.component";
+export type { IHarnessSettingsEmptyTheme } from "./components/settings/empty/theme";
 export { DcfHarnessSettingsFormComponent } from "./components/settings/form/form.component";
 export { DcfHarnessSettingsItemComponent } from "./components/settings/item/item.component";
 export type { IHarnessSettingsItemTheme } from "./components/settings/item/theme";

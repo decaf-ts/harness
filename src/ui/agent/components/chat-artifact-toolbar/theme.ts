@@ -1,5 +1,5 @@
 /** @module agent/components/chat-artifact-toolbar/theme */
-import type { AgentChatArtifactKind, AgentChatArtifactTool } from '../../types';
+import type { AgentChatArtifactKind, AgentChatArtifactTool } from '@decaf-ts/harness-chat/shared';
 
 export const DEFAULT_AGENT_CHAT_ARTIFACT_TOOLS: AgentChatArtifactTool[] = [
   { kind: 'text', icon: 'file' },

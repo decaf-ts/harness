@@ -18,7 +18,7 @@
       {{ "voice.mic.insertHere" | translate }}
     </ngx-decaf-button>
   } @else {
-    <ngx-decaf-chat-mic-button [disabled]="disabled()" [label]="label()" [uid]="uid()" (toggleEvent)="start()" />
+    <ngx-decaf-harness-chat-mic-button [disabled]="disabled()" [label]="label()" [uid]="uid()" (toggleEvent)="start()" />
   }
   <span class="sr-only" role="status">{{ announcement() }}</span>
 </span>

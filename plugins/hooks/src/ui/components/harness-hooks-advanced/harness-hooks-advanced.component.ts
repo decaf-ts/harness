@@ -29,7 +29,6 @@ import {
   AngularEngineKeys,
   DcfButtonComponent,
   DcfCheckboxComponent,
-  DcfEmptyStateComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
@@ -40,7 +39,7 @@ import {
   NgxMediaService,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessModalComponent, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
-import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent, harnessSettingsRowsClass } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsEmptyComponent, DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent, harnessSettingsRowsClass, DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type {
   HookDialect,
@@ -61,6 +60,9 @@ import { HooksSettingsClient } from "../../transport/hooks-settings.client";
 import { HOOKS_SETTINGS_TRANSPORT } from "../../transport/hooks-settings.transport";
 import type { IHooksSettingsTheme } from "./theme";
 import { hooksSettingsTheme } from "./theme";
+
+/** Key of these settings in the save queue. */
+const QUEUE_KEY = "hooks.preferences";
 
 /** One draft source paired with its server view, when known. */
 export interface HooksSettingsRow {
@@ -85,10 +87,10 @@ function errorMessageOf(error: unknown): string {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DcfHarnessSettingsEmptyComponent,
     CommonModule,
     DcfButtonComponent,
     DcfCheckboxComponent,
-    DcfEmptyStateComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
@@ -202,6 +204,9 @@ export class DcfHarnessHooksAdvancedComponent
   ];
 
   private loadSeq = 0;
+  private readonly queue = inject(DcfHarnessSettingsSaveQueueService);
+  /** Settings the server holds, so a change that changes nothing sends nothing. */
+  private stored?: HooksSettings;
   private sourceSequence = 0;
 
   /** Settings assembled from the current form values. */
@@ -223,10 +228,6 @@ export class DcfHarnessHooksAdvancedComponent
   readonly errors = computed(() => this.validation().errors);
   /** Whether the current settings document is valid. */
   readonly formValid = computed(() => this.validation().valid);
-  /** Whether `Save` must be disabled. */
-  readonly saveDisabled = computed(
-    () => !this.formValid() || this.saving() || this.loading()
-  );
   /** Draft sources paired with their server views. */
   readonly rows = computed<HooksSettingsRow[]>(() => {
     const views = this.sourceViews();
@@ -284,6 +285,7 @@ export class DcfHarnessHooksAdvancedComponent
     this.pluginEnabled.set(true);
     this.sourcesCheckedHint.set(false);
     this.formEnabled.set(true);
+    if (this.stored) this.stored = { ...this.stored, enabled: true };
   }
 
   private transport(): HooksSettingsTransport {
@@ -342,6 +344,9 @@ export class DcfHarnessHooksAdvancedComponent
         this.sourceViews.set([]);
         this.workspace.set("");
         this.applySettings(saved);
+        // Off with the plugin, whatever was stored: only the user turning it on may enable the plugin.
+        this.formEnabled.set(false);
+        this.stored = this.candidateSettings();
         return;
       }
       const response = await transport.sources();
@@ -356,6 +361,7 @@ export class DcfHarnessHooksAdvancedComponent
         typeof response.workspace === "string" ? response.workspace : ""
       );
       this.applySettings(settings);
+      this.stored = this.candidateSettings();
     } catch (error: unknown) {
       if (seq !== this.loadSeq) return;
       this.loadError.set(errorMessageOf(error));
@@ -365,26 +371,47 @@ export class DcfHarnessHooksAdvancedComponent
   }
 
   /**
-   * @description Turn the plugin on when it is off, save the settings, and reload
-   * @return {Promise<void>} resolves once the save and reload finish.
-   * @method save
+   * @description Queue what the form holds, after a change
+   * @summary An invalid field goes with its stored value, so it holds nothing else back. Nothing is sent when nothing differs from the newest values. While the
+   * plugin is off, only turning "Enable hooks" on sends: editing another field must not turn on a plugin that
+   * runs commands.
+   * @return {void}
+   * @method commit
    */
-  async save(): Promise<void> {
-    if (this.saveDisabled()) return;
+  commit(): void {
+    if (this.loading() || this.loadError() || !this.stored) return;
+    if (!this.pluginEnabled() && !this.formEnabled()) return;
+    const settings: HooksSettings = { ...this.candidateSettings() };
+    for (const path of Object.keys(this.errors())) {
+      // A source error names a path inside the list: the whole stored list goes then.
+      const key = path.split(/[.[]/)[0] as keyof HooksSettings;
+      Object.assign(settings, { [key]: this.stored[key] });
+    }
+    const known = this.queue.latest<HooksSettings>(QUEUE_KEY) ?? this.stored;
+    if (!this.saveError() && JSON.stringify(settings) === JSON.stringify(known)) return;
+    this.saved.set(false);
+    void this.queue.push(QUEUE_KEY, settings, (next) => this.save(next));
+  }
+
+  /** Saves and reads the sources again; the inputs are left as they are, as the user may be typing. */
+  private async save(settings: HooksSettings): Promise<void> {
     this.saving.set(true);
     this.saveError.set(null);
     this.saved.set(false);
     try {
       const transport = this.transport();
-      const settings = this.candidateSettings();
       // The settings route exists only while the plugin is on.
       if (!this.pluginEnabled()) {
-        await transport.enablePlugin();
+        await withinLimit(transport.enablePlugin());
         this.pluginEnabled.set(true);
+        this.sourcesCheckedHint.set(false);
       }
-      await transport.saveConfig(settings);
-      await this.load();
-      if (!this.loadError()) this.saved.set(true);
+      await withinLimit(transport.saveConfig(settings));
+      this.stored = settings;
+      const response = await withinLimit(transport.sources());
+      this.sourceViews.set(Array.isArray(response.sources) ? response.sources : []);
+      this.workspace.set(typeof response.workspace === "string" ? response.workspace : "");
+      this.saved.set(true);
       void HooksSectionHandler.list()?.load();
     } catch (error: unknown) {
       this.saveError.set(errorMessageOf(error));
@@ -476,6 +503,7 @@ export class DcfHarnessHooksAdvancedComponent
     this.addPath.set("");
     this.addPathTouched.set(false);
     this.focusAfterReload(`hooks-remove-${id}`);
+    this.commit();
   }
 
   /**
@@ -514,6 +542,7 @@ export class DcfHarnessHooksAdvancedComponent
     );
     this.pendingRemovalId.set(null);
     this.focus("hooks-add-source");
+    this.commit();
   }
 
   /**
@@ -661,15 +690,15 @@ export class DcfHarnessHooksAdvancedComponent
   }
 
   /**
-   * @description Prevent the native submit and run the save flow
-   * @param {Event} event - the submitted form event.
+   * @description Save on Enter in a text field; the native submit never leaves the page
+   * @param {Event} event - the submit or Enter key event.
    * @return {void}
    * @method handleSubmit
    */
   handleSubmit(event: Event): void {
+    if (!(event.target instanceof HTMLInputElement) && event.type !== "submit") return;
     event.preventDefault();
-    if (event.target !== event.currentTarget) return;
-    void this.save();
+    this.commit();
   }
 
   /**

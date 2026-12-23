@@ -4,8 +4,8 @@
  * @summary Pure helpers: raw HTML runs and images of Markdown, heading anchors and the
  * records of a JSON Lines file.
  */
-import { isSafeMarkdownHref } from "@harness/agent";
-import type { ChatMarkdownInline } from "@harness/agent";
+import { isSafeMarkdownHref } from "@decaf-ts/harness-chat/shared";
+import type { ChatMarkdownInline } from "@decaf-ts/harness-chat/shared";
 
 /** A run of Markdown, or a run of raw HTML. */
 export type MarkdownSegment =

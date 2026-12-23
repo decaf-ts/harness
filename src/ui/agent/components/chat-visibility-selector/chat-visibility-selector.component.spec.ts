@@ -5,7 +5,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
-import type { AgentChatVisibility } from '../../types';
+import type { AgentChatVisibility } from '@decaf-ts/harness-chat/shared';
 import { DcfChatVisibilitySelectorComponent } from './chat-visibility-selector.component';
 import { chatVisibilitySelectorTheme } from './theme';
 import { hasUtility } from '../../../harness/testing/app-css';
@@ -305,7 +305,7 @@ describe('DcfChatVisibilitySelectorComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('ngx-decaf-button')).toHaveLength(3);
     expect(fixture.nativeElement.querySelectorAll('button')).toHaveLength(3);
-    expect(fixture.nativeElement.querySelector('ngx-decaf-chat-icon')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('ngx-decaf-harness-chat-icon')).not.toBeNull();
     expect(fixture.nativeElement.querySelectorAll('button, select, input, textarea')).toHaveLength(3);
   });
 

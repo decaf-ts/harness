@@ -23,10 +23,10 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AgentChatArtifactDocument, AgentChatArtifactDocumentStatus } from '../../types';
+import type { AgentChatArtifactDocument, AgentChatArtifactDocumentStatus } from '@decaf-ts/harness-chat/shared';
 import { DcfChatArtifactSkeletonComponent } from '../chat-artifact-skeleton/chat-artifact-skeleton.component';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
-import { safeMediaUrl } from '../../utils/agentMediaUrl';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
+import { safeMediaUrl } from '@decaf-ts/harness-chat/ui';
 import { chatArtifactDocumentTheme } from './theme';
 import type { IChatArtifactDocumentTheme } from './theme';
 
@@ -44,7 +44,7 @@ type DocumentLoader = (id: string) => Promise<AgentChatArtifactDocument>;
     DcfEmptyStateComponent,
     DcfImageComponent,
     DcfChatArtifactSkeletonComponent,
-    DcfChatIconComponent,
+    DcfHarnessChatIconComponent,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

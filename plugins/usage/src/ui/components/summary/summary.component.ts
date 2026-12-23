@@ -12,7 +12,6 @@ import {
   DcfCardComponent,
   DcfCardDescriptionComponent,
   DcfCardTitleComponent,
-  DcfEmptyStateComponent,
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
@@ -30,6 +29,7 @@ import {
 import { formatCount, formatMoney, formatTimestamp } from "../../helpers/format";
 import { followTheme } from "../../helpers/theme";
 import { harnessUsageSummaryTheme, type IHarnessUsageSummaryTheme } from "./theme";
+import { DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
 
 /**
  * @description Usage summary (`ngx-decaf-harness-usage-summary`)
@@ -45,12 +45,12 @@ import { harnessUsageSummaryTheme, type IHarnessUsageSummaryTheme } from "./them
   selector: "ngx-decaf-harness-usage-summary",
   standalone: true,
   imports: [
+    DcfHarnessSettingsEmptyComponent,
     DcfAlertComponent,
     DcfBadgeComponent,
     DcfCardComponent,
     DcfCardDescriptionComponent,
     DcfCardTitleComponent,
-    DcfEmptyStateComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
     NgClass,

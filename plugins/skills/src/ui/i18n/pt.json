@@ -68,9 +68,9 @@
       },
       "enable": "Ativar habilidade",
       "delete": "Excluir habilidade",
-      "deleteConfirm": "Excluir a habilidade {name}? A pasta é removida da pasta global de habilidades. Não é possível desfazer.",
+      "deleteConfirm": "Excluir a habilidade {name}? Só a cópia em ~/.decaf-harness/skills é removida: se você a importou de outro agente, a original continua. Uma habilidade criada direto nessa pasta não tem outra cópia. Não é possível desfazer.",
       "notInFolder": "Esta habilidade não está na pasta global: não pode ser excluída aqui.",
-      "deleteLinkConfirm": "Excluir a habilidade {name}? É um link: só o link é removido da pasta global, a pasta original e os arquivos dela continuam."
+      "deleteLinkConfirm": "Excluir a habilidade {name}? Só o link em ~/.decaf-harness/skills é removido: a habilidade original e os arquivos dela continuam."
     }
   }
 }

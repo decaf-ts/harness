@@ -56,6 +56,8 @@ export class ShellResizeHandleComponent {
   readonly min = input(0);
   /** Upper size bound in pixels. */
   readonly max = input(Number.MAX_SAFE_INTEGER);
+  /** Size change per pixel of pointer travel: 2 for a centred region, whose edge moves by half. */
+  readonly scale = input(1);
   /** Keyboard step in pixels. */
   readonly step = input(16);
   /** Accessible label of the separator. */
@@ -113,7 +115,8 @@ export class ShellResizeHandleComponent {
    */
   protected handlePointerMove(event: PointerEvent): void {
     if (!this.drag || event.pointerId !== this.drag.pointerId) return;
-    const delta = (this.axis(event) - this.drag.start) * this.sign();
+    const delta =
+      (this.axis(event) - this.drag.start) * this.sign() * this.scale();
     this.value.set(
       clampNumber(Math.round(this.drag.value + delta), this.min(), this.max())
     );

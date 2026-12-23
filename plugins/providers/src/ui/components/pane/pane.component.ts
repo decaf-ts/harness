@@ -107,7 +107,8 @@ export class DcfHarnessProvidersPaneComponent implements IDecafComponent {
     // library component with no input for a role.
     afterRenderEffect(() => {
       const label = this.state.current()?.label;
-      if (this.part() !== "header") return;
+      // The CLIs are collapsible rows, not tabs: their panel is the row's.
+      if (this.part() !== "header" || this.state.program) return;
       const panel = this.host.nativeElement.closest("ngx-decaf-section");
       if (!panel) return;
       panel.id = this.state.panelId;

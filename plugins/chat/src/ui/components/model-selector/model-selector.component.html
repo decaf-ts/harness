@@ -1,0 +1,619 @@
+<div
+  [class]="elementClass()"
+  [attr.data-uid]="uid()"
+>
+  @if (variant() === 'panel') {
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="resolvedTheme().panelTrigger"
+      [disabled]="disabled()"
+      [ariaExpanded]="isOpen()"
+      [ariaLabel]="triggerLabel()"
+      [ariaHasPopup]="'menu'"
+      data-action="trigger"
+      (clickEvent)="toggle()"
+    >
+      @if (selectedMark(); as mark) {
+        @if (mark.kind === 'image') {
+          @if (mark.darkSrc) {
+            <ngx-decaf-image
+              data-slot="provider-mark"
+              [theme]="{ imageFluid: '', imageBase: '' }"
+              [className]="resolvedTheme().panelTriggerMarkImage + ' dark:hidden'"
+              [src]="mark.src"
+              alt=""
+            />
+            <ngx-decaf-image
+              data-slot="provider-mark"
+              [theme]="{ imageFluid: '', imageBase: '' }"
+              [className]="resolvedTheme().panelTriggerMarkImage + ' hidden dark:inline-block'"
+              [src]="mark.darkSrc"
+              alt=""
+            />
+          } @else {
+            <ngx-decaf-image
+              data-slot="provider-mark"
+              [theme]="{ imageFluid: '', imageBase: '' }"
+              [className]="resolvedTheme().panelTriggerMarkImage"
+              [src]="mark.src"
+              alt=""
+            />
+          }
+        } @else if (mark.kind === 'icon') {
+          <ngx-decaf-icon [name]="mark.name" [size]="16" aria-hidden="true" />
+        }
+      }
+      <span [class]="resolvedTheme().panelTriggerName">
+        {{ selected()?.name ?? ('component.agent.model_selector.trigger' | translate) }}
+      </span>
+      @if (panelEffortLabel(); as effortName) {
+        <span [class]="resolvedTheme().panelTriggerEffort">{{ effortName }}</span>
+      }
+    </ngx-decaf-button>
+    @if (isOpen()) {
+      <div
+        [class]="resolvedTheme().panelPopover"
+        role="menu"
+        tabindex="-1"
+        [attr.aria-label]="'harness.workspace.composer.model' | translate"
+        (keydown)="onPanelKeydown($event)"
+      >
+        <div [class]="resolvedTheme().panelSearchWrap">
+          <span [class]="resolvedTheme().panelSearchGlyph" aria-hidden="true"></span>
+          <ngx-decaf-input
+            type="search"
+            size="small"
+            [className]="resolvedTheme().panelSearchField"
+            name="model-search"
+            [label]="''"
+            [placeholder]="searchPlaceholder() | translate"
+            [value]="search()"
+            data-role="search"
+            (inputEvent)="onSearchInput($event.value)"
+          />
+        </div>
+        <div [class]="resolvedTheme().panelTray">
+          <div
+            [class]="resolvedTheme().panelTrayScroll"
+            role="radiogroup"
+            [attr.aria-label]="'harness.workspace.composer.model' | translate"
+          >
+            @for (provider of providers(); track provider.key) {
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="activeProvider() === provider.key ? 'true' : 'false'"
+                [attr.aria-label]="provider.name.startsWith('component.') ? (provider.name | translate) : provider.name"
+                [attr.title]="provider.name.startsWith('component.') ? (provider.name | translate) : provider.name"
+                [class]="activeProvider() === provider.key ? resolvedTheme().trayMarkActive : resolvedTheme().trayMark"
+                [attr.data-provider]="provider.name"
+                (click)="handleTrayPick(provider.key)"
+              >
+                @if (markForProvider(provider); as mark) {
+                  @if (mark.kind === 'image') {
+                    @if (mark.darkSrc) {
+                      <ngx-decaf-image
+                        data-slot="provider-tray-mark"
+                        [theme]="{ imageFluid: '', imageBase: '' }"
+                        [className]="resolvedTheme().trayMarkImage + ' dark:hidden'"
+                        [src]="mark.src"
+                        alt=""
+                      />
+                      <ngx-decaf-image
+                        data-slot="provider-tray-mark"
+                        [theme]="{ imageFluid: '', imageBase: '' }"
+                        [className]="resolvedTheme().trayMarkImage + ' hidden dark:inline-block'"
+                        [src]="mark.darkSrc"
+                        alt=""
+                      />
+                    } @else {
+                      <ngx-decaf-image
+                        data-slot="provider-tray-mark"
+                        [theme]="{ imageFluid: '', imageBase: '' }"
+                        [className]="resolvedTheme().trayMarkImage"
+                        [src]="mark.src"
+                        alt=""
+                      />
+                    }
+                  } @else if (mark.kind === 'icon') {
+                    <ngx-decaf-icon [name]="mark.name" [size]="16" aria-hidden="true" />
+                  }
+                }
+              </button>
+            }
+          </div>
+          <button
+            type="button"
+            [class]="resolvedTheme().trayManage"
+            [attr.aria-label]="'harness.workspace.composer.manageProviders' | translate"
+            [attr.title]="'harness.workspace.composer.manageProviders' | translate"
+            data-action="manage-providers"
+            (click)="handleManage()"
+          >
+            <span [class]="resolvedTheme().trayManageGlyph" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div [class]="resolvedTheme().panelDivider"></div>
+        <div [class]="resolvedTheme().panelList">
+          @if (search().trim().length > 0) {
+            @if (hasModelMatches()) {
+              @for (group of providerGroups(); track group.key) {
+                @for (item of group.models; track rowKey(item)) {
+                  <div
+                    role="menuitemradio"
+                    tabindex="0"
+                    [class]="resolvedTheme().panelRow"
+                    [attr.aria-checked]="isSelected(item) ? 'true' : 'false'"
+                    [attr.aria-current]="isSelected(item) ? 'true' : null"
+                    [attr.data-model-id]="item.id"
+                    (click)="selectModel(item)"
+                    (keydown)="handleRowKeydown($event, item)"
+                  >
+                    <span [class]="resolvedTheme().panelRowName">{{ item.name }}</span>
+                    @if (item.isDefault) {
+                      <span [class]="resolvedTheme().panelRowTag">{{ 'harness.workspace.composer.defaultTag' | translate }}</span>
+                    }
+                    <button
+                      type="button"
+                      [class]="isFavourite(item) ? resolvedTheme().panelStarButtonFilled : resolvedTheme().panelStarButton"
+                      [attr.aria-label]="(isFavourite(item) ? 'harness.workspace.composer.removeFavourite' : 'harness.workspace.composer.addFavourite') | translate"
+                      [attr.title]="(isFavourite(item) ? 'harness.workspace.composer.removeFavourite' : 'harness.workspace.composer.addFavourite') | translate"
+                      data-action="favourite"
+                      (click)="handleFavouriteToggle($event, item)"
+                    >
+                      <span
+                        [class]="isFavourite(item) ? resolvedTheme().panelStarGlyphFilled : resolvedTheme().panelStarGlyph"
+                        aria-hidden="true"
+                      ></span>
+                    </button>
+                  </div>
+                }
+              }
+            } @else {
+              <div role="status" aria-live="polite" [class]="resolvedTheme().empty">
+                <ngx-decaf-empty-state
+                  [title]="'component.agent.model_selector.no_matching'"
+                  [showIcon]="false"
+                  [className]="resolvedTheme().emptyState"
+                />
+              </div>
+            }
+          } @else {
+            @for (item of activeModels(); track rowKey(item)) {
+              <div
+                role="menuitemradio"
+                tabindex="0"
+                [class]="resolvedTheme().panelRow"
+                [attr.aria-checked]="isSelected(item) ? 'true' : 'false'"
+                [attr.aria-current]="isSelected(item) ? 'true' : null"
+                [attr.data-model-id]="item.id"
+                (click)="selectModel(item)"
+                (keydown)="handleRowKeydown($event, item)"
+              >
+                <span [class]="resolvedTheme().panelRowName">{{ item.name }}</span>
+                @if (item.isDefault) {
+                  <span [class]="resolvedTheme().panelRowTag">{{ 'harness.workspace.composer.defaultTag' | translate }}</span>
+                }
+                <button
+                  type="button"
+                  [class]="isFavourite(item) ? resolvedTheme().panelStarButtonFilled : resolvedTheme().panelStarButton"
+                  [attr.aria-label]="(isFavourite(item) ? 'harness.workspace.composer.removeFavourite' : 'harness.workspace.composer.addFavourite') | translate"
+                  [attr.title]="(isFavourite(item) ? 'harness.workspace.composer.removeFavourite' : 'harness.workspace.composer.addFavourite') | translate"
+                  data-action="favourite"
+                  (click)="handleFavouriteToggle($event, item)"
+                >
+                  <span
+                    [class]="isFavourite(item) ? resolvedTheme().panelStarGlyphFilled : resolvedTheme().panelStarGlyph"
+                    aria-hidden="true"
+                  ></span>
+                </button>
+              </div>
+            } @empty {
+              <div role="status" aria-live="polite" [class]="resolvedTheme().empty">
+                <ngx-decaf-empty-state
+                  [title]="'component.agent.model_selector.no_matching'"
+                  [showIcon]="false"
+                  [className]="resolvedTheme().emptyState"
+                />
+              </div>
+            }
+          }
+        </div>
+        <div [class]="resolvedTheme().panelDivider"></div>
+        <button
+          type="button"
+          [class]="resolvedTheme().panelSettingRow"
+          [disabled]="efforts().length === 0"
+          [attr.aria-expanded]="effortOpen()"
+          data-action="effort-row"
+          (click)="toggleEffortList()"
+        >
+          <span [class]="resolvedTheme().panelSettingLabel">{{ 'harness.workspace.composer.effort' | translate }}</span>
+          <span [class]="resolvedTheme().panelSettingValue">
+            @if (panelEffortLabel(); as effortName) {
+              {{ effortName }}
+            } @else {
+              {{ 'harness.workspace.composer.effortDefault' | translate }}
+            }
+          </span>
+          <span [class]="resolvedTheme().panelChevron" aria-hidden="true"></span>
+        </button>
+        @if (effortOpen()) {
+          <div role="group" [attr.aria-label]="'harness.workspace.composer.effort' | translate" [class]="resolvedTheme().panelList">
+            @if (!selected()?.reasoning?.defaultEffort) {
+              <button
+                type="button"
+                role="menuitemradio"
+                [attr.aria-checked]="effort() ? 'false' : 'true'"
+                [class]="resolvedTheme().panelRow"
+                data-effort=""
+                (click)="selectEffort(undefined)"
+              >
+                <span [class]="resolvedTheme().panelRowName">
+                  {{ 'harness.workspace.composer.effortDefault' | translate }}
+                </span>
+                @if (!effort()) {
+                  <span [class]="resolvedTheme().panelStarGlyph" aria-hidden="true"></span>
+                }
+              </button>
+            }
+            @for (item of efforts(); track item.id) {
+              <button
+                type="button"
+                role="menuitemradio"
+                [attr.aria-checked]="(effort() ?? selected()?.reasoning?.defaultEffort) === item.id ? 'true' : 'false'"
+                [class]="resolvedTheme().panelRow"
+                [attr.data-effort]="item.id"
+                (click)="selectEffort(item.id)"
+              >
+                <span [class]="resolvedTheme().panelRowName">{{ item.name }}</span>
+              </button>
+            }
+          </div>
+        }
+        @if (fastModeEnabled() && showFast()) {
+          <div [class]="resolvedTheme().panelSettingRow" data-slot="fast-mode-row">
+            <span [class]="resolvedTheme().panelSettingLabel">{{ 'harness.workspace.composer.fastMode' | translate }}</span>
+            <button
+              type="button"
+              role="switch"
+              [attr.aria-checked]="fastMode() ? 'true' : 'false'"
+              [attr.aria-label]="'harness.workspace.composer.fastMode' | translate"
+              [class]="resolvedTheme().panelToggleSwitch + ' ' + (fastMode() ? resolvedTheme().panelToggleOn : resolvedTheme().panelToggleOff)"
+              data-action="fast-mode"
+              (click)="handleFastToggle($event)"
+            >
+              <span [class]="resolvedTheme().panelToggleKnob" aria-hidden="true"></span>
+            </button>
+          </div>
+        }
+        <div [class]="resolvedTheme().panelAutoCompactRow">
+          <span [class]="resolvedTheme().panelAutoCompactLabel">{{ 'harness.workspace.composer.autoCompact' | translate }}</span>
+          <span
+            [class]="resolvedTheme().panelSegments"
+            role="radiogroup"
+            [attr.aria-label]="'harness.workspace.composer.autoCompact' | translate"
+          >
+            @for (choice of autoCompactChoices; track choice.value) {
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="autoCompact() === choice.value ? 'true' : 'false'"
+                [disabled]="autoCompact() === choice.value"
+                [class]="autoCompact() === choice.value ? resolvedTheme().panelSegmentActive : resolvedTheme().panelSegment"
+                [attr.data-auto-compact]="choice.value"
+                (click)="handleAutoCompact(choice.value)"
+              >
+                {{ choice.key | translate }}
+              </button>
+            }
+          </span>
+        </div>
+      </div>
+    }
+  } @else {
+
+  @if (compact()) {
+    <div [class]="resolvedTheme().compactGroup">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="resolvedTheme().compactTrigger"
+        [disabled]="disabled()"
+        [ariaExpanded]="isOpen() && pane() === 'model'"
+        [ariaLabel]="('component.agent.model_selector.model' | translate) + ': ' + (selected()?.name ?? '')"
+        [ariaHasPopup]="'menu'"
+        [attr.title]="selected()?.name ?? ('component.agent.model_selector.trigger' | translate)"
+        data-action="trigger"
+        (clickEvent)="togglePane('model')"
+      >
+        <ngx-decaf-harness-chat-icon name="bolt" [size]="18" aria-hidden="true" />
+      </ngx-decaf-button>
+      @if (efforts().length) {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="resolvedTheme().compactTrigger"
+          [disabled]="disabled()"
+          [ariaExpanded]="isOpen() && pane() === 'effort'"
+          [ariaLabel]="('component.agent.model_selector.effort' | translate) + ': ' + ((currentEffort()?.name) ?? ('component.agent.model_selector.provider_default' | translate))"
+          [ariaHasPopup]="'menu'"
+          [attr.title]="currentEffort()?.name ?? ('component.agent.model_selector.provider_default' | translate)"
+          data-action="effort-trigger"
+          (clickEvent)="togglePane('effort')"
+        >
+          <ngx-decaf-harness-chat-icon name="sparkles" [size]="18" aria-hidden="true" />
+        </ngx-decaf-button>
+      }
+    </div>
+  } @else {
+  <ngx-decaf-button
+    type="button"
+    [unstyled]="true"
+    [className]="resolvedTheme().trigger"
+    [disabled]="disabled()"
+    [ariaExpanded]="isOpen()"
+    [ariaLabel]="ariaLabel() || undefined"
+    [ariaHasPopup]="'menu'"
+    data-action="trigger"
+    (clickEvent)="toggle()"
+  >
+    <span [class]="resolvedTheme().label">
+      {{ 'component.agent.model_selector.label' | translate }}:
+    </span>
+    <ngx-decaf-harness-chat-icon
+      name="bolt"
+      [size]="16"
+      aria-hidden="true"
+    />
+    <span
+      [class]="
+        selected()
+          ? resolvedTheme().current
+          : resolvedTheme().placeholder
+      "
+    >
+      {{
+        selected()?.name ??
+          ('component.agent.model_selector.trigger' | translate)
+      }}
+    </span>
+    <ngx-decaf-harness-chat-icon
+      name="chevron-down"
+      [size]="14"
+      aria-hidden="true"
+    />
+  </ngx-decaf-button>
+  }
+
+  @if (isOpen()) {
+    <div
+      [class]="resolvedTheme().panel"
+      role="menu"
+      tabindex="-1"
+      [attr.aria-label]="'component.agent.model_selector.label' | translate"
+      (keydown)="onPanelKeydown($event)"
+    >
+      @if (pane() === 'root') {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="resolvedTheme().row"
+          [harnessInnerAria]="{ role: 'menuitem' }"
+          (clickEvent)="showPane('model')"
+        >
+          <span [class]="resolvedTheme().rowLabel">
+            {{ 'component.agent.model_selector.model' | translate }}
+          </span>
+          <span [class]="resolvedTheme().rowValue">
+            {{
+              selected()?.name ??
+                ('component.agent.model_selector.trigger' | translate)
+            }}
+          </span>
+          <ngx-decaf-harness-chat-icon
+            name="chevron-right"
+            [size]="14"
+            aria-hidden="true"
+          />
+        </ngx-decaf-button>
+        @if (selected()?.reasoning; as reasoning) {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="resolvedTheme().row"
+            [harnessInnerAria]="{ role: 'menuitem' }"
+            (clickEvent)="showPane('effort')"
+          >
+            <span [class]="resolvedTheme().rowLabel">
+              {{ 'component.agent.model_selector.effort' | translate }}
+            </span>
+            <span [class]="resolvedTheme().rowValue">
+              {{
+                currentEffort()?.name ??
+                  (reasoning.defaultEffort
+                    ? ''
+                    : ('component.agent.model_selector.provider_default'
+                      | translate))
+              }}
+            </span>
+            <ngx-decaf-harness-chat-icon
+              name="chevron-right"
+              [size]="14"
+              aria-hidden="true"
+            />
+          </ngx-decaf-button>
+        }
+      } @else if (pane() === 'model') {
+        <div [class]="resolvedTheme().header">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="resolvedTheme().back"
+            (clickEvent)="goToRoot()"
+          >
+            <span [class]="resolvedTheme().backIcon" data-slot="back-icon">
+              <ngx-decaf-harness-chat-icon
+                name="chevron-left"
+                [size]="14"
+                aria-hidden="true"
+              />
+            </span>
+            <span [class]="resolvedTheme().paneTitle" data-slot="pane-title">
+              {{ 'component.agent.model_selector.model' | translate }}
+            </span>
+          </ngx-decaf-button>
+        </div>
+        <ngx-decaf-input
+          type="search"
+          size="small"
+          [className]="resolvedTheme().searchField"
+          name="model-search"
+          [label]="'component.agent.model_selector.search'"
+          [placeholder]="'component.agent.model_selector.search'"
+          [value]="search()"
+          data-role="search"
+          (inputEvent)="onSearchInput($event.value)"
+        />
+        <div [class]="resolvedTheme().list">
+          @if (hasModelMatches()) {
+            @for (group of providerGroups(); track group.key) {
+              <div
+                role="group"
+                [attr.aria-label]="
+                  group.name.startsWith('component.')
+                    ? (group.name | translate)
+                    : group.name
+                "
+                [class]="resolvedTheme().group"
+              >
+                <div [class]="resolvedTheme().groupTitle" data-slot="group-title">
+                  {{
+                    group.name.startsWith('component.')
+                      ? (group.name | translate)
+                      : group.name
+                  }}
+                </div>
+                @for (item of group.models; track rowKey(item)) {
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="resolvedTheme().row"
+                    [harnessInnerAria]="{
+                      role: 'menuitem',
+                      'data-model-id': item.id,
+                      'aria-current': isSelected(item) ? 'true' : null
+                    }"
+                    (clickEvent)="selectModel(item)"
+                  >
+                    <span [class]="resolvedTheme().rowCheck" data-slot="row-check">
+                      @if (isSelected(item)) {
+                        <ngx-decaf-harness-chat-icon
+                          name="check"
+                          [size]="16"
+                          aria-hidden="true"
+                        />
+                      }
+                    </span>
+                    <span [class]="resolvedTheme().optionLabel" data-slot="option-label">
+                      {{ item.name }}
+                    </span>
+                  </ngx-decaf-button>
+                }
+              </div>
+            }
+          } @else {
+            <div role="status" aria-live="polite" [class]="resolvedTheme().empty">
+              <ngx-decaf-empty-state
+                [title]="'component.agent.model_selector.no_matching'"
+                [showIcon]="false"
+                [className]="resolvedTheme().emptyState"
+              />
+            </div>
+          }
+        </div>
+      } @else {
+        <div [class]="resolvedTheme().header">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="resolvedTheme().back"
+            (clickEvent)="goToRoot()"
+          >
+            <span [class]="resolvedTheme().backIcon" data-slot="back-icon">
+              <ngx-decaf-harness-chat-icon
+                name="chevron-left"
+                [size]="14"
+                aria-hidden="true"
+              />
+            </span>
+            <span [class]="resolvedTheme().paneTitle" data-slot="pane-title">
+              {{ 'component.agent.model_selector.effort' | translate }}
+            </span>
+          </ngx-decaf-button>
+        </div>
+        <div [class]="resolvedTheme().list">
+          @if (!selected()?.reasoning?.defaultEffort) {
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="resolvedTheme().row"
+              [harnessInnerAria]="{
+                role: 'menuitem',
+                'aria-current': effort() ? null : 'true'
+              }"
+              (clickEvent)="selectEffort(undefined)"
+            >
+              <span [class]="resolvedTheme().rowCheck" data-slot="row-check">
+                @if (!effort()) {
+                  <ngx-decaf-harness-chat-icon
+                    name="check"
+                    [size]="16"
+                    aria-hidden="true"
+                  />
+                }
+              </span>
+              <span [class]="resolvedTheme().optionLabel" data-slot="option-label">
+                {{
+                  'component.agent.model_selector.provider_default' | translate
+                }}
+              </span>
+            </ngx-decaf-button>
+          }
+          @for (item of efforts(); track item.id) {
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="resolvedTheme().row"
+              [harnessInnerAria]="{
+                role: 'menuitem',
+                'aria-current':
+                  (effort() ?? selected()?.reasoning?.defaultEffort) === item.id
+                    ? 'true'
+                    : null
+              }"
+              (clickEvent)="selectEffort(item.id)"
+            >
+              <span [class]="resolvedTheme().rowCheck" data-slot="row-check">
+                @if (
+                  (effort() ?? selected()?.reasoning?.defaultEffort) === item.id
+                ) {
+                  <ngx-decaf-harness-chat-icon
+                    name="check"
+                    [size]="16"
+                    aria-hidden="true"
+                  />
+                }
+              </span>
+              <span [class]="resolvedTheme().optionLabel" data-slot="option-label">
+                {{ item.name }}
+              </span>
+            </ngx-decaf-button>
+          }
+        </div>
+      }
+    </div>
+  }
+  }
+</div>

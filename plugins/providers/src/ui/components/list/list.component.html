@@ -22,9 +22,9 @@
       [label]="'main.loading' | translate"
     />
   } @else if (!state.entries().length && !state.loadError()) {
-    <ngx-decaf-empty-state
+    <ngx-decaf-harness-settings-empty
       data-testid="provider-empty"
-      title="harness.ai.providers.noProviders"
+      [title]="'harness.ai.providers.noProviders'"
       subtitle="harness.ai.providers.noProvidersHint"
       [showIcon]="false"
     />

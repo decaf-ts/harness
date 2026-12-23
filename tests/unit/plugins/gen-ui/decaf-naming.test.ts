@@ -39,7 +39,7 @@ const SHIPPED_SOURCE_AND_COPY = [
   "src/frontend/src/assets/i18n/en.json",
   "src/frontend/src/assets/i18n/pt.json",
   "plugins/extensions-marketplace/src/catalog.ts",
-  "src/ui/agent/components/chat-message/chat-message.component.ts",
+  "plugins/chat/src/ui/components/message/message.component.ts",
   "src/ui/gen-ui/index.ts",
 ];
 

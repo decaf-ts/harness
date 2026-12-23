@@ -347,7 +347,7 @@ test.describe("settings round-trip", () => {
     );
 
     // Choose a different model through the model selector.
-    await page.locator("ngx-decaf-chat-model-selector ngx-decaf-button[data-action='trigger'] button").first().click();
+    await page.locator("ngx-decaf-harness-chat-model-selector ngx-decaf-button[data-action='trigger'] button").first().click();
     const reasoner = page.locator(
       'button[data-model-id="deepseek-reasoner"]',
     );
@@ -428,7 +428,7 @@ test.describe("settings round-trip", () => {
 
     // The catalog arrives asynchronously after bootstrap; once applied the
     // selector must offer the contributed model alongside the DeepSeek fallback.
-    await page.locator("ngx-decaf-chat-model-selector ngx-decaf-button[data-action='trigger'] button").first().click();
+    await page.locator("ngx-decaf-harness-chat-model-selector ngx-decaf-button[data-action='trigger'] button").first().click();
     const contributed = page.locator(
       'button[data-model-id="gpt-4o"]',
     );

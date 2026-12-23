@@ -16,6 +16,9 @@ const config = {
     "^@harness/slots$": "<rootDir>/src/ui/slots/public-api.ts",
     "^@harness/gen-ui$": "<rootDir>/src/ui/gen-ui/public-api.ts",
     "^@harness/agent$": "<rootDir>/src/ui/agent/public-api.ts",
+    "^@decaf-ts/harness-chat/shared$": "<rootDir>/plugins/chat/src/shared/index.ts",
+    "^@decaf-ts/harness-chat/ui$": "<rootDir>/plugins/chat/src/ui/public-api.ts",
+    "^@decaf-ts/harness-chat/ui/shell$": "<rootDir>/plugins/chat/src/ui/shell.ts",
     // Linked-workspace guard: `node_modules/@decaf-ts/for-nest/lib` is a
     // symlink into the sibling repo, so under default resolution it picks up
     // that repo's own nested `@nestjs/*` (12.4.2) while the harness uses

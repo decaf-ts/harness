@@ -5,7 +5,7 @@ component internals.
 
 ## What it is
 
-Codex-style composer that wraps `DcfChatComposerComponent` (`ngx-decaf-chat-composer`) imported
+Codex-style composer that wraps `DcfHarnessChatComposerComponent` (`ngx-decaf-harness-chat-composer`) imported
 from `@harness/agent` (never `@decaf-ts/for-angular/agent`) with the files plugin: it loads the
 files settings and the workspace index on init, opens the `@path` picker for the active `@` query,
 inserts the chosen reference into the draft, lists referenced paths in `ngx-decaf-at-file-dock`,
@@ -60,12 +60,12 @@ the decaf dynamic registry comes from `@Dynamic()`.
 
 - Root: `.at-file-composer` (from the theme `root` slot) with the paste handler; children are
   `ngx-decaf-at-file-dock`, `ngx-decaf-at-file-picker` (inside the gated picker wrapper) and
-  `ngx-decaf-chat-composer`.
+  `ngx-decaf-harness-chat-composer`.
 - Hook classes kept for existing selectors: `at-file-composer`, `at-file-composer__surface`,
   `at-file-composer__picker`, `at-file-composer__error`. New code selects children by tag.
 - The dock's remove/open events route to the base composer (`removeAtFileToken`) and to
   `openPathEvent`; the picker's keyboard navigation is forwarded by the composer.
-- Inner composer bindings follow the `@harness/agent` `DcfChatComposerComponent` contract:
+- Inner composer bindings follow the `@harness/agent` `DcfHarnessChatComposerComponent` contract:
   inputs `[value]`, `[running]`, `[disabled]`, `[placeholder]`, `[atFileEnabled]`; outputs
   `(valueChange)`, `(send)`, `(stop)`, `(slashQuery)`, `(atQuery)`, `(atNavigate)`, `(atPick)`,
   `(atDismiss)`. The public outputs `sendEvent`, `stopEvent`, `slashQueryEvent`,

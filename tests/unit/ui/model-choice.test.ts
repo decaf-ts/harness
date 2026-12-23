@@ -1,4 +1,4 @@
-import type { AgentChatModel } from "../../../src/ui/agent/types";
+import type { AgentChatModel } from "../../../plugins/chat/src/shared/types";
 import {
   modelOfProvider,
   startingModel,

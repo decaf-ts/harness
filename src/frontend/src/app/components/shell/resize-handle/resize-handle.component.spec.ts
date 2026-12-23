@@ -42,6 +42,18 @@ describe('ShellResizeHandleComponent', () => {
     }
   });
 
+  it('multiplies the pointer travel by scale', () => {
+    const { fixture, sep, cmp } = create('start', 200);
+    fixture.componentRef.setInput('scale', 2);
+    fixture.detectChanges();
+    const move = (type: string, clientX: number) =>
+      sep.dispatchEvent(Object.assign(new MouseEvent(type, { clientX, button: 0, bubbles: true }), { pointerId: 1 }));
+    move('pointerdown', 500);
+    move('pointermove', 450);
+    move('pointerup', 450);
+    expect(cmp.value()).toBe(300);
+  });
+
   it('clamps to min and max', () => {
     const { sep, cmp } = create('end', 395);
     key(sep, 'ArrowRight');

@@ -33,7 +33,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import { DcfChatMicButtonComponent } from "@harness/agent";
+import { DcfHarnessChatMicButtonComponent } from "@decaf-ts/harness-chat/ui";
 import { DcfHarnessComposerInsertService, workspaceComposerMicExpanded } from "@harness/ui";
 import type { ComposerInsertionPoint } from "@harness/ui";
 import type { VoiceStatusView } from "../../../shared/models/VoiceSettings";
@@ -70,7 +70,7 @@ function overlayOpen(): boolean {
   standalone: true,
   imports: [
     DcfButtonComponent,
-    DcfChatMicButtonComponent,
+    DcfHarnessChatMicButtonComponent,
     DcfHarnessVoiceCaptureBarComponent,
     DcfTranslatePipe,
   ],

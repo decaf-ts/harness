@@ -160,4 +160,4 @@ The prints are compared by the owner in his walk: no picture of the running scre
 
 | Source shows | Product shows | Confirmed |
 | --- | --- | --- |
-| "Whisper local" as the only local engine | also "Parakeet local" | y - AD-074 |
+| "Whisper local" as the only local engine | also "Parakeet local" | y - AD-080 |

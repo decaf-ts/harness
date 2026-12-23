@@ -1,7 +1,7 @@
 <section [ngClass]="[elementClass(), theme.list]" data-slot="list" role="status" aria-live="polite" aria-atomic="false" aria-relevant="additions" [attr.aria-label]="'component.agent.notification.label' | translate">
   @for (notification of visible(); track trackNotification($index, notification)) {
     <article [ngClass]="[theme.notification, theme.severity[severityOf(notification)]]" data-slot="notification" [attr.data-severity]="severityOf(notification)">
-      <span [ngClass]="theme.icon" aria-hidden="true"><ngx-decaf-chat-icon [name]="iconOf(notification)" [size]="16" /></span>
+      <span [ngClass]="theme.icon" aria-hidden="true"><ngx-decaf-harness-chat-icon [name]="iconOf(notification)" [size]="16" /></span>
       <div [ngClass]="theme.body">
         @if (notification.title) { <p [ngClass]="theme.title" data-slot="title">{{ notification.title }}</p> }
         <p [ngClass]="theme.message" data-slot="message">{{ notification.message }}</p>

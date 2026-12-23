@@ -32,13 +32,12 @@ import {
   presentModalConfirm,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsItemComponent, harnessSettingsRowTheme } from "@decaf-ts/harness-core/ui";
 import { copyText } from "../../../../ui/helpers/clipboard";
 import { followTheme } from "../../../../ui/helpers/theme";
 import { reasonOf, textOf } from "../../../../ui/helpers/values";
 import type { CliProfileView, CliUsage, CliUsageWindow } from "../../../shared/contracts";
 import { CLI_TERMINAL_PROFILE } from "../../../shared/models/CliProvider";
-import { CliHeadingHandler } from "../../handlers/heading.handler";
 import { DcfHarnessProvidersCliService } from "../../services/cli.service";
 import { CLI_TRANSPORT } from "../../transport/cli.transport";
 import { harnessProvidersQuotaTheme, type IHarnessProvidersQuotaTheme } from "./theme";
@@ -87,6 +86,8 @@ export class DcfHarnessProvidersQuotaComponent implements IDecafComponent {
   private readonly injector = inject(EnvironmentInjector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly terminal = CLI_TERMINAL_PROFILE;
+  /** A row with its button at its size; the help keeps every line. */
+  protected readonly rowTheme = { root: harnessSettingsRowTheme.root, control: harnessSettingsRowTheme.control };
 
   protected readonly profiles = signal<readonly CliProfileView[]>([]);
   protected readonly usage = signal<CliUsage | null>(null);
@@ -112,7 +113,6 @@ export class DcfHarnessProvidersQuotaComponent implements IDecafComponent {
 
   constructor() {
     followTheme(this.enableDarkMode);
-    CliHeadingHandler.state = this.state;
     effect(() => {
       const key = this.key();
       untracked(() => void this.read(key));

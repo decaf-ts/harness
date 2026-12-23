@@ -7,7 +7,7 @@ touching the component internals.
 
 Presentational preview of a harness workspace file (`src/ui/harness`, entry `@harness/ui`).
 It renders markdown through the shared `parseChatMarkdown` parser from `@harness/agent`
-(`src/ui/agent/utils/markdown.ts`), raster images through an authenticated blob URL, and
+(`plugins/chat/src/shared/markdown.ts`), raster images through an authenticated blob URL, and
 everything else as preformatted text with no syntax highlighting. It never fetches: the
 host supplies every value. Styling comes from `harnessFilePreviewTheme` (`theme.ts`); the
 component implements `IDecafComponent`, carries `@Dynamic()` and OnPush, and follows the

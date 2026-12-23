@@ -28,7 +28,7 @@ their classes.
 
 ## Selector with search
 
-Model: `src/ui/agent/components/chat-model-selector` (html and `theme.ts`: `panelPopover`,
+Model: `plugins/chat/src/ui/components/model-selector` (html and `theme.ts`: `panelPopover`,
 `panelSearchWrap`, `panelSearchField`, `panelDivider`, `panelList`, `panelRow`): search on top, list
 with the current one checked, divider, actions. Copy the pattern; do not change that component.
 

@@ -34,6 +34,9 @@
       "@decaf-ts/harness-git/ui": ["../../plugins/git/src/ui/public-api.ts"],
       "@decaf-ts/harness-git/ui/shell": ["../../plugins/git/src/ui/shell.ts"],
       "@decaf-ts/harness-git/shared": ["../../plugins/git/src/shared/index.ts"],
+      "@decaf-ts/harness-chat/shared": ["../../plugins/chat/src/shared/index.ts"],
+      "@decaf-ts/harness-chat/ui": ["../../plugins/chat/src/ui/public-api.ts"],
+      "@decaf-ts/harness-chat/ui/shell": ["../../plugins/chat/src/ui/shell.ts"],
       "@decaf-ts/harness-commands/ui": ["../../plugins/commands/src/ui/public-api.ts"],
       "@decaf-ts/harness-commands/ui/shell": ["../../plugins/commands/src/ui/shell.ts"],
       "@decaf-ts/harness-core/ui": ["../../plugins/core/src/ui/public-api.ts"],
@@ -85,6 +88,8 @@
     "../../../../../plugins/usage/src/shared/**/*.ts",
     "../../../../../plugins/workspaces/src/ui/**/*.ts",
     "../../../../../plugins/workspaces/src/shared/**/*.ts",
+    "../../../../../plugins/chat/src/ui/**/*.ts",
+    "../../../../../plugins/chat/src/shared/**/*.ts",
     "../../../../../plugins/voice/src/ui/**/*.ts",
     "../../../../../plugins/voice/src/shared/**/*.ts"
   ],
@@ -103,6 +108,7 @@
     "../../../../../plugins/core/src/ui/**/*.spec.ts",
     "../../../../../plugins/usage/src/ui/**/*.spec.ts",
     "../../../../../plugins/workspaces/src/ui/**/*.spec.ts",
+    "../../../../../plugins/chat/src/ui/**/*.spec.ts",
     "../../../../../plugins/voice/src/ui/**/*.spec.ts"
   ]
 }

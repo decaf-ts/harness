@@ -1,0 +1,235 @@
+/**
+ * @module harness-workspaces/ui/components/chat
+ * @description Chat of the Workspace page: the chat of the chat plugin bound to the workspace.
+ * @summary Builds the {@link HarnessChatHost} from {@link WorkspaceService}, the workspace API and the router,
+ * starts the page data load, and projects what belongs to the page: the approval selector and the microphone
+ * seat at the end of the composer, and the footer with the folder, the branch seat and the counters.
+ * @class DcfHarnessWorkspacesChatComponent
+ * @memberOf module:harness-workspaces/ui/components/chat
+ */
+import { NgComponentOutlet } from "@angular/common";
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, untracked } from "@angular/core";
+import { Router } from "@angular/router";
+import { DcfIconComponent, DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
+import {
+  AgentChatService,
+  DcfHarnessChatComponent,
+  DcfHarnessChatMicButtonComponent,
+  formatTokenCount,
+  type HarnessChatHost,
+} from "@decaf-ts/harness-chat/ui";
+import {
+  DcfHarnessComposerInsertService,
+  HARNESS_UI_API_BASE,
+  HARNESS_UI_API_TOKEN,
+  HARNESS_WORKSPACE_API,
+  HarnessPreferencesService,
+  HarnessWorkspaceApprovalSelectorComponent,
+  WorkspaceService,
+  componentOf,
+  isPluginActive,
+  requestComponent,
+  workspaceBranchEntry,
+  workspaceComposerMicEntry,
+  workspaceComposerMicExpanded,
+} from "@harness/ui";
+import { harnessWorkspaceChatTheme } from "./theme";
+import type { IHarnessWorkspaceChatTheme } from "./theme";
+
+@Dynamic()
+@Component({
+  selector: "ngx-decaf-harness-workspaces-chat",
+  standalone: true,
+  imports: [
+    DcfHarnessChatComponent,
+    DcfHarnessChatMicButtonComponent,
+    DcfIconComponent,
+    DcfTranslatePipe,
+    HarnessWorkspaceApprovalSelectorComponent,
+    NgComponentOutlet,
+  ],
+  templateUrl: "./chat.component.html",
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DcfHarnessWorkspacesChatComponent implements OnInit {
+  /** Tailwind class slots of the footer. */
+  readonly theme: IHarnessWorkspaceChatTheme = harnessWorkspaceChatTheme;
+  private readonly chat = inject(AgentChatService);
+  private readonly api = inject(HARNESS_WORKSPACE_API);
+  private readonly router = inject(Router);
+  /** Shared state of the Workspace page slots. */
+  protected readonly page = inject(WorkspaceService);
+  private readonly preferences = inject(HarnessPreferencesService);
+  private readonly composerInsert = inject(DcfHarnessComposerInsertService);
+  private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE);
+  private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
+  /** Whether a response is running; the approval selector waits for it. */
+  protected readonly running = computed(() => this.chat.running());
+
+  /** What the chat reads and calls; every member goes to the workspace of this page. */
+  readonly chatHost: HarnessChatHost = {
+    sessionId: computed(() => this.page.activeSessionId()),
+    composerEndExpanded: computed(() => this.micExpanded()),
+    catalogScope: computed(() => this.page.activeWorkspaceId?.() ?? null),
+    models: computed(() => this.page.models()),
+    selectedModel: computed(() => this.page.selectedModel()),
+    selectedEffort: computed(() => this.page.selectedEffort()),
+    fastMode: computed(() => this.page.fastMode()),
+    autoCompact: computed(() => this.page.autoCompact()),
+    favorites: computed(() => this.page.favorites()),
+    contextReading: computed(() => this.page.contextReading()),
+    noProvider: computed(() => this.page.noProvider()),
+    queued: computed(() => this.page.queued()),
+    turns: computed(() => this.page.turns()),
+    approvalMode: computed(() => this.page.approvalMode()),
+    pendingApproval: computed(() => this.page.pendingApproval()),
+    approvalSecret: computed(() => this.page.approvalSecret()),
+    sendMessage: (message, attachments, interrupt) => this.page.sendMessage(message, attachments, interrupt),
+    adoptSession: () => this.page.adoptSession(),
+    selectModel: (model) => this.page.selectModel(model),
+    selectProvider: (providerId) => this.page.selectProvider(providerId),
+    selectEffort: (effort) => this.page.selectEffort(effort),
+    selectFastMode: (enabled) => this.page.selectFastMode(enabled),
+    selectAutoCompact: (value) => void this.page.selectAutoCompact(value),
+    toggleFavorite: (entry) => this.page.toggleFavorite(entry),
+    selectApprovalMode: (mode) => this.page.selectApprovalMode(mode),
+    answerApproval: (id, approved, reason) => this.page.answerApproval(id, approved, reason),
+    submitApprovalSecret: (typed) => this.page.submitApprovalSecret(typed),
+    rollbackToMessage: (sessionId, messageId) => this.page.rollbackToMessage(sessionId, messageId),
+    forkFromMessage: (sessionId, messageId) => this.page.forkFromMessage(sessionId, messageId),
+    refreshCommandTranscript: (sessionId) => this.page.refreshCommandTranscript(sessionId),
+    loadFileSettings: async () =>
+      (await this.api.isPluginEnabled("files")) ? this.api.filesSettings({ quiet: true }).catch(() => null) : null,
+    loadFileIndex: (sessionId) => this.api.filesSearch(sessionId, { quiet: true }),
+    openProviders: () => this.handleManageProviders(),
+  };
+
+  /**
+   * Footer counters of the open session. Tokens sum the provider-reported `usage` of its
+   * `assistant/message` events; a zero total means nothing was reported and is hidden.
+   */
+  protected readonly footerCounters = computed(() => {
+    const turns = this.page.turns();
+    const counters = [
+      { id: "turns", icon: "brand-speedtest", value: turns.length },
+      { id: "input", icon: "arrow-up", value: turns.reduce((sum, turn) => sum + turn.usage.inputTokens, 0) },
+      { id: "output", icon: "arrow-down", value: turns.reduce((sum, turn) => sum + turn.usage.outputTokens, 0) },
+    ];
+    return counters
+      .filter((counter) => counter.value > 0)
+      .map((counter) => ({ ...counter, label: formatTokenCount(counter.value) }));
+  });
+
+  /** Branch-seat entry drawn in place of the footer label while its plugin is active. */
+  protected readonly branchSeat = computed(() => {
+    const entry = workspaceBranchEntry();
+    if (!entry || !isPluginActive(entry.pluginId)) return null;
+    requestComponent(entry);
+    const type = componentOf(entry);
+    return type ? { entry, type } : null;
+  });
+  /** Host inputs forwarded to the branch-seat component. */
+  protected readonly branchSeatInputs = computed<Record<string, unknown>>(() =>
+    this.seatInputs(this.branchSeat()?.entry)
+  );
+  /** Microphone-seat entry drawn in place of the disabled mic button while its plugin is active. */
+  protected readonly micSeat = computed(() => {
+    const entry = workspaceComposerMicEntry();
+    if (!entry || !isPluginActive(entry.pluginId)) return null;
+    requestComponent(entry);
+    const type = componentOf(entry);
+    return type ? { entry, type } : null;
+  });
+  /** Whether the microphone seat has the whole row: the other controls of the row are hidden. */
+  protected readonly micExpanded = computed(
+    () => this.micSeat() !== null && workspaceComposerMicExpanded()
+  );
+  /** Host inputs forwarded to the microphone-seat component. */
+  protected readonly micSeatInputs = computed<Record<string, unknown>>(() =>
+    this.seatInputs(this.micSeat()?.entry)
+  );
+
+  /**
+   * Inputs of a slot seat: its static `data` merged with the host values named in `hostInputs`.
+   * @param {import("@harness/ui").WorkspaceBranchEntry | undefined} entry - registered seat entry.
+   * @returns {Record<string, unknown>} the component inputs.
+   */
+  private seatInputs(
+    entry: { readonly data?: Readonly<Record<string, unknown>>; readonly hostInputs?: readonly string[] } | undefined
+  ): Record<string, unknown> {
+    const inputs: Record<string, unknown> = { ...(entry?.data ?? {}) };
+    if (!entry?.hostInputs?.length) return inputs;
+    const context: Record<string, unknown> = {
+      workspaceId: this.page.activeWorkspaceId() ?? undefined,
+      workspacePath: this.page.activeWorkspace()?.path ?? "",
+      sessionId: this.page.activeSessionId() ?? this.chat.sessionId ?? undefined,
+      apiBaseUrl: this.apiBaseUrl,
+      apiToken: this.apiToken?.(),
+    };
+    for (const name of entry.hostInputs) {
+      if (name in context) inputs[name] = context[name];
+    }
+    return inputs;
+  }
+  constructor() {
+    effect(() => {
+      const mode = this.preferences.general().sessionPermission;
+      untracked(() => this.page.setNewSessionMode(mode || null));
+    });
+    // Chips of a conversation without a session belong to the open workspace.
+    effect(() => {
+      const workspaceId = this.page.activeWorkspaceId?.() ?? "";
+      untracked(() => this.composerInsert.draftScope.set(workspaceId));
+    });
+  }
+
+  ngOnInit(): void {
+    // The sidebar host is not mounted while collapsed; the chat always is, so it starts the
+    // page data load. `init()` is idempotent and shared with the sidebar host.
+    void this.page.init();
+  }
+
+  /** Opens the providers settings page; the model panel closes before navigating. */
+  protected handleManageProviders(): void {
+    void this.router.navigateByUrl("/settings/providers");
+  }
+
+  /**
+   * @description Middle-truncate a branch name for the footer label
+   * @summary Keeps the leading segment and the head and tail of the final
+   * segment so both ends of a long branch stay visible; the full name stays on
+   * the element `title` and accessible name.
+   * @param {string} branch Full branch name.
+   * @returns {string} Display label.
+   */
+  protected truncatedBranch(branch: string): string {
+    return truncateBranchName(branch);
+  }
+}
+
+/**
+ * Truncates a branch name in the middle, keeping the leading path segment and
+ * the head and tail of the final segment (for example
+ * `spec/harness-ui...and-elements`).
+ * @param {string} branch Full branch name.
+ * @param {number} [maxLength] Maximum display length before truncation.
+ * @returns {string} The display label.
+ */
+export function truncateBranchName(branch: string, maxLength = 30): string {
+  if (branch.length <= maxLength) return branch;
+  const parts = branch.split("/").filter((part) => part.length > 0);
+  if (parts.length > 1) {
+    const prefix = `${parts[0]}/`;
+    const last = parts[parts.length - 1];
+    const room = maxLength - prefix.length - 3;
+    if (room >= 6) {
+      const head = Math.max(1, Math.floor((room - 1) / 2));
+      const tail = room - head;
+      const headText = last.slice(0, head).replace(/-+$/, "");
+      return `${prefix}${headText}...${last.slice(last.length - tail)}`;
+    }
+  }
+  const head = Math.ceil((maxLength - 3) / 2);
+  const tail = maxLength - 3 - head;
+  return `${branch.slice(0, head)}...${branch.slice(branch.length - tail)}`;
+}

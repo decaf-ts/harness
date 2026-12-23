@@ -1,18 +1,19 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { baselineOf } from "./chat-moved-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B15_FOLDERS = [
-  "src/ui/agent/components/chat-message",
+  "plugins/chat/src/ui/components/message",
   "src/ui/agent/components/chat-message-editor",
   "src/ui/agent/components/chat-nested-agent",
   "src/ui/agent/components/chat-notification",
   "src/ui/agent/components/chat-progress",
-  "src/ui/agent/components/chat-reasoning",
-  "src/ui/agent/components/chat-reference-text",
+  "plugins/chat/src/ui/components/reasoning",
+  "plugins/chat/src/ui/components/reference-text",
   "src/ui/agent/components/chat-structured-object",
 ];
 
@@ -121,7 +122,7 @@ describe("batch B15 standards (agent chat message family)", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B15_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOf(folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {
@@ -182,7 +183,7 @@ describe("batch B15 standards (agent chat message family)", () => {
   });
 
   it("keeps the reviewed AA colour decisions on the B15 themes", () => {
-    const message = read("src/ui/agent/components/chat-message/theme.ts");
+    const message = read("plugins/chat/src/ui/components/message/theme.ts");
     expect(message).toContain("text-[var(--dcf-harness-fg-muted)]");
     expect(message).toContain("text-[var(--dcf-harness-fg-muted)]");
     expect(message).toContain("toolSummary");
@@ -201,12 +202,12 @@ describe("batch B15 standards (agent chat message family)", () => {
     expect(progress).toContain("bg-[var(--dcf-harness-color-success)]");
     const notification = read("src/ui/agent/components/chat-notification/theme.ts");
     expect(notification).toContain("border-[var(--dcf-harness-color-danger)]");
-    const reasoning = read("src/ui/agent/components/chat-reasoning/theme.ts");
+    const reasoning = read("plugins/chat/src/ui/components/reasoning/theme.ts");
     expect(reasoning).toContain("text-[var(--dcf-harness-fg-muted)]");
     expect(reasoning).toContain("text-[var(--dcf-harness-color-text-success)]");
     expect(reasoning).toContain("border-[var(--dcf-harness-color-border)] pl-3");
     expect(reasoning).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
-    const reference = read("src/ui/agent/components/chat-reference-text/theme.ts");
+    const reference = read("plugins/chat/src/ui/components/reference-text/theme.ts");
     expect(reference).toContain("border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)]");
     expect(reference).toContain("border-dashed border-[var(--dcf-harness-color-border)]");
   });

@@ -13,8 +13,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { AgentTranslateFallbackPipe, DcfChatComposerComponent } from '@harness/agent';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import { DcfHarnessChatComposerComponent } from '@decaf-ts/harness-chat/ui';
+import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue, AgentTranslateFallbackPipe } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { AtFileDockComponent } from '../at-file-dock/at-file-dock.component.js';
 import { AtFilePickerComponent } from '../at-file-picker/at-file-picker.component.js';
@@ -27,7 +27,7 @@ import { atFileComposerTheme } from './theme.js';
 /**
  * @description Composer with Codex-style `@path` references
  * @summary Standalone composer that wraps the `@harness/agent`
- * `DcfChatComposerComponent` (`ngx-decaf-chat-composer`) with the files plugin:
+ * `DcfHarnessChatComposerComponent` (`ngx-decaf-harness-chat-composer`) with the files plugin:
  * it loads the settings and workspace index on init, opens the path picker for
  * the active `@` query, inserts the chosen reference into the draft, lists
  * referenced paths in a dock, and protects `@` tokens in pasted text. The picker
@@ -59,7 +59,7 @@ import { atFileComposerTheme } from './theme.js';
   selector: 'ngx-decaf-at-file-composer',
   templateUrl: './at-file-composer.component.html',
   styleUrl: './at-file-composer.component.scss',
-  imports: [AgentTranslateFallbackPipe, DcfChatComposerComponent, AtFilePickerComponent, AtFileDockComponent],
+  imports: [AgentTranslateFallbackPipe, DcfHarnessChatComposerComponent, AtFilePickerComponent, AtFileDockComponent],
   standalone: true,
 })
 export class AtFileComposerComponent implements IDecafComponent, OnInit {
@@ -102,7 +102,7 @@ export class AtFileComposerComponent implements IDecafComponent, OnInit {
 
   private readonly service = inject(AtFileService);
   /** The wrapped chat composer that owns the textarea. */
-  readonly composer = viewChild(DcfChatComposerComponent);
+  readonly composer = viewChild(DcfHarnessChatComposerComponent);
   /** The path picker shown for an active `@` query. */
   readonly picker = viewChild(AtFilePickerComponent);
 

@@ -2416,16 +2416,8 @@ export async function bootstrapHarnessServer(
     config,
     defaultModel: defaultModels,
     async listen(): Promise<HarnessServer> {
+      Service.get<ApprovalAccessService>(APPROVAL_ACCESS_SERVICE_KEY).bind(host);
       await app.listen(port, host);
-      const approvalToken = Service.get<ApprovalAccessService>(
-        APPROVAL_ACCESS_SERVICE_KEY
-      ).issueBootToken();
-      // Written to the terminal, not to the logger, which may persist it.
-      if (approvalToken) {
-        process.stderr.write(
-          `Approval token of this run (paste it in the page when asked): ${approvalToken}\n`
-        );
-      }
       log.info(`Harness server listening on http://${host}:${port}`, {
         profile: profile.name,
       });

@@ -17,7 +17,7 @@ const TOKENS = readFileSync(resolve(ROOT, "src/ui/harness/styles/tokens.css"), "
   ""
 );
 const MESSAGE_THEME = readFileSync(
-  resolve(ROOT, "src/ui/agent/components/chat-message/theme.ts"),
+  resolve(ROOT, "plugins/chat/src/ui/components/message/theme.ts"),
   "utf8"
 );
 const APPROVAL_THEME = readFileSync(
@@ -25,7 +25,7 @@ const APPROVAL_THEME = readFileSync(
   "utf8"
 );
 const COMPOSER_THEME = readFileSync(
-  resolve(ROOT, "src/ui/agent/components/chat-composer/theme.ts"),
+  resolve(ROOT, "plugins/chat/src/ui/components/composer/theme.ts"),
   "utf8"
 );
 

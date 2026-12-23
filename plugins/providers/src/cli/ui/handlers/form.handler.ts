@@ -42,8 +42,7 @@ export const CLI_FORM = {
   globals: {
     operation: "create",
     locale: "harness.ai.cli",
-    buttons: { clear: false },
-    theme: { buttonsGrid: "hidden" },
+    autosave: true,
   },
   handlers: {
     render: CliFormHandler,

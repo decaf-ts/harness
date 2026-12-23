@@ -1,32 +1,24 @@
 @if (state.current()) {
 <div [class]="resolvedTheme().root + ' ' + className()" data-testid="provider-models">
-  <div [class]="resolvedTheme().bar">
-    <h4 [class]="resolvedTheme().label">{{ "harness.ai.providers.modelList" | translate }}</h4>
-    <div [class]="resolvedTheme().actions">
-      <ngx-decaf-button
-        type="button"
-        fill="outline"
-        size="small"
-        data-testid="provider-models-fetch"
-        [disabled]="loading() || (!state.program && !state.current()?.baseUrl)"
-        (clickEvent)="fetch()"
-      >
-        @if (loading()) {
-          <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
-        }
-        {{ "harness.ai.providers.fetchModels" | translate }}
-      </ngx-decaf-button>
-      @if (!state.program) {
+  @if (state.program; as program) {
+    <ngx-decaf-harness-settings-item
+      label="harness.ai.providers.modelList"
+      [helperText]="program.modelsHelp"
+      [theme]="rowTheme"
+    >
+      <ng-container [ngTemplateOutlet]="fetchButton" />
+    </ngx-decaf-harness-settings-item>
+  } @else {
+    <div [class]="resolvedTheme().bar">
+      <h4 [class]="resolvedTheme().label">{{ "harness.ai.providers.modelList" | translate }}</h4>
+      <div [class]="resolvedTheme().actions">
+        <ng-container [ngTemplateOutlet]="fetchButton" />
         <ngx-decaf-button type="button" fill="outline" size="small" data-testid="provider-models-add" (clickEvent)="edit(-1)">
           <ngx-decaf-icon name="plus" size="small" aria-hidden="true" />
           {{ "harness.ai.providers.addModel" | translate }}
         </ngx-decaf-button>
-      }
+      </div>
     </div>
-  </div>
-
-  @if (state.program; as program) {
-    <p [class]="resolvedTheme().label">{{ program.modelsHelp | translate }}</p>
   }
 
   <div role="status" data-testid="provider-models-notice">
@@ -40,6 +32,7 @@
   @if (searchable()) {
     <ngx-decaf-searchbar
       data-testid="provider-models-search"
+      [class]="state.program ? 'block px-6 py-2' : ''"
       [debounce]="0"
       [emitEventToWindow]="false"
       [placeholder]="'harness.ai.providers.searchModels' | translate"
@@ -155,15 +148,10 @@
     </ngx-decaf-harness-settings-rows>
     </ngx-decaf-card>
   } @else if (!models().length) {
-    <ngx-decaf-alert
+    <ngx-decaf-harness-settings-empty
       data-testid="provider-models-empty"
-      color="light"
-      icon="info-circle"
-      [borders]="true"
-      [closable]="false"
-      [animated]="false"
-      [translatable]="false"
-      [message]="(state.program?.modelsEmpty ?? 'harness.ai.providers.modelsEmpty') | translate"
+      [subtitle]="state.program?.modelsEmpty ?? 'harness.ai.providers.modelsEmpty'"
+      [showIcon]="false"
     />
   }
 </div>
@@ -197,3 +185,19 @@
     </ngx-decaf-button>
   </div>
 </ngx-decaf-harness-modal>
+
+<ng-template #fetchButton>
+  <ngx-decaf-button
+    type="button"
+    fill="outline"
+    size="small"
+    data-testid="provider-models-fetch"
+    [disabled]="loading() || (!state.program && !state.current()?.baseUrl)"
+    (clickEvent)="fetch()"
+  >
+    @if (loading()) {
+      <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+    }
+    {{ "harness.ai.providers.fetchModels" | translate }}
+  </ngx-decaf-button>
+</ng-template>

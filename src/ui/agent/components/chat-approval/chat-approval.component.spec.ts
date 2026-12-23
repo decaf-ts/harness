@@ -12,7 +12,7 @@ import {
   DcfIconComponent,
   NgxMediaService,
 } from '@decaf-ts/for-angular';
-import type { AgentChatApprovalDenial, AgentChatApprovalResume, AgentChatApprovalStatus } from '../../types';
+import type { AgentChatApprovalDenial, AgentChatApprovalResume, AgentChatApprovalStatus } from '@decaf-ts/harness-chat/shared';
 import { DcfChatApprovalComponent } from './chat-approval.component';
 import { chatApprovalTheme } from './theme';
 import { hasUtility } from '../../../harness/testing/app-css';

@@ -22,8 +22,8 @@ import {
   generateRandomValue,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AgentChatStructuredObjectEntry } from '../../types';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
+import type { AgentChatStructuredObjectEntry } from '@decaf-ts/harness-chat/shared';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
 import { chatStructuredObjectTheme } from './theme';
 import type { IChatStructuredObjectTheme } from './theme';
 
@@ -161,7 +161,7 @@ export function summarizeAgentChatStructuredValue(value: unknown, limit = 120): 
   selector: 'ngx-decaf-chat-structured-object',
   templateUrl: './chat-structured-object.component.html',
   styleUrl: './chat-structured-object.component.scss',
-  imports: [CommonModule, TranslatePipe, DcfButtonComponent, DcfChatIconComponent, GraphIoViewerComponent],
+  imports: [CommonModule, TranslatePipe, DcfButtonComponent, DcfHarnessChatIconComponent, GraphIoViewerComponent],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

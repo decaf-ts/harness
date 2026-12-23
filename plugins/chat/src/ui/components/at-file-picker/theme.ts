@@ -1,0 +1,80 @@
+/**
+ * @module harness-chat/ui/components/at-file-picker/theme
+ * @description Tailwind class slots of the harness `@` file picker.
+ * @summary Holds the class strings rendered by {@link DcfHarnessChatAtFilePickerComponent}. Every slot is a
+ * plain Tailwind class string with its `dark:` counterpart in the same string, and every colour
+ * comes from the library palette.
+ */
+import type { HarnessAtFileCandidate } from './at-file-picker.component';
+
+/**
+ * @description Tailwind class slots rendered by the `@` file picker.
+ * @summary Colors come from the palette (`gray-*`, `white`, `primary-*`, `error-*`); there is no
+ * off-palette hex. `row` and `rowActive` are complete alternatives so no hover utility competes
+ * with the active wash.
+ * @property {string} root - Panel surface, border, rounding, elevation, max height and transform origin.
+ * @property {string} header - Header row holding the small `at-file` label.
+ * @property {string} title - Small muted header label.
+ * @property {string} list - Scrollable listbox reset.
+ * @property {string} row - Default candidate row surface and hover.
+ * @property {string} rowActive - Active candidate row, a complete alternative to `row`.
+ * @property {string} icon - Leading folder/file icon tone.
+ * @property {string} name - Candidate name text.
+ * @property {string} status - Loading line.
+ * @property {string} error - Error line.
+ * @property {string} empty - Empty-state line.
+ * @property {string} truncated - Truncated-index note.
+ * @property {string} panelEnter - Enter animation class of the panel (fade plus rise from the composer).
+ * @property {string} panelLeave - Leave animation class of the panel (fade out).
+ * @property {string} stateEnter - Enter animation class of the loading, empty and error states.
+ * @interface IHarnessAtFilePickerTheme
+ * @memberOf module:harness-chat/ui/components/at-file-picker/theme
+ */
+export interface IHarnessAtFilePickerTheme {
+  readonly root: string;
+  readonly header: string;
+  readonly title: string;
+  readonly list: string;
+  readonly row: string;
+  readonly rowActive: string;
+  readonly icon: string;
+  readonly name: string;
+  readonly status: string;
+  readonly error: string;
+  readonly empty: string;
+  readonly truncated: string;
+  readonly panelEnter: string;
+  readonly panelLeave: string;
+  readonly stateEnter: string;
+}
+
+/**
+ * @description Theme of the `@` file picker.
+ * @summary `as const satisfies` keeps the class strings literal while the compiler enforces every
+ * slot of {@link IHarnessAtFilePickerTheme}.
+ * @const harnessAtFilePickerTheme
+ * @type {IHarnessAtFilePickerTheme}
+ * @memberOf module:harness-chat/ui/components/at-file-picker/theme
+ */
+export const harnessAtFilePickerTheme = {
+  root: 'origin-bottom flex max-h-64 w-full flex-col overflow-hidden rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg)] shadow-lg',
+  header: 'flex items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-3 py-1.5',
+  title: 'text-[length:calc(var(--dcf-font-size)*11/14)] font-[650] tracking-[0.02em] text-[var(--dcf-harness-fg-muted)]',
+  list: 'm-0 flex list-none flex-col overflow-y-auto p-1',
+  row: 'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-[var(--dcf-harness-fg)] transition-[background-color,transform] duration-100 ease-out hover:bg-[var(--dcf-harness-interactive-hover)]',
+  rowActive:
+    'flex cursor-pointer items-center gap-2 rounded-md bg-[var(--dcf-harness-interactive-active)] px-2 py-1.5 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-[var(--dcf-harness-fg)] transition-[background-color,transform] duration-100 ease-out hover:bg-[var(--dcf-harness-interactive-hover)]',
+  icon: 'shrink-0 text-[var(--dcf-harness-fg-muted)]',
+  name: 'min-w-0 truncate',
+  status: 'm-0 px-3 py-2 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-fg-muted)]',
+  error: 'm-0 px-3 py-2 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-color-text-danger)]',
+  empty: 'm-0 px-3 py-2 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-fg-muted)]',
+  truncated:
+    'm-0 border-t border-[var(--dcf-harness-color-border)] px-3 py-1.5 text-[length:calc(var(--dcf-font-size)*11.52/14)] text-[var(--dcf-harness-fg-muted)]',
+  panelEnter: 'animate-[dcfh-fade-rise_150ms_ease-out_both]',
+  panelLeave: 'animate-[dcfh-fade-out_100ms_ease-out_both]',
+  stateEnter: 'animate-[dcfh-fade-in_120ms_ease-out_both]',
+} as const satisfies IHarnessAtFilePickerTheme;
+
+/** One picker row projected from a ranked workspace entry. */
+export type { HarnessAtFileCandidate };

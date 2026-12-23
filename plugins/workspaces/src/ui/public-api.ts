@@ -5,5 +5,7 @@
 export { WorkspaceSettings } from "../shared/models/WorkspaceSettings";
 export { workspaceSettingsValues } from "../shared/settings";
 export type { WorkspaceSettingsField, WorkspaceSettingsValues } from "../shared/settings";
+export { DcfHarnessWorkspacesApprovalPinComponent } from "./components/approval-pin/approval-pin.component";
 export { WORKSPACE_SECTION } from "./helpers/settings-section";
 export type { WorkspaceSettingsApi, WorkspaceSettingsStore } from "./helpers/settings-section";
+export { DcfHarnessWorkspacesChatComponent } from "./components/chat/chat.component";

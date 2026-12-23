@@ -17,6 +17,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: Readonly<Omit<WorkspaceSettings, keyof 
   sidebarActions: "icons",
   workFolder: "workdocs/ai",
   turnRailThreshold: 5,
+  approvalPinHash: "",
 };
 
 /** Values the route answers and the screens read; the id, the default model and the timestamp are not. */

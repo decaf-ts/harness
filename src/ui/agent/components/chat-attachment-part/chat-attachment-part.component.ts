@@ -20,9 +20,9 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AgentChatAttachment } from '../../types';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
-import { safeMediaUrl } from '../../utils/agentMediaUrl';
+import type { AgentChatAttachment } from '@decaf-ts/harness-chat/shared';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
+import { safeMediaUrl } from '@decaf-ts/harness-chat/ui';
 import { chatAttachmentPartTheme } from './theme';
 import type { IChatAttachmentPartTheme } from './theme';
 import type { AttachmentPartKind } from './theme';
@@ -36,7 +36,7 @@ import type { AttachmentPartKind } from './theme';
 @Component({
   selector: 'ngx-decaf-chat-attachment-part',
   standalone: true,
-  imports: [CommonModule, DcfEmptyStateComponent, DcfImageComponent, DcfTranslatePipe, DcfChatIconComponent],
+  imports: [CommonModule, DcfEmptyStateComponent, DcfImageComponent, DcfTranslatePipe, DcfHarnessChatIconComponent],
   templateUrl: './chat-attachment-part.component.html',
   styleUrl: './chat-attachment-part.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

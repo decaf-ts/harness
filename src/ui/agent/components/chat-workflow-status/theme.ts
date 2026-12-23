@@ -1,4 +1,4 @@
-import type { AgentChatWorkflowStepStatus } from '../../types';
+import type { AgentChatWorkflowStepStatus } from '@decaf-ts/harness-chat/shared';
 
 /** Tailwind slots used by the workflow status component. */
 export interface IChatWorkflowStatusTheme {

@@ -1,0 +1,68 @@
+/**
+ * @module harness-chat/ui/components/chat/host
+ * @description What a page gives the chat.
+ * @summary The page owns the conversation settings and what happens to each action; the chat only draws them.
+ * The names and signatures are those of the service the Workspace page binds.
+ */
+import type { Signal } from "@angular/core";
+import type { TerminalInteractionSnapshot } from "@decaf-ts/for-angular/terminal";
+import type { SessionTurnProjection } from "@decaf-ts/harness/shared";
+import type { HarnessFilesSettings, HarnessWorkspaceIndex, WorkspaceApprovalMode } from "@harness/ui";
+import type { AgentChatModel, AgentChatModelFavorite, AgentChatStagedAttachment } from "../../../shared/types";
+
+/**
+ * @description State and actions of the conversation one chat shows
+ * @interface HarnessChatHost
+ */
+export interface HarnessChatHost {
+  /** Open session, or `null` before the first message. */
+  readonly sessionId: Signal<string | null>;
+  /** Whether the page's part at the end of the composer needs the whole row, as while it records. */
+  readonly composerEndExpanded: Signal<boolean>;
+  /** Changes when the command catalogue of another place applies, as the workspace of the page does. */
+  readonly catalogScope: Signal<string | null>;
+  /** Models offered by the provider catalogue. */
+  readonly models: Signal<AgentChatModel[]>;
+  readonly selectedModel: Signal<AgentChatModel | null>;
+  /** Reasoning effort id, or `null` for the provider default. */
+  readonly selectedEffort: Signal<string | null>;
+  readonly fastMode: Signal<boolean>;
+  readonly autoCompact: Signal<"auto" | "200k" | "1m">;
+  readonly favorites: Signal<AgentChatModelFavorite[]>;
+  /** Context reading of the last run, or `null`. */
+  readonly contextReading: Signal<{ used: number; window: number } | null>;
+  /** Whether no provider can answer; the chat then links to the providers settings. */
+  readonly noProvider: Signal<boolean>;
+  /** Messages waiting for the running turn. */
+  readonly queued: Signal<readonly { readonly id: string; readonly text: string }[]>;
+  /** Turns of the session with their usage. */
+  readonly turns: Signal<SessionTurnProjection[]>;
+  readonly approvalMode: Signal<WorkspaceApprovalMode | "read-only">;
+  /** Oldest pending approval of the session, or `null`. */
+  readonly pendingApproval: Signal<TerminalInteractionSnapshot | null>;
+  /** Secret an answer to an approval still needs, or `null`. */
+  readonly approvalSecret: Signal<"token" | "pin" | null>;
+
+  /** Sends one message, or queues it while a turn runs unless `interrupt`. Rejects when it is not taken. */
+  sendMessage(message: string, attachments?: AgentChatStagedAttachment[], interrupt?: boolean): Promise<void>;
+  /** Gives a new conversation its session before a write; `null` when there is none. */
+  adoptSession(): Promise<string | null>;
+  selectModel(model: AgentChatModel): void;
+  selectProvider(providerId: string): void;
+  selectEffort(effort: string | null): void;
+  selectFastMode(enabled: boolean): void;
+  selectAutoCompact(value: "auto" | "200k" | "1m"): void;
+  toggleFavorite(entry: AgentChatModelFavorite): void;
+  selectApprovalMode(mode: WorkspaceApprovalMode): void;
+  /** Resolves `true` when the answer was taken. */
+  answerApproval(id: string, approved: boolean, reason?: string): Promise<boolean>;
+  submitApprovalSecret(typed: string): void;
+  rollbackToMessage(sessionId: string, messageId: string): Promise<unknown>;
+  forkFromMessage(sessionId: string, messageId: string): Promise<unknown>;
+  refreshCommandTranscript(sessionId?: string | null): Promise<void>;
+  /** Settings of the `@path` mentions, or `null` when the page offers no file search. */
+  loadFileSettings(): Promise<HarnessFilesSettings | null>;
+  /** Files of one session, or of the default place without an id. */
+  loadFileIndex(sessionId?: string): Promise<HarnessWorkspaceIndex>;
+  openProviders(): void;
+}

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AngularEngineKeys, DcfIconComponent, NgxMediaService } from '@decaf-ts/for-angular';
 
-import type { AgentChatTrackerStatus } from '../../types';
+import type { AgentChatTrackerStatus } from '@decaf-ts/harness-chat/shared';
 import { DcfChatToolTrackerComponent } from './chat-tool-tracker.component';
 import { chatToolTrackerTheme } from './theme';
 

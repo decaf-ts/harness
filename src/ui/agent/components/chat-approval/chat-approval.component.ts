@@ -21,8 +21,8 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
-import type { AgentChatApprovalDenial, AgentChatApprovalResume, AgentChatApprovalStatus } from '../../types';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
+import type { AgentChatApprovalDenial, AgentChatApprovalResume, AgentChatApprovalStatus } from '@decaf-ts/harness-chat/shared';
 import { chatApprovalTheme } from './theme';
 
 /** Approval prompt for a suspended graph run; emits resume or denial decisions. */
@@ -32,7 +32,7 @@ import { chatApprovalTheme } from './theme';
   standalone: true,
   imports: [
     CommonModule,
-    DcfChatIconComponent,
+    DcfHarnessChatIconComponent,
     DcfButtonComponent,
     DcfEmptyStateComponent,
     DcfIconComponent,

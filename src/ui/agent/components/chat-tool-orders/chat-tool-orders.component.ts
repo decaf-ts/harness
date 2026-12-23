@@ -22,8 +22,8 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AgentChatOrder } from '../../types';
-import { safeMediaUrl } from '../../utils/agentMediaUrl';
+import type { AgentChatOrder } from '@decaf-ts/harness-chat/shared';
+import { safeMediaUrl } from '@decaf-ts/harness-chat/ui';
 import { chatToolOrdersTheme } from './theme';
 
 /**

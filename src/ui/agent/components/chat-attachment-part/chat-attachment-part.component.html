@@ -15,14 +15,14 @@
         />
       } @else {
         <div [ngClass]="theme.fallback" data-slot="fallback">
-          <ngx-decaf-chat-icon name="image" [size]="18" aria-hidden="true" />
+          <ngx-decaf-harness-chat-icon name="image" [size]="18" aria-hidden="true" />
           <span [ngClass]="theme.name">{{ attachment.name }}</span>
         </div>
       }
     } @else if (isText()) {
       <div [ngClass]="theme.text">
         <figcaption [ngClass]="theme.caption">
-          <ngx-decaf-chat-icon name="file" [size]="14" aria-hidden="true" />
+          <ngx-decaf-harness-chat-icon name="file" [size]="14" aria-hidden="true" />
           <span [ngClass]="theme.name">{{ attachment.name }}</span>
         </figcaption>
         @if (hasText()) {
@@ -37,7 +37,7 @@
       </div>
     } @else {
       <div [ngClass]="theme.fallback" data-slot="fallback">
-        <ngx-decaf-chat-icon name="file" [size]="18" aria-hidden="true" />
+        <ngx-decaf-harness-chat-icon name="file" [size]="18" aria-hidden="true" />
         <span [ngClass]="theme.name">{{ attachment.name }}</span>
         <span [ngClass]="theme.chip">{{ attachment.mime }}</span>
       </div>

@@ -28,12 +28,12 @@ function walk(rel: string, out: string[] = []): string[] {
 }
 
 describe("moved at-file components", () => {
-  it("C5 at-file components import from @harness/agent and none from the library agent entry", () => {
+  it("C5 at-file components take the fallback pipe from the library and none use the library agent entry", () => {
     for (const name of COMPONENTS) {
       const source = read(`${FILES_DIR}/components/${name}/${name}.component.ts`);
       expect({
         name,
-        importsPipe: /import\s*\{[^}]*\bAgentTranslateFallbackPipe\b[^}]*\}\s*from\s*['"]@harness\/agent['"]/s.test(
+        importsPipe: /import\s*\{[^}]*\bAgentTranslateFallbackPipe\b[^}]*\}\s*from\s*['"]@decaf-ts\/for-angular['"]/s.test(
           source
         ),
         libraryAgent: source.includes("@decaf-ts/for-angular/agent"),
@@ -43,7 +43,7 @@ describe("moved at-file components", () => {
       `${FILES_DIR}/components/at-file-composer/at-file-composer.component.ts`
     );
     expect(
-      /import\s*\{[^}]*\bDcfChatComposerComponent\b[^}]*\}\s*from\s*['"]@harness\/agent['"]/s.test(
+      /import\s*\{[^}]*\bDcfHarnessChatComposerComponent\b[^}]*\}\s*from\s*['"]@decaf-ts\/harness-chat\/ui['"]/s.test(
         composer
       )
     ).toBe(true);
@@ -58,7 +58,7 @@ describe("moved at-file components", () => {
     }
   });
 
-  it("C6 at-file composer binds the @harness/agent composer outputs and keeps its public outputs", () => {
+  it("C6 at-file composer binds the chat plugin composer outputs and keeps its public outputs", () => {
     const template = read(
       `${FILES_DIR}/components/at-file-composer/at-file-composer.component.html`
     );

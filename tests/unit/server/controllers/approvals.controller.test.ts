@@ -137,13 +137,13 @@ describe("ApprovalsController decision metadata hardening (SAA-4899/SAA-4904)", 
 
   it("rejects a reason longer than 512 characters with a 400 validation error and does not record it", async () => {
     const reason = "r".repeat(513);
-    expect(() =>
+    await expect(
       controller.respond(
         "approval-reason-too-long",
         { approved: true, reason },
         headers
       )
-    ).toThrow(
+    ).rejects.toThrow(
       expect.objectContaining({
         code: 400,
         message: expect.stringContaining("512"),
@@ -158,7 +158,7 @@ describe("ApprovalsController decision metadata hardening (SAA-4899/SAA-4904)", 
     const reason = "x".repeat(100_000);
     let thrown: unknown;
     try {
-      controller.respond(
+      await controller.respond(
         "approval-reason-huge",
         { approved: true, reason },
         headers

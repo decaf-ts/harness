@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AngularEngineKeys, DcfEmptyStateComponent, DcfIconComponent, NgxMediaService } from '@decaf-ts/for-angular';
-import type { AgentChatOrder } from '../../types';
+import type { AgentChatOrder } from '@decaf-ts/harness-chat/shared';
 import { DcfChatToolOrdersComponent } from './chat-tool-orders.component';
 import { chatToolOrdersTheme } from './theme';
 

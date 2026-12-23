@@ -49,7 +49,7 @@ skill `harness-settings`.
 `tests/unit/**/*.test.ts` (`npm run test:unit`): settings, for-os (fake module),
 loopback, models, graphics card, worker and choice of the engine (fake engine packages, fake
 installer). Angular specs beside `src/ui`: the mic button states, shortcut and Escape, the capture row; the empty
-seat keeps the disabled button (`src/ui/harness/workspaces/harness-workspace-chat` spec);
+seat keeps the disabled button (`plugins/workspaces/src/ui/components/chat` spec);
 `layout/VoiceLayoutModel.spec.ts` draws the whole settings section on a fake server;
 `helpers/dictation.spec.ts` the capture. The browser objects are faked in `helpers/fakes.ts`.
 No real microphone, model or network in a test.

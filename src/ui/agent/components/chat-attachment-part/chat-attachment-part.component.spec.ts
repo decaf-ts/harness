@@ -6,7 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
-import type { AgentChatAttachment } from '../../types';
+import type { AgentChatAttachment } from '@decaf-ts/harness-chat/shared';
 import { DcfChatAttachmentPartComponent } from './chat-attachment-part.component';
 import { chatAttachmentPartTheme } from './theme';
 import { hasUtility } from '../../../harness/testing/app-css';
@@ -278,7 +278,7 @@ describe('DcfChatAttachmentPartComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('ngx-decaf-empty-state')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('ngx-decaf-chat-icon')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('ngx-decaf-harness-chat-icon')).not.toBeNull();
     expect(fixture.nativeElement.querySelectorAll('button, select, input, textarea')).toHaveLength(0);
   });
 

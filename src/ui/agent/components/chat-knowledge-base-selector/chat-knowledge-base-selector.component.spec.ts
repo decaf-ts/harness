@@ -10,13 +10,13 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import type { Mock } from 'vitest';
 
-import { AGENT_CHAT_KNOWLEDGE_BASE_SOURCE } from '../../tokens/agent-chat.tokens';
+import { AGENT_CHAT_KNOWLEDGE_BASE_SOURCE } from '@decaf-ts/harness-chat/ui';
 import type {
   AgentChatKnowledgeBaseEntry,
   AgentChatKnowledgeBaseSource,
   AgentChatKnowledgeSource,
   AgentChatKnowledgeUpload,
-} from '../../types';
+} from '@decaf-ts/harness-chat/shared';
 import { DcfChatKnowledgeBaseSelectorComponent } from './chat-knowledge-base-selector.component';
 import { chatKnowledgeBaseSelectorTheme } from './theme';
 

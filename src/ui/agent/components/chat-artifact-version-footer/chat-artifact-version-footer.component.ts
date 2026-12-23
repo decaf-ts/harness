@@ -21,7 +21,7 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import type { AgentChatArtifactVersionEntry } from '../../types';
+import type { AgentChatArtifactVersionEntry } from '@decaf-ts/harness-chat/shared';
 import { chatArtifactVersionFooterTheme } from './theme';
 import type { IChatArtifactVersionFooterTheme } from './theme';
 

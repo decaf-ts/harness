@@ -7,12 +7,15 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { NgxTranslateService } from '@decaf-ts/for-angular';
-import { AgentChatService } from '@harness/agent';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HARNESS_CHAT_ENGINE } from './chat-engine';
+import { GenuiActionEvents } from '@harness/gen-ui';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
 import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
 import { registerNewSessionTarget } from './workspace-new-session.registry';
 import { WorkspaceService } from './workspace.service';
+import { mergeActionTranscript, mergeCommandTranscript, sessionTranscript } from './harness-session-transcript';
+import type { HarnessChatEngine } from './chat-engine';
 
 const TABS = [
   { sessionId: 'before', title: 'Before' },
@@ -38,6 +41,7 @@ describe('WorkspaceService fork and rewind', () => {
     selectSessionPermission: vi.fn(),
     sessionApprovals: vi.fn(),
     respondApproval: vi.fn(),
+    approvalAccess: vi.fn(),
     forkSession: vi.fn(),
     rewindSession: vi.fn(),
   };
@@ -57,6 +61,7 @@ describe('WorkspaceService fork and rewind', () => {
     api.selectSessionPermission.mockReset();
     api.sessionApprovals.mockReset().mockResolvedValue([]);
     api.respondApproval.mockReset().mockResolvedValue({});
+    api.approvalAccess.mockReset().mockResolvedValue({ secret: 'token' });
     api.forkSession.mockReset().mockResolvedValue({ sessionId: 'child' });
     api.rewindSession.mockReset().mockResolvedValue({ childSessionId: 'child' });
     error = signal<string | null>(null);
@@ -67,8 +72,8 @@ describe('WorkspaceService fork and rewind', () => {
         { provide: HARNESS_PROVIDERS_API, useValue: api },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
         {
-          provide: AgentChatService,
-          useValue: { running: signal(false), error, reset: vi.fn(), configure: vi.fn() },
+          provide: HARNESS_CHAT_ENGINE,
+          useValue: { running: signal(false), error, reset: vi.fn(), configure: vi.fn(), transcript: () => null },
         },
       ],
     });
@@ -79,20 +84,44 @@ describe('WorkspaceService fork and rewind', () => {
     service.openTabs.set(TABS);
   });
 
-  it('shows the mode the server applies, and asks for the token to widen it', async () => {
+  // A typed token is kept for the tab: without this it reaches the specs that run after in the same worker.
+  afterEach(() => {
+    sessionStorage.clear();
+    delete (globalThis as Record<string, unknown>)['HARNESS_APPROVAL_TOKEN'];
+  });
+
+  it('shows the mode the server applies, and asks for what the server wants to widen it', async () => {
     api.selectSessionPermission.mockRejectedValueOnce({ code: 401 });
     service.selectApprovalMode('full');
-    await vi.waitFor(() => expect(service.approvalTokenNeeded()).toBe(true));
+    await vi.waitFor(() => expect(service.approvalSecret()).toBe('token'));
     expect(service.approvalMode()).toBe('edits');
 
     api.selectSessionPermission.mockResolvedValueOnce({ mode: 'full', enforced: false });
-    service.submitApprovalToken('secret');
+    service.submitApprovalSecret('secret');
     await vi.waitFor(() => expect(service.approvalMode()).toBe('full'));
     expect(api.selectSessionPermission).toHaveBeenLastCalledWith('source', 'full');
   });
 
+  it('repeats a widening with the PIN for that call only, and says why a wrong one failed', async () => {
+    api.approvalAccess.mockResolvedValue({ secret: 'pin' });
+    api.selectSessionPermission.mockRejectedValueOnce({ code: 401 });
+    service.selectApprovalMode('full');
+    await vi.waitFor(() => expect(service.approvalSecret()).toBe('pin'));
+
+    api.selectSessionPermission.mockRejectedValueOnce({ code: 401, message: 'Wrong PIN' });
+    service.submitApprovalSecret('0000');
+    await vi.waitFor(() => expect(error()).toBe('Wrong PIN'));
+    expect(service.approvalSecret()).toBe('pin');
+
+    api.selectSessionPermission.mockResolvedValueOnce({ mode: 'full', enforced: false });
+    service.submitApprovalSecret('4821');
+    await vi.waitFor(() => expect(service.approvalMode()).toBe('full'));
+    expect(api.selectSessionPermission).toHaveBeenLastCalledWith('source', 'full', { credential: { pin: '4821' } });
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain('4821');
+  });
+
   it('applies the default mode with the first message of a new conversation, and only there', async () => {
-    const chat = TestBed.inject(AgentChatService) as unknown as { send: ReturnType<typeof vi.fn>; sessionId?: string };
+    const chat = TestBed.inject(HARNESS_CHAT_ENGINE) as unknown as { send: ReturnType<typeof vi.fn>; sessionId?: string };
     chat.send = vi.fn().mockResolvedValue(undefined);
     api.selectSessionPermission.mockImplementation(async (_id: string, mode: string) => ({ mode, enforced: true }));
     service.setNewSessionMode('agent');
@@ -117,7 +146,7 @@ describe('WorkspaceService fork and rewind', () => {
   });
 
   it('queues a message during a turn, or stops the turn and sends it next', async () => {
-    const chat = TestBed.inject(AgentChatService) as unknown as { cancel: ReturnType<typeof vi.fn>; running: ReturnType<typeof signal<boolean>> };
+    const chat = TestBed.inject(HARNESS_CHAT_ENGINE) as unknown as { cancel: ReturnType<typeof vi.fn>; running: ReturnType<typeof signal<boolean>> };
     chat.cancel = vi.fn().mockResolvedValue(undefined);
     chat.running.set(true);
     await service.sendMessage('later');
@@ -130,20 +159,20 @@ describe('WorkspaceService fork and rewind', () => {
   it('never applies the waiting mode to a conversation opened after the request', async () => {
     api.selectSessionPermission.mockRejectedValue({ code: 401 });
     service.selectApprovalMode('full');
-    await vi.waitFor(() => expect(service.approvalTokenNeeded()).toBe(true));
+    await vi.waitFor(() => expect(service.approvalSecret()).toBe('token'));
     api.selectSessionPermission.mockClear();
 
     service.activeSessionId.set('child');
-    service.submitApprovalToken('secret');
+    service.submitApprovalSecret('secret');
     expect(api.selectSessionPermission).not.toHaveBeenCalled();
     TestBed.tick();
-    expect(service.approvalTokenNeeded()).toBe(false);
+    expect(service.approvalSecret()).toBeNull();
 
     service.activeSessionId.set('source');
     service.selectApprovalMode('full');
     service.activeSessionId.set('child');
     await new Promise((resolve) => setTimeout(resolve));
-    expect(service.approvalTokenNeeded()).toBe(false);
+    expect(service.approvalSecret()).toBeNull();
   });
 
   it('keeps the answer of a selection when the mode is read while it is on its way', async () => {
@@ -154,7 +183,7 @@ describe('WorkspaceService fork and rewind', () => {
     api.selectSessionPermission.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     service.selectApprovalMode('agent');
     // The server still answers the old mode until the selection is stored.
-    const chat = TestBed.inject(AgentChatService);
+    const chat = TestBed.inject(HARNESS_CHAT_ENGINE);
     (chat.running as ReturnType<typeof signal<boolean>>).set(true);
     TestBed.tick();
     (chat.running as ReturnType<typeof signal<boolean>>).set(false);
@@ -204,6 +233,15 @@ describe('WorkspaceService fork and rewind', () => {
     expect(api.respondApproval).toHaveBeenCalledWith('a1', { approved: true });
   });
 
+  it('sends the text of a denial as its reason, within the limit of the server', async () => {
+    api.sessionApprovals.mockResolvedValue([{ id: 'a1', tool: 'shell', args: {}, createdAt: 1 }]);
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.pendingApproval()?.id).toBe('a1'));
+
+    await expect(service.answerApproval('a1', false, 'x'.repeat(600))).resolves.toBe(true);
+    expect(api.respondApproval).toHaveBeenCalledWith('a1', { approved: false, reason: 'x'.repeat(512) });
+  });
+
   it('opens a fork in its own tab and switches to it', async () => {
     await expect(service.forkFromMessage('source', 'message')).resolves.toBe('child');
 
@@ -236,7 +274,7 @@ describe('WorkspaceService fork and rewind', () => {
     expect(draft).toBeTruthy();
     expect(service.activeSessionId()).toBeNull();
     expect(service.openTabs()).toEqual([]);
-    expect(TestBed.inject(AgentChatService).configure).toHaveBeenLastCalledWith({ sessionId: draft });
+    expect(TestBed.inject(HARNESS_CHAT_ENGINE).configure).toHaveBeenLastCalledWith({ sessionId: draft });
     await service.selectWorkspace('ws-1');
     await service.selectWorkspace('ws-2');
     expect(service.draftSessionId()).toBe(draft);
@@ -276,7 +314,7 @@ describe('WorkspaceService fork and rewind', () => {
     TestBed.tick();
     expect(service.selectedModel()).toEqual(beta);
 
-    const chat = TestBed.inject(AgentChatService);
+    const chat = TestBed.inject(HARNESS_CHAT_ENGINE);
     (chat.running as ReturnType<typeof signal<boolean>>).set(true);
     await service.sendMessage('later');
     service.selectModel(alpha);
@@ -369,5 +407,136 @@ describe('WorkspaceService fork and rewind', () => {
     own.models = ['y'];
     await service.refresh();
     expect(service.modelSelection()).toEqual({ provider: 'p', model: 'y' });
+  });
+});
+
+describe('WorkspaceService and the chat engine', () => {
+  const event = (seq: number, type: string, payload: Record<string, unknown>) =>
+    ({ id: `s:${seq}`, sessionId: 's', seq, type, payload, ts: seq });
+  const reopened = [event(1, 'user/message', { id: 'u1', content: 'hello' })];
+  const command = [
+    event(2, 'command/run', { commandId: 'c1', name: 'compact' }),
+    event(3, 'command/done', { commandId: 'c1', result: { kind: 'text', text: 'done' } }),
+  ];
+  const action = [event(4, 'genui/action', { id: 'a1' }), event(5, 'user/message', { id: 'u2', content: 'clicked' })];
+  let messages: unknown[];
+  let transcript: { messages: unknown[] } | null;
+  const engine = {
+    running: signal(false),
+    error: signal<string | null>(null),
+    sessionId: 'engine-session',
+    configure: vi.fn(),
+    send: vi.fn(async () => undefined),
+    cancel: vi.fn(async () => undefined),
+    reset: vi.fn(),
+    transcript: () => transcript,
+  };
+  const api = {
+    history: vi.fn(),
+    startEventStream: vi.fn(),
+    branch: vi.fn(async () => ({ branch: null })),
+    terminalInteractions: vi.fn(async () => []),
+    sessionPermission: vi.fn(async () => ({ mode: 'edits', enforced: true })),
+    sessionApprovals: vi.fn(async () => []),
+    listWorkspaces: vi.fn(async () => []),
+    listSessions: vi.fn(async () => []),
+  };
+  let service: WorkspaceService;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    messages = [];
+    transcript = {
+      get messages() {
+        return messages;
+      },
+      set messages(value: unknown[]) {
+        messages = value;
+      },
+    };
+    engine.running.set(false);
+    engine.error.set(null);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: HARNESS_WORKSPACE_API, useValue: api },
+        { provide: HARNESS_PROVIDERS_API, useValue: api },
+        { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
+        { provide: HARNESS_CHAT_ENGINE, useValue: engine as unknown as HarnessChatEngine },
+      ],
+    });
+    service = TestBed.inject(WorkspaceService);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  });
+
+  it('C1 the workspace service drives the chat through HARNESS_CHAT_ENGINE', async () => {
+    api.history.mockResolvedValue([]);
+    await service.openSession('s', 'Title', 'ws-1');
+    expect(engine.reset).toHaveBeenCalledWith();
+    expect(engine.configure).toHaveBeenLastCalledWith({ sessionId: 's' });
+    await service.sendMessage('hello');
+    expect(engine.send).toHaveBeenLastCalledWith('hello', [], [], undefined);
+    engine.running.set(true);
+    await service.sendMessage('now', [], true);
+    expect(engine.cancel).toHaveBeenCalledWith();
+
+    // With no active session the chat's own session id is the conversation that is adopted.
+    engine.running.set(false);
+    service.activeSessionId.set(null);
+    await expect(service.adoptSession()).resolves.toBe('engine-session');
+    // A rollback the log cannot resolve is reported on the chat.
+    await expect(service.rollbackToMessage('s', 'unknown')).resolves.toBeNull();
+    expect(engine.error()).toBe('harness.workspace.chat.error.rollback_unavailable');
+  });
+
+  it('C3 transcript writes: reopened session, command, generated UI action, running chat, no transcript', async () => {
+    api.history.mockResolvedValue(reopened);
+    await service.openSession('s', 'Title', 'ws-1');
+    await vi.waitFor(() => expect(messages).toEqual(sessionTranscript(reopened).messages));
+    expect(messages.length).toBeGreaterThan(0);
+
+    let before = messages;
+    api.history.mockResolvedValue([...reopened, ...command]);
+    await service.refreshCommandTranscript('s');
+    expect(messages).toEqual(mergeCommandTranscript([...reopened, ...command], before as never));
+    expect(messages.length).toBeGreaterThan(before.length);
+
+    before = messages;
+    api.history.mockResolvedValue([...reopened, ...action]);
+    api.startEventStream.mockImplementation((_id: string, handlers: { onFrame: (frame: unknown) => void }) => {
+      queueMicrotask(() => handlers.onFrame({ channel: 'session/event', data: event(6, 'turn/end', {}) }) );
+      return { controller: new AbortController(), ready: Promise.resolve() };
+    });
+    TestBed.inject(GenuiActionEvents).notify({ sessionId: 's' } as never);
+    TestBed.tick();
+    await vi.waitFor(() => expect(messages.length).toBeGreaterThan(before.length));
+    expect(messages).toEqual(mergeActionTranscript([...reopened, ...action], before as never));
+
+    before = messages;
+    engine.running.set(true);
+    api.history.mockResolvedValue([...reopened, event(7, 'command/run', { commandId: 'c2', name: 'x' })]);
+    await service.refreshCommandTranscript('s');
+    await service.openSession('s', 'Title', 'ws-1');
+    expect(messages).toBe(before);
+
+    const actionFinished = async () => {
+      const reads = api.history.mock.calls.length;
+      api.history.mockResolvedValue([...reopened, ...action, event(8, 'user/message', { id: 'u3', content: 'again' })]);
+      TestBed.inject(GenuiActionEvents).notify({ sessionId: 's' } as never);
+      TestBed.tick();
+      await vi.waitFor(() => expect(api.history.mock.calls.length).toBeGreaterThan(reads));
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    await actionFinished();
+    expect(messages).toBe(before);
+
+    engine.running.set(false);
+    transcript = null;
+    await expect(service.refreshCommandTranscript('s')).resolves.toBeUndefined();
+    expect(engine.error()).toBeNull();
+    expect(messages).toBe(before);
+    await actionFinished();
+    expect(engine.error()).toBeNull();
+    expect(messages).toBe(before);
   });
 });

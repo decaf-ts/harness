@@ -10,7 +10,7 @@
       [ngClass]="kindState()"
       [attr.data-kind]="resolvedKind()"
     >
-      <ngx-decaf-chat-icon [name]="kindIcon()" [size]="14" [className]="theme.icon" />
+      <ngx-decaf-harness-chat-icon [name]="kindIcon()" [size]="14" [className]="theme.icon" />
       {{ kindLabelKey() | translate }}
     </span>
     <h3 [class]="theme.title" data-slot="title">
@@ -19,7 +19,7 @@
     <div [class]="theme.actions">
       <ng-content select="[artifact-actions]" />
       <span [class]="theme.visibility" [attr.data-visibility]="resolvedVisibility()">
-        <ngx-decaf-chat-icon [name]="visibilityIcon()" [size]="12" [className]="theme.icon" />
+        <ngx-decaf-harness-chat-icon [name]="visibilityIcon()" [size]="12" [className]="theme.icon" />
         {{ visibilityLabelKey() | translate }}
       </span>
       @if (closable()) {
@@ -30,7 +30,7 @@
           type="button"
           (clickEvent)="handleCloseArtifact()"
         >
-          <ngx-decaf-chat-icon name="x" [size]="15" />
+          <ngx-decaf-harness-chat-icon name="x" [size]="15" />
         </ngx-decaf-button>
       }
     </div>
@@ -63,7 +63,7 @@
 
   @if (streaming()) {
     <footer [class]="theme.footer" data-slot="footer" aria-live="polite">
-      <ngx-decaf-chat-icon name="loader" [size]="13" [className]="theme.icon" />
+      <ngx-decaf-harness-chat-icon name="loader" [size]="13" [className]="theme.icon" />
       {{ 'component.agent.artifact.streaming' | translate }}
     </footer>
   }

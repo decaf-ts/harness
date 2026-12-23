@@ -46,14 +46,15 @@ Version 2 is the standard manifest:
 | `reference` | no | `true` marks an example to copy. Scanning a folder skips it, so it is never installed or listed; only a directory given in `pluginDirs` loads it. A copy must remove it. |
 | `bundles` | v1 | Legacy list of imperative bundle entrypoints. Supported as an escape hatch. |
 
-The 27 shipped packages under `plugins/*` are working v2 examples. They split
+The shipped packages under `plugins/*` are working v2 examples. They split
 into the six parity capability ports (`terminal`, `workflow`, `files`, `gen-ui`,
 `memory`, `modlens`), the merged `creator` skill plugin, the backend-only
 `office` tools plugin, extension surfaces (`audit`, `inbox`, `projects`,
 `workspaces`, `usage`, `runners`, `studio-agents`, `studio-workflows`, `evals`,
 `extensions-marketplace`, `board`, `board-github`, `board-jira`), AI-plane and
 session plugins (`browser`, `providers`, `rewind`, `session-auto-resume`,
-`sandbox-bwrap`, `voice`), and `dummy`, a reference to copy that is never installed (`reference`). All use `apiVersion: 2`; most
+`sandbox-bwrap`, `voice`), the `chat`, `core`, `git`, `commands`, `skills`,
+`hooks`, `webhook` and `open-with` plugins, and `dummy`, a reference to copy that is never installed (`reference`). All use `apiVersion: 2`; most
 point at `entry: "./lib/esm/index.js"`, while `browser`, `creator`, and `dummy`
 build to `entry: "./dist/index.js"`. For what each package adds and how to
 enable it, see the [plugin catalog](./plugin-catalog.md).
@@ -633,4 +634,6 @@ builds.
 - `plugins/providers`, `plugins/rewind`, `plugins/session-auto-resume`,
   `plugins/sandbox-bwrap` — providers, rewind, restart recovery, and OS
   sandboxing.
+- `plugins/chat` — the chat, on and locked: components, services and tokens;
+  no table, route or tool.
 - `plugins/voice` — voice dictation for the chat composer, off by default.

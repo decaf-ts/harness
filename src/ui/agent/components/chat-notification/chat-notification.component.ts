@@ -23,8 +23,8 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
-import type { AgentChatNotification, AgentChatNotificationSeverity } from '../../types';
+import { DcfHarnessChatIconComponent } from '@decaf-ts/harness-chat/ui';
+import type { AgentChatNotification, AgentChatNotificationSeverity } from '@decaf-ts/harness-chat/shared';
 import { chatNotificationTheme } from './theme';
 import type { IChatNotificationTheme } from './theme';
 
@@ -41,7 +41,7 @@ const SEVERITY_ICONS: Record<AgentChatNotificationSeverity, string> = {
 @Component({
   selector: 'ngx-decaf-chat-notification',
   standalone: true,
-  imports: [CommonModule, DcfChatIconComponent, DcfButtonComponent, DcfIconComponent, DcfTranslatePipe],
+  imports: [CommonModule, DcfHarnessChatIconComponent, DcfButtonComponent, DcfIconComponent, DcfTranslatePipe],
   templateUrl: './chat-notification.component.html',
   styleUrl: './chat-notification.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

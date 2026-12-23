@@ -164,6 +164,8 @@ describe('the tab of the CLIs', () => {
     await settle();
   };
 
+  const row = (id: string): HTMLButtonElement | null => find<HTMLButtonElement>(`[data-testid="cli-row-${id}"] button`);
+
   async function mount(): Promise<void> {
     fixture = TestBed.createComponent(DcfHarnessProvidersTabsComponent);
     document.body.appendChild(fixture.nativeElement);
@@ -175,6 +177,8 @@ describe('the tab of the CLIs', () => {
     stored = view(more);
     await mount();
     tabs()[1].click();
+    await until(() => expect(row('claude')).not.toBeNull());
+    await click('cli-row-claude');
     await until(() => expect(find('ngx-decaf-renderer[dcfHarnessProvidersCli] form [name="timeLimit"]')).not.toBeNull());
     find('ngx-decaf-renderer[dcfHarnessProvidersCli]')!.setAttribute('data-testid', 'cli-tab');
     await until(() => expect(field('timeLimit').value).toBe(String(stored.timeLimit)));
@@ -194,29 +198,28 @@ describe('the tab of the CLIs', () => {
     expect(find('ngx-decaf-harness-providers-quota')).toBeNull();
   });
 
-  it('C52 draws the list and the selected program', async () => {
+  it('C52 draws one row for each program, closed until it is chosen', async () => {
+    stored = view();
+    await mount();
+    tabs()[1].click();
+    await until(() => expect(row('claude')).not.toBeNull());
+    expect(row('claude')!.textContent).toContain('Claude Code');
+    expect(row('claude')!.querySelector('[data-status]')!.getAttribute('data-status')).toBe('ready');
+    expect(row('claude')!.textContent).toContain(en['harness'].ai.providers.status.ready);
+    expect(row('claude')!.getAttribute('aria-expanded')).toBe('false');
+    expect(find('[data-testid="cli-panel"]')).toBeNull();
+    fixture.destroy();
+    document.body.replaceChildren();
+
     await open();
     const panel = find('[data-testid="cli-tab"]')!;
-    const item = panel.querySelector<HTMLElement>('[data-testid="provider-tab-claude"]')!;
-    expect(item.textContent).toContain('Claude Code');
-    expect(item.querySelector('ngx-decaf-icon')).not.toBeNull();
-    expect(item.querySelector('[data-status]')!.getAttribute('data-status')).toBe('ready');
-    expect(item.textContent).toContain(en['harness'].ai.providers.status.ready);
-    expect(panel.querySelector('[role="tablist"][aria-orientation="vertical"]')!.getAttribute('aria-label')).toBe(text.listTitle);
-
-    // One column of four for the list, three for the selected one; one over the other when narrow.
-    const column = panel.querySelector('ngx-decaf-harness-providers-list')!.closest('ngx-decaf-col')!;
-    const [left, right] = [...column.parentElement!.children];
-    expect(left).toBe(column);
-    expect(left.classList).toContain('dcf-width-1-4@m');
-    expect(right.classList).toContain('dcf-width-3-4@m');
-
-    const parts = [
-      right.querySelector('[data-testid="provider-name"]')!,
-      right.querySelector('form')!,
-      right.querySelector('[data-testid="cli-quota"]')!,
-      right.querySelector('[data-testid="provider-models"]')!,
-    ];
+    expect(row('claude')!.getAttribute('aria-expanded')).toBe('true');
+    expect(find(`[id="${row('claude')!.getAttribute('aria-controls')}"]`)!.getAttribute('aria-label')).toBe('Claude Code');
+    // The row names the program: no second title inside it.
+    expect(panel.querySelector('[data-testid="provider-name"]')).toBeNull();
+    const parts = ['[data-testid="provider-fact"]', 'form', '[data-testid="cli-quota"]', '[data-testid="provider-models"]'].map(
+      (selector) => panel.querySelector(`[data-testid="cli-panel"] ${selector}`)!,
+    );
     for (const [index, part] of parts.slice(1).entries())
       expect(parts[index].compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
@@ -227,9 +230,9 @@ describe('the tab of the CLIs', () => {
     expect(panel.querySelector('[data-testid="provider-menu"]')).toBeNull();
     await until(() => expect(all('[data-testid="cli-quota-row"]')).toHaveLength(3));
     const rows = all('[data-testid="cli-quota-row"]').map((row) => row.textContent!.replace(/\s+/g, ' ').trim());
-    expect(rows[0]).toContain('5 hours 40% used resets');
-    expect(rows[1]).toBe('Week 10% used');
-    expect(rows[2]).toBe('Week, Large 5% used');
+    expect(rows[0]).toMatch(/^5 hours ?40% used ?resets /);
+    expect(rows[1]).toMatch(/^Week ?10% used$/);
+    expect(rows[2]).toMatch(/^Week, Large ?5% used$/);
     const bars = all('[data-testid="cli-quota-row"] [role="progressbar"]');
     expect(bars.map((bar) => bar.getAttribute('aria-valuenow'))).toEqual(['40', '10', '5']);
     expect(bars[2].getAttribute('aria-label')).toBe('Week, Large');
@@ -240,11 +243,10 @@ describe('the tab of the CLIs', () => {
     await open();
     const helpOf = (catalog: typeof en) => {
       const help = catalog['harness'].ai.cli.help;
-      return [help.on, help.command, help.isolated, help.way, help.mcpServers, help.environment, help.timeLimit, help.profile, help.token, help.newProfile];
+      return [help.on, help.command, help.isolated, help.way, help.mcpServers, help.environment, help.timeLimit, help.profile, help.token, help.newProfile, help.quota, help.models];
     };
     const shown = () => all('[data-testid="cli-tab"] [data-testid="settings-item-helper"]').map((help) => help.textContent!.trim());
     await until(() => expect(shown()).toEqual(helpOf(en)));
-    for (const help of [en['harness'].ai.cli.help.quota, en['harness'].ai.cli.help.models]) expect(root().textContent).toContain(help);
     expect(en['harness'].ai.cli.help.isolated).toContain('runs without asking');
 
     // Each control is named by its label and described by its help.
@@ -403,6 +405,38 @@ describe('the tab of the CLIs', () => {
     await until(() => expect(document.activeElement).toBe(find('input[name="cli-new-profile"]')));
   });
 
+  it('keeps one row open, saves to its own program and fills it again', async () => {
+    const other = view({ id: 'other', label: 'Other CLI', command: '/opt/other' });
+    cli['list'].mockImplementation(async () => [stored, other]);
+    cli['get'].mockImplementation(async (id: string) => (id === 'other' ? other : stored));
+    await open();
+    expect(all('[data-testid="cli-panel"]')).toHaveLength(1);
+    // Typed and not left: opening another row saves it to the first program.
+    field('command').value = '/opt/tool';
+    field('command').dispatchEvent(new Event('input', { bubbles: true }));
+    await click('cli-row-other');
+    expect(cli['update']).toHaveBeenCalledExactlyOnceWith('claude', { command: '/opt/tool' });
+    const shown = () => find<HTMLInputElement>('[data-testid="cli-panel"] form [name="command"]')!;
+    await until(() => expect(shown().value).toBe('/opt/other'));
+    expect(all('[data-testid="cli-panel"]')).toHaveLength(1);
+    expect(row('claude')!.getAttribute('aria-expanded')).toBe('false');
+
+    // Closed, the refresh button still reads the programs.
+    await click('cli-row-other');
+    expect(find('[data-testid="cli-panel"]')).toBeNull();
+    const reads = cli['list'].mock.calls.length;
+    [...all('button')].find((button) => button.textContent!.trim() === text.refresh)!.click();
+    await settle();
+    expect(cli['list']).toHaveBeenCalledTimes(reads + 1);
+    expect(find('[data-testid="cli-panel"]')).toBeNull();
+
+    // Opened again, it shows what was saved and still saves by itself.
+    await click('cli-row-claude');
+    await until(() => expect(shown().value).toBe('/opt/tool'));
+    await type(shown(), '/opt/next');
+    expect(cli['update']).toHaveBeenLastCalledWith('claude', { command: '/opt/next' });
+  });
+
   it('C57 reuses the parts that exist', () => {
     const folder = join(process.cwd(), '../../plugins/providers/src/cli/ui');
     const sources = readdirSync(folder, { recursive: true, encoding: 'utf8' })
@@ -416,17 +450,18 @@ describe('the tab of the CLIs', () => {
     );
     const named = (match: (from: string) => boolean) => [...new Set(imports.filter(({ from }) => match(from)).flatMap(({ names }) => names))].sort();
 
-    // The layout, list, header and models of the providers plugin.
-    expect(named((from) => from.includes('/ui/components/'))).toEqual(
-      expect.arrayContaining(['DcfHarnessProvidersListComponent', 'DcfHarnessProvidersModelsComponent', 'DcfHarnessProvidersPaneComponent']),
-    );
+    // The header and models of the providers plugin.
+    expect(named((from) => from.includes('/ui/components/'))).toEqual(['DcfHarnessProvidersModelsComponent', 'DcfHarnessProvidersPaneComponent']);
     // The settings item of the core plugin, with the save queue of the settings.
-    expect(named((from) => from === '@decaf-ts/harness-core/ui')).toEqual(['DcfHarnessSettingsItemComponent', 'DcfHarnessSettingsSaveQueueService', 'harnessSettingsCardSurfaceClass', 'withinLimit']);
+    expect(named((from) => from === '@decaf-ts/harness-core/ui')).toEqual(['DcfHarnessSettingsCardComponent', 'DcfHarnessSettingsEmptyComponent', 'DcfHarnessSettingsFormComponent', 'DcfHarnessSettingsItemComponent', 'DcfHarnessSettingsSaveQueueService', 'harnessSettingsRowTheme', 'withinLimit']);
     // The progress bar of the library.
     expect(named((from) => from === '@decaf-ts/for-angular')).toContain('DcfProgressComponent');
-    const allowed = /^(@angular\/(core|forms)|rxjs|@ngx-translate\/core|@decaf-ts\/(for-angular|ui-decorators|decorator-validation|harness-core\/ui)|@harness\/(ui|slots)|\.\.?\/)/;
+    const allowed = /^(@angular\/(core|forms)|rxjs|@ngx-translate\/core|@decaf-ts\/(for-angular|ui-decorators|decorator-validation|harness-core\/ui|harness-chat\/shared)|@angular\/common|@harness\/(agent|ui|slots)|\.\.?\/)/;
     expect(imports.map(({ from }) => from).filter((from) => !allowed.test(from))).toEqual([]);
-    // The only new component: the rows of the quota.
-    expect(sources.filter(({ source }) => source.includes('@Component(')).map(({ file }) => file)).toEqual(['components/quota/quota.component.ts']);
+    // The only new components: the collapsible rows and the rows of the quota.
+    expect(sources.filter(({ source }) => source.includes('@Component(')).map(({ file }) => file).sort()).toEqual([
+      'components/accordion/accordion.component.ts',
+      'components/quota/quota.component.ts',
+    ]);
   });
 });

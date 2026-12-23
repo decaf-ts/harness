@@ -10,12 +10,12 @@ import {
   output,
   untracked,
 } from "@angular/core";
-import { AgentTranslateFallbackPipe } from "../../../agent";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
   Dynamic,
   NgxMediaService,
+  AgentTranslateFallbackPipe,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type { IHarnessRecoveryCardTheme } from "./theme";

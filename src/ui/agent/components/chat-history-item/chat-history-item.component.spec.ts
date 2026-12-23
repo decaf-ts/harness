@@ -11,7 +11,7 @@ import {
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 
-import type { AgentChatHistoryEntry } from '../../types';
+import type { AgentChatHistoryEntry } from '@decaf-ts/harness-chat/shared';
 import { DcfChatHistoryItemComponent } from './chat-history-item.component';
 import { chatHistoryItemTheme } from './theme';
 import { hasUtility } from '../../../harness/testing/app-css';

@@ -2,7 +2,7 @@
   [attr.data-status]="resolvedStatus()"
   [attr.aria-label]="('component.agent.chat_nested_agent.title' | translate) + (name() ? ' — ' + name() : '')">
   <header [ngClass]="theme.header">
-    <span [ngClass]="theme.icon" aria-hidden="true"><ngx-decaf-chat-icon name="bot" [size]="15" /></span>
+    <span [ngClass]="theme.icon" aria-hidden="true"><ngx-decaf-harness-chat-icon name="bot" [size]="15" /></span>
     <div [ngClass]="theme.heading">
       <span [ngClass]="theme.name" data-slot="name">{{ name() || ('component.agent.chat_nested_agent.title' | translate) }}</span>
       @if (runId()) { <span [ngClass]="theme.run" data-slot="run">{{ runId() }}</span> }
@@ -12,7 +12,7 @@
       @if (resolvedStatus() === 'running' || resolvedStatus() === 'waiting') {
         <ngx-decaf-spinner name="dots" size="small" [label]="('component.agent.chat_nested_agent.status.' + resolvedStatus()) | translate" />
       } @else {
-        @if (statusIcon()) { <ngx-decaf-chat-icon [name]="statusIcon()" [size]="14" /> }
+        @if (statusIcon()) { <ngx-decaf-harness-chat-icon [name]="statusIcon()" [size]="14" /> }
       }
     </span>
     <span [ngClass]="theme.chip" data-slot="chip">{{ ('component.agent.chat_nested_agent.status.' + resolvedStatus()) | translate }}</span>

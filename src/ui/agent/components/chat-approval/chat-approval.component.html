@@ -1,7 +1,7 @@
 <section [ngClass]="elementClass()" data-tool-call-suspended="true" [attr.data-status]="resolvedStatus()"
   [attr.aria-label]="'component.agent.chat_approval.title' | translate">
   <header [ngClass]="theme.header" data-slot="header">
-    <ngx-decaf-chat-icon name="info" [size]="16" aria-hidden="true" />
+    <ngx-decaf-harness-chat-icon name="info" [size]="16" aria-hidden="true" />
     <div [ngClass]="theme.heading" data-slot="heading">
       <h3 [ngClass]="theme.title" data-slot="title">{{ 'component.agent.chat_approval.title' | translate }}</h3>
       @if (toolName()) { <span [ngClass]="theme.tool" data-slot="tool">{{ toolName() }}</span> }
@@ -14,7 +14,7 @@
     @if (hasPayload()) {
       <pre [ngClass]="theme.json" data-slot="json" tabindex="0" [attr.aria-label]="'component.agent.chat_approval.payload' | translate">{{ stringify(payload()) }}</pre>
     } @else {
-      <div [ngClass]="theme.emptyPayload" data-slot="empty-payload"><ngx-decaf-empty-state [title]="'component.agent.chat_approval.empty_payload' | translate" [showIcon]="false" [translatable]="false" /></div>
+      <div [ngClass]="theme.emptyPayload" data-slot="empty-payload"><ngx-decaf-empty-state [className]="theme.emptyState" [title]="'component.agent.chat_approval.empty_payload' | translate" [showIcon]="false" [translatable]="false" /></div>
     }
   </div>
   <div [ngClass]="theme.actions" data-slot="actions" role="group" [attr.aria-label]="'component.agent.chat_approval.actions' | translate">

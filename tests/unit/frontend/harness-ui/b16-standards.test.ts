@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { baselineOf } from "./chat-moved-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
@@ -8,9 +9,9 @@ const BASE_COMMIT = "11ac144";
 const B16_FOLDERS = [
   "src/ui/agent/components/chat-suggested-actions",
   "src/ui/agent/components/chat-suggestion-dialog",
-  "src/ui/agent/components/chat-telemetry",
-  "src/ui/agent/components/chat-thinking-message",
-  "src/ui/agent/components/chat-tool",
+  "plugins/chat/src/ui/components/telemetry",
+  "plugins/chat/src/ui/components/thinking-message",
+  "plugins/chat/src/ui/components/tool",
   "src/ui/agent/components/chat-tool-tracker",
   "src/ui/agent/components/chat-tool-weather",
   "src/ui/agent/components/chat-workflow-status",
@@ -125,7 +126,7 @@ describe("batch B16 standards", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B16_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOf(folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {
@@ -175,7 +176,7 @@ describe("batch B16 standards", () => {
       }
     }
     const thinking = read(
-      "src/ui/agent/components/chat-thinking-message/chat-thinking-message.component.html"
+      "plugins/chat/src/ui/components/thinking-message/thinking-message.component.html"
     );
     expect(thinking).toContain("[ngStyle]=");
     expect(thinking).toContain('data-animated');
@@ -195,19 +196,19 @@ describe("batch B16 standards", () => {
     expect(dialog).toContain("bg-[var(--dcf-harness-bg-2)] px-3 py-1 text-sm font-semibold text-[var(--dcf-harness-fg-muted)]");
     expect(dialog).toContain("text-[var(--dcf-harness-fg-muted)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)]");
     expect(dialog).not.toContain("dark:hover:bg-teal-500");
-    const telemetry = read("src/ui/agent/components/chat-telemetry/theme.ts");
+    const telemetry = read("plugins/chat/src/ui/components/telemetry/theme.ts");
     expect(telemetry).toContain("succeeded: 'text-[var(--dcf-harness-color-text-success)]'");
     expect(telemetry).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
-    const thinking = read("src/ui/agent/components/chat-thinking-message/theme.ts");
+    const thinking = read("plugins/chat/src/ui/components/thinking-message/theme.ts");
     expect(thinking).toContain("root: 'dcf-chat-thinking-message");
     expect(thinking).not.toContain("state:");
     const thinkingScss = read(
-      "src/ui/agent/components/chat-thinking-message/chat-thinking-message.component.scss"
+      "plugins/chat/src/ui/components/thinking-message/thinking-message.component.scss"
     );
     expect(thinkingScss).toContain("@keyframes dcf-thinking-pulse");
     expect(thinkingScss).toContain("prefers-reduced-motion");
     expect(thinkingScss).toContain("[data-animated='true'] [data-slot='line']");
-    const tool = read("src/ui/agent/components/chat-tool/theme.ts");
+    const tool = read("plugins/chat/src/ui/components/tool/theme.ts");
     expect(tool).toContain("'output-available': 'text-[var(--dcf-harness-color-text-success)]'");
     expect(tool).toContain("'output-denied': 'text-[var(--dcf-harness-color-warning)]'");
     expect(tool).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");

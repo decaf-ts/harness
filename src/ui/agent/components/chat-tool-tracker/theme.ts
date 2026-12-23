@@ -1,4 +1,4 @@
-import type { AgentChatTrackerStatus } from '../../types';
+import type { AgentChatTrackerStatus } from '@decaf-ts/harness-chat/shared';
 
 export interface ITrackerStepView {
   readonly id: 'box' | 'gps' | 'home';

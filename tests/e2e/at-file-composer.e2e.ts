@@ -1,5 +1,5 @@
 // Playwright coverage for the harness workspace chat page's `@path` picker
-// (`ngx-decaf-harness-at-file-picker`) wired into the workspace chat composer
+// (`ngx-decaf-harness-chat-at-file-picker`) wired into the workspace chat composer
 // (`[data-testid='workspace-composer']`), the files-off composer, and the
 // `harnessApiBaseInterceptor` routing of root-relative `/files` requests.
 //

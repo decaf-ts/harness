@@ -14,7 +14,7 @@ The component composes the graph I/O viewer from the
 `@decaf-ts/for-angular/diagrams` entry point and the artifact editor from
 `@decaf-ts/for-angular/code-editor`, through their public entry-point specifiers.
 Structured message rendering composes from [`@harness/gen-ui`](../gen-ui):
-`DcfChatMessageComponent` expands `decaf-ui` fences inside text parts through
+`DcfHarnessChatMessageComponent` expands `decaf-ui` fences inside text parts through
 `ngx-decaf-genui-fence` (driven by `hasGenui`) and renders a `render_ui` tool
 result carrying a repaired spec under `meta` or `meta.presentationMeta` through
 `ngx-decaf-genui-block` (driven by `presentationSpec`). The `sessionId` input
@@ -117,11 +117,11 @@ Selector: `<ngx-decaf-agent-chat>`.
 - `AgentChatService`, `GraphRunAgentChatTransport`, `agentChatFoldEnvelope`
 - `AgentChatComposerModel`, `AgentChatMessageModel`
 - `AgentTranslateFallbackPipe`
-- `DcfChatMessageComponent`, `DcfChatMessageActionsComponent`
-- `DcfChatMessageEditorComponent`, `DcfChatThinkingMessageComponent`, `DcfChatReasoningComponent`, `DcfChatGreetingComponent`
+- `DcfHarnessChatMessageComponent`, `DcfHarnessChatMessageActionsComponent`
+- `DcfChatMessageEditorComponent`, `DcfHarnessChatThinkingMessageComponent`, `DcfHarnessChatReasoningComponent`, `DcfHarnessChatGreetingComponent`
 - `DcfChatSuggestedActionsComponent`, `DcfChatStructuredObjectComponent`
-- `DcfChatProgressComponent`, `DcfChatCodeBlockComponent`
-- `DcfChatIconComponent` and `chatIconTheme`
+- `DcfChatProgressComponent`, `DcfHarnessChatCodeBlockComponent`
+- `DcfHarnessChatIconComponent` and `chatIconTheme`
 - `DcfChatArtifactComponent` and `chatArtifactTheme`
 - `DcfChatArtifactEditorComponent` and `chatArtifactEditorTheme`
 - `DcfChatArtifactConsoleComponent` and `chatArtifactConsoleTheme`
@@ -145,7 +145,7 @@ application-specific transport.
 The `@harness/agent` entry point also exports these standalone
 tool and run-state renderers:
 
-- `DcfChatToolComponent`
+- `DcfHarnessChatToolComponent`
 - `DcfChatToolOrdersComponent`
 - `DcfChatToolTrackerComponent`
 - `DcfChatToolWeatherComponent`
@@ -153,7 +153,7 @@ tool and run-state renderers:
 - `DcfChatAgentStepComponent`
 - `DcfChatNestedAgentComponent`
 - `DcfChatWorkflowStatusComponent`
-- `DcfChatTelemetryComponent`
+- `DcfHarnessChatTelemetryComponent`
 
 ## Chat input components
 
@@ -161,12 +161,12 @@ The entry point exports these standalone chat input and selector components:
 
 - `DcfChatAttachmentPartComponent`
 - `DcfChatVisibilitySelectorComponent`
-- `DcfChatSlashCommandsComponent`
+- `DcfHarnessChatSlashCommandsComponent`
 - `DcfChatSuggestionDialogComponent`
-- `DcfChatAttachmentPreviewComponent`
-- `DcfChatModelSelectorComponent`
-- `DcfChatAttachmentInputComponent`
-- `DcfChatComposerComponent`
+- `DcfHarnessChatAttachmentPreviewComponent`
+- `DcfHarnessChatModelSelectorComponent`
+- `DcfHarnessChatAttachmentInputComponent`
+- `DcfHarnessChatComposerComponent`
 - `DcfChatKnowledgeBaseSelectorComponent`
 
 Each component README documents its inputs, outputs and accessibility
@@ -174,13 +174,13 @@ contracts. Their unit specs run with the `agent` component family include.
 
 ## Agent message presentation components
 
-- `DcfChatMessageComponent`
-- `DcfChatMessageActionsComponent`
+- `DcfHarnessChatMessageComponent`
+- `DcfHarnessChatMessageActionsComponent`
 - `DcfChatMessageEditorComponent`
-- `DcfChatThinkingMessageComponent`
-- `DcfChatReasoningComponent`
-- `DcfChatGreetingComponent`
-- `DcfChatCodeBlockComponent`
+- `DcfHarnessChatThinkingMessageComponent`
+- `DcfHarnessChatReasoningComponent`
+- `DcfHarnessChatGreetingComponent`
+- `DcfHarnessChatCodeBlockComponent`
 - `DcfChatStructuredObjectComponent`
 - `DcfChatSuggestedActionsComponent`
 - `DcfChatProgressComponent`
@@ -195,10 +195,10 @@ optional peer; neither is vendored.
 
 ## Reference and skill rows, agent shells
 
-- `ngx-decaf-chat-reference-text` renders user text with `@path`, `@folder/` and `/skill` chips
-  (`parseReferenceTokens`, `hasReferenceTokens`); `ngx-decaf-chat-message` uses it for user text only.
-- `ngx-decaf-chat-skill-row` renders a `skill` tool call as a disclosure row (`resolveSkillRowView`).
-- `DcfChatComposerComponent` accepts an `@path` picker from the host: `atFileEnabled`, outputs `atQuery`,
+- `ngx-decaf-harness-chat-reference-text` renders user text with `@path`, `@folder/` and `/skill` chips
+  (`parseReferenceTokens`, `hasReferenceTokens`); `ngx-decaf-harness-chat-message` uses it for user text only.
+- A `skill` tool call renders through `ngx-decaf-harness-chat-skill-row` (`plugins/chat/src/ui/components/skill-row`).
+- `DcfHarnessChatComposerComponent` accepts an `@path` picker from the host: `atFileEnabled`, outputs `atQuery`,
   `atNavigate`, `atPick`, `atDismiss`, and the methods `acceptAtFileReference`, `setDraft`,
   `removeAtFileToken`, `insertAtCursor`, `clearAtQuery`.
 - `ngx-decaf-agent-sidebar`, `-session-header`, `-settings-drawer` and `-composer-shell` are layout shells

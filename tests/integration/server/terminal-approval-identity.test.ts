@@ -235,7 +235,8 @@ describe("harness server integration: terminal approval identity remediation (SA
     "STEP 1 - unauthenticated approval answer returns 401 and never runs the tool",
     async () => {
       const report = newReport();
-      clearApprovalEnv();
+      // A configured credential is what makes an anonymous answer a refusal.
+      configureStaticCredential();
       const callsBefore = probe.calls;
       const { interaction, execution } = await startApproval(
         "identity unauthenticated answer",
@@ -717,7 +718,7 @@ describe("harness server integration: terminal approval identity remediation (SA
     "STEP 6 - unauthenticated approval cancel is rejected 401 and authenticated cancel records the actor",
     async () => {
       const report = newReport();
-      clearApprovalEnv();
+      configureStaticCredential();
       const callsBefore = probe.calls;
       const { sessionId, interaction, execution } = await startApproval(
         "identity approval cancel",

@@ -27,7 +27,7 @@ import { MainComponent } from './main.component';
 import { PLUGIN_SETTINGS, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
 
-// Sections with an Update button, made from models whose real section saves on change.
+// Sections with an Update button (no installed section has one), made from models whose real section saves on change.
 const textsGroup = findPluginSettings('general')!.tabs![1].blocks!.find(({ key }) => key === 'texts')!;
 (PLUGIN_SETTINGS as PluginSettingsEntry[]).push(
   { ...textsGroup, key: 'branding-form', label: 'Texts', heading: undefined, autosave: false },
@@ -167,6 +167,13 @@ describe('settings form save', () => {
     fixture.detectChanges();
   }
 
+  /** Text still being typed: the field was not left, so a section that saves on change sends nothing yet. */
+  function typing(input: HTMLInputElement, value: string): void {
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+  }
+
   function submit(): void {
     const button = root().querySelector<HTMLButtonElement>('button[type="submit"]');
     expect(button, 'submit button').toBeTruthy();
@@ -246,8 +253,7 @@ describe('settings form save', () => {
 
     type(width, '1600');
     toggle('headless').click();
-    const button = root().querySelector<HTMLButtonElement>('button[type="submit"]');
-    if (button) submit();
+    expect(root().querySelector('button[type="submit"]')).toBeNull();
     await until(() =>
       expect(stored).toMatchObject({ viewportWidth: 1600, headless: true, approvalMode: 'always' })
     );
@@ -439,7 +445,7 @@ describe('settings form save', () => {
       toggle().click();
       await go('workflow', 'budget', '100');
       const budget = field('budget')!;
-      type(budget, '250');
+      typing(budget, '250');
       pending.resolve(status(false));
       await until(() => expect(success).toHaveBeenCalledTimes(1));
       expect(field('budget')).toBe(budget);
@@ -479,6 +485,8 @@ describe('settings form save', () => {
     expect(root().querySelector('[data-name="updatedAt"]')).toBeNull();
     root().querySelector<HTMLInputElement>('input[name="commitAiEnabled"]')!.click();
     await until(() => expect(model()!.hasAttribute('hidden')).toBe(true));
+    // The switch is saved at once; let that save end before the screen goes.
+    await until(() => expect(success).toHaveBeenCalled());
   });
 
   it('C14 the Files settings show the fields and save only what changed', async () => {
@@ -585,7 +593,7 @@ describe('settings form save', () => {
     await TestBed.inject(Router).navigateByUrl('/settings/workflow');
     await until(() => expect(field('budget')?.value).toBe('100'));
     const budget = field('budget')!;
-    type(budget, '250');
+    typing(budget, '250');
 
     save.reject(new Error('save refused'));
     await until(() => expect(failure).toHaveBeenCalledTimes(1));
@@ -767,8 +775,8 @@ describe('settings form save', () => {
       type(input, 'Typed');
       submit();
       await go('workflow', 'budget', '100');
-      await until(() => expect(button().disabled).toBe(false));
-      submit();
+      expect(root().querySelector('button[type="submit"]')).toBeNull();
+      type(field('budget')!, '250');
       await until(() => expect(api['updateWorkflowPreferences']).toHaveBeenCalledTimes(1));
 
       await go('branding-form', 'heroHeadline', 'Hello');
@@ -866,7 +874,7 @@ describe('settings form save', () => {
       expect(panels().map((panel) => panel.hidden)).toEqual([tab !== 0, tab !== 1]);
       expect(panels()[0].querySelectorAll('form')).toHaveLength(3);
       const group = (name: string): string => `settings.general.sections.${name}`;
-      expect(cards(panels()[0])).toEqual([group('preferences'), group('workspace'), group('files'), 'harness.files.extras.title']);
+      expect(cards(panels()[0])).toEqual([group('preferences'), group('workspace'), 'settings.workspace.approvalPin.heading', group('files'), 'harness.files.extras.title']);
       expect(cards(panels()[1])).toEqual([group('appearance'), group('branding'), group('texts')]);
       expect(headings()).toEqual(['settings.menu.general']);
       expect(root().querySelector('[role="tablist"]')!.closest('.dcf-card')).toBeNull();
@@ -1141,13 +1149,29 @@ describe('settings form save', () => {
       await until(() => expect(field('shell')?.value).toBe('/bin/zsh'));
     });
 
+    it('saves a field of a plugin section when it is left, with no Update button', async () => {
+      serve(true);
+      await mount('terminal');
+      await until(() => expect(field('shell')?.value).toBe('/bin/zsh'));
+      expect(root().querySelector('button[type="submit"]')).toBeNull();
+      const puts = (): unknown[] => send.mock.calls.filter(([, init]) => init?.method === 'PUT');
+      typing(field('shell')!, '/bin/fish');
+      expect(puts()).toHaveLength(0);
+      type(field('shell')!, '/bin/fish');
+      await until(() => expect(success).toHaveBeenCalledTimes(1));
+      expect(puts()).toHaveLength(1);
+      expect(JSON.parse((send.mock.calls.find(([, init]) => init?.method === 'PUT')![1] as RequestInit).body as string)).toEqual(
+        expect.objectContaining({ shell: '/bin/fish' })
+      );
+    });
+
     it('keeps the open form and what was typed when the catalogue changes, and moves only the switch', async () => {
       serve(true);
       await mount('terminal');
       await until(() => expect(field('shell')?.value).toBe('/bin/zsh'));
       const input = field('shell')!;
       const reads = send.mock.calls.length;
-      type(input, '/bin/fish');
+      typing(input, '/bin/fish');
       api['pluginStatuses'].mockResolvedValue([terminal(false)]);
       api['uiContributions'].mockResolvedValue({ settings: [{ ...section, title: 'Consoles', enabled: false }] });
       catalogueFrame();
@@ -1249,14 +1273,15 @@ describe('settings form save', () => {
       await mount('/settings/git');
       await until(() => expect(field('worktreesPath')?.value).toBe('.trees'));
       const typed = field('worktreesPath')!;
-      type(typed, 'typed');
+      typing(typed, 'typed');
       api['setPluginEnabled'].mockResolvedValue(webhook(true));
       api['pluginStatuses'].mockResolvedValue([git(true), webhook(true)]);
       tabs()[1].click();
       panels()[1].querySelector<HTMLInputElement>('input[name="enabled"]')!.click();
       await until(() => expect(source()?.value).toBe('primary'));
       expect(api['setPluginEnabled']).toHaveBeenCalledWith('@decaf-ts/harness-webhook', true);
-      panels()[1].querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+      expect(panels()[1].querySelector('button[type="submit"]')).toBeNull();
+      type(source()!, 'secondary');
       await until(() => expect(success).toHaveBeenCalledTimes(2));
       expect(send.mock.calls.filter(([url, init]) => init?.method === 'PUT' && String(url).endsWith('/git/settings'))).toHaveLength(0);
       tabs()[0].click();
@@ -1271,7 +1296,7 @@ describe('settings form save', () => {
       await until(() => expect(field('worktreesPath')?.value).toBe('.trees'));
       await until(() => expect(source()?.value).toBe('primary'));
       const typed = field('worktreesPath')!;
-      type(typed, 'typed');
+      typing(typed, 'typed');
       const toggle = panels()[1].querySelector<HTMLInputElement>('input[name="enabled"]')!;
       expect(toggle.checked).toBe(true);
       api['setPluginEnabled'].mockResolvedValue(webhook(false));
@@ -1288,7 +1313,7 @@ describe('settings form save', () => {
       await mount('/settings/git');
       await until(() => expect(field('worktreesPath')?.value).toBe('.trees'));
       const typed = field('worktreesPath')!;
-      type(typed, 'typed');
+      typing(typed, 'typed');
       states(false, true);
       catalogueFrame();
       await until(() => expect(panels()[0].querySelector<HTMLInputElement>('input[name="enabled"]')!.checked).toBe(false));

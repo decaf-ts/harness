@@ -46,3 +46,14 @@ export const harnessProvidersModelsTheme = {
   footer: "flex w-full flex-wrap items-center justify-end gap-2",
   summary: "cursor-pointer py-2 text-sm text-[var(--dcf-harness-fg)]",
 } as const satisfies IHarnessProvidersModelsTheme;
+
+/**
+ * @description Theme of the models of an installed program, laid out as settings rows
+ * @const harnessProvidersProgramModelsTheme
+ * @type {Partial<IHarnessProvidersModelsTheme>}
+ */
+export const harnessProvidersProgramModelsTheme = {
+  root: "flex min-w-0 flex-col",
+  row: "border-b border-[var(--dcf-harness-color-border)] px-6 py-3 last:border-b-0",
+  label: "m-0 px-6 py-2 text-sm text-[var(--dcf-harness-fg-muted)]",
+} as const satisfies Partial<IHarnessProvidersModelsTheme>;
