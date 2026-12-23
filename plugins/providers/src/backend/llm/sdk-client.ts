@@ -384,6 +384,9 @@ export class SdkClient implements LlmClient {
         case "error":
           throw part.error;
         case "finish": {
+          // what the SDK says of a stream that ended with no finish of its own
+          const { unified, raw } = part.finishReason;
+          if (raw === undefined && (unified === "interrupted" || unified === "other")) break;
           finished = true;
           if (part.finishReason.unified !== "length") yield* whole;
           yield JSON.stringify({

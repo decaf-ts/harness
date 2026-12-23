@@ -398,6 +398,12 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
     expect(server.requests[0].headers["authorization"]).toBe(`Bearer ${KEY}`);
   });
 
+  it("rejects a stream that closes before the answer finished", async () => {
+    server.replies.push({ frames: answerHalf(format) });
+    const bare = await service(KEY);
+    await expect(bare.stream(say("hi"), () => undefined)).rejects.toThrow("closed the stream before it finished");
+  });
+
   it("takes the address with or without the version", async () => {
     for (const suffix of typed) {
       server.reset();
