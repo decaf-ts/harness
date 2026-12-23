@@ -317,6 +317,8 @@ export {
 export type { NewSessionTarget } from "./workspaces/workspace-new-session.registry";
 export type { WorkspaceApprovalMode, WorkspaceTab } from "./workspaces/workspace.service";
 export { sessionTranscript } from "./workspaces/harness-session-transcript";
+export { HARNESS_CHAT_ENGINE } from "./workspaces/chat-engine";
+export type { HarnessChatEngine } from "./workspaces/chat-engine";
 export { HARNESS_WORKSPACE_API } from "./workspaces/workspace-api";
 export { HARNESS_PROVIDERS_API } from "./settings/harness-providers-api";
 export type { HarnessProvidersApi } from "./settings/harness-providers-api";

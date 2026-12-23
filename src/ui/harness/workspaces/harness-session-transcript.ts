@@ -1,4 +1,5 @@
-import type { DcfAgentChatComponent } from "@harness/agent";
+import type { UIMessage } from "ai";
+import type { HarnessChatEngine } from "./chat-engine";
 import { projectSessionCommands } from "@decaf-ts/harness/shared";
 import type {
   SessionCommandProjection,
@@ -6,7 +7,7 @@ import type {
 } from "@decaf-ts/harness/shared";
 import type { HarnessSessionEvent } from "./workspace-api";
 
-type ChatMessages = DcfAgentChatComponent["service"]["chat"]["messages"];
+type ChatMessages = UIMessage[];
 
 /** Build the durable transcript message of one projected slash-command row. */
 function commandTranscriptMessage(
@@ -277,7 +278,7 @@ export function mergeCommandTranscript(
  * @summary Writes the transcript into the chat and keeps re-reading it while a
  * turn started before the page opened is still unfinished. Stops as soon as the
  * chat is no longer current or the user changed the transcript.
- * @param {AgentChatComponent} chat - freshly created agent chat.
+ * @param {HarnessChatEngine} chat - freshly created chat.
  * @param {function(): Promise<HarnessSessionEvent[]>} history - durable log read.
  * @param {function(): boolean} current - whether `chat` is still on screen.
  * @param {number} [intervalMs] - delay between reads of an unfinished turn.
@@ -286,14 +287,15 @@ export function mergeCommandTranscript(
  * @category Client
  */
 export async function restoreSessionHistory(
-  chat: DcfAgentChatComponent,
+  chat: HarnessChatEngine,
   history: () => Promise<HarnessSessionEvent[]>,
   current: () => boolean,
   intervalMs = 2000
 ): Promise<void> {
-  // for-angular exposes no public way to load a transcript, and its `replay`
+  // The chat exposes no public way to load a transcript, and its `replay`
   // drops every envelope emitted before the transport's `replay` resolves.
-  const sdk = chat.service["chat"];
+  const sdk = chat.transcript();
+  if (!sdk) return;
   let shown = sdk.messages;
   if (shown.length) return;
   // ponytail: polls for 5 minutes at most, because a failed turn never writes

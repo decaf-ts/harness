@@ -10,12 +10,12 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { AgentTranslateFallbackPipe } from '@harness/agent';
 import {
   AngularEngineKeys,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  AgentTranslateFallbackPipe,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AtFileCandidate, AtFileEntry } from '../../types.js';

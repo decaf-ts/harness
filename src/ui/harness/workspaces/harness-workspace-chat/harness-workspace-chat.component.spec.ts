@@ -17,6 +17,7 @@ import { BUILTIN_COMMAND_DEFINITION_IDS } from '@decaf-ts/harness/shared';
 import type { CommandDescriptor, SkillCatalogEntry } from '@decaf-ts/harness/shared';
 import { WORKSPACE_FILES_CHAT } from '@decaf-ts/harness-files/ui';
 import { AGENT_COMMAND_TRANSPORT, AGENT_SKILL_TRANSPORT, AgentChatService, DcfHarnessClientCommandsService, agentChatMessagesFromUI } from '@harness/agent';
+import { HARNESS_CHAT_ENGINE } from '../chat-engine';
 import { DcfHarnessCommandDirectoryService } from '@harness/agent';
 import type { AgentChatMessageView } from '@harness/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -174,8 +175,9 @@ describe('HarnessWorkspaceChatComponent roll back against the session log', () =
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
         {
           provide: AgentChatService,
-          useValue: { messages, running: signal(false), error, sessionId: 'session-1', reset: vi.fn(), configure: vi.fn() },
+          useValue: { messages, running: signal(false), error, sessionId: 'session-1', reset: vi.fn(), configure: vi.fn(), transcript: () => null },
         },
+        { provide: HARNESS_CHAT_ENGINE, useExisting: AgentChatService },
       ],
     });
     TestBed.inject(WorkspaceService).activeSessionId.set('session-1');
@@ -387,6 +389,9 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
         sdkMessages.set(value);
       },
     },
+    transcript(): { messages: any[] } {
+      return this.chat;
+    },
     configure: vi.fn(),
     reset: vi.fn(),
     send: vi.fn(async () => undefined),
@@ -454,6 +459,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
           },
         },
         { provide: AgentChatService, useValue: chat },
+        { provide: HARNESS_CHAT_ENGINE, useExisting: AgentChatService },
         {
           provide: HarnessPreferencesService,
           useValue: {

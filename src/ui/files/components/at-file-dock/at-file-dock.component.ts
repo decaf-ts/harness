@@ -1,10 +1,10 @@
 import { Component, ElementRef, computed, effect, inject, input, model, output, untracked } from '@angular/core';
-import { AgentTranslateFallbackPipe } from '@harness/agent';
 import {
   AngularEngineKeys,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  AgentTranslateFallbackPipe,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AtFileDraftMention } from '../../types.js';

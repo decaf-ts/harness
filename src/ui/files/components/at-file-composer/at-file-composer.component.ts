@@ -13,8 +13,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { AgentTranslateFallbackPipe, DcfChatComposerComponent } from '@harness/agent';
-import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import { DcfChatComposerComponent } from '@harness/agent';
+import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue, AgentTranslateFallbackPipe } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { AtFileDockComponent } from '../at-file-dock/at-file-dock.component.js';
 import { AtFilePickerComponent } from '../at-file-picker/at-file-picker.component.js';

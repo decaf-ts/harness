@@ -3,8 +3,8 @@
  * @description Shared state of the Workspace page slots.
  * @summary Holds the workspace/session lists, the active workspace and session, the open tabs, the
  * inspector visibility, the curated model/effort selection and the approval mode. Slot components
- * inject it instead of receiving inputs from each other. Chat state stays in the root
- * {@link AgentChatService}; selecting a session resets and configures it and loads the durable
+ * inject it instead of receiving inputs from each other. Chat state stays with the running chat,
+ * reached through {@link HARNESS_CHAT_ENGINE}; selecting a session resets and configures it and loads the durable
  * transcript through {@link HarnessWorkspaceApi.history}.
  */
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
@@ -12,7 +12,7 @@ import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import type { ActivatedRouteSnapshot } from '@angular/router';
-import { AgentChatService } from '@harness/agent';
+import { HARNESS_CHAT_ENGINE } from './chat-engine';
 import { DcfHarnessComposerInsertService } from './composer-insert.service';
 import { GenuiActionEvents } from '@harness/gen-ui';
 import { forgetRightPanelSession, mayLeaveRightPanelWorkspace } from '../right-panel/harness-right-panel/right-panel.registry';
@@ -24,7 +24,6 @@ import type {
   AgentChatModelReasoning,
   AgentChatModelSelection,
   AgentChatStagedAttachment,
-  DcfAgentChatComponent,
 } from '@harness/agent';
 import { projectSessionEvents, projectSessionTurns } from '@decaf-ts/harness/shared';
 import type { ILastUsedModels, IModelRoute, LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from '@decaf-ts/harness/shared';
@@ -120,9 +119,6 @@ function saveFavorites(favorites: AgentChatModelFavorite[]): void {
   }
 }
 
-/** Internal shape of the @ai-sdk chat owned by {@link AgentChatService}. */
-type SdkChat = DcfAgentChatComponent['service']['chat'];
-
 /** Generates a fresh session id for a new conversation. */
 function freshSessionId(): string {
   const cryptoRef = globalThis.crypto;
@@ -215,7 +211,7 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
  * - `WorkspaceSessionsService` (b): workspace and session data for the sidebar. Members:
  *   `workspaces`, `sessions`, `loading`, `loadError`, `workspacesLoaded`, `loadWorkspaces`,
  *   `loadSessions`, the list part of `refresh`, `newSession`, `openSession`,
- *   `openSessionInternal`, `loadTranscript`, `transcriptSeq`, `sdkChat`, and the
+ *   `openSessionInternal`, `loadTranscript`, `transcriptSeq`, `transcript`, and the
  *   `chat.running` effect that reloads sessions.
  * - `WorkspaceTabsService` (c): open tabs of the topbar. Members: `openTabs`, `activeTitle`,
  *   `addTab`, `syncTabTitles`.
@@ -243,7 +239,7 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
 export class WorkspaceService {
   private readonly api = inject(HARNESS_WORKSPACE_API);
   private readonly providersApi = inject(HARNESS_PROVIDERS_API);
-  private readonly chat = inject(AgentChatService);
+  private readonly chat = inject(HARNESS_CHAT_ENGINE);
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
   private readonly router = inject(Router);
   private readonly translate = inject(NgxTranslateService);
@@ -792,7 +788,7 @@ export class WorkspaceService {
       this.turnEvents.update((current) =>
         list.reduce((merged, event) => mergeTurnEvent(merged, event), current)
       );
-      const sdk = this.sdkChat();
+      const sdk = this.chat.transcript();
       if (sdk && !this.chat.running()) {
         sdk.messages = mergeActionTranscript(list, sdk.messages);
       }
@@ -1178,7 +1174,7 @@ export class WorkspaceService {
       this.turnEvents.update((current) =>
         list.reduce((merged, event) => mergeTurnEvent(merged, event), current)
       );
-      const sdk = this.sdkChat();
+      const sdk = this.chat.transcript();
       if (sdk && !this.chat.running()) {
         sdk.messages = mergeCommandTranscript(list, sdk.messages);
       }
@@ -1541,11 +1537,6 @@ export class WorkspaceService {
   }
 
   // FUTURE SPLIT -> WorkspaceSessionsService: durable transcript loading into the chat
-  private sdkChat(): SdkChat | null {
-    const service = this.chat as unknown as { chat?: SdkChat };
-    return service.chat ?? null;
-  }
-
   private async refreshContextReading(): Promise<void> {
     const sessionId = this.activeSessionId();
     if (!sessionId) {
@@ -1593,7 +1584,7 @@ export class WorkspaceService {
         list.reduce((merged, event) => mergeTurnEvent(merged, event), current)
       );
       const { messages } = sessionTranscript(list);
-      const sdk = this.sdkChat();
+      const sdk = this.chat.transcript();
       if (sdk && !this.chat.running()) sdk.messages = messages;
     } catch (error) {
       if (seq !== this.transcriptSeq || this.activeSessionId() !== sessionId) return;

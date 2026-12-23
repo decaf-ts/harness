@@ -143,6 +143,15 @@ export class AgentChatService {
     this.configuration = { ...this.configuration, ...configuration };
   }
 
+  /**
+   * @description The SDK conversation, to show a durable transcript
+   * @summary Writing `messages` replaces what is on screen.
+   * @return {Chat<AgentChatUIMessage>}
+   */
+  transcript(): Chat<AgentChatUIMessage> {
+    return this.chat;
+  }
+
   /** Active session id: the configured one, or a generated `agent-chat-<epoch>-<seq>`. */
   get sessionId(): string {
     const configured = this.configuration.sessionId;

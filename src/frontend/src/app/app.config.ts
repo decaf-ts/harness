@@ -10,6 +10,7 @@ import {
 } from '@decaf-ts/for-angular';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
+  HARNESS_CHAT_ENGINE,
   HARNESS_PREFERENCES_API,
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
@@ -86,5 +87,6 @@ export const appConfig: ApplicationConfig = {
       useValue: (name: string) => requestRightPanelEntry('skill.source', { name }),
     },
     AgentChatService,
+    { provide: HARNESS_CHAT_ENGINE, useExisting: AgentChatService },
   ],
 };
