@@ -49,7 +49,7 @@ export class ModlensPlugin extends HarnessPlugin {
     const saved = await super.saveSettings(
       api,
       Object.fromEntries(
-        Object.entries(values)
+        Object.entries(this.withDefaults(values, { provider: "" }))
           .filter(([key, value]) => key !== "id" && key !== "enabled" && value !== undefined && value !== null)
           .map(([key, value]) => {
             if (key === "provider" && value === SELECT_DEFAULT_VALUE) return [key, ""];

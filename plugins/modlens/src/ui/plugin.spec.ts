@@ -19,4 +19,12 @@ describe('modlens settings section', () => {
     expect(saved['provider']).toBe(SELECT_DEFAULT_VALUE);
     vi.unstubAllGlobals();
   });
+
+  it('sends a cleared provider as the default', async () => {
+    const send = vi.fn(async (_url: string, init?: RequestInit) => new Response(init?.body as string));
+    vi.stubGlobal('fetch', send);
+    await new ModlensPlugin().saveSettings({ baseUrl: 'http://x' }, { provider: null });
+    expect(JSON.parse(send.mock.calls[0][1]!.body as string)).toEqual({ provider: '' });
+    vi.unstubAllGlobals();
+  });
 });

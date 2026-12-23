@@ -162,7 +162,8 @@
     "@decaf-ts/for-nest": "^1.2.0",
     "@angular/core": "^21.2.17",
     "@decaf-ts/harness-core": "^0.1.0",
-    "@ngx-translate/core": "^17.0.0"
+    "@ngx-translate/core": "^17.0.0",
+    "@nestjs/common": "^12.5.1"
   },
   "peerDependenciesMeta": {
     "@decaf-ts/for-nest": {
@@ -175,6 +176,9 @@
       "optional": true
     },
     "@ngx-translate/core": {
+      "optional": true
+    },
+    "@nestjs/common": {
       "optional": true
     }
   }

@@ -5,7 +5,7 @@
 import { inject } from "@angular/core";
 import { HarnessPlugin, type HarnessPluginApi, type HarnessPluginSettings } from "@decaf-ts/harness-core/ui/shell";
 import { ProvidersClient } from "@decaf-ts/harness-providers/ui/shell";
-import { providerModelOptions } from "@decaf-ts/harness-plugin-sdk/utils";
+import { providerModelOptions, SELECT_DEFAULT_VALUE } from "@decaf-ts/harness-plugin-sdk/utils";
 import { GitSettings, setGitCommitModelOptions } from "../shared/models/GitSettings";
 import { DcfHarnessGitHostService } from "./helpers/host.service";
 import en from "./i18n/en.json";
@@ -58,10 +58,11 @@ export class GitPlugin extends HarnessPlugin {
    * give (its field is hidden while commit messages are off) is left as stored.
    */
   override saveSettings(api: HarnessPluginApi, values: HarnessPluginSettings): Promise<HarnessPluginSettings> {
+    const filled = this.withDefaults(values, { autoBaseline: "current", commitModel: SELECT_DEFAULT_VALUE });
     return super.saveSettings(
       api,
       Object.fromEntries(
-        FORM_FIELDS.map((field) => [field, values[field]]).filter(
+        FORM_FIELDS.map((field) => [field, filled[field]]).filter(
           ([field, value]) => value !== undefined && value !== null && !(field === "commitModel" && value === "")
         )
       )

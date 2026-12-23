@@ -76,6 +76,14 @@ export abstract class HarnessPlugin {
   }
 
   /**
+   * The values with each cleared field (the X of a select gives `null`) set to its default, to be saved as such
+   * instead of dropped.
+   */
+  protected withDefaults(values: HarnessPluginSettings, defaults: HarnessPluginSettings): HarnessPluginSettings {
+    return { ...values, ...Object.fromEntries(Object.entries(defaults).filter(([field]) => values[field] === null)) };
+  }
+
+  /**
    * One call of the settings route; a plugin whose route has another shape uses it in its overrides. Rejects with the
    * text of the server when it refuses or does not answer a JSON object.
    */

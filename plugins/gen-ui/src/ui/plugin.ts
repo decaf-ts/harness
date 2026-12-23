@@ -18,7 +18,7 @@ export class GenuiPlugin extends HarnessPlugin {
     return super.saveSettings(
       api,
       Object.fromEntries(
-        Object.entries(values).filter(
+        Object.entries(this.withDefaults(values, { fenceSection: "full" })).filter(
           ([key, value]) => key !== "id" && key !== "enabled" && value !== undefined && value !== null
         )
       )
