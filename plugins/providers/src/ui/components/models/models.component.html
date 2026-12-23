@@ -149,11 +149,12 @@
 >
   @if (window(); as open) {
     <div data-testid="provider-model-window">
-      <ngx-decaf-renderer [model]="open.model" [globals]="formGlobals" [handlers]="formHandlers" />
+      <ngx-decaf-renderer [model]="open.model" [globals]="basicGlobals" [handlers]="formHandlers" />
+      <details [open]="advancedOpen()" (toggle)="advancedOpen.set(advanced.open)" #advanced data-testid="provider-model-advanced">
+        <summary [class]="resolvedTheme().summary">{{ "harness.ai.providers.advancedSettings" | translate }}</summary>
+        <ngx-decaf-renderer [model]="open.advanced" [globals]="advancedGlobals" [handlers]="formHandlers" />
+      </details>
     </div>
-  }
-  @if (refusal()) {
-    <p [class]="resolvedTheme().error" role="alert" data-testid="provider-model-refusal">{{ refusal() }}</p>
   }
   <div dcfModalFooter [class]="resolvedTheme().footer">
     @if (window()?.record) {
@@ -161,5 +162,11 @@
         {{ "harness.ai.providers.deleteModel" | translate }}
       </ngx-decaf-button>
     }
+    <ngx-decaf-button type="button" fill="outline" size="small" data-testid="provider-model-cancel" (clickEvent)="state.editingModel.set(null)">
+      {{ "harness.ai.providers.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button type="button" color="primary" size="small" data-testid="provider-model-save" (clickEvent)="saveModel()">
+      {{ "harness.ai.providers.saveModel" | translate }}
+    </ngx-decaf-button>
   </div>
 </ngx-decaf-harness-modal>

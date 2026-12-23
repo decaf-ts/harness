@@ -7,7 +7,8 @@ import {
   required,
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
-import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
+import { OperationKeys } from "@decaf-ts/db-decorators";
+import { hideOn, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { ProviderValidationError } from "../errors";
 
 /**
@@ -26,11 +27,13 @@ export const DEFAULT_CUSTOM_PROVIDER_MODEL = { enabled: true } as const;
  * it on that provider, `maxTokens` is sent as `max_tokens`, `reasoningEfforts` and
  * `reasoningParameters` shape the reasoning of a request, `vision` is only published
  * and `name` is only kept and shown.
+ * The edit window draws it twice: the basic fields as a `create` form and, under "Advanced
+ * settings", the advanced ones as an `update` form; each `@hideOn` leaves a field to the other.
  * @class CustomProviderModel
  * @extends Model
  * @category Providers
  */
-@uilayout("ngx-decaf-crud-form", 1, ["", "harness.ai.providers.advancedSettings"])
+@uimodel("ngx-decaf-crud-form")
 @model()
 export class CustomProviderModel extends Model {
   constructor(data?: ModelArg<CustomProviderModel>) {
@@ -45,7 +48,7 @@ export class CustomProviderModel extends Model {
     label: "harness.ai.providers.modelId",
     type: "text",
   })
-  @uilayoutprop(1, 1)
+  @hideOn(OperationKeys.UPDATE)
   id!: string;
 
   /** Name shown to people. */
@@ -54,7 +57,7 @@ export class CustomProviderModel extends Model {
     label: "harness.ai.providers.modelName",
     type: "text",
   })
-  @uilayoutprop(1, 1)
+  @hideOn(OperationKeys.UPDATE)
   name?: string;
 
   /** Size of the context window, in tokens. */
@@ -63,7 +66,7 @@ export class CustomProviderModel extends Model {
     label: "harness.ai.providers.modelContextWindow",
     type: "number",
   })
-  @uilayoutprop(1, 1)
+  @hideOn(OperationKeys.UPDATE)
   contextWindow?: number;
 
   /** Longest answer, in tokens. */
@@ -72,7 +75,7 @@ export class CustomProviderModel extends Model {
     label: "harness.ai.providers.modelMaxTokens",
     type: "number",
   })
-  @uilayoutprop(1, 1)
+  @hideOn(OperationKeys.UPDATE)
   maxTokens?: number;
 
   /** Whether the model is offered. */
@@ -84,9 +87,11 @@ export class CustomProviderModel extends Model {
   @prop()
   @uielement("ngx-decaf-crud-field", {
     label: "harness.ai.providers.modelVision",
+    // Without it the library shows a field hidden on CREATE as read-only text elsewhere.
+    readonly: false,
     type: "checkbox",
   })
-  @uilayoutprop(1, 2)
+  @hideOn(OperationKeys.CREATE)
   vision?: boolean;
 
   /** Reasoning levels of the model, free text, low to high. */
@@ -94,18 +99,22 @@ export class CustomProviderModel extends Model {
   @list(() => String)
   @uielement("ngx-decaf-crud-field", {
     label: "harness.ai.providers.modelReasoningEfforts",
+    // Without it the library shows a field hidden on CREATE as read-only text elsewhere.
+    readonly: false,
     type: "textarea",
   })
-  @uilayoutprop(1, 2)
+  @hideOn(OperationKeys.CREATE)
   reasoningEfforts?: string[];
 
   /** Body parameters a level sends instead of `reasoning_effort`, by level. */
   @prop()
   @uielement("ngx-decaf-crud-field", {
     label: "harness.ai.providers.modelReasoningParameters",
+    // Without it the library shows a field hidden on CREATE as read-only text elsewhere.
+    readonly: false,
     type: "textarea",
   })
-  @uilayoutprop(1, 2)
+  @hideOn(OperationKeys.CREATE)
   reasoningParameters?: Record<string, Record<string, unknown>>;
 }
 

@@ -18,6 +18,7 @@
  * @property {string} success - a text of what worked.
  * @property {string} error - a text of what failed.
  * @property {string} footer - the buttons of the window.
+ * @property {string} summary - the line that opens the advanced fields.
  */
 export interface IHarnessProvidersModelsTheme {
   readonly root: string;
@@ -32,6 +33,7 @@ export interface IHarnessProvidersModelsTheme {
   readonly success: string;
   readonly error: string;
   readonly footer: string;
+  readonly summary: string;
 }
 
 /** Tailwind classes of the models of a provider. */
@@ -47,5 +49,6 @@ export const harnessProvidersModelsTheme = {
   handle: "cursor-grab",
   success: "m-0 pb-1 text-xs text-[var(--dcf-harness-color-text-success)]",
   error: "m-0 pb-1 text-xs break-words text-[var(--dcf-harness-color-text-danger)]",
-  footer: "flex w-full flex-wrap items-center gap-2",
+  footer: "flex w-full flex-wrap items-center justify-end gap-2",
+  summary: "cursor-pointer py-2 text-sm text-[var(--dcf-harness-fg)]",
 } as const satisfies IHarnessProvidersModelsTheme;

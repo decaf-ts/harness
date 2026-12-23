@@ -429,7 +429,7 @@
         "keyForNewHost": "The host changed: enter the API key again.",
         "fetchModels": "Fetch available models",
         "addModel": "Add model",
-        "modelsEmpty": "No models yet. Fetch them from the provider or add one by hand.",
+        "modelsEmpty": "No models yet. The chat offers this provider once one is turned on: fetch them or add one by hand.",
         "modelId": "Model ID",
         "modelName": "Name",
         "modelContextWindow": "Context window",
@@ -437,7 +437,7 @@
         "modelVision": "Supports images",
         "modelReasoningEfforts": "Reasoning levels",
         "modelReasoningParameters": "Reasoning parameters",
-        "invalidModels": "Add at least one model, each with an ID and no spaces in it.",
+        "invalidModels": "A model needs an ID with no spaces in it.",
         "duplicateModel": "Each model ID can be in the list only once.",
         "invalidTokens": "Context window and max output tokens must be positive whole numbers.",
         "fetchFailed": "The models could not be read: {reason}",
@@ -468,7 +468,7 @@
         "keyStored": "A key is stored. Type a new one to replace it.",
         "saving": "Saving…",
         "saved": "{provider} saved",
-        "draftHint": "Saved by itself once it has a base URL and a model.",
+        "draftHint": "Saved by itself once it has a valid base URL.",
         "models": "Model list",
         "searchModels": "Search models",
         "vision": "Vision",
@@ -484,8 +484,7 @@
         "cancel": "Cancel",
         "deleteModel": "Delete model",
         "deleteModelTitle": "Delete model",
-        "deleteModelMessage": "Delete {model} from this provider?",
-        "lastModel": "A provider needs at least one model. Turn it off, or delete the provider."
+        "deleteModelMessage": "Delete {model} from this provider?"
       },
       "budget": {
         "title": "Budgets & caps",

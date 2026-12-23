@@ -87,8 +87,8 @@ settings page).
 
 There is no save button: a field saves when it is left or on Enter, a switch, a select, the order and a model
 at once, one request per provider at a time (the save queue of the settings,
-`DcfHarnessSettingsSaveQueueService`). A new provider is a draft until it
-has an address and a model, then it is created by itself; leaving before that discards it. A stored key does
+`DcfHarnessSettingsSaveQueueService`). A new provider is a draft until its address is valid, then it is created by itself;
+leaving before that discards it. A stored key does
 not follow the address to another host: the address waits until the key is typed.
 
 ### What the application uses (`./ui/shell`)
@@ -156,9 +156,12 @@ user, a query or a fragment is refused; a pasted full endpoint
 
 ## Models
 
+- A provider may have no model: it is stored, its connection test and its model
+  listing work, and it is offered nowhere until one is turned on.
 - Only enabled models are offered, in the order of the row, and `defaultModel` is
-  the first of them: the server sets it. A submitted one is only checked to be in
-  the list. With every model off the provider is not offered.
+  the first of them: the server sets it, and a row without models has none. A
+  submitted one is only checked to be in the list. With every model off the
+  provider is not offered.
 - `maxTokens` is sent as `max_tokens`; a smaller value of the caller wins.
 - `reasoningEfforts` are free-text levels, low to high. A request sends the level
   as `reasoning_effort`, or the parameters `reasoningParameters` maps it to. The

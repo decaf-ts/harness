@@ -18,6 +18,7 @@ import {
   model,
   signal,
   untracked,
+  viewChildren,
 } from "@angular/core";
 import type { FormGroup } from "@angular/forms";
 import { IonReorder, IonReorderGroup } from "@ionic/angular";
@@ -59,8 +60,9 @@ import {
 import { PROVIDERS_TRANSPORT } from "../../transport/providers.transport";
 import { harnessProvidersModelsTheme, type IHarnessProvidersModelsTheme } from "./theme";
 
-/** Name of the event of the cancel button of the window. */
-const CANCEL = "cancel";
+/** The fields of the window, by the form that draws them. */
+const BASIC = ["id", "name", "contextWindow", "maxTokens"];
+const ADVANCED = ["vision", "reasoningEfforts", "reasoningParameters"];
 
 /** From this length on, the list has a search field. */
 const SEARCH_FROM = 8;
@@ -137,8 +139,10 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
   /** The order is changed on the full list only. */
   protected readonly filtered = computed(() => this.rows().length !== this.models().length);
   protected readonly loading = signal(false);
-  /** Why the model of the window cannot be deleted. */
-  protected readonly refusal = signal("");
+  /** Whether "Advanced settings" is open. */
+  protected readonly advancedOpen = signal(false);
+  /** The two forms of the window: basic fields, then advanced ones. */
+  private readonly forms = viewChildren(DcfRendererComponent);
   /** What the last listing gave: a translation key and its values. */
   protected readonly notice = signal<{ key: string; reason?: string; count?: number } | null>(null);
 
@@ -156,32 +160,24 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
     return {
       index: editing.index,
       record,
+      // One instance per form: the engine writes what it resolves on the model it draws.
       model: new CustomProviderModel(data as unknown as Partial<CustomProviderModel>),
+      advanced: new CustomProviderModel(data as unknown as Partial<CustomProviderModel>),
     };
   });
 
-  protected readonly formGlobals = {
+  /** The basic form is a `create` one and the advanced an `update` one: see `CustomProviderModel`. */
+  protected readonly basicGlobals = {
     operation: "create",
     locale: "harness.ai.providers",
-    buttons: {
-      clear: false,
-      submit: { label: "saveModel" },
-      secondary: { text: "harness.ai.providers.cancel", event: CANCEL, fill: "outline" },
-    },
+    buttons: { clear: false },
+    theme: { buttonsGrid: "hidden" },
   };
+  protected readonly advancedGlobals = { ...this.basicGlobals, operation: "update" };
 
+  /** Enter in either form saves both. */
   protected readonly formHandlers = {
-    // The third argument is the form that submitted: its session holds the controls.
-    [ComponentEventNames.Submit]: async (
-      _event: unknown,
-      data?: unknown,
-      instance?: unknown
-    ): Promise<void> =>
-      this.saveModel(
-        (data ?? {}) as Record<string, unknown>,
-        (instance as { ownedSession?: { formGroup?: FormGroup } } | undefined)?.ownedSession?.formGroup
-      ),
-    [CANCEL]: async (): Promise<void> => this.state.editingModel.set(null),
+    [ComponentEventNames.Submit]: async (): Promise<void> => this.saveModel(),
   };
 
   constructor() {
@@ -219,8 +215,12 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
     if (this.move(index, index + direction)) this.focus(`[data-handle="${index + direction}"] button`);
   }
 
+  /** Opens the window; the advanced fields start open when one has a value. */
   protected edit(index: number): void {
-    this.refusal.set("");
+    const record = this.models()[index];
+    this.advancedOpen.set(
+      record?.vision !== undefined || !!record?.reasoningEfforts || !!record?.reasoningParameters
+    );
     this.state.editingModel.set({ index });
   }
 
@@ -228,11 +228,6 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
   protected async deleteModel(): Promise<void> {
     const open = this.window();
     if (!open?.record) return;
-    // The server refuses a saved provider with no model, and would refuse every save after it.
-    if (this.state.selectedId() !== DRAFT_PROVIDER && this.models().length === 1) {
-      this.refusal.set(this.translate.instant("harness.ai.providers.lastModel"));
-      return;
-    }
     const modal = await presentModalConfirm(
       {
         title: this.translate.instant("harness.ai.providers.deleteModelTitle"),
@@ -307,11 +302,31 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
   }
 
   /** Checks what was typed in the window and saves the list with it. */
-  private saveModel(values: Record<string, unknown>, group?: FormGroup): void {
+  protected saveModel(): void {
     const open = this.window();
     if (!open) return;
-    const refuse = (field: string, message: string): void =>
-      refuseField(group?.get(field), message);
+    const [basic, advanced] = this.forms().map(
+      (renderer) =>
+        (renderer as unknown as { ownedSession?: { formGroup?: FormGroup } }).ownedSession?.formGroup
+    );
+    if (!basic || !advanced) return;
+    const groupOf = (field: string): FormGroup => (ADVANCED.includes(field) ? advanced : basic);
+    const refuse = (field: string, message: string): void => {
+      if (ADVANCED.includes(field)) this.advancedOpen.set(true);
+      refuseField(groupOf(field).get(field), message);
+    };
+    const values: Record<string, unknown> = Object.fromEntries(
+      [...BASIC, ...ADVANCED].map((field) => [field, groupOf(field).get(field)?.value])
+    );
+    // What the forms themselves refuse, such as an empty id.
+    for (const field of [...BASIC, ...ADVANCED]) {
+      const control = groupOf(field).get(field);
+      if (control?.invalid && !control.errors?.["server"]) {
+        control.markAsTouched();
+        if (ADVANCED.includes(field)) this.advancedOpen.set(true);
+        return;
+      }
+    }
     const id = textOf(values["id"]).trim();
     if (!id || /\s/.test(id))
       return refuse("id", this.translate.instant("harness.ai.providers.invalidModels"));

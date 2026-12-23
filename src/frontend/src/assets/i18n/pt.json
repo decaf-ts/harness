@@ -429,7 +429,7 @@
         "keyForNewHost": "O host mudou: informe a chave da API de novo.",
         "fetchModels": "Buscar modelos disponíveis",
         "addModel": "Adicionar modelo",
-        "modelsEmpty": "Nenhum modelo ainda. Busque no provedor ou adicione à mão.",
+        "modelsEmpty": "Nenhum modelo ainda. O chat oferece este provedor quando um estiver ligado: busque os modelos ou adicione à mão.",
         "modelId": "ID do modelo",
         "modelName": "Nome",
         "modelContextWindow": "Janela de contexto",
@@ -437,7 +437,7 @@
         "modelVision": "Aceita imagens",
         "modelReasoningEfforts": "Níveis de raciocínio",
         "modelReasoningParameters": "Parâmetros de raciocínio",
-        "invalidModels": "Adicione ao menos um modelo, cada um com um ID sem espaços.",
+        "invalidModels": "O modelo precisa de um ID sem espaços.",
         "duplicateModel": "Cada ID de modelo só pode aparecer uma vez.",
         "invalidTokens": "A janela de contexto e o máximo de tokens devem ser números inteiros positivos.",
         "fetchFailed": "Não foi possível ler os modelos: {reason}",
@@ -468,7 +468,7 @@
         "keyStored": "Há uma chave guardada. Digite outra para trocar.",
         "saving": "Salvando…",
         "saved": "{provider} salvo",
-        "draftHint": "É salvo sozinho quando tiver URL base e um modelo.",
+        "draftHint": "É salvo sozinho quando tiver uma URL base válida.",
         "models": "Lista de modelos",
         "searchModels": "Buscar modelos",
         "vision": "Visão",
@@ -484,8 +484,7 @@
         "cancel": "Cancelar",
         "deleteModel": "Excluir modelo",
         "deleteModelTitle": "Excluir modelo",
-        "deleteModelMessage": "Excluir {model} deste provedor?",
-        "lastModel": "Um provedor precisa de ao menos um modelo. Desligue-o ou exclua o provedor."
+        "deleteModelMessage": "Excluir {model} deste provedor?"
       },
       "budget": {
         "title": "Orçamentos e limites",

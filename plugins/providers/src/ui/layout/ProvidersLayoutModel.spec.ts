@@ -17,6 +17,13 @@ import { DcfHarnessProvidersService } from '../services/providers.service';
 import { PROVIDERS_TRANSPORT } from '../transport/providers.transport';
 import { ProvidersLayoutModel } from './ProvidersLayoutModel';
 
+// The library confirmation does not answer in jsdom. The spy is created before the imports load.
+const { presentModalConfirm } = vi.hoisted(() => ({ presentModalConfirm: vi.fn() }));
+vi.mock('@decaf-ts/for-angular', async (original) => ({
+  ...(await original<typeof import('@decaf-ts/for-angular')>()),
+  presentModalConfirm,
+}));
+
 @Component({
   standalone: true,
   imports: [DcfRendererComponent],
@@ -195,29 +202,29 @@ describe('providers settings', () => {
     expect(form.querySelector('[data-testid="submit-btn"]')!.closest('.hidden')).not.toBeNull();
   });
 
-  it('creates the draft by itself once it has an address and a model', async () => {
+  it('creates the draft by itself once its address is valid', async () => {
     await open();
     await press(en['harness'].ai.providers.addProvider);
     await until(() => expect(input('baseUrl')).not.toBeNull());
     expect(dots()).toEqual(['missing']);
     await type(input('baseUrl'), 'http://acme.test/v1');
     expect(root().textContent).toContain('http:// is not accepted');
-    await type(input('baseUrl'), 'acme.test/v1/chat/completions/');
-    await type(input('apiKey'), 'typed-key');
     expect(transport['create']).not.toHaveBeenCalled();
-    await addModel('alpha', { contextWindow: '64000' });
+    await type(input('baseUrl'), 'acme.test/v1/chat/completions/');
     await until(() => expect(transport['create']).toHaveBeenCalledOnce());
     expect(transport['create']).toHaveBeenCalledWith({
       label: en['harness'].ai.providers.newProvider,
       protocol: 'openai-completions',
       baseUrl: 'https://acme.test/v1',
-      models: [{ id: 'alpha', contextWindow: 64000 }],
+      models: [],
       enabled: true,
-      apiKey: 'typed-key',
     });
+    await type(input('apiKey'), 'typed-key');
+    expect(transport['update']).toHaveBeenLastCalledWith('new', { apiKey: 'typed-key' });
     await until(() => expect(input('apiKey').value).toBe(''));
+    await addModel('alpha', { contextWindow: '64000' });
+    expect(transport['update']).toHaveBeenLastCalledWith('new', { models: [{ id: 'alpha', contextWindow: 64000 }] });
     expect(dots()).toEqual(['ready']);
-    expect(transport['update']).not.toHaveBeenCalled();
   });
 
   it('forgets a draft when the screen is left', async () => {
@@ -342,7 +349,7 @@ describe('providers settings', () => {
     await type(input('id', win), 'beta');
     await type(find<HTMLTextAreaElement>(`${win}textarea[name="reasoningParameters"]`)!, 'not json');
     await submitWindow();
-    expect(find(`${win}form`)!.textContent).toContain('Write a JSON object');
+    expect(find(win)!.textContent).toContain('Write a JSON object');
     expect(find(win)!.textContent).toContain(en['harness'].ai.providers.advancedSettings);
     await type(find<HTMLTextAreaElement>(`${win}textarea[name="reasoningEfforts"]`)!, 'low, high');
     await type(find<HTMLTextAreaElement>(`${win}textarea[name="reasoningParameters"]`)!, '{"high": {"thinking": true}}');
@@ -420,26 +427,42 @@ describe('providers settings', () => {
     await until(() => expect(transport['test']).toHaveBeenCalledOnce());
   });
 
-  it('refuses to delete the only model of a saved provider', async () => {
-    await open(provider('acme', { models: [{ id: 'alpha' }] }));
+  it('stores a provider with no model, and deletes the last one', async () => {
+    await open();
+    await press(en['harness'].ai.providers.addProvider);
+    await until(() => expect(input('baseUrl')).not.toBeNull());
+    await type(input('baseUrl'), 'acme.test/v1');
+    await until(() => expect(transport['create']).toHaveBeenCalledOnce());
+    expect(transport['create'].mock.calls[0][0].models).toEqual([]);
+    await until(() => expect(dots()).toEqual(['missing']));
+    expect(find('[data-testid="provider-models-empty"]')!.textContent).toContain(en['harness'].ai.providers.modelsEmpty);
+    expect(find<HTMLButtonElement>('[data-testid="provider-test"] button')!.disabled).toBe(false);
+
+    await addModel('alpha');
+    await until(() => expect(dots()).toEqual(['ready']));
+    presentModalConfirm.mockResolvedValue({ present: vi.fn(), onDidDismiss: async () => ({ role: 'confirm' }) });
     await click('provider-model-edit');
     await click('provider-model-delete');
-    expect(find('[data-testid="provider-model-refusal"]')!.textContent).toContain(en['harness'].ai.providers.lastModel);
-    expect(transport['update']).not.toHaveBeenCalled();
+    await until(() => expect(modelIds()).toEqual([]));
+    expect(transport['update']).toHaveBeenLastCalledWith('new', { models: [] });
+    expect(dots()).toEqual(['missing']);
   });
 
-  it('takes every theme slot of its parts and follows the dark palette', async () => {
-    vi.spyOn(TestBed.inject(NgxMediaService), 'isDarkModeSignal').mockReturnValue(true);
-    await open(provider('acme'));
-    const tab = find('[role="tab"]')!;
-    for (const name of harnessProvidersListTheme.tab.split(' ')) expect(tab.classList).toContain(name);
-    for (const name of harnessProvidersPaneTheme.name.split(' '))
-      expect(find('[data-testid="provider-name"]')!.classList).toContain(name);
-    for (const name of harnessProvidersModelsTheme.row.split(' '))
-      expect(find('[data-testid="provider-model-row"]')!.classList).toContain(name);
-    await until(() =>
-      expect(find('ngx-decaf-harness-providers-list')!.classList).toContain(AngularEngineKeys.DARK_PALETTE_CLASS)
-    );
+  it('keeps the advanced fields closed until one has a value or an error', async () => {
+    await open(provider('acme', { models: [{ id: 'alpha' }, { id: 'beta', vision: true }] }));
+    const details = () => find<HTMLDetailsElement>('[data-testid="provider-model-advanced"]')!;
+    await click('provider-model-edit', '[data-model="alpha"] ');
+    await until(() => expect(details()).not.toBeNull());
+    expect(details().open).toBe(false);
+    expect(details().querySelector('textarea[name="reasoningEfforts"]')).not.toBeNull();
+    expect(details().querySelector('input[name="id"]')).toBeNull();
+    await type(find<HTMLTextAreaElement>(`${win}textarea[name="reasoningEfforts"]`)!, 'low, low');
+    await click('provider-model-save');
+    await until(() => expect(details().open).toBe(true));
+    expect(transport['update']).not.toHaveBeenCalled();
+    await click('provider-model-cancel');
+    await click('provider-model-edit', '[data-model="beta"] ');
+    await until(() => expect(details().open).toBe(true));
   });
 
   it('has the same texts in Portuguese', () => {

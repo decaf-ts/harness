@@ -20,7 +20,8 @@
 
 ## Rules
 
-- A provider is listed because it has an enabled row with an enabled model. An adapter lists nothing.
+- A provider is listed because it has an enabled row with an enabled model. An adapter lists nothing. A row may have no model:
+  it is stored and registers nothing.
 - The order of `models` is the preference: the server sets `defaultModel` to the first enabled one.
 - A save calls the provider only when the address, protocol or key changes.
 - Forms are models drawn by the library `ngx-decaf-crud-form`; a `theme.ts` holds only what no component gives. Default values are `DEFAULT_CUSTOM_PROVIDER`.

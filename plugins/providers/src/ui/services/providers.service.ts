@@ -4,7 +4,7 @@
  * @summary The screen shows one provider at a time, saved or still a draft. Every change is a patch:
  * it shows at once and is sent on its own, one request per provider at a time, the newest values
  * last. The service outlives the screen, so leaving the section does not lose a save. A draft is
- * created by itself once it has an address and a model.
+ * created by itself once it has a valid address.
  */
 import { DOCUMENT, Injectable, computed, inject, signal } from "@angular/core";
 import type { FormGroup } from "@angular/forms";
@@ -226,7 +226,6 @@ export class DcfHarnessProvidersService {
         protocol: DEFAULT_CUSTOM_PROVIDER.protocol,
         baseUrl: "",
         models: [],
-        defaultModel: "",
         enabled: DEFAULT_CUSTOM_PROVIDER.enabled,
         hasCredential: false,
         createdAt: 0,
@@ -464,10 +463,10 @@ export class DcfHarnessProvidersService {
     this.saves.update((saves) => ({ ...saves, [id]: { ...IDLE, ...state } }));
   }
 
-  /** Creates the draft once it has an address and a model. */
+  /** Creates the draft once it has a valid address; its models may come later. */
   private async create(): Promise<void> {
     const sent = this.draft();
-    if (!sent || this.creating || !sent.baseUrl || !sent.models.length) return;
+    if (!sent || this.creating || !sent.baseUrl) return;
     this.creating = true;
     this.setSave(DRAFT_PROVIDER, { saving: true });
     const { label, protocol, baseUrl, models, enabled, apiKey } = sent;
