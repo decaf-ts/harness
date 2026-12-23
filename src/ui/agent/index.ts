@@ -104,9 +104,6 @@ export * from './components/chat-artifact-editor/chat-artifact-editor.component'
 export * from './components/chat-artifact-editor/theme';
 export * from './components/chat-tool/chat-tool.component';
 export * from './components/chat-tool/theme';
-export * from './components/chat-skill-row/chat-skill-row.component';
-export * from './components/chat-skill-row/theme';
-export * from './components/chat-skill-row/skill-row.model';
 export * from './tokens/agent-skill.tokens';
 export * from './services/harness-skill-preview.service';
 export * from './components/harness-skill-source-preview/harness-skill-source-preview.component';

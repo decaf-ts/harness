@@ -192,6 +192,7 @@ export { HarnessEvalRunPage } from "./evals/harness-eval-run.page";
 export { HarnessEvalResultsPage } from "./evals/harness-eval-results.page";
 export { HarnessPromptEvalPage } from "./evals/harness-prompt-eval.page";
 export { HarnessRewindConfirmComponent } from "./chat/harness-rewind-confirm/harness-rewind-confirm.component";
+export { DcfHarnessChatSkillRowComponent } from "./chat/skill-row/skill-row.component";
 export { HarnessSessionActivitiesComponent } from "./chat/session-activities/harness-session-activities.component";
 export {
   SESSION_ACTIVITY_DEFAULT_ORDER,

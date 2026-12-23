@@ -53,7 +53,7 @@ import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
 import { DcfChatReasoningComponent } from '../chat-reasoning/chat-reasoning.component';
 import { DcfChatReferenceTextComponent } from '../chat-reference-text/chat-reference-text.component';
 import { hasReferenceTokens } from '../chat-reference-text/reference-tokens';
-import { DcfChatSkillRowComponent } from '../chat-skill-row/chat-skill-row.component';
+import { DcfHarnessChatSkillRowComponent } from '../../../harness/chat/skill-row/skill-row.component';
 import { chatMessageTheme } from './theme';
 import type { IChatMessageTheme } from './theme';
 
@@ -131,7 +131,7 @@ export type ChatMessageRenderRow =
     DcfChatToolComponent,
     DcfButtonComponent,
     DcfChatReferenceTextComponent,
-    DcfChatSkillRowComponent,
+    DcfHarnessChatSkillRowComponent,
     GenuiFenceComponent,
     GenuiBlockComponent,
     CommonModule,

@@ -12,7 +12,7 @@ import type {
 import { AGENT_SKILL_TRANSPORT } from '../../tokens/agent-skill.tokens';
 import { DcfHarnessSkillSourcePreviewComponent } from './harness-skill-source-preview.component';
 import { harnessSkillSourcePreviewTheme } from './theme';
-import { chatSkillRowTheme } from '../chat-skill-row/theme';
+import { harnessChatSkillRowTheme } from '../../../harness/chat/skill-row/theme';
 import { chatReferenceTextTheme } from '../chat-reference-text/theme';
 
 let dark = signal(false);
@@ -226,7 +226,7 @@ describe('DcfHarnessSkillSourcePreviewComponent', () => {
 
   it('[C19] uses only harness tokens or dark-paired utilities for colours in the row, chip and preview themes', () => {
     const violations = [
-      ...colourViolations(chatSkillRowTheme, 'chatSkillRowTheme'),
+      ...colourViolations(harnessChatSkillRowTheme, 'harnessChatSkillRowTheme'),
       ...colourViolations(chatReferenceTextTheme, 'chatReferenceTextTheme'),
       ...colourViolations(harnessSkillSourcePreviewTheme, 'harnessSkillSourcePreviewTheme'),
     ];

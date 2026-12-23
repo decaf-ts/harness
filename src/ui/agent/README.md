@@ -197,7 +197,7 @@ optional peer; neither is vendored.
 
 - `ngx-decaf-chat-reference-text` renders user text with `@path`, `@folder/` and `/skill` chips
   (`parseReferenceTokens`, `hasReferenceTokens`); `ngx-decaf-chat-message` uses it for user text only.
-- `ngx-decaf-chat-skill-row` renders a `skill` tool call as a disclosure row (`resolveSkillRowView`).
+- A `skill` tool call renders through `ngx-decaf-harness-chat-skill-row` (`src/ui/harness/chat/skill-row`).
 - `DcfChatComposerComponent` accepts an `@path` picker from the host: `atFileEnabled`, outputs `atQuery`,
   `atNavigate`, `atPick`, `atDismiss`, and the methods `acceptAtFileReference`, `setDraft`,
   `removeAtFileToken`, `insertAtCursor`, `clearAtQuery`.

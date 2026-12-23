@@ -11,7 +11,7 @@ const B7_FOLDERS = [
   "src/ui/agent/components/chat-knowledge-base-selector",
   "src/ui/agent/components/chat-message-actions",
   "src/ui/agent/components/chat-model-selector",
-  "src/ui/agent/components/chat-skill-row",
+  "src/ui/harness/chat/skill-row",
   "src/ui/agent/components/chat-slash-commands",
   "src/ui/agent/components/chat-visibility-selector",
 ];

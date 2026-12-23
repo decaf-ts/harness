@@ -105,7 +105,7 @@ instead of throwing.
   `specId = ${part.id}:inline`); `ngx-decaf-genui-fence` suffixes `specId` with the fence segment
   index when a part has more than one GenUI fence, so every block keeps its own state and action
   identity.
-- A skill tool part is delegated to `ngx-decaf-chat-skill-row` and never renders the generic tool
+- A skill tool part is delegated to `ngx-decaf-harness-chat-skill-row` and never renders the generic tool
   card. It always renders as its own row, never inside a folded tool group: with `groupTools` on it
   ends a running group (so it renders before, between and after groups) and is not counted in the
   group summary.

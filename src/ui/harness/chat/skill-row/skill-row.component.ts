@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule } from "@angular/common";
 import {
   Component,
   computed,
@@ -11,35 +11,35 @@ import {
   inject,
   model,
   untracked,
-} from '@angular/core';
+} from "@angular/core";
 import {
   AngularEngineKeys,
+  AgentTranslateFallbackPipe,
   DcfButtonComponent,
+  DcfIconComponent,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
-} from '@decaf-ts/for-angular';
-import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { chatSkillRowTheme } from './theme';
-import type { IChatSkillRowTheme } from './theme';
-import { AgentTranslateFallbackPipe } from '../../i18n/agent-translate-fallback.pipe';
-import type { AgentChatToolPartStatus } from '../../types';
-import { DcfChatIconComponent } from '../chat-icon/chat-icon.component';
-import { resolveSkillRowView } from './skill-row.model';
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import type { AgentChatToolPartStatus } from "../../../agent/types";
+import { harnessChatSkillRowTheme } from "./theme";
+import type { IHarnessChatSkillRowTheme } from "./theme";
+import { resolveSkillRowView } from "./skill-row.model";
 
 /**
  * @description Dedicated chat row for a `skill` tool invocation
- * @summary Collapses a skill call to one line (skill icon, `Skill` title, separator and the
- * skill name, or the first error line on failure) with a keyboard-operable disclosure that
- * reveals the bounded `Instructions` card holding the exact tool output. While running the
+ * @summary Collapses a skill call to one borderless line (icon, `Skill` title and the skill
+ * name, or the first error line on failure) that opens a card with the skill name in a chip and
+ * the exact tool output in a bounded, scrollable block. While running the
  * name carries the reduced-motion-aware highlight. The view model is derived only from the
  * durable call slice, so replay renders the same row. The trigger is an unstyled library
  * `ngx-decaf-button`, which keeps native Enter/Space activation and forwards
  * `aria-expanded`/`aria-controls` to its inner button.
- * @class DcfChatSkillRowComponent
+ * @class DcfHarnessChatSkillRowComponent
  * @example
  * ```html
- * <ngx-decaf-chat-skill-row
+ * <ngx-decaf-harness-chat-skill-row
  *   name="skill"
  *   [status]="part.status"
  *   [toolInput]="part.input"
@@ -50,42 +50,56 @@ import { resolveSkillRowView } from './skill-row.model';
  */
 @Dynamic()
 @Component({
-  selector: 'ngx-decaf-chat-skill-row',
-  templateUrl: './chat-skill-row.component.html',
-  styleUrl: './chat-skill-row.component.scss',
-  imports: [CommonModule, DcfButtonComponent, DcfChatIconComponent, AgentTranslateFallbackPipe],
+  selector: "ngx-decaf-harness-chat-skill-row",
+  templateUrl: "./skill-row.component.html",
+  styleUrl: "./skill-row.component.scss",
+  imports: [
+    CommonModule,
+    DcfButtonComponent,
+    DcfIconComponent,
+    AgentTranslateFallbackPipe,
+  ],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfChatSkillRowComponent implements IDecafComponent {
-  readonly theme: IChatSkillRowTheme = chatSkillRowTheme;
+export class DcfHarnessChatSkillRowComponent implements IDecafComponent {
+  readonly theme: IHarnessChatSkillRowTheme = harnessChatSkillRowTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
 
   /** Caller-provided classes joined to the root slot. */
-  readonly className = input('');
+  readonly className = input("");
   /** Unique component instance id. */
-  readonly uid = input(`dcf-chat-skill-row-${generateRandomValue()}`);
+  readonly uid = input(`dcf-harness-chat-skill-row-${generateRandomValue()}`);
   /** Application locale. */
-  readonly locale = model('');
+  readonly locale = model("");
   /** Whether the component is refreshing. */
   readonly refreshing = model(false);
   /** Whether the component follows the media service dark palette. */
   readonly enableDarkMode = input(true);
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() => `${chatSkillRowTheme.root} ${this.className()}`.trim());
+  readonly elementClass = computed(() =>
+    `${harnessChatSkillRowTheme.root} ${this.className()}`.trim()
+  );
 
   constructor() {
     effect(() => {
-      const dark = this.enableDarkMode() && this.mediaService.isDarkModeSignal();
-      untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, dark));
+      const dark =
+        this.enableDarkMode() && this.mediaService.isDarkModeSignal();
+      untracked(() =>
+        this.mediaService.toggleClass(
+          this.host,
+          AngularEngineKeys.DARK_PALETTE_CLASS,
+          dark
+        )
+      );
     });
   }
 
   /** Raw tool name (usually `skill`). */
-  readonly name = input<string>('skill');
+  readonly name = input<string>("skill");
   /** Lifecycle status of the skill call. */
-  readonly status = input<AgentChatToolPartStatus>('queued');
+  readonly status = input<AgentChatToolPartStatus>("queued");
   /** Raw tool arguments; a `{ name }` object names the skill. */
   readonly toolInput = input<unknown>(undefined);
   /** Raw tool result (the injected instructions). */
@@ -117,7 +131,7 @@ export class DcfChatSkillRowComponent implements IDecafComponent {
   readonly expanded = linkedSignal(() => this.open());
 
   /** Whether the row is currently running. */
-  readonly running = computed(() => this.view().state === 'running');
+  readonly running = computed(() => this.view().state === "running");
 
   /**
    * @description Summary shown beside the `Skill` title
@@ -127,7 +141,9 @@ export class DcfChatSkillRowComponent implements IDecafComponent {
    */
   readonly summary = computed(() => {
     const view = this.view();
-    return view.state === 'error' && view.errorSummary ? view.errorSummary : view.title;
+    return view.state === "error" && view.errorSummary
+      ? view.errorSummary
+      : view.title;
   });
 
   /** Sets the expanded state and emits the change. */
@@ -137,7 +153,7 @@ export class DcfChatSkillRowComponent implements IDecafComponent {
   }
 
   /** Toggles the expanded state from the header trigger. */
-  onTrigger(): void {
+  handleTrigger(): void {
     if (!this.view().expandable) return;
     this.setExpanded(!this.expanded());
   }

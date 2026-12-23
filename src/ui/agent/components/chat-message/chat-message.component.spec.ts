@@ -389,15 +389,15 @@ describe('DcfChatMessageComponent', () => {
     const fixture = mount({ groupTools: true, parts });
     const host = element(fixture);
     const rows = Array.from(
-      host.querySelectorAll('[data-slot="tool-group"], ngx-decaf-chat-skill-row')
+      host.querySelectorAll('[data-slot="tool-group"], ngx-decaf-harness-chat-skill-row')
     ) as HTMLElement[];
 
     expect(rows.map((row) => row.tagName.toLowerCase())).toEqual([
-      'ngx-decaf-chat-skill-row',
+      'ngx-decaf-harness-chat-skill-row',
       'div',
-      'ngx-decaf-chat-skill-row',
+      'ngx-decaf-harness-chat-skill-row',
       'div',
-      'ngx-decaf-chat-skill-row',
+      'ngx-decaf-harness-chat-skill-row',
     ]);
     const groups = rows.filter((row) => row.getAttribute('data-slot') === 'tool-group');
     expect(groups).toHaveLength(2);
