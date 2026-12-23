@@ -204,9 +204,11 @@ describe("GenuiSocialPostComponent", () => {
         root(fixture).querySelectorAll("[data-genui-x-post] > div[role=group]")
       ).toHaveLength(3);
       expect(counterTexts(fixture)).toEqual(["5/280", "23/280", "13/280"]);
-      expect(
-        root(fixture).querySelector('svg[role="img"]')
-      ).not.toBeNull();
+      const badge = root(fixture).querySelector('ngx-decaf-icon svg[role="img"]');
+      expect(badge?.getAttribute("aria-label")).toBeTruthy();
+      expect(badge?.querySelector("use")?.getAttribute("href")).toContain(
+        "#tabler-rosette-discount-check"
+      );
       expect(
         root(fixture).querySelector('[data-slot="x-meta"]')?.textContent
       ).toContain("@alex");

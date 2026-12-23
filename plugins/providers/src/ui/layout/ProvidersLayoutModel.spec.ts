@@ -192,6 +192,8 @@ describe('providers settings', () => {
     // The library line, in the border colour of the theme; the frame is the section around the grid.
     expect(grid.classList).toContain('[&>*::before]:border-[var(--dcf-harness-color-border)]!');
     expect(grid.closest('ngx-decaf-section')!.firstElementChild!.classList).toContain('border');
+    expect(grid.classList).toContain('max-sm:[&>*::before]:hidden');
+    expect(grid.classList).toContain('gap-y-3');
     expect(grid.classList).not.toContain('items-center');
     expect(columns.map((item) => item.tagName)).toEqual(['NGX-DECAF-COL', 'NGX-DECAF-COL']);
     expect(columns[0]).toBe(column);
@@ -229,6 +231,7 @@ describe('providers settings', () => {
     expect(find('[role="tab"]')!.getAttribute('aria-controls')).toBe(find('[role="tabpanel"]')!.id);
     // The library icon button, named in the language of the moment.
     const refresh = find<HTMLButtonElement>('ngx-decaf-icon button')!;
+    expect(refresh.type).toBe('button');
     expect(refresh.querySelector('use')!.getAttribute('href')).toContain('#tabler-refresh');
     expect(refresh.getAttribute('aria-label')).toBe(en['harness'].ai.providers.refresh);
     const translate = TestBed.inject(TranslateService);

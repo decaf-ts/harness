@@ -19,7 +19,7 @@
  * @description Tailwind class slots rendered by the social post renderer.
  * @summary The slots of the `x-post` and `linkedin-post` nodes: the article root with its two
  * variant modifiers, the X thread card pieces (gutter, avatar and its two sizes, thread line, body,
- * header, name, verified badge and check, meta, text, media, quote, footer and counter ring with
+ * header, name, verified badge, meta, text, media, quote, footer and counter ring with
  * its state variants), the thread rejection summary, the LinkedIn feed pieces (wrapper, header,
  * author block, text, fold, media and actions), the fold bar with its note and device switch, and
  * the inline entity span. Modifier slots repeat their base classes so one class binding paints the
@@ -38,7 +38,6 @@
  * @property {string} xHeader - X author header row.
  * @property {string} xName - Author display name.
  * @property {string} verified - Verified badge icon colour and size.
- * @property {string} verifiedCheck - Verified badge check mark ink in both palettes.
  * @property {string} xMeta - Secondary X header text.
  * @property {string} xText - X post text block.
  * @property {string} media - Attachment grid base (data-count column/row templates).
@@ -94,7 +93,6 @@ export interface IGenuiSocialPostTheme {
   readonly xHeader: string;
   readonly xName: string;
   readonly verified: string;
-  readonly verifiedCheck: string;
   readonly xMeta: string;
   readonly xText: string;
   readonly media: string;
@@ -169,7 +167,6 @@ export const genuiSocialPostTheme = {
   xHeader: 'flex min-w-0 flex-wrap items-center gap-1 text-[15px] leading-5',
   xName: 'font-bold [overflow-wrap:anywhere]',
   verified: 'h-[18px] w-[18px] flex-none text-secondary-light-700 dark:text-secondary-light-400',
-  verifiedCheck: 'fill-white dark:fill-gray-950',
   xMeta: 'text-gray-500 dark:text-gray-400',
   xText: 'mt-0.5 text-[15px] leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]',
   media: MEDIA_GRID,

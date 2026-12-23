@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { JSDOM } from "jsdom";
 
@@ -43,53 +44,103 @@ interface Applied {
   declaration: string;
 }
 
+// The model imports Angular components, so it is read as text.
+const MODEL = readFileSync(join(__dirname, "../../src/ui/layout/ProvidersLayoutModel.ts"), "utf8");
+const declared = (pattern: RegExp): string => pattern.exec(MODEL)![1]!;
+
+const COLUMNS = declared(/cols: (\d+),/);
+const LIST = declared(/DcfHarnessProvidersListComponent, "main", undefined, \{ layout: (\d+) \}/);
+const DETAIL = declared(/col: (\d+) \}\)/);
+const THEME = declared(/layout: "([^"]*dcf-grid-divider[^"]*)"/);
+
+// jsdom misreads class names that hold `::` and the like, so the page and the selectors both write
+// every such sign as `_`.
+const plain = (name: string): string => name.replace(/[^\w\s-]/g, "_");
+
 describe("the columns of the providers section in the stylesheet of the application", () => {
   // The classes the screen spec finds on the grid and on its two columns.
   const { document } = new JSDOM(
-    '<div id="grid" class="dcf-grid dcf-grid-divider dcf-grid-small">' +
-      '<div id="list" class="dcf-first-column dcf-width-1-4@m"></div>' +
-      '<div id="detail" class="dcf-width-3-4@m"></div></div>'
+    `<div id="grid" class="dcf-grid dcf-grid-small ${plain(THEME)}">` +
+      `<div id="list" class="dcf-first-column dcf-width-${LIST}-${COLUMNS}_m"></div>` +
+      `<div id="detail" class="dcf-width-${DETAIL}-${COLUMNS}_m"></div></div>`
   ).window;
 
-  /** Every display, width and flex declaration that reaches the element on a 1280px window. */
-  const applied = (css: string, id: string): Applied[] => {
+  let css = "";
+  beforeAll(() => {
+    css = execFileSync(process.execPath, ["-e", COMPILE], { cwd: APP, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  }, 90_000);
+
+  /** Whether a media query holds on a window of that width. */
+  const holds = (query: string, width: number): boolean => {
+    if (/print|prefers/.test(query)) return false;
+    return [...query.matchAll(/(min-width:|max-width:|width >=|width <)\s*([\d.]+)(px|rem)/g)].every(([, test, size, unit]) => {
+      const px = Number(size) * (unit === "rem" ? 16 : 1);
+      if (test === "width <") return width < px;
+      return test === "max-width:" ? width <= px : width >= px;
+    });
+  };
+
+  /**
+   * The layout declarations that reach the element, or its `::before`, on a window of that width.
+   * Tailwind writes its variants as nested rules, so the selector is resolved through the parents.
+   */
+  const applied = (width: number, id: string, pseudo = ""): Applied[] => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const postcss = require("postcss");
     const element = document.getElementById(id)!;
     const found: Applied[] = [];
-    postcss.parse(css).walkDecls(/^(display|width|max-width|min-width|flex|flex-wrap)$/, (decl: any) => {
+    postcss.parse(css).walkDecls(/^(display|width|row-gap|border-left)$/, (decl: any) => {
+      let selector = "";
       const media: string[] = [];
-      for (let node = decl.parent.parent; node && node.type !== "root"; node = node.parent) {
-        if (node.type === "atrule") media.push(`@${node.name} ${node.params}`);
+      for (let node = decl.parent; node && node.type !== "root"; node = node.parent) {
+        if (node.type === "atrule") {
+          if (node.name === "keyframes") return;
+          if (node.name === "media") media.push(node.params);
+        } else {
+          selector = !selector
+            ? node.selector
+            : selector.includes("&")
+              ? selector.replace(/&/g, `:is(${node.selector})`)
+              : `${node.selector} ${selector}`;
+        }
       }
-      const min = /min-width:\s*([\d.]+)(px|rem)/.exec(media.join());
-      if (min && Number(min[1]) * (min[2] === "rem" ? 16 : 1) > 1280) return;
-      if (/max-width|print|@keyframes/.test(media.join())) return;
+      if (!media.every((query) => holds(query, width))) return;
+      const before = /::?before$/;
+      if (before.test(selector) !== (pseudo === "::before")) return;
       let matches = false;
       try {
-        matches = element.matches(decl.parent.selector);
+        // `> ::before` is left as `>` without the pseudo element. Each class is written as
+        // the page writes it.
+        const host = selector
+          .replace(before, "")
+          .replace(/([>+~ ])$/, "$1*")
+          .replace(/\.((?:\\.|[\w-])+)/g, (_, name: string) => `.${plain(name.replace(/\\(.)/g, "$1"))}`);
+        matches = element.matches(host);
       } catch {
         // a selector jsdom cannot read names a pseudo element or a vendor state
       }
-      if (matches) {
-        found.push({ selector: decl.parent.selector, media: media.join(" "), declaration: `${decl.prop}: ${decl.value}` });
-      }
+      if (matches) found.push({ selector, media: media.join(" "), declaration: `${decl.prop}: ${decl.value}` });
     });
     return found;
   };
 
-  it("keeps the two columns side by side, a quarter and three quarters", () => {
-    const css = execFileSync(process.execPath, ["-e", COMPILE], {
-      cwd: APP,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-    });
-    const rules = Object.fromEntries(["grid", "list", "detail"].map((id) => [id, applied(css, id)]));
-    const last = (id: string, property: string) =>
-      rules[id].filter((rule) => rule.declaration.startsWith(`${property}:`)).at(-1)?.declaration;
+  const last = (width: number, id: string, property: string, pseudo = ""): string | undefined =>
+    applied(width, id, pseudo)
+      .filter((rule) => rule.declaration.startsWith(`${property}:`))
+      .at(-1)?.declaration;
 
-    expect(last("grid", "display")).toBe("display: flex");
-    expect(last("list", "width")).toBe("width: 25%");
-    expect(last("detail", "width")).toBe("width: 75%");
-  }, 90_000);
+  it.each([1280, 700])("keeps the two columns side by side, a quarter and three quarters, at %ipx", (width) => {
+    expect(last(width, "grid", "display")).toBe("display: flex");
+    expect(last(width, "list", "width")).toBe("width: 25%");
+    expect(last(width, "detail", "width")).toBe("width: 75%");
+    expect(last(width, "detail", "border-left", "::before")).toBeDefined();
+    expect(last(width, "detail", "display", "::before")).toBeUndefined();
+  });
+
+  it("stacks the columns with a gap and no line at 500px", () => {
+    expect(last(500, "list", "width")).toBe("width: 100%");
+    expect(last(500, "detail", "width")).toBe("width: 100%");
+    expect(last(500, "grid", "row-gap")).toContain("* 3");
+    expect(last(500, "detail", "display", "::before")).toBe("display: none");
+  });
 });

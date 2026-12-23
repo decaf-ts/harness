@@ -102,7 +102,7 @@ geometry and the dark palette mixin.
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `root` / `rootX` / `rootLinkedIn`                                    | Article root (`dcf-genui-social` hook) and its complete variant slots.   |
 | `xPost` / `xPostFollow` / `xGutter` / `avatar*` / `threadLine`       | Thread card, gutter, avatar (image or initials) and connector line.      |
-| `xBody` / `xHeader` / `xName` / `verified*` / `xMeta` / `xText`      | X card body pieces.                                                      |
+| `xBody` / `xHeader` / `xName` / `verified` / `xMeta` / `xText`      | X card body pieces.                                                      |
 | `media` / `xMedia` / `liMedia` / `mediaImage*` / `mediaPlaceholder`  | Attachment grid (`data-count` templates), frames and image cells.        |
 | `xQuote` / `xQuoteText` / `xFooter`                                  | Quote block and card footer.                                             |
 | `counter*` / `counterTrack` / `counterText`                          | Weighted counter (`role="status"`) and its neutral/near/error variants.  |
@@ -129,6 +129,9 @@ LinkedIn frame stay square (only the X media frame clips its corners).
   string with its `dark:` pair; a literal hex/rgb/oklch in a slot is a palette violation. The
   stylesheet keeps only host geometry and `_genui-palette.scss`. The avatar fills are the one
   token expression carried in code (`AVATAR_COLORS`), also hex-free.
+- **The verified badge is the library `ngx-decaf-icon`** (`rosette-discount-check`, 18px, named by
+  `social.verified`); the `verified` slot sits on the icon host. The character counter ring is a
+  drawing and stays an SVG.
 - **The LinkedIn visibility globe is the library `ngx-decaf-icon`** (`world`, 12px, inheriting the
   `liMeta` muted ink); do not re-inline the SVG path. The `globe` slot sits on the icon host.
 - **The see-more toggle flows inline.** Its `ngx-decaf-button` host carries

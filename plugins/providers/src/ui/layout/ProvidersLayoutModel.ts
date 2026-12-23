@@ -52,6 +52,7 @@ export class ProvidersHeadingModel extends Model {
     name: "",
     props: { name: "refresh" },
     button: true,
+    type: "button",
     fill: "outline",
     color: "primary",
     shape: "rounded",
@@ -175,15 +176,18 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
   override top!: string;
 
   // A `@uichild` replaces the class props of the linked model, so the frame and the columns are
-  // declared here. `theme.layout` reaches the grid: the library divider, in the border colour of the
-  // theme (its own colour is a fixed light grey).
+  // declared here. `theme.layout` reaches the grid and replaces the row gap of the section theme, so
+  // it gives that gap back, for the stacked columns. Then the library divider, in the border colour
+  // of the theme (its own colour is a fixed light grey), hidden below the `@m` width of the columns.
   @uichild(ProvidersBodyModel.name, "ngx-decaf-section", {
     framed: true,
     cols: 4,
     breakpoint: "medium",
     gap: "small",
     centered: false,
-    theme: { layout: "dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]!" },
+    theme: {
+      layout: "gap-y-3 dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]! max-sm:[&>*::before]:hidden",
+    },
   })
   override main!: string;
 }

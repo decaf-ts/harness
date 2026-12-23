@@ -37,10 +37,12 @@
             <div [class]="theme.xHeader">
               <span [class]="theme.xName">{{ x.author.name }}</span>
               @if (x.author.verified === true) {
-                <svg [class]="theme.verified" viewBox="0 0 22 22" role="img" [attr.aria-label]="t('social.verified')">
-                  <path fill="currentColor" d="M20.4 11c0-1.3-.8-2.5-2-3 .4-1.2.1-2.6-.8-3.5-.9-.9-2.3-1.2-3.5-.8-.5-1.2-1.7-2-3.1-2s-2.5.8-3 2c-1.2-.4-2.6-.1-3.5.8-.9.9-1.2 2.3-.8 3.5-1.2.5-2 1.7-2 3s.8 2.5 2 3c-.4 1.2-.1 2.6.8 3.5.9.9 2.3 1.2 3.5.8.5 1.2 1.7 2 3 2s2.6-.8 3.1-2c1.2.4 2.6.1 3.5-.8.9-.9 1.2-2.3.8-3.5 1.2-.5 2-1.7 2-3z" />
-                  <path [class]="theme.verifiedCheck" d="m9.6 14.9-3.3-3.3 1.3-1.3 2 2 4.7-5.1 1.3 1.2z" />
-                </svg>
+                <ngx-decaf-icon
+                  [class]="theme.verified"
+                  name="rosette-discount-check"
+                  [size]="18"
+                  [ariaLabel]="t('social.verified')"
+                />
               }
               @if (xHandle(); as handle) {
                 <span [class]="theme.xMeta" data-slot="x-meta">{{ handle }}</span>
