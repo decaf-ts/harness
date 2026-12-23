@@ -71,13 +71,13 @@ export function partsToKeep(
   parts: ReplayPart[]
 ): ReplayPart[] | undefined {
   if (!parts.some((part) => part.meta)) return undefined;
-  if (
-    format === "openai-responses" &&
-    parts.some((part) => part.type === "reasoning" && !part.meta?.["openai"]?.["reasoningEncryptedContent"])
-  ) {
-    return undefined;
-  }
-  return parts;
+  if (format !== "openai-responses") return parts;
+  // one item has a part for each summary, and only one of them carries the content
+  const reasoning = parts.filter((part) => part.type === "reasoning").map((part) => part.meta?.["openai"]);
+  const sealed = new Set(
+    reasoning.filter((meta) => meta?.["reasoningEncryptedContent"]).map((meta) => meta?.["itemId"])
+  );
+  return reasoning.every((meta) => sealed.has(meta?.["itemId"])) ? parts : undefined;
 }
 
 /**

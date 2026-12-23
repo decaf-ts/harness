@@ -234,6 +234,14 @@ const BUILT_BODY_KEYS = [
   "tool_choice",
   "max_tokens",
   "max_completion_tokens",
+  // what the other API formats build
+  "input",
+  "instructions",
+  "store",
+  "system",
+  "contents",
+  "systemInstruction",
+  "max_output_tokens",
 ];
 /** Longest reasoning mapping of one model, as JSON. */
 const MAX_REASONING_PARAMETERS_LENGTH = 4_000;

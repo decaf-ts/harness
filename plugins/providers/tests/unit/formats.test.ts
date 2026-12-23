@@ -97,8 +97,11 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
         apiKey: KEY,
         modelSettings: {
           [model]: {
-            efforts: ["high", "off", "mine"],
-            reasoningParameters: { mine: { custom_field: { budget: 7 } } },
+            efforts: ["high", "off", "mine", "nested"],
+            reasoningParameters: {
+              mine: { custom_field: { budget: 7 } },
+              nested: { generationConfig: { thinkingConfig: { thinkingBudget: 3 } } },
+            },
           },
         },
       };
@@ -248,6 +251,74 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
       expect(plain.reasoning).toBeUndefined();
       expect(plain.thinking).toBeUndefined();
       expect(plain.generationConfig?.thinkingConfig).toBeUndefined();
+    }
+  });
+
+  it("merges a mapping into what the format already builds", async () => {
+    if (format !== "google-generative-ai") return;
+    const bare = new Keyed();
+    await bare.boot({ provider: "row", baseUrl: `${server.url}${typed[0]}`, model });
+    await bare.stream({ ...say("hi"), maxTokens: 9, reasoning: { effort: "nested" } }, () => undefined);
+    expect(server.requests[0].body.generationConfig).toMatchObject({
+      maxOutputTokens: 9,
+      thinkingConfig: { thinkingBudget: 3 },
+    });
+  });
+
+  it("keeps a reasoning item of two summaries", async () => {
+    if (format !== "openai-responses") return;
+    server.replies.push({ frames: answerCall(format, ["first ", "second"]) });
+    const bare = await service(KEY);
+    const answer = await bare.stream(say("hi"), () => undefined);
+    server.reset();
+    await bare.stream(
+      {
+        messages: [
+          ...say("hi").messages,
+          answer.message,
+          { id: "t", role: "tool", toolCallId: "call_1", content: "pong" },
+        ],
+      },
+      () => undefined
+    );
+    const items = server.requests[0].body.input.filter((item: any) => item.type === "reasoning");
+    expect(items).toEqual([
+      {
+        type: "reasoning",
+        id: "rs_1",
+        encrypted_content: "ENCRYPTED-REASONING",
+        summary: [
+          { type: "summary_text", text: "first " },
+          { type: "summary_text", text: "second" },
+        ],
+      },
+    ]);
+  });
+
+  it("keeps the thinking of the open tool round when it is by budget", async () => {
+    if (format !== "anthropic-messages") return;
+    for (const [using, kept] of [["claude-sonnet-4-5", true], ["claude-sonnet-4-6", false]] as const) {
+      server.replies.push({ frames: answerCall(format) });
+      const bare = new (base as new () => any)();
+      await bare.boot({
+        provider: "row",
+        baseUrl: `${server.url}${typed[0]}`,
+        model: using,
+        apiKey: KEY,
+        modelSettings: { [using]: { efforts: ["high"] } },
+      });
+      const ask = { ...say("hi"), reasoning: { effort: "high" } };
+      const answer = await bare.stream(ask, () => undefined);
+      server.reset();
+      await bare.stream(
+        {
+          ...ask,
+          system: "changed since",
+          messages: [...ask.messages, answer.message, { id: "t", role: "tool", toolCallId: "toolu_1", content: "pong" }],
+        },
+        () => undefined
+      );
+      expect(JSON.stringify(server.requests[0].body).includes("SIGNED-THINKING")).toBe(kept);
     }
   });
 

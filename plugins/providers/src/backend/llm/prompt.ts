@@ -111,16 +111,20 @@ export function toolOptions(
  * message takes its stored parts back only for the route that made them (see
  * {@link usableReplay}); otherwise it is its text and tool calls, without reasoning. For
  * Anthropic, signed thinking also needs the request before it to be what it was: compaction
- * and pruning change it, and then the thinking is left out.
+ * and pruning change it, and then the thinking is left out. With thinking by budget, Anthropic
+ * requires the answer whose tool results are being sent to start with its thinking, so that
+ * one keeps it.
  * @param {LlmRequest} request - the harness request.
  * @param {ProviderRoute} route - where it goes.
+ * @param {boolean} [budgetThinking] - the request turns Anthropic thinking on with a budget.
  * @return {Object} the `prompt`, and the digest of the whole request for Anthropic.
  * @function buildPrompt
  * @category Providers
  */
 export function buildPrompt(
   request: LlmRequest,
-  route: ProviderRoute
+  route: ProviderRoute,
+  budgetThinking = false
 ): { prompt: LanguageModelV4Prompt; prefix?: string } {
   const messages = request.messages ?? [];
   const isSystem = (message: Message): boolean => message.role === "system" && !message["source"];
@@ -140,8 +144,12 @@ export function buildPrompt(
     if (bound) digest = chainDigest(digest, message);
   };
 
-  for (const message of messages) {
-    if (isSystem(message)) continue;
+  const rest = messages.filter((message) => !isSystem(message));
+  let last = rest.length - 1;
+  while (last >= 0 && rest[last].role === "tool") last -= 1;
+  const open = budgetThinking && last < rest.length - 1 ? rest[last] : undefined;
+
+  for (const message of rest) {
     const text = textOf(message.content);
     if (message.role === "tool") {
       const toolCallId = String(message["toolCallId"] ?? message["tool_call_id"] ?? "");
@@ -174,7 +182,7 @@ export function buildPrompt(
     const replay = usableReplay(message["providerReplay"], route, text, calls.map((c) => c.id));
     let content: AssistantPart[];
     if (replay) {
-      const thinking = !bound || replay.prefix === digest;
+      const thinking = !bound || message === open || replay.prefix === digest;
       content = replay.parts.flatMap((part): AssistantPart[] => {
         if (part.type === "tool-call") {
           const call = calls.find((c) => c.id === part.toolCallId) as Call;

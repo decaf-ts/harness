@@ -10,6 +10,7 @@ import { SessionLogService } from "../session/SessionLogService";
 import type { SessionEvent } from "../../../shared/session/models";
 import {
   PROVIDER_REPLAY_FIELD,
+  withoutProviderReplay,
   type LlmMessage,
 } from "../../../shared/session/models";
 import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
@@ -692,7 +693,7 @@ export class AgentLoopService extends Service {
       payload: Record<string, any>
     ): Promise<SessionEvent> => {
       const event = await append(type, payload);
-      await emit(type, payload, event.ts);
+      await emit(type, withoutProviderReplay(payload), event.ts);
       return event;
     };
 

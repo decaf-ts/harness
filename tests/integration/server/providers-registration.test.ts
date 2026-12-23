@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { postJson, putJson, request } from "./server-support";
-import { FormatServer } from "../../../plugins/providers/tests/unit/formats-server";
+import { answerCall, FormatServer } from "../../../plugins/providers/tests/unit/formats-server";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
 import {
   cleanEnvironment,
@@ -326,7 +326,7 @@ describe("the built server runs only the providers the user registered", () => {
         const api = await new FormatServer(protocol).start();
         const id = `sdk-${protocol}`;
         try {
-          api.replies.push({ status: 404 });
+          api.replies.push({ status: 404 }, { frames: answerCall(protocol) });
           const created = await postJson(
             `${server!.url}/providers`,
             row(id, { protocol, baseUrl: `${api.url}${typed}`, models: [model] })
@@ -337,10 +337,12 @@ describe("the built server runs only the providers the user registered", () => {
           expect((await send(session, { provider: id, model })).status).toBe(201);
           const answered = async () =>
             JSON.stringify((await request(`${server!.url}/sessions/${session}/history`)).body);
-          await waitFor(answered, (history) => history.includes('"assistant/message"'), 20000);
-          expect(await answered()).toContain('"text":"ok"');
+          await waitFor(answered, (history) => history.includes('"text":"ok"'), 20000);
           const sent = api.requests.filter((entry) => entry.method === "POST");
-          expect(sent.map((entry) => entry.url)).toEqual([path]);
+          // the tool call and its result: the server adds its own context between the two
+          expect(sent.map((entry) => entry.url)).toEqual([path, path]);
+          expect(JSON.stringify(sent[1].body)).toMatch(/SIGNED-|ENCRYPTED-REASONING/);
+          expect(await answered()).not.toMatch(/SIGNED-|ENCRYPTED-REASONING/);
           expect(sent[0].headers[header]).toBe(`${scheme}key-of-${id}`);
           expect(JSON.stringify(api.requests)).not.toContain("vendor-key");
         } finally {

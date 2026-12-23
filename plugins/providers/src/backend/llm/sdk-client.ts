@@ -43,6 +43,13 @@ const FACTORIES: Record<SdkProtocol, (model: string, settings: ModelSettings) =>
     (await import("@ai-sdk/google")).createGoogle(settings)(model),
 };
 
+/**
+ * Anthropic model ids the SDK turns thinking on by budget for: the ids of no Claude, and Claude
+ * up to 4.5.
+ */
+// ponytail: mirrors the SDK's own table, which it does not export; check it when the package moves
+const BUDGET_THINKING = /^(?!.*claude-)|claude-(?:3|(?:opus|sonnet|haiku)-4(?:-[015])?(?:-\d{8})?(?![-.]?\d))/;
+
 /** The levels each protocol takes as its own option; any other sends nothing. */
 const LEVELS: Record<SdkProtocol, readonly string[]> = {
   "openai-responses": ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
@@ -52,6 +59,22 @@ const LEVELS: Record<SdkProtocol, readonly string[]> = {
 
 const own = <T>(map: Record<string, T> | undefined, key: string): T | undefined =>
   map && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
+/** The typed fields into the built body: objects are merged, any other value is replaced. */
+function merged(body: Record<string, unknown>, typed: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...body,
+    ...Object.fromEntries(
+      Object.entries(typed).map(([key, value]) => {
+        const built = Object.prototype.hasOwnProperty.call(body, key) ? body[key] : undefined;
+        return [key, isObject(built) && isObject(value) ? merged(built, value) : value];
+      })
+    ),
+  };
+}
 
 /** The reasoning of a request: options of the SDK, or body fields the model maps the level to. */
 function reasoningOf(
@@ -169,7 +192,7 @@ export class SdkClient implements LlmClient {
         ...init,
         redirect: "error",
         ...(body && typeof init.body === "string"
-          ? { body: JSON.stringify({ ...JSON.parse(init.body), ...body }) }
+          ? { body: JSON.stringify(merged(JSON.parse(init.body), body)) }
           : {}),
       })) as typeof fetch;
   }
@@ -196,8 +219,11 @@ export class SdkClient implements LlmClient {
     }
     const model = request.model ?? this.config.model;
     const route = { providerId: provider, format: this.protocol, model };
-    const { prompt, prefix } = buildPrompt(request, route);
     const reasoning = reasoningOf(this.protocol, this.config, request, model);
+    const budgetThinking =
+      (reasoning.body?.["thinking"] as { type?: unknown } | undefined)?.type === "enabled" ||
+      (!!reasoning.options.reasoning && BUDGET_THINKING.test(model));
+    const { prompt, prefix } = buildPrompt(request, route, budgetThinking);
     const declared = own(this.config.modelSettings, model)?.maxTokens;
     const asked = request.maxTokens;
     const maxOutputTokens =

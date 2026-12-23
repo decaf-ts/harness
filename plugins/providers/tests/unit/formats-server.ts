@@ -71,6 +71,8 @@ const event = (value: { type: string } & Record<string, unknown>): string =>
 
 interface Turn {
   reasoning?: string;
+  /** OpenAI Responses: the summaries of the one reasoning item, instead of `reasoning`. */
+  summaries?: string[];
   text?: string;
   /** Arguments of one `ping` call, in the fragments the server sends. */
   call?: string[];
@@ -125,17 +127,29 @@ function anthropic(turn: Turn): string[] {
 function responses(turn: Turn): string[] {
   const frames = [event({ type: "response.created", response: { id: "resp_1", created_at: 1, model: "gpt-test" } })];
   let output = 0;
-  if (turn.reasoning) {
+  const summaries = turn.summaries ?? (turn.reasoning ? [turn.reasoning] : []);
+  if (summaries.length) {
     const item = { type: "reasoning", id: "rs_1" };
     frames.push(
-      event({ type: "response.output_item.added", output_index: output, item: { ...item, encrypted_content: null, summary: [] } }),
-      event({ type: "response.reasoning_summary_part.added", item_id: "rs_1", output_index: output, summary_index: 0 }),
-      event({ type: "response.reasoning_summary_text.delta", item_id: "rs_1", output_index: output, summary_index: 0, delta: turn.reasoning }),
-      event({ type: "response.reasoning_summary_part.done", item_id: "rs_1", output_index: output, summary_index: 0 }),
+      event({ type: "response.output_item.added", output_index: output, item: { ...item, encrypted_content: null, summary: [] } })
+    );
+    summaries.forEach((delta, summary_index) => {
+      const part = { item_id: "rs_1", output_index: output, summary_index };
+      frames.push(
+        event({ type: "response.reasoning_summary_part.added", ...part }),
+        event({ type: "response.reasoning_summary_text.delta", ...part, delta }),
+        event({ type: "response.reasoning_summary_part.done", ...part })
+      );
+    });
+    frames.push(
       event({
         type: "response.output_item.done",
         output_index: output,
-        item: { ...item, encrypted_content: "ENCRYPTED-REASONING", summary: [{ type: "summary_text", text: turn.reasoning }] },
+        item: {
+          ...item,
+          encrypted_content: "ENCRYPTED-REASONING",
+          summary: summaries.map((text) => ({ type: "summary_text", text })),
+        },
       })
     );
     output += 1;
@@ -218,8 +232,8 @@ const BUILDERS: Record<Format, (turn: Turn) => string[]> = {
 
 export const answerText = (format: Format, text: string): string[] => BUILDERS[format]({ text });
 
-export const answerCall = (format: Format): string[] =>
-  BUILDERS[format]({ reasoning: "thinking it over", call: ['{"word":', '"hi"}'] });
+export const answerCall = (format: Format, summaries?: string[]): string[] =>
+  BUILDERS[format]({ reasoning: "thinking it over", summaries, call: ['{"word":', '"hi"}'] });
 
 /** A stream that stops in the middle of the first text. */
 export const answerHalf = (format: Format): string[] => {
