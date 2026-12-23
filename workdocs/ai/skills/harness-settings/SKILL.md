@@ -25,7 +25,7 @@ One class per plugin, `plugins/<id>/src/ui/plugin.ts`, extends `HarnessPlugin` (
 | Member | Meaning |
 |:--|:--|
 | `id` | manifest id: key of the section (`/settings/<id>`), of its routes and of the on/off state |
-| `settings` | the model class, drawn as a form; `@panel` on the model gives `title`, `description` and `order`, through the server catalogue |
+| `settings` | the model class, drawn as a form; `@panel` on the model gives `title` and `order` |
 | `layout` | `() => Promise<new () => Model>`, imported when the section opens; `@panel` on the plugin class gives `title` and `order`. With both members, the layout is drawn |
 | `loadSettings(api)` | `GET /<id>/settings`; model sections only. Override to remember or convert |
 | `saveSettings(api, values)` | `PUT /<id>/settings` with the fields of the model only; model sections only. Answer a JSON object, or the call rejects even on 200 |
@@ -53,15 +53,7 @@ export class ProvidersPlugin extends HarnessPlugin {
 }
 ```
 
-Run `npm run plugin-list`: it writes `src/frontend/src/app/plugins/plugins.generated.ts` from every `plugins/<id>/src/ui/plugin.ts`. `plugin-settings.registry.ts` (`src/frontend/src/app/pages/settings/`) builds the section: write no entry by hand. Layout sections come after Commands, model sections after Git, each group by `order`.
-
-**A model section exists because the server lists it.** The page reads the `settings` list of `GET /plugins/ui-contributions` and matches each item with the `HarnessPlugin` of the same id, which gives the form, the load and the save. To be listed, on or off, the plugin declares in `package.json` a copy of the `@panel` of its model (the server never loads the code of a plugin that is off):
-
-```json
-"decaf": { "plugin": { "settings": { "id": "terminal.settings", "title": "Terminal", "description": "...", "order": 60 } } }
-```
-
-Without this block the section does not show. The server reads it when it starts. A layout section does not need it: it still comes from the generated list. A new plugin also needs the `ui` and `ui/shell` paths of `harness-ui-components` (wiring table).
+Run `npm run plugin-list`: it writes `src/frontend/src/app/plugins/plugins.generated.ts` from every `plugins/<id>/src/ui/plugin.ts`. `plugin-settings.registry.ts` (`src/frontend/src/app/pages/settings/`) builds the section from that list: write no entry by hand. Layout sections come after Commands, model sections after Git, each group by `order`. A new plugin also needs the `ui` and `ui/shell` paths of `harness-ui-components` (wiring table).
 
 | With the plugin off | |
 |:--|:--|
@@ -84,7 +76,7 @@ Old, do not copy: sections written by hand in the registry (`browser`, `webhooks
 ## 7. Before reporting done
 
 - One `@table` settings model, registered with `ctx.registerModel(...)`; no `interface XSettings`, hand-made form or `POST /plugins/:id/config` for what the user edits.
-- `npm run plugin-list` run; no entry written by hand; `decaf.plugin.settings` in `package.json` for a model section; `en` and `pt` texts for title, labels and `settings.off.about.<id>`.
+- `npm run plugin-list` run; no entry written by hand; `en` and `pt` texts for title, labels and `settings.off.about.<id>`.
 - Tests, each proving one thing:
 
 | Proof | Example |
@@ -92,8 +84,6 @@ Old, do not copy: sections written by hand in the registry (`browser`, `webhooks
 | Load and save through the section | `src/frontend/src/app/pages/settings/plugin-settings.registry.spec.ts`, `terminal settings section` |
 | The server refuses bad values | `tests/unit/plugins/terminal/terminal-settings-service.test.ts` |
 | What was saved survives a restart | `tests/integration/plugins/model-settings.test.ts` |
-| The manifest repeats the `@panel` | `tests/unit/structure/terminal-plugin-structure.test.ts` |
-| The catalogue changes with the form open: what was typed stays | `src/frontend/src/app/components/main/main.component.spec.ts`, `section of the server catalogue` |
 | Off: only the switch, nothing read | `src/frontend/src/app/components/main/main.component.spec.ts`, `providers settings` |
 
 - The page was looked at in the running application, or the report says it was not.
