@@ -115,7 +115,7 @@ Live scenario (on fakes): C24 gives the piece to Whisper when Parakeet fails; C1
 ### Security (self review)
 
 - Downloads: `https`, pinned hashes, no address from a request. Native code loads only in a child with the scrubbed environment. No redirect is followed to the endpoint. No text, audio or key in a log (C31).
-- Open, present before this step: a saved key follows a new `endpoint` typed without a new key, and `PUT /voice/settings` is not machine-only. With `auto` the audio now goes there too. The repository rule for provider keys ("never to a host it was not typed for") is not applied to this key.
+- The open point on a saved key following a new `endpoint` was closed after the review (below).
 - A server killed during a piece leaves that WAV in a `0700` folder of the temporary directory.
 - Pieces wait in one queue with no limit; the route needs the token.
 
@@ -131,3 +131,19 @@ Commits: `007c22a7`, `f9c30492`, `23924964`, and the spec-mock fix and report co
 Prompt read for the documentation: the start of `prompts/documentation/typescript/doc.md` only.
 
 Tokens (lane A implementer): not available
+
+## Lane A: fixes after the review (`evidence/review-head-probes.txt`)
+
+1. Saved key and another origin: a patch that moves `endpoint` to another origin with the key reference (kept or resent) answers `400` naming `credential`; a path-only change keeps the key. With a new key the row is first saved without a reference, the old secret deleted, then the new one stored and referenced. Saves run one at a time. Test `R1`.
+2. Only `${credential:HARNESS_VOICE_API_KEY}`: another reference in a patch answers `400` (the unchanged one of an old row passes, so the other fields can be saved), and `resolveKey()` follows no other. Test `R2`.
+3. A model whose engine fails to install answers `failed` with the code, until the next install, cancel or removal. Test `R3`.
+4. Cancelling a model stops the engine install only when no other model waits for it. Test `R4`.
+
+Proofs: plugin unit suite `Tests: 127 passed` with the reviewer's six probes copied in for that run (`121` without them); `voice-transcriptions.test.ts` and `voice-health.test.ts` `8 passed`; plugin `typecheck` and eslint clean.
+`tests/unit/structure`: `1 failed, 90 passed` - `plugins/voice/src/ui/layout names every drawn property` finds no layout: a folder of step 3, still being written; not touched.
+
+- DECISION FLAGGED FOR REVIEW: an emptied `endpoint` keeps the key, and any address saved after it needs the key again, also the former one - nothing stores the origin of a key.
+- DECISION FLAGGED FOR REVIEW: a key saved before any address has to be typed again when the address comes in a later save.
+- A request already running while the key is replaced reads its settings and its key a few instructions apart.
+
+No text key is needed in the files of step 3: the `400` message is the server's, shown under the field.
