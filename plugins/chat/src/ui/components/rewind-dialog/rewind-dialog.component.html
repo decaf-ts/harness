@@ -1,0 +1,49 @@
+<ngx-decaf-harness-modal
+  [open]="open()"
+  (openChange)="open.set($event)"
+  [title]="'rewind.confirm.title' | translate"
+  [className]="className()"
+  data-testid="rewind-dialog"
+>
+  <ngx-decaf-harness-modal-section>
+    <p [class]="theme.body">{{ 'rewind.confirm.body' | translate }}</p>
+    <ul [class]="theme.facts" data-testid="rewind-dialog-facts">
+      @for (fact of facts; track fact) {
+        <li>
+          <strong [class]="theme.fact">{{ 'rewind.confirm.' + fact + '.label' | translate }}:</strong>
+          {{ 'rewind.confirm.' + fact + '.value' | translate }}
+        </li>
+      }
+    </ul>
+    @if (preview(); as text) {
+      <p [class]="theme.quoteLabel">{{ 'rewind.confirm.reply' | translate }}</p>
+      <blockquote [class]="theme.quote" data-testid="rewind-dialog-reply">{{ text }}</blockquote>
+    }
+  </ngx-decaf-harness-modal-section>
+  <div dcfModalFooter [class]="theme.footer">
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      size="small"
+      data-modal-autofocus
+      data-testid="rewind-dialog-cancel"
+      [disabled]="busy()"
+      (clickEvent)="open.set(false)"
+    >
+      {{ 'rewind.confirm.cancel' | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="danger"
+      size="small"
+      data-testid="rewind-dialog-confirm"
+      [disabled]="busy()"
+      (clickEvent)="handleConfirm()"
+    >
+      @if (busy()) {
+        <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+      }
+      {{ 'rewind.confirm.confirm' | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

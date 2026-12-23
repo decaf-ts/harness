@@ -17,7 +17,7 @@ import type { CommandDescriptor, SkillCatalogEntry } from '@decaf-ts/harness/sha
 import { WORKSPACE_FILES_CHAT } from '@decaf-ts/harness-files/ui';
 import { AGENT_COMMAND_TRANSPORT, AGENT_SKILL_TRANSPORT, AgentChatService, DcfHarnessClientCommandsService, agentChatMessagesFromUI, DcfHarnessChatComponent } from '@decaf-ts/harness-chat/ui';
 import { HARNESS_CHAT_ENGINE } from '@harness/ui';
-import { CHAT_CONFIRM_MODAL, DcfHarnessCommandDirectoryService } from '@decaf-ts/harness-chat/ui';
+import { DcfHarnessCommandDirectoryService } from '@decaf-ts/harness-chat/ui';
 import type { AgentChatMessageView } from '@decaf-ts/harness-chat/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActivePlugins } from '@harness/ui';
@@ -48,6 +48,7 @@ const COMMAND_TRANSPORT = {
 interface MessageHandlers {
   handleFork(message: AgentChatMessageView): void;
   handleRollback(message: AgentChatMessageView): void;
+  handleRewindConfirm(): Promise<void>;
 }
 
 function message(role: AgentChatMessageView['role'], id: string, durableId?: string): AgentChatMessageView {
@@ -121,10 +122,6 @@ describe('DcfHarnessWorkspacesChatComponent roll back against the session log', 
         { provide: HARNESS_PROVIDERS_API, useValue: api },
         { provide: HarnessPreferencesService, useValue: { generalDefaults: GENERAL_VALUES, general: signal({ ...GENERAL_VALUES }) } },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
-        {
-          provide: CHAT_CONFIRM_MODAL,
-          useValue: async () => ({ present: async () => undefined, onDidDismiss: async () => ({ role: 'confirm' }) }),
-        },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
         {
           provide: AgentChatService,
@@ -153,6 +150,7 @@ describe('DcfHarnessWorkspacesChatComponent roll back against the session log', 
     ]);
 
     component.handleRollback(reply);
+    void component.handleRewindConfirm();
 
     await vi.waitFor(() =>
       expect(api.rewindSession).toHaveBeenCalledWith('session-1', { retractedUserMessageId: 'user-failed' })
@@ -170,6 +168,7 @@ describe('DcfHarnessWorkspacesChatComponent roll back against the session log', 
     ]);
 
     component.handleRollback(reply);
+    void component.handleRewindConfirm();
 
     await vi.waitFor(() =>
       expect(api.rewindSession).toHaveBeenCalledWith('session-1', { retractedUserMessageId: 'user-b2' })
@@ -188,6 +187,7 @@ describe('DcfHarnessWorkspacesChatComponent roll back against the session log', 
     ]);
 
     component.handleRollback(stopped);
+    void component.handleRewindConfirm();
 
     await vi.waitFor(() =>
       expect(api.rewindSession).toHaveBeenCalledWith('session-1', { retractedUserMessageId: 'user-other-tab' })
@@ -200,6 +200,7 @@ describe('DcfHarnessWorkspacesChatComponent roll back against the session log', 
     messages.set([message('user', 'client-1'), reply, message('user', 'client-2', 'user-2')]);
 
     component.handleRollback(reply);
+    void component.handleRewindConfirm();
 
     await vi.waitFor(() => expect(error()).toBeTruthy());
     expect(api.rewindSession).not.toHaveBeenCalled();

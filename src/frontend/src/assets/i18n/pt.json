@@ -23,7 +23,7 @@
       },
       "reply": "Resposta escolhida",
       "changed": "A conversa mudou enquanto a pergunta estava aberta. Nada foi revertido.",
-      "confirm": "Reverter e continuar",
+      "confirm": "Voltar e continuar",
       "cancel": "Cancelar"
     },
     "error": "Não foi possível reverter a mensagem"

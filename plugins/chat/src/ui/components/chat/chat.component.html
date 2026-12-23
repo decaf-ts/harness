@@ -399,4 +399,11 @@
     [busy]="slash.commandBusy()"
     (submit)="slash.handleFeedbackSubmit($event)"
   />
+  <ngx-decaf-harness-chat-rewind-dialog
+    [open]="!!rewindQuestion()"
+    (openChange)="$event || rewindQuestion.set(null)"
+    [busy]="rewinding()"
+    [reply]="rewindQuestion()?.reply ?? ''"
+    (confirmEvent)="handleRewindConfirm()"
+  />
 </section>

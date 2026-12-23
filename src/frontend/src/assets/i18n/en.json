@@ -23,7 +23,7 @@
       },
       "reply": "Chosen reply",
       "changed": "The conversation changed while the question was open. Nothing was rolled back.",
-      "confirm": "Retract and continue",
+      "confirm": "Roll back and continue",
       "cancel": "Cancel"
     },
     "error": "The message could not be retracted"

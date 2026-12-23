@@ -12,7 +12,6 @@ import type { vi as Vi } from 'vitest';
 import { HarnessPreferencesService } from '@harness/ui';
 import { GENERAL_VALUES } from '../../../../../../src/ui/harness/testing/general-values';
 import { AgentChatService, agentChatMessagesFromUI } from '../../services/AgentChatService';
-import { CHAT_CONFIRM_MODAL } from '../../helpers/confirm-rewind';
 import { AGENT_COMMAND_TRANSPORT } from '../../tokens/agent-chat.tokens';
 import { AGENT_SKILL_TRANSPORT } from '../../tokens/agent-skill.tokens';
 import { DcfHarnessChatComponent } from './chat.component';
@@ -57,14 +56,6 @@ export function fakeHost(fn: typeof Vi.fn) {
   };
 }
 
-/** Confirmation modal that closes with the role `answer` gives for its title and message. */
-export const fakeConfirmModal =
-  (answer: (title: string, message: string) => Promise<string | undefined>) =>
-  async (props: { title: string; message: string }) => ({
-    present: async () => undefined,
-    onDidDismiss: async () => ({ role: await answer(props.title, props.message) }),
-  });
-
 /** Configures the test module and renders one chat bound to a {@link fakeHost}. */
 export async function setupChat(options: { fn: typeof Vi.fn; host?: (host: ReturnType<typeof fakeHost>) => void; commands?: any[] }) {
   const { fn } = options;
@@ -92,7 +83,6 @@ export async function setupChat(options: { fn: typeof Vi.fn; host?: (host: Retur
     providers: [
       { provide: AgentChatService, useValue: service },
       { provide: AGENT_COMMAND_TRANSPORT, useValue: transport },
-      { provide: CHAT_CONFIRM_MODAL, useValue: fakeConfirmModal(async () => 'confirm') },
       { provide: AGENT_SKILL_TRANSPORT, useValue: { catalog: fn(async () => [...skills]), source: fn() } },
       {
         provide: HarnessPreferencesService,

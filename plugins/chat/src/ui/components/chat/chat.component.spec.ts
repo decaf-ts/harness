@@ -15,12 +15,11 @@ import { DcfHarnessComposerInsertService, HarnessPreferencesService } from '@har
 import { GENERAL_VALUES } from '../../../../../../src/ui/harness/testing/general-values';
 import { AGENT_COMMAND_TRANSPORT } from '../../tokens/agent-chat.tokens';
 import { AgentChatService } from '../../services/AgentChatService';
-import { CHAT_CONFIRM_MODAL } from '../../helpers/confirm-rewind';
 import type { AgentChatMessageView } from '../../../shared/types';
 import { DcfHarnessChatMessageActionsComponent } from '../message-actions/message-actions.component';
 import { DcfHarnessChatModelSelectorComponent } from '../model-selector/model-selector.component';
 import { CHAT_WIDTH_STORAGE_KEY, DcfHarnessChatComponent } from './chat.component';
-import { fakeConfirmModal, setupChat } from './testing';
+import { setupChat } from './testing';
 
 const COMMAND_TRANSPORT = {
   list: vi.fn(async () => []),
@@ -33,7 +32,8 @@ const COMMAND_TRANSPORT = {
 /** Handlers the template binds to the message actions. */
 interface MessageHandlers {
   handleFork(message: AgentChatMessageView): void;
-  handleRollback(message: AgentChatMessageView): Promise<void>;
+  handleRollback(message: AgentChatMessageView): void;
+  handleRewindConfirm(): Promise<void>;
 }
 
 function message(role: AgentChatMessageView['role'], id: string, durableId?: string): AgentChatMessageView {
@@ -43,31 +43,25 @@ function message(role: AgentChatMessageView['role'], id: string, durableId?: str
 describe('DcfHarnessChatComponent message ids', () => {
   const page = {
     activeSessionId: signal('session-1'),
-    catalogScope: signal(null),
     pendingApproval: signal(null),
     forkFromMessage: vi.fn(),
     rollbackToMessage: vi.fn(),
   };
   const messages = signal<AgentChatMessageView[]>([]);
-  const running = signal(false);
-  const confirm = vi.fn(async (_title: string, _message: string): Promise<string | undefined> => 'confirm');
   let component: MessageHandlers;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    confirm.mockReset().mockResolvedValue('confirm');
     page.rollbackToMessage.mockReset().mockResolvedValue('child');
     page.activeSessionId.set('session-1');
-    running.set(false);
     TestBed.configureTestingModule({
       providers: [
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: HarnessPreferencesService, useValue: { generalDefaults: GENERAL_VALUES, general: signal({ ...GENERAL_VALUES }) } },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
-        { provide: CHAT_CONFIRM_MODAL, useValue: fakeConfirmModal(confirm) },
         {
           provide: AgentChatService,
-          useValue: { messages, running, error: signal(null), sessionId: 'session-1' },
+          useValue: { messages, running: signal(false), error: signal(null), sessionId: 'session-1' },
         },
       ],
     });
@@ -88,7 +82,8 @@ describe('DcfHarnessChatComponent message ids', () => {
     ]);
 
     component.handleFork(last);
-    await component.handleRollback(first);
+    component.handleRollback(first);
+    await component.handleRewindConfirm();
 
     expect(page.forkFromMessage).toHaveBeenCalledWith('session-1', 'event-20');
     expect(page.rollbackToMessage).toHaveBeenCalledWith('session-1', 'event-3');
@@ -113,108 +108,11 @@ describe('DcfHarnessChatComponent message ids', () => {
     messages.set([message('user', 'user-1'), reply, message('user', 'user-2')]);
 
     component.handleFork(reply);
-    await component.handleRollback(reply);
+    component.handleRollback(reply);
+    await component.handleRewindConfirm();
 
     expect(page.forkFromMessage).toHaveBeenCalledWith('session-1', 'session-1:3');
     expect(page.rollbackToMessage).toHaveBeenCalledWith('session-1', 'session-1:3');
-  });
-
-  describe('asks before a rewind', () => {
-    const reply = message('assistant', 'session-1:3');
-
-    const toast = vi.fn();
-
-    beforeEach(() => {
-      messages.set([message('user', 'user-1'), reply, message('user', 'user-2')]);
-      vi.spyOn(getNgxToast(), 'error').mockImplementation(toast as never);
-    });
-
-    afterEach(() => vi.restoreAllMocks());
-
-    it.each(['cancel', 'backdrop', undefined])('does nothing when the question closes with %s', async (role) => {
-      confirm.mockResolvedValue(role);
-      await component.handleRollback(reply);
-      expect(confirm).toHaveBeenCalledTimes(1);
-      expect(page.rollbackToMessage).not.toHaveBeenCalled();
-      // Asked again: the refusal leaves nothing locked.
-      await component.handleRollback(reply);
-      expect(confirm).toHaveBeenCalledTimes(2);
-    });
-
-    it('asks once and rewinds once, however many clicks come while it asks or rewinds', async () => {
-      let answer!: (role: string) => void;
-      let finish!: (value: unknown) => void;
-      confirm.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-      page.rollbackToMessage.mockReturnValue(new Promise((resolve) => (finish = resolve)));
-      const first = component.handleRollback(reply);
-      await component.handleRollback(reply);
-      expect(page.rollbackToMessage).not.toHaveBeenCalled();
-      answer('confirm');
-      await vi.waitFor(() => expect(page.rollbackToMessage).toHaveBeenCalledTimes(1));
-      await component.handleRollback(reply);
-      finish('child');
-      await first;
-      expect(confirm).toHaveBeenCalledTimes(1);
-      expect(page.rollbackToMessage).toHaveBeenCalledTimes(1);
-    });
-
-    it('asks with the same text for a normal reply and for one stopped after a stored tool step', async () => {
-      const normal = message('assistant', 'run-1', 'event-3');
-      // The id came with the tool step; the text that followed was stopped and never stored.
-      const stopped: AgentChatMessageView = {
-        ...message('assistant', 'run-2', 'event-7'),
-        content: '',
-        parts: [
-          { kind: 'tool', id: 't1', name: 'shell', status: 'succeeded' },
-          { kind: 'text', id: 'x1', text: 'half a sen' },
-        ] as AgentChatMessageView['parts'],
-      };
-      messages.set([message('user', 'c1', 'user-1'), normal, message('user', 'c2', 'user-2'), stopped, message('user', 'c3', 'user-3')]);
-      await component.handleRollback(normal);
-      await component.handleRollback(stopped);
-      const [first, second] = confirm.mock.calls.map(([, question]) => question);
-      expect(first).toContain('rewind.confirm.forkAt.value');
-      expect(first).toContain('run-1</blockquote>');
-      expect(second.replace('half a sen', 'run-1')).toBe(first);
-    });
-
-    it('does not ask while a turn runs', async () => {
-      running.set(true);
-      await component.handleRollback(reply);
-      expect(confirm).not.toHaveBeenCalled();
-    });
-
-    it.each<[string, () => void]>([
-      ['another session opened', () => page.activeSessionId.set('session-2')],
-      ['the reply is gone', () => messages.set([message('user', 'user-1')])],
-      ['a turn started', () => running.set(true)],
-    ])('rewinds nothing when the conversation changed while it asked: %s', async (_name, change) => {
-      confirm.mockImplementation(async () => {
-        change();
-        return 'confirm';
-      });
-      await component.handleRollback(reply);
-      expect(confirm).toHaveBeenCalledTimes(1);
-      expect(page.rollbackToMessage).not.toHaveBeenCalled();
-      expect(toast).toHaveBeenCalledExactlyOnceWith('rewind.confirm.changed');
-    });
-
-    it('can be asked again after a rewind that failed', async () => {
-      page.rollbackToMessage.mockRejectedValueOnce(new Error('offline'));
-      await component.handleRollback(reply);
-      expect(toast).toHaveBeenCalledExactlyOnceWith('offline');
-      await component.handleRollback(reply);
-      expect(page.rollbackToMessage).toHaveBeenCalledTimes(2);
-    });
-
-    it('does not ask for a reply nothing follows, nor for a fork', async () => {
-      const last = message('assistant', 'session-1:9');
-      messages.update((current) => [...current, last]);
-      await component.handleRollback(last);
-      component.handleFork(reply);
-      expect(confirm).not.toHaveBeenCalled();
-      expect(page.forkFromMessage).toHaveBeenCalledTimes(1);
-    });
   });
 });
 
@@ -309,7 +207,15 @@ describe('DcfHarnessChatComponent with any host', () => {
       [() => selector.fastModeChange.emit(true), 'selectFastMode', [true]],
       [() => selector.autoCompactChange.emit('1m'), 'selectAutoCompact', ['1m']],
       [() => selector.favoriteToggleEvent.emit(favorite), 'toggleFavorite', [favorite]],
-      [() => actions.rollback.emit('a1'), 'rollbackToMessage', ['s1', 'a1']],
+      [
+        () => {
+          actions.rollback.emit('a1');
+          chat.fixture.detectChanges();
+          root().querySelector<HTMLElement>('[data-testid="rewind-dialog-confirm"] button')!.click();
+        },
+        'rollbackToMessage',
+        ['s1', 'a1'],
+      ],
       [() => actions.fork.emit('a1'), 'forkFromMessage', ['s1', 'a1']],
     ];
     for (const [gesture, action, args] of table) {
@@ -317,6 +223,158 @@ describe('DcfHarnessChatComponent with any host', () => {
       await chat.flush();
       expect(chat.host[action], action).toHaveBeenCalledExactlyOnceWith(...args);
     }
+  });
+
+  describe('asks before a rewind', () => {
+    const toast = vi.fn();
+    const get = (id: string) => root().querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    const button = (id: string) => get(`rewind-dialog-${id}`)!.querySelector('button')!;
+    const question = () => get('rewind-dialog-facts');
+    const conversation = [
+      { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'one' }] },
+      { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'two' }] },
+      { id: 'u2', role: 'user', parts: [{ type: 'text', text: 'three' }] },
+    ];
+    /** Emits the click of "Roll back to here" of one reply. */
+    const ask = async (index = 0) => {
+      chat.fixture.debugElement
+        .queryAll(By.directive(DcfHarnessChatMessageActionsComponent))
+        .map((entry) => entry.componentInstance)
+        .filter((entry) => entry.role() === 'assistant')
+        [index].rollback.emit('');
+      await chat.flush();
+    };
+
+    beforeEach(async () => {
+      chat.sdkMessages.set(conversation);
+      chat.host.sessionId.set('s1');
+      vi.spyOn(getNgxToast(), 'error').mockImplementation(toast as never);
+      toast.mockClear();
+      await chat.flush();
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each<[string, () => void]>([
+      ['Cancel', () => button('cancel').click()],
+      ['the close button', () => get('modal-close')!.querySelector('button')!.click()],
+      ['Escape', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))],
+      ['a click on the mask', () => get('modal-dialog')!.parentElement!.click()],
+    ])('does nothing when the question closes with %s', async (_name, close) => {
+      await ask();
+      expect(question()).not.toBeNull();
+      expect(chat.host.rollbackToMessage).not.toHaveBeenCalled();
+      close();
+      await chat.flush();
+      expect(question()).toBeNull();
+      expect(chat.host.rollbackToMessage).not.toHaveBeenCalled();
+      // Asked again: the refusal leaves nothing locked.
+      await ask();
+      expect(question()).not.toBeNull();
+    });
+
+    it('rewinds once, busy until it ends, however many clicks come', async () => {
+      let finish!: (value: undefined) => void;
+      chat.host.rollbackToMessage.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+      await ask();
+      await ask();
+      expect(root().querySelectorAll('[data-testid="rewind-dialog-facts"]')).toHaveLength(1);
+      const confirm = button('confirm');
+      confirm.click();
+      confirm.click();
+      await chat.flush();
+      expect([button('confirm').disabled, button('cancel').disabled]).toEqual([true, true]);
+      expect(get('rewind-dialog-confirm')!.querySelector('ngx-decaf-spinner')).not.toBeNull();
+      // Closed while it runs: it goes on, and nothing can be asked meanwhile.
+      get('modal-close')!.querySelector('button')!.click();
+      await chat.flush();
+      await ask();
+      expect(question()).toBeNull();
+      finish(undefined);
+      await chat.flush();
+      expect(chat.host.rollbackToMessage).toHaveBeenCalledExactlyOnceWith('s1', 'a1');
+      await ask();
+      expect(question()).not.toBeNull();
+    });
+
+    it('closes the question when the rewind ends', async () => {
+      await ask();
+      button('confirm').click();
+      await chat.flush();
+      expect(question()).toBeNull();
+      expect(toast).not.toHaveBeenCalled();
+    });
+
+    it('asks with the same text for a normal reply and for one stopped after a stored tool step', async () => {
+      // The id came with the tool step; the text that followed was stopped and never stored.
+      const stopped = {
+        id: 'a2',
+        role: 'assistant',
+        metadata: { durableId: 'event-7' },
+        parts: [
+          { type: 'dynamic-tool', toolName: 'shell', toolCallId: 't1', state: 'output-available', input: {}, output: 'ok' },
+          { type: 'text', text: 'half a sen' },
+        ],
+      };
+      chat.sdkMessages.set([...conversation, stopped, { id: 'u3', role: 'user', parts: [{ type: 'text', text: 'four' }] }]);
+      await chat.flush();
+      const texts: string[] = [];
+      for (const [index, reply] of ['two', 'half a sen'].entries()) {
+        await ask(index);
+        expect(get('rewind-dialog-reply')!.textContent).toBe(reply);
+        texts.push(question()!.textContent!);
+        button('cancel').click();
+        await chat.flush();
+      }
+      expect(texts[0]).toContain('Everything saved up to this reply');
+      expect(texts[1]).toBe(texts[0]);
+    });
+
+    it.each<[string, () => void]>([
+      ['another session opened', () => chat.host.sessionId.set('s2')],
+      ['the reply is gone', () => chat.sdkMessages.set(conversation.slice(0, 1))],
+      ['a turn started', () => chat.service.running.set(true)],
+    ])('rewinds nothing when the conversation changed while it asked: %s', async (_name, change) => {
+      await ask();
+      change();
+      await chat.flush();
+      button('confirm').click();
+      await chat.flush();
+      expect(chat.host.rollbackToMessage).not.toHaveBeenCalled();
+      expect(toast).toHaveBeenCalledExactlyOnceWith('rewind.confirm.changed');
+      expect(question()).toBeNull();
+    });
+
+    it('says why a rewind failed, and can be asked again', async () => {
+      chat.host.rollbackToMessage.mockRejectedValueOnce(new Error('offline'));
+      await ask();
+      button('confirm').click();
+      await chat.flush();
+      expect(toast).toHaveBeenCalledExactlyOnceWith('offline');
+      expect(question()).toBeNull();
+      await ask();
+      button('confirm').click();
+      await chat.flush();
+      expect(chat.host.rollbackToMessage).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not ask while a turn runs, for a reply nothing follows, nor for a fork', async () => {
+      chat.service.running.set(true);
+      await ask();
+      expect(question()).toBeNull();
+      chat.service.running.set(false);
+      chat.sdkMessages.set(conversation.slice(0, 2));
+      await chat.flush();
+      await ask();
+      expect(question()).toBeNull();
+      const actions = chat.fixture.debugElement
+        .queryAll(By.directive(DcfHarnessChatMessageActionsComponent))
+        .find((entry) => entry.componentInstance.role() === 'assistant')!.componentInstance;
+      actions.fork.emit('a1');
+      await chat.flush();
+      expect(question()).toBeNull();
+      expect(chat.host.forkFromMessage).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('shows the missing provider with its link, and projects nothing of its own in the page places', async () => {

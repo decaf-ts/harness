@@ -19,7 +19,6 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  EnvironmentInjector,
   input,
   OnDestroy,
   OnInit,
@@ -50,6 +49,7 @@ import { DcfHarnessChatMessageActionsComponent } from "../message-actions/messag
 import { DcfHarnessChatMessageComponent, formatMessageTimestamp } from "../message/message.component";
 import { DcfHarnessChatModelSelectorComponent } from "../model-selector/model-selector.component";
 import { DcfHarnessChatNavigationComponent } from "../navigation/navigation.component";
+import { DcfHarnessChatRewindDialogComponent } from "../rewind-dialog/rewind-dialog.component";
 import { DcfHarnessChatSlashCommandsComponent } from "../slash-commands/slash-commands.component";
 import { DcfHarnessChatTelemetryComponent } from "../telemetry/telemetry.component";
 import { DcfHarnessChatThinkingMessageComponent } from "../thinking-message/thinking-message.component";
@@ -90,7 +90,6 @@ import {
   harnessWorkspaceToolTheme,
 } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
-import { CHAT_CONFIRM_MODAL, confirmRewind, rewindQuestion } from "../../helpers/confirm-rewind";
 import { errorMessageOf } from "../../helpers/error-message";
 import { DcfHarnessChatAtFileController } from "../../services/at-file.controller";
 import { DcfHarnessChatSlashController } from "../../services/slash.controller";
@@ -133,6 +132,7 @@ function loadWidth(): number | null {
     DcfHarnessChatReferenceChipComponent,
     DcfHarnessChatCommandPopupSelectComponent,
     DcfHarnessChatFeedbackDialogComponent,
+    DcfHarnessChatRewindDialogComponent,
     DcfBadgeComponent,
     DcfButtonComponent,
     DcfHarnessChatAttachmentInputComponent,
@@ -229,10 +229,15 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   protected readonly approvalCardTheme = { actions: "hidden" };
   /** Whether a decision is on its way; a second click must not answer twice. */
   protected readonly answeringApproval = signal(false);
-  private readonly confirmModal = inject(CHAT_CONFIRM_MODAL);
-  private readonly environment = inject(EnvironmentInjector);
-  /** Whether a roll back is being asked or running; another click must not ask or run a second one. */
-  private rollingBack = false;
+  /** The open question of a roll back: the session and the reply it is about, or `null`. */
+  protected readonly rewindQuestion = signal<{
+    readonly sessionId: string;
+    readonly viewId: string;
+    readonly messageId: string;
+    readonly reply: string;
+  } | null>(null);
+  /** Whether the confirmed roll back runs; closing the question does not clear it. */
+  protected readonly rewinding = signal(false);
   private readonly secretInput = viewChild<ElementRef<HTMLInputElement>>("secretInput");
   /**
    * Request shown by the approval card, compared by interaction id: every poll brings new objects for
@@ -685,36 +690,55 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     }
   }
   /**
-   * @description Roll back the conversation to an assistant message, once the user confirms
-   * @summary Asks first ({@link rewindQuestion}), then delegates to {@link HarnessChatHost.rollbackToMessage},
-   * which retracts the first user message after it in the session log; the returned child opens as the active
-   * session. Any other answer than confirm does nothing, and nothing is asked while a turn runs. When the session
-   * or the reply changed, or a turn started, while the question was open, nothing is rolled back and a toast says so. The message is named as
-   * in {@link handleFork}.
+   * @description Ask before rolling the conversation back to an assistant message
+   * @summary Opens the question; {@link handleRewindConfirm} runs the rewind. Nothing is asked while a turn runs,
+   * for a reply nothing follows, or while another question or rewind is open. The message is named as in
+   * {@link handleFork}.
    * @param {AgentChatMessageView} message Assistant transcript entry.
-   * @return {Promise<void>} resolves once the question is refused or the roll back ends.
+   * @return {void}
    */
-  protected async handleRollback(message: AgentChatMessageView): Promise<void> {
-    const openSession = () => this.host().sessionId() ?? this.chat.sessionId;
-    const sessionId = openSession();
-    if (this.rollingBack || this.running() || !this.rollbackTargets().has(message.id) || !sessionId) return;
-    this.rollingBack = true;
-    const messageId = this.durableIdOf(message);
+  protected handleRollback(message: AgentChatMessageView): void {
+    const sessionId = this.openSessionId();
+    if (this.rewindQuestion() || this.rewinding() || !sessionId || !this.canRewindTo(message.id)) return;
+    this.rewindQuestion.set({
+      sessionId,
+      viewId: message.id,
+      messageId: this.durableIdOf(message),
+      reply: messageTextOf(message),
+    });
+  }
+  /**
+   * @description Roll back to the reply of the open question
+   * @summary Delegates to {@link HarnessChatHost.rollbackToMessage}, which retracts the first user message after it
+   * in the session log; the returned child opens as the active session. When the session or the reply changed, or a
+   * turn started, while the question was open, nothing is rolled back and a toast says so. The question stays open,
+   * busy, until the rewind ends.
+   * @return {Promise<void>} resolves once the roll back ends.
+   */
+  protected async handleRewindConfirm(): Promise<void> {
+    const question = this.rewindQuestion();
+    if (!question || this.rewinding()) return;
+    this.rewinding.set(true);
     try {
-      const text = (key: string) => this.translateText(key);
-      const question = rewindQuestion(text, messageTextOf(message));
-      const title = text("rewind.confirm.title");
-      if (!(await confirmRewind(this.confirmModal, this.environment, title, question))) return;
-      if (openSession() !== sessionId || this.running() || !this.rollbackTargets().has(message.id)) {
-        this.showCommandError(text("rewind.confirm.changed"));
+      if (this.openSessionId() !== question.sessionId || !this.canRewindTo(question.viewId)) {
+        this.showCommandError(this.translateText("rewind.confirm.changed"));
         return;
       }
-      await this.host().rollbackToMessage(sessionId, messageId);
+      await this.host().rollbackToMessage(question.sessionId, question.messageId);
     } catch (error) {
       this.showCommandError(errorMessageOf(error));
     } finally {
-      this.rollingBack = false;
+      this.rewinding.set(false);
+      this.rewindQuestion.set(null);
     }
+  }
+  /** Session the chat shows now. */
+  private openSessionId(): string {
+    return this.host().sessionId() ?? this.chat.sessionId;
+  }
+  /** Whether a later user message follows this reply and no turn runs. */
+  private canRewindTo(viewId: string): boolean {
+    return !this.running() && this.rollbackTargets().has(viewId);
   }
   /**
    * @description Fork the conversation at an assistant message

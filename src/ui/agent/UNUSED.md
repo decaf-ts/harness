@@ -218,9 +218,9 @@ No `tests/e2e`, `tests/parity` or `tests/fixtures` file leaves: none names these
 Independent of the steps above.
 
 - `src/ui/harness/chat/harness-rewind-confirm`
-  - For: Its own dialog that confirmed a rewind. The chat asks through the library modal with the same content (`plugins/chat/src/ui/helpers/confirm-rewind.ts`).
+  - For: Its own dialog that confirmed a rewind. The chat asks in the harness modal with the same content (`plugins/chat/src/ui/components/rewind-dialog`).
   - Imported by: `src/ui/harness/public-api.ts` (export line).
-  - Leaves with it: that line; the `rewind confirm` case and import of `src/ui/harness/workspaces/fallback-pipe.spec.ts`; its mention in `src/ui/harness/README.md`; its three entries in `tests/unit/frontend/harness-ui/b1-standards.test.ts`; `REWIND_CONFIRM` in `tests/unit/structure/chat-unused.test.ts`; the keys `rewind.confirm.confirm` and `rewind.confirm.cancel`. Keep the other `rewind.confirm` keys: the chat uses them.
+  - Leaves with it: that line; the `rewind confirm` case and import of `src/ui/harness/workspaces/fallback-pipe.spec.ts`; its mention in `src/ui/harness/README.md`; its three entries in `tests/unit/frontend/harness-ui/b1-standards.test.ts`; `REWIND_CONFIRM` in `tests/unit/structure/chat-unused.test.ts`. Keep the `rewind.confirm` keys: the chat uses them.
 
 ## In `plugins/chat`, used only by these parts
 
