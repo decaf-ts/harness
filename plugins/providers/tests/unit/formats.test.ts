@@ -404,6 +404,36 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
     await expect(bare.stream(say("hi"), () => undefined)).rejects.toThrow("closed the stream before it finished");
   });
 
+  it("gives Anthropic valid ids for the tool calls of another provider", async () => {
+    if (format !== "anthropic-messages") return;
+    const call = (id: string): any => ({ id, name: "ping", arguments: "{}" });
+    const round = (n: number, ids: string[]): any[] => [
+      { id: `a${n}`, role: "assistant", content: "", toolCalls: ids.map(call) },
+      ...ids.map((id) => ({ id: `t${n}${id}`, role: "tool", toolCallId: id, content: `of ${id}` })),
+    ];
+    // two ids that clean alike, and one that a later turn uses again
+    const messages = [
+      ...say("hi").messages,
+      ...round(1, ["functions.ping:0", "functions_ping_0"]),
+      ...round(2, ["functions.ping:0"]),
+    ];
+    const bare = await service(KEY);
+    const ids = async (): Promise<{ calls: string[]; results: string[] }> => {
+      server.reset();
+      await bare.stream({ messages }, () => undefined);
+      const blocks = server.requests[0].body.messages.flatMap((message: any) => message.content);
+      return {
+        calls: blocks.filter((b: any) => b.type === "tool_use").map((b: any) => b.id),
+        results: blocks.filter((b: any) => b.type === "tool_result").map((b: any) => b.tool_use_id),
+      };
+    };
+    const first = await ids();
+    expect(first.results).toEqual(first.calls);
+    expect(new Set(first.calls).size).toBe(3);
+    for (const id of first.calls) expect(id).toMatch(/^[a-zA-Z0-9_-]+$/);
+    expect(await ids()).toEqual(first);
+  });
+
   it("takes the address with or without the version", async () => {
     for (const suffix of typed) {
       server.reset();

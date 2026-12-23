@@ -104,6 +104,27 @@ export function toolOptions(
 }
 
 /**
+ * The tool call ids of one request as Anthropic takes them: letters, digits, `_` and `-`, each
+ * used once. Another provider may have written `functions.ping:0`, also in two turns. A result
+ * takes the id its call was given last. The same history gives the same ids.
+ */
+function anthropicIds(): { call(id: string): string; result(id: string): string } {
+  const used = new Set<string>();
+  const given = new Map<string, string>();
+  return {
+    call: (id) => {
+      const clean = /^[a-zA-Z0-9_-]+$/.test(id) ? id : id.replace(/[^a-zA-Z0-9_-]/g, "_") || "call";
+      let wire = clean;
+      for (let n = 2; used.has(wire); n += 1) wire = `${clean}_${n}`;
+      used.add(wire);
+      given.set(id, wire);
+      return wire;
+    },
+    result: (id) => given.get(id) ?? id,
+  };
+}
+
+/**
  * @description Build the prompt of one request
  * @summary The system messages of the history that name no source are one system prompt, each
  * text once: the loop writes one per turn, and a protocol may take them only at the start. A
@@ -113,7 +134,7 @@ export function toolOptions(
  * Anthropic, signed thinking also needs the request before it to be what it was: compaction
  * and pruning change it, and then the thinking is left out. With thinking by budget, Anthropic
  * requires the answer whose tool results are being sent to start with its thinking, so that
- * one keeps it.
+ * one keeps it. Anthropic also gets valid, unique tool call ids (see `anthropicIds`).
  * @param {LlmRequest} request - the harness request.
  * @param {ProviderRoute} route - where it goes.
  * @param {boolean} [budgetThinking] - the request turns Anthropic thinking on with a budget.
@@ -137,6 +158,7 @@ export function buildPrompt(
   let digest = bound ? chainDigest("", [system, request.tools ?? []]) : "";
   const prompt: LanguageModelV4Prompt = system ? [{ role: "system", content: system }] : [];
   const names = new Map<string, string>();
+  const ids = bound ? anthropicIds() : undefined;
   const push = (message: LanguageModelV4Message): void => {
     const last = prompt[prompt.length - 1];
     if (message.role === "tool" && last?.role === "tool") last.content.push(...message.content);
@@ -158,7 +180,7 @@ export function buildPrompt(
         content: [
           {
             type: "tool-result",
-            toolCallId,
+            toolCallId: ids?.result(toolCallId) ?? toolCallId,
             toolName: String(message["name"] ?? names.get(toolCallId) ?? "tool"),
             output: { type: "text", value: text },
           },
@@ -174,7 +196,7 @@ export function buildPrompt(
     for (const call of calls) names.set(call.id, call.name);
     const callPart = (call: Call, meta?: PartMetadata): AssistantPart => ({
       type: "tool-call",
-      toolCallId: call.id,
+      toolCallId: ids?.call(call.id) ?? call.id,
       toolName: call.name,
       input: inputOf(call.arguments),
       ...options(meta),
