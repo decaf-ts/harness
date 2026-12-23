@@ -493,6 +493,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
           "@decaf-ts/harness-commands",
           "@decaf-ts/harness-providers",
           "@decaf-ts/harness-workspaces",
+          "@decaf-ts/harness-usage",
           "cli-plugin",
         ],
         resolved.enabledPlugins,
@@ -552,6 +553,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-commands",
             "@decaf-ts/harness-providers",
             "@decaf-ts/harness-workspaces",
+            "@decaf-ts/harness-usage",
           ],
           unset.enabledPlugins,
           "default plugins present with no env list"
@@ -579,6 +581,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-commands",
             "@decaf-ts/harness-providers",
             "@decaf-ts/harness-workspaces",
+            "@decaf-ts/harness-usage",
           ],
           configModule.resolveEnabledPlugins([], []),
           "resolveEnabledPlugins returns the defaults"
@@ -596,6 +599,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-commands",
             "@decaf-ts/harness-providers",
             "@decaf-ts/harness-workspaces",
+            "@decaf-ts/harness-usage",
             "my-plugin",
           ],
           withOther.enabledPlugins,
@@ -614,6 +618,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-commands",
             "@decaf-ts/harness-providers",
             "@decaf-ts/harness-workspaces",
+            "@decaf-ts/harness-usage",
           ],
           emptySlot.enabledPlugins,
           "empty template slot yields exactly the defaults"
@@ -645,6 +650,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
           "@decaf-ts/harness-commands",
           "@decaf-ts/harness-providers",
           "@decaf-ts/harness-workspaces",
+          "@decaf-ts/harness-usage",
         ],
         resolveEnabledPlugins([], []),
         "the default plugins, in order"

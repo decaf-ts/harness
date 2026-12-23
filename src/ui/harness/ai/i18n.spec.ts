@@ -2,11 +2,7 @@ import { type Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
-import {
-  HarnessRunnersPage,
-  HarnessUsagePage,
-  type HarnessCostRow,
-} from '@harness/ui';
+import { HarnessRunnersPage } from '@harness/ui';
 import { I18nParser } from '@decaf-ts/for-angular';
 import { en, pt } from '../testing/catalogs';
 
@@ -29,23 +25,6 @@ const EN = flatten((en as unknown as { harness: { ai: TranslationTree } }).harne
 const PT = flatten((pt as unknown as { harness: { ai: TranslationTree } }).harness.ai, 'harness.ai');
 const CATALOG_EN = flatten(en as unknown as TranslationTree);
 const CATALOG_PT = flatten(pt as unknown as TranslationTree);
-
-const ROWS: HarnessCostRow[] = [
-  {
-    provider: 'openai',
-    model: 'gpt-4o',
-    projectId: 'project-1',
-    taskId: 'task-1',
-    agentId: 'agent-1',
-    runId: 'run-1',
-    sessionId: 'session-1',
-    inputTokens: 100,
-    outputTokens: 200,
-    totalCost: 1.5,
-    currency: 'USD',
-    createdAt: '2026-01-02T03:04:05.000Z',
-  },
-];
 
 function setupTranslations(): void {
   const translate = TestBed.inject(TranslateService);
@@ -71,7 +50,7 @@ function text(fixture: ComponentFixture<unknown>): string {
 describe('harness.ai i18n', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [HarnessRunnersPage, HarnessUsagePage],
+      imports: [HarnessRunnersPage],
       providers: [provideTranslateService()],
     });
     setupTranslations();
@@ -156,22 +135,4 @@ describe('harness.ai i18n', () => {
     expect(rendered).toContain(EN['harness.ai.runners.title']);
     expect(rendered).toContain(EN['harness.ai.runners.capabilities']);
   });
-
-  it('renders no raw harness.ai key on the usage page', () => {
-    const fixture = mount(HarnessUsagePage, {
-      rows: ROWS,
-      catalog: {
-        byKind: {
-          usageWidget: [{ id: 'spend-trend', label: 'Spend trend', order: 1 }],
-        },
-      },
-    });
-
-    const rendered = text(fixture);
-    expect(rendered).not.toContain('harness.ai.');
-    expect(rendered).toContain(EN['harness.ai.usage.title']);
-    expect(rendered).toContain(EN['harness.ai.usage.widgets']);
-    expect(rendered).toContain(EN['harness.ai.usage.cost']);
-  });
-
 });

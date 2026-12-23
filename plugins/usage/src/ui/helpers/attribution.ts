@@ -1,0 +1,181 @@
+/**
+ * @module harness-usage/ui/helpers/attribution
+ * @description What the attribution screen adds up from the calls.
+ */
+import type { HarnessCostRow } from "@harness/ui";
+
+/** Shown for a call with no project, task or agent. */
+const NONE = "—";
+
+/** Tokens of all the calls. */
+export interface TokenTotals {
+  readonly input: number;
+  readonly output: number;
+  readonly cache: number;
+  /** Share of the prompt that came from the cache, in whole percent. */
+  readonly cacheHitRate: number;
+}
+
+/** Calls of one project with one model of one provider. */
+export interface AttributionRow {
+  readonly key: string;
+  readonly projectId: string;
+  readonly model: string;
+  readonly provider: string;
+  readonly currency: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  cost: number;
+}
+
+/** Cost of one project or one model. */
+export interface BreakdownRow {
+  readonly key: string;
+  readonly label: string;
+  readonly currency: string;
+  cost: number;
+}
+
+/** One level of the project, task and agent tree. */
+export interface DrillNode {
+  readonly key: string;
+  readonly label: string;
+  readonly currency: string;
+  readonly calls: number;
+  readonly cost: number;
+  readonly children: readonly DrillNode[];
+}
+
+const slug = (value: string): string => value.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "x";
+const byCost = (left: { cost: number }, right: { cost: number }): number => right.cost - left.cost;
+
+/**
+ * @description Adds up the tokens
+ * @param {readonly HarnessCostRow[]} rows - the calls.
+ * @return {TokenTotals} the totals.
+ * @function tokenTotals
+ */
+export function tokenTotals(rows: readonly HarnessCostRow[]): TokenTotals {
+  const sum = (field: "inputTokens" | "outputTokens" | "cacheReadTokens" | "cacheWriteTokens"): number =>
+    rows.reduce((total, row) => total + (row[field] ?? 0), 0);
+  const input = sum("inputTokens");
+  const read = sum("cacheReadTokens");
+  return {
+    input,
+    output: sum("outputTokens"),
+    cache: read + sum("cacheWriteTokens"),
+    cacheHitRate: read + input > 0 ? Math.round((read / (read + input)) * 100) : 0,
+  };
+}
+
+/**
+ * @description Spend of today or of this month
+ * @param {readonly HarnessCostRow[]} rows - the calls.
+ * @param {"day"|"month"} scope - today or this month.
+ * @param {Date} [now] - today.
+ * @return {number} the spend.
+ * @function spendWithin
+ */
+export function spendWithin(rows: readonly HarnessCostRow[], scope: "day" | "month", now: Date = new Date()): number {
+  return rows.reduce((total, row) => {
+    const date = new Date(row.createdAt);
+    const inMonth = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+    return inMonth && (scope === "month" || date.getDate() === now.getDate()) ? total + (row.totalCost ?? 0) : total;
+  }, 0);
+}
+
+/**
+ * @description Spend of the whole month at the daily rate so far
+ * @param {number} spent - spend of the month until today.
+ * @param {Date} [now] - today.
+ * @return {number} the projection.
+ * @function projectedSpend
+ */
+export function projectedSpend(spent: number, now: Date = new Date()): number {
+  return (spent / now.getDate()) * new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+}
+
+/**
+ * @description Groups the calls by project, provider and model, the most expensive first
+ * @param {readonly HarnessCostRow[]} rows - the calls.
+ * @return {AttributionRow[]} the groups.
+ * @function attributionOf
+ */
+export function attributionOf(rows: readonly HarnessCostRow[]): AttributionRow[] {
+  const groups = new Map<string, AttributionRow>();
+  for (const row of rows) {
+    const projectId = row.projectId || NONE;
+    const id = `${projectId}::${row.provider}::${row.model}`;
+    const entry = groups.get(id) ?? {
+      key: slug(id),
+      projectId,
+      model: row.model,
+      provider: row.provider,
+      currency: row.currency,
+      calls: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      cost: 0,
+    };
+    entry.calls += 1;
+    entry.inputTokens += row.inputTokens ?? 0;
+    entry.outputTokens += row.outputTokens ?? 0;
+    entry.cost += row.totalCost ?? 0;
+    groups.set(id, entry);
+  }
+  return [...groups.values()].sort(byCost);
+}
+
+/**
+ * @description The five most expensive projects or models
+ * @param {readonly HarnessCostRow[]} rows - the calls.
+ * @param {"projectId"|"model"} field - what to group by.
+ * @return {BreakdownRow[]} the groups.
+ * @function breakdownOf
+ */
+export function breakdownOf(rows: readonly HarnessCostRow[], field: "projectId" | "model"): BreakdownRow[] {
+  const groups = new Map<string, BreakdownRow>();
+  for (const row of rows) {
+    const label = row[field] || NONE;
+    const key = slug(label);
+    const entry = groups.get(key) ?? { key, label, cost: 0, currency: row.currency };
+    entry.cost += row.totalCost ?? 0;
+    groups.set(key, entry);
+  }
+  return [...groups.values()].sort(byCost).slice(0, 5);
+}
+
+const LEVELS = ["projectId", "taskId", "agentId"] as const;
+
+/**
+ * @description The cost of each project, opened by task and by agent
+ * @summary The same calls as {@link attributionOf}, so the two always agree. A call with no task or agent stays
+ * under a dash.
+ * @param {readonly HarnessCostRow[]} rows - the calls.
+ * @param {number} [level] - level of the tree, for the calls of a node.
+ * @param {string} [prefix] - key of the node above.
+ * @return {DrillNode[]} the projects, the most expensive first.
+ * @function drilldownOf
+ */
+export function drilldownOf(rows: readonly HarnessCostRow[], level = 0, prefix = ""): DrillNode[] {
+  const field = LEVELS[level];
+  if (!field) return [];
+  const groups = new Map<string, HarnessCostRow[]>();
+  for (const row of rows) {
+    const key = `${prefix}${slug(row[field] || NONE)}`;
+    const calls = groups.get(key);
+    if (calls) calls.push(row);
+    else groups.set(key, [row]);
+  }
+  return [...groups]
+    .map(([key, calls]) => ({
+      key,
+      label: calls[0][field] || NONE,
+      currency: calls[0].currency,
+      calls: calls.length,
+      cost: calls.reduce((total, row) => total + (row.totalCost ?? 0), 0),
+      children: drilldownOf(calls, level + 1, `${key}-`),
+    }))
+    .sort(byCost);
+}

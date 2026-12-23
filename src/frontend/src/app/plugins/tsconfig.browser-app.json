@@ -29,6 +29,8 @@
       "@decaf-ts/harness-commands/ui/shell": ["../../plugins/commands/src/ui/shell.ts"],
       "@decaf-ts/harness-core/ui": ["../../plugins/core/src/ui/public-api.ts"],
       "@decaf-ts/harness-core/ui/shell": ["../../plugins/core/src/ui/shell.ts"],
+      "@decaf-ts/harness-usage/ui": ["../../plugins/usage/src/ui/public-api.ts"],
+      "@decaf-ts/harness-usage/ui/shell": ["../../plugins/usage/src/ui/shell.ts"],
       "@decaf-ts/harness-workspaces/ui": ["../../plugins/workspaces/src/ui/public-api.ts"],
       "@decaf-ts/harness-workspaces/ui/shell": ["../../plugins/workspaces/src/ui/shell.ts"],
       "@decaf-ts/harness-providers/ui": ["../../plugins/providers/src/ui/public-api.ts"],
@@ -63,6 +65,8 @@
     "../../../../../plugins/commands/src/shared/**/*.ts",
     "../../../../../plugins/core/src/ui/**/*.ts",
     "../../../../../plugins/core/src/shared/**/*.ts",
+    "../../../../../plugins/usage/src/ui/**/*.ts",
+    "../../../../../plugins/usage/src/shared/**/*.ts",
     "../../../../../plugins/workspaces/src/ui/**/*.ts",
     "../../../../../plugins/workspaces/src/shared/**/*.ts"
   ],
@@ -76,6 +80,7 @@
     "../../../../../plugins/providers/src/ui/**/*.spec.ts",
     "../../../../../plugins/commands/src/ui/**/*.spec.ts",
     "../../../../../plugins/core/src/ui/**/*.spec.ts",
+    "../../../../../plugins/usage/src/ui/**/*.spec.ts",
     "../../../../../plugins/workspaces/src/ui/**/*.spec.ts"
   ]
 }

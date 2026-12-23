@@ -123,12 +123,6 @@ export {
 
 export { HarnessIntegrationsPage } from "./integrations/harness-integrations.page";
 export { HarnessRunnersPage } from "./runners/harness-runners.page";
-export { HarnessUsagePage } from "./usage/harness-usage.page";
-export { HarnessCostAttributionPage } from "./usage/harness-cost-attribution.page";
-export type {
-  HarnessProviderLimit,
-  HarnessBudgetGuardrails,
-} from "./usage/harness-cost-attribution.page";
 export {
   HarnessDecisionsComponent,
   type HarnessDecision,

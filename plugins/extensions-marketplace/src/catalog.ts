@@ -217,14 +217,14 @@ export const MARKETPLACE_CATALOG_ENTRIES: readonly MarketplaceCatalogEntry[] =
       tags: ["runners", "agents", "ai"],
     }),
     entry({
-      id: "cost",
-      packageName: "@decaf-ts/harness-cost",
+      id: "usage",
+      packageName: "@decaf-ts/harness-usage",
       name: "Usage & Cost",
       description:
         "AI usage and cost screen, usage widgets, and budget settings.",
       category: "ai",
-      npm: "@decaf-ts/harness-cost",
-      source: `${PLUGIN_SOURCE}/cost`,
+      npm: "@decaf-ts/harness-usage",
+      source: `${PLUGIN_SOURCE}/usage`,
       bundled: true,
       tags: ["cost", "usage", "budget"],
     }),

@@ -1,4 +1,4 @@
-# @decaf-ts/harness-cost
+# @decaf-ts/harness-usage
 
 Usage and cost surface for the decaf harness. The plugin adds the Usage & Cost
 page and the widget descriptors that break token usage and spend down by model
@@ -44,11 +44,11 @@ npm run build:plugins
 npm run mmpm
 
 # or boot the web server with only this plugin allowlisted
-PLUGINS__ENABLED__0=@decaf-ts/harness-cost node bin/harness.cjs web
+PLUGINS__ENABLED__0=@decaf-ts/harness-usage node bin/harness.cjs web
 ```
 
 The default `PLUGINS__MODE=auto` resolves to `source`, so the built package is
-read from `plugins/cost` in place and needs no npm-workspace symlink.
+read from `plugins/usage` in place and needs no npm-workspace symlink.
 `PLUGINS__MODE=npm` loads npm-installed modules instead. Disabling the plugin
 removes the page and its widgets; metered usage stays in core. See
 [plugin loading modes](../../workdocs/plugin-loading-modes.md) and the

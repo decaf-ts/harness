@@ -92,7 +92,7 @@ const PLUGINS = [
   "@decaf-ts/harness-board",
   "@decaf-ts/harness-board-github",
   "@decaf-ts/harness-board-jira",
-  "@decaf-ts/harness-cost",
+  "@decaf-ts/harness-usage",
   "@decaf-ts/harness-creator",
   "@decaf-ts/harness-dummy",
   "@decaf-ts/harness-evals",

@@ -87,7 +87,7 @@ export const HARNESS_DESTINATIONS: readonly HarnessDestination[] = [
     labelKey: 'harness.nav.usage',
     route: '/usage',
     icon: '$',
-    plugins: ['harness-cost'],
+    plugins: ['harness-usage'],
   },
   {
     id: 'inbox',

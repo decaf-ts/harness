@@ -1,7 +1,7 @@
 {
-  "name": "@decaf-ts/harness-cost",
+  "name": "@decaf-ts/harness-usage",
   "version": "0.3.0",
-  "description": "Harness AI usage/cost screen, usage widgets, and budget settings",
+  "description": "What the AI calls cost and what is left at each provider: the usage screens, their widgets and the bundle",
   "type": "module",
   "main": "./lib/cjs/index.cjs",
   "types": "./lib/types/index.d.mts",
@@ -17,6 +17,39 @@
       },
       "default": "./lib/esm/index.js"
     },
+    "./shared": {
+      "import": {
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
+      },
+      "default": "./lib/esm/shared/index.js"
+    },
+    "./backend": {
+      "import": {
+        "types": "./lib/types/backend/index.d.mts",
+        "default": "./lib/esm/backend/index.js"
+      },
+      "require": {
+        "types": "./lib/types/backend/index.d.cts",
+        "default": "./lib/cjs/backend/index.cjs"
+      },
+      "default": "./lib/esm/backend/index.js"
+    },
+    "./ui": {
+      "import": {
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
+      },
+      "default": "./lib/esm/shared/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -25,7 +58,7 @@
   "decaf": {
     "plugin": {
       "apiVersion": 2,
-      "id": "cost",
+      "id": "usage",
       "capabilities": [
         "panels"
       ],
@@ -58,7 +91,7 @@
     "@decaf-ts/utils": "^2.3.0"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "license": "AGPL-3.0",
   "module": "./lib/esm/index.js",
@@ -72,9 +105,37 @@
     "decaf",
     "harness",
     "plugin",
-    "cost",
     "usage",
+    "cost",
     "ai",
     "typescript"
-  ]
+  ],
+  "peerDependencies": {
+    "@angular/common": "^21.2.17",
+    "@angular/core": "^21.2.17",
+    "@decaf-ts/for-angular": "^1.7.2",
+    "@decaf-ts/harness": "^0.5.0",
+    "@decaf-ts/harness-core": "^0.1.0",
+    "@ngx-translate/core": "^17.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@angular/common": {
+      "optional": true
+    },
+    "@angular/core": {
+      "optional": true
+    },
+    "@decaf-ts/for-angular": {
+      "optional": true
+    },
+    "@decaf-ts/harness": {
+      "optional": true
+    },
+    "@decaf-ts/harness-core": {
+      "optional": true
+    },
+    "@ngx-translate/core": {
+      "optional": true
+    }
+  }
 }

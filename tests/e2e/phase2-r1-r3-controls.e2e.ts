@@ -25,7 +25,7 @@ const SCREENSHOT_DIR = resolve(
 const PLUGIN = {
   agents: "@decaf-ts/harness-studio-agents",
   workflows: "@decaf-ts/harness-studio-workflows",
-  cost: "@decaf-ts/harness-cost",
+  cost: "@decaf-ts/harness-usage",
 } as const;
 
 type PluginKey = keyof typeof PLUGIN;

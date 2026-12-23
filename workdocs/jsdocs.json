@@ -26,7 +26,7 @@
       "./plugins/sandbox-bwrap/src",
       "./plugins/board-jira/src",
       "./plugins/board-github/src",
-      "./plugins/cost/src",
+      "./plugins/usage/src",
       "./plugins/audit/src",
       "./plugins/inbox/src",
       "./plugins/extensions-marketplace/src"

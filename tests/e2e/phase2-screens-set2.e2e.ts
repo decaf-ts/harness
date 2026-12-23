@@ -40,7 +40,7 @@ const PLUGIN = {
   evals: "@decaf-ts/harness-evals",
   providers: "@decaf-ts/harness-providers",
   runners: "@decaf-ts/harness-runners",
-  cost: "@decaf-ts/harness-cost",
+  cost: "@decaf-ts/harness-usage",
   workflows: "@decaf-ts/harness-studio-workflows",
   terminal: "@decaf-ts/harness-terminal",
   workspaces: "@decaf-ts/harness-workspaces",

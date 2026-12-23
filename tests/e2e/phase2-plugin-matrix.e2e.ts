@@ -139,12 +139,12 @@ const SPECS: PluginSpec[] = [
     },
   },
   {
-    key: "cost",
-    name: "@decaf-ts/harness-cost",
+    key: "usage",
+    name: "@decaf-ts/harness-usage",
     route: "/usage",
     routeSelector: '[data-testid="usage-cost-page"]',
     contributions: [
-      page("usage", "/usage", "HarnessUsagePage"),
+      page("usage", "/usage", "DcfHarnessUsageScreensComponent"),
       {
         kind: "usageWidget",
         id: "usage.by-model",
@@ -536,7 +536,7 @@ const COMMAND_LABEL_BY_ROUTE: Record<string, string> = {
 // disabled none of them may be requested again -- the gating is what keeps a
 // stale rail/command from polling a torn-down endpoint.
 const BACKGROUND_PATHS_BY_KEY: Record<string, readonly string[]> = {
-  cost: ["/ai/cost/totals"],
+  usage: ["/ai/cost/totals"],
   terminal: ["/terminal/interactions"],
   creator: ["/creator/requests"],
   files: ["/files/settings"],
@@ -711,7 +711,7 @@ async function installMatrix(
     }
 
     if (path === "/ai/cost/totals" && method === "GET") {
-      return enabled.has("cost")
+      return enabled.has("usage")
         ? json(route, 200, {
             totalCost: 1.25,
             currency: "USD",
@@ -1289,12 +1289,12 @@ test("files: composer and settings panel disappear and /files/settings is not po
   await screenshot(pageRef, "files-disabled-encapsulated");
 });
 
-test("cost: live badge, usage route, rail, command and /ai/cost/totals stop with the plugin", async ({
+test("usage: live badge, usage route, rail, command and /ai/cost/totals stop with the plugin", async ({
   page: pageRef,
 }) => {
-  const cost = await pluginSpecFor("cost");
+  const cost = await pluginSpecFor("usage");
   const sentinel = await pluginSpecFor("board");
-  await installMatrix(pageRef, ["cost", "board"]);
+  await installMatrix(pageRef, ["usage", "board"]);
 
   const requests: string[] = [];
   pageRef.on("request", (request) => {

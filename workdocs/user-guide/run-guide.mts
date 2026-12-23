@@ -200,7 +200,7 @@ try {
       "@decaf-ts/harness-studio-workflows",
       "@decaf-ts/harness-providers",
       "@decaf-ts/harness-runners",
-      "@decaf-ts/harness-cost",
+      "@decaf-ts/harness-usage",
       "@decaf-ts/harness-evals",
       "@decaf-ts/harness-terminal",
       "@decaf-ts/harness-inbox",

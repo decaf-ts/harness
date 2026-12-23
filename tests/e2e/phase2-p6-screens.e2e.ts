@@ -18,7 +18,7 @@ const ISO_NOW = new Date(NOW).toISOString();
 const PLUGINS = [
   "board",
   "board-jira",
-  "cost",
+  "usage",
   "evals",
   "extensions-marketplace",
   "files",

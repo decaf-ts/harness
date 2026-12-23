@@ -561,7 +561,7 @@ inspector.
 
 - **Top bar and sessions sidebar:** breadcrumb, the chat-only sessions context
   sidebar toggle (with truthful `aria-expanded`/`aria-controls`), live cost when
-  the cost plugin is active, the always-visible EN/PT language toggle
+  the usage plugin is active, the always-visible EN/PT language toggle
   (`#harness-language-toggle`), and the command-palette trigger. The sessions
   sidebar opens by mouse or keyboard (`[`), closes via its close button,
   backdrop click, or Escape, and is hidden off the chat route (pre-merge
@@ -915,7 +915,7 @@ Tabs: **Readme**, **Configuration**, **Contributions**, **Permissions**,
   - **JSON** (`harness-usage-<timestamp>.json`): `rows` plus per-currency
     `totals` and an `exportedAt` timestamp.
   - Export is disabled when there are no rows. The control is contributed by the
-    `harness-cost` plugin and disappears with it.
+    `harness-usage` plugin and disappears with it.
 
 ![Usage and cost](images/usage-cost.png)
 
@@ -1123,7 +1123,7 @@ removed its route/tab/panel and its backend endpoint **with no placeholder** or
 | 1 | `@decaf-ts/harness-board` | Board page, `local` source, `todo` column | `/board`, `/board/sources`, `/tasks` | ![board](images/plugin-board.png) |
 | 2 | `@decaf-ts/harness-board-github` | GitHub board source | `/board/sources` | ![board-github](images/plugin-board-github.png) |
 | 3 | `@decaf-ts/harness-board-jira` | Jira board source + status mapping | `/board/sources`, `/integrations` | ![board-jira](images/plugin-board-jira.png) |
-| 4 | `@decaf-ts/harness-cost` | Usage page + `by-model`/`by-agent` widgets | `/ai/cost` | ![cost](images/plugin-cost.png) |
+| 4 | `@decaf-ts/harness-usage` | Usage page + `by-model`/`by-agent` widgets | `/ai/cost` | ![cost](images/plugin-cost.png) |
 | 5 | `@decaf-ts/harness-creator` | Creator console + theme | `/creator/requests`, `/creator/status` | ![creator](images/plugin-creator.png) |
 | 6 | `@decaf-ts/harness-dummy` | Dummy page + `dummy.ping` dock panel (pre-merge `/plugin-demo`; not ported) | `/dummy/ping` | ![dummy](images/plugin-dummy.png) |
 | 7 | `@decaf-ts/harness-evals` | Evals page + prompt evaluation | `/evals` | ![evals](images/plugin-evals.png) |
@@ -1169,7 +1169,7 @@ can tell what a plugin is responsible for before enabling it:
   or board sources with no UI surface: `harness-board-github`,
   `harness-board-jira`, `harness-office`.
 - **frontend-only** — pages, panels, board columns, inspector tabs, settings
-  sections or widgets with no backend surface: `harness-cost`, `harness-evals`,
+  sections or widgets with no backend surface: `harness-usage`, `harness-evals`,
   `harness-projects`, `harness-providers`, `harness-studio-agents`,
   `harness-studio-workflows`, `harness-workspaces`.
 - **combined** — both, e.g. `harness-board`, `harness-audit`, `harness-creator`,

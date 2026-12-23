@@ -55,7 +55,7 @@ DeepSeek harness and are the heaviest plugins in the tree.
 | `plugins/extensions-marketplace` | The Extensions page and read-only catalog controller listing installable first-party plugins with their live installed/enabled state. Not a public registry browser. |
 | `plugins/projects` | Project creation, review, and workspace association, plus the Projects section in settings. |
 | `plugins/workspaces` | Browsing and switching project workspaces, plus the workspace file tree in the session inspector. |
-| `plugins/cost` | The Usage & Cost page and widgets that break token usage and spend down by model and by agent. |
+| `plugins/usage` | The Usage & Cost page and widgets that break token usage and spend down by model and by agent. |
 | `plugins/runners` | The Runners page and descriptors for seeing and selecting how agent turns are executed. |
 | `plugins/studio-agents` | The Studio agent library, agent editor tab, orchestrator-to-child hierarchy builder, and live team-run page. |
 | `plugins/studio-workflows` | The Studio workflow canvas for composing, inspecting, and running mixed-block workflows, plus the block inspector tab. |

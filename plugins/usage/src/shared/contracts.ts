@@ -3,7 +3,7 @@
  * @summary A contribution carries its `kind` (for example `page`) and a unique
  * `id`, plus any kind-specific fields the contribution registry understands.
  * @interface PluginContributionLike
- * @category Cost
+ * @category Usage
  */
 export interface PluginContributionLike {
   kind: string;
@@ -16,7 +16,7 @@ export interface PluginContributionLike {
  * @summary Exposes `register`, which adds a contribution (optionally attributed
  * to a `pluginId`) and returns a disposer that unregisters it.
  * @interface ContributionRegistryLike
- * @category Cost
+ * @category Usage
  */
 export interface ContributionRegistryLike {
   register(
@@ -31,7 +31,7 @@ export interface ContributionRegistryLike {
  * direct `registerContribution` or a shared `contributions` registry), and
  * `effect`, which records a disposer to run when the bundle is unwound.
  * @interface HarnessBundleContext
- * @category Cost
+ * @category Usage
  */
 export interface HarnessBundleContext {
   readonly pluginId?: string;
@@ -46,7 +46,7 @@ export interface HarnessBundleContext {
  * @summary `register` performs the bundle's contributions and side effects
  * against the supplied context; `name` identifies the bundle in loader output.
  * @interface HarnessBundle
- * @category Cost
+ * @category Usage
  */
 export interface HarnessBundle {
   readonly name: string;

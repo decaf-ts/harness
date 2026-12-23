@@ -50,7 +50,7 @@ The 27 shipped packages under `plugins/*` are working v2 examples. They split
 into the six parity capability ports (`terminal`, `workflow`, `files`, `gen-ui`,
 `memory`, `modlens`), the merged `creator` skill plugin, the backend-only
 `office` tools plugin, extension surfaces (`audit`, `inbox`, `projects`,
-`workspaces`, `cost`, `runners`, `studio-agents`, `studio-workflows`, `evals`,
+`workspaces`, `usage`, `runners`, `studio-agents`, `studio-workflows`, `evals`,
 `extensions-marketplace`, `board`, `board-github`, `board-jira`), AI-plane and
 session plugins (`browser`, `providers`, `rewind`, `session-auto-resume`,
 `sandbox-bwrap`), and `dummy`, a reference to copy that is never installed (`reference`). All use `apiVersion: 2`; most
@@ -622,7 +622,7 @@ builds.
 - `plugins/creator` — merged creator skill plugin.
 - `plugins/extensions-marketplace`, `plugins/inbox`, `plugins/audit` — curated
   catalog, attention inbox, and append-only audit.
-- `plugins/board*`, `plugins/projects`, `plugins/workspaces`, `plugins/cost`,
+- `plugins/board*`, `plugins/projects`, `plugins/workspaces`, `plugins/usage`,
   `plugins/runners`, `plugins/studio-*`, `plugins/evals` — extension and
   AI-plane surfaces.
 - `plugins/providers`, `plugins/rewind`, `plugins/session-auto-resume`,

@@ -114,7 +114,7 @@ const PLUGINS = [
   "projects",
   "workspaces",
   "terminal",
-  "cost",
+  "usage",
   "extensions-marketplace",
 ].map((key) => ({
   name: `@decaf-ts/harness-${key}`,

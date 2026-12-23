@@ -131,7 +131,7 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 | `onboard` / `patch-env` | `bin/init-env.mjs` writes `.env.local` from `.env.template`; `bin/patch-env.mjs` regenerates `src/frontend/src/environments/environment.ts` from the selected env file |
 | `init` | Install, build plugins, build library, and run onboarding |
 | `start` / `start:web` | `node bin/ng-serve.mjs` starts API + Angular dev server together (port resolution, env patch, clears the Angular cache unless `--keep-cache`, opens browser); `start:web` patches env and serves only the client on port 4220 (`cd src/frontend && ng serve --port 4220`) |
-| `build:plugins` | Build every first-party plugin npm-workspace package under `harness-plugin-sdk` and `plugins/*` (`audit`, `board`, `board-github`, `board-jira`, `browser`, `cost`, `creator`, `dummy`, `evals`, `extensions-marketplace`, `files`, `gen-ui`, `hooks`, `inbox`, `memory`, `modlens`, `office`, `projects`, `providers`, `rewind`, `runners`, `sandbox-bwrap`, `session-auto-resume`, `studio-agents`, `studio-workflows`, `terminal`, `webhook`, `workflow`, `workspaces`); required before booting with a plugin allowlisted |
+| `build:plugins` | Build every first-party plugin npm-workspace package under `harness-plugin-sdk` and `plugins/*` (`audit`, `board`, `board-github`, `board-jira`, `browser`, `usage`, `creator`, `dummy`, `evals`, `extensions-marketplace`, `files`, `gen-ui`, `hooks`, `inbox`, `memory`, `modlens`, `office`, `projects`, `providers`, `rewind`, `runners`, `sandbox-bwrap`, `session-auto-resume`, `studio-agents`, `studio-workflows`, `terminal`, `webhook`, `workflow`, `workspaces`); required before booting with a plugin allowlisted |
 | `mmpm` | Clean-boot helper (`bin/mmpm.cjs`): enable every built first-party plugin from compiled source, use a dedicated data directory (`<harness>/.harness/mmpm`, wiped each boot unless `MMPM_KEEP_DATA=1`), and default to the mock provider. Requires `npm run build` and `npm run build:plugins`; `MMPM_DATA_DIR`, `MMPM_PLUGIN_MODE=source\|npm`, and `MMPM_PROFILE` override its defaults (see [First run, persistence, and reset](#first-run-persistence-and-reset)) |
 | `test:unit` | Jest over `tests/unit` and the Angular `*.spec.ts` files beside their sources under `src/frontend/src/` |
 | `test:integration` | Builds every plugin workspace first through `pretest:integration` (`npm run build:plugins`), then runs Jest over `tests/integration` (real adapters, real HTTP loopback). Direct `npx jest` runs over `tests/integration` skip that hook and still need `npm run build:plugins` first |
@@ -2080,7 +2080,7 @@ through the shared secret-redaction helper before they are stored or returned.
 
 Providers, Runners, and Usage are composable plugins
 (`@decaf-ts/harness-providers`, `@decaf-ts/harness-runners`,
-`@decaf-ts/harness-cost`), each contributing one `page` contribution
+`@decaf-ts/harness-usage`), each contributing one `page` contribution
 (`/providers`, `/runners`, `/usage`) whose screens are the providers, runners,
 and cost pages under `src/ui/harness` (`@harness/ui`). The pre-merge host routes
 are not mounted in the merged `AppRoutes`; the servers, `/providers`,
@@ -2093,7 +2093,7 @@ PLUGINS__ENABLED__1=runners
 PLUGINS__ENABLED__2=cost
 ```
 
-**Disable semantics.** Removing the `cost` plugin removes the Usage page;
+**Disable semantics.** Removing the `usage` plugin removes the Usage page;
 `HARNESS__AI__COST=false` also stops cost collection. Neither disables model
 runs or routing/fallback. The `usageWidget` contribution kind lets a plugin add
 widgets to the Usage screen, and `modelProvider`/`agentRunner` let it extend the

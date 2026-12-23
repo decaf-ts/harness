@@ -16,7 +16,7 @@ import runnersBundle, {
   RUNNERS_PAGE_ID,
   RUNNER_CONTRIBUTIONS,
 } from "../../../plugins/runners/src/index";
-import costBundle, { USAGE_PAGE_ID } from "../../../plugins/cost/src/index";
+import usageBundle, { USAGE_PAGE_ID } from "../../../plugins/usage/src/index";
 import { nextTick } from "../core/helpers";
 
 interface Contribution {
@@ -92,12 +92,12 @@ function aiEvent(): Record<string, any> {
 }
 
 describe("AI plugin bundles (unit)", () => {
-  describe("providers.*, runners.*, cost composability", () => {
+  describe("providers.*, runners.*, usage composability", () => {
     it("registers the two page contributions with the FE contract ids, none for providers", () => {
       const contributions = new ContributionRegistry();
       const providers = activate(providersBundle, "providers", contributions);
       const runners = activate(runnersBundle, "runners", contributions);
-      const cost = activate(costBundle, "cost", contributions);
+      const usage = activate(usageBundle, "usage", contributions);
 
       expect(pageIds(contributions)).toEqual([
         RUNNERS_PAGE_ID,
@@ -114,17 +114,17 @@ describe("AI plugin bundles (unit)", () => {
       });
       expect(byId.usage).toMatchObject({
         path: "/usage",
-        component: "HarnessUsagePage",
-        pluginId: "cost",
+        component: "DcfHarnessUsageScreensComponent",
+        pluginId: "usage",
       });
 
       providers.dispose();
       runners.dispose();
-      cost.dispose();
+      usage.dispose();
       expect(contributions.contributions()).toEqual([]);
     });
 
-    it("disposing the cost plugin removes only its contribution and leaves core untouched", () => {
+    it("disposing the usage plugin removes only its contribution and leaves core untouched", () => {
       const contributions = new ContributionRegistry();
       const coreDispose = contributions.register(
         {
@@ -139,13 +139,13 @@ describe("AI plugin bundles (unit)", () => {
 
       const providers = activate(providersBundle, "providers", contributions);
       const runners = activate(runnersBundle, "runners", contributions);
-      const cost = activate(costBundle, "cost", contributions);
+      const usage = activate(usageBundle, "usage", contributions);
 
       expect(pageIds(contributions)).toEqual(["runners", "usage"]);
 
       // The runners bundle contributes its page plus the four agent-runner
       // descriptors the Runners screen renders (native, opencode, claude-code,
-      // codex). Disabling cost must leave all of them intact.
+      // codex). Disabling usage must leave all of them intact.
       const runnerContributions = contributions.contributions("runners");
       expect(runnerContributions).toHaveLength(1 + RUNNER_CONTRIBUTIONS.length);
       expect(
@@ -164,7 +164,7 @@ describe("AI plugin bundles (unit)", () => {
           .sort()
       ).toEqual(["claude-code", "codex", "native", "opencode"]);
 
-      cost.dispose();
+      usage.dispose();
 
       expect(pageIds(contributions)).toEqual(["runners"]);
       expect(contributions.contributions("core")).toHaveLength(1);
