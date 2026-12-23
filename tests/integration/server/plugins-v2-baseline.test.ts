@@ -103,7 +103,7 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
       report.assertToEqual([], catalog.body.locales, "no locale contributions");
 
       report.assertToBe(
-        6,
+        7,
         catalog.body.panels.length,
         "files, gen-ui, memory, modlens, terminal and workflow are the only panel contributors"
       );
@@ -125,7 +125,7 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
       );
       report.assertToBeDefined(genuiPanel, "genui.settings panel in catalog");
       report.assertToBe("genui", genuiPanel?.pluginId, "gen-ui panel plugin id");
-      report.assertToBe("sidebar", genuiPanel?.slot, "gen-ui panel slot");
+      report.assertToBe("sidebar.settings", genuiPanel?.slot, "gen-ui panel slot");
       report.assertToBe(
         "GenuiSettings",
         genuiPanel?.component,
@@ -141,7 +141,7 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         memoryPanel?.pluginId,
         "memory panel plugin id"
       );
-      report.assertToBe("sidebar", memoryPanel?.slot, "memory panel slot");
+      report.assertToBe("sidebar.settings", memoryPanel?.slot, "memory panel slot");
       report.assertToBe(
         "MemorySettings",
         memoryPanel?.component,
@@ -160,7 +160,7 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         modlensPanel?.pluginId,
         "modlens panel plugin id"
       );
-      report.assertToBe("sidebar", modlensPanel?.slot, "modlens panel slot");
+      report.assertToBe("sidebar.settings", modlensPanel?.slot, "modlens panel slot");
       report.assertToBe(
         "ModlensSettings",
         modlensPanel?.component,
@@ -203,6 +203,13 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         "WorkflowSettings",
         workflowPanel?.component,
         "workflow panel component"
+      );
+
+      // The page of the workflow settings, on the contract; `workflow.settings` above is its older panel.
+      report.assertToBe(
+        "sidebar.settings",
+        catalog.body.panels.find((entry) => entry.id === "workflow.preferences")?.slot,
+        "workflow.preferences panel slot"
       );
 
       const memoryStatus = statuses.find(

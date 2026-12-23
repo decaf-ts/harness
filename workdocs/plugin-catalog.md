@@ -68,7 +68,7 @@ DeepSeek harness and are the heaviest plugins in the tree.
 
 | Package | What it adds |
 |:--|:--|
-| `plugins/browser` | The browser plugin (dsh `skt-browser` port, round 1): shared browser contracts (settings model, defaults/validator, URL policy, permissions, frame/event protocol) and the live `BrowserPanelComponent` registered as `browser.panel` (`order: 100`) in the Workspace right-panel registry (`src/frontend/src/app/plugins/browser-panel.registration.ts`) plus the Browser settings entry; no Chromium backend yet. |
+| `plugins/browser` | The browser plugin (dsh `skt-browser` port, round 1): shared browser contracts (settings model, defaults/validator, URL policy, permissions, frame/event protocol) and the live `BrowserPanelComponent` registered as `browser.panel` (`order: 100`) in the Workspace right-panel registry (`plugins/browser/src/ui/panels.ts`) plus the Browser settings entry; no Chromium backend yet. |
 | `plugins/commands` | Custom slash commands, on by default: the command files of the user and of each workspace, their switches, the import from Claude Code, Codex and OpenCode, the `/custom-commands` routes and the Commands section of the settings. |
 | `plugins/providers` | User-managed OpenAI-compatible LLM providers: a settings layout, persisted provider catalog, REST controller, lifecycle service, and an SSRF-guarded connection test. |
 | `plugins/rewind` | Conversation rewind: `POST /sessions/:id/rewind` retracts a user message, forks the completed-turn prefix into a child session, archives the source, and records a `session/rewind` event without losing the old conversation. |

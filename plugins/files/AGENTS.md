@@ -74,8 +74,7 @@ allowlist.
   the shared renderer and shows `DcfHarnessFilesExtrasComponent` below the form.
   `openInPlace` defaults to off (one right-panel tab per file); on, a file opens
   in place inside the Files tab.
-- The app registers the right-panel entry `files.panel` in
-  `src/frontend/src/app/plugins/files-panel.registration.ts` with host inputs
+- The right-panel entry `files.panel` is a `@panel` of `src/ui/panels.ts`, with host inputs
   `workspaceId`, `workspacePath`, `defaultEditor` and `shortcut: "Mod+P"`.
 
 ## Boundaries
