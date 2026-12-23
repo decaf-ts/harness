@@ -15,8 +15,7 @@ drawn from a decorated model.
 - Each field definition loses `label` and `helperText`, which go to its `harness-settings-item`
   through `section`. Any
   tag works as a field, for example `ngx-decaf-harness-branding-asset-row`.
-- The `clear`, `secondary` and `submit` buttons are the ones of the library form, so a `secondary`
-  event reaches its handler.
-- Not drawn: the `delete` button and the `helperText` of the form. No settings model uses them.
+- Not drawn: the `secondary` and `delete` buttons and the `helperText` of the form. No settings model
+  uses them.
 
 Proof: `src/frontend/src/app/components/main/main.component.spec.ts`.
