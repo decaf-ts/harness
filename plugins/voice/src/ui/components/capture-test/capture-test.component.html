@@ -1,0 +1,51 @@
+@if (store.values()) {
+  <ngx-decaf-harness-settings-card title="voice.cards.test" data-testid="voice-test">
+    <div [class]="theme.block">
+      <p [class]="theme.note">{{ "voice.test.hint" | translate }}</p>
+      <p [class]="theme.text" role="status" data-testid="voice-test-status">
+        @if (run.phase() === "recording") {
+          {{ "voice.test.recording" | translate }} · {{ engineName() | translate }}
+        } @else if (run.phase() === "transcribing") {
+          {{ "voice.test.processing" | translate }}
+        } @else if (engine()) {
+          {{ "voice.test.engine" | translate }}: {{ engineName() | translate }}
+        }
+      </p>
+      <div [class]="theme.side">
+        @if (run.phase() === "recording") {
+          <ngx-decaf-button type="button" fill="outline" size="small" data-testid="voice-test-stop" (clickEvent)="stop()">
+            {{ "voice.test.stop" | translate }}
+          </ngx-decaf-button>
+        } @else {
+          <ngx-decaf-button type="button" size="small" data-testid="voice-test-start"
+            [disabled]="starting() || run.phase() === 'transcribing'" (clickEvent)="start()">
+            {{ "voice.test.start" | translate }}
+          </ngx-decaf-button>
+        }
+      </div>
+      @if (run.phase() === "recording" && engine() !== "browser") {
+        <ngx-decaf-progress [class]="theme.progress" size="small" data-testid="voice-test-level"
+          [value]="level()" [ariaLabel]="'voice.test.level' | translate" />
+      }
+      @if (run.phase() === "recording" && engine() === "browser") {
+        <p [class]="theme.text" aria-live="polite" data-testid="voice-test-live">
+          {{ "voice.test.live" | translate }}: {{ run.live() || "…" }}
+        </p>
+      }
+      @if (result(); as text) {
+        <label [class]="theme.note">
+          {{ "voice.test.result" | translate }}
+          <textarea [class]="theme.area" rows="3" readonly data-testid="voice-test-result" [value]="text.text"></textarea>
+        </label>
+        @if (text.missed) {
+          <p [class]="theme.error" role="alert">{{ "voice.test.missed" | translate: { count: text.missed } }}</p>
+        }
+      }
+      @if (failure(); as problem) {
+        <p [class]="theme.error" role="alert" data-testid="voice-test-error">
+          {{ "voice.capture." + problem.kind | translate: { reason: problem.reason } }}
+        </p>
+      }
+    </div>
+  </ngx-decaf-harness-settings-card>
+}

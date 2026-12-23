@@ -27,4 +27,20 @@ describe("voice plugin structure", () => {
       "voice"
     );
   });
+
+  it("C27 the voice section is a layout", () => {
+    const read = (file: string): string => readFileSync(join(PLUGIN_SRC, file), "utf8");
+    const plugin = read("ui/plugin.ts");
+    expect(plugin).toContain("override readonly layout =");
+    expect(plugin).toContain('slot: "sidebar.settings"');
+    expect(plugin).not.toContain("override readonly settings");
+    const manifest = JSON.parse(readFileSync(join(PLUGIN_SRC, "../package.json"), "utf8"));
+    expect(manifest.decaf.plugin.settings).toBeUndefined();
+    const layout = read("ui/layout/VoiceLayoutModel.ts");
+    const positions = [...layout.matchAll(/@ui(?:slot|element)\([^\n]*\n\s*(?:override )?(\w+)!/g)].map((match) => match[1]);
+    expect(positions.length).toBeGreaterThan(9);
+    for (const position of positions) expect(["top", "left", "main", "right", "bottom", "footer"]).toContain(position);
+    const ui = readdirSync(join(PLUGIN_SRC, "ui"), { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts"));
+    expect(ui.filter((file) => /from ["'][^"']*backend/.test(read(join("ui", file))))).toEqual([]);
+  });
 });

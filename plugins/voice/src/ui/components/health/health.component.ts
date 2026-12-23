@@ -1,0 +1,117 @@
+/**
+ * @module harness-voice/ui/components/health
+ * @description The card of what the plugin needs and how to repair it.
+ */
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked } from "@angular/core";
+import { DcfButtonComponent, DcfProgressComponent, DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
+import {
+  DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsItemComponent,
+  harnessSettingsRowTheme,
+  harnessSettingsRowsClass,
+} from "@decaf-ts/harness-core/ui";
+import type { VoiceHealthRow } from "../../../shared/health";
+import { keepFocus } from "../../helpers/focus";
+import { isInstalling, percent } from "../../helpers/format";
+import { VoicePoll } from "../../helpers/poll";
+import { DcfHarnessVoiceSettingsService, reasonOf } from "../../services/settings.service";
+import { VOICE_SETTINGS_TRANSPORT } from "../../transport/voice.client";
+import { voiceSectionTheme } from "../theme";
+
+/** Time the copy button says that it copied. */
+const COPIED_MS = 2000;
+
+function rowOf(row: VoiceHealthRow) {
+  const installing = isInstalling(row.install?.state);
+  const denied = row.install?.state === "failed" ? row.install.code : undefined;
+  return {
+    ...row,
+    installing,
+    percent: percent(row.install?.progress),
+    state: row.ok ? "voice.health.state.ok" : `voice.health.state.${row.level}`,
+    // A manual repair shows its command; an automatic one only after it could not run.
+    command: row.ok
+      ? undefined
+      : row.fix?.kind === "manual" || row.fix?.kind === "admin"
+        ? (row.install?.manualCommand ?? row.fix.command)
+        : row.install?.manualCommand,
+    failure: !row.ok && denied ? `voice.install.code.${denied}` : "",
+  };
+}
+
+/** One row for each thing the plugin needs, with its repair. */
+@Dynamic()
+@Component({
+  selector: "ngx-decaf-harness-voice-health",
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    DcfButtonComponent,
+    DcfHarnessSettingsCardComponent,
+    DcfHarnessSettingsItemComponent,
+    DcfProgressComponent,
+    DcfTranslatePipe,
+  ],
+  templateUrl: "./health.component.html",
+  host: { class: "block w-full" },
+})
+export class DcfHarnessVoiceHealthComponent {
+  protected readonly store = inject(DcfHarnessVoiceSettingsService);
+  protected readonly theme = voiceSectionTheme;
+  protected readonly rowTheme = harnessSettingsRowTheme;
+  protected readonly rowsClass = harnessSettingsRowsClass;
+  private readonly transport = inject(VOICE_SETTINGS_TRANSPORT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly health = new VoicePoll(
+    () => this.transport.health(),
+    (view) => view.items.some((row) => isInstalling(row.install?.state)),
+    () => this.store.installs.update((count) => count + 1)
+  );
+  protected readonly rows = computed(() => (this.health.value()?.items ?? []).map(rowOf));
+  protected readonly allOk = computed(() => this.rows().length > 0 && this.rows().every((row) => row.ok));
+  protected readonly errors = signal<Readonly<Record<string, string>>>({});
+  protected readonly copied = signal("");
+  private timer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.health.stop();
+      clearTimeout(this.timer);
+    });
+    effect(() => {
+      this.store.installs();
+      untracked(() => void this.health.refresh());
+    });
+  }
+
+  protected fix(id: string): Promise<void> {
+    return this.act(id, () => this.transport.fix(id));
+  }
+
+  protected cancel(id: string): Promise<void> {
+    return this.act(id, () => this.transport.cancelFix(id));
+  }
+
+  protected async copy(id: string, command: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(command);
+    } catch (error: unknown) {
+      this.errors.update((all) => ({ ...all, [id]: reasonOf(error) }));
+      return;
+    }
+    this.copied.set(id);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.copied.set(""), COPIED_MS);
+  }
+
+  private async act(id: string, request: () => Promise<unknown>): Promise<void> {
+    this.errors.update((all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== id)));
+    try {
+      await request();
+    } catch (error: unknown) {
+      this.errors.update((all) => ({ ...all, [id]: reasonOf(error) }));
+    }
+    await this.health.refresh();
+    keepFocus(this.host.nativeElement.querySelector<HTMLElement>(`[data-testid="voice-health-${id}"]`));
+  }
+}

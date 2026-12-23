@@ -164,12 +164,9 @@ describe("voice settings service", () => {
     expect(updates).toEqual(["F9"]);
   });
 
-  it("repeat the settings panel of the model in the manifest", () => {
-    const [{ id, title, description, order }] = getPluginContributions(
-      VoiceSettings,
-      "panel"
-    ) as never as Record<string, unknown>[];
-    expect(manifest.decaf.plugin.settings).toEqual({ id, title, description, order });
+  it("declare no panel of the model and no settings block: the section is a layout of the screen", () => {
+    expect(getPluginContributions(VoiceSettings, "panel")).toEqual([]);
+    expect((manifest.decaf.plugin as { settings?: unknown }).settings).toBeUndefined();
   });
 
   it("C1 an old row keeps its values", async () => {

@@ -3,27 +3,31 @@
     "settings": {
       "title": "Voice",
       "description": "Microphone dictation for the chat composer.",
-      "id": "Id",
-      "enabled": "Enabled",
-      "backend": "Backend",
-      "backendNative": "Light local model (no Portuguese)",
+      "backend": "Recognition engine",
+      "backendNative": "Light model (for-os, no Portuguese)",
       "backendRemote": "OpenAI compatible",
       "language": "Language",
       "languageAuto": "Detect automatically",
       "languageHelp": "The light local model does not list Portuguese; use Whisper, Parakeet or a remote endpoint.",
-      "endpoint": "Endpoint (remote only)",
-      "model": "Model (remote only)",
-      "credential": "API key (remote only)",
-      "device": "Microphone device",
-      "deviceHelp": "Empty uses the default microphone.",
+      "endpoint": "OpenAI compatible endpoint",
+      "model": "Remote model",
+      "credential": "Credential reference",
       "keywords": "Keywords",
-      "maxRecordingSeconds": "Recording limit (seconds)",
-      "shortcut": "Key",
-      "shortcutHelp": "Only F1 to F24 for now, so no key needed to type is taken. Escape cancels a recording.",
+      "maxRecordingSeconds": "Longest recording (seconds)",
+      "shortcut": "Shortcut",
+      "shortcutHelp": "Keyboard shortcut to start and stop dictation.",
       "backendAuto": "Automatic",
-      "backendBrowser": "Browser",
-      "backendWhisper": "Whisper (on this machine)",
-      "backendParakeet": "Parakeet (on this machine)"
+      "backendBrowser": "Browser recognition",
+      "backendWhisper": "Local Whisper",
+      "backendParakeet": "Local Parakeet",
+      "backendHelp": "What turns speech into text. The browser one downloads nothing; local Whisper keeps the audio on this machine; OpenAI compatible sends it to a server.",
+      "endpointHelp": "Server that receives the audio to transcribe (compatible with the OpenAI audio API).",
+      "credentialHelp": "Name of the saved credential used to authenticate at the endpoint.",
+      "maxRecordingSecondsHelp": "Limit before the recording stops by itself.",
+      "silenceSeconds": "Stop after silence (seconds)",
+      "silenceSecondsHelp": "Stops the recording after so many seconds without voice. 0 records until you click again.",
+      "noiseGate": "Noise threshold (microphone level)",
+      "noiseGateHelp": "Microphone level that counts as voice for the stop on silence. Raise it if a noisy room keeps the recording alive; lower it if it cuts you off."
     },
     "mic": {
       "panel": "Microphone",
@@ -41,6 +45,137 @@
       "noEndpoint": "No endpoint is configured",
       "unavailable": "The engine does not work on this machine",
       "noForOs": "The recording package is not installed"
+    },
+    "section": {
+      "loading": "Reading the settings…",
+      "loadFailed": "The settings could not be read: {reason}",
+      "retry": "Try again",
+      "restore": "Restore defaults"
+    },
+    "cards": {
+      "gpu": "GPU acceleration",
+      "microphone": "Microphone",
+      "recognition": "Recognition",
+      "models": "Models",
+      "test": "Test capture",
+      "shortcut": "Shortcut",
+      "health": "Health"
+    },
+    "shortcut": {
+      "refused": "Only the keys F1 to F24 can be the shortcut."
+    },
+    "microphone": {
+      "device": "Input device",
+      "system": "System default",
+      "missing": "unavailable",
+      "unnamed": "Record a test and allow the microphone to see the names.",
+      "volume": "Microphone volume · {percent}%",
+      "echo": "Echo cancellation",
+      "noise": "Noise suppression",
+      "autoGain": "Automatic gain control",
+      "normalize": "Normalize volume",
+      "note": "The microphone choice applies to Whisper and OpenAI compatible recognition."
+    },
+    "gpu": {
+      "help": "Speeds up local Whisper transcription with an NVIDIA CUDA or Vulkan GPU.",
+      "cuda": "NVIDIA CUDA",
+      "vulkan": "Vulkan",
+      "failed": "{variant} failed: {reason}",
+      "inUse": "In use: {variant}"
+    },
+    "install": {
+      "progress": "Installing… {percent}%",
+      "cancel": "Cancel",
+      "code": {
+        "network": "Network failure. Check the connection and try again.",
+        "integrity": "The downloaded file does not match. Try again.",
+        "too-large": "The file is larger than expected.",
+        "extract": "The package could not be extracted.",
+        "verify": "What was installed does not work on this machine.",
+        "unsupported": "There is no build for this machine.",
+        "declined": "The administrator password was not given.",
+        "unavailable": "This machine cannot ask for the administrator password.",
+        "cancelled": "Install cancelled.",
+        "failed": "The install failed."
+      }
+    },
+    "models": {
+      "tiny": "Whisper Tiny",
+      "base": "Whisper Base",
+      "small": "Whisper Small",
+      "medium": "Whisper Medium",
+      "large": "Whisper Large",
+      "turbo": "Whisper Turbo",
+      "parakeet": "Parakeet TDT 0.6B v3",
+      "params": "parameters",
+      "languages": "European languages",
+      "recommended": "Recommended",
+      "active": "Active",
+      "download": "Download",
+      "activate": "Activate",
+      "remove": "Remove",
+      "removeConfirm": "Remove the model {name} ({size}) from the disk? Using it again needs a new download."
+    },
+    "health": {
+      "allOk": "Everything the voice plugin needs is in place.",
+      "install": "Install",
+      "runAdmin": "Run with administrator rights",
+      "copy": "Copy command",
+      "copied": "Copied",
+      "byHand": "It could not run — run the command yourself:",
+      "state": {
+        "ok": "Ok",
+        "warn": "Warning",
+        "error": "Missing"
+      },
+      "name": {
+        "ffmpeg": "FFmpeg",
+        "for-os": "Recording package (for-os)",
+        "whisper-engine": "Whisper engine",
+        "parakeet-engine": "Parakeet engine",
+        "model": "Recognition model",
+        "gpu": "GPU acceleration"
+      },
+      "ffmpeg": {
+        "missing": "FFmpeg was not found."
+      },
+      "forOs": {
+        "present": "Installed.",
+        "missing": "Not installed."
+      },
+      "engine": {
+        "present": "Installed.",
+        "missing": "Not installed."
+      },
+      "model": {
+        "present": "Downloaded.",
+        "missing": "No model downloaded for the chosen engine."
+      },
+      "gpu": {
+        "fine": "No library is missing.",
+        "missingLibrary": "A system library for the card is missing."
+      }
+    },
+    "test": {
+      "hint": "Records a sample and shows its text here. The bar follows your voice when the engine receives audio.",
+      "start": "Record test",
+      "stop": "Stop",
+      "recording": "Recording",
+      "processing": "Processing audio…",
+      "engine": "Engine",
+      "live": "Hearing now",
+      "result": "Transcript",
+      "level": "Input level",
+      "missed": "Parts not transcribed: {count}."
+    },
+    "capture": {
+      "denied": "Access to the microphone was denied. Allow the microphone in the site settings of the browser.",
+      "missing": "No microphone is available. Connect one or choose another in Input device.",
+      "interrupted": "The microphone capture was interrupted. Close the program that uses it, or reconnect it, and record again.",
+      "notSecure": "The microphone needs HTTPS or localhost. Open the application at one of these addresses.",
+      "noRecognition": "This browser does not recognise speech. Choose another engine in Recognition.",
+      "refused": "The server refused the transcription: {reason}",
+      "cancelled": ""
     }
   },
   "settings": {

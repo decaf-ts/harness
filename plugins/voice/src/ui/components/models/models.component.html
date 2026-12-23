@@ -1,0 +1,67 @@
+@if (store.values()) {
+  <ngx-decaf-harness-settings-card title="voice.cards.models" data-testid="voice-models">
+    @if (models.error(); as reason) {
+      <p [class]="theme.cardNote" role="alert">{{ reason }}</p>
+    }
+    <ul [class]="rowsClass">
+      @for (model of rows(); track model.id) {
+        <li [attr.data-testid]="'voice-model-' + model.id">
+          <ngx-decaf-harness-settings-item [theme]="rowTheme" [label]="nameKey(model)">
+            <p itemText [class]="theme.note">
+              <span>{{ model.size }} · {{ model.paramsText }} {{ "voice.models.params" | translate }}</span>
+              @if (model.languages) {
+                <span> · {{ model.languages }} {{ "voice.models.languages" | translate }}</span>
+              }
+              <span> · {{ model.license }}</span>
+            </p>
+            <div [class]="theme.side">
+              @if (model.recommended) {
+                <ngx-decaf-badge color="primary">{{ "voice.models.recommended" | translate }}</ngx-decaf-badge>
+              }
+              @if (model.installing) {
+                <ngx-decaf-button type="button" fill="outline" size="small" data-testid="voice-model-cancel"
+                  [ariaLabel]="('voice.install.cancel' | translate) + ': ' + (nameKey(model) | translate)"
+                  (clickEvent)="cancel(model.id)">
+                  {{ "voice.install.cancel" | translate }}
+                </ngx-decaf-button>
+              } @else if (model.ready) {
+                @if (model.active) {
+                  <ngx-decaf-badge color="success">{{ "voice.models.active" | translate }}</ngx-decaf-badge>
+                } @else {
+                  <ngx-decaf-button type="button" size="small" data-testid="voice-model-activate"
+                    [ariaLabel]="('voice.models.activate' | translate) + ': ' + (nameKey(model) | translate)"
+                    (clickEvent)="activate(model)">
+                    {{ "voice.models.activate" | translate }}
+                  </ngx-decaf-button>
+                }
+                <ngx-decaf-button type="button" fill="outline" size="small" data-testid="voice-model-remove"
+                  [ariaLabel]="('voice.models.remove' | translate) + ': ' + (nameKey(model) | translate)"
+                  (clickEvent)="remove(model)">
+                  {{ "voice.models.remove" | translate }}
+                </ngx-decaf-button>
+              } @else {
+                <ngx-decaf-button type="button" size="small" data-testid="voice-model-download"
+                  [ariaLabel]="('voice.models.download' | translate) + ': ' + (nameKey(model) | translate)"
+                  (clickEvent)="download(model.id)">
+                  {{ "voice.models.download" | translate }}
+                </ngx-decaf-button>
+              }
+            </div>
+            @if (model.installing) {
+              <div itemText role="status">
+                <p [class]="theme.note">{{ "voice.install.progress" | translate: { percent: model.percent } }}</p>
+                <ngx-decaf-progress [class]="theme.progress" size="small" [value]="model.percent" [ariaLabel]="nameKey(model) | translate" />
+              </div>
+            }
+            @if (model.state.state === "failed") {
+              <p itemText [class]="theme.error" role="alert">{{ "voice.install.code." + (model.state.code ?? "failed") | translate }}</p>
+            }
+            @if (errors()[model.id]; as reason) {
+              <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
+            }
+          </ngx-decaf-harness-settings-item>
+        </li>
+      }
+    </ul>
+  </ngx-decaf-harness-settings-card>
+}

@@ -1,0 +1,646 @@
+/**
+ * @module harness-voice/ui/layout/VoiceLayoutModel.spec
+ * @summary The voice screen drawn for real from its layout model, on a fake server and a fake browser.
+ */
+import { EnvironmentInjector } from "@angular/core";
+import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
+import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
+import { DcfHarnessComposerInsertService } from "@harness/ui";
+import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { VoiceHealthRow } from "../../shared/health";
+import { DEFAULT_VOICE_SETTINGS } from "../../shared/models/VoiceSettings";
+import { fakeBrowser, type FakeBrowser } from "../helpers/fakes";
+import en from "../i18n/en.json";
+import pt from "../i18n/pt.json";
+import { VoicePlugin } from "../plugin";
+import { VOICE_CONFIRM } from "../services/confirm";
+import { VOICE_SETTINGS_TRANSPORT } from "../transport/voice.client";
+
+/** Stands for the confirmation of a removal. */
+const confirm = vi.fn<(title: string, message: string) => Promise<boolean>>();
+let fixture: ComponentFixture<DcfRendererComponent> | undefined;
+let browser: FakeBrowser;
+
+const all = <T extends Element = HTMLElement>(selector: string, root: ParentNode = document): T[] => [
+  ...root.querySelectorAll<T>(selector),
+];
+const find = <T extends Element = HTMLElement>(selector: string): T | null => document.querySelector<T>(selector);
+const id = <T extends Element = HTMLElement>(testid: string): T | null => find<T>(`[data-testid="${testid}"]`);
+const text = (selector: string): string => find(selector)?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+const button = (testid: string, root: ParentNode = document): HTMLButtonElement =>
+  root.querySelector<HTMLElement>(`[data-testid="${testid}"]`)!.querySelector("button") ??
+  root.querySelector<HTMLButtonElement>(`[data-testid="${testid}"]`)!;
+const until = (check: () => void): Promise<void> =>
+  vi.waitFor(() => {
+    fixture!.detectChanges();
+    check();
+  }, 4000);
+const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 8; turn += 1) {
+    fixture!.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+};
+
+const model = (name: string, state = "absent", more: object = {}) => ({
+  id: name,
+  engine: name.startsWith("parakeet") ? "parakeet" : "whisper",
+  bytes: 487_601_967,
+  params: 244_000_000,
+  license: "MIT",
+  state: { id: name, state },
+  recommended: false,
+  active: false,
+  ...more,
+});
+
+function server() {
+  let stored: Record<string, unknown> = { ...DEFAULT_VOICE_SETTINGS };
+  const api = {
+    resolved: "whisper",
+    card: null as object | null,
+    gpuView: { variants: ["cuda", "vulkan"], enabled: false, variant: "", state: "absent", failures: [] } as object,
+    items: [model("small"), model("parakeet-tdt-0.6b-v3")] as ReturnType<typeof model>[],
+    rows: [] as VoiceHealthRow[],
+    stored: () => stored,
+    status: vi.fn(async () => ({ resolved: api.resolved })),
+    settings: vi.fn(async () => ({ ...stored })),
+    save: vi.fn(async (patch: object) => ({ ...(stored = { ...stored, ...patch }) })),
+    gpu: vi.fn(async () => ({ card: api.card, ...api.gpuView })),
+    setGpu: vi.fn<(on: boolean) => Promise<object>>(async () => ({})),
+    models: vi.fn(async () => api.items),
+    installModel: vi.fn<(id: string) => Promise<object>>(async () => ({})),
+    cancelModel: vi.fn<(id: string) => Promise<object>>(async () => ({})),
+    removeModel: vi.fn<(id: string) => Promise<object>>(async () => ({})),
+    health: vi.fn(async () => ({ os: "linux", items: api.rows })),
+    fix: vi.fn<(id: string) => Promise<object>>(async () => ({})),
+    cancelFix: vi.fn<(id: string) => Promise<object>>(async () => ({})),
+    transcribe: vi.fn<(pcm: string, signal?: AbortSignal) => Promise<{ text: string; engine: string }>>(async () => ({
+      text: "olá mundo",
+      engine: "whisper",
+    })),
+    set: (patch: object) => (stored = { ...stored, ...patch }),
+  };
+  return api;
+}
+
+async function draw(api = server(), language = "pt") {
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    providers: [
+      provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+      provideRouter([]),
+      { provide: VOICE_SETTINGS_TRANSPORT, useValue: api },
+      { provide: VOICE_CONFIRM, useValue: confirm },
+    ],
+  });
+  const translate = TestBed.inject(TranslateService);
+  translate.setTranslation("pt", pt);
+  translate.setTranslation("en", en);
+  translate.use(language);
+  const Layout = await new VoicePlugin().layout!();
+  // The engine keeps the injector of the first screen it drew: a later one needs a live one.
+  NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
+  fixture = TestBed.createComponent(DcfRendererComponent);
+  fixture.componentRef.setInput("model", new Layout());
+  document.body.appendChild(fixture.nativeElement);
+  return api;
+}
+
+async function open(api = server(), language = "pt") {
+  await draw(api, language);
+  await until(() => expect(id("voice-health")).not.toBeNull());
+  await settle();
+  return api;
+}
+
+const close = (): void => {
+  fixture?.destroy();
+  fixture = undefined;
+  document.body.replaceChildren();
+};
+
+beforeEach(() => {
+  browser = fakeBrowser();
+});
+
+afterEach(() => {
+  close();
+  vi.unstubAllGlobals();
+});
+
+const titles = (): string[] => all('[data-testid="settings-card-title"]').map((title) => title.textContent!.trim());
+const labels = (card: string): string[] =>
+  all('[data-testid="settings-item-label"]', id(card)!).map((label) => label.textContent!.trim());
+const input = (name: string): HTMLInputElement => find<HTMLInputElement>(`input[name="voice-${name}"]`)!;
+const type = (name: string, value: string): void => {
+  input(name).value = value;
+  input(name).dispatchEvent(new Event("input", { bubbles: true }));
+  input(name).dispatchEvent(new Event("change", { bubbles: true }));
+  fixture!.detectChanges();
+};
+const REMOTE = ["Endpoint compatível com OpenAI", "Referência da credencial", "Modelo remoto"];
+
+const combo = (name: string): HTMLElement => find<HTMLElement>(`ngx-decaf-select[name="voice-${name}"] [role="combobox"]`)!;
+async function optionsOf(name: string): Promise<HTMLElement[]> {
+  combo(name).click();
+  await until(() => expect(all('[role="option"]').length).toBeGreaterThan(0));
+  return all('[role="option"]');
+}
+async function pick(name: string, label: string): Promise<void> {
+  const option = (await optionsOf(name)).find((item) => item.textContent!.trim() === label)!;
+  option.click();
+  await settle();
+}
+/** The native control of a switch or of the slider. */
+const inner = (testid: string): HTMLInputElement => find<HTMLInputElement>(`[data-testid="${testid}"] input`)!;
+const gpuSwitch = (): HTMLButtonElement => id<HTMLButtonElement>("voice-gpu-switch")!;
+const isOn = (): string | null => gpuSwitch().getAttribute("aria-checked");
+const click = async (element: HTMLElement): Promise<void> => {
+  element.click();
+  await settle();
+};
+const restart = async (api: ReturnType<typeof server>, patch: object): Promise<void> => {
+  api.set(patch);
+  close();
+  await open(api);
+};
+
+describe("voice section of the settings", () => {
+  it("C1 draws the cards in order", async () => {
+    const api = server();
+    api.card = { vendor: "nvidia", name: "RTX", computeCapability: 8 };
+    await open(api);
+    await until(() => expect(titles()).toHaveLength(7));
+    expect(titles()).toEqual([
+      "Aceleração por GPU",
+      "Microfone",
+      "Reconhecimento",
+      "Modelos",
+      "Testar captura",
+      "Atalho",
+      "Saúde",
+    ]);
+    for (const title of all('[data-testid="settings-card-title"]')) expect(title.closest(".dcf-card")).toBeNull();
+    expect(text('[role="heading"][aria-level="1"]')).toBe("Voz");
+  });
+
+  it("C2 lists the engines", async () => {
+    await open();
+    expect((await optionsOf("backend")).map((option) => option.textContent!.trim())).toEqual([
+      "Automático",
+      "Reconhecimento do navegador",
+      "Whisper local",
+      "Parakeet local",
+      "Modelo leve (for-os, sem português)",
+      "Compatível com OpenAI",
+    ]);
+  });
+
+  it("C3 shows the remote fields only for the remote engine", async () => {
+    const api = await open();
+    for (const [backend, shown] of [["auto", false], ["browser", false], ["whisper", false], ["parakeet", false], ["native", false], ["remote", true]] as const) {
+      await restart(api, { backend });
+      expect(labels("voice-recognition").filter((label) => REMOTE.includes(label))).toEqual(shown ? REMOTE : []);
+    }
+    await restart(api, { backend: "whisper" });
+    await pick("backend", "Compatível com OpenAI");
+    expect(api.save).toHaveBeenLastCalledWith({ backend: "remote" });
+    expect(labels("voice-recognition")).toEqual(expect.arrayContaining(REMOTE));
+  });
+
+  it("C4 keeps the limits for every engine", async () => {
+    const api = await open();
+    for (const backend of ["auto", "browser", "whisper", "parakeet", "native", "remote"]) {
+      await restart(api, { backend });
+      expect(labels("voice-recognition")).toEqual(
+        expect.arrayContaining([
+          "Duração máxima da gravação (segundos)",
+          "Parar após silêncio (segundos)",
+          "Limiar de ruído (nível do microfone)",
+        ])
+      );
+    }
+  });
+
+  it("C5 saves the field that changed", async () => {
+    const api = await open();
+    type("silenceSeconds", "3");
+    await settle();
+    expect(api.save.mock.calls).toEqual([[{ silenceSeconds: 3 }]]);
+    type("noiseGate", "");
+    await settle();
+    expect(api.save).toHaveBeenCalledTimes(1);
+    expect(input("noiseGate").value).toBe("0.01");
+    api.save.mockRejectedValueOnce(new Error("[VoiceClientError][400] silenceSeconds must be a number from 0 to 30"));
+    type("silenceSeconds", "99");
+    await until(() => expect(text('[data-testid="voice-recognition"] [role="alert"]')).toBe("silenceSeconds must be a number from 0 to 30"));
+    expect(input("silenceSeconds").value).toBe("99");
+  });
+
+  it("C5 sends the remote engine again once it has an address", async () => {
+    const api = await open();
+    api.save.mockRejectedValueOnce(new Error("A remote backend requires a transcription endpoint"));
+    await pick("backend", "Compatível com OpenAI");
+    type("endpoint", "http://localhost:8080");
+    await settle();
+    expect(api.save.mock.calls.map(([patch]) => patch)).toEqual([
+      { backend: "remote" },
+      { endpoint: "http://localhost:8080" },
+      { backend: "remote" },
+    ]);
+    expect(all('[data-testid="voice-recognition"] [role="alert"]')).toHaveLength(0);
+  });
+
+  it("C6 restores one card", async () => {
+    const api = server();
+    api.set({ silenceSeconds: 5, shortcut: "F2", gain: 3 });
+    await open(api);
+    await click(button("voice-recognition-restore"));
+    expect(api.save).toHaveBeenLastCalledWith({
+      backend: "auto",
+      endpoint: "",
+      credential: "",
+      model: "whisper-1",
+      language: "auto",
+      keywords: "",
+      maxRecordingSeconds: 120,
+      silenceSeconds: 1.5,
+      noiseGate: 0.01,
+    });
+    await click(button("voice-shortcut-restore"));
+    expect(api.save).toHaveBeenLastCalledWith({ shortcut: "F8" });
+    expect(api.stored()["gain"]).toBe(3);
+  });
+
+  it("C7 takes a function key", async () => {
+    const api = await open();
+    const press = (key: string): boolean => {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      input("shortcut").dispatchEvent(event);
+      fixture!.detectChanges();
+      return event.defaultPrevented;
+    };
+    expect(press("F9")).toBe(true);
+    await settle();
+    expect(api.save.mock.calls).toEqual([[{ shortcut: "F9" }]]);
+    expect(press("a")).toBe(true);
+    expect(text('[data-testid="voice-shortcut"] [role="alert"]')).toBe("Só as teclas de F1 a F24 podem ser o atalho.");
+    expect(press("Tab")).toBe(false);
+    expect(press("Shift")).toBe(false);
+    expect(api.save).toHaveBeenCalledOnce();
+  });
+
+  it("C8 says that it is reading and that it failed", async () => {
+    const api = server();
+    let fail: (error: Error) => void = () => undefined;
+    api.settings.mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = reject)));
+    await draw(api);
+    await until(() => expect(id("voice-loading")).not.toBeNull());
+    expect(titles()).toEqual([]);
+    fail(new Error("boom"));
+    await until(() => expect(text('[data-testid="voice-load-error"]')).toContain("boom"));
+    expect(id("voice-load-error")!.matches('[role="alert"]') || id("voice-load-error")!.querySelector('[role="alert"]')).toBeTruthy();
+    await click(button("voice-retry"));
+    await until(() => expect(id("voice-health")).not.toBeNull());
+    await settle();
+  });
+
+  it("C9 has every text in the two languages", async () => {
+    const keys = (value: object, path = ""): string[] =>
+      Object.entries(value).flatMap(([key, item]) =>
+        typeof item === "object" ? keys(item, `${path}${key}.`) : [`${path}${key}`]
+      );
+    expect(keys(en).sort()).toEqual(keys(pt).sort());
+    const api = server();
+    api.card = { vendor: "nvidia", name: "RTX", computeCapability: 8 };
+    api.set({ backend: "remote" });
+    api.rows = [{ id: "for-os", ok: true, level: "error", detail: "voice.health.forOs.present" }];
+    for (const language of ["pt", "en"]) {
+      await open(api, language);
+      await until(() => expect(titles()).toHaveLength(7));
+      expect(document.body.textContent).not.toMatch(/voice\.[a-z]/i);
+      close();
+    }
+    const values = Object.values(keys(pt)).map((key) =>
+      key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], pt)
+    );
+    for (const label of [
+      "Mecanismo de reconhecimento",
+      "Endpoint compatível com OpenAI",
+      "Referência da credencial",
+      "Duração máxima da gravação (segundos)",
+      "Parar após silêncio (segundos)",
+      "Limiar de ruído (nível do microfone)",
+      "Restaurar padrões",
+      "Aceleração por GPU",
+      "Acelera a transcrição do Whisper local com GPU NVIDIA CUDA ou Vulkan.",
+      "Dispositivo de entrada",
+      "Padrão do sistema",
+      "Cancelamento de eco",
+      "Redução de ruído",
+      "Controle automático de ganho",
+      "Normalizar volume",
+      "A seleção de microfone vale para reconhecimento Whisper e compatível com OpenAI.",
+      "Testar captura",
+      "Grava uma amostra e mostra a transcrição aqui. A barra se move com sua voz quando o mecanismo é local.",
+      "Gravar teste",
+      "Atalho",
+      "Atalho de teclado para iniciar e parar o ditado.",
+    ])
+      expect(values).toContain(label);
+    expect(pt.voice.microphone.volume).toBe("Volume do microfone · {percent}%");
+  });
+
+  it("C10 draws the card only when there is one", async () => {
+    const api = await open();
+    expect(id("voice-gpu")).toBeNull();
+    api.card = { vendor: "nvidia", name: "NVIDIA GeForce RTX 5060 Ti", computeCapability: 8 };
+    api.gpuView = { ...api.gpuView, sizeBytes: 100_000_000 };
+    await restart(api, {});
+    await until(() => expect(labels("voice-gpu")).toEqual(["NVIDIA GeForce RTX 5060 Ti · 100 MB"]));
+    expect(isOn()).toBe("false");
+    expect(gpuSwitch().getAttribute("aria-label")).toBe("Aceleração por GPU");
+  });
+
+  it("C11 shows the driver being installed", async () => {
+    const api = server();
+    api.card = { vendor: "nvidia", name: "RTX", computeCapability: 8 };
+    await open(api);
+    await until(() => expect(id("voice-gpu")).not.toBeNull());
+    api.setGpu.mockImplementationOnce(async () => {
+      api.gpuView = { ...api.gpuView, enabled: true, state: "downloading", progress: 0.4 };
+      return {};
+    });
+    await click(gpuSwitch());
+    expect(api.setGpu).toHaveBeenCalledWith(true);
+    expect(text('[data-testid="voice-gpu"] [role="status"]')).toContain("40%");
+    expect(isOn()).toBe("false");
+    api.gpuView = {
+      variants: ["cuda", "vulkan"],
+      enabled: true,
+      variant: "vulkan",
+      state: "ready",
+      failures: [{ variant: "cuda", reason: "libcudart.so is missing" }],
+    };
+    await until(() => expect(isOn()).toBe("true"));
+    const card = text('[data-testid="voice-gpu"]');
+    expect(card).toContain("NVIDIA CUDA falhou: libcudart.so is missing");
+    expect(card).toContain("Em uso: Vulkan");
+  });
+
+  it("C12 downloads, activates and removes a model", async () => {
+    const api = await open();
+    const row = () => id("voice-model-small")!;
+    const to = (state: string, progress?: number) => async () => {
+      api.items = [model("small", state, { state: { id: "small", state, progress } })];
+      return {};
+    };
+    api.installModel.mockImplementationOnce(to("downloading", 0.4));
+    await click(button("voice-model-download", row()));
+    expect(api.installModel).toHaveBeenCalledWith("small");
+    expect(row().textContent).toContain("40%");
+    // The button used is gone: the keyboard stays in the row.
+    await until(() => expect(document.activeElement).toBe(button("voice-model-cancel", row())));
+    api.cancelModel.mockImplementationOnce(to("absent"));
+    await click(button("voice-model-cancel", row()));
+    expect(api.cancelModel).toHaveBeenCalledWith("small");
+    api.installModel.mockImplementationOnce(to("ready"));
+    await click(button("voice-model-download", row()));
+    await click(button("voice-model-activate", row()));
+    expect(api.save).toHaveBeenCalledWith({ whisperModel: "small" });
+
+    expect(api.removeModel).not.toHaveBeenCalled();
+    confirm.mockResolvedValueOnce(false);
+    await click(button("voice-model-remove", row()));
+    expect(api.removeModel).not.toHaveBeenCalled();
+    confirm.mockResolvedValueOnce(true);
+    await click(button("voice-model-remove", row()));
+    expect(confirm).toHaveBeenLastCalledWith("Remover", expect.stringContaining("Whisper Pequeno"));
+    expect(api.removeModel).toHaveBeenCalledWith("small");
+  });
+
+  it("C13 an active model chooses its engine", async () => {
+    const api = server();
+    api.items = [model("small", "ready"), model("parakeet-tdt-0.6b-v3", "ready")];
+    await open(api);
+    for (const [backend, name, patch] of [
+      ["auto", "small", { whisperModel: "small" }],
+      ["parakeet", "small", { whisperModel: "small", backend: "whisper" }],
+      ["native", "small", { whisperModel: "small", backend: "whisper" }],
+      ["auto", "parakeet-tdt-0.6b-v3", { backend: "parakeet" }],
+    ] as const) {
+      await restart(api, { backend, whisperModel: "" });
+      await until(() => expect(id(`voice-model-${name}`)).not.toBeNull());
+      await click(button("voice-model-activate", id(`voice-model-${name}`)!));
+      expect(api.save).toHaveBeenLastCalledWith(patch);
+    }
+  });
+
+  it("C14 draws the health rows", async () => {
+    const api = server();
+    api.rows = [
+      { id: "for-os", ok: true, level: "error", detail: "voice.health.forOs.present" },
+      { id: "whisper-engine", ok: false, level: "warn", detail: "voice.health.engine.missing", fix: { kind: "install" } },
+      { id: "gpu", ok: false, level: "warn", detail: "voice.health.gpu.missingLibrary", fix: { kind: "admin", command: "sudo apt-get install -y libvulkan1" } },
+      { id: "ffmpeg", ok: false, level: "error", detail: "voice.health.ffmpeg.missing", fix: { kind: "manual", command: "brew install ffmpeg" } },
+    ];
+    await open(api);
+    const row = (name: string) => id(`voice-health-${name}`)!;
+    const state = (name: string) => row(name).querySelector('[data-testid="voice-health-state"]')!.textContent!.trim();
+    expect(["for-os", "whisper-engine", "gpu", "ffmpeg"].map(state)).toEqual(["Ok", "Atenção", "Atenção", "Falta"]);
+    expect(row("for-os").querySelector("button")).toBeNull();
+    expect(button("voice-health-fix", row("whisper-engine")).textContent!.trim()).toBe("Instalar");
+    expect(button("voice-health-fix", row("gpu")).textContent!.trim()).toBe("Rodar com direitos de administrador");
+    expect(row("ffmpeg").querySelector("code")!.textContent).toBe("brew install ffmpeg");
+    expect(button("voice-health-copy", row("ffmpeg")).textContent!.trim()).toBe("Copiar comando");
+    await click(button("voice-health-fix", row("whisper-engine")));
+    expect(api.fix).toHaveBeenCalledWith("whisper-engine");
+  });
+
+  it("C15 gives the command when the password was not given", async () => {
+    for (const [code, reason] of [["declined", "A senha de administrador não foi informada."], ["unavailable", "Não foi possível pedir a senha de administrador nesta máquina."]] as const) {
+      const api = server();
+      api.rows = [
+        {
+          id: "gpu",
+          ok: false,
+          level: "warn",
+          detail: "voice.health.gpu.missingLibrary",
+          fix: { kind: "admin", command: "sudo apt-get install -y libvulkan1" },
+          install: { id: "voice.libs.vulkan", state: "failed", code, manualCommand: "sudo apt-get install libvulkan1" },
+        },
+      ];
+      await open(api);
+      expect(text('[data-testid="voice-health-gpu"] [role="alert"]')).toBe(reason);
+      expect(id("voice-health-gpu")!.querySelector("code")!.textContent).toBe("sudo apt-get install libvulkan1");
+      await click(button("voice-health-copy"));
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith("sudo apt-get install libvulkan1");
+      expect(button("voice-health-copy").textContent!.trim()).toBe("Copiado");
+      close();
+    }
+  });
+
+  it("C16 asks only while something runs", async () => {
+    const running: VoiceHealthRow = { id: "whisper-engine", ok: false, level: "warn", detail: "d", install: { id: "x", state: "downloading", progress: 0.1 } };
+    for (const end of ["ends", "closes"]) {
+      const api = server();
+      api.rows = [running];
+      await draw(api);
+      vi.useFakeTimers();
+      try {
+        for (let turn = 0; turn < 20; turn += 1) {
+          fixture!.detectChanges();
+          await vi.advanceTimersByTimeAsync(1);
+        }
+        const asked = api.health.mock.calls.length;
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(api.health.mock.calls.length).toBe(asked + 2);
+        if (end === "ends") api.rows = [{ ...running, ok: true, install: undefined }];
+        else close();
+        await vi.advanceTimersByTimeAsync(1500);
+        const after = api.health.mock.calls.length;
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(api.health.mock.calls.length).toBe(after);
+      } finally {
+        vi.useRealTimers();
+      }
+      if (end === "ends") {
+        await settle();
+        close();
+      }
+    }
+  });
+
+  it("C17 lists the microphones", async () => {
+    const api = server();
+    api.set({ device: "Old mic" });
+    await open(api);
+    expect((await optionsOf("device")).map((option) => option.textContent!.trim())).toEqual([
+      "Padrão do sistema",
+      "USB mic",
+      "Webcam mic",
+      "Old mic — indisponível",
+    ]);
+  });
+
+  it("C17 saves each control of the microphone", async () => {
+    const api = await open();
+    await pick("device", "USB mic");
+    expect(api.save).toHaveBeenLastCalledWith({ device: "USB mic" });
+    for (const [field, on] of [["echoCancellation", true], ["noiseSuppression", true], ["autoGainControl", false], ["normalize", false]] as const) {
+      await click(inner(`voice-${field}`));
+      expect(api.save).toHaveBeenLastCalledWith({ [field]: on });
+    }
+    const slider = inner("voice-gain");
+    slider.value = "250";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    slider.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(api.save).toHaveBeenLastCalledWith({ gain: 2.5 });
+    expect(labels("voice-microphone")).toContain("Volume do microfone · 250%");
+  });
+
+  it("C19 does not open the microphone by itself", async () => {
+    await open();
+    expect(browser.getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it("C20 tests the chosen engine", async () => {
+    const api = await open();
+    let answer: (value: { text: string; engine: string }) => void = () => undefined;
+    api.transcribe.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    browser.level = 0.05;
+    await click(button("voice-test-start"));
+    await until(() => expect(text('[data-testid="voice-test-status"]')).toBe("Gravando · Whisper local"));
+    const bar = () => id("voice-test-level")!.querySelector('[role="progressbar"]') ?? id("voice-test-level")!;
+    await until(() => expect(bar().getAttribute("aria-valuenow")).toBe("40"));
+    button("voice-test-stop").click();
+    await until(() => expect(text('[data-testid="voice-test-status"]')).toBe("Processando áudio…"));
+    await until(() => expect(api.transcribe).toHaveBeenCalled());
+    answer({ text: "olá mundo", engine: "whisper" });
+    await until(() => expect(find<HTMLTextAreaElement>('[data-testid="voice-test-result"]')?.value).toBe("olá mundo"));
+    expect(text('[data-testid="voice-test-status"]')).toBe("Mecanismo: Whisper local");
+  });
+
+  it("C21 tests the recognition of the browser", async () => {
+    const api = server();
+    api.resolved = "browser";
+    await open(api);
+    await click(button("voice-test-start"));
+    browser.speeches.at(-1)!.say("bom", "dia");
+    await until(() => expect(text('[data-testid="voice-test-live"]')).toBe("Ouvindo agora: bom dia"));
+    await click(button("voice-test-stop"));
+    await until(() => expect(find<HTMLTextAreaElement>('[data-testid="voice-test-result"]')?.value).toBe("bom dia"));
+    expect(browser.speeches.at(-1)!.lang).toBe("pt-BR");
+    expect(browser.getUserMedia).not.toHaveBeenCalled();
+    expect(api.transcribe).not.toHaveBeenCalled();
+  });
+
+  it("C23 says what is wrong with the microphone", async () => {
+    const api = await open();
+    const shown: string[] = [];
+    const attempt = async (arrange: () => void, after: () => Promise<void> = async () => undefined) => {
+      close();
+      vi.unstubAllGlobals();
+      browser = fakeBrowser();
+      api.resolved = "whisper";
+      arrange();
+      await open(api);
+      await click(button("voice-test-start"));
+      await after();
+      await until(() => expect(id("voice-test-error")).not.toBeNull());
+      shown.push(text('[data-testid="voice-test-error"]'));
+    };
+    const named = (name: string) => Object.assign(new Error(name), { name });
+    await attempt(() => browser.getUserMedia.mockRejectedValue(named("NotAllowedError")));
+    await attempt(() => browser.getUserMedia.mockRejectedValue(named("NotFoundError")));
+    await attempt(() => undefined, async () => browser.tracks.at(-1)!.end());
+    await attempt(() => vi.stubGlobal("isSecureContext", false));
+    await attempt(() => {
+      api.resolved = "browser";
+      vi.stubGlobal("SpeechRecognition", undefined);
+    });
+    await attempt(
+      () => api.transcribe.mockRejectedValue(new Error("no model")),
+      async () => click(button("voice-test-stop"))
+    );
+    const catalogue = pt.voice.capture;
+    expect(shown).toEqual([
+      catalogue.denied,
+      catalogue.missing,
+      catalogue.interrupted,
+      catalogue.notSecure,
+      catalogue.noRecognition,
+      "O servidor recusou a transcrição: no model",
+    ]);
+  });
+
+  it("C25 releases the microphone on Escape and when the section closes", async () => {
+    const api = await open();
+    await click(button("voice-test-start"));
+    await until(() => expect(id("voice-test-stop")).not.toBeNull());
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await settle();
+    expect(browser.tracks.at(-1)!.stop).toHaveBeenCalled();
+    expect(id("voice-test-start")).not.toBeNull();
+    await click(button("voice-test-start"));
+    await until(() => expect(id("voice-test-stop")).not.toBeNull());
+    const track = browser.tracks.at(-1)!;
+    close();
+    expect(track.stop).toHaveBeenCalled();
+    expect(api.transcribe).not.toHaveBeenCalled();
+  });
+
+  it("C26 never writes in the chat", async () => {
+    await open();
+    const insert = vi.spyOn(TestBed.inject(DcfHarnessComposerInsertService), "insert");
+    await click(button("voice-test-start"));
+    await until(() => expect(id("voice-test-stop")).not.toBeNull());
+    await click(button("voice-test-stop"));
+    await until(() => expect(id("voice-test-result")).not.toBeNull());
+    expect(insert).not.toHaveBeenCalled();
+  });
+});

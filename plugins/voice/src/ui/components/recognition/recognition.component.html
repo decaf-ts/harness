@@ -1,0 +1,73 @@
+@if (store.values(); as values) {
+  <ngx-decaf-harness-settings-card title="voice.cards.recognition" data-testid="voice-recognition">
+    <ngx-decaf-harness-settings-item label="voice.settings.backend" helperText="voice.settings.backendHelp">
+      <ngx-decaf-select
+        name="voice-backend"
+        data-testid="voice-backend"
+        [clearInput]="false"
+        [options]="engines"
+        [translatable]="true"
+        [value]="values.backend"
+        (changeEvent)="choose('backend', $event)"
+      />
+      @if (store.errors()["backend"]; as reason) {
+        <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
+      }
+    </ngx-decaf-harness-settings-item>
+    @if (values.backend === "remote") {
+      @for (row of remote; track row.field) {
+        <ngx-decaf-harness-settings-item [label]="row.label" [helperText]="row.help">
+          <ngx-decaf-input
+            type="text"
+            autocomplete="off"
+            [name]="'voice-' + row.field"
+            [value]="values[row.field]"
+            (change)="write(row.field, $event)"
+          />
+          @if (store.errors()[row.field]; as reason) {
+            <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
+          }
+        </ngx-decaf-harness-settings-item>
+      }
+    }
+    <ngx-decaf-harness-settings-item label="voice.settings.language" helperText="voice.settings.languageHelp">
+      <ngx-decaf-select
+        name="voice-language"
+        data-testid="voice-language"
+        [clearInput]="false"
+        [options]="languages"
+        [translatable]="true"
+        [value]="values.language"
+        (changeEvent)="choose('language', $event)"
+      />
+      @if (store.errors()["language"]; as reason) {
+        <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
+      }
+    </ngx-decaf-harness-settings-item>
+    <ngx-decaf-harness-settings-item label="voice.settings.keywords">
+      <ngx-decaf-input type="text" name="voice-keywords" [value]="values.keywords" (change)="write('keywords', $event)" />
+      @if (store.errors()["keywords"]; as reason) {
+        <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
+      }
+    </ngx-decaf-harness-settings-item>
+    @for (row of limits; track row.field) {
+      <ngx-decaf-harness-settings-item [label]="row.label" [helperText]="row.help">
+        <ngx-decaf-input
+          type="number"
+          [step]="row.step"
+          [name]="'voice-' + row.field"
+          [value]="values[row.field]"
+          (change)="count(row.field, $event)"
+        />
+        @if (store.errors()[row.field]; as reason) {
+          <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
+        }
+      </ngx-decaf-harness-settings-item>
+    }
+    <div [class]="theme.actions">
+      <ngx-decaf-button type="button" fill="outline" size="small" data-testid="voice-recognition-restore" (clickEvent)="restore()">
+        {{ "voice.section.restore" | translate }}
+      </ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-settings-card>
+}

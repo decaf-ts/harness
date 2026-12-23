@@ -24,7 +24,7 @@ export type VoiceCaptureFailure =
 export class VoiceCaptureError extends VoiceError {
   constructor(
     readonly kind: VoiceCaptureFailure,
-    detail?: string
+    readonly detail?: string
   ) {
     super(detail ?? kind, "VoiceCaptureError", 500);
   }

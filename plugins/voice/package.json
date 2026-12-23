@@ -37,13 +37,7 @@
         "controllers",
         "services"
       ],
-      "entry": "./dist/index.js",
-      "settings": {
-        "id": "voice.settings",
-        "title": "voice.settings.title",
-        "description": "voice.settings.description",
-        "order": 210
-      }
+      "entry": "./dist/index.js"
     }
   },
   "scripts": {

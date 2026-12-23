@@ -3,27 +3,31 @@
     "settings": {
       "title": "Voz",
       "description": "Ditado pelo microfone para o campo de mensagem do chat.",
-      "id": "Id",
-      "enabled": "Ativado",
-      "backend": "Reconhecimento",
-      "backendNative": "Modelo local leve (sem português)",
+      "backend": "Mecanismo de reconhecimento",
+      "backendNative": "Modelo leve (for-os, sem português)",
       "backendRemote": "Compatível com OpenAI",
       "language": "Idioma",
       "languageAuto": "Detectar automaticamente",
       "languageHelp": "O modelo local leve não lista português; use Whisper, Parakeet ou um serviço remoto.",
-      "endpoint": "Endereço (somente remoto)",
-      "model": "Modelo (somente remoto)",
-      "credential": "Chave de API (somente remoto)",
-      "device": "Dispositivo de microfone",
-      "deviceHelp": "Vazio usa o microfone padrão.",
+      "endpoint": "Endpoint compatível com OpenAI",
+      "model": "Modelo remoto",
+      "credential": "Referência da credencial",
       "keywords": "Palavras-chave",
-      "maxRecordingSeconds": "Limite da gravação (segundos)",
-      "shortcut": "Tecla",
-      "shortcutHelp": "Por enquanto apenas F1 a F24, para não tomar nenhuma tecla necessária para digitar. Escape cancela uma gravação.",
+      "maxRecordingSeconds": "Duração máxima da gravação (segundos)",
+      "shortcut": "Atalho",
+      "shortcutHelp": "Atalho de teclado para iniciar e parar o ditado.",
       "backendAuto": "Automático",
-      "backendBrowser": "Navegador",
-      "backendWhisper": "Whisper (nesta máquina)",
-      "backendParakeet": "Parakeet (nesta máquina)"
+      "backendBrowser": "Reconhecimento do navegador",
+      "backendWhisper": "Whisper local",
+      "backendParakeet": "Parakeet local",
+      "backendHelp": "Mecanismo que transforma fala em texto. O do navegador não baixa nada; o Whisper local mantém o áudio nesta máquina; o compatível com OpenAI envia a um servidor.",
+      "endpointHelp": "Servidor que recebe o áudio para transcrever (compatível com a API de áudio da OpenAI).",
+      "credentialHelp": "Nome da credencial salva usada para autenticar no endpoint.",
+      "maxRecordingSecondsHelp": "Limite máximo antes de a gravação parar sozinha.",
+      "silenceSeconds": "Parar após silêncio (segundos)",
+      "silenceSecondsHelp": "Para a gravação automaticamente depois de tantos segundos sem voz. 0 deixa gravar até você clicar de novo.",
+      "noiseGate": "Limiar de ruído (nível do microfone)",
+      "noiseGateHelp": "Nível do microfone que conta como voz para a parada por silêncio. Aumente se um ambiente ruidoso mantém a gravação viva; diminua se ela te corta."
     },
     "mic": {
       "panel": "Microfone",
@@ -41,6 +45,137 @@
       "noEndpoint": "Nenhum endereço configurado",
       "unavailable": "O mecanismo não funciona nesta máquina",
       "noForOs": "O pacote de gravação não está instalado"
+    },
+    "section": {
+      "loading": "Lendo as configurações…",
+      "loadFailed": "Não foi possível ler as configurações: {reason}",
+      "retry": "Tentar de novo",
+      "restore": "Restaurar padrões"
+    },
+    "cards": {
+      "gpu": "Aceleração por GPU",
+      "microphone": "Microfone",
+      "recognition": "Reconhecimento",
+      "models": "Modelos",
+      "test": "Testar captura",
+      "shortcut": "Atalho",
+      "health": "Saúde"
+    },
+    "shortcut": {
+      "refused": "Só as teclas de F1 a F24 podem ser o atalho."
+    },
+    "microphone": {
+      "device": "Dispositivo de entrada",
+      "system": "Padrão do sistema",
+      "missing": "indisponível",
+      "unnamed": "Grave um teste e permita o microfone para ver os nomes.",
+      "volume": "Volume do microfone · {percent}%",
+      "echo": "Cancelamento de eco",
+      "noise": "Redução de ruído",
+      "autoGain": "Controle automático de ganho",
+      "normalize": "Normalizar volume",
+      "note": "A seleção de microfone vale para reconhecimento Whisper e compatível com OpenAI."
+    },
+    "gpu": {
+      "help": "Acelera a transcrição do Whisper local com GPU NVIDIA CUDA ou Vulkan.",
+      "cuda": "NVIDIA CUDA",
+      "vulkan": "Vulkan",
+      "failed": "{variant} falhou: {reason}",
+      "inUse": "Em uso: {variant}"
+    },
+    "install": {
+      "progress": "Instalando… {percent}%",
+      "cancel": "Cancelar",
+      "code": {
+        "network": "Falha de rede. Verifique a conexão e tente de novo.",
+        "integrity": "O arquivo baixado não confere. Tente de novo.",
+        "too-large": "O arquivo é maior que o esperado.",
+        "extract": "Não foi possível extrair o pacote.",
+        "verify": "O que foi instalado não funciona nesta máquina.",
+        "unsupported": "Não há versão para esta máquina.",
+        "declined": "A senha de administrador não foi informada.",
+        "unavailable": "Não foi possível pedir a senha de administrador nesta máquina.",
+        "cancelled": "Instalação cancelada.",
+        "failed": "A instalação falhou."
+      }
+    },
+    "models": {
+      "tiny": "Whisper Minúsculo",
+      "base": "Whisper Básico",
+      "small": "Whisper Pequeno",
+      "medium": "Whisper Médio",
+      "large": "Whisper Grande",
+      "turbo": "Whisper Turbo",
+      "parakeet": "Parakeet TDT 0.6B v3",
+      "params": "parâmetros",
+      "languages": "línguas europeias",
+      "recommended": "Recomendado",
+      "active": "Ativo",
+      "download": "Baixar",
+      "activate": "Ativar",
+      "remove": "Remover",
+      "removeConfirm": "Remover o modelo {name} ({size}) do disco? Para usá-lo de novo será preciso baixá-lo."
+    },
+    "health": {
+      "allOk": "Tudo o que o plugin de voz precisa está no lugar.",
+      "install": "Instalar",
+      "runAdmin": "Rodar com direitos de administrador",
+      "copy": "Copiar comando",
+      "copied": "Copiado",
+      "byHand": "Não foi possível rodar — rode o comando você mesmo:",
+      "state": {
+        "ok": "Ok",
+        "warn": "Atenção",
+        "error": "Falta"
+      },
+      "name": {
+        "ffmpeg": "FFmpeg",
+        "for-os": "Pacote de gravação (for-os)",
+        "whisper-engine": "Mecanismo Whisper",
+        "parakeet-engine": "Mecanismo Parakeet",
+        "model": "Modelo de reconhecimento",
+        "gpu": "Aceleração por GPU"
+      },
+      "ffmpeg": {
+        "missing": "FFmpeg não encontrado."
+      },
+      "forOs": {
+        "present": "Instalado.",
+        "missing": "Não instalado."
+      },
+      "engine": {
+        "present": "Instalado.",
+        "missing": "Não instalado."
+      },
+      "model": {
+        "present": "Baixado.",
+        "missing": "Nenhum modelo baixado para o mecanismo escolhido."
+      },
+      "gpu": {
+        "fine": "Sem bibliotecas faltando.",
+        "missingLibrary": "Falta uma biblioteca do sistema para a placa."
+      }
+    },
+    "test": {
+      "hint": "Grava uma amostra e mostra a transcrição aqui. A barra se move com sua voz quando o mecanismo é local.",
+      "start": "Gravar teste",
+      "stop": "Parar",
+      "recording": "Gravando",
+      "processing": "Processando áudio…",
+      "engine": "Mecanismo",
+      "live": "Ouvindo agora",
+      "result": "Transcrição",
+      "level": "Nível de entrada",
+      "missed": "Partes não transcritas: {count}."
+    },
+    "capture": {
+      "denied": "O acesso ao microfone foi negado. Permita o microfone nas configurações do site no navegador.",
+      "missing": "Nenhum microfone disponível. Conecte um microfone ou escolha outro em Dispositivo de entrada.",
+      "interrupted": "A captura do microfone foi interrompida. Feche o outro programa que o usa, ou reconecte-o, e grave de novo.",
+      "notSecure": "O acesso ao microfone exige HTTPS ou localhost. Abra a aplicação por um desses endereços.",
+      "noRecognition": "Este navegador não reconhece fala. Escolha outro mecanismo em Reconhecimento.",
+      "refused": "O servidor recusou a transcrição: {reason}",
+      "cancelled": ""
     }
   },
   "settings": {

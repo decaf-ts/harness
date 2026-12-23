@@ -61,6 +61,7 @@ export function fakeBrowser(): FakeBrowser {
   const node = () => ({ connect: () => undefined });
   vi.stubGlobal("navigator", {
     language: "pt-BR",
+    userAgent: "jsdom",
     clipboard: { writeText: vi.fn(async () => undefined) },
     mediaDevices: {
       getUserMedia: fake.getUserMedia,

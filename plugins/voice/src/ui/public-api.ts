@@ -3,3 +3,7 @@
  * @description Client entry of the voice plugin (`@decaf-ts/harness-voice/ui`).
  */
 export { DcfHarnessVoiceMicButtonComponent } from "./components/mic-button/mic-button.component";
+export { VoiceLayoutModel } from "./layout/VoiceLayoutModel";
+export { DictationRun } from "./helpers/dictation";
+export type { DictationOptions, DictationPhase, DictationResult, DictationSettings } from "./helpers/dictation";
+export { VoiceCaptureError, type VoiceCaptureFailure } from "./helpers/capture-error";

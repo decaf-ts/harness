@@ -1,0 +1,49 @@
+@if (store.values(); as values) {
+  <ngx-decaf-harness-settings-card title="voice.cards.microphone" data-testid="voice-microphone">
+    <ngx-decaf-harness-settings-item label="voice.microphone.device" [helperText]="unnamed() ? 'voice.microphone.unnamed' : undefined">
+      <ngx-decaf-select
+        name="voice-device"
+        data-testid="voice-device"
+        [clearInput]="false"
+        [options]="options()"
+        [translatable]="false"
+        [value]="values.device"
+        (changeEvent)="chooseDevice($event)"
+      />
+      @if (store.errors()["device"]; as reason) {
+        <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
+      }
+    </ngx-decaf-harness-settings-item>
+    <ngx-decaf-harness-settings-item [literal]="true" [label]="volumeLabel()">
+      <ngx-decaf-range
+        name="voice-gain"
+        data-testid="voice-gain"
+        [min]="25"
+        [max]="400"
+        [step]="5"
+        [value]="volume()"
+        (changeEvent)="setVolume($event)"
+      />
+      @if (store.errors()["gain"]; as reason) {
+        <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
+      }
+    </ngx-decaf-harness-settings-item>
+    @for (filter of filters; track filter.field) {
+      <ngx-decaf-harness-settings-item [label]="filter.label">
+        <ngx-decaf-checkbox
+          [name]="'voice-' + filter.field"
+          [attr.data-testid]="'voice-' + filter.field"
+          [switcher]="true"
+          [checked]="values[filter.field]"
+          (changeEvent)="toggle(filter.field, $event)"
+        />
+        @if (store.errors()[filter.field]; as reason) {
+          <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
+        }
+      </ngx-decaf-harness-settings-item>
+    }
+    @if (values.backend === "browser") {
+      <p [class]="theme.cardNote">{{ "voice.microphone.note" | translate }}</p>
+    }
+  </ngx-decaf-harness-settings-card>
+}

@@ -1,0 +1,20 @@
+@if (store.loadError(); as reason) {
+  <ngx-decaf-alert
+    data-testid="voice-load-error"
+    role="alert"
+    color="danger"
+    [closable]="false"
+    [animated]="false"
+    [translatable]="false"
+    [message]="'voice.section.loadFailed' | translate: { reason: reason }"
+  >
+    <ngx-decaf-button type="button" fill="outline" size="small" data-testid="voice-retry" (clickEvent)="store.load()">
+      {{ "voice.section.retry" | translate }}
+    </ngx-decaf-button>
+  </ngx-decaf-alert>
+} @else if (!store.values()) {
+  <p [class]="theme.note" role="status" data-testid="voice-loading">
+    <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+    {{ "voice.section.loading" | translate }}
+  </p>
+}

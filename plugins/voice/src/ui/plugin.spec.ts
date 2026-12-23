@@ -3,6 +3,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
 import { setActivePlugins, workspaceComposerMicEntry } from "@harness/ui";
+import { HarnessLayoutModel } from "@harness/slots";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, expect, it, vi } from "vitest";
 import { VoicePlugin } from "./shell";
@@ -35,20 +36,8 @@ it("takes the microphone seat of the composer while the plugin is on", async () 
   expect(workspaceComposerMicEntry()).toBeNull();
 });
 
-it("saves the seconds as a number, a blank one left out and a cleared select as its default", async () => {
-  const request = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response("{}"));
-  vi.stubGlobal("fetch", request);
+it("gives the settings a layout, and no model form", async () => {
   const plugin = new VoicePlugin();
-  for (const seconds of ["12", ""]) {
-    await plugin.saveSettings(
-      { baseUrl: "http://x" },
-      { id: "voice", enabled: true, maxRecordingSeconds: seconds }
-    );
-  }
-  await plugin.saveSettings({ baseUrl: "http://x" }, { backend: null, language: null, maxRecordingSeconds: null });
-  expect(request.mock.calls.map(([url, { method, body }]) => [method, url, JSON.parse(body as string)])).toEqual([
-    ["PUT", "http://x/voice/settings", { id: "voice", enabled: true, maxRecordingSeconds: 12 }],
-    ["PUT", "http://x/voice/settings", { id: "voice", enabled: true }],
-    ["PUT", "http://x/voice/settings", { backend: "native", language: "auto" }],
-  ]);
+  expect(plugin.settings).toBeUndefined();
+  expect((await plugin.layout!()).prototype).toBeInstanceOf(HarnessLayoutModel);
 });

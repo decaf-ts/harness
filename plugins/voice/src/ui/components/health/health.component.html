@@ -1,0 +1,59 @@
+@if (store.values()) {
+  <ngx-decaf-harness-settings-card title="voice.cards.health" data-testid="voice-health">
+    @if (health.error(); as reason) {
+      <p [class]="theme.cardNote" role="alert">{{ reason }}</p>
+    }
+    @if (allOk()) {
+      <p [class]="theme.cardNote">{{ "voice.health.allOk" | translate }}</p>
+    }
+    <ul [class]="rowsClass">
+      @for (row of rows(); track row.id) {
+        <li [attr.data-testid]="'voice-health-' + row.id">
+          <ngx-decaf-harness-settings-item [theme]="rowTheme" [label]="'voice.health.name.' + row.id" [helperText]="row.detail">
+            <div [class]="theme.side">
+              <span [class]="theme.note" data-testid="voice-health-state">{{ row.state | translate }}</span>
+              @if (row.installing) {
+                <ngx-decaf-button type="button" fill="outline" size="small" data-testid="voice-health-cancel"
+                  [ariaLabel]="('voice.install.cancel' | translate) + ': ' + ('voice.health.name.' + row.id | translate)"
+                  (clickEvent)="cancel(row.id)">
+                  {{ "voice.install.cancel" | translate }}
+                </ngx-decaf-button>
+              } @else if (!row.ok && row.fix && row.fix.kind !== "manual") {
+                <ngx-decaf-button type="button" size="small" data-testid="voice-health-fix"
+                  [ariaLabel]="((row.fix.kind === 'admin' ? 'voice.health.runAdmin' : 'voice.health.install') | translate) + ': ' + ('voice.health.name.' + row.id | translate)"
+                  (clickEvent)="fix(row.id)">
+                  {{ (row.fix.kind === "admin" ? "voice.health.runAdmin" : "voice.health.install") | translate }}
+                </ngx-decaf-button>
+              }
+            </div>
+            @if (row.installing) {
+              <div itemText role="status">
+                <p [class]="theme.note">{{ "voice.install.progress" | translate: { percent: row.percent } }}</p>
+                <ngx-decaf-progress [class]="theme.progress" size="small" [value]="row.percent" [ariaLabel]="'voice.health.name.' + row.id | translate" />
+              </div>
+            }
+            @if (row.failure) {
+              <p itemText [class]="theme.error" role="alert">{{ row.failure | translate }}</p>
+            }
+            @if (row.command; as command) {
+              <div itemText [class]="theme.side">
+                @if (row.failure) {
+                  <p [class]="theme.note">{{ "voice.health.byHand" | translate }}</p>
+                }
+                <code [class]="theme.code">{{ command }}</code>
+                <ngx-decaf-button type="button" fill="outline" size="small" data-testid="voice-health-copy"
+                  [ariaLabel]="('voice.health.copy' | translate) + ': ' + command"
+                  (clickEvent)="copy(row.id, command)">
+                  {{ (copied() === row.id ? "voice.health.copied" : "voice.health.copy") | translate }}
+                </ngx-decaf-button>
+              </div>
+            }
+            @if (errors()[row.id]; as reason) {
+              <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
+            }
+          </ngx-decaf-harness-settings-item>
+        </li>
+      }
+    </ul>
+  </ngx-decaf-harness-settings-card>
+}

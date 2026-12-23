@@ -1,0 +1,24 @@
+@if (store.values(); as values) {
+  <ngx-decaf-harness-settings-card title="voice.cards.shortcut" data-testid="voice-shortcut">
+    <ngx-decaf-harness-settings-item label="voice.settings.shortcut" helperText="voice.settings.shortcutHelp">
+      <ngx-decaf-input
+        type="text"
+        name="voice-shortcut"
+        autocomplete="off"
+        [value]="values.shortcut"
+        (keydown)="take($event)"
+      />
+      @if (refused()) {
+        <p itemText [class]="theme.error" role="alert">{{ "voice.shortcut.refused" | translate }}</p>
+      }
+      @if (store.errors()["shortcut"]; as reason) {
+        <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
+      }
+    </ngx-decaf-harness-settings-item>
+    <div [class]="theme.actions">
+      <ngx-decaf-button type="button" fill="outline" size="small" data-testid="voice-shortcut-restore" (clickEvent)="restore()">
+        {{ "voice.section.restore" | translate }}
+      </ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-settings-card>
+}

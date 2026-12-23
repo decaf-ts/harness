@@ -1,0 +1,40 @@
+@if (store.values() && gpu.value()?.card) {
+  <ngx-decaf-harness-settings-card title="voice.cards.gpu" data-testid="voice-gpu">
+    <ngx-decaf-harness-settings-item [literal]="true" [label]="title()" [helperText]="'voice.gpu.help' | translate">
+      @if (busy()) {
+        <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+      }
+      <button
+        type="button"
+        role="switch"
+        data-testid="voice-gpu-switch"
+        [attr.aria-label]="'voice.cards.gpu' | translate"
+        [class]="theme.switch"
+        [attr.aria-checked]="on()"
+        [disabled]="installing() || busy()"
+        (click)="toggle()"
+      >
+        <span [class]="theme.knob" aria-hidden="true"></span>
+      </button>
+      @if (installing()) {
+        <div itemText role="status">
+          <p [class]="theme.note">{{ "voice.install.progress" | translate: { percent: percent() } }}</p>
+          <ngx-decaf-progress [class]="theme.progress" size="small" [value]="percent()" [ariaLabel]="'voice.cards.gpu' | translate" />
+        </div>
+      }
+      @for (failed of gpu.value()!.failures; track failed.variant) {
+        <p itemText [class]="theme.error" role="alert">
+          {{ "voice.gpu.failed" | translate: { variant: ("voice.gpu." + failed.variant | translate), reason: failed.reason } }}
+        </p>
+      }
+      @if (on() && gpu.value()!.failures.length) {
+        <p itemText [class]="theme.note">
+          {{ "voice.gpu.inUse" | translate: { variant: ("voice.gpu." + gpu.value()!.variant | translate) } }}
+        </p>
+      }
+      @if (failure() || gpu.error(); as reason) {
+        <p itemText [class]="theme.error" role="alert">{{ reason }}</p>
+      }
+    </ngx-decaf-harness-settings-item>
+  </ngx-decaf-harness-settings-card>
+}

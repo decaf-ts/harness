@@ -3,7 +3,6 @@ import { pk, table } from "@decaf-ts/core";
 import { prop } from "@decaf-ts/decoration";
 import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
-import { panel } from "@decaf-ts/ui-decorators/plugin";
 import type { VoiceGpuVariant, WhisperModelId } from "../catalog.js";
 import { VOICE_SETTINGS_TABLE } from "../constants/tables.js";
 
@@ -56,8 +55,7 @@ export const DEFAULT_VOICE_SETTINGS = {
 };
 
 /**
- * The stored row and the form of the settings page at once.
- * `decaf.plugin.settings` of package.json repeats the `@panel`, for when the plugin is off.
+ * The stored row; the settings section of the screen is a layout (`ui/layout`).
  *
  * The `endpoint`, `model` and `credential` fields only take effect with `backend: "remote"` or `auto`;
  * the form engine has no value-conditional visibility, so their labels say so.
@@ -65,13 +63,6 @@ export const DEFAULT_VOICE_SETTINGS = {
  * only its `${credential:NAME}` reference.
  */
 @table(VOICE_SETTINGS_TABLE)
-@panel({
-  id: "voice.settings",
-  slot: "sidebar",
-  title: "voice.settings.title",
-  description: "voice.settings.description",
-  order: 210,
-})
 @uimodel("ngx-decaf-crud-form")
 @model()
 export class VoiceSettings extends Model {
