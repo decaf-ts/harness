@@ -26,6 +26,7 @@ Decouple first, then one mechanical move, then the visual change, then the split
 - implementer (batch B): not available
 - implementer (batch C): not available
 - implementer (batch D): not available
+- implementer (batch E): not available
 
 ## Execution
 
@@ -371,3 +372,53 @@ Spec of the screen before the split: 54 `it` blocks, 55 test runs (one is `it.ea
 **Tokens:** not available.
 
 STATUS D: DONE
+
+### Batch E
+
+**Commits**
+
+- `e9bbb3d2` docs: `src/ui/agent/UNUSED.md` and its test (C36).
+- `6e6d6e63` docs: module paths and sentences of the comments of the moved files (comments only).
+- `8ba1b31b` docs: documents, READMEs, skills, `STATE.md`, and their tests (C37-C39).
+- the report commit.
+
+**Done**
+
+- `UNUSED.md`: each folder and file left in `src/ui/agent`, and `at-file-composer`: what it was for, who imports it (from a search of relative and alias imports), what leaves with it, seven deletion steps and the commands that prove one. No screen uses anything on the list; nothing was deleted.
+- Documents: `AGENTS.md`, `DESIGN.md`, `README.md` (36 packages, the `build:plugins` row, the old chat places), `PARITY.md` (section `Chat plugin` and the map rows that named old places), `workdocs/plugin-development.md`, `plugins/chat/AGENTS.md` and `README.md`, the README of the moved components and of the voice microphone, the skills `harness-ui-components` and `harness-plugin`, the dated line of the 2026-12-21 analysis. The providers documents named no old place.
+- `STATE.md`: `AD-074` to `AD-079`, one per door. `AD-074` supersedes the analysis for the chat, `AD-077` the host component of `AD-066`. `AD-079` records the lock as told twice and not refused.
+- Open notes of the reviews: package count and `PARITY.md` (A, B); `README.md` composer lines, voice README, reference chip README, the preview theme comment, `@module` paths (B); the misplaced comment of `chat.component.ts` and the two chat README sentences (D). Also two comments of the chat `shell.ts` and `panels.ts` that the build does not bear out (B).
+
+**Checks closed**
+
+- C36: run jest, `✓ C36 the agent folder holds only what UNUSED.md lists`.
+- C37, C38, C39: run jest, `✓ C37 the documents name the chat plugin`, `✓ C38 every chat component README names its tag`, `✓ C39 e2e files are valid and name no old chat tag`. C38 failed first: six READMEs did not write their tag.
+- C40: run fe, `Test Files  2 failed | 300 passed (302)`, the 4 tests of the baseline and nothing else.
+
+**Gates at the end**
+
+- `Build:` line with `plugins/chat`: three `tsc` exit 0; `eslint` 0 errors, the 1 old warning of `src/ui/gen-ui/schedule-data.ts`.
+- `npm --prefix plugins/chat run lint`: exit 0.
+- `Run fe`: `Tests  4 failed | 3940 passed (3944)`, and the 3 unhandled errors that the review of batch D records (`BUG-23-12-2026-17`).
+- `Run jest`: `Tests:       1 failed, 507 passed, 508 total`: the baseline `usage plugin structure > C48`.
+- `npm run build`, `npm run build:plugins`: exit 0. `Run live`: `Tests:       3 passed, 3 total`.
+- `ng build` of the client, to the job temporary folder: exit 0, no warning.
+- `src/frontend/src/environments/environment.ts`, rewritten by the build, was restored.
+
+**Decisions**
+
+- DECISION FLAGGED FOR REVIEW: in `PARITY.md` the map rows that say where a capability is now were rewritten, the dated slice records that name `src/ui/agent` were left vs rewriting every mention - they are history.
+- DECISION FLAGGED FOR REVIEW: `UNUSED.md` also lists the tokens and types of `plugins/chat` that only the unused parts read vs only the two folders - they leave with them.
+- DECISION FLAGGED FOR REVIEW: the documents say `ngx-decaf-at-file-composer` is on no screen (the root `README.md` said the chat page mounts it) vs leaving the sentence - no file imports it outside its barrel and specs.
+
+**Not done or not verified**
+
+- Nothing was opened in a browser.
+- The deletion order of `UNUSED.md` was not rehearsed: no step was run on a copy.
+- The empty folders that `git mv` left under `src/ui/agent` in this worktree are not tracked and are not listed.
+
+**Documented symbols:** module headers of `chat-unused.test.ts` and `chat-docs.test.ts`; `@module` tags of the files of `plugins/chat/src`; `SkillSourcePanel` module summary; `shell.ts` summary.
+
+**Tokens:** not available.
+
+STATUS E: DONE

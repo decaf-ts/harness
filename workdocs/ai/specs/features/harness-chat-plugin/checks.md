@@ -182,6 +182,6 @@ Proof: run fe | Test Files
 ## Handoff
 
 - **Settled mid-build:** nothing is deleted; the unused parts are listed in `src/ui/agent/UNUSED.md` - user, 2026-12-23: "Não, não. Mas você deixa uma lista lá da raiz dele, ou uma análise com os componentes que a gente pode deletar e depois deleta"
-- **Dispatched:** batch D
-- **Boundary:** batch D done (S5; C25-C35). Batch E starts with S6. Notes: the chat is `plugins/chat/src/ui/components/chat/`, the binding stays in `plugins/workspaces/src/ui/components/chat/`; C13 and C15 count the screen over both.
+- **Dispatched:** batch E, the last one
+- **Boundary:** all slices done (S1-S6; C1-C40). Proofs added in S6: `tests/unit/structure/chat-unused.test.ts` (C36) and `chat-docs.test.ts` (C37-C39). Left for the owner: the browser check, and deleting what `src/ui/agent/UNUSED.md` lists.
 - **Abandoned:** nothing
