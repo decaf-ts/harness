@@ -63,7 +63,8 @@ const BOOLEAN_SETTINGS = ["enabled", "questionsEnabled", "approvalEnabled", "age
 /**
  * @description Builds the settings patch from the values of the settings form
  * @summary The form gives text for every input. Fields the form does not show are never sent, nor
- * those still equal to what was loaded, so a page left open does not undo another page's save.
+ * those still equal to what was loaded, so a page left open does not undo another page's save. The
+ * default entry of the font select is sent as an empty `fontFamily`.
  * @param {Record<string, unknown>} values - submitted form values.
  * @param {Partial<TerminalSettingsData>} [loaded] - settings the form was filled with.
  * @returns {TerminalSettingsPatch} the typed patch.

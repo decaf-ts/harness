@@ -26,11 +26,12 @@ The form gives text for every input; the server takes numbers as numbers. Conver
 
 ```ts
 override async saveSettings(api: HarnessPluginApi, values: HarnessPluginSettings): Promise<HarnessPluginSettings> {
-  return (this.loaded = await super.saveSettings(api, { ...terminalSettingsFromValues(values, this.loaded) }));
+  this.loaded = await super.saveSettings(api, { ...terminalSettingsFromValues(values, this.loaded) });
+  return this.formValues(this.loaded);
 }
 ```
 
-The conversion (`terminalSettingsFromValues`, `plugins/terminal/src/ui/transport/terminal-pty.client.ts`) leaves a blank number out and keeps zero.
+The conversion (`terminalSettingsFromValues`, `plugins/terminal/src/ui/transport/terminal-pty.client.ts`) leaves a blank number out, keeps zero and sends the default font as an empty text, which `formValues` turns back into the default entry of the select.
 
 ## What the server does
 
