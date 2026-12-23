@@ -25,6 +25,7 @@ Decouple first, then one mechanical move, then the visual change, then the split
 - implementer (batch A): not available
 - implementer (batch B): not available
 - implementer (batch C): not available
+- implementer (batch D): not available
 
 ## Execution
 
@@ -256,3 +257,117 @@ STATUS B: DONE
 
 STATUS C: DONE
 
+### Batch D
+
+**Inventory of the screen at the start of the batch** (`plugins/workspaces/src/ui/components/chat/`, `DcfHarnessWorkspacesChatComponent`; written before the split)
+
+Destinations: **chat** = `plugins/chat/src/ui/components/chat/` (`DcfHarnessChatComponent`); **slash** = `plugins/chat/src/ui/services/slash.controller.ts`; **atfile** = `plugins/chat/src/ui/services/at-file.controller.ts`; **binding** = the screen folder.
+
+Module level:
+
+- `CHAT_WIDTH_STORAGE_KEY`, `CHAT_DEFAULT_WIDTH`, `CHAT_MIN_WIDTH`, `CHAT_WIDTH_GUTTERS`, `CHAT_HANDLES_MIN_REGION`, `loadWidth`: chat
+- `CommandClaim`, `CommandPopupState`: slash
+- `anchorSelector`, `normalizeNavigationText`, `messageTextOf`: chat
+- `truncateBranchName`: binding
+- `errorMessageOf`: `plugins/chat/src/ui/helpers/error-message.ts`
+
+Fields, computed and view queries:
+
+- chat: `theme`, `conversationTheme`, `messageTheme`, `markdownTheme`, `codeBlockTheme`, `toolTheme`, `greetingTheme`, `thinkingTheme`, `messageActionsTheme`, `composerTheme`, `attachmentInputTheme`, `minWidth`, `widthEdges`, `widthPreference`, `regionWidth`, `regionObserver`, `widthLimit`, `canResizeWidth`, `handleWidth`, `columnWidth`, `contextReading`, `chat`, `translateService`, `translate`, `host` (the `ElementRef`, renamed `elementRef`), `pendingApproval`, `approvalCardTheme`, `answeringApproval`, `secretInput`, `approvalRequest`, `preferences`, `workDetail`, `greetingTitle`, `greetingBadge`, `composer`, `composerInsert`, `appliedInsertId`, `references`, `picker`, `slashMenu`, `attachmentInput`, `destroyRef`, `transcriptScroller`, `onTranscriptScroll`, `activeNavigationId`, `navigationItems`, `showTurnRail`, `sessionId`, `messages`, `rollbackTargets`, `turnByMessage`, `running`, `error`, `lastMessageIsError`, `showThinking`, `draft`, `attachments`, `attachmentSequence`, `models`, `selectedModel`, `selectedEffort`, `imageIgnored`
+- slash: `directory`, `clientCommands`, `unregisterContext`, `clientPopup`, `commandTransport`, `slashQuery`, `commandMenuOpen`, `menuCommands`, `menuListId`, `menuActiveDescendant`, `claim`, `commandPopup`, `feedbackOpen`, `commandBusy`, `commandTurn`, `popupOptions`, `popupTitle`
+- atfile: `atFileEnabled`, `ignorePastedMentions`, `atQuery`, `atEntries`, `atTruncated`, `atLoading`, `atError`, `atActiveIndex`, `atCandidates`, `loadedIndexKey`, `indexPromise`
+- binding: `page`, `api`, `apiBaseUrl`, `apiToken`, `footerCounters`, `branchSeat`, `branchSeatInputs`, `micSeat`, `micSeatInputs`, `seatInputs`
+- removed from the screen: `router` stays in the binding as the body of `openProviders`
+
+Effects and listeners:
+
+- focus of the approval secret input: chat
+- `preferences.sessionPermission` to `setNewSessionMode`: binding
+- `composerInsert.draftScope` from the workspace id: binding
+- composer insert request: chat
+- navigation sync on items: chat
+- command directory load on session and workspace: slash (the workspace id is read from `host.catalogScope`)
+- `/name ` claim from the draft: slash
+- transcript scroll listener (`destroyRef.onDestroy`, `ngAfterViewInit`, `ngOnDestroy`): chat
+- `ResizeObserver` of the region: chat
+- `(paste)` and `(keydown)` of the composer block: chat template, handled by atfile
+
+Methods:
+
+- chat: `saveWidth`, `ngOnInit` (without `page.init`), `ngAfterViewInit`, `ngOnDestroy`, `handleNavigateToMessage`, `syncActiveFromScroll`, `handleDraftChange`, `translateText`, `handleSend`, `handleRemoveReference`, `sendChatMessage`, `showCommandError`, `commandPartOf`, `commandResultText`, `handleFilesSelected`, `handleRemoveAttachment`, `handleModelChange`, `handleManageProviders` (calls `host.openProviders`), `handleEffortChange`, `handleStop`, `errorText`, `retryFailedTurn`, `handleRollback`, `handleFork`, `durableIdOf`, `approvalToolName`, `approvalEscalation`, `handleApprovalDecision`, `handleApprovalClick`, `messageActionsMode`, `isStreamingMessage`, `shouldRenderMessage`, `timestampOf`
+- slash: `registerContextCommand`, `handleSlashQuery`, `handleSlashNavigate`, `handleSlashPick`, `handleSlashDismiss`, `handleCommandDismiss`, `handlePlus`, `handleCommandSelect`, `handleTypedCommand`, `resolveRow`, `applySkillPick`, `applyClaim`, `handleRemoveClaim`, `openCommandPopup`, `loadClientOptions`, `runClientAction`, `clientContext`, `handlePopupPick`, `handlePopupDismiss`, `openFeedbackDialog`, `handleFeedbackSubmit`, `runPlanAction`, `dispatchCommandLine`, `runCommandLine`, `afterDispatchSuccess`, `applyModelResult`, `clearComposer`, `clearDraftText`, `consumeTriggerToken`, and the command half of `handleSend` (`route`)
+- atfile: `handleAtQuery`, `handleAtNavigate`, `handleAtPick`, `handleAtDismiss`, `handlePick`, `handleNavigate`, `handleKeydown`, `handlePaste`, `loadAtFileAvailability`, `loadIndex`, `fetchIndex`, `activeCandidate`, `textareaElement`
+- binding: `ngOnInit` (`page.init`), `seatInputs`, `truncatedBranch`, `handleManageProviders` (also the `openProviders` of the host)
+
+Template blocks, in DOM order:
+
+- chat: root `section[data-testid=workspace-chat]`; error banner; transcript area (conversation, greeting, error turn, command row, user and assistant turns with their actions and telemetry, queued bubbles, thinking row, navigation rail); composer block: `@` picker, command menu, command popup, approval dock, secret form, composer (claim chip, reference chips, attachment pill, `+`, attachment input, context meter, model selector), the `[chatComposerEnd]` wrapper, the `[chatFooter]` place, missing-provider status, mock and vision notices; width handles; feedback dialog
+- binding: approval selector and microphone seat (projected in `[chatComposerEnd]`), footer (folder, branch seat or label, counters; projected in `[chatFooter]`)
+
+Themes: every theme goes with the chat except the `footer*` slots of `harnessWorkspaceChatTheme`, which stay in the binding. `chat.component.scss` (font of the error payload) goes with the chat.
+
+Spec of the screen before the split: 54 `it` blocks, 55 test runs (one is `it.each` of 2).
+
+**Commits**
+
+- `9c9eaa78` fix: the three notes of `REVIEW-C.md` (lint rule of the chat for a relative path into another plugin's backend; C24 pattern covers `diffCountAdd` and `diffCountRemove`; the scrolling blocks of the tool card are `role="group"` with a name from `harness.workspace.tools.*`).
+- `f1b4537a` refactor: the split, with its specs.
+- `6206129b` test: the split test does not write the old screen class (C11).
+- the report commit.
+
+**What changed and why**
+
+- `plugins/chat/src/ui/components/chat/`: `DcfHarnessChatComponent` (`ngx-decaf-harness-chat`, 832 lines), `host.ts` (`HarnessChatHost`), `theme.ts`, scss, README, spec and `testing.ts` (the host written for the specs).
+- `plugins/chat/src/ui/services/slash.controller.ts` and `at-file.controller.ts`, each with its spec; `helpers/error-message.ts`. The method bodies were cut out of the screen by a script over the TypeScript AST, as the inventory above says.
+- `plugins/workspaces/src/ui/components/chat/`: the binding (230 lines): the host, `page.init`, the two page effects, the approval selector, the microphone seat and the footer.
+
+**Element tree** (same data rendered before and after, from the screen's host down): identical except that one element was added, `ngx-decaf-harness-chat`, with `display: contents`, so `section[data-testid="workspace-chat"]` still takes its height from the page. The binding host is as before. The `[chatComposerEnd]` wrapper `div` is the same element with the same classes; the footer is projected with no wrapper (`ng-container`).
+
+**Tests of the screen: before and after**
+
+- Before: 54 `it` blocks (55 runs). After: 47 in the binding spec and 13 in the chat spec. Every old name is in one of the two files.
+- Moved to the chat spec (8): the 3 message ids, the 3 composer reference, the 2 column width. Their assertions are unchanged; the setup builds the chat with a host, and the width drag title now starts with `C33`.
+- Kept in the binding spec (46): the page load, the 4 roll back tests and the command plane, approvals and footer tests, which assert the effect on the real `WorkspaceService`. The only edits are how they reach the chat instance.
+- New: C32 (binding), C26 to C29 and the missing-provider test (chat), C30 and C31 and two more (controllers).
+
+**Checks closed**
+
+- C25, C34, C35: run jest, `tests/unit/structure/chat-split.test.ts`, 3 `✓`.
+- C26, C27, C28, C29, C33: run fe, `plugins/chat/src/ui/components/chat/chat.component.spec.ts`.
+- C30, C31: run fe, `slash.controller.spec.ts` and `at-file.controller.spec.ts`.
+- C32: run fe, binding spec `✓ C32 the workspace binding fills the footer and the composer`.
+
+**Gates at the end**
+
+- `tsc` x3 exit 0; `eslint` of the `Build:` line with `plugins/chat`: 0 errors, the 1 old warning of `src/ui/gen-ui/schedule-data.ts`.
+- `npm --prefix plugins/chat run build|lint`: exit 0.
+- `Run fe`: `Test Files  2 failed | 300 passed (302)`, the 4 tests of the baseline and nothing else.
+- `Run jest`: `Tests:       1 failed, 503 passed, 504 total`: the baseline `usage plugin structure > C48`.
+- `ng build` of the client, to the job temporary folder: exit 0, no warning.
+
+**Decisions**
+
+- DECISION FLAGGED FOR REVIEW: the host has two members the plan does not list, `catalogScope` (the command catalogue reloads when the workspace changes) and `loadFileSettings` (`null` = no `@` search) vs the chat reading the workspace API - AC 24 forbids it. `answerApproval` and `selectApprovalMode` are typed without the `access` argument, which the screen never passed.
+- DECISION FLAGGED FOR REVIEW: the chat draws the missing-provider message from `host.noProvider` and `host.openProviders` vs the binding projecting it - both members are in the host of door 3, and only the footer is then projected.
+- DECISION FLAGGED FOR REVIEW: the integration tests of the screen stay in the binding spec vs moving to the chat spec - they assert `WorkspaceService`, which C25 forbids the plugin to name.
+- DECISION FLAGGED FOR REVIEW: C13 and C15 now count the screen over both folders, and C15 also the slash controller (`/context` finds the meter by its `data-testid` from there) vs leaving them red - the split moves tests and that mention; no threshold changed.
+- DECISION FLAGGED FOR REVIEW: `CHAT_WIDTH_STORAGE_KEY` is exported by the chat and no longer by `@decaf-ts/harness-workspaces/ui` vs re-exporting it - only the spec used it.
+- DECISION FLAGGED FOR REVIEW: the chat still takes `HarnessPreferencesService`, `DcfHarnessComposerInsertService`, `WORKSPACE_APPROVAL_MODES`, `turnTelemetryByMessage` and the resize handle from `@harness/ui` vs putting them in the host - the plan's host has no member for them; another page needs them provided.
+- DECISION FLAGGED FOR REVIEW: the moved themes keep their `harnessWorkspace*Theme` names and the texts their `harness.workspace.*` keys vs renaming - the code was moved, not rewritten.
+
+**Deviations (files outside the plan, assertions changed)**
+
+- `tests/unit/structure/chat-move.test.ts`: C12 probes the relative backend path; C13 and C15 as above.
+- `tests/unit/structure/chat-tool-rows.test.ts`: C24 reads the theme from the chat; pattern `diffCount`.
+- `tool.component.spec.ts`: C19 also asserts the role and name of each block.
+
+**Not done or not verified**
+
+- Nothing was opened in a browser: the page, the scroll, the column width and the footer are for the owner.
+- The documents of batch E (`AGENTS.md`, `PARITY.md`, skills) do not name the new component yet.
+
+**Documented symbols:** `DcfHarnessChatComponent`, `host`, `HarnessChatHost`, `DcfHarnessChatSlashController`, `SlashView`, `route`, `destroy`, `DcfHarnessChatAtFileController`, `AtFileView`, `fakeHost`, `setupChat`, `DcfHarnessWorkspacesChatComponent`, `chatHost`, `IHarnessWorkspaceChatTheme` (footer), the module comments of the new files.
+
+**Tokens:** not available.
+
+STATUS D: DONE

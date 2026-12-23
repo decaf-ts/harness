@@ -182,6 +182,6 @@ Proof: run fe | Test Files
 ## Handoff
 
 - **Settled mid-build:** nothing is deleted; the unused parts are listed in `src/ui/agent/UNUSED.md` - user, 2026-12-23: "Não, não. Mas você deixa uma lista lá da raiz dele, ou uma análise com os componentes que a gente pode deletar e depois deleta"
-- **Dispatched:** batch C
-- **Boundary:** batch C done (S4; C18-C24). Batch D starts with S5. Notes: the rows use `plugins/chat/src/ui/theme/line.ts`; `harnessWorkspaceToolTheme` holds only the two diff slots; `tests/unit/structure/chat-tool-rows.test.ts` reads it from `plugins/workspaces/src/ui/components/chat/theme.ts`.
+- **Dispatched:** batch D
+- **Boundary:** batch D done (S5; C25-C35). Batch E starts with S6. Notes: the chat is `plugins/chat/src/ui/components/chat/`, the binding stays in `plugins/workspaces/src/ui/components/chat/`; C13 and C15 count the screen over both.
 - **Abandoned:** nothing
