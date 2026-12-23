@@ -1,5 +1,5 @@
 /**
- * @module for-angular/agent/utils/agentMediaUrl
+ * @module harness-chat/ui/helpers/agentMediaUrl
  * @summary Media-URL scheme allowlist shared by the agent chat components.
  * @description Normalizes user- or model-supplied media sources before they
  * reach an image `src` binding. Only `http:`, `https:`, `blob:`, and

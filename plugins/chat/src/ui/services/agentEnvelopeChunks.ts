@@ -1,5 +1,5 @@
 /**
- * @module for-angular/agent/services/agentEnvelopeChunks
+ * @module harness-chat/ui/services/agentEnvelopeChunks
  * @summary Producer that folds decaf graph run envelopes into @ai-sdk
  * `UIMessageChunk`s (the transport seam's chunk producer).
  * @description The decaf envelope fold ({@link agentChatFoldEnvelope}) no longer

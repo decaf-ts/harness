@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-message/theme
+ * @module harness-chat/ui/components/message/theme
  * @description Visual slots of the chat message component.
  * @summary Holds the interface and the class map that belong only to the message: the article,
  * the avatar, the body surface and meta row, the streaming caret, the nested part surfaces, the
@@ -65,7 +65,7 @@ import type { AgentChatRole, AgentChatToolPartStatus } from '../../../shared/typ
  * @property {Readonly<Record<Exclude<AgentChatToolPartStatus, 'queued'>, string>>} toolState -
  * Status accent of each finished/running tool status; `queued` reads as `running`.
  * @interface IChatMessageTheme
- * @memberOf module:agent/components/chat-message/theme
+ * @memberOf module:harness-chat/ui/components/message/theme
  */
 export interface IChatMessageTheme {
   readonly root: string;
@@ -117,7 +117,7 @@ const bodyLayout =
  * every role, body state and tool status is covered by its map.
  * @const chatMessageTheme
  * @type {IChatMessageTheme}
- * @memberOf module:agent/components/chat-message/theme
+ * @memberOf module:harness-chat/ui/components/message/theme
  */
 export const chatMessageTheme = {
   root: 'dcf-chat-message flex min-w-0 items-start gap-2 text-[var(--dcf-harness-fg)]',

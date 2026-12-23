@@ -1,5 +1,5 @@
 /**
- * @module for-angular/agent/services/harness-skill-preview.service
+ * @module harness-chat/ui/services/harness-skill-preview.service
  * @description Client service for the skill catalog lookup and the skill source preview.
  * @summary Reads the skill catalog through {@link AGENT_SKILL_TRANSPORT} once and shares the
  * request between callers; asks again only for a skill name it does not know, at most once per

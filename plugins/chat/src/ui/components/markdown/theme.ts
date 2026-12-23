@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-markdown/theme
+ * @module harness-chat/ui/components/markdown/theme
  * @description Visual slots of the chat markdown renderer.
  * @summary Holds the class map for the block and inline elements produced by
  * `parseChatMarkdown`. Every slot is a plain Tailwind class string; the default theme uses
@@ -33,7 +33,7 @@
  * @property {string} hr - Horizontal rule classes.
  * @property {string} caret - Inline streaming caret classes shown after the last block when streaming.
  * @interface IChatMarkdownTheme
- * @memberOf module:agent/components/chat-markdown/theme
+ * @memberOf module:harness-chat/ui/components/markdown/theme
  */
 export interface IChatMarkdownTheme {
   readonly root: string;
@@ -65,7 +65,7 @@ export interface IChatMarkdownTheme {
  * @description Default theme of the chat markdown renderer.
  * @const chatMarkdownTheme
  * @type {IChatMarkdownTheme}
- * @memberOf module:agent/components/chat-markdown/theme
+ * @memberOf module:harness-chat/ui/components/markdown/theme
  */
 export const chatMarkdownTheme = {
   root: 'dcf-chat-markdown flex min-w-0 flex-col text-sm leading-[calc(var(--dcf-font-size)*22.12/14)] text-[var(--dcf-harness-fg)]',

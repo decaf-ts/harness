@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-reference-text/theme
+ * @module harness-chat/ui/components/reference-text/theme
  * @description Visual slots of the chat reference text component.
  * @summary Holds the interface and the class map that belong only to the reference text: the root
  * text wrapper, the plain text run, the chip surface, the truncating label and the per-kind chip
@@ -26,7 +26,7 @@ import type { ReferenceTokenKind } from './reference-tokens';
  * @property {Readonly<Record<ReferenceTokenKind, string>>} chips - Accent class of each reference
  * kind; a new member of {@link ReferenceTokenKind} must be added here.
  * @interface IChatReferenceTextTheme
- * @memberOf module:agent/components/chat-reference-text/theme
+ * @memberOf module:harness-chat/ui/components/reference-text/theme
  */
 export interface IChatReferenceTextTheme {
   readonly root: string;
@@ -43,7 +43,7 @@ export interface IChatReferenceTextTheme {
  * every {@link ReferenceTokenKind} is covered by `chips`.
  * @const chatReferenceTextTheme
  * @type {IChatReferenceTextTheme}
- * @memberOf module:agent/components/chat-reference-text/theme
+ * @memberOf module:harness-chat/ui/components/reference-text/theme
  */
 export const chatReferenceTextTheme = {
   root: 'dcf-chat-reference-text whitespace-pre-wrap break-words',

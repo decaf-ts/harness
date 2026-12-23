@@ -1,5 +1,5 @@
 /**
- * @module agent/components/harness-feedback-dialog/harness-feedback-dialog.component.spec
+ * @module harness-chat/ui/components/feedback-dialog/feedback-dialog.component.spec
  * @summary Feedback dialog: seven optional category chips, optional description
  * and the optional draft emitted on submit.
  */

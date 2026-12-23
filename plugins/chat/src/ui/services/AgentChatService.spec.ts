@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 /**
- * @module for-angular/agent/services/AgentChatService.spec
+ * @module harness-chat/ui/services/AgentChatService.spec
  * @summary Contract tests for the @ai-sdk `Chat`-owned `AgentChatService`.
  * @description Drives the service through a controllable SDK transport stub
  * (`ChatTransport.sendMessages` returning a `ReadableStream<UIMessageChunk>`)

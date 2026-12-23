@@ -1,5 +1,5 @@
 /**
- * @module for-angular/agent/services/AgentChatService
+ * @module harness-chat/ui/services/AgentChatService
  * @summary Component-provided service driving the agent chat conversation on
  * the @ai-sdk Angular `Chat` state machine (slice U3 of SAA-836, SAA-1844).
  * @description The @ai-sdk `Chat` owns messages, streaming status, tool parts
@@ -55,7 +55,7 @@ let agentChatMessageSequence = 0;
 const TERMINAL_ROUNDTRIP_STATUSES = new Set(['succeeded', 'failed', 'cancelled']);
 
 /**
- * Conversation state service provided per `ngx-decaf-agent-chat` instance
+ * Conversation state service provided per `ngx-decaf-harness-chat` instance
  * (see the component's `providers`). Configure it with
  * {@link configure} during `ngOnInit`, then drive it with {@link send},
  * {@link replay}, {@link cancel}, and {@link reset}.

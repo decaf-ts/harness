@@ -1,5 +1,5 @@
 /**
- * @module for-angular/agent/services/GraphRunAgentChatTransport
+ * @module harness-chat/ui/services/GraphRunAgentChatTransport
  * @summary Default agent chat transport backed by the graph run HTTP + SSE
  * endpoints. Implements both the @ai-sdk `ChatTransport` seam (the primary,
  * SDK-owned path) and the legacy {@link AgentChatTransport} contract.

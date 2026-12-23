@@ -1,4 +1,4 @@
-/** @module agent/components/chat-icon/theme */
+/** @module harness-chat/ui/components/icon/theme */
 
 export const AGENT_CHAT_ICON_NAMES = [
   'alert-circle',

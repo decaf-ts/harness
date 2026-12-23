@@ -1,5 +1,5 @@
 /**
- * @module for-angular/agent/services/harness-client-commands.service
+ * @module harness-chat/ui/services/harness-client-commands.service
  * @description Slash commands that live entirely in the client.
  * @summary A plugin UI registers a `/name` whose behaviour is a popup select or
  * a client action; the chat menu merges them with the host catalogue. Nothing

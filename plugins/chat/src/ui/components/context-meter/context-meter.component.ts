@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-context-meter
+ * @module harness-chat/ui/components/context-meter/context-meter.component
  * @description Context-window occupancy ring with a two-line tooltip.
  */
 import { CommonModule } from '@angular/common';

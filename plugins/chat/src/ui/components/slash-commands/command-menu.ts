@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-slash-commands/command-menu
+ * @module harness-chat/ui/components/slash-commands/command-menu
  * @description Pure menu model of the slash-command plane: first-party faces,
  * section order, fuzzy matching and dispatch-kind resolution.
  * @summary Builds the menu rows from the effective session catalogue (or the
@@ -33,7 +33,7 @@ export type CommandTranslate = (
  * the menu: localized title, glyph, section, dispatch kind and the
  * `/name` alias shown when the title differs from the registered name.
  * @interface CommandMenuRow
- * @memberOf module:agent/components/chat-slash-commands/command-menu
+ * @memberOf module:harness-chat/ui/components/slash-commands/command-menu
  */
 export interface CommandMenuRow extends AgentChatSlashCommand {
   /** Registered command name without the leading slash. */
@@ -113,7 +113,7 @@ const PLUGIN_GLYPH = 'terminal';
  * effective catalogue row.
  * @return {AgentChatCommandKind} the row's dispatch kind.
  * @function resolveCommandKind
- * @memberOf module:agent/components/chat-slash-commands/command-menu
+ * @memberOf module:harness-chat/ui/components/slash-commands/command-menu
  */
 export function resolveCommandKind(
   descriptor: Pick<CommandDescriptor, 'definitionId' | 'input'> & {
@@ -133,7 +133,7 @@ export function resolveCommandKind(
  * @param {string} query - raw query typed after the slash or empty.
  * @return {string} the normalized query.
  * @function normalizeMenuQuery
- * @memberOf module:agent/components/chat-slash-commands/command-menu
+ * @memberOf module:harness-chat/ui/components/slash-commands/command-menu
  */
 export function normalizeMenuQuery(query: string): string {
   return String(query ?? '')
@@ -152,7 +152,7 @@ export function normalizeMenuQuery(query: string): string {
  * @param {string} text - candidate name, title or alias.
  * @return {number | null} the match tier, best first, or `null`.
  * @function matchTextTier
- * @memberOf module:agent/components/chat-slash-commands/command-menu
+ * @memberOf module:harness-chat/ui/components/slash-commands/command-menu
  */
 export function matchTextTier(query: string, text: string): number | null {
   const needle = normalizeMenuQuery(query);
@@ -199,7 +199,7 @@ function rowMatchTier(
  * @param {string} query - raw query, with or without a leading slash.
  * @return {T[]} the matching rows in ranked order.
  * @function filterCommandMenuRows
- * @memberOf module:agent/components/chat-slash-commands/command-menu
+ * @memberOf module:harness-chat/ui/components/slash-commands/command-menu
  */
 export function filterCommandMenuRows<T extends AgentChatSlashCommand>(
   commands: readonly T[],
@@ -294,7 +294,7 @@ function menuRowFromDescriptor(
  * @param {readonly HarnessClientCommand[]} [clientCommands=[]] - client-owned commands.
  * @return {CommandMenuRow[]} the ordered rows, each carrying its section.
  * @function buildCommandMenuRows
- * @memberOf module:agent/components/chat-slash-commands/command-menu
+ * @memberOf module:harness-chat/ui/components/slash-commands/command-menu
  */
 export function buildCommandMenuRows(
   descriptors: readonly CommandDescriptor[],
@@ -411,7 +411,7 @@ export function buildCommandMenuRows(
  * @param {readonly CommandDescriptor[]} descriptors - effective catalogue rows.
  * @return {CommandMenuRow | undefined} the matching row, when present.
  * @function resolveMenuRow
- * @memberOf module:agent/components/chat-slash-commands/command-menu
+ * @memberOf module:harness-chat/ui/components/slash-commands/command-menu
  */
 export function resolveMenuRow(
   token: string,

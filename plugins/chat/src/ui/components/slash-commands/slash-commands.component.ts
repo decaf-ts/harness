@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-slash-commands
+ * @module harness-chat/ui/components/slash-commands/slash-commands.component
  * @description Filterable slash-command list for the chat composer.
  */
 import { CommonModule } from '@angular/common';

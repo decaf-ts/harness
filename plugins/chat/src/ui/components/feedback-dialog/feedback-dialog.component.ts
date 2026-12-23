@@ -1,5 +1,5 @@
 /**
- * @module agent/components/harness-feedback-dialog/harness-feedback-dialog.component
+ * @module harness-chat/ui/components/feedback-dialog/feedback-dialog.component
  * @description Session feedback dialog opened by the bare `/feedback` command.
  * @summary Offers the seven fixed feedback categories as toggleable chips and
  * an optional free-text description; every field is optional. The dialog is

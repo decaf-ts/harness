@@ -1,5 +1,5 @@
 /**
- * @module agent/components/harness-command-claim-chip/harness-command-claim-chip.component
+ * @module harness-chat/ui/components/command-claim-chip/command-claim-chip.component
  * @description Claim chip shown in the composer draft while a leading-input
  * command (`/goal`, `/feedback`) is pending its arguments.
  * @summary Shows the claimed command token, its localized title and the input

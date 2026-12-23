@@ -1,7 +1,7 @@
 /**
- * @module for-angular/agent/types
+ * @module harness-chat/shared/types
  * @summary Transport contract and read-model views for the agent chat surface
- * (`ngx-decaf-agent-chat`, slice U3 of SAA-836).
+ * (`ngx-decaf-harness-chat`, slice U3 of SAA-836).
  * @description Defines the {@link AgentChatTransport} abstraction the chat UI
  * consumes (default implementation: {@link GraphRunAgentChatTransport}, which
  * talks to the graph run HTTP/SSE backend), the immutable conversation state

@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-attachment-preview
+ * @module harness-chat/ui/components/attachment-preview/attachment-preview.component
  * @description Preview strip for staged chat attachments.
  */
 import { CommonModule } from '@angular/common';

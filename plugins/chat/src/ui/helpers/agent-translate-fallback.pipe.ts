@@ -1,10 +1,10 @@
 /**
- * @module for-angular/agent/i18n/agent-translate-fallback.pipe
+ * @module harness-chat/ui/helpers/agent-translate-fallback.pipe
  * @summary Impure translate pipe with mandatory fallback for the agent chat
  * surface (slice U3 of SAA-836).
  * @description Resolves a translation key through
  * {@link GraphTranslateService.key} and renders the given fallback string
- * whenever the key is missing (or not yet loaded), so `ngx-decaf-agent-chat`
+ * whenever the key is missing (or not yet loaded), so `ngx-decaf-harness-chat`
  * templates never render a raw key. Declared `pure: false` because the
  * translation service's locale can change without the pipe's input changing.
  */

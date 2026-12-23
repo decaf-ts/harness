@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 /**
- * @module for-angular/agent/services/AgentChatLegacyChatTransportAdapter.spec
+ * @module harness-chat/ui/services/AgentChatLegacyChatTransportAdapter.spec
  * @summary Contract tests for the legacy envelope-callback transport bridge on
  * the @ai-sdk `ChatTransport` seam.
  * @description Drives a scripted legacy transport stub through

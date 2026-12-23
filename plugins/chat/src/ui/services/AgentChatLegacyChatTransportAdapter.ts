@@ -1,5 +1,5 @@
 /**
- * @module for-angular/agent/services/AgentChatLegacyChatTransportAdapter
+ * @module harness-chat/ui/services/AgentChatLegacyChatTransportAdapter
  * @summary Bridges a legacy {@link AgentChatTransport} (envelope callbacks) onto
  * the @ai-sdk `ChatTransport` seam so scripted/demo transports and older custom
  * implementations drive the SDK-owned chat state unchanged.

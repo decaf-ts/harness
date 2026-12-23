@@ -1,5 +1,5 @@
 /**
- * @module for-angular/agent/services/harness-command-directory.service.spec
+ * @module harness-chat/ui/services/harness-command-directory.service.spec
  * @summary Catalogue cache of the slash-command plane: loading, alias
  * resolution, invalidation on catalogue changes and reconnect, and stale pull
  * discarding.

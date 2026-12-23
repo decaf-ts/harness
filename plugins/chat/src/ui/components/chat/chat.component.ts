@@ -305,7 +305,6 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   constructor() {
     // The box that asks for the PIN takes the keyboard.
     effect(() => this.secretInput()?.nativeElement.focus());
-    // Chips of a conversation without a session belong to the open workspace.
     effect(() => {
       const request = this.composerInsert.request();
       const composer = this.composer();

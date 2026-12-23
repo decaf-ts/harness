@@ -1,5 +1,5 @@
 /**
- * @module plugins/chat/src/ui/theme/line
+ * @module harness-chat/ui/theme/line
  * @description The one look of the rows of the chat: skill, tool and turn telemetry.
  * @summary A borderless line that opens a library card with a monospace text block. The card
  * classes go to `ngx-decaf-card` with `size="blank"`, which is transparent by itself: `chatCardHost`

@@ -1,5 +1,5 @@
 /**
- * @module agent/components/harness-command-claim-chip/harness-command-claim-chip.component.spec
+ * @module harness-chat/ui/components/command-claim-chip/command-claim-chip.component.spec
  * @summary Claim chip: token, localized title, input hint and the remove action.
  */
 import { ElementRef, signal } from '@angular/core';

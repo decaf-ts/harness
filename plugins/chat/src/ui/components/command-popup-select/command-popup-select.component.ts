@@ -1,5 +1,5 @@
 /**
- * @module agent/components/harness-command-popup-select/harness-command-popup-select.component
+ * @module harness-chat/ui/components/command-popup-select/command-popup-select.component
  * @description Popup select opened by the `/model` and `/permission` command menu rows.
  * @summary A focused search field filters the loaded options locally; the
  * highlight opens on the option marked as the session's current value, arrow
@@ -58,7 +58,7 @@ export interface HarnessCommandPopupOption {
  * @param {string} query - live filter text.
  * @return {HarnessCommandPopupOption[]} the filtered rows in ranked order.
  * @function filterPopupOptions
- * @memberOf module:agent/components/harness-command-popup-select/harness-command-popup-select.component
+ * @memberOf module:harness-chat/ui/components/command-popup-select/command-popup-select.component
  */
 export function filterPopupOptions(
   options: readonly HarnessCommandPopupOption[],

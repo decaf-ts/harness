@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/chat/skill-row/theme
+ * @module harness-chat/ui/components/skill-row/theme
  * @description Visual slots of the skill row of the chat.
  * @summary A borderless line (icon, "Skill", name, chevron), like the tool rows beside it, and the
  * card it opens: the skill name in a chip over the text of the skill, in a terminal look. Every
@@ -32,7 +32,7 @@ const nameBase = "min-w-0 truncate font-mono text-sm";
  * @property {string} body - Scrollable text of the skill.
  * @property {string} bodyError - Text of a failed call; replaces `body`.
  * @interface IHarnessChatSkillRowTheme
- * @memberOf module:harness-ui/chat/skill-row/theme
+ * @memberOf module:harness-chat/ui/components/skill-row/theme
  */
 export interface IHarnessChatSkillRowTheme {
   readonly root: string;
@@ -59,7 +59,7 @@ export interface IHarnessChatSkillRowTheme {
  * @description Theme of the skill row of the chat.
  * @const harnessChatSkillRowTheme
  * @type {IHarnessChatSkillRowTheme}
- * @memberOf module:harness-ui/chat/skill-row/theme
+ * @memberOf module:harness-chat/ui/components/skill-row/theme
  */
 export const harnessChatSkillRowTheme = {
   root: "flex min-w-0 flex-col gap-2",

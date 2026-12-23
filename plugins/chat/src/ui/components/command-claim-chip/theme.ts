@@ -1,5 +1,5 @@
 /**
- * @module agent/components/harness-command-claim-chip/theme
+ * @module harness-chat/ui/components/command-claim-chip/theme
  * @description Tailwind class map of the command claim chip.
  */
 /** Utility classes used by the command claim chip. */

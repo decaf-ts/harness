@@ -1,5 +1,5 @@
 /**
- * @module agent/utils/provider-mark
+ * @module harness-chat/shared/providerMark
  * @description Pure provider-mark resolver: provider id plus base URL host to a brand mark.
  */
 

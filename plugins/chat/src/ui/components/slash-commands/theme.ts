@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-slash-commands/theme
+ * @module harness-chat/ui/components/slash-commands/theme
  * @description Tailwind class map of the slash-command menu.
  */
 /** Utility classes used by the slash-command menu. */

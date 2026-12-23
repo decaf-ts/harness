@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-code-block/theme
+ * @module harness-chat/ui/components/code-block/theme
  * @description Visual slots of the chat code block component.
  * @summary Holds the interface and the class map that belong only to the code block: the block
  * surfaces, the header and copy controls, the code region and the syntax token colours. Every
@@ -29,7 +29,7 @@ import type { AgentChatCodeTokenType } from './code-block.component';
  * @property {Readonly<Record<AgentChatCodeTokenType, string>>} tokens - Palette class of each
  * syntax token type; a new member of {@link AgentChatCodeTokenType} must be added here.
  * @interface IChatCodeBlockTheme
- * @memberOf module:agent/components/chat-code-block/theme
+ * @memberOf module:harness-chat/ui/components/code-block/theme
  */
 export interface IChatCodeBlockTheme {
   readonly root: string;
@@ -52,7 +52,7 @@ export interface IChatCodeBlockTheme {
  * every {@link AgentChatCodeTokenType} is covered by `tokens`.
  * @const chatCodeBlockTheme
  * @type {IChatCodeBlockTheme}
- * @memberOf module:agent/components/chat-code-block/theme
+ * @memberOf module:harness-chat/ui/components/code-block/theme
  */
 export const chatCodeBlockTheme = {
   root: 'dcf-chat-code-block m-0 min-w-0 overflow-hidden rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-alias-code-bg)] text-[var(--dcf-harness-alias-code-text)]',

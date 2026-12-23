@@ -1,5 +1,5 @@
 /**
- * @module for-angular/agent/tokens/agent-skill.tokens
+ * @module harness-chat/ui/tokens/agent-skill.tokens
  * @summary Injection tokens for the agent skill surface (skill chips and skill source preview).
  * @description Exposes the {@link AGENT_SKILL_TRANSPORT} seam the skill UI reads the catalog and
  * source through (bound by the application shell, usually to the harness API client) and the

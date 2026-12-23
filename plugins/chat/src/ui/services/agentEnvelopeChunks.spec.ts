@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 /**
- * @module for-angular/agent/services/agentEnvelopeChunks.spec
+ * @module harness-chat/ui/services/agentEnvelopeChunks.spec
  * @summary Protocol tests for the `GraphRunEventEnvelope` →
  * `UIMessageChunk` producer that feeds the @ai-sdk `Chat` state machine.
  * @description Exercises the producer in isolation (no transport, no Angular):

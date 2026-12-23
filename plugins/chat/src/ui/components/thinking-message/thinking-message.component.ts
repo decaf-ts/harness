@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-thinking-message/chat-thinking-message.component
+ * @module harness-chat/ui/components/thinking-message/thinking-message.component
  * @description Accessible typing placeholder shown while the agent composes a response.
  */
 import { CommonModule } from '@angular/common';

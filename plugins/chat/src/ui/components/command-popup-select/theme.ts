@@ -1,5 +1,5 @@
 /**
- * @module agent/components/harness-command-popup-select/theme
+ * @module harness-chat/ui/components/command-popup-select/theme
  * @description Tailwind class map of the command popup select.
  */
 /** Utility classes used by the command popup select. */

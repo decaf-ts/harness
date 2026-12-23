@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-composer-reference-chip/harness-composer-reference-chip.component.spec
+ * @module harness-chat/ui/components/reference-chip/reference-chip.component.spec
  * @summary The chip of {@link DcfHarnessChatReferenceChipComponent}: its list, removal and keyboard.
  */
 import { TestBed } from '@angular/core/testing';

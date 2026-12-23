@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-composer-reference-chip/theme
+ * @module harness-chat/ui/components/reference-chip/theme
  * @description Tailwind class map of the composer reference chip.
  */
 

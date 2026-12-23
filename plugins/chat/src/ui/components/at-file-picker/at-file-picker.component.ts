@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/chat/harness-at-file-picker/harness-at-file-picker.component
+ * @module harness-chat/ui/components/at-file-picker/at-file-picker.component
  * @description Presentational `@` workspace path picker for the chat composer.
  * @summary Renders the ranked candidate list above the composer with the small `at-file` header,
  * folder/file icons, active row highlight and loading/error/empty/truncated states. The host owns
@@ -36,7 +36,7 @@ import { harnessAtFilePickerTheme } from "./theme";
  * @summary Projected from a ranked workspace entry; `relative` is the workspace-relative path and
  * `name` is the display name (disambiguated when two entries share a basename).
  * @interface HarnessAtFileCandidate
- * @memberOf module:harness-ui/chat/harness-at-file-picker/harness-at-file-picker.component
+ * @memberOf module:harness-chat/ui/components/at-file-picker/at-file-picker.component
  */
 export interface HarnessAtFileCandidate {
   readonly relative: string;

@@ -1,8 +1,7 @@
 /**
  * @module harness-chat/ui/panels
  * @description What the chat plugin adds to the application, declared with `@panel`.
- * @summary `components` holds the loader of the component a class names, so the screen is downloaded when
- * it is first drawn. Nothing here may import a component.
+ * @summary `components` holds the loader of the component a class names. Nothing here may import a component.
  */
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 

@@ -1,5 +1,5 @@
 /**
- * @module agent/utils/markdown
+ * @module harness-chat/shared/markdown
  * @description Pure parser for the conversation body's markdown subset.
  * @summary Turns assistant text into a typed block and inline-token model that Angular
  * templates render without direct DOM HTML. It covers CommonMark paragraphs, ATX headings,

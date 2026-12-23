@@ -1,6 +1,6 @@
 /**
- * @module for-angular/agent/tokens/agent-chat.tokens
- * @summary Injection tokens for the agent chat surface (`ngx-decaf-agent-chat`).
+ * @module harness-chat/ui/tokens/agent-chat.tokens
+ * @summary Injection tokens for the agent chat surface (`ngx-decaf-harness-chat`).
  * @description Exposes the {@link AGENT_CHAT_TRANSPORT} override point —
  * the single seam for swapping the default {@link GraphRunAgentChatTransport}
  * for an alternative {@link AgentChatTransport} implementation such as a
@@ -45,7 +45,7 @@ export const AGENT_CHAT_SESSION_PREFIX = 'agent-chat';
  * @summary `line` is the complete typed slash line; staged browser attachments
  * are uploaded by the transport and sent as their `POST /attachments` ids.
  * @interface AgentCommandExecuteRequest
- * @memberOf module:for-angular/agent/tokens/agent-chat.tokens
+ * @memberOf module:harness-chat/ui/tokens/agent-chat.tokens
  */
 export interface AgentCommandExecuteRequest {
   /** Complete slash-command line, for example `/goal ship it`. */
@@ -58,7 +58,7 @@ export interface AgentCommandExecuteRequest {
  * @description Body of one dialog feedback record
  * @summary Every field is optional; category ids come from the shared taxonomy.
  * @interface AgentCommandFeedbackInput
- * @memberOf module:for-angular/agent/tokens/agent-chat.tokens
+ * @memberOf module:harness-chat/ui/tokens/agent-chat.tokens
  */
 export interface AgentCommandFeedbackInput {
   /** Optional fixed feedback category id. */
@@ -73,7 +73,7 @@ export interface AgentCommandFeedbackInput {
  * download and catalogue invalidation without tying `src/ui` to the app's
  * HTTP client. The application shell provides it (bound to `HarnessApiClient`).
  * @interface AgentCommandTransport
- * @memberOf module:for-angular/agent/tokens/agent-chat.tokens
+ * @memberOf module:harness-chat/ui/tokens/agent-chat.tokens
  */
 export interface AgentCommandTransport {
   /**
@@ -131,7 +131,7 @@ export interface AgentCommandTransport {
  * menu to read the catalogue, execute lines, record feedback and export.
  * Provided by the application shell.
  * @const AGENT_COMMAND_TRANSPORT
- * @memberOf module:for-angular/agent/tokens/agent-chat.tokens
+ * @memberOf module:harness-chat/ui/tokens/agent-chat.tokens
  */
 export const AGENT_COMMAND_TRANSPORT =
   new InjectionToken<AgentCommandTransport>('AGENT_COMMAND_TRANSPORT');

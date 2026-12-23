@@ -1,5 +1,5 @@
 /**
- * @module for-angular/agent/services/harness-command-directory.service
+ * @module harness-chat/ui/services/harness-command-directory.service
  * @description Per-session slash-command catalogue cache for the command menu.
  * @summary Fetches the effective catalogue through {@link AGENT_COMMAND_TRANSPORT}
  * (`GET /sessions/:id/commands`, falling back to `GET /commands` before a session

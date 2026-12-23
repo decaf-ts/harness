@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-slash-commands/command-menu.spec
+ * @module harness-chat/ui/components/slash-commands/command-menu.spec
  * @summary Pure menu model of the slash-command plane: faces, section order,
  * fuzzy ranking and dispatch-kind resolution.
  */

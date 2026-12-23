@@ -1,5 +1,5 @@
 /**
- * @module agent/components/harness-skill-source-preview/theme
+ * @module harness-chat/ui/components/skill-source-preview/theme
  * @description Visual slots of the skill source preview component.
  * @summary Holds the interface and the class map that belong only to the skill source preview:
  * the root surface, the loading row and its text, the failed message, the truncated notice and
@@ -18,7 +18,7 @@
  * @property {string} truncated - Truncated notice banner classes.
  * @property {string} body - Scrollable body wrapper classes around the code block.
  * @interface IHarnessSkillSourcePreviewTheme
- * @memberOf module:agent/components/harness-skill-source-preview/theme
+ * @memberOf module:harness-chat/ui/components/skill-source-preview/theme
  */
 export interface IHarnessSkillSourcePreviewTheme {
   readonly root: string;
@@ -35,7 +35,7 @@ export interface IHarnessSkillSourcePreviewTheme {
  * every slot of {@link IHarnessSkillSourcePreviewTheme} is covered.
  * @const harnessSkillSourcePreviewTheme
  * @type {IHarnessSkillSourcePreviewTheme}
- * @memberOf module:agent/components/harness-skill-source-preview/theme
+ * @memberOf module:harness-chat/ui/components/skill-source-preview/theme
  */
 export const harnessSkillSourcePreviewTheme = {
   root: 'dcf-harness-skill-source-preview flex h-full min-h-0 w-full flex-col bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)]',

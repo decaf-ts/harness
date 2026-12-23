@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-conversation/theme
+ * @module harness-chat/ui/components/conversation/theme
  * @description Visual slots of the chat conversation component.
  * @summary Holds the interface and the class map that belong only to the conversation: the root
  * grid, the scrollable transcript, the empty state, the scroll-to-bottom affordance and the
@@ -24,7 +24,7 @@
  * @property {string} download - Download button classes applied through the button `className`
  * input.
  * @interface IChatConversationTheme
- * @memberOf module:agent/components/chat-conversation/theme
+ * @memberOf module:harness-chat/ui/components/conversation/theme
  */
 export interface IChatConversationTheme {
   readonly root: string;
@@ -43,7 +43,7 @@ export interface IChatConversationTheme {
  * {@link IChatConversationTheme} contract through `as const satisfies`.
  * @const chatConversationTheme
  * @type {IChatConversationTheme}
- * @memberOf module:agent/components/chat-conversation/theme
+ * @memberOf module:harness-chat/ui/components/conversation/theme
  */
 export const chatConversationTheme = {
   root: 'dcf-chat-conversation relative grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)]',

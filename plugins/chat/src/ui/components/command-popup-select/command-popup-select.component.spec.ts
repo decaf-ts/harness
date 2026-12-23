@@ -1,5 +1,5 @@
 /**
- * @module agent/components/harness-command-popup-select/harness-command-popup-select.component.spec
+ * @module harness-chat/ui/components/command-popup-select/command-popup-select.component.spec
  * @summary Popup select of the `/model` and `/permission` commands: focused
  * search, local filtering, current-value highlight and keyboard selection.
  */

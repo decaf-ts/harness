@@ -1,5 +1,5 @@
 /**
- * @module for-angular/agent/services/agentEnvelopeFold
+ * @module harness-chat/ui/services/agentEnvelopeFold
  * @summary Pure fold of graph run SSE envelopes into agent chat conversation
  * state (slice U3 of SAA-836).
  * @description Consumes the canonical {@link GraphRunEventEnvelope} stream the

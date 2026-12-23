@@ -1,5 +1,5 @@
 /**
- * @module agent/components/harness-feedback-dialog/theme
+ * @module harness-chat/ui/components/feedback-dialog/theme
  * @description Tailwind class map of the session feedback dialog.
  */
 /** Utility classes used by the session feedback dialog. */

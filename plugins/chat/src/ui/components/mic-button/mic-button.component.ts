@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-mic-button
+ * @module harness-chat/ui/components/mic-button/mic-button.component
  * @description Composer microphone button, disabled until an audio capture API exists.
  */
 import { CommonModule } from '@angular/common';

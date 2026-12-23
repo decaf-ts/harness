@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-navigation/theme
+ * @module harness-chat/ui/components/navigation/theme
  * @description Tailwind class slots of the chat navigation rail and preview card.
  * @summary The rail is a fixed-pitch vertical column of short horizontal marks mounted in the
  * trailing gutter of the chat container; hovering or focusing a mark reveals a preview card to
@@ -10,7 +10,7 @@
 /**
  * @description Class map of the chat navigation rail.
  * @interface IChatNavigationTheme
- * @memberOf module:agent/components/chat-navigation/theme
+ * @memberOf module:harness-chat/ui/components/navigation/theme
  */
 export interface IChatNavigationTheme {
   readonly rail: string;
@@ -28,7 +28,7 @@ export interface IChatNavigationTheme {
  * @description Concrete theme of the chat navigation rail.
  * @const chatNavigationTheme
  * @type {IChatNavigationTheme}
- * @memberOf module:agent/components/chat-navigation/theme
+ * @memberOf module:harness-chat/ui/components/navigation/theme
  */
 export const chatNavigationTheme = {
   rail: 'pointer-events-auto flex flex-col items-end opacity-50 transition-opacity duration-150 ease-out hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none',

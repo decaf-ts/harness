@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/workspaces/harness-composer-reference-chip/harness-composer-reference-chip.component
+ * @module harness-chat/ui/components/reference-chip/reference-chip.component
  * @description The chip of what a panel attached to the next message, with its list.
  * @summary Pointing at, focusing or clicking the chip lists every row; a row can be dropped, and
  * Backspace or Delete on the chip removes it whole, as deleting the chip from a draft does.

@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-model-selector
+ * @module harness-chat/ui/components/model-selector/model-selector.component
  * @description Model and reasoning-effort selector for agent chat, with compact triggers and a single-panel variant.
  */
 import { CommonModule } from '@angular/common';

@@ -1,5 +1,5 @@
 /**
- * @module agent/components/chat-greeting/chat-greeting.component
+ * @module harness-chat/ui/components/greeting/greeting.component
  * @description Empty-state greeting or informational card shown before a conversation starts.
  * @summary Preserves the upstream content, variant and optional call-to-action contracts.
  */

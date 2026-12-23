@@ -1,12 +1,12 @@
 /**
- * @module agent/components/chat-navigation/chat-navigation.component
+ * @module harness-chat/ui/components/navigation/navigation.component
  * @description Trailing-gutter chat navigation rail with mark previews.
  * @summary Renders one short horizontal mark per user message at a fixed 10 px pitch, keeps the
  * active mark highlighted from the host `activeId`, and shows a preview card with the message
  * title and the following reply preview while a mark is hovered or focused. Activation emits
  * `navigate` with the item id; scrolling and active tracking stay with the chat host.
  * @class DcfHarnessChatNavigationComponent
- * @memberOf module:agent/components/chat-navigation/chat-navigation.component
+ * @memberOf module:harness-chat/ui/components/navigation/navigation.component
  */
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, model, output, signal } from '@angular/core';
@@ -36,7 +36,7 @@ export interface ChatNavigationItem {
  * is wide enough for a 48 px gutter; hover or focus reveals a preview card to the left of the
  * mark; activation emits `navigate` with the item id.
  * @class DcfHarnessChatNavigationComponent
- * @memberOf module:agent/components/chat-navigation/chat-navigation.component
+ * @memberOf module:harness-chat/ui/components/navigation/navigation.component
  */
 @Dynamic()
 @Component({

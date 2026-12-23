@@ -3,7 +3,7 @@
  * @description Theme types of the harness workspace file preview.
  * @summary Holds the class slots rendered by
  * {@link HarnessFilePreviewComponent}. The markdown block and inline models come from the
- * shared parser in `@harness/agent` (`plugins/chat/src/shared/markdown.ts`). Every slot is a plain
+ * parser of the chat contracts (`@decaf-ts/harness-chat/shared`). Every slot is a plain
  * Tailwind class string; a class that changes between palettes carries its `dark:`
  * counterpart in the same string.
  */

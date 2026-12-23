@@ -1,5 +1,5 @@
 /**
- * @module harness-ui/chat/harness-at-file-picker/theme
+ * @module harness-chat/ui/components/at-file-picker/theme
  * @description Tailwind class slots of the harness `@` file picker.
  * @summary Holds the class strings rendered by {@link DcfHarnessChatAtFilePickerComponent}. Every slot is a
  * plain Tailwind class string with its `dark:` counterpart in the same string, and every colour
@@ -28,7 +28,7 @@ import type { HarnessAtFileCandidate } from './at-file-picker.component';
  * @property {string} panelLeave - Leave animation class of the panel (fade out).
  * @property {string} stateEnter - Enter animation class of the loading, empty and error states.
  * @interface IHarnessAtFilePickerTheme
- * @memberOf module:harness-ui/chat/harness-at-file-picker/theme
+ * @memberOf module:harness-chat/ui/components/at-file-picker/theme
  */
 export interface IHarnessAtFilePickerTheme {
   readonly root: string;
@@ -54,7 +54,7 @@ export interface IHarnessAtFilePickerTheme {
  * slot of {@link IHarnessAtFilePickerTheme}.
  * @const harnessAtFilePickerTheme
  * @type {IHarnessAtFilePickerTheme}
- * @memberOf module:harness-ui/chat/harness-at-file-picker/theme
+ * @memberOf module:harness-chat/ui/components/at-file-picker/theme
  */
 export const harnessAtFilePickerTheme = {
   root: 'origin-bottom flex max-h-64 w-full flex-col overflow-hidden rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg)] shadow-lg',

@@ -2,7 +2,7 @@
  * @module harness-ui/workspaces/harness-file-preview/harness-file-preview.component
  * @description In-harness preview for workspace files.
  * @summary Renders markdown through the shared `parseChatMarkdown` block model from
- * `@harness/agent`, images from an authenticated blob URL and everything else as
+ * `@decaf-ts/harness-chat/shared`, images from an authenticated blob URL and everything else as
  * preformatted text, through an external template and the `harnessFilePreviewTheme` slots.
  * Markdown also shows local images, safe raw HTML, Mermaid blocks and a contents list;
  * `lines` and `jsonl` show a large text by numbered lines or records.
@@ -184,7 +184,7 @@ export function filePreviewKind(path: string): HarnessFilePreviewKind {
 /**
  * @description In-harness preview for workspace files
  * (`ngx-decaf-harness-file-preview`).
- * @summary Renders markdown through the shared `parseChatMarkdown` block model (`@harness/agent`)
+ * @summary Renders markdown through the shared `parseChatMarkdown` block model (`@decaf-ts/harness-chat/shared`)
  * — headings, paragraphs, nested lists, tables, quotes, fenced code and horizontal rules —
  * images from an authenticated blob URL, and everything else as preformatted text. It is a
  * pure presentational component: the host supplies the path, preview kind, text, and optional
