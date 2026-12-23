@@ -25,8 +25,9 @@ skill `harness-settings`.
   reference. Never log the transcript, the audio or the key.
 - `VoiceService` builds and probes the engine through one shared check (`checkEngine`): at
   `attach()`, after a settings change and, while it is not available, at most every 10 seconds of
-  status polling. A probe never prepares (no download) nor opens the microphone, and never runs
-  while the seat is taken. Work begun before a `dispose()` publishes nothing after it (`lifecycle`).
+  status polling. A probe never prepares (no download) nor opens the microphone; while the seat
+  is taken only the start itself asks one. A check or a start begun before a `dispose()` publishes
+  nothing after it (`lifecycle`); a transcription still running then is not covered.
 - Start, stop and cancel answer only to the machine itself; a recording is cancelled when the
   plugin goes off or the server stops (`VoiceService.dispose()`).
 

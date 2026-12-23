@@ -57,7 +57,7 @@ export class VoiceService extends Service {
   private probedAt = 0;
   /** The build and probe in flight, shared by every caller, so two calls build one engine. */
   private checking?: Promise<void>;
-  /** Bumped by every dispose; work begun before it publishes nothing after it. */
+  /** Bumped by every dispose; a check or a start begun before it publishes nothing after it. */
   private lifecycle = 0;
   /** Phase of the service; written synchronously, so a second caller never passes the check. */
   private phase: VoicePhase = "idle";
