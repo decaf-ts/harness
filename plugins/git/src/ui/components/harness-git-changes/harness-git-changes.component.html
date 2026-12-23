@@ -1,11 +1,18 @@
 <div [class]="theme.root" data-testid="git-changes">
-  <div [class]="theme.lenses" role="group" [attr.aria-label]="'harness.git.panel.label' | translate">
-    <ngx-decaf-button type="button" size="small" [fill]="lens() === 'git' ? 'solid' : 'clear'" color="medium" [ariaPressed]="lens() === 'git'" data-testid="git-lens-git" (clickEvent)="chooseLens('git')">
-      {{ 'harness.git.lens.git' | translate }}
-    </ngx-decaf-button>
-    <ngx-decaf-button type="button" size="small" [fill]="lens() === 'session' ? 'solid' : 'clear'" color="medium" [ariaPressed]="lens() === 'session'" data-testid="git-lens-session" (clickEvent)="chooseLens('session')">
-      {{ 'harness.git.lens.session' | translate }}
-    </ngx-decaf-button>
+  <div [class]="theme.lensRow">
+    <div [class]="theme.lenses" role="group" [attr.aria-label]="'harness.git.panel.label' | translate">
+      <ngx-decaf-button type="button" size="small" [fill]="lens() === 'git' ? 'solid' : 'clear'" color="medium" [ariaPressed]="lens() === 'git'" data-testid="git-lens-git" (clickEvent)="chooseLens('git')">
+        {{ 'harness.git.lens.git' | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button type="button" size="small" [fill]="lens() === 'session' ? 'solid' : 'clear'" color="medium" [ariaPressed]="lens() === 'session'" data-testid="git-lens-session" (clickEvent)="chooseLens('session')">
+        {{ 'harness.git.lens.session' | translate }}
+      </ngx-decaf-button>
+    </div>
+    @if (lens() === 'git') {
+      <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.refresh' | translate" data-testid="git-refresh" (clickEvent)="refresh()">
+        <ngx-decaf-icon name="refresh" size="small" aria-hidden="true" />
+      </ngx-decaf-button>
+    }
   </div>
 
   @if (lens() === 'session') {
@@ -28,9 +35,6 @@
           <ngx-decaf-select [class]="theme.grow" name="git-repository" [ariaLabel]="'harness.git.repository' | translate" [options]="repoOptions()" [value]="repo() ?? repoOptions()[0].value" [translatable]="false" [disabled]="busy()" [required]="true" [clearInput]="false" data-testid="git-repository" (changeEvent)="chooseRepo($event)" />
         }
         <ngx-decaf-select [class]="theme.grow" name="git-branch" [ariaLabel]="'harness.git.branch' | translate" [options]="branchOptions()" [value]="status()?.branch ?? ''" [translatable]="false" [controlled]="true" [disabled]="busy() || !repository()" [required]="true" [clearInput]="false" data-testid="git-branch" (changeEvent)="chooseBranch($event)" />
-        <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.refresh' | translate" data-testid="git-refresh" (clickEvent)="refresh()">
-          <ngx-decaf-icon name="refresh" size="small" aria-hidden="true" />
-        </ngx-decaf-button>
       </div>
 
       @if (loading()) {
@@ -46,97 +50,11 @@
           @if (current.truncated) {
             <p [class]="theme.empty">{{ 'harness.git.truncated' | translate }}</p>
           }
-          <div [class]="theme.section">
-            <p [class]="theme.sectionHeader"><span [class]="theme.sectionToggle">{{ 'harness.git.changes' | translate }}</span></p>
-            <div [class]="theme.row">
-              <div [class]="theme.messageField" (keydown)="handleMessageKey($event)">
-                <ngx-decaf-input type="text" name="git-message" [value]="message()" [placeholder]="'harness.git.commitPlaceholder' | translate" [ariaLabel]="'harness.git.commitPlaceholder' | translate" [disabled]="busy()" data-testid="git-message" (inputEvent)="typeMessage($event)" />
-              </div>
-              @if (suggestInfo()?.enabled) {
-                <ngx-decaf-button
-                  type="button"
-                  size="small"
-                  [disabled]="busy() || suggesting() || !suggestInfo()?.available"
-                  [attr.title]="(suggestInfo()?.available ? 'harness.git.generate.tip' : 'harness.git.generate.unavailable') | translate"
-                  data-testid="git-generate"
-                  (clickEvent)="suggest()"
-                >
-                  {{ (suggesting() ? 'harness.git.generate.running' : 'harness.git.generate.label') | translate }}
-                </ngx-decaf-button>
-              }
-              <ngx-decaf-button type="button" size="small" [disabled]="!canCommit()" data-testid="git-commit" (clickEvent)="commitStaged()">
-                {{ 'harness.git.commit' | translate }}
-              </ngx-decaf-button>
-            </div>
-          </div>
-          @if (actionError(); as text) {
-            <p [class]="theme.error" role="alert" data-testid="git-error">{{ text }}</p>
-          }
-
-          <div [class]="theme.section" data-testid="git-staged">
-            <div [class]="theme.sectionHeader">
-              <button type="button" [class]="theme.sectionToggle" [attr.aria-expanded]="stagedOpen()" (click)="stagedOpen.set(!stagedOpen())">
-                {{ 'harness.git.staged' | translate }}<span [class]="theme.count">{{ staged().length }}</span>
-              </button>
-              @if (staged().length) {
-                <ngx-decaf-button type="button" [unstyled]="true" [className]="theme.link" [disabled]="busy()" data-testid="git-unstage-all" (clickEvent)="stage(undefined, true)">{{ 'harness.git.unstageAll' | translate }}</ngx-decaf-button>
-              }
-            </div>
-            @if (stagedOpen()) {
-              @if (!staged().length) {
-                <p [class]="theme.empty">{{ 'harness.git.noChanges' | translate }}</p>
-              }
-              <ng-container [ngTemplateOutlet]="band" [ngTemplateOutletContext]="{ $implicit: stagedRows(), staged: true }" />
-            }
-          </div>
-
-          <div [class]="theme.section" data-testid="git-unstaged">
-            <div [class]="theme.sectionHeader">
-              <button type="button" [class]="theme.sectionToggle" [attr.aria-expanded]="unstagedOpen()" (click)="unstagedOpen.set(!unstagedOpen())">
-                {{ 'harness.git.unstaged' | translate }}<span [class]="theme.count">{{ unstaged().length }}</span>
-              </button>
-              @if (unstaged().length) {
-                <ngx-decaf-button type="button" [unstyled]="true" [className]="theme.link" [disabled]="busy()" data-testid="git-stage-all" (clickEvent)="stage(undefined, false)">{{ 'harness.git.stageAll' | translate }}</ngx-decaf-button>
-              }
-            </div>
-            @if (unstagedOpen()) {
-              @if (!unstaged().length) {
-                <p [class]="theme.empty">{{ 'harness.git.noChanges' | translate }}</p>
-              }
-              <ng-container [ngTemplateOutlet]="band" [ngTemplateOutletContext]="{ $implicit: unstagedRows(), staged: false }" />
-            }
-          </div>
+          <ngx-decaf-tab [items]="tabs" [activeIndex]="tab()" [theme]="tabTheme" [className]="theme.tabs" data-testid="git-tabs" (activeIndexChange)="chooseTab($event)">
+            <ng-container [ngTemplateOutlet]="panel" />
+          </ngx-decaf-tab>
 
           @if (!preview()) {
-            <div [class]="theme.section" data-testid="git-history">
-              <div [class]="theme.sectionHeader">
-                <button type="button" [class]="theme.sectionToggle" [attr.aria-expanded]="historyOpen()" data-testid="git-history-toggle" (click)="toggleHistory()">{{ 'harness.git.history' | translate }}</button>
-              </div>
-              @if (historyOpen()) {
-                @for (row of history(); track row.entry.hashFull) {
-                  <button
-                    type="button"
-                    data-testid="git-log-row"
-                    [class]="theme.logRow"
-                    [attr.title]="row.entry.author + ' · ' + row.entry.date + ' ' + row.entry.hashFull"
-                    (click)="previewCommit(row.entry)"
-                    (contextmenu)="openMenu($event, { kind: 'commit', commit: row.entry })"
-                  >
-                    <span [class]="theme.logLine"><code>{{ row.entry.hash }}</code><span [class]="theme.name">{{ row.entry.subject }}</span></span>
-                    <span [class]="theme.logMeta">
-                      @for (ref of row.refs; track ref) {
-                        <span [class]="theme.refBadge">{{ ref }}</span>
-                      }
-                      <span>{{ row.entry.author }} · {{ row.age.key ? (row.age.key | translate: { n: row.age.n }) : row.age.date }}</span>
-                    </span>
-                  </button>
-                }
-                @if (!logEnded()) {
-                  <p [class]="theme.row"><ngx-decaf-button type="button" [unstyled]="true" [className]="theme.link" [disabled]="logLoading() || busy()" data-testid="git-log-more" (clickEvent)="loadMore()">{{ (logLoading() ? 'harness.git.loading' : 'harness.git.loadMore') | translate }}</ngx-decaf-button></p>
-                }
-              }
-            </div>
-
             <div [class]="theme.section" data-testid="git-graph">
               <div [class]="theme.sectionHeader">
                 <button type="button" [class]="theme.sectionToggle" [attr.aria-expanded]="graphOpen()" (click)="toggleGraph()">
@@ -210,6 +128,100 @@
     }
   }
 </div>
+
+<!-- Outside the tab: it takes any template or control flow block in its content for its own panel template. -->
+<ng-template #panel>
+  <div [class]="theme.commitBox">
+    <div [class]="theme.commitRow">
+      <div [class]="theme.messageField" (keydown)="handleMessageKey($event)">
+        <ngx-decaf-input type="text" name="git-message" [value]="message()" [placeholder]="'harness.git.commitPlaceholder' | translate" [ariaLabel]="'harness.git.commitPlaceholder' | translate" [disabled]="busy()" data-testid="git-message" (inputEvent)="typeMessage($event)" />
+      </div>
+      @if (suggestInfo()?.enabled) {
+        <ngx-decaf-button
+          type="button"
+          size="small"
+          [disabled]="busy() || suggesting() || !suggestInfo()?.available"
+          [attr.title]="(suggestInfo()?.available ? 'harness.git.generate.tip' : 'harness.git.generate.unavailable') | translate"
+          data-testid="git-generate"
+          (clickEvent)="suggest()"
+        >
+          {{ (suggesting() ? 'harness.git.generate.running' : 'harness.git.generate.label') | translate }}
+        </ngx-decaf-button>
+      }
+      <ngx-decaf-button type="button" size="small" [disabled]="!canCommit()" data-testid="git-commit" (clickEvent)="commitStaged()">
+        {{ 'harness.git.commit' | translate }}
+      </ngx-decaf-button>
+    </div>
+  </div>
+  @if (actionError(); as text) {
+    <p [class]="theme.error" role="alert" data-testid="git-error">{{ text }}</p>
+  }
+
+  @if (tab() === 0) {
+    <div [class]="theme.section" data-testid="git-staged">
+      <div [class]="theme.sectionHeader">
+        <ngx-decaf-button type="button" fill="clear" color="medium" size="small" expand="block" flex="start" [class]="theme.bandToggle" className="uppercase!" [theme]="headerButton" [ariaExpanded]="stagedOpen()" data-testid="git-staged-toggle" (clickEvent)="stagedOpen.set(!stagedOpen())">
+          {{ 'harness.git.staged' | translate }}
+          <ngx-decaf-badge size="small" shape="rounded" fill="light" color="light">{{ staged().length }}</ngx-decaf-badge>
+        </ngx-decaf-button>
+        @if (staged().length) {
+          <ngx-decaf-button type="button" fill="clear" size="small" [class]="theme.bandAction" className="normal-case!" [theme]="headerButton" [disabled]="busy()" data-testid="git-unstage-all" (clickEvent)="stage(undefined, true)">{{ 'harness.git.unstageAll' | translate }}</ngx-decaf-button>
+        }
+      </div>
+      @if (stagedOpen()) {
+        @if (!staged().length) {
+          <p [class]="theme.empty">{{ 'harness.git.noChanges' | translate }}</p>
+        }
+        <ng-container [ngTemplateOutlet]="band" [ngTemplateOutletContext]="{ $implicit: stagedRows(), staged: true }" />
+      }
+    </div>
+
+    <div [class]="theme.section" data-testid="git-unstaged">
+      <div [class]="theme.sectionHeader">
+        <ngx-decaf-button type="button" fill="clear" color="medium" size="small" expand="block" flex="start" [class]="theme.bandToggle" className="uppercase!" [theme]="headerButton" [ariaExpanded]="unstagedOpen()" data-testid="git-unstaged-toggle" (clickEvent)="unstagedOpen.set(!unstagedOpen())">
+          {{ 'harness.git.unstaged' | translate }}
+          <ngx-decaf-badge size="small" shape="rounded" fill="light" color="light">{{ unstaged().length }}</ngx-decaf-badge>
+        </ngx-decaf-button>
+        @if (unstaged().length) {
+          <ngx-decaf-button type="button" fill="clear" size="small" [class]="theme.bandAction" className="normal-case!" [theme]="headerButton" [disabled]="busy()" data-testid="git-stage-all" (clickEvent)="stage(undefined, false)">{{ 'harness.git.stageAll' | translate }}</ngx-decaf-button>
+        }
+      </div>
+      @if (unstagedOpen()) {
+        @if (!unstaged().length) {
+          <p [class]="theme.empty">{{ 'harness.git.noChanges' | translate }}</p>
+        }
+        <ng-container [ngTemplateOutlet]="band" [ngTemplateOutletContext]="{ $implicit: unstagedRows(), staged: false }" />
+      }
+    </div>
+  } @else {
+    <div [class]="theme.section" data-testid="git-history">
+      @if (logEnded() && !history().length) {
+        <p [class]="theme.empty">{{ 'harness.git.graph.empty' | translate }}</p>
+      }
+      @for (row of history(); track row.entry.hashFull) {
+        <button
+          type="button"
+          data-testid="git-log-row"
+          [class]="theme.logRow"
+          [attr.title]="row.entry.author + ' · ' + row.entry.date + ' ' + row.entry.hashFull"
+          (click)="previewCommit(row.entry)"
+          (contextmenu)="openMenu($event, { kind: 'commit', commit: row.entry })"
+        >
+          <span [class]="theme.logLine"><code>{{ row.entry.hash }}</code><span [class]="theme.name">{{ row.entry.subject }}</span></span>
+          <span [class]="theme.logMeta">
+            @for (ref of row.refs; track ref) {
+              <span [class]="theme.refBadge">{{ ref }}</span>
+            }
+            <span>{{ row.entry.author }} · {{ row.age.key ? (row.age.key | translate: { n: row.age.n }) : row.age.date }}</span>
+          </span>
+        </button>
+      }
+      @if (!logEnded()) {
+        <p [class]="theme.row"><ngx-decaf-button type="button" [unstyled]="true" [className]="theme.link" [disabled]="logLoading() || busy()" data-testid="git-log-more" (clickEvent)="loadMore()">{{ (logLoading() ? 'harness.git.loading' : 'harness.git.loadMore') | translate }}</ngx-decaf-button></p>
+      }
+    </div>
+  }
+</ng-template>
 
 <ng-template #band let-rows let-staged="staged">
   @for (row of rows; track row.key) {
