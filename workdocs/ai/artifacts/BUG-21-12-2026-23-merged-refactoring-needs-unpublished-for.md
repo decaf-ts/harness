@@ -23,3 +23,8 @@ Publish or link the `for-nest` version that has these APIs. Widen the `for-angul
 
 Item 1 no longer fails: the installed `for-nest` 1.2.0 declares `invokeRuntimeController` and `buildModelController`, and
 `npx tsc -p tsconfig.json --noEmit` passes. Item 2 (`npm ci`, ERESOLVE) is what is left.
+
+## Checked again (2026-12-23, worktree `5aeeac65` after `npm ci`)
+
+Item 1 fails there: the three diagnostics are back, `npm run build` exits with them, and every server test that boots
+from `lib` fails with `does not provide an export named 'invokeRuntimeController'` (seen with `files-extras.test.ts`).

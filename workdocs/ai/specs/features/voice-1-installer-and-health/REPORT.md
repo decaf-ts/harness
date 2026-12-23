@@ -43,3 +43,52 @@ required: `npm --prefix plugins/voice run test:unit` (C22), the 83 present tests
 ## Tokens
 
 - Planner: not available
+
+## Built
+
+- Core: `ctx.installer` (`src/backend/core/externals`), `harnessExternalsPath()`, `InstallState` in `src/shared/externals`.
+- Voice: FFmpeg plan, `VoiceHealthService`, `GET /voice/health`, `POST /voice/health/:id/fix|cancel`, capture environment with the installed folder.
+- Data shape: no database; `<harness home>/externals/ffmpeg/bin/{ffmpeg,ffprobe}` and `externals/ffmpeg/INSTALLED.json`.
+
+## Proofs
+
+| Checks | Result |
+| --- | --- |
+| C1 to C13 (run core) | `Tests: 13 passed, 13 total` |
+| C14 to C17 (run voice) | 4 passed |
+| C22 (`npm --prefix plugins/voice run test:unit`) | `Tests: 92 passed, 92 total` (includes the neighbour's audio tests) |
+| **C18 to C21 (run server)** | **not proven: 4 failed before booting** - `SyntaxError: The requested module '@decaf-ts/for-nest' does not provide an export named 'invokeRuntimeController'` |
+| `tests/unit/structure` | `Tests: 89 passed, 89 total` |
+| voice typecheck, eslint of the changed folders | exit 0 |
+| `npx tsc -p tsconfig.json --noEmit`, `npm run build` | **fail**, 3 errors in files whose lines this run did not write, all missing exports of the installed `@decaf-ts/for-nest` 1.2.0 |
+
+The server block is not from this change: `tests/integration/server/files-extras.test.ts` fails the same way. See
+`BUG-21-12-2026-23`. The server test of C18 to C21 is written and has never run; a unit test asks the controller the
+rules of C19, C20 and C21 (403, 404, 409, `pkexec` arguments). C18, the 401s and the HTTP statuses stay unproven.
+
+## Live scenario result
+
+On fakes: the fix installs FFmpeg from a fake release, and the next status has `engineAvailable: true` (C15, C16).
+Not visually verified: no screen in this spec. No real download, `pkexec` or microphone was used.
+
+## Deviations
+
+- `.gitignore` (outside the list): `externals/` also ignored the new source folders; two negations added.
+- `VoiceService.ts` (outside the list): a probe is stale when FFmpeg was installed since, so the next status waits for a new one (AC 16).
+- `src/backend/core/externals/` also holds `download.ts` and `privileged.ts`; `plugins/voice/tests/unit/voice-health.test.ts` has one test more than the checks.
+- The docs-validation question of `skt-code-documenter` was not asked: unattended run. No docs command was run.
+
+DECISION FLAGGED FOR REVIEW: the voice plugin declares `VoiceInstallState` and `VoiceInstaller` itself vs importing them from `@decaf-ts/harness` - the plugin has no path to the host types and they need a root build, which fails here; the voice tests hand it the real installer, so a difference fails them.
+
+DECISION FLAGGED FOR REVIEW: `detail` of an ok `ffmpeg` row is the path vs a translation key - AC 14 asks for the path and the row has no other field.
+
+DECISION FLAGGED FOR REVIEW: a cancel without an older install answers `{ state: "absent", code: "cancelled" }` vs no code - the coverage table of the checks names the code under C4.
+
+## Documented symbols
+
+`harnessExternalsPath`, `InstallState`, `InstallStateName`, `InstallErrorCode`, `InstallDownload`, `InstallPlan`, `ExternalInstaller`, `ExternalInstallerService`, `InstallFailure`, `downloadFile`, `unpack`, `packageCommand`, `runPrivileged`, `VoiceHealthRow`, `VoiceHealthView`, `VoiceInstallState`, `VoiceInstaller`, `VoiceInstallPlan`, `VoiceHealthService`, `VoiceHealthController`, `ffmpegPlan`, `ffmpegManualCommand`, `findExecutable`; the comment of `captureEnvironment` and of the bundle updated.
+
+## Tokens of the implementer
+
+- Implementer: not available
+
