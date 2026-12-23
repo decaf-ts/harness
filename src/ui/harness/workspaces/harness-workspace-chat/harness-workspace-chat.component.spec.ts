@@ -4,7 +4,7 @@
  * id of a live message, and the message id itself for a reopened one. Roll back retracts the first user
  * message that the session log, not the screen, holds after the reply.
  */
-import { Component, ElementRef, computed, input, signal } from '@angular/core';
+import { Component, ElementRef, computed, input, signal, type WritableSignal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
@@ -572,6 +572,25 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     const updated = textarea();
     expect(updated.value).toBe('hello @src/a.ts world');
     expect(updated.selectionStart).toBe(16);
+  });
+
+  it('shows the turn rail once the turns pass the configured threshold', () => {
+    // jsdom has no layout: the 900px container query of the rail is not covered here.
+    const preferences = TestBed.inject(HarnessPreferencesService);
+    (preferences.workspace as WritableSignal<{ turnRailThreshold: number }>).set({ turnRailThreshold: 5 });
+    const turns = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ id: `user-${index}`, role: 'user', parts: [{ type: 'text', text: `turn ${index}` }] }));
+    const marks = () => root().querySelectorAll('[data-testid="chat-navigation-mark"]');
+    sdkMessages.set(turns(5));
+    fixture.detectChanges();
+    expect(marks().length).toBe(0);
+    sdkMessages.set(turns(6));
+    fixture.detectChanges();
+    expect(marks().length).toBe(6);
+    // The rail measures itself against the chat root, which must stay a query container.
+    const chatRoot = root().querySelector('[data-testid="workspace-chat"]') as HTMLElement;
+    expect(chatRoot.classList).toContain('@container');
+    expect(chatRoot.querySelector('[data-testid="chat-navigation"]')).not.toBeNull();
   });
 
   it('C11 slash at start and the plus button open the same menu', async () => {
