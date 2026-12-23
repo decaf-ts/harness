@@ -1,7 +1,17 @@
 # Voice roadmap (2026-12-23)
 
-Base commit: `f99f4470`, branch `spec/voice-dsh-parity`. The steps run one after the other: each one uses the code of the one before,
-and they share `VoiceSettings`, `bundle.ts`, the texts and the guides. One implementer at a time.
+Base commit: `f99f4470`, branch `spec/voice-dsh-parity`. A step closes only after the one before, as it uses its code. Work may run
+in parallel where the files do not overlap (owner, 2026-12-23: "Se der para implementar em paralelo, pode arrochar"):
+
+| Together | Lane A | Lane B |
+| --- | --- | --- |
+| First | step 1, whole | step 2, only `plugins/voice/src/shared/audio/**` and its test (C19 to C22); step 0, read only |
+| Second | step 2, the rest | step 4, only `src/ui/harness/workspaces/**`, `src/ui/harness/public-api.ts` and `src/ui/agent/components/chat-composer/**`, with the chat checks that need no new button (C5, C6, C21) |
+| Third | step 3 | nothing: it needs the routes of step 2 |
+| Fourth | step 4, the rest | nothing: it needs `DictationRun` of step 3 |
+
+Only lane A writes `VoiceSettings.ts`, `bundle.ts`, `src/shared/index.ts`, `i18n/*.json`, `package.json` and the guides of the plugin; lane B
+writes in its report what it needs there. Each lane commits only its own paths.
 
 **Nothing merges into `refactoring` before step 4 closes.** Between step 2 and step 4 the chat microphone still records by the old way: it
 refuses the new engines, and with the light model a limit over 29 seconds is refused by the model.
@@ -19,16 +29,16 @@ The handoff of the long recording (`HANDOFF-23-12-2026-04`) is step 2 (cuts, AC 
 
 ## Before step 1
 
-1. **Approval.** No plan has an `**Approved**` line: the owner has not read them. `validate_checks.py` stays red on that one line until he
-   approves, and his words are then written there. An agent never writes it for him.
-2. **Answers.** Q1 blocks steps 2, 3 and 4; Q6 should be known before step 2.
+1. **Approval.** Given on 2026-12-23 for the four specs: "Aprovo".
+2. **Answers.** The defaults of Q1 to Q10 were accepted with that approval; no question blocks a step. In the plans, a question still marked
+   `blocks` or `open` is answered by its default.
 3. **Dependencies of the worktree.** It has no `node_modules`, and `npm ci` was recorded as failing on the lock file
    (`specs/.history/usage-accounts/REPORT.md`). Who creates the worktree makes them available; a delegate installs nothing.
 4. `.specs` is `workdocs/ai/specs` here: link it from the root for the scripts of `spec-lean`, and do not commit the link.
 
-## Questions for the owner
+## Questions for the owner, answered with the defaults
 
-| Id | Question | Default used in the specs | Blocks |
+| Id | Question | Default used in the specs | Affects |
 | --- | --- | --- | --- |
 | Q1 | Is the sound captured by the browser, as in the DSH, with the recording through the FFmpeg of the machine leaving? | yes | steps 2, 3 and 4 |
 | Q2 | With "Compatível com OpenAI", do duration, silence and noise leave the screen? | no: they stay, as in his print | - |

@@ -1,6 +1,6 @@
 # Voice 2: Whisper, Parakeet, graphics card, long recordings and the fallback
 
-**Status**: waiting for the owner's approval. Nothing is built before he gives it.
+**Approved**: 2026-12-23 - user: "Aprovo"
 
 ## Problem
 

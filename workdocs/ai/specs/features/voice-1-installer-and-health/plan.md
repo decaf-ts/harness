@@ -1,6 +1,6 @@
 # Voice 1: core installer, one externals folder, FFmpeg and health
 
-**Status**: waiting for the owner's approval. Nothing is built before he gives it.
+**Approved**: 2026-12-23 - user: "Aprovo"
 
 ## Problem
 

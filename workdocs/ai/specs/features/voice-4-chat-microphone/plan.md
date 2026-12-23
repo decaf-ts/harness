@@ -1,6 +1,6 @@
 # Voice 4: the chat microphone works like the one of the DSH
 
-**Status**: waiting for the owner's approval. Nothing is built before he gives it.
+**Approved**: 2026-12-23 - user: "Aprovo"
 
 ## Problem
 
