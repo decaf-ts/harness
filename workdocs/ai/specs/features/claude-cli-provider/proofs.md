@@ -83,6 +83,9 @@
 | Build | `npm --prefix plugins/providers run typecheck` | pass |
 | Build | `cd src/frontend && test "$(npx tsc -p tsconfig.app.json --noEmit 2>&1 / grep 'error TS' / grep -vc TS6059)" = ` | pass |
 
+C56 and C57 were run again on 2026-12-23 over the merge `ea1384c8`, with the specs as committed after it: `Test Files  17 passed (17)`,
+`Tests  131 passed (131)` (specs of providers, usage and the core settings). The other rows are of the run at the head above.
+
 ## Output
 
 `Run server` - exit 0

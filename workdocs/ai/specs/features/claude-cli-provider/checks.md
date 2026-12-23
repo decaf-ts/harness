@@ -206,7 +206,7 @@ Proof: run ui | ✓ C54 saves on change and offers a retry
 **C55** - Not installed and signed out each show their text, their command and a button that copies it (AC 47)
 Proof: run ui | ✓ C55 says what is missing and how to fix it
 
-**C56** - The models can be fetched, ordered and turned on and off, and show their levels (AC 50)
+**C56** - The models can be fetched and turned on and off (reordering removed from both by the settings pages, 12cf0e64, 2026-12-23), and show their levels (AC 50)
 Proof: run ui | ✓ C56 the models behave as the ones by key
 
 **C57** - The imports of `cli/ui` are the parts AC 49 names, and the only new component is the rows of the quota (AC 49)

@@ -203,7 +203,7 @@ The CLIs in the same screen as the providers: the CLI on the left, its settings 
 47. WHILE the CLI is not installed or not signed in, the screen SHALL say which one and show the command to run, with a copy button
 48. WHEN the switch "isolated" is turned off THEN its help SHALL say that what Claude Code already allows runs without asking
 49. The screen SHALL be made of the parts that exist: the layout, list, header and models of the providers plugin, the settings item and tabs of the core plugin, and the progress bar of the library; the only new part SHALL be the rows of the quota
-50. The model list SHALL behave as the one of the providers by key: fetch, order, on or off, and reasoning levels
+50. The model list SHALL behave as the one of the providers by key: fetch, on or off, and reasoning levels (reordering removed from both by the settings pages, 12cf0e64, 2026-12-23)
 51. The screen SHALL be usable with the keyboard, and readable in the light and dark themes and at 390 px
 
 ## Out of scope

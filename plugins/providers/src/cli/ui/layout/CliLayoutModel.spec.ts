@@ -338,8 +338,11 @@ describe('the tab of the CLIs', () => {
     expect(ids()).toEqual(['large', 'small']);
     expect(find('[data-model="large"] [data-testid="provider-model-levels"]')!.textContent).toContain('low, high');
     expect(find('[data-model="small"] [data-testid="provider-model-levels"]')).toBeNull();
-    // They come from the CLI: none is added, edited or tested here.
-    for (const id of ['provider-models-add', 'provider-model-edit', 'provider-model-test']) expect(find(`[data-testid="cli-tab"] [data-testid="${id}"]`)).toBeNull();
+    // The same list of rows as the ones by key, and none of them moves.
+    expect(all('[data-testid="cli-tab"] ngx-decaf-harness-settings-rows [data-testid="provider-model-row"]')).toHaveLength(2);
+    expect(find('[data-testid="cli-tab"] [data-handle]')).toBeNull();
+    // They come from the CLI: none is added, edited, tested, deleted or made the default of the application here.
+    for (const id of ['provider-models-add', 'provider-model-edit', 'provider-model-test', 'provider-model-row-delete', 'provider-model-default']) expect(find(`[data-testid="cli-tab"] [data-testid="${id}"]`)).toBeNull();
 
     find<HTMLInputElement>('[data-model="large"] [data-testid="provider-model-enabled"] input')!.click();
     await settle();
@@ -349,20 +352,10 @@ describe('the tab of the CLIs', () => {
         { id: 'small', enabled: true },
       ],
     });
-    find('[data-model="small"] [data-handle] button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    await settle();
-    expect(ids()).toEqual(['small', 'large']);
-    expect(cli['update']).toHaveBeenLastCalledWith('claude', {
-      models: [
-        { id: 'small', enabled: true },
-        { id: 'large', enabled: false },
-      ],
-    });
-
     stored = { ...stored, models: [...stored.models, { id: 'new', name: 'New' }] };
     await click('provider-models-fetch', '[data-testid="cli-tab"] ');
     expect(cli['fetchModels']).toHaveBeenCalledExactlyOnceWith('claude');
-    expect(ids()).toEqual(['small', 'large', 'new']);
+    expect(ids()).toEqual(['large', 'small', 'new']);
     expect(find('[data-testid="cli-tab"] [data-testid="provider-models-notice"]')!.textContent).toContain(text.fetched);
     cli['fetchModels'].mockRejectedValueOnce(new Error('no login'));
     await click('provider-models-fetch', '[data-testid="cli-tab"] ');
@@ -428,7 +421,7 @@ describe('the tab of the CLIs', () => {
       expect.arrayContaining(['DcfHarnessProvidersListComponent', 'DcfHarnessProvidersModelsComponent', 'DcfHarnessProvidersPaneComponent']),
     );
     // The settings item of the core plugin, with the save queue of the settings.
-    expect(named((from) => from === '@decaf-ts/harness-core/ui')).toEqual(['DcfHarnessSettingsItemComponent', 'DcfHarnessSettingsSaveQueueService', 'withinLimit']);
+    expect(named((from) => from === '@decaf-ts/harness-core/ui')).toEqual(['DcfHarnessSettingsItemComponent', 'DcfHarnessSettingsSaveQueueService', 'harnessSettingsCardSurfaceClass', 'withinLimit']);
     // The progress bar of the library.
     expect(named((from) => from === '@decaf-ts/for-angular')).toContain('DcfProgressComponent');
     const allowed = /^(@angular\/(core|forms)|rxjs|@ngx-translate\/core|@decaf-ts\/(for-angular|ui-decorators|decorator-validation|harness-core\/ui)|@harness\/(ui|slots)|\.\.?\/)/;

@@ -237,7 +237,7 @@ describe('the places of the usage', () => {
 
   it('C50 has one title in each place', async () => {
     await settings('providers', 'usage');
-    expect(titles()).toEqual(['Model settings']);
+    expect(titles()).toEqual(['Providers']);
     openTab(texts.tab);
     await expectScreens();
     expect(titles()).toEqual(['Providers']);
