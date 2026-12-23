@@ -1,7 +1,8 @@
 /**
  * The contract of a settings layout (skill `harness-settings`): in a class of `plugins/<id>/src/ui/layout/` that
  * extends `HarnessLayoutModel`, and in every model it draws, a drawn property is named after a position. The
- * arrangement is declared in the model, so the folder holds no theme and no style sheet.
+ * arrangement is declared in the model, so the folder holds no theme and no style sheet. A converted layout
+ * declares every position with `@uislot`: no `@uichild` on a position and no `"main"` over another name.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -12,6 +13,8 @@ const BASE = "HarnessLayoutModel";
 const DRAWN = ["uislot", "uichild", "uielement"];
 /** Decorators of a form or a stored row: its properties are fields, not positions. */
 const FORM = ["uimodel", "table"];
+/** Layouts still written in the old form (TICKET-23-12-2026-03): remove a plugin when it is converted. */
+const PENDING = ["commands", "skills", "hooks"];
 
 const calls = (node: ts.HasDecorators): ts.CallExpression[] =>
   (ts.getDecorators(node) ?? []).map(({ expression }) => expression).filter(ts.isCallExpression);
@@ -34,8 +37,14 @@ const propertiesOf = (node: ts.ClassDeclaration): ts.PropertyDeclaration[] => no
 const parentOf = (node: ts.ClassDeclaration): string | undefined =>
   node.heritageClauses?.find(({ token }) => token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression.getText();
 
-/** The layouts of the sources, and `Class.property` for every drawn property that is not a position. */
-function check(sources: readonly string[], positions: readonly string[]): { layouts: string[]; invented: string[] } {
+/**
+ * The layouts of the sources, `Class.property` for every drawn property that is not a position, and for every
+ * position written in the old form.
+ */
+function check(
+  sources: readonly string[],
+  positions: readonly string[]
+): { layouts: string[]; invented: string[]; old: string[] } {
   const classes = classesOf(sources);
   const isLayout = (name?: string): boolean => {
     const parent = name && classes.has(name) ? parentOf(classes.get(name)!) : undefined;
@@ -43,6 +52,7 @@ function check(sources: readonly string[], positions: readonly string[]): { layo
   };
   const layouts = [...classes.keys()].filter(isLayout);
   const invented: string[] = [];
+  const old: string[] = [];
   // Grows while it is read: every model a layout draws, however deep.
   const queue = new Set(layouts);
   for (const name of queue) {
@@ -52,12 +62,16 @@ function check(sources: readonly string[], positions: readonly string[]): { layo
       const drawn = calls(property).filter((call) => DRAWN.includes(nameOf(call)));
       if (drawn.length && !positions.includes(property.name.getText())) invented.push(`${name}.${property.name.getText()}`);
       for (const call of drawn) {
-        const child = nameOf(call) === "uichild" ? call.arguments[0]?.getText().replace(/\.name$/, "") : undefined;
-        if (child) queue.add(child);
+        const decorator = nameOf(call);
+        const [first, second] = call.arguments;
+        const overName = !!second && ts.isStringLiteral(second) && second.text === "main" && property.name.getText() !== "main";
+        if (decorator === "uichild" || (decorator === "uislot" && overName)) old.push(`${name}.${property.name.getText()}`);
+        const child = decorator === "uielement" ? undefined : first?.getText().replace(/\.name$/, "");
+        if (child && classes.has(child)) queue.add(child);
       }
     }
   }
-  return { layouts, invented };
+  return { layouts, invented, old };
 }
 
 const contract = classesOf([readFileSync(join(ROOT, "src/ui/slots/layout-model.ts"), "utf8")]).get(BASE)!;
@@ -75,13 +89,15 @@ describe("the contract of a settings layout", () => {
     expect(folders.length).toBeGreaterThan(0);
   });
 
-  it.each(folders)("%s names every drawn property after a position", (folder) => {
+  it.each(folders)("%s names every drawn property after a position, in the current form unless pending", (folder) => {
     const sources = filesOf(folder)
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts"))
       .map((file) => readFileSync(join(ROOT, file), "utf8"));
-    const { layouts, invented } = check(sources, POSITIONS);
+    const { layouts, invented, old } = check(sources, POSITIONS);
     expect(layouts.length).toBeGreaterThan(0);
     expect(invented).toEqual([]);
+    // A pending layout must still be in the old form, so the list cannot go stale.
+    expect(old.length > 0).toBe(PENDING.includes(folder.split("/")[1]!));
   });
 
   it.each(folders)("%s has no theme and no style sheet", (folder) => {
@@ -95,9 +111,12 @@ describe("the contract of a settings layout", () => {
         static readonly ownCard = true;
         @uichild(HeadingModel.name, "ngx-decaf-section") override top!: string;
         @uislot(ListComponent, "main") list!: string;
+        @uislot(ListComponent, "main") left!: string;
+        @uislot(FooterModel) footer!: string;
         @uichild(FormModel.name, "ngx-decaf-crud-form") override main!: string;
       }
       @uimodel("ngx-decaf-crud-form") export class FormModel extends Model { @uielement("ngx-decaf-crud-field") url!: string; }
+      export class FooterModel extends Model { @uielement("ngx-decaf-button") status!: string; }
       export class UnusedModel extends Model { @uielement("ngx-decaf-button") free!: string; }`;
     const heading = `
       export class HeadingModel extends Model {
@@ -106,7 +125,8 @@ describe("the contract of a settings layout", () => {
       }`;
     expect(check([layout, heading], POSITIONS)).toEqual({
       layouts: ["PageModel"],
-      invented: ["PageModel.list", "HeadingModel.title"],
+      invented: ["PageModel.list", "HeadingModel.title", "FooterModel.status"],
+      old: ["PageModel.top", "PageModel.list", "PageModel.left", "PageModel.main"],
     });
   });
 });

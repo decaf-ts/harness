@@ -8,7 +8,7 @@
  * page draws no card.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
-import { uichild, uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
+import { uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
 import {
   DcfCrudFieldComponent,
   DcfIconComponent,
@@ -97,7 +97,7 @@ export class ProviderFormModel extends Model {
     super(args);
   }
 
-  @uislot(DcfRendererComponent, "main", PROVIDER_FORM)
+  @uislot(DcfRendererComponent, PROVIDER_FORM)
   main!: string;
 }
 
@@ -113,16 +113,16 @@ export class ProviderDetailModel extends Model {
     super(args);
   }
 
-  @uislot(DcfHarnessProvidersPaneComponent, "main", { part: "header" })
+  @uislot(DcfHarnessProvidersPaneComponent, { part: "header" })
   top!: string;
 
-  @uichild(ProviderFormModel.name, "ngx-decaf-section", { breakpoint: "medium" })
+  @uislot(ProviderFormModel, { breakpoint: "medium" })
   main?: ProviderFormModel;
 
-  @uislot(DcfHarnessProvidersModelsComponent, "main")
+  @uislot(DcfHarnessProvidersModelsComponent)
   bottom!: string;
 
-  @uislot(DcfHarnessProvidersPaneComponent, "main", { part: "status" })
+  @uislot(DcfHarnessProvidersPaneComponent, { part: "status" })
   footer!: string;
 }
 
@@ -138,12 +138,12 @@ export class ProvidersBodyModel extends Model {
     super(args);
   }
 
-  @uislot(DcfHarnessProvidersListComponent, "main", undefined, { layout: 1 })
+  @uislot(DcfHarnessProvidersListComponent, {}, { layout: 1 })
   left!: string;
 
-  // The width goes on the `@uichild`: this model is drawn under `main`, and there the engine hands a
-  // `@uilayoutprop` of `main` to the first part instead of this one.
-  @uichild(ProviderDetailModel.name, "ngx-decaf-section", { breakpoint: "medium", col: 3 })
+  // The width goes in the props, not in a `@uilayoutprop`: this model is drawn under `main`, and there
+  // the engine hands a `@uilayoutprop` of `main` to the first part instead of this one.
+  @uislot(ProviderDetailModel, { breakpoint: "medium", col: 3 })
   main!: string;
 }
 
@@ -172,14 +172,13 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
     super(args);
   }
 
-  @uichild(ProvidersHeadingModel.name, "ngx-decaf-section", { flexMode: true, breakpoint: "medium" })
+  @uislot(ProvidersHeadingModel, { flexMode: true, breakpoint: "medium" })
   override top!: string;
 
-  // A `@uichild` replaces the class props of the linked model, so the frame and the columns are
-  // declared here. `theme.layout` reaches the grid and replaces the row gap of the section theme, so
+  // The frame and the columns of this position. `theme.layout` reaches the grid and replaces the row gap of the section theme, so
   // it gives that gap back, for the stacked columns. Then the library divider, in the border colour
   // of the theme (its own colour is a fixed light grey), hidden below the `@m` width of the columns.
-  @uichild(ProvidersBodyModel.name, "ngx-decaf-section", {
+  @uislot(ProvidersBodyModel, {
     framed: true,
     cols: 4,
     breakpoint: "medium",

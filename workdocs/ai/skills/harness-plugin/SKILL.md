@@ -325,7 +325,7 @@ Slots and panels: "Where each side registers", at the top.
   `@decaf-ts/harness-terminal/ui`. A decorated model with no component serves only the settings page (skill `harness-settings`).
 - **Same word, other thing.** `@uislot` and the regions `shell.top`, `shell.main`, `shell.bottom`, `shell.footer`, `shell.right` and
   `shell.absolute` (`src/ui/slots`, filled by `src/frontend/src/app/services/page-slots.service.ts`) are how a page puts its own parts in the
-  shell. A plugin never asks for one of them.
+  shell. A plugin never asks for one of them: in a settings layout `@uislot` only fills a position of the section (skill `harness-settings`).
 - **Catalogue of the server.** `@panel`, `@page`, `@flow`, `@theme` and `@locale` on classes the `entry` exports are published in
   `GET /plugins/ui-contributions`, read by `src/frontend/src/app/plugins/plugin-activity.provider.ts`. Its slots start with `sidebar`, `dock`,
   `chat-region`, `pages` or `desktop.overlay`, and the application draws none of them by itself: only the `settings` list is used, by the

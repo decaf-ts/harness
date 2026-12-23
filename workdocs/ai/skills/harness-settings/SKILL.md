@@ -24,7 +24,7 @@ Before writing, load `decaf-angular`, `decaf-angular-renderer` (`references/deco
 
 1. One settings model per plugin. A page that is only one form gives `settings`, never `layout`.
 2. A layout extends `HarnessLayoutModel`. Its properties are only its positions, and the models inside it, which extend `Model`, use the same six names: `top` title, text and buttons; `left` list; `main` form or content; `right` last column or last button; `bottom` what follows the body; `footer` status.
-3. Columns are declared in the model: `cols` on the library section or layout, and the width on each part: `@uilayoutprop` on a `@uielement`, `{ layout: 1 }` on a `@uislot`, `col` in the props of a `@uichild`. No grid or flex class, `theme.ts` or SCSS arranges the page, and `ui/layout/` holds none.
+3. Columns are declared in the model: `cols` on the library section or layout, and the width on each part: `@uilayoutprop` on a `@uielement`, `{ layout: 1 }` or `col` in the props on a `@uislot`. No grid or flex class, `theme.ts` or SCSS arranges the page, and `ui/layout/` holds none.
 4. Title, text, button and card are library components: `@uielement`, `@uionclick` with a handler, `framed: true`. A component of ours is only for a part the library lacks, as a list with its own behaviour: one per part.
 5. Tabs outside the cards, the title above its card, one card per group.
 
@@ -32,6 +32,7 @@ Before writing, load `decaf-angular`, `decaf-angular-renderer` (`references/deco
 |:--|:--|
 | `heading`, `card`, `columns`, `providers`, `detail` | `top`, `main`, `left`, `main` of the model inside |
 | `class="grid grid-cols-4"` in a template or theme | `cols: 4` on the section, `{ layout: 1 }` on the list, `col: 3` on the detail |
+| `@uichild(Model.name, ...)` or `@uislot(X, "main")` on `top` | `@uislot(Model)`, `@uislot(X)` |
 | `main` = one component that draws title, buttons, card and rows | `top` = a model of library components, `main` = a framed section, our component draws only the rows |
 
 `tests/unit/structure/settings-layouts.test.ts` checks the names and the folder. Skeleton to copy: [layout](./references/layout.md).
