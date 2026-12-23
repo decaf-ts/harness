@@ -59,12 +59,11 @@ export class BrowserSpeech {
   private done?: () => void;
 
   /**
-   * @description Starts listening
-   * @param {string} language - BCP-47 tag.
-   * @param {BrowserSpeechListener} listener - what hears the text and the end.
+   * @description The recognition of this browser; asked before anything is opened for it
+   * @return the constructor of the browser.
    * @throws {VoiceCaptureError} `notSecure` or `noRecognition`.
    */
-  start(language: string, listener: BrowserSpeechListener): void {
+  static api(): new () => SpeechApi {
     assertSecureContext();
     const scope = globalThis as unknown as {
       SpeechRecognition?: new () => SpeechApi;
@@ -72,7 +71,17 @@ export class BrowserSpeech {
     };
     const Api = scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
     if (!Api) throw new VoiceCaptureError("noRecognition");
-    const api = new Api();
+    return Api;
+  }
+
+  /**
+   * @description Starts listening
+   * @param {string} language - BCP-47 tag.
+   * @param {BrowserSpeechListener} listener - what hears the text and the end.
+   * @throws {VoiceCaptureError} `notSecure` or `noRecognition`.
+   */
+  start(language: string, listener: BrowserSpeechListener): void {
+    const api = new (BrowserSpeech.api())();
     let failure: VoiceCaptureError | undefined;
     let restarts = 0;
     let listened = false;

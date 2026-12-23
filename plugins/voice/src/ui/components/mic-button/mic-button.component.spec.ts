@@ -348,6 +348,23 @@ describe("the voice mic button", () => {
     cancelButton().click();
     await tick();
 
+    // A denied permission starts no recognition.
+    const recognitions = browser.speeches.length;
+    browser.getUserMedia.mockRejectedValueOnce({ name: "NotAllowedError" });
+    await record();
+    expect(bar()).toBeNull();
+    expect(browser.speeches).toHaveLength(recognitions);
+    expect(tooltip()).toContain("voice.capture.denied");
+
+    // A browser without recognition is asked for no microphone.
+    const calls = browser.getUserMedia.mock.calls.length;
+    const recognition = (globalThis as { SpeechRecognition?: unknown }).SpeechRecognition;
+    vi.stubGlobal("SpeechRecognition", undefined);
+    await record();
+    expect(tooltip()).toContain("voice.capture.noRecognition");
+    expect(browser.getUserMedia).toHaveBeenCalledTimes(calls);
+    vi.stubGlobal("SpeechRecognition", recognition);
+
     browser.getUserMedia.mockRejectedValueOnce({ name: "NotReadableError" });
     await record();
     expect(bar()).not.toBeNull();

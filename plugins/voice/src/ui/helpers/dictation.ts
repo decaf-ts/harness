@@ -99,6 +99,8 @@ export class DictationRun {
     };
     try {
       if (options.engine === "browser") {
+        // A browser that cannot recognise is asked for no microphone (DSH `MicButton.tsx`).
+        BrowserSpeech.api();
         const meter = new VoiceRecorder();
         this.recorder = meter;
         try {
