@@ -61,6 +61,8 @@ describe("the models and the quota of a CLI, in the built server", () => {
 
   it("C13 asks the program without a message", async () => {
     await start();
+    // Off, the quota starts nothing.
+    await putJson(route(), { on: true });
     fake.forget();
     const answer = await request<any>(route("/usage"));
     expect(answer.status).toBe(200);
@@ -87,6 +89,8 @@ describe("the models and the quota of a CLI, in the built server", () => {
     ];
     fake.set({ login: null });
     await start();
+    // Off, the quota starts no process to learn that it is signed out.
+    await putJson(route(), { on: true });
     expect(await both()).toEqual([409, 409]);
     await server!.close();
     await start(EMPTY_SEARCH_PATH);

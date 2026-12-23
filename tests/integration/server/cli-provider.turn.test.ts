@@ -32,10 +32,13 @@ describe("a conversation with a CLI, in the built server", () => {
     await removeDir(root);
   });
 
-  /** Starts the server with the CLI on, and gives a conversation in a workspace. */
+  /**
+   * Starts the server with the CLI on, a process for each message, and gives a conversation in a
+   * workspace. `cli-provider.live.test.ts` has the process that stays open.
+   */
   const conversation = async (): Promise<string> => {
     server = await startServer(root, { PATH: fake.searchPath, HOME: join(root, "home") });
-    expect((await putJson(`${server.url}/cli/claude`, { on: true })).status).toBe(200);
+    expect((await putJson(`${server.url}/cli/claude`, { on: true, way: "turn" })).status).toBe(200);
     const made = await postJson<{ workspace: { workspaceId: string } }>(`${server.url}/workspaces`, {
       path: realpathSync(join(root, "project")),
     });

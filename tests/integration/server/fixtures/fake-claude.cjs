@@ -41,7 +41,8 @@ const answers = {
 
 /**
  * Answers one message with `state.turn`: its session, its text and its tokens. With `hang`, it
- * starts a child in its group, writes it in `fake-calls.jsonl` and never ends the answer.
+ * starts a child in its group, writes it in `fake-calls.jsonl` and never ends the answer. With
+ * `stall`, the program never answers the start of the Agent SDK: it stays starting.
  */
 function answer() {
   const { session = "fake-session", text = "one", hang } = state.turn ?? {};
@@ -80,6 +81,7 @@ function stream() {
     .on("line", (line) => {
       appendFileSync(join(__dirname, "fake-input.jsonl"), `${line}\n`);
       const message = JSON.parse(line);
+      if (state.turn?.stall) return;
       if (message.type === "user") return answer();
       if (message.type !== "control_request") return;
       const response = {
