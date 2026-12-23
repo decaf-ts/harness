@@ -784,15 +784,9 @@ export function buildOpenAiRequestBody(
     messages.push({ role: "system", content: request.system });
   }
   for (const message of request.messages ?? []) {
-    const wire = serializeMessage(message, request.includeReasoningContent === true);
-    // an answer that kept only its reasoning, which is not sent, has nothing to say
-    const empty =
-      wire["role"] === "assistant" &&
-      wire["content"] === "" &&
-      !wire["tool_calls"] &&
-      !wire["reasoning_content"] &&
-      !wire["prefix"];
-    if (!empty) messages.push(wire);
+    messages.push(
+      serializeMessage(message, request.includeReasoningContent === true)
+    );
   }
 
   const effort = request.reasoning?.effort;

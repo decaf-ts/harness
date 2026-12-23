@@ -90,14 +90,36 @@ describe("a tool call cut by the output token limit", () => {
     expect(JSON.stringify(await sessions.deriveMessages(sessionId))).not.toContain("toolCalls");
   });
 
-  it("leaves an answer that kept only reasoning out of the next openai-completions request", () => {
-    const body = buildOpenAiRequestBody({ provider: "cut", baseUrl: "https://provider.invalid", model: "m" }, {
-      messages: [
-        { id: "u", role: "user", content: "write it" },
-        { id: "a", role: "assistant", content: [{ type: "reasoning", text: "so" }], reasoningContent: "so" },
-        { id: "v", role: "user", content: "again" },
-      ],
+  it("sends an answer of only reasoning as openai-completions always did", () => {
+    const thought = (id: string): any => ({
+      id,
+      role: "assistant",
+      content: [{ type: "reasoning", text: "so" }],
+      reasoningContent: "so",
     });
-    expect((body["messages"] as Array<{ role: string }>).map((message) => message.role)).toEqual(["user", "user"]);
+    const sent = (messages: any[]): unknown =>
+      buildOpenAiRequestBody({ provider: "p", baseUrl: "https://provider.invalid", model: "m" }, { messages })["messages"];
+    const ask = { id: "u", role: "user" as const, content: "write it" };
+    const again = { id: "v", role: "user" as const, content: "again" };
+    const user = (content: string): unknown => ({ role: "user", content });
+    const empty = { role: "assistant", content: "" };
+
+    expect(sent([ask, thought("a"), again])).toEqual([user("write it"), empty, user("again")]);
+    const call = { id: "c1", name: "write", arguments: "{}" };
+    expect(
+      sent([
+        ask,
+        { id: "a", role: "assistant", content: "", toolCalls: [call] },
+        { id: "t", role: "tool", toolCallId: "c1", content: "written" },
+        thought("b"),
+        again,
+      ])
+    ).toEqual([
+      user("write it"),
+      { role: "assistant", content: "", tool_calls: [{ id: "c1", type: "function", function: { name: "write", arguments: "{}" } }] },
+      { role: "tool", content: "written", tool_call_id: "c1" },
+      empty,
+      user("again"),
+    ]);
   });
 });
