@@ -1,15 +1,16 @@
 /**
  * @module harness-providers/ui/layout/ProvidersLayoutModel
  * @description Layout of the providers section of the settings.
- * @summary Title, text and two buttons, then one framed section with two positions: the providers on
- * the left and the selected one on the right (header, the model `CustomProvider` as a form, models
- * and save notice). The section brings its own frame, so the settings page draws no card.
+ * @summary Every property is named after a position of the layout contract (`HarnessLayoutModel`):
+ * `top` is the title, text and two buttons; `main` is one framed section of two columns, the providers
+ * on the `left` and the selected one in its `main` (`top` header, `main` the model `CustomProvider` as
+ * a form, `bottom` models, `footer` save notice). The section brings its own frame, so the settings
+ * page draws no card.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uichild, uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
 import {
   DcfCrudFieldComponent,
-  DcfLayoutComponent,
   DcfPasswordFieldComponent,
   DcfRendererComponent,
   DcfSectionComponent,
@@ -27,7 +28,9 @@ const REFRESH_ICON =
   '<use href="assets/icons-sprites.svg#tabler-refresh"></use></svg>';
 
 /**
- * @description Title, text and buttons over the card
+ * @description Title, text and buttons over the frame
+ * @summary `left` the title, `main` the refresh button, `right` the add button, `bottom` the text. The
+ * handler of the buttons receives the name of the position.
  * @class ProvidersHeadingModel
  * @extends Model
  */
@@ -44,7 +47,7 @@ export class ProvidersHeadingModel extends Model {
     ariaLevel: "2",
   })
   @uilayoutprop("expand", 1)
-  title!: string;
+  left!: string;
 
   // Icon only: the library button translates the name, its icon component does not.
   @uielement("ngx-decaf-button", {
@@ -56,7 +59,7 @@ export class ProvidersHeadingModel extends Model {
   })
   @uionclick(() => ProvidersHeadingHandler)
   @uilayoutprop("auto", 1)
-  refresh!: string;
+  main!: string;
 
   @uielement("ngx-decaf-button", {
     label: "harness.ai.providers.addProvider",
@@ -66,17 +69,17 @@ export class ProvidersHeadingModel extends Model {
   })
   @uionclick(() => ProvidersHeadingHandler)
   @uilayoutprop("auto", 1)
-  add!: string;
+  right!: string;
 
   @uielement("ngx-decaf-card-description", {
     content: "harness.ai.providers.intro",
     translatable: true,
   })
   @uilayoutprop("full", 2)
-  intro!: string;
+  bottom!: string;
 }
 
-// The two inner models extend `Model`, not the layout base: a slot declared on a subclass of the
+// The inner models extend `Model`, not the layout base: a slot declared on a subclass of the
 // base also shows in every other subclass of it.
 /**
  * @description The form of the selected provider
@@ -93,11 +96,11 @@ export class ProviderFormModel extends Model {
   }
 
   @uislot(DcfRendererComponent, "main", PROVIDER_FORM)
-  form!: string;
+  main!: string;
 }
 
 /**
- * @description The selected provider: header, form, models and save notice
+ * @description The selected provider: `top` header, `main` form, `bottom` models, `footer` save notice
  * @class ProviderDetailModel
  * @extends Model
  */
@@ -109,63 +112,41 @@ export class ProviderDetailModel extends Model {
   }
 
   @uislot(DcfHarnessProvidersPaneComponent, "main", { part: "header" })
-  header!: string;
+  top!: string;
 
   @uichild(ProviderFormModel.name, "ngx-decaf-section", { breakpoint: "medium" })
-  form?: ProviderFormModel;
+  main?: ProviderFormModel;
 
   @uislot(DcfHarnessProvidersModelsComponent, "main")
-  models!: string;
+  bottom!: string;
 
   @uislot(DcfHarnessProvidersPaneComponent, "main", { part: "status" })
-  status!: string;
+  footer!: string;
 }
 
 /**
- * @description The framed section: providers on the left, the selected one on the right
- * @class ProvidersCardModel
+ * @description The two columns: the providers on the `left`, the selected one in `main`
+ * @class ProvidersBodyModel
  * @extends Model
  */
-@uilayout("ngx-decaf-layout", 4)
+@uilayout("ngx-decaf-section", 4)
 @model()
-export class ProvidersCardModel extends Model {
-  constructor(args: ModelArg<ProvidersCardModel> = {}) {
+export class ProvidersBodyModel extends Model {
+  constructor(args: ModelArg<ProvidersBodyModel> = {}) {
     super(args);
   }
 
   @uislot(DcfHarnessProvidersListComponent, "main", undefined, { layout: 1 })
-  providers!: string;
+  left!: string;
 
-  @uichild(ProviderDetailModel.name, "ngx-decaf-section", { breakpoint: "medium" })
-  @uilayoutprop(3)
-  detail!: string;
+  // The width goes on the `@uichild`: this model is drawn under `main`, and there the engine hands a
+  // `@uilayoutprop` of `main` to the first part instead of this one.
+  @uichild(ProviderDetailModel.name, "ngx-decaf-section", { breakpoint: "medium", col: 3 })
+  main!: string;
 }
 
 /**
- * @description The frame around the two columns
- * @summary A `@uichild` replaces the class props of the linked model, so the column count, the
- * breakpoint and the gap are declared here; `dcf-grid-divider` of the library draws the line.
- * @class ProvidersFrameModel
- * @extends Model
- */
-@uilayout("ngx-decaf-section", 1)
-@model()
-export class ProvidersFrameModel extends Model {
-  constructor(args: ModelArg<ProvidersFrameModel> = {}) {
-    super(args);
-  }
-
-  @uichild(ProvidersCardModel.name, "ngx-decaf-layout", {
-    cols: 4,
-    breakpoint: "medium",
-    gap: "small",
-    className: "dcf-grid-divider",
-  })
-  columns?: ProvidersCardModel;
-}
-
-/**
- * @description Providers section
+ * @description Providers section: `top` the heading, `main` the framed columns
  * @class ProvidersLayoutModel
  * @extends HarnessLayoutModel
  */
@@ -177,7 +158,6 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
   // Components drawn by name: listed here, the build keeps them.
   static ngxProviders = [
     DcfSectionComponent,
-    DcfLayoutComponent,
     DcfCrudFieldComponent,
     DcfPasswordFieldComponent,
     DcfHarnessProvidersListComponent,
@@ -190,8 +170,18 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
   }
 
   @uichild(ProvidersHeadingModel.name, "ngx-decaf-section", { flexMode: true, breakpoint: "medium" })
-  heading?: ProvidersHeadingModel;
+  override top!: string;
 
-  @uichild(ProvidersFrameModel.name, "ngx-decaf-section", { framed: true, breakpoint: "medium" })
-  card?: ProvidersFrameModel;
+  // A `@uichild` replaces the class props of the linked model, so the frame and the columns are
+  // declared here. `theme.layout` reaches the grid: the library divider, in the border colour of the
+  // theme (its own colour is a fixed light grey).
+  @uichild(ProvidersBodyModel.name, "ngx-decaf-section", {
+    framed: true,
+    cols: 4,
+    breakpoint: "medium",
+    gap: "small",
+    centered: false,
+    theme: { layout: "dcf-grid-divider [&>*::before]:border-[var(--dcf-harness-color-border)]!" },
+  })
+  override main!: string;
 }

@@ -189,6 +189,10 @@ describe('providers settings', () => {
     const columns = [...grid.children];
     expect(grid.tagName).toBe('NGX-DECAF-GRID');
     expect(grid.classList).toContain('dcf-grid-divider');
+    // The library line, in the border colour of the theme; the frame is the section around the grid.
+    expect(grid.classList).toContain('[&>*::before]:border-[var(--dcf-harness-color-border)]!');
+    expect(grid.closest('ngx-decaf-section')!.firstElementChild!.classList).toContain('border');
+    expect(grid.classList).not.toContain('items-center');
     expect(columns.map((item) => item.tagName)).toEqual(['NGX-DECAF-COL', 'NGX-DECAF-COL']);
     expect(columns[0]).toBe(column);
     expect(columns[0].classList).toContain('dcf-width-1-4@m');
