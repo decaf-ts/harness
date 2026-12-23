@@ -68,6 +68,11 @@ export class DcfHarnessSettingsPageComponent implements IDecafComponent {
   readonly page = input("settings");
   /** Tabs of the section; without them the template is drawn once. */
   readonly tabs = input<readonly IHarnessSettingsTab[] | undefined>();
+  /**
+   * Whether the section brings its own card: the page then draws neither the card nor its title,
+   * only the container. Tabs need the card, so they are ignored with it.
+   */
+  readonly bare = input(false);
   /** Index of the open tab. */
   readonly activeIndex = model(0);
   /** Content of the section or of one tab; its implicit context is the tab. */

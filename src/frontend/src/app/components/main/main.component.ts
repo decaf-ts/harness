@@ -356,6 +356,17 @@ export class MainComponent {
       : undefined;
   });
 
+  /**
+   * Whether the section on screen brings its own card: its layout model says so with a static
+   * `ownCard`. The states `main` draws itself keep the card of the page.
+   */
+  protected readonly ownCard = computed<boolean>(
+    () =>
+      !!this.resolvedComponent() &&
+      !this.resolvedState() &&
+      !!(this.resolvedComponentInputs()?.["model"]?.constructor as { ownCard?: boolean } | undefined)?.ownCard
+  );
+
   /** Persists the submitted values, reading the page store when `model` carries a page key. */
   private readonly resolvedSave = computed<SettingsSave | undefined>(() => {
     const key = this.model();
