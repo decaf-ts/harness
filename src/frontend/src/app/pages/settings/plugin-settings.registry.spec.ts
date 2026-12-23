@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandsLayoutModel } from '@decaf-ts/harness-commands/ui';
-import { ProvidersLayoutModel } from '@decaf-ts/harness-providers/ui';
+import { ProvidersTabsLayoutModel } from '@decaf-ts/harness-providers/ui';
 import { GitSettings } from '@decaf-ts/harness-git/ui';
 import { DEFAULT_TERMINAL_SETTINGS, TerminalSettings } from '@decaf-ts/harness-terminal/ui';
 import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
@@ -123,7 +123,7 @@ describe('providers settings section', () => {
     expect(entry.model).toBeUndefined();
     expect(entry.save).toBeUndefined();
     const values = await entry.load!({} as never);
-    expect(values['model']).toBeInstanceOf(ProvidersLayoutModel);
+    expect(values['model']).toBeInstanceOf(ProvidersTabsLayoutModel);
   });
 });
 

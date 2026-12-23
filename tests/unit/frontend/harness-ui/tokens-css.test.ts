@@ -560,8 +560,15 @@ describe("[C1] angular.json styles and compiled cascade order", () => {
       "../ui/harness/styles/variables.css",
       "src/global.scss",
       "src/theme/variables.scss",
+      // The only for-angular entry: the ApexCharts component override the
+      // usage charts draw with (`@harness/usage`, plugins/usage/src/ui).
+      "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss",
     ]);
-    expect(styles.some((entry) => entry.includes("for-angular"))).toBe(false);
+    expect(
+      styles.filter(
+        (entry) => entry.includes("for-angular") && !entry.includes("apexcharts")
+      )
+    ).toEqual([]);
   });
 
   it("compiles for-angular primaries, then harness tokens, then mapped overrides in order", () => {
