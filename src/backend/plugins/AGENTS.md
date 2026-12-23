@@ -1,4 +1,4 @@
-# AGENTS.md — `src/plugins`
+# AGENTS.md — `src/backend/plugins`
 
 Plugin subsystem of the harness: the manifest contract, the loader, the
 built-in profile bundles, and the server contribution catalog. A harness plugin
@@ -402,12 +402,12 @@ that same process-level trust.
   messages) before logging or `PluginStatus` export.
 - The loader's methods are core `@service(...)` with trailing contextual args
   resolved via `logCtx(...)`; any harness-side service a plugin ships follows
-  the same decaf service conventions (see `src/core/AGENTS.md`).
+  the same decaf service conventions (see `src/backend/core/AGENTS.md`).
 
 ## Testing
 
 Tests live in the harness `tests/unit` + `tests/integration` tree (never
-inside `src/plugins/`), with `.test.ts` suffixes and `@decaf-ts/utils/tests`
+inside `src/backend/plugins/`), with `.test.ts` suffixes and `@decaf-ts/utils/tests`
 reporting helpers. They load the real `PluginLoaderService` over a real plugin
 `package.json` plus its built bundle (run `npm run build:plugins` first), boot
 real servers with the plugin allowlisted, and exercise effects end to end; the

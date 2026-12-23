@@ -92,7 +92,7 @@ committed releases and are not part of this verdict; the table uses each submodu
 - The published `0.24.0` tarball's `exports` keys are only `"."` and `"./user-requests"`; there is no
   `lib/esm/plugin` directory. The `./plugin` subpath **does not resolve** against npm `0.24.0`.
 - The harness consumes it heavily: **52** import specifiers for `@decaf-ts/ui-decorators/plugin` across
-  `src/`, `plugins/*`, and `harness-plugin-sdk/` (e.g. `src/plugins/contributions/ContributionRegistry.ts`,
+  `src/`, `plugins/*`, and `harness-plugin-sdk/` (e.g. `src/backend/plugins/contributions/ContributionRegistry.ts`,
   `plugins/gen-ui/src/shared/models/genui-settings.model.ts`, `harness-plugin-sdk/src/index.ts`). Imported
   symbols include `PLUGIN_API_VERSION`, `@panel`/`@page`/`@flow`/`@theme`/`@locale`, `collectPluginContributions`,
   `definePlugin`/`defineBundle`, `PluginContribution`, `PanelContribution`, `LocaleNamespaceContribution`,
@@ -102,7 +102,7 @@ committed releases and are not part of this verdict; the table uses each submodu
 
 - Local `master` is **2 commits past `v0.16.6`**, ending at `a5d8f9e "SAA-2210 phase 1: plugin API split"`.
   It adds `src/plugins/harness.ts` (670 lines, the backend-plugin manifest/context/host contract) and
-  re-exports it from `src/plugins/index.ts`.
+  re-exports it from `src/backend/plugins/index.ts`.
 - The published `0.16.6` **does** have a `./plugins` subpath, but that is the older BI-dashboard embed
   surface (`contract`, `kibana`, `superset`). Symbols the harness needs —
   `isBackendPluginContribution`, `isBackendPluginManifestEntry`, `BACKEND_PLUGIN_API_VERSION`,

@@ -1,9 +1,9 @@
-# AGENTS.md — `src/core`
+# AGENTS.md — `src/backend/core`
 
 Framework-free harness runtime used by the server, the CLI and the SDK. Core
 must not import `for-nest`, `for-angular`, `@angular/*`, any other `src/` folder
-except `src/shared`, or anything under `upstream/`; browser-safe code lives here
-and server-only adapters are loaded lazily. Pure contracts live in
+except `src/shared`, or anything under `upstream/`; server-only adapters are
+loaded lazily. No front-end file imports core. Pure contracts live in
 `src/shared/` so the Angular frontend can import them without the Node runtime.
 
 ## Module map
@@ -14,7 +14,7 @@ and server-only adapters are loaded lazily. Pure contracts live in
 | `registry/HarnessRegistry.ts` | Decaf service `harness-registry`. Locates capabilities `tools`, `llm`, `sessions`, `skills`, `prompts`, `agents`, `services`, `events` via explicit reversible registrations, provider stacks, or the service-key convention; owns replaceable core seams; publishes `registry/capability-registered` and seam-change notifications, and exposes a `describe()`/inspection snapshot. |
 | `registry/ReplaceableService.ts` | `ReplaceableService<T>` (reversible `replace`/`restore` proxy enforcing allowed seams) plus `REPLACEABLE_SEAM_KEYS` (`tools`, `prompts`, `llm`, `sessions`, `agents`), `PROTECTED_SEAM_KEYS` (guard/approval/secrets/credentials/evaluator/loader/config/audit/policy/creator-policy and aliases), `assertReplaceableSeamKey`, and `CoreSeamCapabilityError`. Protected seams can never be replaced by a plugin (D1). |
 | `session/models.ts` | Decorated `Session` (`harness_sessions`) and `SessionEvent` (`harness_session_events`), the open `SessionEventTypeRegistry` (`sessionEventTypes`), and the `LlmMessage` projection helpers. |
-| `config.ts` | `HarnessServerEnvironment`/`env` — immutable `Environment.accumulate` config (`harness`, `persistence`, `logging`, `plugins`), `resolveToolGuardMode()`, and the path/array helpers. Consumed by `src/server`, `src/plugins` and `src/cli`; it owns the environment shape and the harness home/persistence path rules. |
+| `config.ts` | `HarnessServerEnvironment`/`env` — immutable `Environment.accumulate` config (`harness`, `persistence`, `logging`, `plugins`), `resolveToolGuardMode()`, and the path/array helpers. Consumed by `src/backend/server`, `src/backend/plugins` and `src/backend/cli`; it owns the environment shape and the harness home/persistence path rules. |
 | `session/SessionLogService.ts` | Decaf service `harness-sessions`. Append-only log with monotonic per-session `seq` that never replaces an event, also with a second process on the data root (`persistence/fsStore.ts`), fs/RAM persistence switch, `createSession`/`getSession`/`history`/`deriveMessages`, live `session/event` broadcast; exposes `sessionData` plus state/projection registration and read methods, and drives registered folds before dispatch. |
 | `session/stateMap.ts` | `SessionStateRegistry`, the incremental State Map. One cell per registered key and data view, lazily folded then advanced one event at a time; reference-counted key registration, stop-at-prefix `apply` failures with `meta.error`, `SESSION_STATE_VERSION_CONFLICT`/`SESSION_STATE_LOG_GAP`/`SESSION_STATE_INVALID_PERSISTED_FORM`, released-key frozen reads, and `stateVersion`+`stateSchema` checkpoint row decode/restore. |
 | `session/projectionRegistry.ts` | `SessionProjectionRegistry`, the publication layer over the State Map. Wraps each fold with an optional client-facing wire and publishes one frame per driven event at the log watermark; first driven event publishes, host-only units never publish, stopped units publish nothing, `summaryKeys()` selects summary units. |
@@ -39,7 +39,7 @@ and server-only adapters are loaded lazily. Pure contracts live in
 | `skills/SkillCatalogPublisher.ts` | Decaf service `harness-skill-catalog`. On `agent/pre-step` appends one initial `skills/catalog-update` (user-role message carrying the model-invocable catalog, capped descriptions and the incomplete-discovery warning) before the first request of a session when a model-invocable skill exists or discovery is incomplete; seeds one SHA-256 catalog digest per active agent session (`agent/created`) and, on `skills/change`, appends a durable replacement `skills/catalog-update` (`complete`, `initial`) to every session whose digest changed; no-op invalidations are suppressed by the digest. |
 | `skills/SkillInvocationService.ts` | Decaf service `harness-skill-invocation`. Listens on `user/message`; a leading `/name` naming a user-invocable, non-excluded skill (and not a host command) appends one durable `developer/message` with a `user`-role `<skill_content>` block and `source: { kind: "skill", name }`. |
 | `context.ts` | Shared `HarnessContext` alias and the synchronous `withHarnessContext(...)` helper used by service methods that must log without awaiting `logCtx`. |
-| `../shared/` | Pure contracts consumed by core: `HarnessError` (500), `SessionNotFoundError` (404), `ToolExecutionError`, `LlmServiceError` (503), `PluginLoadError`, `asHarnessError`, the `Session`/`SessionEvent` models and event-type registry, and the token/statistics projections. Shared imports no `node:*`, Nest or Angular. |
+| `../../shared/` | Pure contracts consumed by core: `HarnessError` (500), `SessionNotFoundError` (404), `ToolExecutionError`, `LlmServiceError` (503), `PluginLoadError`, `asHarnessError`, the `Session`/`SessionEvent` models and event-type registry, and the token/statistics projections. Shared imports no `node:*`, Nest or Angular. |
 All capability services follow the same `@service`, `logCtx`, and `BaseError`
 conventions.
 

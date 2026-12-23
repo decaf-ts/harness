@@ -18,7 +18,7 @@
 
 ## What stays outside
 
-- The logo and favicon images, their versions and `/branding/:target`: `src/server`.
+- The logo and favicon images, their versions and `/branding/:target`: `src/backend/server`.
 - The theme and palette services and the mode buttons: `src/ui/harness`.
 - `HarnessPreferencesService` (`@harness/ui`): the store the chat, shell and sidebar read. The core names
   the values it reads in `HarnessGeneralValues`, checked against the model where `HarnessApiClient` gives it the defaults (`generalDefaults`).

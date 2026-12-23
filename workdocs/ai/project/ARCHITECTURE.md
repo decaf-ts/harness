@@ -35,7 +35,7 @@ session/job frames back to the browser; SDK clients spawn the JSON-RPC stdio ser
 | guards (security) | host fence + CORS + bearer token | business logic | bootstrap.ts:1783-1801, 899-981; events.controller.ts:83-86 |
 | controllers | sessions REST + SSE endpoints | persistence writes | events.controller.ts:39-121, 123-158 |
 | sessions-api | REST use-cases; sendMessage -> runTurn | storage layout | SessionsApiService.ts:109, 522, 623 |
-| sse (messagebus) | session + job frames | durability | src/server/events/sse.ts:56-159 |
+| sse (messagebus) | session + job frames | durability | src/backend/server/events/sse.ts:56-159 |
 | agent-loop | per step: assemble -> stream -> tools; append turn/step events | provider HTTP | AgentLoopService.ts:491-599, 610-678, 698-819 |
 | tools | guard ask/auto/never + sandboxed built-ins; append tool results | provider HTTP | ToolRegistry.ts:392-443, 76-128, 607 |
 | llm | provider selection + OpenAI-style streaming | session durability | LlmSelector.ts:671, 823; LlmService.ts:1851-1919 |

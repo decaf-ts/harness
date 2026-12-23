@@ -17,8 +17,8 @@
 
 | Debt item | Why it exists | Where | Risk if ignored | Suggested fix |
 |-----------|---------------|-------|-----------------|---------------|
-| bootstrap.ts monolith | every surface needs boot wiring | src/server/bootstrap.ts | churn magnet | extract modules |
-| Doc drift: AGENTS.md module map omits src/ui and lists 8 plugins vs 27 actual; provider set described differently in AGENTS.md (deepseek/custom/mock), README (deepseek/custom/mock), env (deepseek/custom/mock) vs 4 code classes | docs not kept current | AGENTS.md; README.md:47; .env.template:68-81; src/core/llm/ | agents follow stale map | file BUG (done: BUG-18-12-2026-01) + update docs |
+| bootstrap.ts monolith | every surface needs boot wiring | src/backend/server/bootstrap.ts | churn magnet | extract modules |
+| Doc drift: AGENTS.md module map omits src/ui and lists 8 plugins vs 27 actual; provider set described differently in AGENTS.md (deepseek/custom/mock), README (deepseek/custom/mock), env (deepseek/custom/mock) vs 4 code classes | docs not kept current | AGENTS.md; README.md:47; .env.template:68-81; src/backend/core/llm/ | agents follow stale map | file BUG (done: BUG-18-12-2026-01) + update docs |
 | Scan artifact .codebase-scan.txt sits in tracked dir workdocs/ai/project/ | scan default output path | workdocs/ai/project/.codebase-scan.txt | accidental commit | delete at commit time or ignore it |
 
 ### 3. Security Concerns
@@ -40,9 +40,9 @@
 
 | Area | Why fragile | Churn signal | Safe change strategy |
 |------|-------------|--------------|----------------------|
-| src/server/bootstrap.ts | monolith, highest churn (18x) | scan HIGH-CHURN | split + focused tests first |
-| src/server/module.ts | controller/module assembly (15x) | scan HIGH-CHURN | small, tested edits |
-| src/plugins/PluginLoaderService.ts + src/plugins/types.ts | loader + manifest contract (14x each) | scan HIGH-CHURN | contract changes need parity gates |
+| src/backend/server/bootstrap.ts | monolith, highest churn (18x) | scan HIGH-CHURN | split + focused tests first |
+| src/backend/server/module.ts | controller/module assembly (15x) | scan HIGH-CHURN | small, tested edits |
+| src/backend/plugins/PluginLoaderService.ts + src/backend/plugins/types.ts | loader + manifest contract (14x each) | scan HIGH-CHURN | contract changes need parity gates |
 | src/frontend/.../harness-api.client.ts | central client API (13x; HarnessApiClient :795, 15 callers) | scan HIGH-CHURN | keep transport contracts stable |
 
 ### 6. [ASK USER] Questions
@@ -52,5 +52,5 @@
 ### 7. Evidence
 
 - scan output (HIGH-CHURN, CODE METRICS, TODO sections)
-- src/server/bootstrap.ts; src/core/session/SessionLogService.ts; src/core/tools/ToolRegistry.ts
+- src/backend/server/bootstrap.ts; src/backend/core/session/SessionLogService.ts; src/backend/core/tools/ToolRegistry.ts
 - .gitignore; .env.template

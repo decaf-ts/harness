@@ -115,7 +115,7 @@ The recovery card is a separate `for-angular` contribution; it consumes
 | `src/bundle.ts` | Reversible registration of models, service, controller, and startup run. |
 | `src/contracts.ts` | Wire types, policy vocabulary, and the descriptor. |
 
-The core hook lives in `@decaf-ts/harness`'s `src/core/session/turnTracking.ts`
+The core hook lives in `@decaf-ts/harness`'s `src/backend/core/session/turnTracking.ts`
 (service key `harness-turn-tracking`); it marks turns in progress from durable
 `session/event` frames and projects interrupted tails from the session log.
 

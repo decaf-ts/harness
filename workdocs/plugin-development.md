@@ -4,7 +4,7 @@ This is the developer-facing plugin API for `@decaf-ts/harness`. It covers the
 package manifest, the authoring SDK, `BundleContext`, the extension points, the
 lifecycle, and the panel/slot model. For the surrounding architecture read
 [`workdocs/architecture.md`](./architecture.md); for code-adjacent invariants
-read `src/plugins/AGENTS.md` and `PARITY.md` §4.3.
+read `src/backend/plugins/AGENTS.md` and `PARITY.md` §4.3.
 
 ## What a plugin is
 
@@ -312,7 +312,7 @@ no plugin needs to describe its own surfaces twice.
 
 **HTTP route auth and reserved prefixes.** `registerRoute` and
 `registerController` are both served by `PluginHttpRegistry`
-(`src/plugins/PluginHttpRegistry.ts`), which runs before the Nest router. The
+(`src/backend/plugins/PluginHttpRegistry.ts`), which runs before the Nest router. The
 harness owns `/host`, `/sse`, and `/events`: an exact reserved root is rejected
 at registration (`PluginRouteError`, `400`), and a route under a reserved prefix
 is authenticated by the middleware because the REST guard exempts `/host` and
@@ -603,7 +603,7 @@ builds.
 - `PARITY.md` §1 — upstream admission mapping.
 - `PARITY.md` §4.3 — validated extension surfaces, panel/slot model, precedence.
 - `PARITY.md` §8 — Cordis gap-closure traceability (G-01…G-17, matrix rows 1–25).
-- `src/plugins/AGENTS.md` — loader, manifest, `BundleContext`, lifecycle,
+- `src/backend/plugins/AGENTS.md` — loader, manifest, `BundleContext`, lifecycle,
   trust model, and testing rules.
 - `harness-plugin-sdk/src/**` — SDK source and examples.
 - [Plugin catalog](./plugin-catalog.md) — every first-party package and what it

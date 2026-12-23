@@ -14,7 +14,7 @@ a registered workspace folder.
   `linux.desktop.ts`, `macos.apps.ts`, `windows.apps.ts`), icon resolution
   (`icons.ts`), launch-spec building (`launch-spec.ts`), the detached launcher
   (`launcher.ts`), the loopback decision (`loopback.ts`), `OpenWithService`
-  and `OpenWithController`. Backend code must not import `src/server`,
+  and `OpenWithController`. Backend code must not import `src/backend/server`,
   `src/frontend` or `src/ui`; discovery probes stay injectable.
 - The package ships no UI: the client split button, its `open-with-model.ts`
   helper and class map live in the harness `src/ui/harness/open-with/`.

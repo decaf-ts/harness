@@ -77,7 +77,7 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 
 ## Configuration
 
-The server environment is a single immutable `Environment.accumulate` shape defined at import time (`src/core/config.ts`, `HarnessServerEnvironment`). Every group is a domain and runtime overrides use the `GROUP__KEY` path format — keys are read from process environment variables (camelCase config keys map to their UPPER_SNAKE form). All values below are the built-in code defaults.
+The server environment is a single immutable `Environment.accumulate` shape defined at import time (`src/backend/core/config.ts`, `HarnessServerEnvironment`). Every group is a domain and runtime overrides use the `GROUP__KEY` path format — keys are read from process environment variables (camelCase config keys map to their UPPER_SNAKE form). All values below are the built-in code defaults.
 
 `npm run onboard` copies `.env.template` into `.env.local` rather than the code defaults: the shipped template currently sets `HARNESS__LLM__PROVIDER=custom` (with `HARNESS__LLM__BASE_URL=` empty and `HARNESS__LLM__API_KEY=` required) and `HARNESS__LLM__TIMEOUT_MS=3000000`, which override the code defaults below. A configured provider needs its base URL and its model; without them it is not listed.
 
@@ -475,7 +475,7 @@ Human approval mutations are human-only even on loopback. The approval broker (`
 
 Plugin controllers and runtime `ctx.registerRoute` descriptors are mounted before the Nest router. The harness reserves `/host`, `/sse`, and `/events`: a plugin cannot register an exact reserved root, and a plugin route mounted under a reserved prefix is authenticated by the plugin middleware itself because the REST guard exempts `/host` and the stream guard owns `/sse`/`/events`. Plugin routes accept a bearer `HARNESS__AUTH__TOKEN` or the host token (`HARNESS__HOST__TOKEN`, which falls back to `HARNESS__AUTH__TOKEN`); on a reserved path the desktop session secret is also accepted through the `x-harness-desktop-secret` header (configured with `HARNESS__HOST__DESKTOP_SECRET` or `HARNESS__HOST__DESKTOP__SECRET`). When no token is configured and the server is bound to loopback, non-reserved plugin routes are open, but a reserved path requires the desktop secret as soon as one is configured; a non-loopback bind without a token rejects every plugin route with `401`. A browser CORS preflight (`OPTIONS` with no registered route) passes through, while an explicit plugin `options` route authenticates like any other method. Disabling a plugin makes its runtime route and gated controller answer `404` on the next request, without a restart; the controller gate matches request paths case-insensitively (Nest/Express routing is case-insensitive), so a mixed-case prefix cannot leak a disabled plugin's routes.
 
-Host surface credentials (resolved by `src/server/host/config.ts`):
+Host surface credentials (resolved by `src/backend/server/host/config.ts`):
 
 | Variable | Purpose |
 |:--|:--|
@@ -816,7 +816,7 @@ Manifest capabilities are validated against `PLUGIN_CAPABILITIES` (`panels`, `mo
 
 Activation is **allowlist-only** with disabled-wins precedence: the effective boot allowlist is `(plugins.enabled ∪ patch.plugins.enable) − plugins.disabled − patch.plugins.disable`, excluding uninstalled names, folded before `activateAll()`. Boot activates a discovered plugin only when its package name is in that effective allowlist, or when an operator explicitly enables it at runtime through `POST /plugins/:id/enable` (or the patch overlay's `plugins.enable`). Install-time presence in the dependency tree is not consent, so a transitive dependency that declares a harness manifest is discovered but never auto-executed. Boot `plugins.disabled` is the immutable operator kill-switch and wins over every enable source, including the patch overlay and runtime enable; the patch overlay's `plugins.disable` is a persisted boot kill-switch folded into the loader's trust state before `activateAll()`, so those packages are never resolved, imported, or registered.
 
-**Runtime HTTP routes and models.** Besides a Nest controller, a bundle can add a plain HTTP route with `ctx.registerRoute({ method, path, handler })`. The gateway (`src/plugins/PluginHttpRegistry.ts`) mounts it before the framework router, so it can be added or removed while the server is running; a route whose owning plugin is disabled answers `404` on the next request. Plugin Nest controllers (`ctx.registerController`) and persisted models (`ctx.registerModel`) mount **live at any point in the plugin lifecycle** through the same gateway, including their generated for-nest REST routes on disable/enable/update (no `@routePrefix` needed). Plugin routes are intentionally not part of the static OpenAPI/Swagger document; enumerate them with `harness_inspect` (`provider: "routes"`) or `GET /plugins`. `/host`, `/sse`, and `/events` are reserved: an exact reserved root is rejected at registration, and a route under one of those prefixes is authenticated by the plugin middleware (see [Transport security](#transport-security)). See [`plugin-development.md`](./plugin-development.md#bundlecontext) for the descriptor shape.
+**Runtime HTTP routes and models.** Besides a Nest controller, a bundle can add a plain HTTP route with `ctx.registerRoute({ method, path, handler })`. The gateway (`src/backend/plugins/PluginHttpRegistry.ts`) mounts it before the framework router, so it can be added or removed while the server is running; a route whose owning plugin is disabled answers `404` on the next request. Plugin Nest controllers (`ctx.registerController`) and persisted models (`ctx.registerModel`) mount **live at any point in the plugin lifecycle** through the same gateway, including their generated for-nest REST routes on disable/enable/update (no `@routePrefix` needed). Plugin routes are intentionally not part of the static OpenAPI/Swagger document; enumerate them with `harness_inspect` (`provider: "routes"`) or `GET /plugins`. `/host`, `/sse`, and `/events` are reserved: an exact reserved root is rejected at registration, and a route under one of those prefixes is authenticated by the plugin middleware (see [Transport security](#transport-security)). See [`plugin-development.md`](./plugin-development.md#bundlecontext) for the descriptor shape.
 
 ### Trust model
 
@@ -1482,7 +1482,7 @@ but leaves sessions, workflows, tasks, and their own events untouched.
 
 **Retention and exposure.** `AuditEntry` and `InboxItem` are registered for
 persistence but kept off the generated for-nest CRUD surface
-(`src/server/module.ts` `controllerExposure`), so there is no generated
+(`src/backend/server/module.ts` `controllerExposure`), so there is no generated
 create/update/delete route for `harness_audit_entries` or `harness_inbox_items`;
 the audit trail stays append-only over HTTP and both models are read (and, for
 inbox, advanced) only through the plugin controllers above. Each projection
@@ -1670,7 +1670,7 @@ At boot the server reads `~/.decaf-harness/harness.patch.json` (disable with `pa
 
 ## AI plane: providers, routing, and cost
 
-The AI-specific layer is harness-owned (`src/core/ai` and `src/core/cost`); it is
+The AI-specific layer is harness-owned (`src/backend/core/ai` and `src/backend/core/cost`); it is
 never part of `integrations`. It adds provider/model/pricing metadata, a
 routing-and-fallback resolver, and a per-call cost ledger on top of the existing
 `BaseLlmService`/`LlmClient.stream` seam.
@@ -1791,7 +1791,7 @@ sources (trimmed, deduplicated, configured first) and has no catalogue default;
 the active provider descriptor carries `active: true` while every other
 descriptor omits it. Generated `/secrets` CRUD and statement routes are
 suppressed by default (`controllerExposure.Secret = false` in
-`src/server/module.ts`), so stored API keys are not exposed through generic
+`src/backend/server/module.ts`), so stored API keys are not exposed through generic
 model routes; manage them through the routes above and credential bindings,
 which return reference tokens only.
 
@@ -1924,7 +1924,7 @@ HARNESS__AI__COST=false     # disable cost collection; runs keep working
 
 **Budgets and caps.** `BudgetService` persists a company or project budget in
 the settings document (`values.budget`) and folds the cost ledger into an
-effective view (`src/server/models/budget.model.ts`). `GET /ai/budget` returns
+effective view (`src/backend/server/models/budget.model.ts`). `GET /ai/budget` returns
 `scope`, `projectId`, `limit`, `currency`, `warningThreshold` and
 `hardStopThreshold` (fractions of the limit), `providerCaps`, `spent`,
 `warningAt`/`hardStopAt`, `usageRatio`, a `state` (`unset` | `ok` | `warning` |
@@ -1952,7 +1952,7 @@ the budget editor's fallback action opens.
 
 ### Evals and prompt evaluation
 
-The eval plane is a core service (`src/core/eval/EvalService.ts`, service key
+The eval plane is a core service (`src/backend/core/eval/EvalService.ts`, service key
 `harness-evals`) with a REST surface mounted at `/evals` and the Phase-2
 `@decaf-ts/harness-evals` screens:
 
