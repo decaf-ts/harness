@@ -79,6 +79,8 @@ interface RawFlowResult {
 function driveRawStdio(): Promise<RawFlowResult> {
   const child = spawn(process.execPath, ["-e", STDIO_BOOTSTRAP], {
     cwd: ROOT,
+    // Jest keeps its own copy of the environment: without it the child reads the home of the user.
+    env: { ...process.env },
     stdio: ["pipe", "pipe", "pipe"],
   });
   return new Promise<RawFlowResult>((resolvePromise, rejectPromise) => {
