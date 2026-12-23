@@ -112,35 +112,36 @@ export class ApprovalAccessService extends Service {
     ...args: MaybeContextualArg<any>[]
   ): Promise<ApprovalAccessGrant> {
     const { log } = this.logCtx(withHarnessContext(args), this.verify);
-    const config = resolveApprovalAccessConfig(process.env);
-    const decision = verifyApprovalAccess(headers, {
-      config,
-      consumeNonce: (token) => this.consume(token),
-    });
-    let grant: ApprovalAccessGrant;
-    if (decision.allowed) {
-      grant = decision;
-    } else if (
-      !approvalAccessConfigured(config) &&
-      this.loopback &&
-      !forwardedFromElsewhere(headers)
-    ) {
-      grant = { allowed: true, actor: config.actor, via: "loopback" };
-    } else {
-      log.warn("Rejected an approval access attempt", {
-        status: decision.status,
-      });
-      throw new HarnessError(
-        approvalAccessConfigured(config)
-          ? decision.reason
-          : "Approving from another computer requires a configured approval credential (HARNESS__APPROVAL__TOKEN, HARNESS__AUTH__TOKEN or HARNESS__HOST__DESKTOP_SECRET)",
-        "ApprovalUnauthorizedError",
-        decision.status
-      );
-    }
+    const grant = this.grant(headers, log, (token) => this.consume(token));
     await this.checkPin(grant, headers);
     log.debug("Authorized a human approval", { via: grant.via });
     return grant;
+  }
+
+  /**
+   * A configured credential or nonce; with none configured, the decision of this computer as it
+   * is, whatever stale token the page still sends.
+   */
+  private grant(
+    headers: ApprovalAccessHeaders | undefined,
+    log: { warn(message: string, meta?: object): unknown },
+    consumeNonce?: (token: string) => { actor: string } | undefined
+  ): ApprovalAccessGrant {
+    const config = resolveApprovalAccessConfig(process.env);
+    const decision = verifyApprovalAccess(headers, { config, consumeNonce });
+    if (decision.allowed) return decision;
+    const configured = approvalAccessConfigured(config);
+    if (!configured && this.loopback && !forwardedFromElsewhere(headers)) {
+      return { allowed: true, actor: config.actor, via: "loopback" };
+    }
+    log.warn("Rejected an approval access attempt", { status: decision.status });
+    throw new HarnessError(
+      configured
+        ? decision.reason
+        : "Approving from another computer requires a configured approval credential (HARNESS__APPROVAL__TOKEN, HARNESS__AUTH__TOKEN or HARNESS__HOST__DESKTOP_SECRET)",
+      "ApprovalUnauthorizedError",
+      decision.status
+    );
   }
 
   /** The PIN layer: an operator credential and a nonce made after it need none. */
@@ -185,19 +186,8 @@ export class ApprovalAccessService extends Service {
   ): Promise<ApprovalSession> {
     const { log } = this.logCtx(withHarnessContext(args), this.issueSession);
     const config = resolveApprovalAccessConfig(process.env);
-    const decision = verifyApprovalAccess(headers, { config });
-    if (!decision.allowed) {
-      log.warn("Rejected an approval session request", {
-        status: decision.status,
-      });
-      throw new HarnessError(
-        approvalAccessConfigured(config)
-          ? decision.reason
-          : "Approving from another computer requires a configured approval credential (HARNESS__APPROVAL__TOKEN, HARNESS__AUTH__TOKEN or HARNESS__HOST__DESKTOP_SECRET)",
-        "ApprovalUnauthorizedError",
-        decision.status
-      );
-    }
+    // No nonce consumer: a nonce never makes another one.
+    const decision = this.grant(headers, log);
     await this.checkPin(decision, headers);
     const token = randomBytes(32).toString("base64url");
     const expiresAt = Date.now() + config.nonceTtlMs;

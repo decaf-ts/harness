@@ -219,6 +219,18 @@ describe("ApprovalAccessService without a configured credential", () => {
     await expect(service.secret()).resolves.toBeNull();
   });
 
+  it("takes a stale token of an older run as nothing, also when the page mints a nonce with it", async () => {
+    const stale = { "x-harness-approval-token": "boot-token-of-an-older-run" };
+    await expect(service.verify(stale)).resolves.toMatchObject({ via: "loopback" });
+    const session = await service.issueSession(stale);
+    await expect(
+      service.verify({ "x-harness-approval-token": session.token })
+    ).resolves.toMatchObject({ via: "nonce" });
+    await settings.setPin({ pin: PIN });
+    await expect(service.issueSession(stale)).rejects.toMatchObject({ code: 401 });
+    await expect(listening("0.0.0.0").issueSession(stale)).rejects.toMatchObject({ code: 401 });
+  });
+
   it("refuses when not listening on this computer only", async () => {
     for (const access of [new ApprovalAccessService(), listening("0.0.0.0"), listening("192.168.0.10")]) {
       await expect(access.verify({})).rejects.toMatchObject({ code: 401 });

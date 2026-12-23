@@ -33,6 +33,22 @@ describe('HarnessApiClient approvals', () => {
     pinned.flush({});
   });
 
+  it('still answers with a token left over in the tab', async () => {
+    const scope = globalThis as Record<string, unknown>;
+    scope['HARNESS_APPROVAL_TOKEN'] = 'old';
+    try {
+      void api.respondApproval('a1', { approved: true });
+      await tick();
+      one('/approvals/session').flush({ token: 'nonce', header: 'x-harness-approval-token' });
+      await tick();
+      const request = one('/approvals/a1');
+      expect(request.request.headers.get('x-harness-approval-token')).toBe('nonce');
+      request.flush({});
+    } finally {
+      delete scope['HARNESS_APPROVAL_TOKEN'];
+    }
+  });
+
   it('sends the answer of a terminal approval as the body', async () => {
     void api.answerTerminalInteraction('t1', { approved: false }, 'use pnpm');
     await tick();
