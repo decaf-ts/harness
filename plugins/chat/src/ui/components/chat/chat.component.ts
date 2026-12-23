@@ -56,8 +56,12 @@ import { DcfHarnessChatThinkingMessageComponent } from "../thinking-message/thin
 import { DcfHarnessChatCommandClaimChipComponent } from "../command-claim-chip/command-claim-chip.component";
 import { DcfHarnessChatCommandPopupSelectComponent } from "../command-popup-select/command-popup-select.component";
 import { DcfHarnessChatFeedbackDialogComponent } from "../feedback-dialog/feedback-dialog.component";
-import { TerminalApprovalComponent } from "@decaf-ts/for-angular/terminal";
-import type { TerminalApprovalDecision, TerminalApprovalPayload, TerminalInteractionSnapshot } from "@decaf-ts/for-angular/terminal";
+import { TerminalApprovalComponent, TerminalQuestionComponent } from "@decaf-ts/for-angular/terminal";
+import type {
+  TerminalApprovalDecision,
+  TerminalApprovalPayload,
+  TerminalInteractionSnapshot,
+} from "@decaf-ts/for-angular/terminal";
 import { TranslateService } from "@ngx-translate/core";
 import type {
   AgentChatCommandPart,
@@ -91,7 +95,9 @@ import {
 } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
 import { errorMessageOf } from "../../helpers/error-message";
+import { messageTextOf, normalizeNavigationText } from "../../helpers/message-text";
 import { DcfHarnessChatAtFileController } from "../../services/at-file.controller";
+import { DcfHarnessChatQuestionController } from "../../services/question.controller";
 import { DcfHarnessChatSlashController } from "../../services/slash.controller";
 import type { HarnessChatHost } from "./host";
 
@@ -122,6 +128,7 @@ function loadWidth(): number | null {
     DcfHarnessChatConversationComponent,
     DcfHarnessChatGreetingComponent,
     TerminalApprovalComponent,
+    TerminalQuestionComponent,
     DcfHarnessChatMessageActionsComponent,
     DcfHarnessChatMessageComponent,
     DcfHarnessChatThinkingMessageComponent,
@@ -445,6 +452,12 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     translateText: (key, params) => this.translateText(key, params),
     showCommandError: (text) => this.showCommandError(text),
     sendChatMessage: (text) => this.sendChatMessage(text),
+  });
+  /** The question of the agent in the dock above the composer. */
+  protected readonly question = new DcfHarnessChatQuestionController({
+    host: () => this.host(),
+    composer: () => this.composer(),
+    showCommandError: (text) => this.showCommandError(text),
   });
 
   ngOnInit(): void {
@@ -876,20 +889,4 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
 function anchorSelector(id: string): string {
   const escaped = id.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   return `[data-nav-id="${escaped}"]`;
-}
-
-/** Collapses whitespace for navigation titles and previews. */
-function normalizeNavigationText(value: string): string {
-  return value.replace(/\s+/g, " ").trim();
-}
-
-/** Extracts plain text from one transcript message (content or text parts). */
-function messageTextOf(message: AgentChatMessageView): string {
-  const content = (message.content ?? "").trim();
-  if (content) return content;
-  const parts = message.parts ?? [];
-  return parts
-    .filter((part) => part.kind === "text")
-    .map((part) => (part as { text?: string }).text ?? "")
-    .join(" ");
 }

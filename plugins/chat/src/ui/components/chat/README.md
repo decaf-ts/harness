@@ -36,6 +36,7 @@ The host element is `display: contents`: the section fills the container of the 
 - `chat.component.ts`: transcript, composer submission, approvals, navigation rail and column width.
 - `../../services/slash.controller.ts`: the `/` commands.
 - `../../services/at-file.controller.ts`: the `@path` mentions.
+- `../../services/question.controller.ts`: the question of the agent in the dock.
 - `testing.ts`: a chat with a host written for the specs.
 
 ## Behaviour
@@ -133,6 +134,13 @@ and previews update live while a reply streams.
   submit sends the same decision again. The PIN goes with that call only and is never stored. Decisions post
   `POST /terminal/interactions/:id/answer`, remove the dock on success and refocus the composer;
   a disabled terminal plugin (404) or failing request renders no dock and logs no console error.
+- **Question dock.** A question of the agent (`ask_user_question` of the terminal plugin: `kind: "question"` of
+  `GET /terminal/interactions`, `host.pendingQuestion`) renders in the same dock
+  (`data-testid="workspace-question-dock"`) with `ngx-decaf-terminal-question`. One request is shown at a time: the
+  oldest, and the approval when both came together. Submit sends all the answers and Dismiss (or Escape) cancels, through
+  `host.answerQuestion` (`POST /terminal/interactions/:id/answer` and `/cancel`), with no credential. While it is on its
+  way the card is disabled; a refusal shows a toast and keeps what was chosen. The core tools `ask_user` and
+  `exit_plan_mode` do not reach this dock: the server has no route to list or answer their questions.
 - **Roll back to here / Fork.** Assistant action rows carry both labeled buttons
   (`component.agent.messageActions.rollback`/`.fork`); Roll back is disabled when no later user
   message exists. Roll back asks first, in the harness modal (`../rewind-dialog`, texts

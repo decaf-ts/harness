@@ -5,7 +5,7 @@
  * The names and signatures are those of the service the Workspace page binds.
  */
 import type { Signal } from "@angular/core";
-import type { TerminalInteractionSnapshot } from "@decaf-ts/for-angular/terminal";
+import type { TerminalInteractionSnapshot, TerminalQuestionResult } from "@decaf-ts/for-angular/terminal";
 import type { SessionTurnProjection } from "@decaf-ts/harness/shared";
 import type { HarnessFilesSettings, HarnessWorkspaceIndex, WorkspaceApprovalMode } from "@harness/ui";
 import type { AgentChatModel, AgentChatModelFavorite, AgentChatStagedAttachment } from "../../../shared/types";
@@ -40,6 +40,8 @@ export interface HarnessChatHost {
   readonly approvalMode: Signal<WorkspaceApprovalMode | "read-only">;
   /** Oldest pending approval of the session, or `null`. */
   readonly pendingApproval: Signal<TerminalInteractionSnapshot | null>;
+  /** Oldest question of the agent waiting for an answer, or `null`. */
+  readonly pendingQuestion: Signal<TerminalInteractionSnapshot | null>;
   /** Secret an answer to an approval still needs, or `null`. */
   readonly approvalSecret: Signal<"token" | "pin" | null>;
 
@@ -57,6 +59,8 @@ export interface HarnessChatHost {
   /** Resolves `true` when the answer was taken. */
   answerApproval(id: string, approved: boolean, reason?: string): Promise<boolean>;
   submitApprovalSecret(typed: string): void;
+  /** Sends the answers of a question, or cancels it with `null`. Rejects when it is not taken. */
+  answerQuestion(id: string, answer: TerminalQuestionResult | null): Promise<void>;
   rollbackToMessage(sessionId: string, messageId: string): Promise<unknown>;
   forkFromMessage(sessionId: string, messageId: string): Promise<unknown>;
   refreshCommandTranscript(sessionId?: string | null): Promise<void>;

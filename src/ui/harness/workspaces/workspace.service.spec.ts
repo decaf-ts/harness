@@ -37,6 +37,8 @@ describe('WorkspaceService fork and rewind', () => {
     history: vi.fn(),
     branch: vi.fn(),
     terminalInteractions: vi.fn(),
+    answerTerminalInteraction: vi.fn(),
+    cancelTerminalInteraction: vi.fn(),
     sessionPermission: vi.fn(),
     selectSessionPermission: vi.fn(),
     sessionApprovals: vi.fn(),
@@ -240,6 +242,59 @@ describe('WorkspaceService fork and rewind', () => {
 
     await expect(service.answerApproval('a1', false, 'x'.repeat(600))).resolves.toBe(true);
     expect(api.respondApproval).toHaveBeenCalledWith('a1', { approved: false, reason: 'x'.repeat(512) });
+  });
+
+  describe('question of the agent', () => {
+    const question = { id: 'q1', sessionId: 'source', kind: 'question', status: 'pending', payload: { questions: [{ question: 'Which?' }] }, createdAt: 2, updatedAt: 2 };
+    const answer = { answers: [{ selected: [], custom: 'this' }] };
+    beforeEach(async () => {
+      api.answerTerminalInteraction.mockReset().mockResolvedValue({});
+      api.cancelTerminalInteraction.mockReset().mockResolvedValue({});
+      api.terminalInteractions.mockResolvedValue([
+        { ...question, id: 'other', sessionId: 'another' },
+        { ...question, id: 'done', status: 'answered' },
+        question,
+        { ...question, id: 'ap', kind: 'approval', payload: { toolName: 'shell' }, createdAt: 3 },
+      ]);
+      TestBed.tick();
+      await vi.waitFor(() => expect(service.pendingQuestion()?.id).toBe('q1'));
+    });
+
+    it('is read with the approvals of the open conversation, and kept apart from them', () => {
+      expect(service.pendingQuestions().map((entry) => entry.id)).toEqual(['q1']);
+      expect(service.pendingApprovals().map((entry) => entry.id)).toEqual(['ap']);
+    });
+
+    it('is answered and cancelled through the routes of the terminal plugin', async () => {
+      api.terminalInteractions.mockResolvedValue([]);
+      await service.answerQuestion('q1', answer);
+      expect(api.answerTerminalInteraction).toHaveBeenCalledExactlyOnceWith('q1', answer, undefined, { quiet: true });
+      expect(service.pendingQuestion()).toBeNull();
+      await service.answerQuestion('q2', null);
+      expect(api.cancelTerminalInteraction).toHaveBeenCalledExactlyOnceWith('q2', undefined, { kind: 'question', quiet: true });
+    });
+
+    it('stays after a failed answer, and leaves when the server no longer has it', async () => {
+      api.answerTerminalInteraction.mockRejectedValue(new Error('offline'));
+      await expect(service.answerQuestion('q1', answer)).rejects.toThrow('offline');
+      expect(service.pendingQuestion()?.id).toBe('q1');
+      api.terminalInteractions.mockResolvedValue([]);
+      await expect(service.answerQuestion('q1', answer)).rejects.toThrow('offline');
+      await vi.waitFor(() => expect(service.pendingQuestion()).toBeNull());
+    });
+
+    it('stays when a poll fails', async () => {
+      api.terminalInteractions.mockClear().mockRejectedValue({ code: 500 });
+      await vi.waitFor(() => expect(api.terminalInteractions).toHaveBeenCalled(), { timeout: 4000 });
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(service.pendingQuestion()?.id).toBe('q1');
+    });
+
+    it('leaves with its conversation', () => {
+      service.activeSessionId.set(null);
+      TestBed.tick();
+      expect(service.pendingQuestion()).toBeNull();
+    });
   });
 
   it('opens a fork in its own tab and switches to it', async () => {

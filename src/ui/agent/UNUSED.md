@@ -222,6 +222,11 @@ Independent of the steps above.
   - Imported by: `src/ui/harness/public-api.ts` (export line).
   - Leaves with it: that line; the `rewind confirm` case and import of `src/ui/harness/workspaces/fallback-pipe.spec.ts`; its mention in `src/ui/harness/README.md`; its three entries in `tests/unit/frontend/harness-ui/b1-standards.test.ts`; `REWIND_CONFIRM` in `tests/unit/structure/chat-unused.test.ts`. Keep the `rewind.confirm` keys: the chat uses them.
 
+- `src/ui/harness/chat/harness-decisions`
+  - For: Cards to choose between options. The chat shows the questions of the agent with `ngx-decaf-terminal-question`, in the dock of the approvals (`plugins/chat/src/ui/components/chat`).
+  - Imported by: `src/ui/harness/public-api.ts` (export lines).
+  - Leaves with it: those lines; its mention in `src/ui/harness/README.md`; its three entries in `tests/unit/frontend/harness-ui/b1-standards.test.ts`; `DECISIONS` in `tests/unit/structure/chat-unused.test.ts`.
+
 ## In `plugins/chat`, used only by these parts
 
 After step 7 these have no reader; delete them in a last commit if nothing new uses them by then:

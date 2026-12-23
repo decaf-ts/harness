@@ -748,6 +748,25 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     expect(root().querySelector('[data-testid="workspace-approval-dock"]')?.textContent).toContain('mkdir');
   });
 
+  it('draws the question the agent is waiting for and sends the answer to the terminal route', async () => {
+    api.terminalInteractions.mockResolvedValue([
+      { id: 'q1', sessionId: 'source', kind: 'question', status: 'pending', payload: { questions: [{ question: 'Which?', options: [{ label: 'this' }] }] }, createdAt: 1, updatedAt: 1 },
+    ]);
+    page.activeSessionId.set('source');
+    const card = () => root().querySelector('ngx-decaf-terminal-question')!;
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(card()).not.toBeNull();
+    });
+    api.terminalInteractions.mockResolvedValue([]);
+    card().querySelector<HTMLElement>('[data-terminal-question-option] button')!.click();
+    await flushAll();
+    card().querySelector<HTMLElement>('button[type="submit"]')!.click();
+    await flushAll();
+    expect(api.answerTerminalInteraction).toHaveBeenCalledExactlyOnceWith('q1', { answers: [{ selected: ['this'] }] }, undefined, { quiet: true });
+    expect(card()).toBeNull();
+  });
+
   describe('approval card', () => {
     const request = () => ({ id: 'a1', tool: 'shell', args: { command: 'ls' }, createdAt: 1 });
     const card = () => root().querySelector('ngx-decaf-terminal-approval') as HTMLElement;

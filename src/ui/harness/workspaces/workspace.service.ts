@@ -29,7 +29,7 @@ import { projectSessionEvents, projectSessionTurns } from '@decaf-ts/harness/sha
 import type { ILastUsedModels, IModelRoute, LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
-import type { TerminalInteractionSnapshot } from '@decaf-ts/for-angular/terminal';
+import type { TerminalInteractionSnapshot, TerminalQuestionResult } from '@decaf-ts/for-angular/terminal';
 import { mergeActionTranscript, mergeCommandTranscript, nextUserMessageId, sessionTranscript } from './harness-session-transcript';
 import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
@@ -298,6 +298,13 @@ export class WorkspaceService {
     () => this.pendingApprovals()[0] ?? null
   );
 
+  /** Questions of the agent waiting for an answer in the active session, oldest first. */
+  readonly pendingQuestions = signal<TerminalInteractionSnapshot[]>([]);
+  /** Oldest question of the active session, or `null`. */
+  readonly pendingQuestion = computed<TerminalInteractionSnapshot | null>(
+    () => this.pendingQuestions()[0] ?? null
+  );
+
   // FUTURE SPLIT -> WorkspaceChatSettingsService: composer model/effort/approval settings
   /** Models offered by the composer selector. */
   readonly models = signal<AgentChatModel[]>([]);
@@ -461,6 +468,7 @@ export class WorkspaceService {
         // Every conversation opened asks once: the plugin may have been turned on.
         this.terminalOffFor = null;
         this.pendingApprovals.set([]);
+        this.pendingQuestions.set([]);
         this.approvalRefreshSeq += 1;
         if (sessionId) void this.refreshPendingApprovals();
         this.scheduleApprovalRefresh();
@@ -524,33 +532,36 @@ export class WorkspaceService {
     }
   }
 
-  /** Interactions of the terminal plugin; a 404 ends the polling of this conversation. */
-  private async terminalApprovals(sessionId: string): Promise<TerminalInteractionSnapshot[]> {
+  /** Interactions of the terminal plugin, or `null` when they could not be read; a 404 ends the polling of this conversation. */
+  private async terminalInteractions(sessionId: string): Promise<TerminalInteractionSnapshot[] | null> {
     if (this.terminalOffFor === sessionId) return [];
     try {
       return await this.api.terminalInteractions(sessionId, { quiet: true });
     } catch (error) {
-      if ((error as { code?: unknown } | null)?.code === 404) this.terminalOffFor = sessionId;
+      if ((error as { code?: unknown } | null)?.code !== 404) return null;
+      this.terminalOffFor = sessionId;
       return [];
     }
   }
 
   /**
-   * Reload the pending approval interactions of the active session.
+   * Reload the pending approvals and questions of the active session.
    * @summary Requests the terminal interactions quietly; a disabled terminal plugin (404), a
-   * network failure or a stale response leaves an empty list without logging a console error.
+   * network failure or a stale response leaves an empty list without logging a console error. The
+   * questions stay on a network failure, so a half-typed answer is not lost.
    */
   private async refreshPendingApprovals(): Promise<void> {
     const sessionId = this.activeSessionId();
     const seq = ++this.approvalRefreshSeq;
     if (!sessionId) {
       this.pendingApprovals.set([]);
+      this.pendingQuestions.set([]);
       return;
     }
     // Two sources: the approval broker, and the terminal plugin when it is on.
     const [requests, interactions] = await Promise.all([
       this.api.sessionApprovals(sessionId).catch(() => []),
-      this.terminalApprovals(sessionId),
+      this.terminalInteractions(sessionId),
     ]);
     if (seq !== this.approvalRefreshSeq || this.activeSessionId() !== sessionId) return;
     const broker = (Array.isArray(requests) ? requests : []).map(
@@ -572,12 +583,16 @@ export class WorkspaceService {
       (entry) =>
         entry &&
         entry.sessionId === sessionId &&
-        entry.kind === 'approval' &&
         entry.status === 'pending'
     );
+    const oldestFirst = (left: TerminalInteractionSnapshot, right: TerminalInteractionSnapshot) =>
+      (left.createdAt ?? 0) - (right.createdAt ?? 0);
     this.pendingApprovals.set(
-      [...broker, ...terminal].sort((left, right) => (left.createdAt ?? 0) - (right.createdAt ?? 0))
+      [...broker, ...terminal.filter((entry) => entry.kind === 'approval')].sort(oldestFirst)
     );
+    if (interactions) {
+      this.pendingQuestions.set(terminal.filter((entry) => entry.kind === 'question').sort(oldestFirst));
+    }
     const answering = this.waiting?.interactionId;
     if (answering && !this.pendingApprovals().some((entry) => entry.id === answering)) {
       this.stopWaiting();
@@ -726,6 +741,27 @@ export class WorkspaceService {
     void this.refreshPendingApprovals();
     this.scheduleApprovalRefresh();
     return true;
+  }
+
+  /**
+   * @description Send the answers of a question of the agent, or cancel it
+   * @summary Goes to the terminal plugin, which asks no credential for a question. A taken answer takes the
+   * question off the list at once. After a refusal the list is read again, so a question that timed out or was
+   * settled elsewhere leaves.
+   * @param {string} id - interaction id.
+   * @param {TerminalQuestionResult | null} answer - one answer per question in order, or `null` to cancel.
+   * @return {Promise<void>} resolves once the server took it; rejects with its error.
+   */
+  async answerQuestion(id: string, answer: TerminalQuestionResult | null): Promise<void> {
+    try {
+      await (answer
+        ? this.api.answerTerminalInteraction(id, answer, undefined, { quiet: true })
+        : this.api.cancelTerminalInteraction(id, undefined, { kind: 'question', quiet: true }));
+      this.pendingQuestions.update((list) => list.filter((entry) => entry.id !== id));
+    } finally {
+      void this.refreshPendingApprovals();
+      this.scheduleApprovalRefresh();
+    }
   }
 
   /**

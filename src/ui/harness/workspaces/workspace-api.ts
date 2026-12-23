@@ -9,6 +9,7 @@ import type { ILastUsedModels } from '@decaf-ts/harness/shared';
 import { InjectionToken } from '@angular/core';
 import type {
   TerminalApprovalDecision,
+  TerminalInteractionKind,
   TerminalInteractionSnapshot,
   TerminalQuestionResult,
 } from '@decaf-ts/for-angular/terminal';
@@ -256,7 +257,7 @@ export interface HarnessWorkspaceApi {
   cancelTerminalInteraction(
     id: string,
     reason?: string,
-    options?: { quiet?: boolean }
+    options?: { kind?: TerminalInteractionKind; quiet?: boolean }
   ): Promise<TerminalInteractionSnapshot>;
 }
 

@@ -9,8 +9,8 @@
   (`HarnessChatHost`, `host.ts`); projected places `[chatComposerEnd]` and `[chatFooter]`.
 - `src/ui/components/<name>/`: its parts, tag `ngx-decaf-harness-chat-<name>`, class
   `DcfHarnessChat<Name>Component`.
-- `src/ui/services/`: `AgentChatService`, the transports' adapters, and the `/` and `@` controllers
-  (`slash.controller.ts`, `at-file.controller.ts`). `src/ui/tokens/`: the `AGENT_*` tokens.
+- `src/ui/services/`: `AgentChatService`, the transports' adapters, the `/` and `@` controllers
+  (`slash.controller.ts`, `at-file.controller.ts`) and the one of the agent's question (`question.controller.ts`). `src/ui/tokens/`: the `AGENT_*` tokens.
 - `src/ui/theme/line.ts`: the line, the card and the text block of the skill and tool rows.
 - `src/ui/provide.ts`: `provideHarnessChat`, called once by the application.
 - The Workspace page binds the chat in `plugins/workspaces/src/ui/components/chat/`.

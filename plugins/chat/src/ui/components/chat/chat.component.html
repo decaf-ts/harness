@@ -209,7 +209,22 @@
         />
       </div>
     }
-    @if (pendingApproval(); as approval) {
+    @if (question.shown(); as asked) {
+      <div
+        [class]="theme.approvalDock"
+        data-testid="workspace-question-dock"
+        (mousedown)="question.handlePress($event)"
+        (keydown)="question.handlePress($event)"
+      >
+        <ngx-decaf-terminal-question
+          [questions]="asked.items"
+          [className]="theme.questionCard"
+          [disabled]="question.answering()"
+          (answeredEvent)="question.handleAnswer($event)"
+          (cancelEvent)="question.handleAnswer(null)"
+        />
+      </div>
+    } @else if (pendingApproval(); as approval) {
       <div [class]="theme.approvalDock" data-testid="workspace-approval-dock">
         @if (approvalEscalation(approval); as escalation) {
           <div [class]="theme.approvalWarning" role="alert" data-testid="workspace-approval-escalation">

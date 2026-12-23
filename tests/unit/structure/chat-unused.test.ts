@@ -9,6 +9,7 @@ import { dirname, join, resolve } from "node:path";
 const ROOT = resolve(__dirname, "../../..");
 const AGENT = "src/ui/agent";
 const COMPOSER = "src/ui/files/components/at-file-composer";
+const DECISIONS = "src/ui/harness/chat/harness-decisions";
 const REWIND_CONFIRM = "src/ui/harness/chat/harness-rewind-confirm";
 
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
@@ -37,7 +38,7 @@ describe("what is left of the agent folder", () => {
     expect(sources.filter(reaches)).toEqual([]);
 
     const list = read(`${AGENT}/UNUSED.md`);
-    const left = [...new Set(filesUnder(AGENT).map(unitOf)), COMPOSER, REWIND_CONFIRM];
+    const left = [...new Set(filesUnder(AGENT).map(unitOf)), COMPOSER, DECISIONS, REWIND_CONFIRM];
     const entries = [...list.matchAll(/^- `((?:src|tests)\/[^`]+)`$/gm)].map((match) => match[1]);
     expect([...entries].sort()).toEqual([...left].sort());
 

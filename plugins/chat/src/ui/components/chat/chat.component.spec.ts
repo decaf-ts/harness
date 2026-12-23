@@ -378,6 +378,172 @@ describe('DcfHarnessChatComponent with any host', () => {
     });
   });
 
+  describe('question of the agent', () => {
+    const toast = vi.fn();
+    const ONE = { question: 'Which colour?', header: 'Colour', options: [{ label: 'blue', description: 'cold' }, { label: 'red' }] };
+    const MANY = { question: 'Which files?', multiSelect: true, options: [{ label: 'a.ts' }, { label: 'b.ts' }, { label: 'c.ts' }] };
+    const FREE = { question: 'Which name?' };
+    const asked = (id: string, questions: unknown[], createdAt = 1) => ({
+      id, sessionId: 's', kind: 'question', status: 'pending', payload: { questions }, createdAt, updatedAt: createdAt,
+    });
+    const approval = (createdAt: number) => ({
+      id: 'ap', sessionId: 's', kind: 'approval', status: 'pending', payload: { toolName: 'shell', arguments: { command: 'ls' } }, createdAt, updatedAt: createdAt,
+    });
+    const card = () => root().querySelector<HTMLElement>('ngx-decaf-terminal-question');
+    const rows = () => [...card()!.querySelectorAll<HTMLElement>('[data-terminal-question-option]')];
+    const pick = async (index: number) => {
+      const row = rows()[index];
+      (row.querySelector('button') ?? row).click();
+      await chat.flush();
+    };
+    const type = async (index: number, value: string) => {
+      const input = card()!.querySelectorAll<HTMLInputElement>('[data-terminal-question-input] input')[index];
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await chat.flush();
+      return input;
+    };
+    const submit = () => card()!.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const dismiss = () => [...card()!.querySelectorAll('button')].find((entry) => /dismiss/i.test(entry.textContent!))!;
+    const show = async (value: unknown) => {
+      chat.host.pendingQuestion.set(value);
+      await chat.flush();
+    };
+
+    beforeEach(() => {
+      vi.spyOn(getNgxToast(), 'error').mockImplementation(toast as never);
+      toast.mockClear();
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('draws it in the dock of the approvals and sends the choice', async () => {
+      await show(asked('q1', [ONE]));
+      const dock = root().querySelector('[data-testid="workspace-question-dock"]')!;
+      expect(dock.classList.contains('backdrop-blur-sm')).toBe(true);
+      expect(card()!.textContent).toContain('Which colour?');
+      expect(card()!.textContent).toContain('cold');
+      await pick(1);
+      expect(chat.host.answerQuestion).not.toHaveBeenCalled();
+      submit().click();
+      await chat.flush();
+      expect(chat.host.answerQuestion).toHaveBeenCalledExactlyOnceWith('q1', { answers: [{ selected: ['red'] }] });
+      expect(document.activeElement).toBe(chat.textarea());
+    });
+
+    it('sends several questions at once, in order: one choice, many choices and a typed answer', async () => {
+      await show(asked('q1', [ONE, MANY, FREE]));
+      await pick(0);
+      await pick(2);
+      await pick(4);
+      submit().click();
+      await chat.flush();
+      // One question has no answer yet.
+      expect(chat.host.answerQuestion).not.toHaveBeenCalled();
+      expect(card()!.querySelector('[data-terminal-question-error]')).not.toBeNull();
+      await type(2, ' orion ');
+      submit().click();
+      await chat.flush();
+      expect(chat.host.answerQuestion).toHaveBeenCalledExactlyOnceWith('q1', {
+        answers: [{ selected: ['blue'] }, { selected: ['a.ts', 'c.ts'] }, { selected: [], custom: 'orion' }],
+      });
+    });
+
+    it('sends the typed text instead of an option, on Enter, kept when a poll brings the same question', async () => {
+      await show(asked('q1', [ONE]));
+      const input = await type(0, 'green');
+      await show(asked('q1', [ONE]));
+      expect(input.value).toBe('green');
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await chat.flush();
+      expect(chat.host.answerQuestion).toHaveBeenCalledExactlyOnceWith('q1', { answers: [{ selected: [], custom: 'green' }] });
+    });
+
+    it('cancels without an answer', async () => {
+      await show(asked('q1', [ONE]));
+      dismiss().click();
+      await chat.flush();
+      expect(chat.host.answerQuestion).toHaveBeenCalledExactlyOnceWith('q1', null);
+    });
+
+    it('answers once: the card is off while the answer is on its way', async () => {
+      let finish!: () => void;
+      chat.host.answerQuestion.mockReturnValue(new Promise((resolve) => (finish = () => resolve())));
+      await show(asked('q1', [ONE]));
+      await pick(0);
+      submit().click();
+      submit().click();
+      await chat.flush();
+      expect(submit().disabled).toBe(true);
+      dismiss().click();
+      finish();
+      await chat.flush();
+      expect(chat.host.answerQuestion).toHaveBeenCalledTimes(1);
+      expect(submit().disabled).toBe(false);
+    });
+
+    it('does not spend the second click of a double click on the next question', async () => {
+      const press = (detail: number) => {
+        dismiss().dispatchEvent(new MouseEvent('mousedown', { bubbles: true, detail }));
+        dismiss().click();
+      };
+      chat.host.answerQuestion.mockImplementation(async () => chat.host.pendingQuestion.set(asked('q2', [FREE], 2)));
+      await show(asked('q1', [ONE]));
+      press(1);
+      await chat.flush();
+      expect(card()!.textContent).toContain('Which name?');
+      press(2);
+      await chat.flush();
+      expect(chat.host.answerQuestion).toHaveBeenCalledExactlyOnceWith('q1', null);
+      press(1);
+      await chat.flush();
+      expect(chat.host.answerQuestion).toHaveBeenLastCalledWith('q2', null);
+    });
+
+    it('says why an answer was refused and keeps what was chosen', async () => {
+      chat.host.answerQuestion.mockRejectedValueOnce(new Error('offline'));
+      await show(asked('q1', [ONE]));
+      await type(0, 'green');
+      submit().click();
+      await chat.flush();
+      expect(toast).toHaveBeenCalledExactlyOnceWith('offline');
+      expect(card()!.querySelector<HTMLInputElement>('[data-terminal-question-input] input')!.value).toBe('green');
+      submit().click();
+      await chat.flush();
+      expect(chat.host.answerQuestion).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows a question that was already waiting when the chat opens', async () => {
+      await show(asked('q1', [ONE]));
+      const again = chat.create();
+      await again.whenStable();
+      again.detectChanges();
+      expect(again.nativeElement.querySelector('ngx-decaf-terminal-question')?.textContent).toContain('Which colour?');
+    });
+
+    it('shows one request at a time, the oldest first, and an approval first on a tie', async () => {
+      const approvalCard = () => root().querySelector('ngx-decaf-terminal-approval');
+      const shown = () => [!!approvalCard(), !!card()];
+      await show(asked('q1', [ONE], 5));
+      chat.host.pendingApproval.set(approval(4));
+      await chat.flush();
+      expect(shown()).toEqual([true, false]);
+      chat.host.pendingApproval.set(approval(5));
+      await chat.flush();
+      expect(shown()).toEqual([true, false]);
+      chat.host.pendingApproval.set(approval(6));
+      await chat.flush();
+      expect(shown()).toEqual([false, true]);
+      await show(null);
+      expect(shown()).toEqual([true, false]);
+    });
+
+    it.each([[undefined], ['text'], [[]]])('draws no card for a question with nothing to ask: %j', async (questions) => {
+      await show(asked('q1', questions as unknown[]));
+      expect(card()).toBeNull();
+    });
+  });
+
   it('shows the missing provider with its link, and projects nothing of its own in the page places', async () => {
     chat.host.noProvider.set(true);
     await chat.flush();
