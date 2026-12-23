@@ -57,7 +57,8 @@ export type LlmFinishReason =
 
 /**
  * @description Token accounting for one provider call
- * @summary Counts are token units reported by the provider. `totalTokens`,
+ * @summary Counts are token units reported by the provider. `inputTokens` is the
+ * part of the prompt neither read from nor written to the cache. `totalTokens`,
  * `cacheReadTokens`, `cacheWriteTokens`, and `reasoningTokens` are optional
  * because not every provider reports every bucket; the stream parser preserves
  * the last numeric value it observed for each.
@@ -879,25 +880,40 @@ function mapFinishReason(reason: unknown): LlmFinishReason | undefined {
   }
 }
 
+/**
+ * Keep the usage of one frame in parts that do not overlap: `inputTokens` is what was neither read
+ * from nor written to the cache. `prompt_cache_hit_tokens` and `cached_tokens` are part of
+ * `prompt_tokens`, so they are taken out of it; an answer that has only the
+ * `cache_*_input_tokens` names already sends the parts apart. `prompt_cache_miss_tokens` is the
+ * rest of the prompt, not a cache write. Everything comes from the frame, never from the saved
+ * state, so a repeated usage is not subtracted twice.
+ */
 function updateUsage(state: OpenAiStreamState, raw: unknown): void {
   if (!raw || typeof raw !== "object") return;
   const usage = raw as Record<string, any>;
   const toNumber = (value: unknown): number | undefined =>
     typeof value === "number" && Number.isFinite(value) ? value : undefined;
-  state.usage.inputTokens =
-    toNumber(usage.prompt_tokens) ?? state.usage.inputTokens;
+  const prompt = toNumber(usage.prompt_tokens);
+  const cached =
+    toNumber(usage.prompt_cache_hit_tokens) ??
+    toNumber(usage.prompt_tokens_details?.cached_tokens);
+  const read = cached ?? toNumber(usage.cache_read_input_tokens);
+  const write = toNumber(usage.cache_creation_input_tokens);
+  if (prompt !== undefined) {
+    state.usage.inputTokens =
+      cached === undefined
+        ? prompt
+        : Math.max(0, prompt - cached - (write ?? 0));
+    state.usage.cacheReadTokens = read;
+    state.usage.cacheWriteTokens = write;
+  } else {
+    state.usage.cacheReadTokens = read ?? state.usage.cacheReadTokens;
+    state.usage.cacheWriteTokens = write ?? state.usage.cacheWriteTokens;
+  }
   state.usage.outputTokens =
     toNumber(usage.completion_tokens) ?? state.usage.outputTokens;
   state.usage.totalTokens =
     toNumber(usage.total_tokens) ?? state.usage.totalTokens;
-  state.usage.cacheReadTokens =
-    toNumber(usage.prompt_cache_hit_tokens) ??
-    toNumber(usage.cache_read_input_tokens) ??
-    state.usage.cacheReadTokens;
-  state.usage.cacheWriteTokens =
-    toNumber(usage.prompt_cache_miss_tokens) ??
-    toNumber(usage.cache_creation_input_tokens) ??
-    state.usage.cacheWriteTokens;
   state.usage.reasoningTokens =
     toNumber(usage.completion_tokens_details?.reasoning_tokens) ??
     state.usage.reasoningTokens;
@@ -1492,7 +1508,8 @@ export class MockLlmClient implements LlmClient {
       model,
       choices: [],
       usage: {
-        prompt_tokens: usage.inputTokens ?? 0,
+        // The wire counts the cached tokens inside the prompt; the scripted usage does not.
+        prompt_tokens: (usage.inputTokens ?? 0) + (usage.cacheReadTokens ?? 0),
         completion_tokens: usage.outputTokens ?? 0,
         total_tokens:
           usage.totalTokens ??

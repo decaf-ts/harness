@@ -402,11 +402,10 @@ describe("ChatCompletionsLlmService wire contract (real HTTP loopback)", () => {
     expect(reasoning).toBe("Let me think.");
 
     const responseUsage = {
-      inputTokens: 12,
+      inputTokens: 9,
       outputTokens: 7,
       totalTokens: 19,
       cacheReadTokens: 3,
-      cacheWriteTokens: 2,
       reasoningTokens: 4,
     };
     expect(response.usage).toEqual(responseUsage);
