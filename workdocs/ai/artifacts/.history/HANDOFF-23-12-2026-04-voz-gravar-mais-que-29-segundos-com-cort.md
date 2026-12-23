@@ -3,6 +3,10 @@ generated_at: 2026-12-23T14:24:45Z
 author: claude-code/claude-opus-5-6
 session: fd8b5386-90a5-4c4d-8606-c0a7b4f6958f
 goal: "Voz: gravar mais que 29 segundos com cortes no audio"
+resolved_by: "claude/sonnet-5.6"
+resolved_session: "5aeeac65-subagent"
+resolved_at: "2026-12-23"
+resolution: "resumed"
 ---
 
 # Handoff — 2026-12-23

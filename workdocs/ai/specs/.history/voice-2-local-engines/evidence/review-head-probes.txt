@@ -1,0 +1,342 @@
+  console.log
+    INFO [2026-12-23T16:22:08.115Z] ram adapter - Created voice-review persistence adapter (ram) persistence adapter
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    create [2026-12-23T16:22:08.135Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"create"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    update [2026-12-23T16:22:08.140Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"update"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.141Z] VoiceSettingsService.update - Updated the voice settings {"fields":["enabled","backend","language","endpoint","model","credential","device","keywords","maxRecordingSeconds","whisperModel","silenceSeconds","noiseGate","gpuEnabled","gpuVariant","gain","echoCancellation","noiseSuppression","autoGainControl","normalize","shortcut"]}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    read [2026-12-23T16:22:08.148Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    update [2026-12-23T16:22:08.151Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"update"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.151Z] VoiceSettingsService.update - Updated the voice settings {"fields":["endpoint","credential"]}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    read [2026-12-23T16:22:08.153Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    update [2026-12-23T16:22:08.156Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"update"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.156Z] VoiceSettingsService.update - Updated the voice settings {"fields":["endpoint"]}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    read [2026-12-23T16:22:08.158Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.172Z] VoiceTranscriptionService.transcribe - Transcribed a piece {"engine":"remote","device":null,"characters":1}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.info
+    P1 {"refused":false,"seen":[{"host":"second","key":"Bearer fake-key-of-first"}]}
+
+      at Object.<anonymous> (tests/unit/review-probe.test.ts:33:13)
+
+  console.log
+    read [2026-12-23T16:22:08.177Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    update [2026-12-23T16:22:08.181Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"update"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.181Z] VoiceSettingsService.update - Updated the voice settings {"fields":["enabled","backend","language","endpoint","model","credential","device","keywords","maxRecordingSeconds","whisperModel","silenceSeconds","noiseGate","gpuEnabled","gpuVariant","gain","echoCancellation","noiseSuppression","autoGainControl","normalize","shortcut"]}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    read [2026-12-23T16:22:08.183Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    update [2026-12-23T16:22:08.186Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"update"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.187Z] VoiceSettingsService.update - Updated the voice settings {"fields":["endpoint","credential"]}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    read [2026-12-23T16:22:08.188Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.190Z] VoiceTranscriptionService.transcribe - Transcribed a piece {"engine":"remote","device":null,"characters":1}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.info
+    P2 {"refused":false,"seen":[{"host":"other","key":"Bearer fake-provider-key"}]}
+
+      at Object.<anonymous> (tests/unit/review-probe.test.ts:45:13)
+
+  console.log
+    read [2026-12-23T16:22:08.193Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    update [2026-12-23T16:22:08.196Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"update"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.196Z] VoiceSettingsService.update - Updated the voice settings {"fields":["enabled","backend","language","endpoint","model","credential","device","keywords","maxRecordingSeconds","whisperModel","silenceSeconds","noiseGate","gpuEnabled","gpuVariant","gain","echoCancellation","noiseSuppression","autoGainControl","normalize","shortcut"]}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.197Z] VoiceModelsService.install - Installing a voice engine before its model {"model":"base","engine":"whisper"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.info
+    P3 {"id":"base","state":"absent"}
+
+      at Object.<anonymous> (tests/unit/review-probe.test.ts:56:13)
+
+  console.log
+    read [2026-12-23T16:22:08.252Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    update [2026-12-23T16:22:08.255Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"update"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.255Z] VoiceSettingsService.update - Updated the voice settings {"fields":["enabled","backend","language","endpoint","model","credential","device","keywords","maxRecordingSeconds","whisperModel","silenceSeconds","noiseGate","gpuEnabled","gpuVariant","gain","echoCancellation","noiseSuppression","autoGainControl","normalize","shortcut"]}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.256Z] VoiceModelsService.install - Installing a voice engine before its model {"model":"base","engine":"whisper"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.257Z] VoiceModelsService.install - Installing a voice engine before its model {"model":"tiny","engine":"whisper"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.257Z] VoiceModelsService.cancel - Cancelled a voice model install {"model":"base"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.info
+    P4 {"id":"tiny","state":"absent"}
+
+      at Object.<anonymous> (tests/unit/review-probe.test.ts:67:13)
+
+  console.log
+    read [2026-12-23T16:22:08.309Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    update [2026-12-23T16:22:08.312Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"update"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.312Z] VoiceSettingsService.update - Updated the voice settings {"fields":["enabled","backend","language","endpoint","model","credential","device","keywords","maxRecordingSeconds","whisperModel","silenceSeconds","noiseGate","gpuEnabled","gpuVariant","gain","echoCancellation","noiseSuppression","autoGainControl","normalize","shortcut"]}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    read [2026-12-23T16:22:08.314Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    update [2026-12-23T16:22:08.317Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"update"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.317Z] VoiceSettingsService.update - Updated the voice settings {"fields":["backend","whisperModel"]}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    read [2026-12-23T16:22:08.318Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    read [2026-12-23T16:22:08.320Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    read [2026-12-23T16:22:08.349Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    read [2026-12-23T16:22:08.352Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.372Z] VoiceTranscriptionService.transcribe - Transcribed a piece {"engine":"whisper","device":"cpu","characters":6}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    read [2026-12-23T16:22:08.375Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"read","id":"voice"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    update [2026-12-23T16:22:08.378Z] ram adapter.anonymous - {"model":"VoiceSettings","operation":"update"}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.log
+    INFO [2026-12-23T16:22:08.378Z] VoiceSettingsService.update - Updated the voice settings {"fields":["enabled","backend","language","endpoint","model","credential","device","keywords","maxRecordingSeconds","whisperModel","silenceSeconds","noiseGate","gpuEnabled","gpuVariant","gain","echoCancellation","noiseSuppression","autoGainControl","normalize","shortcut"]}
+
+      at Proxy.write (../../node_modules/@decaf-ts/logging/lib/cjs/logging.js:449:9)
+
+  console.info
+    P6 eu quero abrir ero abrir a porta | eu quero ab quero abrir a porta | eu quero abrir a porta
+
+      at Object.<anonymous> (tests/unit/review-probe.test.ts:87:13)
+
+FAIL tests/unit/review-probe.test.ts
+  review probes
+    ✕ P1 a saved key is not sent to a host it was not typed for (48 ms)
+    ✕ P2 a typed reference does not reach the secret of another owner (16 ms)
+    ✕ P3 a model whose engine fails to install says so (58 ms)
+    ✕ P4 cancelling one model leaves the other that waits for the same engine (57 ms)
+    ✓ P5 a caller that leaves does not cost the piece of the next (66 ms)
+    ✓ P6 seams where the overlap begins or ends inside a word (7 ms)
+
+  ● review probes › P1 a saved key is not sent to a host it was not typed for
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 6
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "host": "second",
+    +     "key": "Bearer fake-key-of-first",
+    +   },
+    + ]
+
+      32 |     await stack.transcription.transcribe(piece(), signal()).catch(() => undefined);
+      33 |     console.info("P1", JSON.stringify({ refused, seen }));
+    > 34 |     expect(seen.filter((r) => r.host === "second" && r.key)).toEqual([]);
+         |                                                              ^
+      35 |   });
+      36 |
+      37 |   it("P2 a typed reference does not reach the secret of another owner", async () => {
+
+      at Object.<anonymous> (tests/unit/review-probe.test.ts:34:62)
+
+  ● review probes › P2 a typed reference does not reach the secret of another owner
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 6
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "host": "other",
+    +     "key": "Bearer fake-provider-key",
+    +   },
+    + ]
+
+      44 |     await stack.transcription.transcribe(piece(), signal()).catch(() => undefined);
+      45 |     console.info("P2", JSON.stringify({ refused, seen }));
+    > 46 |     expect(seen.filter((r) => r.key?.includes("fake-provider-key"))).toEqual([]);
+         |                                                                      ^
+      47 |   });
+      48 |
+      49 |   it("P3 a model whose engine fails to install says so", async () => {
+
+      at Object.<anonymous> (tests/unit/review-probe.test.ts:46:70)
+
+  ● review probes › P3 a model whose engine fails to install says so
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "failed"
+    Received: "absent"
+
+      55 |     const state = await stack.models.state("base");
+      56 |     console.info("P3", JSON.stringify(state));
+    > 57 |     expect(state.state).toBe("failed");
+         |                         ^
+      58 |   });
+      59 |
+      60 |   it("P4 cancelling one model leaves the other that waits for the same engine", async () => {
+
+      at Object.<anonymous> (tests/unit/review-probe.test.ts:57:25)
+
+  ● review probes › P4 cancelling one model leaves the other that waits for the same engine
+
+    expect(received).not.toBe(expected) // Object.is equality
+
+    Expected: not "absent"
+
+      66 |     const state = await stack.models.state("tiny");
+      67 |     console.info("P4", JSON.stringify(state));
+    > 68 |     expect(state.state).not.toBe("absent");
+         |                             ^
+      69 |   });
+      70 |
+      71 |   it("P5 a caller that leaves does not cost the piece of the next", async () => {
+
+      at Object.<anonymous> (tests/unit/review-probe.test.ts:68:29)
+
+Test Suites: 1 failed, 1 total
+Tests:       4 failed, 2 passed, 6 total
+Snapshots:   0 total
+Time:        0.711 s
+Ran all test suites matching tests/unit/review-probe.test.ts.

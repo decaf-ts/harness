@@ -2,6 +2,11 @@
 author: claude/opus-5.6
 session: subagent (reviewer of 3ad52bd6)
 date: 2026-12-23
+resolved_by: "claude/sonnet-5.6"
+resolved_session: "5aeeac65-subagent"
+resolved_at: "2026-12-23"
+resolution: "obsolete"
+resolution_note: "stop/finishByLimit recording path removed by voice step 4 (c2a9359c)"
 ---
 
 # A transcription left over from before the voice plugin went off ends the state of a new recording

@@ -1,0 +1,211 @@
+## cd plugins/voice && NODE_OPTIONS=--experimental-vm-modules npx jest --runInBand --config jest.config.cjs --verbose
+    ✓ C8 whisper gets the model and the language (80 ms)
+    ✓ C9 parakeet runs on the processor (38 ms)
+    ✓ C10 loads the model once for a dictation (54 ms)
+    ✓ C11 leaves nothing behind (219 ms)
+    ✓ C12 names why there is no text (1549 ms)
+    ✓ C17 the processor finishes the piece (57 ms)
+    ✓ C19 cuts in the quietest moment (756 ms)
+    ✓ C20 removes the words said twice (43 ms)
+    ✓ C21 joins the pieces in order (1 ms)
+    ✓ C22 drops what is invented in silence (1 ms)
+    ✓ C13 the card decides the driver (51 ms)
+    ✓ C14 loads the pack before it is ready (76 ms)
+    ✓ C15 tries the next driver and ends in the processor (86 ms)
+    ✓ C16 names the packages of a missing library (148 ms)
+    ✓ C18 turns the acceleration off (100 ms)
+    ✓ start with the defaults and keep a valid patch (14 ms)
+    ✓ survive a restart: a fresh service reads the stored row (7 ms)
+    ✓ refuse {"backend":"voxtype"} and change nothing (7 ms)
+    ✓ refuse {"language":"xx"} and change nothing (6 ms)
+    ✓ refuse {"backend":"remote","endpoint":""} and change nothing (7 ms)
+    ✓ refuse {"endpoint":"notaurl"} and change nothing (7 ms)
+    ✓ refuse {"endpoint":"ftp://x"} and change nothing (6 ms)
+    ✓ refuse {"maxRecordingSeconds":1} and change nothing (6 ms)
+    ✓ refuse {"maxRecordingSeconds":601} and change nothing (6 ms)
+    ✓ refuse {"maxRecordingSeconds":"2.5"} and change nothing (6 ms)
+    ✓ refuse {"shortcut":"Escape"} and change nothing (6 ms)
+    ✓ refuse {"shortcut":"Ctrl+F8"} and change nothing (6 ms)
+    ✓ refuse {"shortcut":"KeyA"} and change nothing (6 ms)
+    ✓ refuse {"shortcut":"Digit1"} and change nothing (6 ms)
+    ✓ refuse {"shortcut":"Space"} and change nothing (6 ms)
+    ✓ refuse {"shortcut":"F25"} and change nothing (6 ms)
+    ✓ refuse {"enabled":"yes"} and change nothing (6 ms)
+    ✓ refuse {"unknownField":1} and change nothing (6 ms)
+    ✓ refuse "not-an-object" and change nothing (6 ms)
+    ✓ refuse [] and change nothing (6 ms)
+    ✓ the shortcut accepts only F1 to F24, with a clear refusal (5 ms)
+    ✓ a remote backend without an endpoint is refused even when the patch only switches the backend (13 ms)
+    ✓ move a raw key to the secret store and keep only the reference on the row (6 ms)
+    ✓ keep a stored key when a save does not touch the credential (9 ms)
+    ✓ delete the stored secret when the credential is cleared (9 ms)
+    ✓ resolve the key only through the store, and answer nothing when it is absent (10 ms)
+    ✓ refuse a raw key when no secret store is wired (3 ms)
+    ✓ notify the listeners of every persisted update, once each (8 ms)
+    ✓ repeat the settings panel of the model in the manifest (1 ms)
+    ✓ C1 an old row keeps its values (4 ms)
+    ✓ C2 refuses a value outside the limits (6 ms)
+    ✓ C14 uses the ffmpeg of the machine (3 ms)
+    ✓ C15 installs its own ffmpeg (62 ms)
+    ✓ C16 the engine finds the installed ffmpeg (44 ms)
+    ✓ C17 a machine without a build gets the command (1 ms)
+    ✓ C19 C20 C21 the routes keep to the machine and to the plan of the row (24 ms)
+      154 |         const failed = error instanceof VoiceError && error.code === 503;
+      155 |         if (!failed || settings.backend !== "auto" || signal.aborted) throw error;
+      154 |         const failed = error instanceof VoiceError && error.code === 503;
+      155 |         if (!failed || settings.backend !== "auto" || signal.aborted) throw error;
+    ✓ C23 automatic takes the first usable engine (40 ms)
+    ✓ C24 automatic goes to the next engine (120 ms)
+    ✓ C25 an explicit choice never changes engine (36 ms)
+    ✓ C27 asks the endpoint for each piece (47 ms)
+    ✓ C28 gives for-os a file and removes it (30 ms)
+    ✓ C31 keeps speech and key out of the log (22 ms)
+    WARN [2026-12-23T16:21:34.679Z] VoiceService.armLimitTimer - The recording failed to end at its limit {"error":"the endpoint is down"}
+      517 |       void this.finishByLimit().catch((error: unknown) => {
+      519 |           error: error instanceof Error ? error.message : String(error),
+    WARN [2026-12-23T16:21:34.703Z] VoiceService.armLimitTimer - The recording failed to end at its limit {"error":"the endpoint is down"}
+      517 |       void this.finishByLimit().catch((error: unknown) => {
+      519 |           error: error instanceof Error ? error.message : String(error),
+    ✓ starts one recording and reports it, with no key and no transcript in the answer (24 ms)
+    ✓ refuses a second start while one recording holds the seat (15 ms)
+    ✓ refuses to start while dictation is disabled in the settings (10 ms)
+    ✓ refuses to start when the engine cannot record on this machine (18 ms)
+    ✓ answers the transcript on stop, and nothing recording is a clear error (15 ms)
+    ✓ ends by the limit, hands the text to the late stop once, and refuses a second one (19 ms)
+    ✓ cancels the recording without a transcript (16 ms)
+    ✓ cancels while the recording is still preparing (15 ms)
+    ✓ cancels while the microphone is opening (14 ms)
+    ✓ a cancel during the transcription of the limit delivers no text (15 ms)
+    ✓ a cancel during a stop delivers no text (16 ms)
+    ✓ discards the pending text of a limit end on cancel (19 ms)
+    ✓ the plugin going off ends the recording and refuses every later start (14 ms)
+    ✓ rebuilds the engine when the settings change (21 ms)
+    ✓ a limit end that fails to transcribe names the reason in the status detail (24 ms)
+    ✓ a limit end that fails to transcribe leaves no recording id behind (15 ms)
+    ✓ dispose removes the settings listener, so no turn-on cycle leaks one (7 ms)
+    ✓ start answers the id of the recording, and stop consumes only its holder (17 ms)
+    ✓ a stop without an id keeps working as today (14 ms)
+    ✓ the id of the pending text survives the cap and is cleared when consumed (25 ms)
+    ✓ status reflects the settings row it read, enabled or not (14 ms)
+      ✓ is known right after the attach, with nothing prepared or recorded (8 ms)
+      ✓ names what is missing right after the attach (9 ms)
+      ✓ follows a settings change without a start (13 ms)
+      ✓ a settings change during a recording waits for its end (22 ms)
+      ✓ becomes available later, and a poll each second does not probe each second (19 ms)
+      ✓ calls at once build one engine (16 ms)
+      ✓ the plugin going off during the probe leaves nothing behind (13 ms)
+      ✓ the plugin going off before the engine is built builds none (6 ms)
+      ✓ the plugin going off while a start prepares opens no microphone (14 ms)
+    ✓ C4 lists the models and recommends one (53 ms)
+    ✓ C5 installs a model in the models folder (42 ms)
+    ✓ C6 removes a model (18 ms)
+    ✓ C7 keeps a model in use (43 ms)
+    ✓ C32 the health list has the engines (10 ms)
+    ✓ reports the absent package instead of failing, and refuses to record (2 ms)
+    ✓ finds the package installed after a first probe
+    ✓ probes, prepares once, records and answers the transcript text (1 ms)
+    ✓ cleans the artifacts up even when the transcription fails (1 ms)
+    ✓ cancels without transcribing and leaves no artifact behind
+    ✓ dispose ends a recording nobody ended
+    ✓ keeps one engine face while alive, so the model is prepared once (1 ms)
+    ✓ is built in code from the settings, with no environment and no config file (3 ms)
+    ✓ keeps auto language and the default microphone out of the configuration
+    ✓ carries the key only for the remote backend, and never on the native one (1 ms)
+    ✓ scrubs the capture environment down to what a microphone needs
+    ✓ C3 never gives Portuguese to for-os
+    ✓ allows the loopback address 127.0.0.1 (1 ms)
+    ✓ allows the loopback address 127.9.9.9
+    ✓ allows the loopback address ::1
+    ✓ allows the loopback address 0:0:0:0:0:0:0:1
+    ✓ allows the loopback address ::ffff:127.0.0.1 (1 ms)
+    ✓ refuses 192.168.0.10 with the machine-only reason
+    ✓ refuses 10.0.0.2 with the machine-only reason
+    ✓ refuses ::2 with the machine-only reason
+    ✓ refuses ::ffff:192.168.0.10 with the machine-only reason
+    ✓ refuses  with the machine-only reason
+    ✓ refuses    with the machine-only reason
+    ✓ refuses undefined with the machine-only reason
+    ✓ refuses null with the machine-only reason
+Test Suites: 10 passed, 10 total
+Tests:       117 passed, 117 total
+exit 0
+## npx tsc -p tsconfig.json --noEmit
+exit 0
+## npm --prefix plugins/voice run typecheck
+exit 0
+## npx eslint plugins/voice tests/integration/server/voice-transcriptions.test.ts src/backend/core/config.ts
+exit 0
+## npm run build && npm --prefix plugins/voice run build && NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=12288" npx jest tests/integration/server/voice-transcriptions.test.ts tests/integration/server/voice-health.test.ts --runInBand --verbose
+    ✓ C18 answers the health rows (19 ms)
+    ✓ C19 only the machine repairs itself (21 ms)
+    ✓ C21 ignores what the request brings (34 ms)
+    ✓ C20 repairs only a row that has a repair (14 ms)
+    ✓ C26 the browser engine takes no audio here (30 ms)
+    ✓ C29 says which engine a dictation uses (24 ms)
+    ✓ C30 checks the piece it receives (41 ms)
+    ✓ C33 answers the statuses of models and card (76 ms)
+Test Suites: 2 passed, 2 total
+Tests:       8 passed, 8 total
+exit 0
+## NODE_OPTIONS="--experimental-vm-modules --preserve-symlinks --max-old-space-size=12288" npx jest tests/unit/structure --runInBand
+    ✓ C7 AGENTS module map lists src/ui and every plugins directory (2 ms)
+    ✓ [C24] the records name the providers plugin as the owner of the one adapter (2 ms)
+    ✓ agrees with the core on the service keys, the name rule and the folder (1 ms)
+    ✓ keeps the table and the fields of the rows already saved (1 ms)
+    ✓ is on by default and can be turned off
+    ✓ left nothing in the core, which does not import it (27 ms)
+    ✓ imports the core by value nowhere in what the server loads (1 ms)
+    ✓ C4 angular test target uses an @angular/build application build target and vitest resolves chart packages (1 ms)
+    ✓ C6 frontend eslint config imports no angular-eslint and keeps the typescript rules
+    ✓ C9 token tests read the live TOKEN-MAP.md and styles README links it (1 ms)
+    ✓ C2 plugins/git/src/ui imports no backend (11 ms)
+    ✓ C2 files imports the git shared contracts as types only (2 ms)
+    ✓ C2 build:plugins builds git before files (1 ms)
+    ✓ C2 wires the git plugin into the frontend build
+    ✓ the light entry reaches no component, and no component reaches the host of the application (3 ms)
+    ✓ manifest repeats the @panel
+    ✓ the application names git nowhere and imports no screen of it (2 ms)
+    ✓ C3 src/shared rejects node, Nest, Angular and paths leaving the folder (368 ms)
+    ✓ C5 src/backend/core rejects sibling folders and harness packages (46 ms)
+    ✓ C6 src/backend/plugins rejects server, sdk, acp and cli (30 ms)
+    ✓ C7 src/backend/server rejects sdk, acp and cli (19 ms)
+    ✓ C8 src/backend/sdk rejects acp and cli (18 ms)
+    ✓ C9 src/backend/acp rejects core, server and plugins (18 ms)
+    ✓ C10 src/backend/cli rejects plugins and core (20 ms)
+    ✓ C11 frontend rejects runtime folders and plugin backends (28 ms)
+    ✓ C11b frontend rejects short climbs to runtime folders from real app depths (52 ms)
+    ✓ C10 npm run test:integration builds plugin workspaces first and README documents it (1 ms)
+    ✓ names an icon of the library: no layout model draws an svg or points at the sprite (2 ms)
+    ✓ holds the plugins that have src/ui/plugin.ts (1 ms)
+    ✓ gives the build a path to an existing file for every package of the list (111 ms)
+    ✓ is the only file of the application that names them (32 ms)
+    ✓ no file of the application, its build or the catalogue names a reference plugin (907 ms)
+    ✓ is written before the start, the builds and the front-end tests (1 ms)
+    ✓ gets a plugin added to the folder, in the order of the folders, and refuses one without its class (51 ms)
+    ✓ [C12] src exports the adapter contract, and neither src nor the plugin has a vendor service or default (27 ms)
+    ✓ [C35] the settings layout is a model with two parts, and the plugin has no page of its own (2 ms)
+    ✓ has the six positions, and there are layouts to check (1 ms)
+    ✓ plugins/commands/src/ui/layout names every drawn property after a position, in the current form unless pending (3 ms)
+    ✓ plugins/hooks/src/ui/layout names every drawn property after a position, in the current form unless pending (2 ms)
+    ✓ plugins/providers/src/ui/layout names every drawn property after a position, in the current form unless pending (1 ms)
+    ✓ plugins/providers/src/cli/ui/layout names every drawn property after a position, in the current form unless pending (2 ms)
+    ✓ plugins/skills/src/ui/layout names every drawn property after a position, in the current form unless pending (1 ms)
+    ✓ plugins/commands/src/ui/layout has no theme and no style sheet
+    ✓ plugins/hooks/src/ui/layout has no theme and no style sheet
+    ✓ plugins/providers/src/ui/layout has no theme and no style sheet
+    ✓ plugins/providers/src/cli/ui/layout has no theme and no style sheet (1 ms)
+    ✓ plugins/skills/src/ui/layout has no theme and no style sheet
+    ✓ finds an invented name in the layout and in a model it draws, not in a form
+    ✓ gen-ui repeats the @panel of its model (1 ms)
+    ✓ memory repeats the @panel of its model
+    ✓ modlens repeats the @panel of its model (1 ms)
+    ✓ workflow repeats the @panel of its model
+    ✓ C1 src/shared exports the shared contract set (179 ms)
+    ✓ C2 the moved modules no longer exist at the old paths (1 ms)
+    ✓ C13 config lives in src/backend/core/config.ts with its helpers (25 ms)
+    ✓ C14 the Angular project lives in src/frontend/src (1 ms)
+    ✓ C17 the start script serves from src/frontend
+    ✓ C18 root tsconfig and jest config do not cite src/client (1 ms)
+    ✓ C19 the frontend package.json is only the sideEffects marker
+    ✓ C20 the CLI entry lives in src/backend/cli/bin.ts
+exit 0

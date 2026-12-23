@@ -1,0 +1,53 @@
+Gates at 961bf714 and again at 31b4147d: tsc 0; plugin typecheck 0; eslint 0; app typecheck 0 errors outside TS6059; plugin unit 84 then 85 passed; structure 94 passed. Build 0 and voice server tests 9 passed at 961bf714 only. Frontend at 31b4147d, three runs: 583 of 584 (buffers.spec of files, see BUG-23-12-2026-21), 584, 584. Below, the run at 961bf714:
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C1 draws the cards in order 370ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C2 lists the engines 149ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C3 shows the remote fields only for the remote engine 888ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > C3 says the state in words 44ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > C4 shows that it is transcribing 24ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > C8 an empty text changes nothing 27ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > C9 uses the settings of the moment 27ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > C10 the key works tapped and held 40ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C4 keeps the limits for every engine 557ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > C11 cancels without a text 53ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > C12 goes on without the focus 14ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > C13 says why it failed 184ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > C14 says which engine answered 23ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > C15 is disabled with a reason 9ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > C16 releases the microphone when it goes away 13ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > keeps the text of another conversation and offers to insert it here 26ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C5 saves the field that changed 171ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/capture-bar/capture-bar.component.spec.ts > the capture row > C2 the bars follow the voice 15ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/capture-bar/capture-bar.component.spec.ts > the capture row > a press on the row stops, and a press on cancel does not 12ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C5 sends the remote engine again once it has an address 144ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C6 restores one card 113ms
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C5 puts the text where the caret was 51ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C7 takes a function key 104ms
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C6 loses no typed letter 42ms
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C7 keeps the text of another conversation 43ms
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C1 the capture row takes the place of the controls 46ms
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > C17 keeps the stop button of the agent 54ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C8 says that it is reading and that it failed 178ms
+ ✓  harness-client  ../../plugins/voice/src/ui/helpers/dictation.spec.ts > DictationRun > C18 records with the chosen filters 4ms
+ ✓  harness-client  ../../plugins/voice/src/ui/helpers/dictation.spec.ts > DictationRun > C22 ends in silence or at the limit 2ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C9 has every text in the two languages 203ms
+ ✓  harness-client  ../../plugins/voice/src/ui/helpers/dictation.spec.ts > DictationRun > C24 loses only the piece that failed 256ms
+ ✓  harness-client  ../../plugins/voice/src/ui/helpers/dictation.spec.ts > DictationRun > C25 releases the microphone 53ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C10 draws the card only when there is one 153ms
+ ✓  harness-client  ../../plugins/voice/src/ui/plugin.spec.ts > takes the microphone seat of the composer while the plugin is on 6ms
+ ✓  harness-client  ../../plugins/voice/src/ui/plugin.spec.ts > gives the settings a layout, and no model form 8ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C11 shows the driver being installed 1093ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C12 downloads, activates and removes a model 154ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C13 an active model chooses its engine 394ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C14 draws the health rows 104ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C15 gives the command when the password was not given 168ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C16 asks only while something runs 113ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C17 lists the microphones 71ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C17 saves each control of the microphone 148ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C19 does not open the microphone by itself 68ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C20 tests the chosen engine 300ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C21 tests the recognition of the browser 102ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C23 says what is wrong with the microphone 598ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C25 releases the microphone on Escape and when the section closes 115ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C26 never writes in the chat 101ms
+ Test Files  51 passed (51)
+      Tests  577 passed (577)

@@ -1,0 +1,147 @@
+Reviewer probes at 961bf714, repeated at 31b4147d with the same result, real voice button inside the real workspace chat, fake browser and transport, run in a copy outside the repository.
+Command: npm run test:frontend -- '../../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts'
+
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P1 live scenario axbc 116ms
+ ×  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P2 F8 while typing keeps the focus in the field 81ms
+   → expected '<button _ngcontent-a-c3269677930="" c…' to be '<textarea id="dcf-chat-composer-GcLmN…' // Object.is equality
+ ×  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P3 focus while transcribing after F8 F8 96ms
+   → expected '<body><div id="root42" ng-version="21…' to be '<textarea id="dcf-chat-composer-bKu8Z…' // Object.is equality
+ ×  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P4 another conversation then insert here, then the chat again 106ms
+   → expected { id: 1, text: 'x', at: undefined } to be null
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P6 leaves nothing for the next chat: plain dictation 129ms
+ ×  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P6 leaves nothing for the next chat: insert here 138ms
+   → expected [ 'x', 'x' ] to deeply equal [ 'x', '' ]
+ ×  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P7 a letter typed at the focused control during a recording reaches the draft 77ms
+   → expected [ 'voice-capture-stop', 'abc' ] to deeply equal [ 'chat-composer-input', 'abcd' ]
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P5 letters typed while it records and transcribes stay 94ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+- Expected:
++ Received:
+- Expected
++ Received
+-   "",
++   "x",
+- Expected
++ Received
+-   "chat-composer-input",
+-   "abcd",
++   "voice-capture-stop",
++   "abc",
+ Test Files  1 failed (1)
+      Tests  5 failed | 54 passed (59)
+
+Probe source:
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DcfHarnessVoiceMicButtonComponent } from '../../../../../plugins/voice/src/ui/components/mic-button/mic-button.component';
+import { VOICE_SETTINGS_TRANSPORT, VOICE_TRANSPORT } from '../../../../../plugins/voice/src/ui/transport/voice.client';
+import { DEFAULT_VOICE_SETTINGS } from '../../../../../plugins/voice/src/shared/models/VoiceSettings';
+import { fakeBrowser } from '../../../../../plugins/voice/src/ui/helpers/fakes';
+  });
+
+  describe('REVIEW4', () => {
+    let release: () => void = () => undefined;
+    let hold: Promise<void> | undefined;
+    let dispose: () => void = () => undefined;
+    let api: any;
+    const press = async (type: string, target: Element | Document, init: KeyboardEventInit) => {
+      const event = new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
+      target.dispatchEvent(event);
+      for (let i = 0; i < 6; i += 1) await applyInsert();
+      return event;
+    };
+    const f8 = async () => { const t = document.activeElement ?? document; await press('keydown', t, { code: 'F8', key: 'F8' }); await press('keyup', document, { code: 'F8', key: 'F8' }); };
+    const rows = () => root().querySelector('[data-testid="voice-capture-bar"]');
+    beforeEach(async () => {
+      hold = undefined;
+      fakeBrowser();
+      api = {
+        status: async () => ({ enabled: true, backend: 'auto', resolved: 'parakeet', engines: [{ id: 'parakeet', usable: true }], limits: { maxRecordingSeconds: 120, silenceSeconds: 0, noiseGate: 0.01 }, shortcut: 'F8' }),
+        settings: async () => ({ ...DEFAULT_VOICE_SETTINGS, silenceSeconds: 0 }),
+        transcribe: async () => { await hold; return { text: 'x', engine: 'parakeet' }; },
+      };
+      const { createEnvironmentInjector, EnvironmentInjector } = await import('@angular/core');
+      const injector = createEnvironmentInjector([{ provide: VOICE_TRANSPORT, useValue: api }, { provide: VOICE_SETTINGS_TRANSPORT, useValue: api }], TestBed.inject(EnvironmentInjector));
+      dispose = registerWorkspaceComposerMicEntry({ id: 'v', component: DcfHarnessVoiceMicButtonComponent, injector } as any);
+      document.body.appendChild(fixture.nativeElement);
+      for (let i = 0; i < 4; i += 1) await applyInsert();
+    });
+    afterEach(() => { dispose(); vi.unstubAllGlobals(); workspaceComposerMicExpanded.set(false); });
+
+    it('P1 live scenario axbc', async () => {
+      draftWithSelection('abc', 1); textarea().focus();
+      await f8(); expect(rows()).not.toBeNull();
+      await f8(); expect(rows()).toBeNull();
+      expect(textarea().value).toBe('axbc');
+      expect(document.activeElement).toBe(textarea());
+      expect(chat.send).not.toHaveBeenCalled();
+    });
+    it('P2 F8 while typing keeps the focus in the field', async () => {
+      draftWithSelection('abc', 3); textarea().focus();
+      await f8(); expect(rows()).not.toBeNull();
+      expect(document.activeElement?.outerHTML.slice(0, 200)).toBe(textarea().outerHTML.slice(0, 200));
+    });
+    it('P3 focus while transcribing after F8 F8', async () => {
+      hold = new Promise((r) => (release = r));
+      draftWithSelection('abc', 3); textarea().focus();
+      await f8(); await f8();
+      const where = document.activeElement?.outerHTML.slice(0, 200);
+      release(); await applyInsert();
+      expect(where).toBe(textarea().outerHTML.slice(0, 200));
+    });
+    it('P4 another conversation then insert here, then the chat again', async () => {
+      page.activeSessionId.set('session-a'); await flushAll();
+      draftWithSelection('abc', 1);
+      hold = new Promise((r) => (release = r));
+      await f8(); await f8();
+      page.activeSessionId.set('session-b'); await flushAll();
+      const before = textarea().value;
+      release(); for (let i = 0; i < 5; i += 1) await applyInsert();
+      expect(textarea().value).toBe(before);
+      const here = root().querySelector<HTMLButtonElement>('[data-testid="voice-mic-insert"] button')!;
+      expect(here).not.toBeNull();
+      here.click(); for (let i = 0; i < 5; i += 1) await applyInsert();
+      expect(textarea().value).toContain('x');
+      expect(TestBed.inject(DcfHarnessComposerInsertService).request()).toBeNull();
+    });
+    for (const how of ['plain dictation', 'insert here']) it('P6 leaves nothing for the next chat: ' + how, async () => {
+      page.activeSessionId.set('session-a'); await flushAll();
+      draftWithSelection('', 0);
+      hold = new Promise((r) => (release = r));
+      await f8(); await f8();
+      if (how === 'insert here') { page.activeSessionId.set('session-b'); await flushAll(); }
+      release(); for (let i = 0; i < 5; i += 1) await applyInsert();
+      if (how === 'insert here') { root().querySelector<HTMLButtonElement>('[data-testid="voice-mic-insert"] button')!.click(); for (let i = 0; i < 5; i += 1) await applyInsert(); }
+      const first = textarea().value;
+      fixture.destroy();
+      page.activeSessionId.set('session-c');
+      fixture = TestBed.createComponent(HarnessWorkspaceChatComponent);
+      document.body.appendChild(fixture.nativeElement);
+      for (let i = 0; i < 5; i += 1) await applyInsert();
+      expect([first, textarea().value]).toEqual(['x', '']);
+    });
+    it('P7 a letter typed at the focused control during a recording reaches the draft', async () => {
+      draftWithSelection('abc', 3); textarea().focus();
+      await f8();
+      const target = document.activeElement!;
+      if (target instanceof HTMLTextAreaElement) { target.value += 'd'; target.dispatchEvent(new Event('input', { bubbles: true })); }
+      await applyInsert();
+      expect([target.closest('[data-testid]')?.getAttribute('data-testid'), textarea().value]).toEqual(['chat-composer-input', 'abcd']);
+    });
+    it('P5 letters typed while it records and transcribes stay', async () => {
+      draftWithSelection('abc', 1); textarea().focus();
+      await f8();
+      draftWithSelection('abcd', 4);
+      await f8();
+      expect(textarea().value).toBe('abcdx');
+    });
+
+Second round, same probes at 8dcdd55c:
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P1 live scenario axbc 83ms
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P2 F8 while typing keeps the focus in the field 60ms
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P3 focus while transcribing after F8 F8 75ms
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P4 another conversation then insert here, then the chat again 94ms
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P6 leaves nothing for the next chat: plain dictation 116ms
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P6 leaves nothing for the next chat: insert here 121ms
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P7 a letter typed at the focused control during a recording reaches the draft 64ms
+ ✓  harness-client  ../ui/harness/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec.ts > HarnessWorkspaceChatComponent command plane > REVIEW4 > P5 letters typed while it records and transcribes stay 79ms
+      Tests  59 passed (59)

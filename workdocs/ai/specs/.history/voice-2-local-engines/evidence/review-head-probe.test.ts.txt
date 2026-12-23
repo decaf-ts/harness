@@ -1,0 +1,89 @@
+import "reflect-metadata";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { RamAdapter } from "@decaf-ts/core/ram";
+import { joinPieces } from "../../src/shared/audio/join.js";
+import { piece, until, voiceStack } from "./support.js";
+
+describe("review probes", () => {
+  let stack: Awaited<ReturnType<typeof voiceStack>>;
+  const servers: Server[] = [];
+  const seen: { host: string; key?: string }[] = [];
+  const listen = async (host: string) => {
+    const server = createServer((q, r) => {
+      q.resume();
+      q.on("end", () => { seen.push({ host, key: q.headers.authorization }); r.end(JSON.stringify({ text: "x" })); });
+    });
+    servers.push(server);
+    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+    return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  };
+  const signal = () => new AbortController().signal;
+  beforeAll(async () => { await new RamAdapter({}, "voice-review"); });
+  beforeEach(async () => { seen.length = 0; stack = await voiceStack(); });
+  afterEach(async () => { await stack.close(); });
+  afterAll(() => servers.forEach((server) => server.close()));
+
+  it("P1 a saved key is not sent to a host it was not typed for", async () => {
+    const [first, second] = [await listen("first"), await listen("second")];
+    await stack.settings.update({ endpoint: first, credential: "fake-key-of-first" });
+    let refused = false;
+    await stack.settings.update({ endpoint: second }).catch(() => (refused = true));
+    await stack.transcription.transcribe(piece(), signal()).catch(() => undefined);
+    console.info("P1", JSON.stringify({ refused, seen }));
+    expect(seen.filter((r) => r.host === "second" && r.key)).toEqual([]);
+  });
+
+  it("P2 a typed reference does not reach the secret of another owner", async () => {
+    const evil = await listen("other");
+    await stack.secrets.store("HARNESS_PROVIDER_6162_API_KEY", "fake-provider-key");
+    let refused = false;
+    await stack.settings
+      .update({ endpoint: evil, credential: "${credential:HARNESS_PROVIDER_6162_API_KEY}" })
+      .catch(() => (refused = true));
+    await stack.transcription.transcribe(piece(), signal()).catch(() => undefined);
+    console.info("P2", JSON.stringify({ refused, seen }));
+    expect(seen.filter((r) => r.key?.includes("fake-provider-key"))).toEqual([]);
+  });
+
+  it("P3 a model whose engine fails to install says so", async () => {
+    const plan = stack.installer.plans.get("voice.engine.whisper") as any;
+    plan.verify = async () => { throw new Error("does not load"); };
+    await stack.models.install("base");
+    await until(async () => (await stack.installer.state("voice.engine.whisper")).state === "failed");
+    await new Promise((ok) => setTimeout(ok, 50));
+    const state = await stack.models.state("base");
+    console.info("P3", JSON.stringify(state));
+    expect(state.state).toBe("failed");
+  });
+
+  it("P4 cancelling one model leaves the other that waits for the same engine", async () => {
+    stack.installer.held.add("voice.engine.whisper");
+    await stack.models.install("base");
+    await stack.models.install("tiny");
+    await stack.models.cancel("base");
+    await new Promise((ok) => setTimeout(ok, 50));
+    const state = await stack.models.state("tiny");
+    console.info("P4", JSON.stringify(state));
+    expect(state.state).not.toBe("absent");
+  });
+
+  it("P5 a caller that leaves does not cost the piece of the next", async () => {
+    stack.installer.ready("voice.engine.whisper", "voice.model.base");
+    await stack.settings.update({ backend: "whisper", whisperModel: "base" });
+    stack.engines.control({ silent: true });
+    const caller = new AbortController();
+    const first = stack.transcription.transcribe(piece(), caller.signal).catch((e) => e);
+    await until(() => stack.engines.calls().length);
+    const second = stack.transcription.transcribe(piece(), signal());
+    stack.engines.control({ text: "second" });
+    caller.abort();
+    expect(await first).toMatchObject({ code: 499 });
+    expect((await second).text).toBe("second");
+  });
+
+  it("P6 seams where the overlap begins or ends inside a word", () => {
+    const join = (a: string, b: string) => joinPieces([{ text: a, overlapMs: 0 }, { text: b, overlapMs: 1000 }]);
+    console.info("P6", join("eu quero abrir", "ero abrir a porta"), "|", join("eu quero ab", "quero abrir a porta"), "|", join("eu quero abrir", "quero abrir a porta"));
+  });
+});
