@@ -225,33 +225,7 @@ enable is the only activation path.
 - [ ] Install leaves the plugin disabled; enable is explicit and approved.
 - [ ] One commit, no branches or PRs, no agent-attribution trailers.
 
-## 8. Upstream reconcile checklist (every phase exit)
-
-A port is not "done" at a phase boundary until the vendored upstream is
-re-checked. Run this before closing every phase, not only when an upstream bump
-is announced:
-
-- [ ] Re-read all eight pins and diff them against `UPSTREAM_REFS.md`:
-      `for p in deepseek plugins/sidebar plugins/memory plugins/gen-ui
-      plugins/workflow plugins/terminal plugins/modlens plugins/files; do
-      git -C "$HARNESS/upstream/$p" rev-parse HEAD; done`.
-- [ ] Confirm every tree is clean: `git -C upstream/<repo> status --porcelain`
-      prints nothing. Never edit vendored content; re-vendor as a fresh
-      checkout at the pinned hash.
-- [ ] If a pin moved, diff the delta (`git -C upstream/<repo> log --oneline
-      <old>..<new>` and `git diff --stat <old>..<new>`) and classify each
-      changed file against the ported surface in `PARITY.md` §4.1.
-- [ ] Reconcile any change that touches a ported capability; record deliberate
-      divergences instead of copying blindly.
-- [ ] Re-run the parity gates (`npm run parity:all` or the scoped `parity:*`
-      gate) and the plugin build/tests (`npm run build:plugins`, scoped suites).
-- [ ] Re-pin `UPSTREAM_REFS.md` to the actual HEADs and add a dated entry to its
-      Refresh record (old → new, commit count, clean state, outcome).
-- [ ] Mirror the outcome in `PARITY.md` §7 and archive raw evidence under
-      `harness/workdocs/parity/<date>-<topic>.md`.
-- [ ] A moved pin with no dated refresh entry is an incomplete phase exit.
-
-## 9. Gotchas
+## 8. Gotchas
 
 - `install` is not `enable`; a plugin that "does nothing" is usually installed
   but not allowlisted.
@@ -268,5 +242,5 @@ is announced:
 - Changing `apiVersion` or adding capabilities is an upgrade gate; fail closed
   rather than partially registering.
 
-Token budget: sections 1-5 cover packaging and install; read 6-9 only to verify
+Token budget: sections 1-5 cover packaging and install; read 6-8 only to verify
 or debug. Stay under ~1.6k tokens of skill context per release.

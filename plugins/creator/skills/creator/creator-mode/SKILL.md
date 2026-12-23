@@ -92,10 +92,10 @@ GET /plugins/ui-contributions               # revisioned catalog
 harness_inspect                             # plugins, skills, tools, config
 ```
 
-Verify the specific outcome, not just "enabled": the panel is in the expected
-slot, the page resolves, the flow step runs, the theme link exists with the
-plugin id/theme name, the locale keys resolve, or the provider/models appear in
-`llmProviders` and `LlmSelector`. Then disable once and confirm the
+Verify the specific outcome, not just "enabled": the panel, page, flow step, theme or
+locale is in the catalog with its ids and slot, or the provider/models appear in
+`llmProviders` and `LlmSelector`. The web client does not mount plugin panels, pages or
+themes generically today: say so instead of claiming a visible change. Then disable once and confirm the
 contribution disappears within one catalog revision; re-enable to leave the
 requested state.
 
@@ -114,11 +114,10 @@ theme, and make it live."*
 5. `npm run build` -> exit 0.
 6. `harness_plugins install target=<dir>` -> installed, disabled.
 7. `harness_plugins enable target=@acme/notes` -> enabled, no error.
-8. Verify: catalog has `panel:notes.sidebar` and `theme:notes-dark`; the tab
-   renders; the link has `data-plugin="notes" data-theme="notes-dark"`.
+8. Verify: catalog has `panel:notes.sidebar` and `theme:notes-dark`.
 
 Result: two decorated classes, one CSS file, one entry export, one manifest,
-and the panel/theme are live with no host change.
+and the panel/theme are in the catalog with no host change.
 
 ## Guardrails
 

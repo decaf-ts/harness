@@ -11,8 +11,9 @@ the plugin entry; loader v2 scans it, registers the descriptor with
 `LlmSelector`, and publishes it (without the service and without secrets) on
 `GET /plugins/ui-contributions` -> `llmProviders`.
 
-`deepseek` and `mock` ship built in. `openai` ships as the first in-box
-contributed provider.
+The core ships only `mock` (and `custom`, the slot of the user's own address). Vendor providers are not built
+in: a user registers an OpenAI-compatible endpoint in the providers settings, with no code. Write a plugin only for
+what that cannot do.
 
 > Loading this skill does not grant permission to install or enable a plugin.
 > Enabling runs code with process trust and access to LLM credentials.
@@ -37,7 +38,7 @@ the only required import for a metadata/settings contribution.
 | `label` | no | Display name for settings |
 | `baseUrl` | no | Default provider endpoint; config may override |
 | `order` | no | Settings sort order; lower first |
-| `settings` | no | `{ fields: LlmProviderSettingField[] }` rendered by the settings screen |
+| `settings` | no | `{ fields: LlmProviderSettingField[] }` published in the catalog; the web client draws no form from it today |
 
 Settings field types: `string`, `number`, `boolean`, `select`, `secret`.
 Use `secret` for keys; set `envVar` so the host can source the value without
@@ -56,83 +57,64 @@ persisting it. Never put a key value in the manifest, skill, model, or a prompt.
 
 ## 3. Template: provider with settings
 
+Import the types with `import type` only: the runtime module arrives in the bundle context as `llmCore`, so there
+is one credential resolver. Register the descriptor and the service from the bundle.
+
 ```ts
-// src/backend/notes-provider.ts (first-party in-tree plugin)
-import { llmProvider } from "@decaf-ts/harness";
-// In-tree plugins import the base classes from the harness source tree.
-// A published plugin imports the host's exported base class instead.
-import {
-  BaseLlmService,
-  ChatCompletionsClient,
-  resolveLlmConfig,
-  type LlmServiceConfig,
-} from "../../../../src/backend/core/llm/LlmService.js";
+// src/backend/notes-provider.ts
+import type { BaseLlmService, LlmCore, LlmServiceConfig } from "@decaf-ts/harness/llm";
 
 export const NOTES_PROVIDER_ID = "notes";
 export const NOTES_MODELS = ["notes-mini", "notes-large"] as const;
 
-@llmProvider({
-  id: NOTES_PROVIDER_ID,
-  label: "Notes",
-  models: [...NOTES_MODELS],
-  defaultModel: "notes-mini",
-  baseUrl: "https://llm.example/v1",
-  order: 100,
-  settings: {
-    fields: [
-      {
-        key: "baseUrl",
-        label: "Base URL",
-        type: "string",
-        default: "https://llm.example/v1",
-        envVar: "NOTES_LLM_BASE_URL",
-      },
-      {
-        key: "apiKey",
-        label: "API key",
-        type: "secret",
-        required: true,
-        envVar: "NOTES_LLM_API_KEY",
-      },
-      {
-        key: "model",
-        label: "Model",
-        type: "select",
-        default: "notes-mini",
-        options: NOTES_MODELS.map((model) => ({ value: model, label: model })),
-      },
-    ],
-  },
-})
-export class NotesLlmService extends BaseLlmService {
-  protected readonly providerId = NOTES_PROVIDER_ID;
+export function createNotesLlmService(core: LlmCore): new () => BaseLlmService {
+  return class NotesLlmService extends core.BaseLlmService {
+    protected readonly providerId: string = NOTES_PROVIDER_ID;
 
-  protected resolveConfig(explicit?: LlmServiceConfig): LlmServiceConfig {
-    const resolved = resolveLlmConfig(NOTES_PROVIDER_ID, explicit);
-    return {
-      ...resolved,
-      provider: NOTES_PROVIDER_ID,
-      baseUrl: resolved.baseUrl || "https://llm.example/v1",
-      model: resolved.model || "notes-mini",
-    };
-  }
+    protected resolveConfig(explicit?: LlmServiceConfig): LlmServiceConfig {
+      const resolved = core.resolveLlmConfig(NOTES_PROVIDER_ID, explicit);
+      return {
+        ...resolved,
+        provider: NOTES_PROVIDER_ID,
+        baseUrl: resolved.baseUrl || "https://llm.example/v1",
+        model: resolved.model || "notes-mini",
+      };
+    }
 
-  protected createClient(config: LlmServiceConfig) {
-    return new ChatCompletionsClient(config); // OpenAI-compatible transport
-  }
+    protected createClient(config: LlmServiceConfig) {
+      return new core.ChatCompletionsClient(config); // OpenAI-compatible transport
+    }
+  };
 }
 ```
 
-Export the class from the plugin entry (`src/index.ts`); the loader scan finds
-it. The package manifest (`package.json#decaf.plugin`) must list `llm` in
-`capabilities` for the scan to register it (`llm-provider` is accepted as a
-shorthand alias). Nothing needs to call `registerLlmProvider` for the decorator
-path.
+```ts
+// in register(context) of the bundle
+const { llmCore } = context as { llmCore?: LlmCore };
+if (llmCore && context.registerLlmProvider) {
+  context.effect(
+    context.registerLlmProvider({
+      kind: "llm-provider",
+      id: NOTES_PROVIDER_ID,
+      label: "Notes",
+      models: [...NOTES_MODELS],
+      defaultModel: "notes-mini",
+      baseUrl: "https://llm.example/v1",
+      settings: {
+        fields: [{ key: "apiKey", label: "API key", type: "secret", required: true, envVar: "NOTES_LLM_API_KEY" }],
+      },
+      service: createNotesLlmService(llmCore),
+    })
+  );
+}
+```
 
-A metadata-only contribution is valid for listing models/settings, but the
-provider becomes selectable only when the decorated class implements the
-harness LLM service contract (`BaseLlmService`). The decorator always attaches
-the decorated class as `service`.
+The package manifest (`package.json#decaf.plugin`) must list `llm` in `capabilities` (`llm-provider` is accepted
+as a shorthand alias). `@llmProvider` on an exported class registers the same descriptor without a bundle call,
+only when `@decaf-ts/harness` resolves as a value import from the built plugin.
+
+A metadata-only contribution is valid for listing models and settings; the provider becomes selectable only with a
+`service` that implements `BaseLlmService`.
 
 ## 4. Key-sourcing rules
 
@@ -150,7 +132,7 @@ the decorated class as `service`.
 
 Prompt: *"Add a Notes provider with two models and an API-key setting."*
 
-Deliver `src/backend/notes-provider.ts` (section 3), import it from the entry,
+Deliver `src/backend/notes-provider.ts` and the registration (section 3),
 rebuild, install + enable. `GET /plugins/ui-contributions` gains:
 
 ```json

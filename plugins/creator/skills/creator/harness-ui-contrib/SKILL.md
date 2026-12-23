@@ -13,6 +13,10 @@ decorated class; the loader v2 scans exported classes at activation, validates,
 and publishes them to the catalog. No host page edit, no rebuild. Disabling the
 plugin unwinds the contributions on the next catalog revision.
 
+> What the web client draws today: it does not mount plugin panels, pages or themes generically. A published
+> plugin reaches the server catalog; verify there and say so to the requester. A settings section is not a
+> contribution of a published plugin: the application builds its settings pages from its own plugins.
+
 > Loading this skill does not grant permission to install or enable a plugin.
 > Enabling runs code in the harness process (process trust); `harness_plugins`
 > enable/install is approval-gated.
@@ -36,7 +40,7 @@ minor bump, not a host edit.
 
 | Root slot | Renders | Use for |
 |---|---|---|
-| `sidebar` | App sidebar and descendants | settings, lists, inspectors |
+| `sidebar` | App sidebar and descendants | lists, inspectors |
 | `dock` | Bottom dock | shortcuts, status, quick actions |
 | `chat-region` | Inside the chat surface | composer-adjacent tools |
 | `pages` | Routed page region | full screens (prefer `@page`) |
@@ -93,7 +97,7 @@ const onClick = () => (): void => {
   width: "md",
   collapsible: true,
 })
-@uimodel("ngx-decaf-crud-form", { class: "dsw-notes-panel" })
+@uimodel("ngx-decaf-crud-form", { class: "notes-panel" })
 @model()
 export class NotesPanelModel extends Model {
   constructor(data?: ModelArg<NotesPanelModel>) {
@@ -181,7 +185,7 @@ After install + enable, `GET /plugins/ui-contributions` gains:
   "component": "NotesPanelModel", "order": 10, "weight": 1 }] }
 ```
 
-and the panel appears in the sidebar tab bar; disable removes it.
+and disable removes it from the catalog.
 
 ## 8. Verify cheaply
 
