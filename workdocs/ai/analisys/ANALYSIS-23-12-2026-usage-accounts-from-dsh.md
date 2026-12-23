@@ -469,7 +469,7 @@ only after Claude proves the way: the entry and the contract exist from slice 3,
 
 Two specs: usage (slices 1, 2 and 6) and Claude CLI (3, 4 and 5).
 
-The specs: `workdocs/ai/specs/features/usage-accounts/` and `workdocs/ai/specs/features/claude-cli-provider/`. Where this
+The specs: `workdocs/ai/specs/.history/usage-accounts/` and `workdocs/ai/specs/.history/claude-cli-provider/`. Where this
 analysis and a spec differ, the spec wins.
 
 After this analysis the owner decided that `plugins/cost` becomes `plugins/usage` in the first round, and that the present usage

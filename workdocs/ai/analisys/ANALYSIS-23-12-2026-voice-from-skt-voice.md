@@ -6,7 +6,7 @@ next voice spec. It compares three things:
 - **SKT Voice**: the owner's plugin in the DSH (`dsh/src/tools/voice`, the widget in `dsh/src/widget`, its Rust core in
   `dsh/src/native/desktop`). Read only, never changed; it is not reduced, at most its model catalogue gets shorter.
 - **for-os**: `@decaf-ts/for-os` 1.2.0, module `voice`. Used as it is; its package is not changed from here.
-- **Here**: `plugins/voice` (`@decaf-ts/harness-voice`), report in `workdocs/ai/tasks/voice-plugin/`.
+- **Here**: `plugins/voice` (`@decaf-ts/harness-voice`), report in `workdocs/ai/tasks/.history/voice-plugin/`.
 
 What was read: the code of for-os voice except the engines `voxtype` and `superwhisper`; the code of SKT Voice except Voice Studio and
 the echo and meeting detection modules. Nothing of the models below was run on this machine.
