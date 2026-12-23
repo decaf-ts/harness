@@ -478,15 +478,12 @@ export async function testProviderModel(
   const timeoutMs = options.timeoutMs ?? PROVIDER_TEST_TIMEOUT_MS;
   let status: number | undefined;
   let blocked: unknown;
-  let signal: AbortSignal | undefined;
   const config = llmCore.resolveLlmConfig(providerId, {
     baseUrl,
     model,
     apiKey,
     noEnvironmentKey: true,
-    timeoutMs,
     fetch: (async (input: string, init: RequestInit) => {
-      signal = init.signal ?? undefined;
       try {
         const { response } = await egressFetch(input, init, {
           ...policy,
@@ -503,23 +500,41 @@ export async function testProviderModel(
   });
   const started = Date.now();
   let answered = false;
-  try {
+  let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const controller = new AbortController();
+  const read = async (): Promise<void> => {
     const client = new llmCore.ChatCompletionsClient(config);
     const body = llmCore.buildOpenAiRequestBody(config, {
       messages: [{ id: "ping", role: "user", content: "ping" }],
       maxTokens: 1,
     });
-    for await (const frame of client.stream(body)) {
+    for await (const frame of client.stream(body, { signal: controller.signal })) {
       const payload = frame === "[DONE]" ? undefined : JSON.parse(frame);
       answered = !!payload && !payload.error;
       break;
     }
+  };
+  try {
+    // Its own deadline: a transport may not abort a body that already started and then stalls.
+    await Promise.race([
+      read(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error("timeout"));
+        }, timeoutMs);
+      }),
+    ]);
   } catch {
     if (blocked) throw new ProviderEgressError((blocked as Error).message);
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
   }
   const result = { ...answer, latencyMs: Date.now() - started, ...(status !== undefined ? { status } : {}) };
   if (answered) return { ok: true, ...result };
-  if (signal?.aborted) {
+  if (timedOut) {
     return { ok: false, ...result, timedOut: true, reason: timeoutReason(timeoutMs) };
   }
   return {

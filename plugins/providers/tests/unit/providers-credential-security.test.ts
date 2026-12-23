@@ -166,6 +166,14 @@ describe("ProvidersService credential binding security", () => {
     expect(sent).toEqual(["Bearer fake-first"]);
   });
 
+  it("asks the provider again with a rotated key, under the same reference", async () => {
+    const sent = await useFakeKeyStore("dup");
+    await service.create(providerRequest({ id: "dup", apiKey: "fake-first" }));
+    sent.length = 0;
+    await service.update("dup", { apiKey: "fake-second" });
+    expect(sent).toEqual(["Bearer fake-second"]);
+  });
+
   it.each([
     ["host", "https://93.184.216.35/v1"],
     ["port", "https://93.184.216.34:8443/v1"],

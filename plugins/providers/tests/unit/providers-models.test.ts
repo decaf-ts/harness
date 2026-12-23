@@ -8,6 +8,7 @@ import { HarnessFilesystemAdapter } from "../../../../src/backend/core/persisten
 import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import * as llmCore from "../../../../src/backend/core/llm/public";
 import { createChatCompletionsAdapter } from "../../src/backend/adapters";
+import { testProviderModel } from "../../src/backend/services/connection-test";
 import { ProvidersService } from "../../src/backend/services/ProvidersService";
 import { ProviderEgressError, ProviderValidationError } from "../../src/shared/errors";
 import { CustomProvider } from "../../src/shared/models/CustomProvider";
@@ -285,6 +286,20 @@ describe("model records, protocol and listing of a provider", () => {
     expect(calls).toEqual([]);
     await service.update("acme", { baseUrl: `${BASE_URL}/other` });
     expect(calls).toHaveLength(1);
+  });
+
+  it("gives up on a model that starts to answer and stalls", async () => {
+    const result = await testProviderModel({
+      llmCore,
+      providerId: "acme",
+      model: "alpha",
+      baseUrl: BASE_URL,
+      apiKey: "typed-key",
+      timeoutMs: 50,
+      resolveHost: async () => [{ address: "93.184.216.34", family: 4 }],
+      fetchImpl: (async () => new Response(new ReadableStream())) as typeof fetch,
+    });
+    expect(result).toMatchObject({ ok: false, timedOut: true, status: 200 });
   });
 
   it("makes a free id from the name, once", async () => {
