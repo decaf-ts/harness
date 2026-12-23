@@ -164,6 +164,28 @@ body.dark {
   --tracking-widest: var(--dcf-harness-tracking-widest);
 }
 
+/* Base text size: the setting of the narrow or of the wide windows (HarnessPreferencesService writes the two
+   variables, only when they are not the default); the other text sizes follow it. A touch screen never gets
+   less than 16px: below it iOS zooms on focus. */
+:root {
+  --dcf-font-size: var(--dcf-font-size-narrow, 0.875rem);
+}
+@media (pointer: coarse) {
+  :root {
+    --dcf-font-size: max(1rem, var(--dcf-font-size-narrow, 1rem));
+  }
+}
+@media (min-width: 1400px) {
+  :root {
+    --dcf-font-size: var(--dcf-font-size-wide, 1rem);
+  }
+}
+@media (min-width: 1400px) and (pointer: coarse) {
+  :root {
+    --dcf-font-size: max(1rem, var(--dcf-font-size-wide, 1rem));
+  }
+}
+
 ngx-decaf-agent-sidebar {
   --dcf-sidebar-rail-width: 56px;
   --dcf-sidebar-width: 260px;

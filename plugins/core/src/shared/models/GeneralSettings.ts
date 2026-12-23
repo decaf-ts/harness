@@ -121,7 +121,7 @@ export class GeneralSettings extends Model {
   })
   busySend!: BusySendBehaviour;
 
-  /** Text size of the conversation, in pixels. */
+  /** Text size of the application in windows narrower than 1400px, in pixels. */
   @required()
   @min(MIN_CONVERSATION_FONT_SIZE)
   @max(MAX_CONVERSATION_FONT_SIZE)
@@ -132,6 +132,18 @@ export class GeneralSettings extends Model {
     type: "number",
   })
   fontSize!: number;
+
+  /** Text size of the application in windows of 1400px or more, in pixels. */
+  @required()
+  @min(MIN_CONVERSATION_FONT_SIZE)
+  @max(MAX_CONVERSATION_FONT_SIZE)
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.preferences.wideFontSize.label",
+    helperText: "settings.preferences.wideFontSize.description",
+    type: "number",
+  })
+  wideFontSize!: number;
 
   /** Headline shown on the empty workspace chat. */
   @maxlength(HERO_HEADLINE_MAX_LENGTH)

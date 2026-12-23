@@ -42,6 +42,13 @@ export { DEFAULT_DOCUMENT_TITLE };
 /** Attribute marking the branding-managed favicon link. */
 const BRAND_FAVICON_ATTR = "data-harness-brand-favicon";
 
+/** Variable each text size is written to on `<html>`; `variables.css` picks one by the width of the window. */
+const FONT_SIZE_VARIABLES = {
+  fontSize: "--dcf-font-size-narrow",
+  wideFontSize: "--dcf-font-size-wide",
+} as const;
+const FONT_SIZES = Object.keys(FONT_SIZE_VARIABLES) as (keyof typeof FONT_SIZE_VARIABLES)[];
+
 /** First language of the browser the interface has, else English. */
 function browserLanguage(): "en" | "pt" {
   const tags = typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]);
@@ -109,8 +116,8 @@ export class HarnessPreferencesService {
         untracked(() => this.applyLanguage(language || browserLanguage()));
     });
     effect(() => {
-      const { fontSize } = this.general();
-      untracked(() => this.applyFontSize(fontSize));
+      const general = this.general();
+      untracked(() => this.applyFontSizes(general));
     });
     // The language button of the sidebar changes the same preference.
     const languages = this.translate?.onLangChange?.subscribe(({ lang }) => {
@@ -136,8 +143,8 @@ export class HarnessPreferencesService {
     });
     this.destroyRef?.onDestroy(() => {
       if (typeof document === "undefined") return;
-      // Specs share the document: drop the inline override when the service dies.
-      document.documentElement.style.removeProperty("--dcf-font-size");
+      // Specs share the document: drop the inline overrides when the service dies.
+      for (const field of FONT_SIZES) document.documentElement.style.removeProperty(FONT_SIZE_VARIABLES[field]);
     });
   }
 
@@ -285,27 +292,21 @@ export class HarnessPreferencesService {
   }
 
   /**
-   * @description Drive the base font size of the whole application from the general setting
-   * @summary Writes `--dcf-font-size` on `<html>` in `rem`, so the library derives its whole text
-   * scale (and the browser's own font size keeps working). The default removes the inline value so
-   * the library decides (14px with a mouse, 16px on touch screens); an inline value would beat the
-   * library's `pointer: coarse` media rule, so a touch screen never gets less than 16px (below it
-   * iOS zooms on focus). Called with the saved size as soon as the settings answer.
-   * @param {number} size - the font size in pixels.
+   * @description Drive the base font size of the whole application from the general settings
+   * @summary Writes one variable for each range of window widths on `<html>`, in `rem`, so the browser's own font size
+   * keeps working. `variables.css` picks the one of the window for `--dcf-font-size`, from which the library derives its
+   * whole text scale, and keeps a touch screen at 16px or more. A default removes its inline value. Called with
+   * the saved sizes as soon as the settings answer.
+   * @param {HarnessGeneralValues} general - the settings, with the sizes in pixels.
    * @method
    */
-  private applyFontSize(size: number): void {
+  private applyFontSizes(general: HarnessGeneralValues): void {
     if (typeof document === "undefined") return;
-    const root = document.documentElement;
-    if (size === this.generalDefaults.fontSize) {
-      root.style.removeProperty("--dcf-font-size");
-      return;
+    const { style } = document.documentElement;
+    for (const field of FONT_SIZES) {
+      if (general[field] === this.generalDefaults[field]) style.removeProperty(FONT_SIZE_VARIABLES[field]);
+      else style.setProperty(FONT_SIZE_VARIABLES[field], `${general[field] / 16}rem`);
     }
-    const coarse =
-      typeof matchMedia === "function" &&
-      matchMedia("(pointer: coarse)").matches;
-    const pixels = coarse ? Math.max(size, 16) : size;
-    root.style.setProperty("--dcf-font-size", `${pixels / 16}rem`);
   }
 
   private patchVersion(target: BrandingTarget, version: number): void {

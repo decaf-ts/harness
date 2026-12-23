@@ -21,7 +21,7 @@ export type InterfaceLanguage = (typeof INTERFACE_LANGUAGES)[number];
 export type WorkDetail = (typeof WORK_DETAILS)[number];
 export type BusySendBehaviour = (typeof BUSY_SEND_BEHAVIOURS)[number];
 
-/** Limits of the text size of the conversation, in pixels. */
+/** Limits of both text sizes of the application, in pixels. */
 export const MIN_CONVERSATION_FONT_SIZE = 10;
 export const MAX_CONVERSATION_FONT_SIZE = 24;
 

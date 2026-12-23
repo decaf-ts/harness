@@ -874,7 +874,7 @@ describe('settings form save', () => {
       const rows = [...panels()[1].querySelectorAll<HTMLElement>('ngx-decaf-harness-settings-card')].map((card) =>
         [...card.querySelectorAll('[data-testid="settings-item-label"]')].map((label) => label.textContent!.trim().split('.').at(-2))
       );
-      expect(rows).toEqual([['theme', 'fontSize'], ['harnessName', 'logo', 'favicon'], ['heroHeadline', 'heroBadge', 'appTitle']]);
+      expect(rows).toEqual([['theme', 'fontSize', 'wideFontSize'], ['harnessName', 'logo', 'favicon'], ['heroHeadline', 'heroBadge', 'appTitle']]);
       expect(panels()[0].querySelector('[data-name="fontSize"]')).toBeNull();
       expect(panels()[1].querySelector('[data-name="fontSize"]')).not.toBeNull();
       expect(field('workFolder')?.value).toBe('notes');

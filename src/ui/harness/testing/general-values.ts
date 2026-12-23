@@ -8,6 +8,7 @@ export const GENERAL_VALUES: Readonly<HarnessGeneralValues> = {
   sessionPermission: "",
   language: "",
   fontSize: 14,
+  wideFontSize: 16,
   workDetail: "standard",
   busySend: "queue",
   heroHeadline: "",

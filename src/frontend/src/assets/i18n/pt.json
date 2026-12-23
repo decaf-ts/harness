@@ -2036,7 +2036,11 @@
       },
       "fontSize": {
         "label": "Tamanho da fonte",
-        "description": "Tamanho do texto em pixels. Afeta o aplicativo inteiro."
+        "description": "Tamanho do texto do aplicativo inteiro, em pixels, em janelas com menos de 1400 pixels de largura."
+      },
+      "wideFontSize": {
+        "label": "Tamanho da fonte em telas largas",
+        "description": "Tamanho do texto do aplicativo inteiro, em pixels, em janelas com 1400 pixels de largura ou mais."
       },
       "workDetail": {
         "label": "Detalhes do trabalho",

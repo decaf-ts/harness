@@ -244,6 +244,21 @@ describe('GenuiVisualComponent', () => {
       );
     });
 
+    it('sends the theme again when the window is resized, until it is destroyed', () => {
+      const fixture = mount('<p>x</p>');
+      const { child, post } = connectBridge(fixture);
+      report(child, 'null', bridgeMessage('ready'));
+      post.mockClear();
+
+      window.dispatchEvent(new Event('resize'));
+      expect(post).toHaveBeenCalledWith(expect.objectContaining({ type: 'theme' }), '*');
+
+      post.mockClear();
+      fixture.destroy();
+      window.dispatchEvent(new Event('resize'));
+      expect(post).not.toHaveBeenCalled();
+    });
+
     it('clamps a child-reported height to the frame ceiling', () => {
       const fixture = mount('<p>x</p>');
       const { child } = connectBridge(fixture);

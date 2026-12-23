@@ -25,7 +25,7 @@ const cases: [string, any, string[]][] = [
   [
     "GeneralSettings",
     new GeneralSettings(row),
-    ["sessionPermission", "language", "workDetail", "busySend", "fontSize", "updatedAt"],
+    ["sessionPermission", "language", "workDetail", "busySend", "fontSize", "wideFontSize", "updatedAt"],
   ],
   [
     "WorkspaceSettings",
@@ -149,6 +149,18 @@ describe("rows stored before the fields were required", () => {
     expect((await service.save({ language: "default" })).language).toBe("");
     expect((await service.save({ sessionPermission: "auto" })).sessionPermission).toBe("auto");
     expect((await service.save({ sessionPermission: "server" })).sessionPermission).toBe("");
+  });
+
+  test("general settings without the size of the wide windows read as 16 and save", async () => {
+    const service = new GeneralSettingsService();
+    await ModelService.forModel(GeneralSettings).delete("general").catch(() => undefined);
+    const old = new GeneralSettings({ id: "general", fontSize: 18, updatedAt: 1 });
+    // The constructor fills the defaults: an old row is one that lost the field.
+    delete (old as any).wideFontSize;
+    await seed(old);
+    expect(await service.get()).toMatchObject({ fontSize: 18, wideFontSize: 16 });
+    expect(await service.save({ fontSize: 12 })).toMatchObject({ fontSize: 12, wideFontSize: 16 });
+    expect(await service.save({ wideFontSize: 20 })).toMatchObject({ fontSize: 12, wideFontSize: 20 });
   });
 
   test.each(["update", "setRedactDiff"] as const)("a git row without the newer fields loads and saves through %s", async (method) => {

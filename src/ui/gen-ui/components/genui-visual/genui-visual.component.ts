@@ -184,7 +184,10 @@ export class GenuiVisualComponent implements IDecafComponent, OnInit, OnDestroy 
 
   ngOnDestroy(): void {
     const view = this.doc.defaultView;
-    if (view !== null) view.removeEventListener('message', this.onMessage);
+    if (view !== null) {
+      view.removeEventListener('message', this.onMessage);
+      view.removeEventListener('resize', this.onResize);
+    }
     this.observer?.disconnect();
     this.observer = null;
   }
@@ -245,6 +248,9 @@ export class GenuiVisualComponent implements IDecafComponent, OnInit, OnDestroy 
     }
   };
 
+  // The width of the window picks the font size, which no attribute of the page tells.
+  private readonly onResize = (): void => this.sendTheme();
+
   private observeTheme(): void {
     const view = this.doc.defaultView;
     if (view === null || this.observer !== null) return;
@@ -258,5 +264,6 @@ export class GenuiVisualComponent implements IDecafComponent, OnInit, OnDestroy 
     this.observer = new view.MutationObserver(() => this.sendTheme());
     this.observer.observe(target, options);
     this.observer.observe(root, options);
+    view.addEventListener('resize', this.onResize);
   }
 }
