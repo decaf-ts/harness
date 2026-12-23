@@ -128,6 +128,60 @@ at an error marked `noFallback`."
 `cliProviderId`, `createCliLlmService`, `claudeEnvironment`, `claudeStatus`, `renewalPending`, `signInCommand`, the three controllers, `registerCliBackend`, `cliBundle`; changed:
 `executeWithFallback` and the module comment of `llm/public.ts`.
 
+## Continuation (second run, 2026-12-23)
+
+The first run was stopped by its quota with one slice uncommitted: `CliStatus` gained `reason`
+(`renewal`, the login expired and only a conversation may start the CLI; `unanswered`, the program
+was asked and did not tell), so that the answers say why they are stale:
+
+- `claude/status.ts`: `claudeStatus` returns `reason: "renewal"` when `renewalPending`, and
+  `reason: "unanswered"` when the program printed no login it could read.
+- `CliService.ask` falls back to the last known login with `reason: "unanswered"`; `ready()` now
+  throws `ProvidersError` 503 (`CliUnansweredError`) for it: models and quota never start a program
+  whose login is not known, and a conversation still may (`turn` reads no `ready`).
+- `CliService.update` returns the fetch view with its `reason` and logs the renewal case instead of
+  silently keeping the stored list.
+- `CliDriver.status` and the contract of `shared/contracts.ts` document `reason`; `CliProfileView`
+  carries it; the README says what `stale.reason` means.
+- Tests: `processes.test.ts` proves that turning the CLI on with an expired login fetches nothing
+  and starts no process; `service.test.ts` proves the 503 for models and quota on `unanswered`, and
+  the last known login keeps `reason` through the merge.
+
+### Proofs of the continuation
+
+Run cli (`cd plugins/providers && NODE_OPTIONS=--experimental-vm-modules npx jest tests/unit/cli --verbose`):
+
+```
+Test Suites: 3 passed, 3 total
+Tests:       37 passed, 37 total
+Time:        3.215 s
+```
+
+Run server (`npm run build`, then the two plugin builds, then `npx jest tests/integration/server/cli-provider --verbose`):
+
+```
+Test Suites: 1 passed, 1 total
+Tests:       9 passed, 9 total
+Time:        73.552 s
+```
+
+| Gate | Result |
+| --- | --- |
+| `npm --prefix plugins/providers run typecheck` | clean (exit 0) |
+| `npx eslint` on the seven changed files | `ESLint: No issues found` |
+
+### Difficulties of the continuation
+
+- The worktree had lost `lib/types/` (a partial build of another session): the typecheck of the
+  plugin failed with `TS2307: Cannot find module '@decaf-ts/harness/llm'`. Not a change of this
+  track: the root was built again under the flock (`npm run build`, exit 0) and the gate went clean.
+- `plugins/providers/tests/unit/tmp-reviewer-probe.test.ts` sits in the folder, untracked, and says
+  of itself "deleted after the run, never committed": not of this track, left as found.
+- Root typecheck and the core routing test were not run again: this slice touches no file of the
+  root `src/`, and their files are as the first run left them.
+
 ## Tokens
 
 Not available: the harness exposes none to this run.
+
+STATUS: DONE

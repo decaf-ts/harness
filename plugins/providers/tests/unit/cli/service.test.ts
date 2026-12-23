@@ -88,7 +88,7 @@ describe("CliService", () => {
     };
     const { service } = await open({ status: async () => answer });
     await Promise.all([service.get("other"), service.status("other", "terminal")]);
-    answer = { installed: true, stale: true };
+    answer = { installed: true, stale: true, reason: "unanswered" };
     expect(await service.get("other")).toMatchObject({
       version: "1.0",
       signedIn: true,
@@ -99,10 +99,17 @@ describe("CliService", () => {
     // Another login: nothing of the earlier one stays, also after a restart.
     answer = { installed: true, signedIn: true, account: "you" };
     await service.get("other");
-    answer = { installed: true, stale: true };
+    answer = { installed: true, stale: true, reason: "unanswered" };
     const after = await (await bench!.restart()).get("other");
     expect(after).toMatchObject({ signedIn: true, account: "you", stale: true });
     expect(after).not.toHaveProperty("plan");
+  });
+
+  it("says that a program did not answer, and not that it is signed out", async () => {
+    const { service } = await open({ status: () => Promise.reject(new Error("no answer")) });
+    expect(await service.get("other")).toMatchObject({ stale: true, reason: "unanswered" });
+    await expect(service.models.fetch("other")).rejects.toMatchObject({ code: 503 });
+    await expect(service.quota.read("other")).rejects.toMatchObject({ code: 503 });
   });
 
   it("asks the program once for two questions at once", async () => {

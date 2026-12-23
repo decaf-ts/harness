@@ -66,13 +66,15 @@ export function signInCommand(folder?: string, os: NodeJS.Platform = process.pla
  * settings of a project come in. The second one exits with 1 when signed out and still answers, so
  * its exit code says nothing. With a login that only waits to be renewed it starts nothing.
  * @param {CliConfig} config - how to run the program.
- * @return {Promise<CliStatus>} the state; `stale` when the program did not tell its login.
+ * @return {Promise<CliStatus>} the state; `stale`, with its reason, when the program did not tell its login.
  * @function claudeStatus
  * @category Providers
  */
 export async function claudeStatus(config: CliConfig): Promise<CliStatus> {
-  const known = { installed: true, signInCommand: signInCommand(config.folder) };
-  if (await renewalPending(config)) return { ...known, signedIn: true, stale: true };
+  const known: CliStatus = { installed: true, signInCommand: signInCommand(config.folder) };
+  if (await renewalPending(config)) {
+    return { ...known, signedIn: true, stale: true, reason: "renewal" };
+  }
   const ask = (args: string[], reason: string): Promise<string> =>
     config.processes
       .run({
@@ -98,7 +100,7 @@ export async function claudeStatus(config: CliConfig): Promise<CliStatus> {
   } catch {
     // it did not answer
   }
-  if (typeof login?.loggedIn !== "boolean") return { ...state, stale: true };
+  if (typeof login?.loggedIn !== "boolean") return { ...state, stale: true, reason: "unanswered" };
   if (!login.loggedIn) return { ...state, signedIn: false };
   const account = text(login.email);
   const organization = text(login.orgId);

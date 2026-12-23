@@ -256,12 +256,17 @@ export class CliService extends Service {
     });
     log.info(`Changed the CLI "${cli}"`, { fields: Object.keys(request).sort(), on: row.on });
     if (request.on === false) await this.end(cli, "the CLI was turned off");
-    if (request.on && !row.models.length) {
-      await this.models.fetch(cli, ...args).catch((error: Error) => {
-        log.warn(`The models of the CLI "${cli}" were not fetched: ${error.message}`);
-      });
+    if (!request.on || row.models.length) return this.get(cli, ...args);
+    try {
+      const view = await this.models.fetch(cli, ...args);
+      if (view.reason === "renewal") {
+        log.warn(`The models of the CLI "${cli}" were not fetched: its login expired and has to be renewed`);
+      }
+      return view;
+    } catch (error: unknown) {
+      log.warn(`The models of the CLI "${cli}" were not fetched: ${(error as Error).message}`);
+      return this.get(cli, ...args);
     }
-    return this.get(cli, ...args);
   }
 
   /**
@@ -375,7 +380,8 @@ export class CliService extends Service {
    * @param {string} [profile] - id of the profile, the default one when absent.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<Object>} the `config` for the driver and the `status`. When the status is
-   * `stale`, start nothing: the login may be waiting for a conversation to renew it.
+   * `stale`, start nothing: the login waits for a conversation to renew it.
+   * @throws {ProvidersError} (503) when the program did not tell its login.
    * @throws {ProviderConflictError} (409) when it is not installed or not signed in.
    */
   async ready(
@@ -385,6 +391,13 @@ export class CliService extends Service {
   ): Promise<{ config: CliConfig; status: CliStatus }> {
     const config = await this.config(cli, profile, ...args);
     const status = await this.status(cli, config.profile, ...args);
+    if (status.reason === "unanswered") {
+      throw new ProvidersError(
+        `${this.known(cli).label} did not tell whether it is signed in`,
+        "CliUnansweredError",
+        503
+      );
+    }
     if (!status.signedIn) {
       throw new ProviderConflictError(`${this.known(cli).label} is not signed in`);
     }
@@ -420,7 +433,7 @@ export class CliService extends Service {
       if (error instanceof CliNotInstalledError) return { installed: false };
       if (error instanceof NotFoundError) throw error;
       log.warn(`The state of the CLI "${cli}" is not known: ${(error as Error).message}`);
-      status = { installed: true, stale: true };
+      status = { installed: true, stale: true, reason: "unanswered" };
     }
     return this.profiles.remember(cli, profile, status, ...args);
   }

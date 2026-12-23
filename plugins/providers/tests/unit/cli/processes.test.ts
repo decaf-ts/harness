@@ -139,9 +139,21 @@ describe("an expired login", () => {
 
     fake.forget();
     signIn(-1);
-    expect(await bench.service.get("claude")).toEqual({ ...fresh, stale: true });
+    expect(await bench.service.get("claude")).toEqual({
+      ...fresh,
+      stale: true,
+      reason: "renewal",
+    });
     expect((await bench.service.quota.read("claude")).stale).toBe(true);
     expect((await bench.service.models.fetch("claude")).stale).toBe(true);
+    expect(fake.calls()).toEqual([]);
+
+    // Turned on, it has no models and starts nothing: only a conversation, or the person, renews it.
+    expect(await bench.service.update("claude", { on: true })).toMatchObject({
+      on: true,
+      models: [],
+      reason: "renewal",
+    });
     expect(fake.calls()).toEqual([]);
 
     // Without a renewal token nothing can be renewed, so asking harms nothing.

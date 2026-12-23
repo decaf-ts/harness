@@ -112,7 +112,7 @@ export interface CliDriver {
   readonly id: string;
   /** Name of the program on `PATH`. */
   readonly command: string;
-  /** State of the program and of the login. What it cannot tell stays out, with `stale`. */
+  /** State of the program and of the login. What it cannot tell stays out, with `stale` and its `reason`. */
   status(config: CliConfig): Promise<CliStatus>;
   /** Models of the login, with the reasoning levels of each. */
   models(config: CliConfig): Promise<ProviderModelRecord[]>;

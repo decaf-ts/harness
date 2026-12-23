@@ -201,7 +201,8 @@ not signed in `409` where it has to be asked.
   value, it keeps the stored one.
 - `mcpServers` is a list of `{ name, command | url, enabled }`, given to the CLI while it is `isolated`.
 - `models` gives the order and the switches of the models the CLI announced; it adds and removes none.
-- `stale: true` marks a last known state. With a login that expired and can be renewed, only a conversation starts the program.
+- `stale: true` marks a last known state. Its `reason` is `unanswered`, when the program was asked and did not tell, or `renewal`: the
+  login expired and can be renewed, so only a conversation starts the program.
 
 ## Models
 

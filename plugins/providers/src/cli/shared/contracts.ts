@@ -5,8 +5,8 @@ import type { CliVariableRecord } from "./models/CliVariable";
 
 /**
  * @description What is known of an installed CLI and its login
- * @summary A field that is absent is not known. `stale` marks a last known answer: the CLI could
- * not be asked, or was not, because its login expired and only a conversation may renew it.
+ * @summary A field that is absent is not known. `stale` marks a last known answer, and `reason` says
+ * why the CLI did not give a new one.
  * @interface CliStatus
  * @category Providers
  */
@@ -18,6 +18,11 @@ export interface CliStatus {
   organization?: string;
   plan?: string;
   stale?: boolean;
+  /**
+   * With `stale`: `renewal`, the login expired and only a conversation may start the CLI, which
+   * renews it; `unanswered`, the CLI was asked and did not tell.
+   */
+  reason?: "renewal" | "unanswered";
   /** Command that signs in, to run in a terminal. */
   signInCommand?: string;
 }
@@ -100,7 +105,7 @@ export interface CliUsage {
  * @category Providers
  */
 export interface CliProfileView
-  extends Pick<CliStatus, "account" | "plan" | "stale" | "signInCommand"> {
+  extends Pick<CliStatus, "account" | "plan" | "stale" | "reason" | "signInCommand"> {
   id: string;
   name: string;
   signedIn: boolean;
