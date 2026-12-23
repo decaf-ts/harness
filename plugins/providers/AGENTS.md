@@ -10,7 +10,8 @@
   listing, and the adapter. Core arrives as `BundleContext.llmCore`; `@decaf-ts/harness/llm` is imported with
   `import type` only, because a value import does not resolve from the built plugin.
 - `src/ui/` holds the settings layout: `layout/` (the model of the screen), `handlers/` (the form),
-  `components/` (list: the screen with its tabs and header; models: the models and their window), `services/`, `transport/`. It never imports `../backend`.
+  `components/` (list: the providers as tabs; pane: header and notices of the selected one; models: the models
+  and their window), `services/`, `transport/`. It never imports `../backend`.
 - The requests about providers live once, in `src/ui/transport`. `src/ui/shell.ts`
   (`@decaf-ts/harness-providers/ui/shell`) is what the application loads at start: no component in it. The
   application answers the core contract `HARNESS_PROVIDERS_API` with it
@@ -23,7 +24,8 @@
 - The order of `models` is the preference: the server sets `defaultModel` to the first enabled one.
 - A save calls the provider only when the address, protocol or key changes.
 - Forms are models drawn by the library `ngx-decaf-crud-form`; a `theme.ts` holds only what no component gives. Default values are `DEFAULT_CUSTOM_PROVIDER`.
-- There is no save button: every change is a patch of `DcfHarnessProvidersService`.
+- There is no save button: every change is a patch of `DcfHarnessProvidersService`, sent through the one save
+  queue of the settings (`DcfHarnessSettingsSaveQueueService`).
 - The base URL goes through `providerAddress` (`src/shared/address.ts`) in the form and in the server.
 - A key goes to the secret store; the row holds the reference and no view carries the key. The stored key
   is sent only to the stored address.

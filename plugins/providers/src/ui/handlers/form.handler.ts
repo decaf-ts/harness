@@ -5,8 +5,9 @@
  * changes.
  */
 import type { Injector } from "@angular/core";
-import { NgxEventHandler } from "@decaf-ts/for-angular";
+import { DcfCrudFormComponent, NgxEventHandler } from "@decaf-ts/for-angular";
 import { ComponentEventNames } from "@decaf-ts/ui-decorators";
+import { CustomProvider } from "../../shared/models/CustomProvider";
 import {
   DcfHarnessProvidersService,
   type ProviderFormRef,
@@ -28,9 +29,11 @@ interface HandlerHost {
  */
 export class ProvidersFormHandler extends NgxEventHandler {
   override async render(component: unknown): Promise<void> {
-    (component as HandlerHost).injector
+    // The engine runs the hook on the components around the form too.
+    if (!(component instanceof DcfCrudFormComponent)) return;
+    (component as unknown as HandlerHost).injector
       .get(DcfHarnessProvidersService)
-      .attach(component as ProviderFormRef);
+      .attach(component as unknown as ProviderFormRef);
   }
 
   override async handle(
@@ -42,8 +45,9 @@ export class ProvidersFormHandler extends NgxEventHandler {
   }
 }
 
-/** Render globals and handlers of the provider form: every field saves itself, with no button. */
+/** Inputs that make the renderer draw the provider form: every field saves itself, with no button. */
 export const PROVIDER_FORM = {
+  model: new CustomProvider(),
   globals: {
     operation: "create",
     locale: "harness.ai.providers",

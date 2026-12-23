@@ -8,7 +8,10 @@ import { Component } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateParser, TranslateService, provideTranslateService } from '@ngx-translate/core';
-import { DcfRendererComponent, I18nParser } from '@decaf-ts/for-angular';
+import { AngularEngineKeys, DcfRendererComponent, I18nParser, NgxMediaService } from '@decaf-ts/for-angular';
+import { harnessProvidersListTheme } from '../components/list/theme';
+import { harnessProvidersModelsTheme } from '../components/models/theme';
+import { harnessProvidersPaneTheme } from '../components/pane/theme';
 import { en, pt } from '../../../../../src/ui/harness/testing/catalogs';
 import { DcfHarnessProvidersService } from '../services/providers.service';
 import { PROVIDERS_TRANSPORT } from '../transport/providers.transport';
@@ -93,11 +96,19 @@ describe('providers settings', () => {
       fixture.detectChanges();
       check();
     }, 4000);
+  /** Lets the pending requests, renders and focus moves of one action finish. */
   const settle = async (): Promise<void> => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    for (let turn = 0; turn < 2; turn += 1) {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
     fixture.detectChanges();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    fixture.detectChanges();
+  };
+  /** A button of the layout model, found by its text. */
+  const press = async (text: string): Promise<void> => {
+    all('button').find((button) => button.textContent!.trim() === text)!.click();
+    await settle();
   };
   const click = async (testId: string, scope = ''): Promise<void> => {
     const host = find(`${scope}[data-testid="${testId}"]`)!;
@@ -118,7 +129,7 @@ describe('providers settings', () => {
     find(`${win}form`)!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await settle();
   };
-  const tabs = (): string[] => all('[role="tab"]').map((tab) => tab.querySelector('span')!.textContent!.trim());
+  const tabs = (): string[] => all('[role="tab"] [data-name]').map((name) => name.textContent!.trim());
   const dots = (): string[] => all('[role="tab"] [data-status]').map((dot) => dot.dataset['status']!);
   const modelIds = (): string[] => all('[data-testid="provider-model-row"]').map((row) => row.dataset['model']!);
   const switchOf = (testId: string, scope = ''): HTMLInputElement =>
@@ -142,14 +153,18 @@ describe('providers settings', () => {
     fixture = TestBed.createComponent(HostComponent);
     document.body.appendChild(fixture.nativeElement);
     await until(() => {
-      expect(find(saved.length ? 'input[name="baseUrl"]' : '[data-testid="provider-empty"]')).not.toBeNull();
+      expect(find('input[name="baseUrl"]')).not.toBeNull();
+      expect(find(saved.length ? '[role="tab"][aria-selected="true"]' : '[data-testid="provider-empty"]')).not.toBeNull();
+      // Filled, or hidden with nothing to fill.
+      expect(saved.length ? input('baseUrl').value : find('form')!.hidden).toBeTruthy();
     });
   }
 
   it('shows the title, the empty state and no card of the settings page', async () => {
     await open();
-    expect(root().querySelector('h2')!.textContent).toContain(en['harness'].ai.providers.title);
-    expect(find('[role="tablist"]')).toBeNull();
+    expect(find('[role="heading"][aria-level="2"]')!.textContent).toContain(en['harness'].ai.providers.title);
+    expect(find('form')!.hidden).toBe(true);
+    expect(find('[role="tab"]')).toBeNull();
     expect(ProvidersLayoutModel.ownCard).toBe(true);
     expect(root().textContent).not.toContain('harness.ai.');
   });
@@ -162,19 +177,19 @@ describe('providers settings', () => {
     find('[role="tab"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     await until(() => expect(input('baseUrl').value).toBe('https://off.test/v1'));
     expect(find('[data-testid="provider-name"]')!.textContent).toContain('Provider off');
-    expect(document.activeElement).toBe(all('[role="tab"]')[1]);
+    await until(() => expect(document.activeElement).toBe(all('[role="tab"]')[1]));
     expect(transport['update']).not.toHaveBeenCalled();
   });
 
   it('draws the three fields of the model, with no button and no id or name', async () => {
     await open(provider('acme'));
-    const form = find('[role="tabpanel"] form')!;
+    const form = find('form')!;
     expect([...form.querySelectorAll('input[name]')].map((field) => field.getAttribute('name')).filter((name) => name !== 'protocol')).toEqual([
       'baseUrl',
       'apiKey',
     ]);
     expect(input('apiKey').type).toBe('password');
-    expect(find('[data-testid="provider-key-stored"]')).not.toBeNull();
+    expect(find('[data-testid="provider-key-stored"]')!.textContent).toContain(en['harness'].ai.providers.keyStored);
     await until(() => expect(switchOf('provider-enabled').getAttribute('aria-label')).toBe(en['harness'].ai.providers.enabled));
     expect(switchOf('provider-model-enabled', '[data-model="beta"] ').getAttribute('aria-label')).toBe('Use beta');
     expect(form.querySelector('[data-testid="submit-btn"]')!.closest('.hidden')).not.toBeNull();
@@ -182,11 +197,11 @@ describe('providers settings', () => {
 
   it('creates the draft by itself once it has an address and a model', async () => {
     await open();
-    await click('provider-add');
+    await press(en['harness'].ai.providers.addProvider);
     await until(() => expect(input('baseUrl')).not.toBeNull());
     expect(dots()).toEqual(['missing']);
     await type(input('baseUrl'), 'http://acme.test/v1');
-    expect(find('[role="tabpanel"]')!.textContent).toContain('http:// is not accepted');
+    expect(root().textContent).toContain('http:// is not accepted');
     await type(input('baseUrl'), 'acme.test/v1/chat/completions/');
     await type(input('apiKey'), 'typed-key');
     expect(transport['create']).not.toHaveBeenCalled();
@@ -207,7 +222,7 @@ describe('providers settings', () => {
 
   it('forgets a draft when the screen is left', async () => {
     await open(provider('acme'));
-    await click('provider-add');
+    await press(en['harness'].ai.providers.addProvider);
     expect(tabs()).toHaveLength(2);
     fixture.destroy();
     expect(TestBed.inject(DcfHarnessProvidersService).draft()).toBeNull();
@@ -247,7 +262,7 @@ describe('providers settings', () => {
   it('asks for the key when the host changes, holding only the address', async () => {
     await open(provider('acme'));
     await type(input('baseUrl'), 'https://moved.test/v1');
-    expect(find('[role="tabpanel"]')!.textContent).toContain(en['harness'].ai.providers.keyForNewHost);
+    expect(root().textContent).toContain(en['harness'].ai.providers.keyForNewHost);
     expect(pt['harness'].ai.providers.keyForNewHost).toBeTruthy();
     expect(transport['update']).not.toHaveBeenCalled();
     await flip(switchOf('provider-enabled'));
@@ -353,10 +368,10 @@ describe('providers settings', () => {
     expect(transport['update']).toHaveBeenLastCalledWith('acme', {
       models: [{ id: 'alpha', contextWindow: 1000, enabled: false }, { id: 'beta' }],
     });
-    find('[data-model="beta"] [data-handle]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    find('[data-model="beta"] [data-handle] button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     await settle();
     expect(modelIds()).toEqual(['beta', 'alpha']);
-    expect(document.activeElement).toBe(find('[data-model="beta"] [data-handle]'));
+    expect(document.activeElement).toBe(find('[data-model="beta"] [data-handle] button'));
     const complete = vi.fn();
     find('ion-reorder-group')!.dispatchEvent(new CustomEvent('ionReorderEnd', { detail: { from: 0, to: 1, complete } }));
     await settle();
@@ -368,7 +383,7 @@ describe('providers settings', () => {
     await open(provider('acme', { models: Array.from({ length: 9 }, (_, index) => ({ id: `m${index}` })) }));
     await type(find<HTMLInputElement>('[data-testid="provider-models-search"] input')!, 'm3');
     await until(() => expect(modelIds()).toEqual(['m3']));
-    expect(find<HTMLButtonElement>('[data-handle]')!.disabled).toBe(true);
+    expect(find<HTMLButtonElement>('[data-handle] button')!.disabled).toBe(true);
   });
 
   it('writes nothing of one provider into another when the arrows are faster than the form', async () => {
@@ -411,6 +426,20 @@ describe('providers settings', () => {
     await click('provider-model-delete');
     expect(find('[data-testid="provider-model-refusal"]')!.textContent).toContain(en['harness'].ai.providers.lastModel);
     expect(transport['update']).not.toHaveBeenCalled();
+  });
+
+  it('takes every theme slot of its parts and follows the dark palette', async () => {
+    vi.spyOn(TestBed.inject(NgxMediaService), 'isDarkModeSignal').mockReturnValue(true);
+    await open(provider('acme'));
+    const tab = find('[role="tab"]')!;
+    for (const name of harnessProvidersListTheme.tab.split(' ')) expect(tab.classList).toContain(name);
+    for (const name of harnessProvidersPaneTheme.name.split(' '))
+      expect(find('[data-testid="provider-name"]')!.classList).toContain(name);
+    for (const name of harnessProvidersModelsTheme.row.split(' '))
+      expect(find('[data-testid="provider-model-row"]')!.classList).toContain(name);
+    await until(() =>
+      expect(find('ngx-decaf-harness-providers-list')!.classList).toContain(AngularEngineKeys.DARK_PALETTE_CLASS)
+    );
   });
 
   it('has the same texts in Portuguese', () => {

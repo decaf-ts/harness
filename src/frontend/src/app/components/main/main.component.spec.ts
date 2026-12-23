@@ -1021,7 +1021,7 @@ describe('settings form save', () => {
       fixture = TestBed.createComponent(SettingsHostComponent);
       await until(() => expect(root().querySelector('[data-testid="settings-off"]')).not.toBeNull());
       expect(root().querySelector('[data-testid="settings-off"] [role="switch"], [data-testid="settings-off"] input')).not.toBeNull();
-      expect(root().querySelector('[data-testid="provider-add"]')).toBeNull();
+      expect(root().querySelector('ngx-decaf-harness-providers-list')).toBeNull();
       // The states of a section keep the card of the page.
       expect(root().querySelector('[data-testid="settings-card-title"]')).not.toBeNull();
       expect(list).not.toHaveBeenCalled();
@@ -1036,7 +1036,7 @@ describe('settings form save', () => {
       await TestBed.inject(Router).navigateByUrl('/settings/providers');
       fixture = TestBed.createComponent(SettingsHostComponent);
       await until(() => expect(root().querySelector('[data-testid="provider-empty"]')).not.toBeNull());
-      expect(root().querySelector('[data-testid="provider-add"]')).not.toBeNull();
+      expect(root().querySelector('[role="tablist"]')).not.toBeNull();
       expect(root().querySelector('[data-testid="settings-card-title"]')).toBeNull();
     });
   });

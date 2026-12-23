@@ -1,34 +1,4 @@
-<div [class]="theme.root">
-  <div [class]="theme.heading">
-    <div>
-      <h2 [class]="theme.title">{{ "harness.ai.providers.title" | translate }}</h2>
-      <p [class]="theme.muted">{{ "harness.ai.providers.intro" | translate }}</p>
-    </div>
-    <div [class]="theme.actions">
-      <ngx-decaf-button
-        type="button"
-        fill="outline"
-        size="small"
-        data-testid="provider-refresh"
-        [ariaLabel]="'harness.ai.providers.refresh' | translate"
-        [disabled]="state.loading()"
-        (clickEvent)="state.load()"
-      >
-        <ngx-decaf-icon name="refresh" size="small" aria-hidden="true" />
-      </ngx-decaf-button>
-      <ngx-decaf-button
-        type="button"
-        color="primary"
-        size="small"
-        data-testid="provider-add"
-        (clickEvent)="state.add()"
-      >
-        <ngx-decaf-icon name="plus" size="small" aria-hidden="true" />
-        {{ "harness.ai.providers.addProvider" | translate }}
-      </ngx-decaf-button>
-    </div>
-  </div>
-
+<div [class]="resolvedTheme().root + ' ' + className()">
   @if (state.loadError(); as message) {
     <ngx-decaf-alert
       data-testid="provider-load-error"
@@ -58,222 +28,32 @@
       subtitle="harness.ai.providers.emptyRecordsHint"
       [showIcon]="false"
     />
-  } @else if (state.entries().length) {
-    <ngx-decaf-card size="blank" [className]="theme.card">
-      <div [class]="theme.side">
-        <div
-          [class]="theme.tabs"
-          role="tablist"
-          aria-orientation="vertical"
-          [attr.aria-label]="'harness.ai.providers.listTitle' | translate"
-        >
-          @for (provider of state.entries(); track provider.id; let index = $index) {
-            @let selected = provider.id === state.selectedId();
-            @let status = state.status(provider);
-            <button
-              type="button"
-              role="tab"
-              [class]="theme.tab"
-              [id]="uid + '-tab-' + index"
-              [attr.aria-selected]="selected"
-              [attr.aria-controls]="uid + '-panel'"
-              [attr.tabindex]="selected ? 0 : -1"
-              [attr.data-testid]="'provider-tab-' + provider.id"
-              (click)="state.select(provider.id)"
-              (keydown)="handleTabKey($event, index)"
-            >
-              <span [class]="theme.tabName">{{ provider.label }}</span>
-              <span [class]="theme.dot[status]" [attr.data-status]="status" aria-hidden="true"></span>
-              <span class="sr-only">{{ "harness.ai.providers.status." + status | translate }}</span>
-            </button>
-          }
-        </div>
-      </div>
-
-      @if (state.current(); as provider) {
-        @let draft = provider.id === draftId;
-        <div
-          [class]="theme.panel"
-          role="tabpanel"
-          [id]="uid + '-panel'"
-          [attr.aria-label]="provider.label"
-          [attr.aria-busy]="state.save().saving || null"
-        >
-          <div [class]="theme.header">
-            @if (renaming() !== null) {
-              <div
-                [class]="theme.name"
-                data-rename
-                (keydown.enter)="endRename(true, true)"
-                (keydown.escape)="endRename(false, true)"
-                (focusout)="endRename(true)"
-              >
-                <ngx-decaf-input
-                  type="text"
-                  name="provider-name"
-                  autocomplete="off"
-                  [ariaLabel]="'harness.ai.providers.labelLabel' | translate"
-                  [value]="renaming() ?? ''"
-                  (inputEvent)="typeName($event)"
-                />
-              </div>
-            } @else {
-              <h3 [class]="theme.name" data-testid="provider-name">{{ provider.label }}</h3>
-            }
-            @for (key of [state.formKey()]; track key) {
-              <ngx-decaf-checkbox
-                name="provider-enabled"
-                data-testid="provider-enabled"
-                [switcher]="true"
-                [harnessInnerAria]="{ 'aria-label': 'harness.ai.providers.enabled' | translate }"
-                [checked]="provider.enabled"
-                (checkedChange)="toggle($event)"
-              />
-            }
-            <ngx-decaf-button
-              type="button"
-              fill="outline"
-              size="small"
-              data-testid="provider-test"
-              [disabled]="draft || state.tests()[provider.id] === null"
-              (clickEvent)="state.test()"
-            >
-              @if (state.tests()[provider.id] === null) {
-                <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
-              }
-              {{ "harness.ai.providers.test" | translate }}
-            </ngx-decaf-button>
-            <div [class]="theme.menuAnchor">
-              <ngx-decaf-button
-                type="button"
-                fill="clear"
-                color="medium"
-                size="small"
-                data-testid="provider-menu"
-                [ariaLabel]="'harness.ai.providers.menu' | translate: { provider: provider.label }"
-                [ariaHasPopup]="'menu'"
-                [ariaExpanded]="menuOpen()"
-                [ariaControls]="uid + '-menu'"
-                (clickEvent)="menuOpen.set(!menuOpen())"
-              >
-                <ngx-decaf-icon name="dots" size="small" aria-hidden="true" />
-              </ngx-decaf-button>
-              <ngx-decaf-dropdown
-                [isOpen]="menuOpen()"
-                [id]="uid + '-menu'"
-                [ariaLabel]="'harness.ai.providers.menu' | translate: { provider: provider.label }"
-                [baseClassName]="theme.menu"
-                (closeEvent)="menuOpen.set(false)"
-              >
-                <button type="button" role="menuitem" data-testid="provider-rename" [class]="theme.item" (click)="startRename()">
-                  <ngx-decaf-icon name="pencil" size="small" aria-hidden="true" />
-                  {{ "harness.ai.providers.rename" | translate }}
-                </button>
-                <div [class]="theme.divider" role="separator"></div>
-                <button type="button" role="menuitem" data-testid="provider-delete" [class]="theme.itemDanger" (click)="askRemoval()">
-                  <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
-                  {{ "harness.ai.providers.remove" | translate }}
-                </button>
-              </ngx-decaf-dropdown>
-            </div>
-          </div>
-
-          <div role="status" data-testid="provider-test-result">
-            @if (state.tests()[provider.id]; as result) {
-              <p [class]="result.ok ? theme.success : theme.error">
-                @if (result.ok) {
-                  {{ "harness.ai.providers.testSuccess" | translate: { models: result.models ?? 0, latency: result.latencyMs } }}
-                } @else if (result.timedOut) {
-                  {{ "harness.ai.providers.testTimeout" | translate }}
-                } @else {
-                  {{ "harness.ai.providers.testFailure" | translate: { reason: result.reason ?? "" } }}
-                }
-              </p>
-            }
-          </div>
-
-          <div (change)="commit()">
-            @for (key of [state.formKey()]; track key) {
-              <ngx-decaf-renderer
-                [model]="formModel()"
-                [globals]="formGlobals"
-                [handlers]="formHandlers"
-                (listenEvent)="handleFormEvent($event)"
-              />
-            }
-            @if (provider.hasCredential) {
-              <p [class]="theme.muted" data-testid="provider-key-stored">
-                {{ "harness.ai.providers.keyStored" | translate }}
-              </p>
-            }
-          </div>
-
-          <ngx-decaf-harness-providers-models />
-
-          <div role="status" data-testid="provider-notice">
-            @if (state.save().saving) {
-              <p [class]="theme.muted">{{ "harness.ai.providers.saving" | translate }}</p>
-            } @else if (state.save().saved) {
-              <p [class]="theme.success">
-                {{ "harness.ai.providers.saved" | translate: { provider: provider.label } }}
-              </p>
-            } @else if (draft && !state.save().error) {
-              <p [class]="theme.muted">{{ "harness.ai.providers.draftHint" | translate }}</p>
-            }
-          </div>
-          @if (state.save().error; as message) {
-            <ngx-decaf-alert
-              data-testid="provider-save-error"
-              color="danger"
-              [closable]="false"
-              [animated]="false"
-              [translatable]="false"
-              [message]="'harness.ai.providers.submitError' | translate: { message: message }"
-            >
-              <ngx-decaf-button type="button" fill="outline" color="danger" size="small" data-testid="provider-save-retry" (clickEvent)="state.retry()">
-                {{ "settings.retry" | translate }}
-              </ngx-decaf-button>
-            </ngx-decaf-alert>
-          }
-          @if (state.failure(); as message) {
-            <p [class]="theme.error" role="alert" data-testid="provider-action-error">
-              {{ "harness.ai.providers.actionError" | translate: { message: message } }}
-            </p>
-          }
-        </div>
-      }
-    </ngx-decaf-card>
   }
-</div>
 
-<ngx-decaf-harness-modal
-  [open]="!!state.removal()"
-  (closeEvent)="state.removal.set(null)"
-  [title]="'harness.ai.providers.removeTitle' | translate: { provider: state.removal()?.provider?.label ?? '' }"
-  size="small"
->
-  @if (state.removal(); as pending) {
-    <div data-testid="provider-removal">
-      @if (pending.sessions.length) {
-        <p [class]="theme.name">
-          {{ "harness.ai.providers.removeSessions" | translate: { count: pending.sessions.length } }}
-        </p>
-        <ul [class]="theme.pinned">
-          @for (session of pending.sessions; track session.sessionId) {
-            <li>{{ session.title }}</li>
-          }
-        </ul>
-      } @else {
-        <p [class]="theme.muted">{{ "harness.ai.providers.removeNoPinned" | translate }}</p>
-      }
-    </div>
-  }
-  <div dcfModalFooter [class]="theme.footer">
-    <ngx-decaf-button type="button" fill="outline" data-testid="provider-removal-cancel" (clickEvent)="state.removal.set(null)">
-      {{ "harness.ai.providers.removeKeep" | translate }}
-    </ngx-decaf-button>
-    <ngx-decaf-button type="button" color="danger" data-testid="provider-removal-confirm" (clickEvent)="remove()">
-      {{ "harness.ai.providers.removeConfirm" | translate }}
-    </ngx-decaf-button>
+  <div
+    [class]="resolvedTheme().tabs"
+    role="tablist"
+    aria-orientation="vertical"
+    [attr.aria-label]="'harness.ai.providers.listTitle' | translate"
+    [attr.hidden]="state.entries().length ? null : ''"
+  >
+    @for (provider of state.entries(); track provider.id; let index = $index) {
+      @let selected = provider.id === state.selectedId();
+      @let status = state.status(provider);
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="selected ? resolvedTheme().tab + ' ' + resolvedTheme().selected : resolvedTheme().tab"
+        [tabIndex]="selected ? 0 : -1"
+        [harnessInnerAria]="{ role: 'tab', 'aria-selected': selected }"
+        [attr.data-testid]="'provider-tab-' + provider.id"
+        (clickEvent)="state.select(provider.id)"
+        (keydown)="handleKey($event, index)"
+      >
+        <span [ngClass]="resolvedTheme().name" data-name>{{ provider.label }}</span>
+        <span [ngClass]="resolvedTheme().dot[status]" [attr.data-status]="status" aria-hidden="true"></span>
+        <span class="sr-only">{{ "harness.ai.providers.status." + status | translate }}</span>
+      </ngx-decaf-button>
+    }
   </div>
-</ngx-decaf-harness-modal>
+</div>

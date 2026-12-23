@@ -1,4 +1,24 @@
-/** Class slots of the models of a provider. */
+/**
+ * @module harness-providers/ui/components/models/theme
+ * @description Theme of the models of a provider.
+ */
+
+/**
+ * @description Class slots of the models of a provider
+ * @interface IHarnessProvidersModelsTheme
+ * @property {string} root - the block.
+ * @property {string} bar - label and buttons over the list.
+ * @property {string} label - a neutral text.
+ * @property {string} actions - a row of controls.
+ * @property {string} list - the reorderable list.
+ * @property {string} row - one model.
+ * @property {string} line - its controls.
+ * @property {string} id - its name.
+ * @property {string} handle - the drag handle.
+ * @property {string} success - a text of what worked.
+ * @property {string} error - a text of what failed.
+ * @property {string} footer - the buttons of the window.
+ */
 export interface IHarnessProvidersModelsTheme {
   readonly root: string;
   readonly bar: string;
@@ -24,7 +44,7 @@ export const harnessProvidersModelsTheme = {
   row: "border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] px-3 py-1 last:border-b-0",
   line: "flex min-w-0 flex-wrap items-center gap-2",
   id: "min-w-0 flex-1 truncate font-mono text-[13px]",
-  handle: "inline-flex cursor-grab items-center rounded-sm bg-transparent p-1 text-[var(--dcf-harness-fg-muted)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-logo)] disabled:cursor-not-allowed disabled:opacity-50",
+  handle: "cursor-grab",
   success: "m-0 pb-1 text-xs text-[var(--dcf-harness-color-text-success)]",
   error: "m-0 pb-1 text-xs break-words text-[var(--dcf-harness-color-text-danger)]",
   footer: "flex w-full flex-wrap items-center gap-2",

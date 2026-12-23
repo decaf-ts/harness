@@ -12,7 +12,8 @@ Example: the plugin `providers`.
 |:--|:--|
 | Layout | `plugins/providers/src/ui/layout/ProvidersLayoutModel.ts` |
 | Model of the form, also the stored row | `plugins/providers/src/shared/models/CustomProvider.ts` |
-| Screen: tabs, header, form | `plugins/providers/src/ui/components/list/list.component.ts` |
+| Left position: the providers | `plugins/providers/src/ui/components/list/list.component.ts` |
+| Header and notices of the right position | `plugins/providers/src/ui/components/pane/pane.component.ts` |
 | Models and their window | `plugins/providers/src/ui/components/models/models.component.ts` |
 | State and saves | `plugins/providers/src/ui/services/providers.service.ts` |
 | Handler of the form | `plugins/providers/src/ui/handlers/form.handler.ts` |
@@ -21,33 +22,42 @@ Example: the plugin `providers`.
 ## 1. The layout
 
 ```ts
-@uilayout("ngx-decaf-section", true, 1, { body: "blank" })
+@uilayout("ngx-decaf-section", 4)
+@model()
+export class ProvidersCardModel extends Model {
+  @uislot(DcfHarnessProvidersListComponent, "main", undefined, { layout: 1 })
+  providers!: string;                      // first column
+
+  @uichild(ProviderDetailModel.name, "ngx-decaf-section")
+  @uilayoutprop(3)
+  detail!: string;                         // the other three
+}
+
+@uilayout("ngx-decaf-section", 1, 1, { body: "blank" })
 @model()
 export class ProvidersLayoutModel extends HarnessLayoutModel {
-  // The section draws its own title and card: the settings page draws none.
-  static readonly ownCard = true;
-  // Components drawn by name: listed here, the build keeps them.
-  static ngxProviders = [
-    DcfSectionComponent,
-    DcfCrudFieldComponent,
-    DcfPasswordFieldComponent,
-    DcfHarnessProvidersListComponent,
-  ];
+  static readonly ownCard = true;          // the section draws its own title and frame
+  static ngxProviders = [/* every component drawn by name */];
 
-  constructor(args: ModelArg<ProvidersLayoutModel> = {}) {
-    super(args);
-  }
+  @uichild(ProvidersHeadingModel.name, "ngx-decaf-section", { flexMode: true })
+  heading?: ProvidersHeadingModel;         // title, text and buttons: library components, no component of ours
 
-  @uislot(DcfHarnessProvidersListComponent, "main")
-  override main!: string;
+  @uichild(ProvidersCardModel.name, "ngx-decaf-section", { framed: true })
+  card?: ProvidersCardModel;
 }
 ```
 
-The second argument is `"main"`: the body, drawn in the order of the properties. The slots `top`, `right`,
-`bottom` and `footer` are regions of the whole application, filled only by a routed page: a part of a section
-declared there does not show in the section.
+The second argument of `@uislot` is `"main"`: the body. The slots `top`, `right`, `bottom` and `footer` are
+regions of the whole application, filled only by a routed page.
 
-`ownCard` is only for a section whose title or buttons sit outside its card; the others leave it out.
+Two traps of the engine, both seen here:
+
+- A renderer that draws a model (`@uislot(DcfRendererComponent, "main", { model })`) goes alone in its own
+  section: the parts declared after it in the same layout are drawn a second time, outside it.
+- A slot declared on a subclass of `HarnessLayoutModel` can show in its other subclasses: the inner models
+  extend `Model`.
+
+`ownCard` is only for a section whose title or buttons sit outside its frame; the others leave it out.
 
 It lives in `src/ui/layout/` of the plugin and is exported from `src/ui/public-api.ts`.
 
@@ -70,8 +80,10 @@ No page class and no page file in `src/frontend`: a section of the settings is o
 - **The form** is the model `CustomProvider` given to `ngx-decaf-renderer`: `ngx-decaf-crud-form` with
   `ngx-decaf-crud-field`, label over the field. A field the form does not draw has no `@uielement`.
 - **A form without a save button** hides the buttons with the globals `theme: { buttonsGrid: "hidden" }` and
-  `buttons: { clear: false }`, and saves on the native `change` of its wrapper, on the `changeEvent` of a
-  select and on submit (Enter). See `handlers/form.handler.ts` and `commitForm` of the service.
+  `buttons: { clear: false }`, and saves on the native `change` of its element and on submit (Enter). See
+  `handlers/form.handler.ts`, `attach` and `commitForm` of the service.
+- **Saving** goes through `DcfHarnessSettingsSaveQueueService` of `@decaf-ts/harness-settings/ui`: one request
+  at a time per key, the newest values last. Never a second queue.
 - **A window with a form** is the harness modal with another model given to the renderer
   (`CustomProviderModel`); never a form inside the form. Row titles of `@uilayout` give it its headings.
 - **The handler** extends `NgxEventHandler`: skill `decaf-angular-renderer`,

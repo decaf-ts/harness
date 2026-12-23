@@ -73,19 +73,21 @@ While enabled the plugin contributes the `providers` capabilities (`models`,
 
 ### Settings screen (`./ui`)
 
-`ProvidersLayoutModel` (`src/ui/layout`) has one position: `DcfHarnessProvidersListComponent`, the whole
-screen. It draws its own title and card (`static ownCard`, read by the settings page):
+`ProvidersLayoutModel` (`src/ui/layout`) draws title, text, "Refresh providers" and "Add provider" with library
+components, then one framed section with two positions. It brings its own frame (`static ownCard`, read by the
+settings page).
 
-| Part | What it is |
+| Position | What it is |
 |:--|:--|
-| Title, text, refresh, "Add provider" | outside the card |
-| Left side | the providers as tabs, each with a dot: ready, needs setup or turned off |
-| Header | name (renamed in place), switch, "Test connection", menu with Rename and Delete |
-| Form | the model `CustomProvider` (base URL, API format, key) drawn by the library `ngx-decaf-crud-form`, with `ProvidersFormHandler` |
-| Models | `DcfHarnessProvidersModelsComponent`; its window is the model `CustomProviderModel` |
+| Left | `DcfHarnessProvidersListComponent`: the providers as tabs, each with a dot: ready, needs setup or turned off |
+| Right, header | `DcfHarnessProvidersPaneComponent`: name (renamed in place), switch, "Test connection", menu with Rename and Delete |
+| Right, form | the model `CustomProvider` (base URL, API format, key) drawn by the renderer (`ngx-decaf-crud-form`), with `ProvidersFormHandler` |
+| Right, models | `DcfHarnessProvidersModelsComponent`; its window is the model `CustomProviderModel` |
+| Right, notices | the pane: key stored, save notice, failed save |
 
 There is no save button: a field saves when it is left or on Enter, a switch, a select, the order and a model
-at once, one request per provider at a time (`DcfHarnessProvidersService`). A new provider is a draft until it
+at once, one request per provider at a time (the save queue of the settings,
+`DcfHarnessSettingsSaveQueueService`). A new provider is a draft until it
 has an address and a model, then it is created by itself; leaving before that discards it. A stored key does
 not follow the address to another host: the address waits until the key is typed.
 

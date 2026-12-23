@@ -14,6 +14,8 @@ import {
   computed,
   effect,
   inject,
+  input,
+  model,
   signal,
   untracked,
 } from "@angular/core";
@@ -31,8 +33,11 @@ import {
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
+  generateRandomValue,
+  mergeTheme,
   presentModalConfirm,
 } from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { ComponentEventNames } from "@decaf-ts/ui-decorators";
 import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@harness/ui";
 import { TranslateService } from "@ngx-translate/core";
@@ -44,6 +49,7 @@ import {
   reasoningParametersFromText,
   type ProviderModelRecord,
 } from "../../../shared/models/CustomProviderModel";
+import { followTheme } from "../../helpers/theme";
 import { reasonOf, textOf } from "../../helpers/values";
 import {
   DRAFT_PROVIDER,
@@ -94,9 +100,22 @@ function sizeOf(tokens: number): string {
   styleUrl: "./models.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfHarnessProvidersModelsComponent {
-  /** Theme slots of the section. */
-  readonly theme: IHarnessProvidersModelsTheme = harnessProvidersModelsTheme;
+export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
+  /** Theme override, merged one level over the default slots. */
+  readonly theme = input<Partial<IHarnessProvidersModelsTheme>>();
+  protected readonly resolvedTheme = computed<IHarnessProvidersModelsTheme>(() =>
+    mergeTheme<IHarnessProvidersModelsTheme>(harnessProvidersModelsTheme, this.theme())
+  );
+  /** Caller-provided classes. */
+  readonly className = input("");
+  /** Unique component instance id. */
+  readonly uid = input(`dcf-harness-providers-models-${generateRandomValue()}`);
+  /** Application locale. */
+  readonly locale = model("");
+  /** Whether the component is refreshing. */
+  readonly refreshing = model(false);
+  /** Whether the component follows the dark palette of the media service. */
+  readonly enableDarkMode = input(true);
   protected readonly state = inject(DcfHarnessProvidersService);
   private readonly transport = inject(PROVIDERS_TRANSPORT);
   private readonly translate = inject(TranslateService);
@@ -166,8 +185,9 @@ export class DcfHarnessProvidersModelsComponent {
   };
 
   constructor() {
+    followTheme(this.enableDarkMode);
     effect(() => {
-      this.state.formKey();
+      this.state.selectedId();
       untracked(() => {
         this.search.set("");
         this.notice.set(null);
@@ -196,7 +216,7 @@ export class DcfHarnessProvidersModelsComponent {
   /** The arrows on the handle move a model; the focus follows it. */
   protected handleKey(event: Event, index: number, direction: -1 | 1): void {
     event.preventDefault();
-    if (this.move(index, index + direction)) this.focus(`[data-handle="${index + direction}"]`);
+    if (this.move(index, index + direction)) this.focus(`[data-handle="${index + direction}"] button`);
   }
 
   protected edit(index: number): void {
@@ -232,7 +252,13 @@ export class DcfHarnessProvidersModelsComponent {
     if (role !== "confirm" || this.window() !== open) return;
     this.state.editingModel.set(null);
     this.write(this.models().filter((model) => model.id !== open.record!.id));
-    this.focus('[data-testid="provider-models-add"] button');
+    // The next row's same action, else the previous, else the add button.
+    const next = Math.min(open.index, this.models().length - 1);
+    this.focus(
+      next < 0
+        ? '[data-testid="provider-models-add"] button'
+        : `[data-edit="${next}"] button`
+    );
   }
 
   /**
@@ -323,6 +349,8 @@ export class DcfHarnessProvidersModelsComponent {
       },
     ]);
     this.state.editingModel.set(null);
+    // A row just added takes the focus.
+    if (open.index < 0) this.focus(`[data-handle="${this.models().length}"] button`);
     this.write(
       open.index < 0
         ? [...this.models(), record]

@@ -6,9 +6,13 @@
  * last. The service outlives the screen, so leaving the section does not lose a save. A draft is
  * created by itself once it has an address and a model.
  */
-import { Injectable, computed, inject, signal } from "@angular/core";
+import { DOCUMENT, Injectable, computed, inject, signal } from "@angular/core";
 import type { FormGroup } from "@angular/forms";
-import { HarnessError } from "@decaf-ts/harness/shared";
+import type { Subscription } from "rxjs";
+import {
+  DcfHarnessSettingsSaveQueueService,
+  withinLimit,
+} from "@decaf-ts/harness-settings/ui";
 import { TranslateService } from "@ngx-translate/core";
 import { providerAddress, providerHostChanged } from "../../shared/address";
 import type {
@@ -27,21 +31,8 @@ import { PROVIDERS_TRANSPORT } from "../transport/providers.transport";
 export interface ProviderFormRef {
   /** Group of the form; its fields register after the form itself. */
   readonly formGroup?: FormGroup;
-}
-
-/** Longest a save may take before the queue of its provider moves on. */
-const SAVE_LIMIT_MS = 30_000;
-
-/** Fails a request the server does not answer, so that one hung save does not stop the next ones. */
-function bounded<T>(request: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new HarnessError(`The server did not answer in ${SAVE_LIMIT_MS / 1000} seconds.`)),
-      SAVE_LIMIT_MS
-    );
-  });
-  return Promise.race([request, limit]).finally(() => clearTimeout(timer));
+  /** Name the id of the form element ends with. */
+  readonly uid: () => string;
 }
 
 /** Id of the draft: no stored provider can have it. */
@@ -96,19 +87,20 @@ export function refuseField(
 export class DcfHarnessProvidersService {
   private readonly transport = inject(PROVIDERS_TRANSPORT);
   private readonly translate = inject(TranslateService);
+  private readonly queue = inject(DcfHarnessSettingsSaveQueueService);
   private form?: ProviderFormRef;
+  private readonly document = inject(DOCUMENT);
+  /** Form elements that already save a field when it is left. */
+  private readonly listening = new WeakSet<HTMLElement>();
+  private protocolChanges?: Subscription;
   /** Provider the form on screen was filled with. */
   private formOwner = "";
   /** Key already sent from the form, so Enter and leaving the field send it once. */
   private sentKey = "";
   /** The rows as the server last answered. */
   private readonly server = new Map<string, ProviderSettingsView>();
-  /** Changes not sent yet. */
-  private readonly pending = new Map<string, ProviderUpdateRequest>();
   /** Changes the server refused: sent again with the next one, or on retry. */
   private readonly failed = new Map<string, ProviderUpdateRequest>();
-  /** The queue of each provider being saved. */
-  private readonly running = new Map<string, Promise<void>>();
   private creating = false;
 
   /** The saved providers, with the changes on the way. */
@@ -116,8 +108,6 @@ export class DcfHarnessProvidersService {
   /** The provider the server cannot take yet. */
   readonly draft = signal<Row | null>(null);
   readonly selectedId = signal("");
-  /** Changes when the form has to be filled again. */
-  readonly formKey = signal(0);
   readonly loading = signal(false);
   /** Why the providers could not be read. */
   readonly loadError = signal("");
@@ -151,9 +141,48 @@ export class DcfHarnessProvidersService {
   /** Save state of the provider on screen. */
   readonly save = computed(() => this.saves()[this.selectedId()] ?? IDLE);
 
-  /** Takes the form just drawn. */
+  /**
+   * @description Takes the form just drawn
+   * @summary Its fields register after the form itself, so it is filled on the next turn.
+   * @param {ProviderFormRef} form - the form.
+   * @return {void}
+   * @method
+   */
   attach(form: ProviderFormRef): void {
     this.form = form;
+    this.formOwner = "";
+    setTimeout(() => this.fill());
+  }
+
+  /** The element of the form on screen. */
+  private formElement(): HTMLElement | null {
+    const uid = this.form?.uid();
+    return uid ? this.document.querySelector<HTMLElement>(`[id="container-${uid}"]`) : null;
+  }
+
+  /** Writes the provider on screen in the form; with none, the form is not shown. */
+  private fill(): void {
+    const row = this.current();
+    const element = this.formElement();
+    if (element) {
+      // With no provider there is nothing to fill; a left field saves itself.
+      element.hidden = !row;
+      if (!this.listening.has(element)) {
+        this.listening.add(element);
+        element.addEventListener("change", () => this.commitForm());
+      }
+    }
+    this.formOwner = "";
+    this.sentKey = "";
+    this.protocolChanges?.unsubscribe();
+    const group = this.form?.formGroup;
+    if (!row || !group?.get("baseUrl")) return;
+    group.reset({ protocol: row.protocol, baseUrl: row.baseUrl, apiKey: "" });
+    this.formOwner = row.id;
+    // A select has no native change event: its control says it changed.
+    this.protocolChanges = group
+      .get("protocol")
+      ?.valueChanges.subscribe(() => this.commitForm());
   }
 
   /**
@@ -169,14 +198,11 @@ export class DcfHarnessProvidersService {
       const rows = await this.transport.list();
       this.server.clear();
       rows.forEach((row) => this.server.set(row.id, row));
-      const before = this.current();
       this.providers.set(rows.map((row) => this.overlay(row)));
-      const after = this.current();
-      if (!after) this.open(this.entries()[0]?.id ?? "");
-      // Changed elsewhere and nothing waits to be saved: the form is filled again, or leaving
-      // the section would write the old values back.
-      else if (before && !this.running.has(after.id) && !this.failed.has(after.id) &&
-        (before.baseUrl !== after.baseUrl || before.protocol !== after.protocol)) this.open(after.id);
+      if (!this.current()) this.open(this.entries()[0]?.id ?? "");
+      // Filled again unless something waits to be saved: it may have changed elsewhere.
+      else if (!this.queue.busy(this.queueKey(this.selectedId())) && !this.failed.has(this.selectedId()))
+        this.fill();
     } catch (error) {
       this.loadError.set(reasonOf(error));
     } finally {
@@ -227,8 +253,8 @@ export class DcfHarnessProvidersService {
    * @method
    */
   commitForm(): void {
-    // The fields register after the form: until they do, it holds nothing to save.
-    const group = this.form?.formGroup?.get("baseUrl") ? this.form.formGroup : undefined;
+    // `formOwner` is empty until the form is filled: it holds nothing to save before that.
+    const group = this.form?.formGroup;
     const row = this.entries().find(({ id }) => id === this.formOwner);
     if (!group || !row) return;
     const patch: ProviderUpdateRequest = {};
@@ -278,14 +304,49 @@ export class DcfHarnessProvidersService {
     }
     if (!this.server.has(id)) return;
     this.replace(id, shown(change));
-    this.pending.set(id, { ...this.failed.get(id), ...this.pending.get(id), ...change });
+    const refused = this.failed.get(id);
     this.failed.delete(id);
-    void this.run(id);
+    this.send(id, { ...refused, ...change });
   }
 
   /** Resolves once the changes of a provider have been sent. */
-  async settled(id = this.selectedId()): Promise<void> {
-    await this.running.get(id);
+  settled(id = this.selectedId()): Promise<void> {
+    return this.queue.settled(this.queueKey(id));
+  }
+
+  private queueKey(id: string): string {
+    return `provider:${id}`;
+  }
+
+  private send(id: string, patch: ProviderUpdateRequest): void {
+    this.setSave(id, { saving: true });
+    void this.queue.push(this.queueKey(id), patch, (next) => this.update(id, next), {
+      // Every change waiting goes in one request, the newest values over the older ones.
+      merge: (waiting, next) => ({ ...waiting, ...next }),
+    });
+  }
+
+  private async update(id: string, patch: ProviderUpdateRequest): Promise<void> {
+    const key = this.queueKey(id);
+    try {
+      const saved = await withinLimit(this.transport.update(id, patch));
+      if (!this.server.has(id)) return;
+      this.server.set(id, saved);
+      this.replace(id, this.overlay(saved));
+      if (patch.apiKey) this.clearKey(id, patch.apiKey);
+      if (!this.queue.waiting(key)) this.setSave(id, { saved: true });
+    } catch (error) {
+      if (!this.server.has(id)) return;
+      // A newer change that waits takes the refused one with it.
+      if (this.queue.waiting(key))
+        void this.queue.push(key, patch, (next) => this.update(id, next), {
+          merge: (waiting, refused) => ({ ...refused, ...waiting }),
+        });
+      else {
+        this.failed.set(id, patch);
+        this.setSave(id, { error: reasonOf(error) });
+      }
+    }
   }
 
   /** Sends again what the server refused. */
@@ -374,18 +435,14 @@ export class DcfHarnessProvidersService {
   }
 
   private open(id: string): void {
-    // The form on screen belongs to the provider before, until the next one is drawn.
-    this.form = undefined;
     this.selectedId.set(id);
-    this.formOwner = id;
-    this.sentKey = "";
     this.editingModel.set(null);
     this.failure.set("");
-    this.formKey.update((key) => key + 1);
+    this.fill();
   }
 
   private forget(id: string): void {
-    this.pending.delete(id);
+    this.queue.drop(this.queueKey(id));
     this.failed.delete(id);
     this.saves.update((saves) =>
       Object.fromEntries(Object.entries(saves).filter(([key]) => key !== id))
@@ -393,10 +450,8 @@ export class DcfHarnessProvidersService {
   }
 
   private overlay(row: ProviderSettingsView): ProviderSettingsView {
-    return {
-      ...row,
-      ...shown({ ...this.failed.get(row.id), ...this.pending.get(row.id) }),
-    };
+    const waiting = this.queue.waiting<ProviderUpdateRequest>(this.queueKey(row.id));
+    return { ...row, ...shown({ ...this.failed.get(row.id), ...waiting }) };
   }
 
   private replace(id: string, change: Partial<ProviderSettingsView>): void {
@@ -409,40 +464,6 @@ export class DcfHarnessProvidersService {
     this.saves.update((saves) => ({ ...saves, [id]: { ...IDLE, ...state } }));
   }
 
-  /** Sends the waiting changes of one provider, one request at a time. */
-  private run(id: string): Promise<void> {
-    let queue = this.running.get(id);
-    if (!queue) {
-      queue = this.drain(id);
-      this.running.set(id, queue);
-    }
-    return queue;
-  }
-
-  private async drain(id: string): Promise<void> {
-    let error = "";
-    this.setSave(id, { saving: true });
-    for (let patch = this.pending.get(id); patch; patch = this.pending.get(id)) {
-      this.pending.delete(id);
-      try {
-        const saved = await bounded(this.transport.update(id, patch));
-        error = "";
-        if (!this.server.has(id)) break;
-        this.server.set(id, saved);
-        this.replace(id, this.overlay(saved));
-        if (patch.apiKey) this.clearKey(id, patch.apiKey);
-      } catch (failure) {
-        error = reasonOf(failure);
-        const kept = { ...patch, ...this.pending.get(id) };
-        // A newer change is waiting: it takes the refused one with it.
-        if (this.pending.has(id)) this.pending.set(id, kept);
-        else this.failed.set(id, kept);
-      }
-    }
-    this.running.delete(id);
-    if (this.server.has(id)) this.setSave(id, { error, saved: !error });
-  }
-
   /** Creates the draft once it has an address and a model. */
   private async create(): Promise<void> {
     const sent = this.draft();
@@ -451,7 +472,7 @@ export class DcfHarnessProvidersService {
     this.setSave(DRAFT_PROVIDER, { saving: true });
     const { label, protocol, baseUrl, models, enabled, apiKey } = sent;
     try {
-      const saved = await bounded(this.transport.create({
+      const saved = await withinLimit(this.transport.create({
         label,
         protocol,
         baseUrl,

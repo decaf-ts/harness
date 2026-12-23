@@ -1,17 +1,15 @@
 # list
 
-`DcfHarnessProvidersListComponent` (`ngx-decaf-harness-providers-list`): the providers screen, the one
-position of `ProvidersLayoutModel`. It has no inputs: state, saves and requests are in
-`services/providers.service.ts`.
+`DcfHarnessProvidersListComponent` (`ngx-decaf-harness-providers-list`): the providers, the left position of
+the providers section. It only lists. Inputs: `theme`, `className`, `uid`.
 
-- Title, text, refresh and "Add provider" outside one card.
-- Left: the providers as tabs (`role="tab"`, arrows, Home, End), each with a status dot that has a text for
-  screen readers.
-- Right: name (renamed in place), switch, connection test, menu (Rename, Delete), the form of the model
-  `CustomProvider`, the models and the save notice.
-- Delete opens a dialog that names the sessions that run on the provider. A draft is just discarded.
+- One `ngx-decaf-button` (unstyled) per provider, made a tab by `harnessInnerAria`: arrows, Home and End move,
+  only the selected one is in the Tab order. A status dot (ready, needs setup, off) with a text for screen
+  readers.
+- Loading, load error with retry, and no provider yet.
+- Drawn, it reads the providers; destroyed, it saves what was typed and discards a draft.
 
-It exists because the tabs with a status, the header actions and the removal have no model or library
-component: `ngx-decaf-tab` draws only a title and an icon per tab.
+The library `ngx-decaf-tab` has no place for the dot, `ngx-decaf-menu` navigates by route and
+`ngx-decaf-list` is fed by a repository and has no selected item.
 
 Proof: `layout/ProvidersLayoutModel.spec.ts`.
