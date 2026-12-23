@@ -119,11 +119,20 @@ export function normalizeHarnessPatch(patch: HarnessPatch): HarnessPatch {
   return normalized;
 }
 
+/**
+ * Plugin packages that changed name. An overlay written before the change still holds the old one, and
+ * a name in `enable` that is not installed stops the boot.
+ */
+const RENAMED_PLUGINS: ReadonlyMap<string, string> = new Map([
+  ["@decaf-ts/harness-settings", "@decaf-ts/harness-core"],
+]);
+
 function normalizeNameList(values?: string[]): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   for (const value of values ?? []) {
-    const name = typeof value === "string" ? value.trim() : "";
+    const given = typeof value === "string" ? value.trim() : "";
+    const name = RENAMED_PLUGINS.get(given) ?? given;
     if (!name || seen.has(name)) continue;
     seen.add(name);
     out.push(name);

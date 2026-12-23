@@ -158,11 +158,11 @@ package is retired; this single package replaces both profiles.
   with the plugin package discoverable under a configured `plugins.roots`,
   `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`.
   `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`,
-  `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-settings`,
+  `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`,
   `@decaf-ts/harness-providers` and `@decaf-ts/harness-workspaces` are default plugins
   (`DEFAULT_ENABLED_PLUGINS`): enabled on every boot unless `PLUGINS__DISABLED__N` disables them, and an
   explicit `enabledPlugins` boot option replaces the whole allowlist. The plugins of `LOCKED_PLUGINS`
-  (`@decaf-ts/harness-settings`, `@decaf-ts/harness-workspaces`) can never be turned off or removed: neither
+  (`@decaf-ts/harness-core`, `@decaf-ts/harness-workspaces`) can never be turned off or removed: neither
   those options, the patch overlay, the routes nor the `harness_plugins` tool reach them. The
   creator bundle always registers the five first-party `SKILL.md` roots at
   rank 50 and, when the gated decaf subset is available, the decaf provider at
@@ -227,6 +227,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   board-github/ GitHub board source for the board page
   board-jira/  Jira board source for the board page
   browser/     agent browser tools, live screencast panel and site permissions
+  core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`)
   cost/        AI usage/cost screen, usage widgets and budget settings
   creator/     merged creator skill plugin: five first-party skills, theme, optional gated decaf subset
   dummy/       creator-mode acceptance demo: GET /dummy/ping and Click me panel
@@ -247,7 +248,6 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   runners/     AI agent runner screen and runner contributions
   sandbox-bwrap/ Bubblewrap OS sandbox runner: fail-closed Linux confinement of shell and subprocess argv
   session-auto-resume/ interrupted-turn recovery, resume/ask/off policy, crash-loop protection and recovery endpoints
-  settings/    general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/settings/src/ui`, `@decaf-ts/harness-settings/ui`)
   studio-agents/ Studio Agents screen: agent library and editor surface
   studio-workflows/ Studio Workflows screen: single mixed-block workflow canvas
   terminal/    dsh-tui capability port: user questions, approvals, web surface, PTY sessions and the terminal panel UI (`plugins/terminal/src/ui`, `@decaf-ts/harness-terminal/ui`)

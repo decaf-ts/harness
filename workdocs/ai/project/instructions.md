@@ -25,5 +25,5 @@ subject is `DECAF-895 <summary>`.
 - Short folder and file names (2026-12-22). A component folder and its files never repeat `harness` or
   the plugin name; class names keep `DcfHarness<Name><Type>`. Applies to new code; existing code is
   renamed gradually. Rule and examples: skill `harness-ui-components`, File and folder names.
-- Plugins that can never be turned off (2026-12-22): `LOCKED_PLUGINS` in `src/backend/core/config.ts`, today the settings and
+- Plugins that can never be turned off (2026-12-22): `LOCKED_PLUGINS` in `src/backend/core/config.ts`, today the core and
   workspaces plugins. They show no switch; every other plugin keeps its own. A new name there needs the owner's word.

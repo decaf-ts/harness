@@ -14,7 +14,7 @@ import {
 import {
   DcfHarnessSettingsFormComponent,
   DcfHarnessSettingsItemComponent,
-} from "@decaf-ts/harness-settings/ui";
+} from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
 import { DcfHarnessProvidersListComponent } from "../components/list/list.component";
 import { DcfHarnessProvidersModelsComponent } from "../components/models/models.component";

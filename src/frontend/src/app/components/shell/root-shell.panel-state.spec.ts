@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
-import { generalSettingsValues } from '@decaf-ts/harness-settings/ui';
+import { generalSettingsValues } from '@decaf-ts/harness-core/ui';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
 import { HARNESS_PREFERENCES_API, HARNESS_PROVIDERS_API, HARNESS_UI_API_BASE, DcfHarnessRightPanelStateService, WorkspaceService } from '@harness/ui';
 import { describe, expect, it, vi } from 'vitest';

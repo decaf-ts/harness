@@ -1,0 +1,16 @@
+# @decaf-ts/harness-core
+
+General and theme settings of the harness (Settings > General, with the tabs Generals and Theme), and the settings
+components every plugin uses (`src/ui/components/settings`, imported from `@decaf-ts/harness-core/ui`).
+
+- `GET /general-settings` answers every field; `PUT /general-settings` saves the fields of the body and
+  keeps the others. An invalid field answers 400 with a message that starts with it.
+- The values are one row, `harness_general_settings`, with no generated route. Until it exists, the
+  `preferences` and `branding` groups an earlier version kept in the harness settings are copied to it once.
+- Always on: it is one of the `LOCKED_PLUGINS` of `src/backend/core/config.ts`. The application uses the default values
+  until it answers.
+
+## Develop
+
+    npm run build
+    npm run lint

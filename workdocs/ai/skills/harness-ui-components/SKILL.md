@@ -138,7 +138,9 @@ Class names do not change with it: a class is its path written out. `Dcf` is our
 |:--|:--|
 | `plugins/providers/src/ui/components/list/list.component.ts` | `DcfHarnessProvidersListComponent` |
 | `plugins/providers/src/ui/components/models/models.component.ts` | `DcfHarnessProvidersModelsComponent` |
-| `plugins/settings/src/ui/components/card/card.component.ts` | `DcfHarnessSettingsCardComponent` |
+| `plugins/core/src/ui/components/settings/card/card.component.ts` | `DcfHarnessSettingsCardComponent` |
+
+The core plugin serves every plugin, so its classes leave `Core` out and take the folder that groups them (`settings`).
 
 - Applies to everything created from now on. Existing folders and files are renamed gradually, not as a task of its
   own. Existing paths cited in the harness skills predate the rule: read them, do not copy their names.

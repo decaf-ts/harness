@@ -3,7 +3,7 @@
  * @description Branding rules shared by the server and the client.
  * @summary The versions of the logo and favicon, their upload constraints (targets, media types,
  * byte caps and base64 validation) and the document title rule. The branding texts belong to the
- * settings plugin (`plugins/settings`).
+ * core plugin (`plugins/core`).
  */
 import { HarnessError } from "../errors";
 

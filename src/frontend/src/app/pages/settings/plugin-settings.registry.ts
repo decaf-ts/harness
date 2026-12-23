@@ -39,7 +39,7 @@ import {
   skillPreferencesFromValues,
   skillSettingsValues,
 } from "@decaf-ts/harness/shared";
-import { GeneralSettings, SETTINGS_TABS } from "@decaf-ts/harness-settings/ui";
+import { GeneralSettings, SETTINGS_TABS } from "@decaf-ts/harness-core/ui";
 import { WORKSPACE_SECTION, WorkspaceSettings } from "@decaf-ts/harness-workspaces/ui";
 import type { HarnessPreferencesService } from "@harness/ui";
 import {
@@ -244,7 +244,7 @@ const FILES_BLOCK: PluginSettingsEntry = {
 };
 
 /**
- * Tabs of the settings plugin; Workspace and Files are drawn under the general settings. The settings and
+ * Tabs of the core plugin; Workspace and Files are drawn under the general settings. The core and
  * workspaces plugins cannot be turned off, so their groups name no plugin and never show a switch.
  */
 const GENERAL_TABS: readonly PluginSettingsEntry[] = SETTINGS_TABS.map((tab) => ({

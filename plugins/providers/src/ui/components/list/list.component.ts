@@ -25,7 +25,7 @@ import {
 import {
   DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsSectionComponent,
-} from "@decaf-ts/harness-settings/ui";
+} from "@decaf-ts/harness-core/ui";
 import { DcfHarnessModalComponent } from "@harness/ui";
 import type { ProviderSettingsView } from "../../../shared/contracts";
 import { PROVIDER_PROTOCOLS } from "../../../shared/models/CustomProvider";
