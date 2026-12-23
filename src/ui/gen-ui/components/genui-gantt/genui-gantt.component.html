@@ -89,23 +89,12 @@
                         [ariaLabel]="t('block.gantt.toggleGroup', { group: row.group.group })"
                         (clickEvent)="toggleGroup(row.group.index)"
                       >
-                        <svg
-                          [class]="row.group.collapsed ? theme.chevronCollapsed : theme.chevron"
+                        <ngx-decaf-icon
+                          [className]="row.group.collapsed ? theme.chevronCollapsed : theme.chevron"
                           [attr.data-collapsed]="row.group.collapsed ? '' : null"
-                          width="12"
-                          height="12"
-                          viewBox="0 0 12 12"
-                          fill="none"
-                          aria-hidden="true"
-                        >
-                          <path
-                            d="M3 4.5L6 7.5L9 4.5"
-                            stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
+                          name="chevron-down"
+                          [size]="12"
+                        />
                         <span [class]="theme.groupName">{{ row.group.group }}</span>
                         <span [class]="theme.groupCount" data-slot="gantt-group-count">{{ row.group.items.length }}</span>
                       </ngx-decaf-button>

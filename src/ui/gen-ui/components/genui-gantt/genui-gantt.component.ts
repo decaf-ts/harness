@@ -1,6 +1,6 @@
 import { NgStyle, NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
-import { AngularEngineKeys, DcfButtonComponent, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
+import { AngularEngineKeys, DcfButtonComponent, DcfIconComponent, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { GenuiI18nService } from '../../i18n/genui-i18n';
 import { GENUI_LIMITS } from '../../limits';
@@ -174,7 +174,7 @@ function isGroup(row: GenuiGanttRow): row is Extract<GenuiGanttRow, { group: str
   selector: 'ngx-decaf-genui-gantt',
   templateUrl: './genui-gantt.component.html',
   styleUrl: './genui-gantt.component.scss',
-  imports: [NgStyle, NgTemplateOutlet, DcfButtonComponent],
+  imports: [NgStyle, NgTemplateOutlet, DcfButtonComponent, DcfIconComponent],
   standalone: true,
 })
 export class GenuiGanttComponent implements IDecafComponent {

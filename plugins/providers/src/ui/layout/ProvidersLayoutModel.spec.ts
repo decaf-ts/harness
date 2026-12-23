@@ -227,7 +227,19 @@ describe('providers settings', () => {
     await until(() => expect(find('ngx-decaf-password-field')!.textContent).toContain(en['harness'].ai.providers.keyStored));
     expect(find('[role="tabpanel"] form')).not.toBeNull();
     expect(find('[role="tab"]')!.getAttribute('aria-controls')).toBe(find('[role="tabpanel"]')!.id);
-    expect(find(`[aria-label="${en['harness'].ai.providers.refresh}"]`)).not.toBeNull();
+    // The library icon button, named in the language of the moment.
+    const refresh = find<HTMLButtonElement>('ngx-decaf-icon button')!;
+    expect(refresh.querySelector('use')!.getAttribute('href')).toContain('#tabler-refresh');
+    expect(refresh.getAttribute('aria-label')).toBe(en['harness'].ai.providers.refresh);
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('pt', pt);
+    translate.use('pt');
+    await until(() => expect(refresh.getAttribute('aria-label')).toBe(pt['harness'].ai.providers.refresh));
+    translate.use('en');
+    const listed = transport['list'].mock.calls.length;
+    refresh.click();
+    await settle();
+    expect(transport['list'].mock.calls.length).toBe(listed + 1);
     await until(() => expect(switchOf('provider-enabled').getAttribute('aria-label')).toBe(en['harness'].ai.providers.enabled));
     expect(switchOf('provider-model-enabled', '[data-model="beta"] ').getAttribute('aria-label')).toBe('Use beta');
     expect(form.querySelector('[data-testid="submit-btn"]')!.closest('.hidden')).not.toBeNull();

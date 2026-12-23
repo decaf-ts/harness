@@ -11,6 +11,7 @@ import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uichild, uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
 import {
   DcfCrudFieldComponent,
+  DcfIconComponent,
   DcfPasswordFieldComponent,
   DcfRendererComponent,
   DcfSectionComponent,
@@ -21,11 +22,6 @@ import { DcfHarnessProvidersModelsComponent } from "../components/models/models.
 import { DcfHarnessProvidersPaneComponent } from "../components/pane/pane.component";
 import { PROVIDER_FORM } from "../handlers/form.handler";
 import { ProvidersHeadingHandler } from "../handlers/heading.handler";
-
-/** The refresh icon of the sprite, as the button takes an icon. */
-const REFRESH_ICON =
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
-  '<use href="assets/icons-sprites.svg#tabler-refresh"></use></svg>';
 
 /**
  * @description Title, text and buttons over the frame
@@ -49,13 +45,18 @@ export class ProvidersHeadingModel extends Model {
   @uilayoutprop("expand", 1)
   left!: string;
 
-  // Icon only: the library button translates the name, its icon component does not.
-  @uielement("ngx-decaf-button", {
-    ariaLabel: "harness.ai.providers.refresh",
-    startIcon: REFRESH_ICON,
-    type: "button",
+  // `@uielement` sets the `name` input of the icon, its glyph, to the property, which the engine needs
+  // there to find the click and the width. The nested `props` are applied after it, so `name` comes
+  // first and empty. The icon translates no label: the list names the button.
+  @uielement("ngx-decaf-icon", {
+    name: "",
+    props: { name: "refresh" },
+    button: true,
     fill: "outline",
-    size: "small",
+    color: "primary",
+    shape: "rounded",
+    size: 16,
+    className: "h-[calc(var(--dcf-control-height)-0.5rem)] dark:border-primary-300! dark:text-primary-300!",
   })
   @uionclick(() => ProvidersHeadingHandler)
   @uilayoutprop("auto", 1)
@@ -159,6 +160,7 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
   static ngxProviders = [
     DcfSectionComponent,
     DcfCrudFieldComponent,
+    DcfIconComponent,
     DcfPasswordFieldComponent,
     DcfHarnessProvidersListComponent,
     DcfHarnessProvidersPaneComponent,

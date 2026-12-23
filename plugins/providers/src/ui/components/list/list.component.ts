@@ -3,6 +3,7 @@
  * @description The providers as tabs, the left position of the providers section.
  * @summary Only lists: each provider with its status dot, and the loading, error and empty states.
  * It reads the providers when drawn, and on the way out saves what was typed and forgets a draft.
+ * It also names the refresh button of the heading, a library icon button that translates no label.
  */
 import { NgClass } from "@angular/common";
 import {
@@ -11,11 +12,14 @@ import {
   ElementRef,
   OnDestroy,
   OnInit,
+  afterRenderEffect,
   computed,
   inject,
   input,
   model,
 } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { TranslateService } from "@ngx-translate/core";
 import {
   DcfAlertComponent,
   DcfButtonComponent,
@@ -83,6 +87,15 @@ export class DcfHarnessProvidersListComponent implements IDecafComponent, OnInit
   constructor() {
     followTheme(this.enableDarkMode);
     ProvidersHeadingHandler.state = this.state;
+    // The refresh button over the frame is the library icon, which translates no label and takes
+    // none from the model: it is named here, in the language of the moment.
+    const label = toSignal<string>(inject(TranslateService).stream("harness.ai.providers.refresh"));
+    afterRenderEffect(() => {
+      const name = label();
+      const page: ParentNode = this.host.nativeElement.closest(".ion-page") ?? this.host.nativeElement.ownerDocument;
+      const button = page.querySelector('ngx-decaf-icon button use[href$="#tabler-refresh"]')?.closest("button");
+      if (name) button?.setAttribute("aria-label", name);
+    });
   }
 
   /** Reads the providers. */
