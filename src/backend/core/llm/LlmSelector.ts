@@ -12,6 +12,7 @@ import {
   findLlmConfig,
   resolveConfiguredLlmProvider,
   resolveLlmConfig,
+  sameAddress,
   type LlmChunkHandler,
   type LlmClient,
   type LlmProvider,
@@ -215,6 +216,8 @@ export class LlmSelector extends ClientBasedService<
   private readonly providersById = new Map<string, RegisteredProvider>();
   private readonly providerOverrides = new Map<string, LlmProviderOverride>();
   private readonly adapters = new Map<string, LlmProviderServiceConstructor>();
+  /** Address of each stored provider, on or off, as the plugin that stores them says. */
+  private readonly storedAddresses = new Map<string, string>();
   /** Explicit configuration of the boot; `undefined` means the environment. */
   private bootConfig?: LlmServiceConfig;
   /** Configurations made by {@link LlmSelector.selectProvider}, which are not the boot's. */
@@ -329,12 +332,72 @@ export class LlmSelector extends ClientBasedService<
   }
 
   /**
+   * @description Say where a stored provider is, or that it is gone
+   * @summary A stored provider at the address of the environment one replaces it, turned on or
+   * off: the environment provider is then not listed, and a selection that names it reads as the
+   * stored one (see {@link LlmSelector.replacedSelection}).
+   * @param {string} providerId - the stored provider.
+   * @param {string} [baseUrl] - its address; none forgets it.
+   * @return {void}
+   * @method
+   */
+  setStoredAddress(providerId: string, baseUrl?: string): void {
+    if (baseUrl) this.storedAddresses.set(providerId, baseUrl);
+    else this.storedAddresses.delete(providerId);
+  }
+
+  /**
+   * @description A selection as it reads today
+   * @summary One that names a replaced environment provider reads as the stored provider at its
+   * address, with the same model when that one offers it, else its first. With that stored
+   * provider off, or for any other selection, it is returned as it is. Nothing is stored.
+   * @param {Object} selection - the `{ provider, model }` named.
+   * @return {Object} the `{ provider, model }` to use.
+   * @method
+   */
+  replacedSelection<T extends { provider?: string; model?: string }>(
+    selection: T
+  ): T {
+    const entry = this.replacements(selection.provider)
+      .map((id) => this.providersById.get(id))
+      .find(Boolean);
+    if (!entry) return selection;
+    const model =
+      selection.model && entry.models.includes(selection.model)
+        ? selection.model
+        : entry.defaultModel ?? entry.models[0];
+    return { ...selection, provider: entry.id, model };
+  }
+
+  /** The stored providers that replace this one: none unless it is the environment's. */
+  private replacements(providerId?: string): string[] {
+    const id = (providerId ?? "").trim();
+    if (!this.storedAddresses.size || id !== resolveConfiguredLlmProvider()) return [];
+    // A contribution under the same id is that provider, not the environment's.
+    const registered = this.providersById.get(id);
+    if (registered && !registered.builtin) return [];
+    const { baseUrl } = resolveLlmConfig(id);
+    if (!baseUrl) return [];
+    const plain = (value: string): string => {
+      try {
+        return new URL(value).href;
+      } catch {
+        return value;
+      }
+    };
+    return [...this.storedAddresses]
+      .filter(([, address]) => sameAddress(plain(address), plain(baseUrl)))
+      .map(([stored]) => stored);
+  }
+
+  /**
    * @description The entry of a provider: a registered one, or the one the environment configures
    * @summary The environment names a provider with `HARNESS__LLM__PROVIDER`,
    * `HARNESS__LLM__BASE_URL` and `HARNESS__LLM__MODEL`; it needs all of them.
    */
   private entryOf(providerId: string): RegisteredProvider | undefined {
     const id = (providerId ?? "").trim();
+    if (this.replacements(id).length) return undefined;
     return (
       this.providersById.get(id) ??
       this.entries().find((entry) => entry.id === id)
@@ -343,9 +406,12 @@ export class LlmSelector extends ClientBasedService<
 
   private entries(): RegisteredProvider[] {
     this.refreshCustomProvider();
-    const entries = [...this.providersById.values()];
     const id = resolveConfiguredLlmProvider();
-    if (this.providersById.has(id)) return entries;
+    const replaced = this.replacements(id).length > 0;
+    const entries = [...this.providersById.values()].filter(
+      (entry) => !replaced || entry.id !== id
+    );
+    if (replaced || this.providersById.has(id)) return entries;
     const { baseUrl, model } = resolveLlmConfig(id);
     if (!baseUrl || !model) return entries;
     return [
@@ -743,6 +809,11 @@ export class LlmSelector extends ClientBasedService<
     }
     const providerId =
       provider || (this.ready ? this.config.provider : resolveConfiguredLlmProvider());
+    // Kept as named, so that it comes back with the environment provider.
+    if (this.replacements(providerId).length) {
+      this.defaultSelection = { provider: providerId, model };
+      return;
+    }
     const registered = this.entryOf(providerId);
     if (!registered) {
       throw new HarnessError(
@@ -786,7 +857,9 @@ export class LlmSelector extends ClientBasedService<
   get defaultSelectionSnapshot():
     | { provider: string; model: string }
     | undefined {
-    return this.defaultSelection ? { ...this.defaultSelection } : undefined;
+    return this.defaultSelection
+      ? this.replacedSelection({ ...this.defaultSelection })
+      : undefined;
   }
 
   /**
@@ -884,14 +957,22 @@ export class LlmSelector extends ClientBasedService<
         : { source: "default" }
     );
     for (const attempt of attempts) {
-      const provider = (attempt.provider ?? configuredProvider).trim();
-      if (!provider) continue;
+      const asked = (attempt.provider ?? configuredProvider).trim();
+      if (!asked) continue;
+      const read = this.replacedSelection({
+        provider: asked,
+        model:
+          attempt.model ??
+          (asked === activeProvider ? activeModel || undefined : undefined),
+      });
+      const provider = read.provider;
+      const named = provider === asked ? attempt.model : read.model;
       const registered = this.entryOf(provider);
       if (!registered) continue;
       const useActiveModel =
-        !attempt.model && activeModel.length > 0 && provider === activeProvider;
+        !named && activeModel.length > 0 && provider === activeProvider;
       const model = (
-        attempt.model ??
+        named ??
         (useActiveModel ? activeModel : undefined) ??
         this.providerOverrides.get(provider)?.defaultModel ??
         registered.defaultModel ??
@@ -911,6 +992,17 @@ export class LlmSelector extends ClientBasedService<
         continue;
       }
       return { provider, model, source: attempt.source };
+    }
+    const replacement = this.replacedSelection({
+      provider: configuredProvider,
+      model: activeModel || undefined,
+    });
+    if (replacement.provider !== configuredProvider) {
+      return {
+        provider: replacement.provider,
+        model: replacement.model ?? "",
+        source: "provider-default",
+      };
     }
     const registered = this.entryOf(configuredProvider);
     const fallbackActiveModel =
@@ -1096,6 +1188,10 @@ export class LlmSelector extends ClientBasedService<
     model: string,
     ...args: MaybeContextualArg<any>
   ): Promise<BaseLlmService> {
+    ({ provider: providerId, model = model } = this.replacedSelection({
+      provider: providerId,
+      model,
+    }) as { provider: string; model: string });
     if (providerId === this.config.provider && !this.hasOverride(providerId)) {
       return this.client;
     }

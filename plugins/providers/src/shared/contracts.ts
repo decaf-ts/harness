@@ -355,6 +355,11 @@ export interface ProviderContributionLike extends ProviderDescriptorLike {
  * @category Providers
  */
 export interface LlmSelectorLike {
+  setStoredAddress?(providerId: string, baseUrl?: string): void;
+  replacedSelection?(selection: {
+    provider?: string;
+    model?: string;
+  }): { provider?: string; model?: string };
   providers(): ProviderDescriptorLike[];
   /** Registers the service that runs a provider id (`"*"`: any), listing nothing. */
   registerAdapter?(

@@ -435,6 +435,8 @@ export class ProvidersService extends Service {
   private defaultsPersistence?: ModelService<ProviderDefault>;
   private deps: ProvidersAttachOptions = {};
   private readonly disposers = new Map<string, () => void>();
+  /** Providers the selector was told the address of. */
+  private readonly stored = new Set<string>();
   /** The write in progress of each provider: the next one of the same provider waits for it. */
   private readonly writes = new Map<string, Promise<unknown>>();
 
@@ -485,6 +487,8 @@ export class ProvidersService extends Service {
       save: (selection) => this.writeDefaultSelection(selection),
     });
     const rows = await this.listRows(...args);
+    // Before the saved default is read: an address may replace the environment provider.
+    for (const row of rows) this.noteAddress(row.id, row.baseUrl);
     for (const row of rows) {
       if (!row.enabled) continue;
       try {
@@ -529,6 +533,8 @@ export class ProvidersService extends Service {
    * @method
    */
   dispose(): void {
+    for (const id of this.stored) this.deps.llm?.setStoredAddress?.(id);
+    this.stored.clear();
     const defaultProvider = this.deps.llm?.defaultSelectionSnapshot?.provider;
     for (const [id, dispose] of this.disposers) {
       try {
@@ -690,6 +696,7 @@ export class ProvidersService extends Service {
       updatedAt: now,
     });
     const created = this.current(await this.repo().create(this.toStore(row), ...args));
+    this.noteAddress(created.id, created.baseUrl);
     if (created.enabled) this.register(created);
     log.info(`Added custom LLM provider "${created.id}"`, {
       models: created.models.length,
@@ -873,6 +880,7 @@ export class ProvidersService extends Service {
     if (current.credentialRef && credentialRef !== current.credentialRef) {
       await this.deleteProviderCredential(current, updated);
     }
+    this.noteAddress(updated.id, updated.baseUrl);
     this.unregister(updated.id);
     if (updated.enabled) this.register(updated);
     await this.alignDefaultSelection(updated);
@@ -916,9 +924,12 @@ export class ProvidersService extends Service {
     const sessionsPinned = await this.pinnedSessions(current, ...args);
     await this.deleteProviderCredential(current);
     await this.repo().delete(current.id, ...args);
-    this.unregister(current.id);
+    // Read before the address goes: the snapshot may read another stored default as this one.
+    const saved = (await this.readDefaultRow(...args))?.provider;
     const snapshot = this.deps.llm?.defaultSelectionSnapshot;
-    if (snapshot?.provider === current.id) {
+    this.noteAddress(current.id);
+    this.unregister(current.id);
+    if ((saved ?? snapshot?.provider) === current.id) {
       await this.deps.llm?.applyDefaultSelection?.(undefined);
     }
     log.info(`Removed custom LLM provider "${current.id}"`, {
@@ -1081,9 +1092,13 @@ export class ProvidersService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<ProviderDefaultView | undefined> {
     const row = await this.readDefaultRow(...args);
-    return row
-      ? this.defaultView(row.provider, row.model, row.updatedAt)
-      : undefined;
+    if (!row) return undefined;
+    // The environment provider a stored one replaced reads as that one; the row stays.
+    const { provider, model } = this.deps.llm?.replacedSelection?.({
+      provider: row.provider,
+      model: row.model,
+    }) ?? row;
+    return this.defaultView(provider!, model ?? row.model, row.updatedAt);
   }
 
   /**
@@ -1390,6 +1405,13 @@ export class ProvidersService extends Service {
       if (this.writes.get(providerId) === tail) this.writes.delete(providerId);
     });
     return result;
+  }
+
+  /** Tells the selector where a stored provider is, or with no address that it is gone. */
+  private noteAddress(providerId: string, baseUrl?: string): void {
+    if (baseUrl) this.stored.add(providerId);
+    else this.stored.delete(providerId);
+    this.deps.llm?.setStoredAddress?.(providerId, baseUrl);
   }
 
   private unregister(providerId: string): void {

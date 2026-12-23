@@ -24,6 +24,10 @@
 
 - A provider is listed because it has an enabled row with an enabled model. An adapter lists nothing. A row may have no model:
   it is stored and registers nothing.
+- **The database wins.** A stored provider with the address of the environment one (`HARNESS__LLM__*`), on
+  or off, replaces it: the environment provider is not listed, and a stored default, last used model or
+  session that names it reads as the stored one, with nothing rewritten. The plugin tells the selector each
+  address (`setStoredAddress`).
 - The order of `models` is the preference: the server sets `defaultModel` to the first enabled one.
 - A save calls the provider only when the address, protocol or key changes.
 - Forms are models drawn by the library `ngx-decaf-crud-form`; a `theme.ts` holds only what no component gives. Default values are `DEFAULT_CUSTOM_PROVIDER`.

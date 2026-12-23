@@ -596,10 +596,13 @@ export class AgentLoopService extends Service {
     const session = await this.ensureSession(sessionId, options, ...args);
     // Without an override the turn runs where the session does: a resumed or
     // delegated turn must not move to the booted provider.
-    const stored =
-      session.provider && session.model && this.llm?.hasProvider(session.provider)
+    const selector0 = this.llm instanceof LlmSelector ? this.llm : undefined;
+    const kept =
+      session.provider && session.model
         ? { provider: session.provider, model: session.model }
         : undefined;
+    const read = kept && (selector0?.replacedSelection(kept) ?? kept);
+    const stored = read && this.llm?.hasProvider(read.provider) ? read : undefined;
     const agent = this.createAgent(
       {
         id: options.agentId,
@@ -622,11 +625,14 @@ export class AgentLoopService extends Service {
     agent.model = model;
     const turnId = randomUUID();
     const selector = llm instanceof LlmSelector ? llm : undefined;
-    const primary: LlmSelection = {
+    const named = {
       provider:
         model.provider ??
         (selector && selector.ready ? selector.provider : "custom"),
       model: model.model,
+    };
+    const primary: LlmSelection = {
+      ...(selector?.replacedSelection(named) ?? named),
       role: "primary",
     };
     const runId = options.runId ?? turnId;

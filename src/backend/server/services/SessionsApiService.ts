@@ -306,14 +306,18 @@ export class SessionsApiService extends Service {
       },
       ...args
     );
-    const resolved = this.llm.resolveSelection({
-      ...(input.provider ? { provider: input.provider } : {}),
-      ...(input.model ? { model: input.model } : {}),
+    const wanted = this.llm.replacedSelection({
+      provider: input.provider,
+      model: input.model,
     });
-    const model = input.model && input.model.length > 0 ? input.model : resolved.model;
+    const resolved = this.llm.resolveSelection({
+      ...(wanted.provider ? { provider: wanted.provider } : {}),
+      ...(wanted.model ? { model: wanted.model } : {}),
+    });
+    const model = wanted.model && wanted.model.length > 0 ? wanted.model : resolved.model;
     const provider =
-      input.provider && input.provider.length > 0
-        ? input.provider
+      wanted.provider && wanted.provider.length > 0
+        ? wanted.provider
         : resolved.provider;
     const session = await this.sessions.createSession(
       {
@@ -530,7 +534,7 @@ export class SessionsApiService extends Service {
       (a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)
     );
     log.debug(`Listed ${sessions.length} harness session(s)`);
-    return sessions as Session[];
+    return sessions.map((session) => this.shown(session));
   }
 
   /**
@@ -569,7 +573,19 @@ export class SessionsApiService extends Service {
   ): Promise<Session & { graph: SessionGraphSignal }> {
     const session = await this.get(sessionId, ...args);
     const graph = await this.graphSignalService.inspect(sessionId, ...args);
-    return Object.assign(new Session(session), { graph });
+    return Object.assign(new Session(this.shown(session)), { graph });
+  }
+
+  /** The session as it reads today, see `LlmSelector.replacedSelection`. Nothing is written. */
+  private shown(session: Session): Session {
+    if (!session.provider) return session;
+    const { provider, model } = this.llm.replacedSelection({
+      provider: session.provider,
+      model: session.model,
+    });
+    return provider === session.provider
+      ? session
+      : (new Session({ ...session, provider, model }) as Session);
   }
 
   /**
@@ -721,13 +737,14 @@ export class SessionsApiService extends Service {
         400
       );
     }
-    const session = await this.sessions.getSession(sessionId, ...args);
+    const session = this.shown(await this.sessions.getSession(sessionId, ...args));
     const resolved = this.llm.resolveSelection({
       ...(session.provider ? { provider: session.provider } : {}),
       ...(session.model ? { model: session.model } : {}),
     });
     const model = session.model || resolved.model;
-    const picked = typeof input === "string" ? undefined : input;
+    const typed = typeof input === "string" ? undefined : input;
+    const picked = typed?.provider ? this.llm.replacedSelection(typed) : typed;
     const selection = this.usableSelection(
       picked?.provider || picked?.model
         ? this.pickedSelection(picked, session, { provider: resolved.provider, model })
@@ -849,7 +866,12 @@ export class SessionsApiService extends Service {
       (await this.lastUsedRepo().select().execute(...args)) as LastUsedModel[]
     ).sort((a, b) => a.usedAt - b.usedAt);
     const last: ILastUsedModels = { workspaces: {}, providers: {} };
-    for (const { workspaceId, provider, model } of rows) {
+    for (const row of rows) {
+      const { workspaceId } = row;
+      const { provider, model } = this.llm.replacedSelection({
+        provider: row.provider,
+        model: row.model,
+      }) as { provider: string; model: string };
       if (workspaceId) last.workspaces[workspaceId] = { provider, model };
       last.providers[provider] = model;
     }

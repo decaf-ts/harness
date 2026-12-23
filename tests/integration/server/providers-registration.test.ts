@@ -345,6 +345,29 @@ describe("the built server runs only the providers the user registered", () => {
       await removeDir(root);
     });
 
+    it("[one-source] lists one provider for the address of the environment one", async () => {
+      await start(operator());
+      const kept = await newSession();
+      await turn({ provider: "acme", model: "alpha" }, kept);
+      await putJson(`${server!.url}/providers/default`, { provider: "acme", model: "alpha" });
+      expect((await listed()).map((entry) => entry.id)).toEqual(["acme"]);
+
+      expect((await postJson(`${server!.url}/providers`, row("pdm"))).status).toBe(201);
+      await restart();
+      expect((await listed()).map((entry) => entry.id)).toEqual(["pdm"]);
+      expect((await request<any>(`${server!.url}/providers/default`)).body).toMatchObject({
+        provider: "pdm",
+        model: "alpha",
+      });
+      expect((await request<any>(`${server!.url}/sessions/${kept}`)).body.provider).toBe("pdm");
+      expect(await turn({}, kept)).toMatchObject({ auth: "Bearer key-of-pdm" });
+
+      await putJson(`${server!.url}/providers/pdm`, { enabled: false });
+      expect(await listed()).toEqual([]);
+      await request(`${server!.url}/providers/pdm`, { method: "DELETE" });
+      expect((await listed()).map((entry) => entry.id)).toEqual(["acme"]);
+    });
+
     it("[C9] boots without the plugin, and the turn names it", async () => {
       await start({ ...operator(), PLUGINS__DISABLED__0: "@decaf-ts/harness-providers" });
       expect(await failedTurn()).toContain("@decaf-ts/harness-providers");

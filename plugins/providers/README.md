@@ -158,6 +158,10 @@ One rule settles the base URL in the form and in the server
 (`.../chat/completions`) is cut to its base. A row stores `scheme` and the rest of the address apart;
 requests and views carry the whole URL.
 
+A stored provider with the address of the environment one (`HARNESS__LLM__*`), turned on or off, replaces
+it: the environment provider leaves every list, and a saved default or a conversation that names it goes to
+the stored provider. Delete the row, or change its address, and the environment provider is listed again.
+
 ## Models
 
 - A provider may have no model: it is stored, its connection test and its model

@@ -518,7 +518,7 @@ function resolveReferenceForProvider(
 }
 
 /** Whether two provider addresses are the same one, ignoring trailing slashes. */
-function sameAddress(left: string, right: string): boolean {
+export function sameAddress(left: string, right: string): boolean {
   const plain = (value: string): string => value.trim().replace(/\/+$/, "");
   return plain(left) === plain(right);
 }
