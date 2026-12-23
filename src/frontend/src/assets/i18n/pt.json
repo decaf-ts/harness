@@ -4,10 +4,11 @@
     "actionDescription": "Cria uma bifurcação da conversa antes desta mensagem e arquiva a sessão de origem",
     "confirm": {
       "title": "Voltar até esta resposta?",
-      "body": "A conversa continua a partir desta resposta. Tudo o que vem depois fica de fora.",
+      "body": "A conversa continua a partir deste ponto. Tudo o que vem depois fica de fora.",
       "forkAt": {
         "label": "Mantido",
-        "value": "Os turnos até esta resposta, com ela incluída"
+        "value": "Os turnos até esta resposta, com ela incluída",
+        "stopped": "Os turnos até este. Esta resposta foi interrompida antes de ser salva, por isso não é mantida"
       },
       "child": {
         "label": "Nova sessão",
@@ -20,10 +21,6 @@
       "files": {
         "label": "Arquivos",
         "value": "As alterações já feitas em arquivos continuam como estão"
-      },
-      "running": {
-        "label": "Turno em execução",
-        "value": "Interrompido"
       },
       "changed": "A conversa mudou enquanto a pergunta estava aberta. Nada foi revertido.",
       "confirm": "Reverter e continuar",

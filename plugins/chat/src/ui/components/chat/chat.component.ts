@@ -688,8 +688,8 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
    * @description Roll back the conversation to an assistant message, once the user confirms
    * @summary Asks first ({@link rewindQuestion}), then delegates to {@link HarnessChatHost.rollbackToMessage},
    * which retracts the first user message after it in the session log; the returned child opens as the active
-   * session. Any other answer than confirm does nothing. When the session, the reply or the running state
-   * changed while the question was open, nothing is rolled back and a toast says so. The message is named as
+   * session. Any other answer than confirm does nothing, and nothing is asked while a turn runs. When the session
+   * or the reply changed, or a turn started, while the question was open, nothing is rolled back and a toast says so. The message is named as
    * in {@link handleFork}.
    * @param {AgentChatMessageView} message Assistant transcript entry.
    * @return {Promise<void>} resolves once the question is refused or the roll back ends.
@@ -697,17 +697,15 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   protected async handleRollback(message: AgentChatMessageView): Promise<void> {
     const openSession = () => this.host().sessionId() ?? this.chat.sessionId;
     const sessionId = openSession();
-    if (this.rollingBack || !this.rollbackTargets().has(message.id) || !sessionId) return;
+    if (this.rollingBack || this.running() || !this.rollbackTargets().has(message.id) || !sessionId) return;
     this.rollingBack = true;
-    const running = this.running();
     const messageId = this.durableIdOf(message);
     try {
       const text = (key: string) => this.translateText(key);
-      const question = rewindQuestion(text, { running, reply: messageTextOf(message) });
+      const question = rewindQuestion(text, this.isUnstored(message) ? null : messageTextOf(message));
       const title = text("rewind.confirm.title");
       if (!(await confirmRewind(this.confirmModal, this.environment, title, question))) return;
-      const started = this.running() && !running;
-      if (openSession() !== sessionId || !this.rollbackTargets().has(message.id) || started) {
+      if (openSession() !== sessionId || this.running() || !this.rollbackTargets().has(message.id)) {
         this.showCommandError(text("rewind.confirm.changed"));
         return;
       }
@@ -734,11 +732,17 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   }
   /** Id that names an assistant message in the session log; see {@link handleFork}. */
   private durableIdOf(message: AgentChatMessageView): string {
-    if (message.durableId) return message.durableId;
+    return message.durableId ?? this.openerOf(message)?.durableId ?? message.id;
+  }
+  /** Whether the session never stored a live reply: its turn has a stored id and the reply, stopped, has none. */
+  private isUnstored(message: AgentChatMessageView): boolean {
+    return !message.durableId && !!this.openerOf(message)?.durableId;
+  }
+  /** User message that opened the turn of an assistant message. */
+  private openerOf(message: AgentChatMessageView): AgentChatMessageView | undefined {
     const messages = this.messages();
     const index = messages.findIndex((candidate) => candidate.id === message.id);
-    const opener = messages.slice(0, Math.max(index, 0)).reverse().find((candidate) => candidate.role === "user");
-    return opener?.durableId ?? message.id;
+    return messages.slice(0, Math.max(index, 0)).reverse().find((candidate) => candidate.role === "user");
   }
   /** Tool name carried by a pending approval interaction, or `null`. */
   protected approvalToolName(interaction: TerminalInteractionSnapshot): string | null {

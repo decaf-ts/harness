@@ -136,8 +136,8 @@ and previews update live while a reply streams.
 - **Roll back to here / Fork.** Assistant action rows carry both labeled buttons
   (`component.agent.messageActions.rollback`/`.fork`); Roll back is disabled when no later user
   message exists. Roll back asks first, through the library confirmation (`helpers/confirm-rewind.ts`, token
-  `CHAT_CONFIRM_MODAL`, texts `rewind.confirm.*`): what is kept, the new session, the archived one, that files are
-  not restored, and the running turn when there is one. Any other answer than confirm does nothing; a second click
+  `CHAT_CONFIRM_MODAL`, texts `rewind.confirm.*`): what is kept, the new session, the archived one and that files are
+  not restored. A stopped reply was never stored, so the question says it is not kept and does not quote it. Any other answer than confirm does nothing; a second click
   while it asks or runs does nothing; a session, reply or run that changed meanwhile rolls nothing back. Fork is not
   destructive and does not ask. Roll back then reads the session log and calls `POST /sessions/:id/rewind` with the first
   user message stored after the reply, because the log may hold turns the screen does not show; Fork

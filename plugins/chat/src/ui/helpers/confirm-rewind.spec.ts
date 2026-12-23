@@ -13,38 +13,47 @@ const translator = (language: string) => {
   return (key: string): string => key.split(".").reduce((node, part) => node?.[part], catalog) ?? key;
 };
 
-function draw(language: string, question: { running: boolean; reply: string }): HTMLElement {
+function draw(language: string, reply: string | null): HTMLElement {
   const root = document.createElement("div");
-  root.innerHTML = rewindQuestion(translator(language), question);
+  root.innerHTML = rewindQuestion(translator(language), reply);
   return root;
 }
 
 describe("the question before a rewind", () => {
-  it.each(["en", "pt"])("names what happens, with no missing text: %s", (language) => {
-    const root = draw(language, { running: true, reply: "done" });
-    expect(root.querySelectorAll("li")).toHaveLength(5);
+  it.each([
+    ["en", "done"],
+    ["pt", "done"],
+    ["en", null],
+    ["pt", null],
+  ])("names what happens, with no missing text: %s %s", (language, reply) => {
+    const root = draw(language, reply);
+    expect(root.querySelectorAll("li")).toHaveLength(4);
     expect(root.textContent).not.toContain("rewind.confirm");
   });
 
   it("says that the source is archived and its panel tabs end", () => {
-    const text = draw("en", { running: false, reply: "" }).textContent;
+    const text = draw("en", "").textContent;
     expect(text).toContain("Everything after it is left out.");
     expect(text).toContain("Opens in the place of this one");
     expect(text).toContain("Archived and still readable. Its side panel tabs close and what they run ends");
     expect(text).toContain("Changes already made to files stay as they are");
   });
 
-  it("names the running turn only while one runs", () => {
-    expect(draw("en", { running: true, reply: "" }).textContent).toContain("Running turn: Stopped");
-    expect(draw("en", { running: false, reply: "" }).textContent).not.toContain("Running turn");
+  it("promises to keep the reply only when the session has it", () => {
+    const stored = draw("en", "done");
+    expect(stored.textContent).toContain("Kept: The turns up to and including this reply");
+    const stopped = draw("en", null);
+    expect(stopped.textContent).toContain("This reply was stopped before it was saved, so it is not kept");
+    expect(stopped.textContent).not.toContain("including this reply");
+    expect(stopped.querySelector("blockquote")).toBeNull();
   });
 
   it("quotes the start of the reply as text", () => {
-    const root = draw("en", { running: false, reply: '<img src=x onerror="a()">\n  & more' });
+    const root = draw("en", '<img src=x onerror="a()">\n  & more');
     expect(root.querySelector("img")).toBeNull();
     expect(root.querySelector("blockquote")?.textContent).toBe('<img src=x onerror="a()"> & more');
-    expect(draw("en", { running: false, reply: "a".repeat(300) }).querySelector("blockquote")?.textContent).toBe(`${"a".repeat(200)}…`);
-    expect(draw("en", { running: false, reply: " " }).querySelector("blockquote")).toBeNull();
+    expect(draw("en", "a".repeat(300)).querySelector("blockquote")?.textContent).toBe(`${"a".repeat(200)}…`);
+    expect(draw("en", " ").querySelector("blockquote")).toBeNull();
   });
 
   it.each([

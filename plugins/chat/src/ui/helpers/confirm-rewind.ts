@@ -53,26 +53,26 @@ function escapeHtml(value: string): string {
 
 /**
  * @description HTML of the question asked before a rewind
- * @summary Says what the rewind does: where the conversation is cut, the session that continues it, what happens
- * to the current one, that files are not restored and, only while a turn runs, that it is stopped. The start of
- * the reply that stays last is quoted.
+ * @summary Says what the rewind does: what is kept, the session that continues it, what happens to the current
+ * one, and that files are not restored. The start of the reply that stays last is quoted. A reply stopped before
+ * the session stored it is lost, so the question says that and quotes nothing.
  * @param {(key: string) => string} translate - text of a translation key.
- * @param {{ running: boolean, reply: string }} question - whether a turn runs, and the text of the reply.
+ * @param {string | null} reply - text of the reply, or `null` when the session never stored it.
  * @return {string} HTML with every text escaped.
  */
 export function rewindQuestion(
   translate: (key: string) => string,
-  question: { running: boolean; reply: string }
+  reply: string | null
 ): string {
   const text = (key: string) => escapeHtml(translate(`rewind.confirm.${key}`));
-  const facts = [...FACTS, ...(question.running ? (["running"] as const) : [])].map(
-    (fact) =>
-      `<li class="mt-1"><strong class="text-[var(--dcf-harness-fg)]">${text(`${fact}.label`)}:</strong> ${text(`${fact}.value`)}</li>`
-  );
-  const letters = Array.from(question.reply.replace(/\s+/g, " ").trim());
-  const reply = letters.slice(0, PREVIEW_LENGTH).join("") + (letters.length > PREVIEW_LENGTH ? "…" : "");
-  const quote = reply
-    ? `<blockquote class="mx-0 mt-3 mb-0 border-l-2 border-[var(--dcf-harness-color-border)] pl-3 wrap-anywhere">${escapeHtml(reply)}</blockquote>`
+  const facts = FACTS.map((fact) => {
+    const value = fact === "forkAt" && reply === null ? "stopped" : "value";
+    return `<li class="mt-1"><strong class="text-[var(--dcf-harness-fg)]">${text(`${fact}.label`)}:</strong> ${text(`${fact}.${value}`)}</li>`;
+  });
+  const letters = Array.from((reply ?? "").replace(/\s+/g, " ").trim());
+  const start = letters.slice(0, PREVIEW_LENGTH).join("") + (letters.length > PREVIEW_LENGTH ? "…" : "");
+  const quote = start
+    ? `<blockquote class="mx-0 mt-3 mb-0 border-l-2 border-[var(--dcf-harness-color-border)] pl-3 wrap-anywhere">${escapeHtml(start)}</blockquote>`
     : "";
   return `<p class="m-0">${text("body")}</p><ul class="mt-2 mb-0 list-none p-0">${facts.join("")}</ul>${quote}`;
 }

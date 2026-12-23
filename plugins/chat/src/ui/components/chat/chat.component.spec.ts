@@ -158,13 +158,30 @@ describe('DcfHarnessChatComponent message ids', () => {
       expect(page.rollbackToMessage).toHaveBeenCalledTimes(1);
     });
 
-    it('names the running turn, and quotes the reply', async () => {
+    it('quotes a stored reply, and says that a stopped one is not kept', async () => {
+      const live = message('assistant', 'run-1', 'event-3');
+      const stopped = message('assistant', 'run-2');
+      messages.set([message('user', 'c1', 'user-1'), live, message('user', 'c2', 'user-2'), stopped, message('user', 'c3', 'user-3')]);
+      await component.handleRollback(live);
+      await component.handleRollback(stopped);
+      const [first, second] = confirm.mock.calls.map(([, question]) => question);
+      expect(first).toContain('run-1</blockquote>');
+      expect(first).toContain('rewind.confirm.forkAt.value');
+      expect(second).not.toContain('blockquote');
+      expect(second).toContain('rewind.confirm.forkAt.stopped');
+      expect(second).not.toContain('rewind.confirm.forkAt.value');
+      expect(page.rollbackToMessage).toHaveBeenLastCalledWith('session-1', 'user-2');
+    });
+
+    it('quotes a reply of a reopened session, whose id is the stored one', async () => {
       await component.handleRollback(reply);
       expect(confirm.mock.calls[0][1]).toContain('session-1:3</blockquote>');
-      expect(confirm.mock.calls[0][1]).not.toContain('rewind.confirm.running.value');
+    });
+
+    it('does not ask while a turn runs', async () => {
       running.set(true);
       await component.handleRollback(reply);
-      expect(confirm.mock.calls[1][1]).toContain('rewind.confirm.running.value');
+      expect(confirm).not.toHaveBeenCalled();
     });
 
     it.each<[string, () => void]>([
