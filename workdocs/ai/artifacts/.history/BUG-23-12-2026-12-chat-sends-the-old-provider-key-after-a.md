@@ -2,6 +2,11 @@
 author: claude/claude-opus-5-6
 session: not available
 date: 2026-12-23
+resolved_by: "claude-code/claude-opus-5-6"
+resolved_session: "5fb55c04-aa97-41a1-94a5-b1443821d8ba"
+resolved_at: "2026-12-23"
+resolution: "fixed"
+resolution_note: "fixed by e332f66d and 31f1106c, merged in 5dbb4ba7"
 ---
 
 # The chat sends the old provider key for up to a minute after a key change, also to a new host
