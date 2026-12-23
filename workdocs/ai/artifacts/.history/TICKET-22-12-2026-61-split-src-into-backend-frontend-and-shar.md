@@ -2,6 +2,10 @@
 author: claude/sonnet-5.6
 session: ba476e0f-f34b-4b49-812a-e9f4b13919ed
 date: 2026-12-22
+resolved_by: "claude/claude-opus-5-6"
+resolved_session: "307bf505-b673-4657-93b4-86598a0fe139"
+resolved_at: "2026-12-22"
+resolution: "fixed"
 ---
 
 # Split `src/` into `backend`, `frontend` and `shared`
