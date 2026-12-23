@@ -48,7 +48,9 @@ kind icon, label, target and, right after the text, a chevron that rotates when 
 scroll inside a bounded height, chosen by `chatToolKind`: shell commands show the command and then the output,
 edit tools show the path and `+N -M` counts and then the removed and added lines, and every other tool (subagent
 calls included, whose line shows agent name, task and status) shows formatted `Arguments` and then `Result` JSON
-through `formatToolValue`. A failed call shows its error in the danger colour at the bottom of the card. Edit
+through `formatToolValue`. A `todo_write` or `todo_read` call that ended well shows its list as a table
+(`../plan-table`) in place of the title and the JSON; while it runs, when it fails or when the list cannot be read
+whole, the JSON stays. A failed call shows its error in the danger colour at the bottom of the card. Edit
 counts come from `chatToolDiff`. Running states show a spinner and the translated running label; failed states show the translated failed label in the danger colour instead of the running label or edit counts. Tool input arguments may be an object or a JSON-encoded string (the durable/live tool-call shape); the row helpers parse the string before reading target path/command, diff lines and subagent fields. The exported
 helpers `chatToolKind`, `chatToolTarget`, `chatToolEditPath` and `chatToolDiff` are pure and shared
 with the tool-group summary in `chat-message`.

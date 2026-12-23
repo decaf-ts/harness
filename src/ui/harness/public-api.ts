@@ -178,11 +178,6 @@ export {
   type HarnessMemorySkillSettingsUpdate,
   type HarnessMemoryApplyRequest,
 } from "./memory/harness-memory.types";
-export {
-  HarnessPlanTableComponent,
-  type HarnessPlanStep,
-  type HarnessPlanStepStatus,
-} from "./chat/harness-plan-table/harness-plan-table.component";
 export { HarnessEvalsPage } from "./evals/harness-evals.page";
 export { HarnessEvalRunPage } from "./evals/harness-eval-run.page";
 export { HarnessEvalResultsPage } from "./evals/harness-eval-results.page";

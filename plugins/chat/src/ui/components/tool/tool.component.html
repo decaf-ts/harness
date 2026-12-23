@@ -84,20 +84,24 @@
               </div>
             }
             @default {
-              <div [class]="t.bodyTitle" data-slot="title">
-                @if (rowKind() === 'subagent') {
-                  {{ subagentName() }}
-                } @else if (rowLabelKey()) {
-                  {{ rowLabelKey()! | translate }}
-                } @else {
-                  {{ name() }}
+              @if (planSteps(); as steps) {
+                <ngx-decaf-harness-chat-plan-table [steps]="steps" [enableDarkMode]="enableDarkMode()" />
+              } @else {
+                <div [class]="t.bodyTitle" data-slot="title">
+                  @if (rowKind() === 'subagent') {
+                    {{ subagentName() }}
+                  } @else if (rowLabelKey()) {
+                    {{ rowLabelKey()! | translate }}
+                  } @else {
+                    {{ name() }}
+                  }
+                </div>
+                <div [class]="t.bodyLabel" data-slot="arguments-label">{{ 'harness.workspace.tools.arguments' | translate }}</div>
+                <pre [class]="t.bodyJson" data-slot="arguments" data-pane="input" tabindex="0" role="group" [attr.aria-label]="'harness.workspace.tools.arguments' | translate">{{ argumentsText() }}</pre>
+                @if (resultText()) {
+                  <div [class]="t.bodyLabel" data-slot="result-label">{{ 'harness.workspace.tools.result' | translate }}</div>
+                  <pre [class]="rowStatus() === 'failed' && !error() ? t.bodyError : t.bodyJson" data-slot="result" data-pane="output" tabindex="0" role="group" [attr.aria-label]="'harness.workspace.tools.result' | translate">{{ resultText() }}</pre>
                 }
-              </div>
-              <div [class]="t.bodyLabel" data-slot="arguments-label">{{ 'harness.workspace.tools.arguments' | translate }}</div>
-              <pre [class]="t.bodyJson" data-slot="arguments" data-pane="input" tabindex="0" role="group" [attr.aria-label]="'harness.workspace.tools.arguments' | translate">{{ argumentsText() }}</pre>
-              @if (resultText()) {
-                <div [class]="t.bodyLabel" data-slot="result-label">{{ 'harness.workspace.tools.result' | translate }}</div>
-                <pre [class]="rowStatus() === 'failed' && !error() ? t.bodyError : t.bodyJson" data-slot="result" data-pane="output" tabindex="0" role="group" [attr.aria-label]="'harness.workspace.tools.result' | translate">{{ resultText() }}</pre>
               }
             }
           }

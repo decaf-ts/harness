@@ -470,3 +470,50 @@ describe('DcfHarnessChatToolComponent', () => {
     }
   });
 });
+
+describe('the plan in the card of the todo tools', () => {
+  const todos = [
+    { content: 'Read the code', status: 'completed' },
+    { content: 'Write the test', status: 'in_progress' },
+  ];
+  const result = JSON.stringify({ todos }, null, 2);
+  const row = (inputs: Record<string, unknown>) => {
+    TestBed.configureTestingModule({ imports: [DcfHarnessChatToolComponent, TranslateModule.forRoot()] });
+    return mount({ variant: 'row', name: 'todo_write', state: 'output-available', open: true, ...inputs });
+  };
+  const plan = (fixture: ComponentFixture<DcfHarnessChatToolComponent>) => element(fixture).querySelector('[data-testid="chat-plan-table"]');
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  it.each([
+    ['todo_write', { todos }],
+    ['todo_write', JSON.stringify({ todos })],
+    ['todo_read', {}],
+  ])('draws the table in place of the JSON: %s', (name, toolInput) => {
+    const fixture = row({ name, toolInput, toolOutput: result });
+    expect(plan(fixture)).not.toBeNull();
+    const rows = [...element(fixture).querySelectorAll('tbody tr')];
+    expect(rows.map((entry) => entry.getAttribute('data-status'))).toEqual(['completed', 'in_progress']);
+    expect(rows[0].textContent).toContain('Read the code');
+    expect(element(fixture).querySelector('[data-slot="arguments"], [data-slot="result"]')).toBeNull();
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['arguments still arriving', { state: 'input-streaming', toolInput: '{"todos":[{"content":"Rea', toolOutput: undefined }],
+    ['a call that has not ended', { state: 'input-available', toolInput: { todos }, toolOutput: undefined }],
+    ['a failed call', { state: 'output-error', toolInput: { todos }, toolOutput: undefined, error: 'todos[0].status must be one of pending' }],
+    ['a list with an unknown state', { toolInput: { todos: [{ content: 'x', status: 'later' }] }, toolOutput: 'not json' }],
+  ])('keeps the JSON for %s', (_name, inputs) => {
+    const fixture = row(inputs);
+    expect(plan(fixture)).toBeNull();
+    expect(element(fixture).querySelector('[data-slot="arguments"]')).not.toBeNull();
+  });
+
+  it('leaves the closed row and the other tools as they were', () => {
+    const closed = row({ open: false, toolInput: { todos }, toolOutput: result });
+    expect(plan(closed)).toBeNull();
+    expect(text(closed, '[data-slot="label"]')).toBe('todo_write');
+    expect(element(closed).querySelector('[data-slot="root"]')?.getAttribute('data-kind')).toBe('generic');
+    expect(plan(mount({ variant: 'row', name: 'custom', state: 'output-available', open: true, toolInput: { todos }, toolOutput: result }))).toBeNull();
+  });
+});

@@ -26,6 +26,8 @@ import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatToolCallState } from '../../../shared/types';
 import { HarnessInnerAriaDirective } from '@harness/ui';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
+import { DcfHarnessChatPlanTableComponent } from '../plan-table/plan-table.component';
+import { chatPlanSteps } from '../plan-table/plan-table.model';
 import { chatToolTheme } from './theme';
 import type { IChatToolTheme } from './theme';
 
@@ -240,7 +242,7 @@ function outputText(value: unknown): string {
 @Component({
   selector: 'ngx-decaf-harness-chat-tool',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfCardComponent, DcfIconComponent, DcfHarnessChatIconComponent, TranslatePipe, HarnessInnerAriaDirective],
+  imports: [CommonModule, DcfButtonComponent, DcfCardComponent, DcfIconComponent, DcfHarnessChatIconComponent, DcfHarnessChatPlanTableComponent, TranslatePipe, HarnessInnerAriaDirective],
   templateUrl: './tool.component.html',
   styleUrl: './tool.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -355,6 +357,12 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
   readonly argumentsText = computed<string>(() => formatToolValue(this.toolInput()));
   /** JSON-formatted result for the generic and subagent row bodies; the error of a failed call has its own block. */
   readonly resultText = computed<string>(() => formatToolValue(this.toolOutput()));
+  /** Steps of a todo call that ended well, or `null` when the card shows the JSON. */
+  readonly planSteps = computed(() =>
+    this.rowStatus() === 'succeeded'
+      ? chatPlanSteps(this.name(), parsedInput(this.toolInput()), parsedInput(this.toolOutput()))
+      : null
+  );
   /** Agent name shown by a subagent row. */
   readonly subagentName = computed<string>(() => {
     const record = parsedInput(this.toolInput());

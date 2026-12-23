@@ -1,7 +1,6 @@
 <section [class]="elementClass()" data-testid="chat-plan-table">
   <header [class]="theme.header">
-    <span [class]="theme.icon" aria-hidden="true">▦</span>
-    <h2 [class]="theme.title">{{ 'harness.chat.plan.title' | translate }}</h2>
+    <div [class]="theme.title">{{ 'harness.chat.plan.title' | translate }}</div>
     <span [class]="theme.count" data-testid="chat-plan-count">{{ steps().length }}</span>
   </header>
   @if (steps().length) {

@@ -15,8 +15,7 @@ slots, external template/styles, `IDecafComponent` + `@Dynamic()` and a componen
 `HarnessMemorySkillsComponent` (`memory/harness-memory-skills/`),
 `HarnessRecoverableGroupComponent` (`recovery/harness-recoverable-group/`) and
 `HarnessRecoveryCardComponent` (`recovery/harness-recovery-card/`) follow it too.
-`HarnessDecisionsComponent` (`chat/harness-decisions/`) and `HarnessPlanTableComponent`
-(`chat/harness-plan-table/`) follow the same contract.
+`HarnessDecisionsComponent` (`chat/harness-decisions/`) follows the same contract.
 `HarnessScopedCredentialsComponent` (`projects/harness-scoped-credentials/`) and
 `HarnessScopedIntegrationsComponent` (`projects/harness-scoped-integrations/`) follow the same
 contract as well.

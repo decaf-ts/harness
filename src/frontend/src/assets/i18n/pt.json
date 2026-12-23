@@ -577,6 +577,10 @@
     },
     "chat": {
       "title": "Decaf Harness",
+      "plan": {
+        "title": "Plano",
+        "empty": "O plano está vazio."
+      },
       "context": {
         "scope": "Contexto da sessão",
         "none": "Sem contexto",

@@ -1508,6 +1508,6 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
 
 - **Added:** `@decaf-ts/harness-chat` (`plugins/chat`, id `chat`, in `DEFAULT_ENABLED_PLUGINS` and `LOCKED_PLUGINS`) owns the chat that was ported from `client/ui-chat` and `ui-conversation`: `ngx-decaf-harness-chat` and its parts, `AgentChatService`, the event-envelope fold and the `AGENT_*` tokens. It has no table, route, tool or setting.
 - **Contracts:** `src/ui` imports only `@decaf-ts/harness-chat/shared`. `WorkspaceService` drives the running chat through `HARNESS_CHAT_ENGINE`; `provideHarnessChat` wires the application; `plugins/workspaces` binds the chat to the Workspace page through `HarnessChatHost`.
-- **Tool rows:** skill and tool calls share one borderless line, one `ngx-decaf-card` and one bounded text block (`plugins/chat/src/ui/theme/line.ts`).
+- **Tool rows:** skill and tool calls share one borderless line, one `ngx-decaf-card` and one bounded text block (`plugins/chat/src/ui/theme/line.ts`). The card of `todo_write` and `todo_read` shows the plan as a table (`plugins/chat/src/ui/components/plan-table`).
 - **Rewind:** "Roll back to here" asks through the library confirmation before it calls the rewind route.
 - **Left behind:** `src/ui/agent` holds only components no screen draws (`src/ui/agent/UNUSED.md`).

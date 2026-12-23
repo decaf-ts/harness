@@ -5,8 +5,13 @@ import * as path from "node:path";
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
+/** The plan table moved into the chat plugin: its base is the folder it left. */
+const PLAN_TABLE = "plugins/chat/src/ui/components/plan-table";
+const baselineOf = (folder: string): string =>
+  folder === PLAN_TABLE ? "src/ui/harness/chat/harness-plan-table" : folder;
+
 const B3_FOLDERS = [
-  "src/ui/harness/chat/harness-plan-table",
+  PLAN_TABLE,
   "src/ui/harness/integrations",
   "src/ui/harness/recovery/harness-recoverable-group",
   "src/ui/harness/recovery/harness-recovery-card",
@@ -28,7 +33,7 @@ const NATIVE_RE = /<(button|input|textarea|select|label|option|table|img|fieldse
  * into `plugins/usage/src/ui` with their screens.
  */
 const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
-  "src/ui/harness/chat/harness-plan-table/harness-plan-table.component.html": [
+  [`${PLAN_TABLE}/plan-table.component.html`]: [
     /^\s*<table \[class\]="theme\.table">\s*$/,
   ],
   "src/ui/harness/integrations/harness-integrations.page.html": [
@@ -117,7 +122,7 @@ describe("batch B3 standards and native elements", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B3_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOf(folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {

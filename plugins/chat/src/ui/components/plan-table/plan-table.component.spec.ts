@@ -1,6 +1,6 @@
 /**
- * @module harness-ui/chat/harness-plan-table/harness-plan-table.component.spec
- * @summary Unit and contract coverage for {@link HarnessPlanTableComponent}: the honest empty
+ * @module harness-chat/ui/components/plan-table/plan-table.component.spec
+ * @summary Unit and contract coverage for {@link DcfHarnessChatPlanTableComponent}: the honest empty
  * state, the ordered numbered rows with their statuses, the state tones, every `theme.ts` slot
  * and `stateTone` key through the DOM, the `IDecafComponent` surface and the dark palette
  * reaction.
@@ -12,10 +12,10 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { NgxMediaService } from '@decaf-ts/for-angular';
 
-import { en } from '../../testing/catalogs';
-import { HarnessPlanTableComponent } from './harness-plan-table.component';
-import type { HarnessPlanStep } from './harness-plan-table.component';
-import { harnessPlanTableTheme } from './theme';
+import { en } from '../../../../../../src/ui/harness/testing/catalogs';
+import { DcfHarnessChatPlanTableComponent } from './plan-table.component';
+import type { ChatPlanStep } from './plan-table.model';
+import { chatPlanTableTheme } from './theme';
 
 function setupTranslations(): void {
   const translate = TestBed.inject(TranslateService);
@@ -24,19 +24,19 @@ function setupTranslations(): void {
   translate.setTranslation('en', en, true);
 }
 
-function mount(steps: HarnessPlanStep[] = []): ComponentFixture<HarnessPlanTableComponent> {
-  const fixture = TestBed.createComponent(HarnessPlanTableComponent);
+function mount(steps: ChatPlanStep[] = []): ComponentFixture<DcfHarnessChatPlanTableComponent> {
+  const fixture = TestBed.createComponent(DcfHarnessChatPlanTableComponent);
   fixture.componentRef.setInput('steps', steps);
   fixture.detectChanges();
   return fixture;
 }
 
-function root(fixture: ComponentFixture<HarnessPlanTableComponent>): HTMLElement {
+function root(fixture: ComponentFixture<DcfHarnessChatPlanTableComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
 function byTestId<T extends HTMLElement = HTMLElement>(
-  fixture: ComponentFixture<HarnessPlanTableComponent>,
+  fixture: ComponentFixture<DcfHarnessChatPlanTableComponent>,
   testId: string
 ): T | null {
   return root(fixture).querySelector(`[data-testid="${testId}"]`);
@@ -52,7 +52,7 @@ function expectClasses(node: HTMLElement | null, classes: string): void {
   for (const token of tokens) expect(node!.classList.contains(token), `class token: ${token}`).toBe(true);
 }
 
-function expectSlotRendered(fixture: ComponentFixture<HarnessPlanTableComponent>, classes: string): void {
+function expectSlotRendered(fixture: ComponentFixture<DcfHarnessChatPlanTableComponent>, classes: string): void {
   const tokens = classes.split(/\s+/).filter(Boolean);
   const rendered = Array.from(root(fixture).querySelectorAll<HTMLElement>('*')).find((candidate) =>
     tokens.every((token) => candidate.classList.contains(token))
@@ -75,16 +75,16 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
   };
 }
 
-const STEPS: HarnessPlanStep[] = [
+const STEPS: ChatPlanStep[] = [
   { id: 'plan-0', label: 'Inspect the workspace', status: 'completed' },
   { id: 'plan-1', label: 'Apply the patch', status: 'in_progress' },
   { id: 'plan-2', label: 'Run the checks', status: 'pending' },
 ];
 
-describe('HarnessPlanTableComponent', () => {
+describe('DcfHarnessChatPlanTableComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [HarnessPlanTableComponent],
+      imports: [DcfHarnessChatPlanTableComponent],
       providers: [provideTranslateService(), mediaProvider()],
     });
     setupTranslations();
@@ -99,17 +99,18 @@ describe('HarnessPlanTableComponent', () => {
 
     expect(byTestId(fixture, 'chat-plan-table')).not.toBeNull();
     expect(byTestId(fixture, 'chat-plan-count')?.textContent).toContain('0');
-    expect(byTestId(fixture, 'chat-plan-empty')?.textContent).toContain('No plan for this session yet.');
+    expect(byTestId(fixture, 'chat-plan-empty')?.textContent).toContain('The plan is empty.');
     expect(byTestId(fixture, 'chat-plan-step-0')).toBeNull();
     expect(root(fixture).querySelector('table')).toBeNull();
-    expectClasses(byTestId(fixture, 'chat-plan-empty'), harnessPlanTableTheme.empty);
+    expectClasses(byTestId(fixture, 'chat-plan-empty'), chatPlanTableTheme.empty);
   });
 
-  it('renders the prioritized steps with their status', () => {
+  it('renders the steps in order with their status, and claims no priority', () => {
     const fixture = mount(STEPS);
 
     expect(byTestId(fixture, 'chat-plan-count')?.textContent).toContain('3');
     expect(byTestId(fixture, 'chat-plan-empty')).toBeNull();
+    expect(normalize(root(fixture).querySelector('header')?.firstElementChild?.textContent)).toBe('Plan');
 
     const rows = [0, 1, 2].map((index) => byTestId(fixture, `chat-plan-step-${index}`));
     expect(rows.map((row) => row?.getAttribute('data-status'))).toEqual(['completed', 'in_progress', 'pending']);
@@ -129,13 +130,13 @@ describe('HarnessPlanTableComponent', () => {
   it("renders each step's treating state class from its status", () => {
     const fixture = mount(STEPS);
 
-    expectClasses(byTestId(fixture, 'chat-plan-state-0'), harnessPlanTableTheme.stateTone.completed);
-    expectClasses(byTestId(fixture, 'chat-plan-state-1'), harnessPlanTableTheme.stateTone.in_progress);
-    expectClasses(byTestId(fixture, 'chat-plan-state-2'), harnessPlanTableTheme.stateTone.pending);
+    expectClasses(byTestId(fixture, 'chat-plan-state-0'), chatPlanTableTheme.stateTone.completed);
+    expectClasses(byTestId(fixture, 'chat-plan-state-1'), chatPlanTableTheme.stateTone.in_progress);
+    expectClasses(byTestId(fixture, 'chat-plan-state-2'), chatPlanTableTheme.stateTone.pending);
   });
 
   it('renders every theme slot and stateTone key through the DOM from the theme constant', () => {
-    expect(Object.keys(harnessPlanTableTheme).sort()).toEqual(
+    expect(Object.keys(chatPlanTableTheme).sort()).toEqual(
       [
         'cell',
         'columnHeader',
@@ -144,7 +145,6 @@ describe('HarnessPlanTableComponent', () => {
         'count',
         'empty',
         'header',
-        'icon',
         'label',
         'number',
         'root',
@@ -155,30 +155,29 @@ describe('HarnessPlanTableComponent', () => {
         'title',
       ].sort()
     );
-    expect(Object.keys(harnessPlanTableTheme.stateTone).sort()).toEqual(['completed', 'in_progress', 'pending']);
+    expect(Object.keys(chatPlanTableTheme.stateTone).sort()).toEqual(['completed', 'in_progress', 'pending']);
 
     const empty = mount();
-    expectSlotRendered(empty, harnessPlanTableTheme.empty);
+    expectSlotRendered(empty, chatPlanTableTheme.empty);
 
     const fixture = mount(STEPS);
     const slots = [
-      harnessPlanTableTheme.root,
-      harnessPlanTableTheme.header,
-      harnessPlanTableTheme.icon,
-      harnessPlanTableTheme.title,
-      harnessPlanTableTheme.count,
-      harnessPlanTableTheme.table,
-      harnessPlanTableTheme.columnHeader,
-      harnessPlanTableTheme.columnNumber,
-      harnessPlanTableTheme.columnState,
-      harnessPlanTableTheme.number,
-      harnessPlanTableTheme.label,
-      harnessPlanTableTheme.state,
-      harnessPlanTableTheme.stateTone.pending,
-      harnessPlanTableTheme.stateTone.in_progress,
-      harnessPlanTableTheme.stateTone.completed,
-      harnessPlanTableTheme.row,
-      harnessPlanTableTheme.cell,
+      chatPlanTableTheme.root,
+      chatPlanTableTheme.header,
+      chatPlanTableTheme.title,
+      chatPlanTableTheme.count,
+      chatPlanTableTheme.table,
+      chatPlanTableTheme.columnHeader,
+      chatPlanTableTheme.columnNumber,
+      chatPlanTableTheme.columnState,
+      chatPlanTableTheme.number,
+      chatPlanTableTheme.label,
+      chatPlanTableTheme.state,
+      chatPlanTableTheme.stateTone.pending,
+      chatPlanTableTheme.stateTone.in_progress,
+      chatPlanTableTheme.stateTone.completed,
+      chatPlanTableTheme.row,
+      chatPlanTableTheme.cell,
     ];
 
     for (const classes of slots) expectSlotRendered(fixture, classes);
@@ -193,17 +192,17 @@ describe('HarnessPlanTableComponent', () => {
       expect(isSignal(component[name])).toBe(true);
     }
     expect(isSignal(component.elementClass)).toBe(true);
-    expect(component.uid()).toMatch(/^dcf-harness-plan-table-/);
-    expect(component.elementClass()).toContain('dcf-harness-plan-table');
+    expect(component.uid()).toMatch(/^dcf-harness-chat-plan-table-/);
+    expect(component.elementClass()).toContain('dcf-harness-chat-plan-table');
     expect(component.elementClass()).toContain('caller-class');
     expect(byTestId(fixture, 'chat-plan-table')!.classList.contains('caller-class')).toBe(true);
 
     const metadata = (
-      HarnessPlanTableComponent as unknown as {
+      DcfHarnessChatPlanTableComponent as unknown as {
         ɵcmp: { selectors: string[][]; outputs: Record<string, string> };
       }
     ).ɵcmp;
-    expect(metadata.selectors).toEqual([['ngx-decaf-harness-plan-table']]);
+    expect(metadata.selectors).toEqual([['ngx-decaf-harness-chat-plan-table']]);
     expect(Object.keys(metadata.outputs).sort()).toEqual(['localeChange', 'refreshingChange']);
   });
 
