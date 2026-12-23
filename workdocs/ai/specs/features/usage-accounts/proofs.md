@@ -3,7 +3,7 @@
 **HEAD**: 56d3a6a3
 **Tree**: dirty - src/frontend/src/environments/environment.ts, workdocs/ai/specs/features/claude-cli-provider/IMPLEMENTER-PROMPT-E.md, workdocs/ai/specs/features/claude-cli-provider/IMPLEMENTER-PROMPT-F.md, workdocs/ai/specs/features/claude-cli-provider/IMPLEMENTER-PROMPT-G.md, workdocs/ai/specs/features/claude-cli-provider/IMPLEMENTER-PROMPT-H.md
 **Shell**: /bin/sh
-**Result**: 55 pass, 0 fail
+**Result**: 54 pass, 0 fail, 1 open
 
 | Check | Proof | Result |
 | --- | --- | --- |
@@ -24,7 +24,7 @@
 | C42 | `run ui / ✓ C42 off has no tab and no page` | pass |
 | C44 | `run ui / ✓ C44 the providers stay as they are in the first tab` | pass |
 | C45 | `run ui / ✓ C45 the tab comes from the slot` | pass |
-| C46 | `walk - open Settings, Provedores, Uso; then type /usage in the address and reload` | pass (Walked) |
+| C46 | `walk - open Settings, Provedores, Uso; then type /usage in the address and reload` | open: the owner walks it |
 | C43 | `run server / ✓ C43 answers the saved calls of a period` | pass |
 | C1 | `run core / ✓ C1 separates the cached tokens from the prompt` | pass |
 | C2 | `run core / ✓ C2 saves one row for each event` | pass |

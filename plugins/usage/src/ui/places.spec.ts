@@ -85,7 +85,7 @@ describe('the places of the usage', () => {
       ]),
       provideHarnessPlugins([new ProvidersPlugin(), new UsagePlugin()]),
       { provide: HARNESS_UI_API_BASE, useValue: 'http://harness.test' },
-      { provide: PROVIDERS_TRANSPORT, useValue: { list: async () => [provider], update: async () => provider } },
+      { provide: PROVIDERS_TRANSPORT, useValue: { list: async () => [provider], getDefault: async () => undefined, update: async () => provider } },
       {
         provide: HarnessApiClient,
         useValue: {

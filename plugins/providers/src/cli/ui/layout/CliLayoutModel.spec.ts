@@ -114,7 +114,7 @@ describe('the tab of the CLIs', () => {
       providers: [
         provideRouter([]),
         provideTranslateService({ parser: { provide: TranslateParser, useClass: I18nParser } }),
-        { provide: PROVIDERS_TRANSPORT, useValue: { list: async () => [] } },
+        { provide: PROVIDERS_TRANSPORT, useValue: { list: async () => [], getDefault: async () => undefined } },
         { provide: CLI_TRANSPORT, useValue: cli },
       ],
     });

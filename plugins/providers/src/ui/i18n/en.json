@@ -104,9 +104,7 @@
           "turn": "One process for each message"
         },
         "mcpServers": "MCP servers",
-        "mcpPlaceholder": "name command arguments\\nname https://address\\n# name command (off)",
         "environment": "Environment",
-        "environmentPlaceholder": "NAME=value\\n!SECRET_NAME=value",
         "timeLimit": "Time limit",
         "mcpLine": "Line {line}: write a name, then a command or an address.",
         "variableLine": "Line {line}: write NAME=value, with ! before a secret one.",

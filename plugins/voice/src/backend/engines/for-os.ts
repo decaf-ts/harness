@@ -42,16 +42,6 @@ type ForOsVoiceModule = typeof import("@decaf-ts/for-os/voice");
 let modulePromise: Promise<ForOsVoiceModule | null> | null = null;
 
 /**
- * @description Drops the cached resolution of the for-os module
- * @summary Only for tests: the next load resolves again.
- * @return {void}
- * @function resetForOsModule
- */
-export function resetForOsModule(): void {
-  modulePromise = null;
-}
-
-/**
  * @description Loads `@decaf-ts/for-os/voice`, or answers `null` when the package is absent
  * @summary The resolution is asked once and kept: a missing package stays missing.
  * @return {Promise<ForOsVoiceModule | null>} the module, or `null` when it cannot be imported.

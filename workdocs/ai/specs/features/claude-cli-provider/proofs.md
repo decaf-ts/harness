@@ -3,7 +3,7 @@
 **HEAD**: 56d3a6a3
 **Tree**: dirty - src/frontend/src/environments/environment.ts, workdocs/ai/specs/features/claude-cli-provider/IMPLEMENTER-PROMPT-E.md, workdocs/ai/specs/features/claude-cli-provider/IMPLEMENTER-PROMPT-F.md, workdocs/ai/specs/features/claude-cli-provider/IMPLEMENTER-PROMPT-G.md, workdocs/ai/specs/features/claude-cli-provider/IMPLEMENTER-PROMPT-H.md
 **Shell**: /bin/sh
-**Result**: 75 pass, 0 fail
+**Result**: 72 pass, 0 fail, 3 open
 
 | Check | Proof | Result |
 | --- | --- | --- |
@@ -24,7 +24,7 @@
 | C15 | `run cli / ✓ C15 gives the last quota when the program fails` | pass |
 | C16 | `run cli / ✓ C16 a login without a plan has no quota` | pass |
 | C17 | `run cli / ✓ C17 leaves an expired login to the next conversation` | pass |
-| C18 | `walk - with the owner's login, open GET /cli/claude/usage and the /usage screen of the program, and compare` | pass (Walked) |
+| C18 | `walk - with the owner's login, open GET /cli/claude/usage and the /usage screen of the program, and compare` | open: the owner walks it |
 | C19 | `run cli / ✓ C19 streams the answer and its tokens` | pass |
 | C20 | `run cli / ✓ C20 resumes with only the new message` | pass |
 | C21 | `run cli / ✓ C21 rebuilds a lost session once` | pass |
@@ -50,7 +50,7 @@
 | C38 | `run server / ✓ C38 ends the process with its owner` | pass |
 | C39 | `run cli / ✓ C39 uses the new choice in the next message` | pass |
 | C40 | `run cli / ✓ C40 keeps five processes at most` | pass |
-| C41 | `walk - with the owner's login, send two messages in one conversation, look at the processes, ask for a file ou` | pass (Walked) |
+| C41 | `walk - with the owner's login, send two messages in one conversation, look at the processes, ask for a file ou` | open: the owner walks it |
 | C42 | `run cli / ✓ C42 the terminal profile uses the login where it is` | pass |
 | C43 | `run server / ✓ C43 creates the folder of a profile` | pass |
 | C44 | `run server / ✓ C44 refuses a bad or repeated name` | pass |
@@ -68,7 +68,7 @@
 | C55 | `run ui / ✓ C55 says what is missing and how to fix it` | pass |
 | C56 | `run ui / ✓ C56 the models behave as the ones by key` | pass |
 | C57 | `run ui / ✓ C57 reuses the parts that exist` | pass |
-| C58 | `walk - open Settings, Provedores, CLIs; go through every control with Tab, Space and Enter; repeat in dark and` | pass (Walked) |
+| C58 | `walk - open Settings, Provedores, CLIs; go through every control with Tab, Space and Enter; repeat in dark and` | open: the owner walks it |
 | C59 | `run server / ✓ C59 lists the program with the accounts` | pass |
 | C60 | `run server / ✓ C60 refuses a caller without the token` | pass |
 | C61 | `run server / ✓ C61 answers 404 for what does not exist` | pass |

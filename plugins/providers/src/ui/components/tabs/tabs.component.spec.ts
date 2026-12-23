@@ -20,7 +20,7 @@ describe('DcfHarnessProvidersTabsComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideTranslateService(), { provide: PROVIDERS_TRANSPORT, useValue: { list: async () => [] } }],
+      providers: [provideRouter([]), provideTranslateService(), { provide: PROVIDERS_TRANSPORT, useValue: { list: async () => [], getDefault: async () => undefined } }],
     });
   });
   afterEach(() => cleanups.splice(0).forEach((clean) => clean()));

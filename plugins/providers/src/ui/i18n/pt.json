@@ -104,9 +104,7 @@
           "turn": "Um processo por mensagem"
         },
         "mcpServers": "Servidores MCP",
-        "mcpPlaceholder": "nome comando argumentos\\nnome https://endereço\\n# nome comando (desligado)",
         "environment": "Variáveis de ambiente",
-        "environmentPlaceholder": "NOME=valor\\n!NOME_SECRETO=valor",
         "timeLimit": "Tempo limite",
         "mcpLine": "Linha {line}: escreva um nome e depois um comando ou um endereço.",
         "variableLine": "Linha {line}: escreva NOME=valor, com ! antes de uma secreta.",

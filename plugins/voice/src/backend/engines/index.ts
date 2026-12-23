@@ -12,9 +12,6 @@ const VOICE_ENGINE_FACTORIES: Readonly<Record<string, (input: VoiceEngineInput) 
   "for-os": createForOsEngine,
 };
 
-/** Ids of the engines this build knows, in registration order. */
-export const VOICE_ENGINE_IDS: readonly string[] = Object.keys(VOICE_ENGINE_FACTORIES);
-
 /**
  * @description Creates the engine registered under `id`
  * @param {string} id - engine id.
@@ -36,5 +33,5 @@ export function createVoiceEngine(
 }
 
 export type { VoiceEngine, VoiceEngineAvailability, VoiceEngineSession } from "./contract.js";
-export { resetForOsModule, loadVoiceModule, buildForOsConfig, captureEnvironment } from "./for-os.js";
+export { loadVoiceModule, buildForOsConfig, captureEnvironment } from "./for-os.js";
 export type { VoiceEngineInput } from "./for-os.js";

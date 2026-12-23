@@ -531,7 +531,7 @@ describe("[C1] angular.json styles and compiled cascade order", () => {
       "src/global.scss",
       "src/theme/variables.scss",
       // The only for-angular entry: the ApexCharts component override the
-      // usage charts draw with (`@harness/usage`, plugins/usage/src/ui).
+      // usage charts draw with (`@decaf-ts/harness-usage/ui`, plugins/usage/src/ui).
       "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss",
     ]);
     expect(

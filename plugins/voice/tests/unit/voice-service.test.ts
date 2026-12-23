@@ -80,7 +80,6 @@ function fakeEngine(knobs: FakeEngineKnobs = {}): { engine: VoiceEngine; log: En
 let mockNextEngine: { engine: VoiceEngine; log: EngineLog } | undefined;
 
 jest.mock("../../src/backend/engines/index.js", () => ({
-  VOICE_ENGINE_IDS: ["for-os"],
   createVoiceEngine: () => {
     if (!mockNextEngine) throw new Error("the test set no fake engine");
     return mockNextEngine.engine;

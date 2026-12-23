@@ -10,6 +10,8 @@ priority: low
 Found on 2026-12-23 during the closing pass of the `claude-cli-provider` spec, from REVIEW-J notes
 N1 and N2. Not started: the closing pass only files it.
 
+Update of 2026-12-23: item 1 is done, the two keys were removed. Item 2 is open.
+
 ## What is missing
 
 Two small gaps of the CLIs tab UI (`plugins/providers/src/ui`):
