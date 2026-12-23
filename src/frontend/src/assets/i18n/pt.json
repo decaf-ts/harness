@@ -379,6 +379,7 @@
         "output": "Tokens de saída: {count}"
       },
       "chat": {
+        "resize": "Redimensionar a largura da conversa",
         "error": {
           "title": "O agente encontrou um problema",
           "retry": "Tentar novamente",

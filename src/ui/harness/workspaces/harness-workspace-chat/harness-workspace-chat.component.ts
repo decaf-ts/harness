@@ -8,8 +8,9 @@
  * workspace path picker loads the Files plugin index once per session, ranks candidates with the dsh
  * rules, forwards keyboard intents and inserts plain-text `@relative` references into the draft.
  * The layout follows the dsh chat region: the root is a width query container with the transcript column
- * centered at `clamp(680px, 64cqw, 880px)` and the composer card capped at `768px` and centered in the
- * region.
+ * centred at `768px` and the composer card and footer at the same width. A handle on each side of the
+ * column resizes all of them (`640px` up to the region minus the rail gutters); the width is remembered
+ * in this browser.
  * @class HarnessWorkspaceChatComponent
  * @memberOf module:harness-ui/workspaces/harness-workspace-chat/harness-workspace-chat.component
  */
@@ -94,6 +95,7 @@ import {
 } from "@harness/files";
 import { HarnessAtFilePickerComponent } from "../../chat/harness-at-file-picker/harness-at-file-picker.component";
 import type { HarnessAtFileCandidate } from "../../chat/harness-at-file-picker/harness-at-file-picker.component";
+import { ShellResizeHandleComponent } from "../../shell/harness-resize-handle/resize-handle.component";
 import { DcfHarnessComposerInsertService } from "../composer-insert.service";
 import { DcfHarnessComposerReferenceChipComponent } from "../harness-composer-reference-chip/harness-composer-reference-chip.component";
 import { HARNESS_WORKSPACE_API } from "../workspace-api";
@@ -122,6 +124,23 @@ import {
   harnessWorkspaceToolTheme,
 } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
+
+/** `localStorage` key holding the dragged width of the conversation column. */
+export const CHAT_WIDTH_STORAGE_KEY = "dcf-harness.chat.width";
+const CHAT_DEFAULT_WIDTH = 768;
+const CHAT_MIN_WIDTH = 640;
+/** Room both sides keep free: handle offset (16px) plus the navigation rail (32px), twice. */
+const CHAT_WIDTH_GUTTERS = 96;
+
+/** Reads the remembered column width; absent, corrupt or blocked storage gives `null`. */
+function loadWidth(): number | null {
+  try {
+    const value = Number(globalThis.localStorage?.getItem(CHAT_WIDTH_STORAGE_KEY));
+    return Number.isFinite(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
 
 /** A leading-input command claimed in the composer draft. */
 interface CommandClaim {
@@ -172,6 +191,7 @@ interface CommandPopupState {
     HarnessAtFilePickerComponent,
     HarnessWorkspaceApprovalSelectorComponent,
     NgComponentOutlet,
+    ShellResizeHandleComponent,
   ],
   templateUrl: "./harness-workspace-chat.component.html",
   styleUrl: "./harness-workspace-chat.component.scss",
@@ -200,6 +220,46 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   protected readonly composerTheme = harnessWorkspaceComposerTheme;
   /** Attachment-input theme override for the 28 px ghost-circle attach button. */
   protected readonly attachmentInputTheme = harnessWorkspaceAttachmentInputTheme;
+  protected readonly minWidth = CHAT_MIN_WIDTH;
+  protected readonly widthEdges = ["start", "end"] as const;
+  /** Width the user dragged to, or `null` for the default. */
+  protected readonly widthPreference = signal<number | null>(loadWidth());
+  /** Measured width of the chat region; 0 until measured. */
+  protected readonly regionWidth = signal(0);
+  private regionObserver?: ResizeObserver;
+  private readonly widthLimit = computed(() =>
+    Math.max(CHAT_MIN_WIDTH, this.regionWidth() - CHAT_WIDTH_GUTTERS)
+  );
+  /** Whether the region leaves room to drag. */
+  protected readonly canResizeWidth = computed(
+    () => this.regionWidth() - CHAT_WIDTH_GUTTERS > CHAT_MIN_WIDTH
+  );
+  /** Column width on screen; a narrow region shrinks it without losing the preference. */
+  protected readonly handleWidth = computed(() => {
+    const preference = this.widthPreference();
+    // 32: the side padding of the transcript and the composer.
+    if (preference === null) return Math.min(CHAT_DEFAULT_WIDTH, this.regionWidth() - 32);
+    return Math.min(Math.max(preference, CHAT_MIN_WIDTH), this.widthLimit());
+  });
+  protected readonly maxWidth = computed(() => Math.max(this.widthLimit(), this.handleWidth()));
+  /** Value of `--dcf-chat-width`; `null` keeps the theme default. */
+  protected readonly columnWidth = computed(() => {
+    const preference = this.widthPreference();
+    if (preference === null) return null;
+    return `${this.regionWidth() ? this.handleWidth() : preference}px`;
+  });
+
+  /** Remembers the dragged width; a press without movement leaves the stored one. */
+  protected saveWidth(): void {
+    const width = this.widthPreference();
+    if (width === null) return;
+    try {
+      globalThis.localStorage?.setItem(CHAT_WIDTH_STORAGE_KEY, String(width));
+    } catch {
+      // blocked storage: the width lasts until the page is left
+    }
+  }
+
   /** Context reading of the open session, or `null` when no session is open. */
   protected readonly contextReading = computed(() =>
     this.page.activeSessionId() ? this.page.contextReading() : null
@@ -619,6 +679,12 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
 
   /** Attaches the transcript scroll listener used to track the active navigation mark. */
   ngAfterViewInit(): void {
+    if (typeof ResizeObserver !== "undefined") {
+      this.regionObserver = new ResizeObserver(([entry]) =>
+        this.regionWidth.set(Math.round(entry.contentRect.width))
+      );
+      this.regionObserver.observe(this.host.nativeElement.firstElementChild ?? this.host.nativeElement);
+    }
     const scroller = this.host.nativeElement.querySelector<HTMLElement>('[data-slot="transcript"]');
     if (!scroller) return;
     this.transcriptScroller = scroller;
@@ -628,6 +694,7 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
 
   /** Detaches the transcript scroll listener. */
   ngOnDestroy(): void {
+    this.regionObserver?.disconnect();
     this.unregisterContext?.();
     this.transcriptScroller?.removeEventListener("scroll", this.onTranscriptScroll);
   }

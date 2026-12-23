@@ -1,4 +1,4 @@
-<section [class]="theme.root" data-testid="workspace-chat">
+<section [class]="theme.root" [style.--dcf-chat-width]="columnWidth()" data-testid="workspace-chat">
   @if (error(); as message) {
     @if (!lastMessageIsError()) {
       <div [class]="theme.error" role="alert" data-testid="workspace-chat-error">{{ message }}</div>
@@ -408,6 +408,23 @@
       }
     </div>
   </div>
+  @if (canResizeWidth()) {
+    <div [class]="theme.widthHandles" [style.width.px]="handleWidth() + 32" data-testid="workspace-width-handles">
+      @for (edge of widthEdges; track edge) {
+        <app-shell-resize-handle
+          class="pointer-events-auto"
+          [edge]="edge"
+          [scale]="2"
+          [min]="minWidth"
+          [max]="maxWidth()"
+          [value]="handleWidth()"
+          [label]="'harness.workspace.chat.resize' | translate"
+          (valueChange)="widthPreference.set($event)"
+          (commitEvent)="saveWidth()"
+        />
+      }
+    </div>
+  }
   <ngx-decaf-harness-feedback-dialog
     [open]="feedbackOpen()"
     (openChange)="feedbackOpen.set($event)"

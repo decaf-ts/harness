@@ -12,8 +12,11 @@ rail in the trailing gutter and hosts the chat composer with the workspace foote
   `src/frontend/src/global.scss` (scoped by the chat root) so `ion-content` does not scroll and
   the chat root bottom matches the shell main bottom.
 - `ngx-decaf-chat-conversation` is the only vertical scroller; the composer block and footer are
-  `shrink-0`. The transcript column is centred at `max-w-3xl` (768 px) and the composer card at
-  `max-w-[768px]`.
+  `shrink-0`. The transcript column, the composer card and the footer are centred at 768 px.
+- A `ShellResizeHandleComponent` on each side of the column drags all of them together (the approval
+  dock stays 24 px narrower), from 640 px up to the region minus 96 px. The width goes to the
+  `--dcf-chat-width` variable of the root and to `localStorage` `dcf-harness.chat.width`; a narrower
+  region shrinks it without overwriting it. A region of 736 px or less has no handles.
 
 ## Footer
 

@@ -10,6 +10,7 @@ import type {
   IChatThinkingMessageTheme,
   IChatToolTheme,
 } from '@harness/agent';
+import { shellResizeBorder } from '../../shell/harness-resize-handle/theme';
 
 /**
  * @module harness-ui/workspaces/harness-workspace-chat/theme
@@ -23,6 +24,7 @@ export interface IHarnessWorkspaceChatTheme {
   readonly root: string;
   readonly error: string;
   readonly transcriptArea: string;
+  readonly widthHandles: string;
   readonly conversation: string;
   readonly messageColumn: string;
   readonly userTurn: string;
@@ -72,8 +74,10 @@ export const harnessWorkspaceChatTheme = {
     'rounded-lg border border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] px-3 py-2 text-sm text-[var(--dcf-harness-color-text-danger)]',
   transcriptArea: 'relative flex min-h-0 flex-1 flex-col',
   conversation: 'min-h-0 flex-1',
+  // Centred frame around the column; its side borders light up with the handle on that side.
+  widthHandles: `pointer-events-none absolute inset-y-0 left-1/2 z-10 -translate-x-1/2 border-x border-transparent ${shellResizeBorder}`,
   messageColumn:
-    'mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-[var(--dcf-harness-space-4_5)]',
+    'mx-auto flex w-full max-w-[var(--dcf-chat-width,48rem)] min-w-0 flex-col gap-[var(--dcf-harness-space-4_5)]',
   userTurn: 'group/message flex min-w-0 flex-col gap-1',
   assistantTurn: 'group/message flex min-w-0 flex-col gap-1',
   userActions: 'flex h-7 items-center justify-end gap-2',
@@ -85,12 +89,12 @@ export const harnessWorkspaceChatTheme = {
   queuedBubble:
     'w-fit max-w-[min(78%,560px)] self-end rounded-[10px] border border-dashed border-[var(--dcf-harness-color-border)] bg-transparent px-3 py-2.5 text-sm leading-[1.55] text-[var(--dcf-harness-fg-muted)]',
   approvalDock:
-    'mx-auto w-full min-w-0 max-w-[744px] rounded-[14px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)]/85 px-1 py-[2px] backdrop-blur-sm',
+    'mx-auto w-full min-w-0 max-w-[calc(var(--dcf-chat-width,768px)-24px)] rounded-[14px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)]/85 px-1 py-[2px] backdrop-blur-sm',
   approvalCard: 'border-0!',
   approvalWarning:
     'flex flex-col gap-1 break-words px-3 py-2 text-sm text-[var(--dcf-harness-color-danger)]',
   tokenForm:
-    'mx-auto flex w-full min-w-0 max-w-[744px] flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-200',
+    'mx-auto flex w-full min-w-0 max-w-[calc(var(--dcf-chat-width,768px)-24px)] flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-200',
   tokenInput:
     'min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-gray-900 focus-visible:outline-2 focus-visible:outline-primary-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100',
   errorBlock: 'mt-[-6px] flex w-full min-w-0 flex-col items-start gap-1.5',
@@ -112,13 +116,13 @@ export const harnessWorkspaceChatTheme = {
     'm-0 whitespace-pre-wrap break-words text-xs leading-[1.55] text-[var(--dcf-harness-color-text-danger)]',
   empty: 'flex min-w-0 flex-1 items-center justify-center px-4 py-6 text-center',
   composer: '@container flex w-full shrink-0 flex-col items-center gap-2 px-4 pb-1 pt-2',
-  composerCard: 'mx-auto w-full min-w-0 max-w-[768px]',
+  composerCard: 'mx-auto w-full min-w-0 max-w-[var(--dcf-chat-width,768px)]',
   composerPlus:
     'inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-transparent text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] focus-visible:ring-3 focus-visible:ring-[var(--dcf-harness-color-brand-primary)]/20 disabled:cursor-not-allowed disabled:opacity-50 forced-colors:forced-color-adjust-auto',
   selectors: 'flex min-w-0 items-center gap-0.5',
   endSelectors: 'flex min-w-0 items-center justify-end gap-1.5',
   footer:
-    'mx-auto flex min-h-6 w-full min-w-0 max-w-[768px] flex-wrap items-center gap-x-5 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg-muted)]',
+    'mx-auto flex min-h-6 w-full min-w-0 max-w-[var(--dcf-chat-width,768px)] flex-wrap items-center gap-x-5 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg-muted)]',
   footerItem: 'inline-flex min-w-0 items-center gap-2',
   footerIcon: 'inline-flex size-3.5 shrink-0 items-center justify-center',
   footerLabel: 'whitespace-nowrap',

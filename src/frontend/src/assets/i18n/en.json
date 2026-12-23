@@ -379,6 +379,7 @@
         "output": "Output tokens: {count}"
       },
       "chat": {
+        "resize": "Resize conversation width",
         "error": {
           "title": "The agent ran into a problem",
           "retry": "Retry",

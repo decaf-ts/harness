@@ -30,7 +30,7 @@ import { HARNESS_WORKSPACE_API } from '../workspace-api';
 import { HARNESS_PROVIDERS_API } from '../../settings/harness-providers-api';
 import { sessionTranscript } from '../harness-session-transcript';
 import { WorkspaceService } from '../workspace.service';
-import { HarnessWorkspaceChatComponent } from './harness-workspace-chat.component';
+import { CHAT_WIDTH_STORAGE_KEY, HarnessWorkspaceChatComponent } from './harness-workspace-chat.component';
 
 const COMMAND_TRANSPORT = {
   list: vi.fn(async () => []),
@@ -1597,6 +1597,43 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
       dispose();
       setActivePlugins(null);
     }
+  });
+
+  it('drags the column width from either side, remembers it and keeps it in a narrow region', () => {
+    localStorage.removeItem(CHAT_WIDTH_STORAGE_KEY);
+    const component = fixture.componentInstance as unknown as { regionWidth: { set(width: number): void } };
+    const chatRoot = () => root().querySelector('[data-testid="workspace-chat"]') as HTMLElement;
+    const handles = () => [...root().querySelectorAll<HTMLElement>('[data-testid="shell-resize-handle"]')];
+    const variable = () => chatRoot().style.getPropertyValue('--dcf-chat-width');
+    const region = (width: number) => {
+      component.regionWidth.set(width);
+      fixture.detectChanges();
+    };
+
+    region(700);
+    expect(handles()).toEqual([]);
+
+    region(1200);
+    expect(handles().map((handle) => handle.dataset['edge'])).toEqual(['start', 'end']);
+    expect(handles()[1].getAttribute('aria-label')).toBe('Resize conversation width');
+    expect(handles()[1].getAttribute('aria-valuenow')).toBe('768');
+    expect(variable()).toBe('');
+
+    // a press without movement stores nothing
+    for (const type of ['pointerdown', 'pointerup']) {
+      handles()[1].dispatchEvent(Object.assign(new MouseEvent(type, { button: 0 }), { pointerId: 1 }));
+    }
+    expect(localStorage.getItem(CHAT_WIDTH_STORAGE_KEY)).toBeNull();
+
+    handles()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    fixture.detectChanges();
+    expect(variable()).toBe('784px');
+    expect(localStorage.getItem(CHAT_WIDTH_STORAGE_KEY)).toBe('784');
+
+    region(800);
+    expect(variable()).toBe('704px');
+    expect(localStorage.getItem(CHAT_WIDTH_STORAGE_KEY)).toBe('784');
+    localStorage.removeItem(CHAT_WIDTH_STORAGE_KEY);
   });
 });
 

@@ -14,6 +14,7 @@ Put it inside a `relative` region, on the edge it moves:
 | `edge` | input | `start`, `end`, `top`, `bottom`, or `corner` (two axes) |
 | `value` | model | size in pixels: width for `start`, `end` and `corner`, height for `top` and `bottom` |
 | `min`, `max`, `step` | inputs | bounds, and the size of one key press (16) |
+| `scale` | input | size change per pixel dragged (1); 2 for a centred region |
 | `crossValue`, `crossMin`, `crossMax` | model, inputs | the height, only for `corner` |
 | `label` | input | accessible name, already translated |
 | `commitEvent` | output | the final size, once per drag or key press: save here, not on `value` |
