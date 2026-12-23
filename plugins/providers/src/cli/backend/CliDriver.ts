@@ -42,6 +42,15 @@ export interface CliToolCall {
   id: string;
   name: string;
   input: Record<string, unknown>;
+  /**
+   * What the tool does, as its driver knows it: a `read` passes, a `write` is judged by its
+   * `path`, a `command` asks. Absent for any other tool, which asks.
+   */
+  access?: "read" | "write" | "command";
+  /** File a `write` changes. */
+  path?: string;
+  /** Folder and file names of the workspace where a `write` asks: they configure the CLI. */
+  guarded?: readonly string[];
   /** Aborts when the CLI no longer waits for the answer. */
   signal?: AbortSignal;
 }
@@ -70,6 +79,11 @@ export interface CliRequest {
   instructions?: string;
   /** Decides each tool; a driver without it allows none. */
   gate?: (call: CliToolCall) => Promise<CliVerdict>;
+  /**
+   * Why a tool may not run whatever the rules of the CLI say. A driver asks it before its CLI
+   * applies its own rules, which may allow a tool without the `gate`.
+   */
+  forbids?: (call: CliToolCall) => Promise<string | undefined>;
   signal?: AbortSignal;
 }
 
