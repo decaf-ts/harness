@@ -3,6 +3,27 @@
 // Positioning and hover reveal of the `ngx-decaf-tooltip` bubble.
 @use "@decaf-ts/for-angular/assets/theme/utils/tooltip";
 
+// The library paints the bubble gray-950 on a dark page with no edge: hard to tell from the page.
+// Same dark fill and gray-400 edge in both palettes. Unlayered, so it wins over the utilities.
+.dcf-tooltip {
+  background-color: var(--color-gray-950);
+  border: 1px solid var(--color-gray-400);
+  color: var(--color-white);
+}
+
+// The arrow inherits the fill; these two sides of the rotated square carry the edge.
+.dcf-tooltip-top::after {
+  bottom: -5px;
+  border-right: 1px solid var(--color-gray-400);
+  border-bottom: 1px solid var(--color-gray-400);
+}
+
+.dcf-tooltip-bottom::after {
+  top: -5px;
+  border-top: 1px solid var(--color-gray-400);
+  border-left: 1px solid var(--color-gray-400);
+}
+
 html {
   width: 100%;
   height: 100%;
@@ -59,7 +80,7 @@ body {
 
 *:hover::-webkit-scrollbar-thumb,
 *:focus-within::-webkit-scrollbar-thumb {
-  background: var(--color-gray-500);
+  background: var(--color-gray-400);
 }
 
 *:hover::-webkit-scrollbar-thumb:hover {
@@ -73,7 +94,7 @@ body {
 
 .dcf-palette-dark *:hover::-webkit-scrollbar-thumb,
 .dcf-palette-dark *:focus-within::-webkit-scrollbar-thumb {
-  background: var(--color-gray-500);
+  background: var(--color-gray-400);
 }
 
 .dcf-palette-dark *:hover::-webkit-scrollbar-thumb:hover {

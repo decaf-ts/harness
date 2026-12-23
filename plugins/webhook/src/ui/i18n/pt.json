@@ -1,0 +1,23 @@
+{
+  "settings": {
+    "webhooks": {
+      "tab": "Webhooks do GitHub",
+      "enabled": "Ativar webhook do GitHub",
+      "source": "Id da fonte",
+      "sourceHint": "Id da instância do adaptador levado às regras.",
+      "path": "Caminho",
+      "pathHint": "Caminho exato da rota com um segmento após /webhooks/github/.",
+      "secretEnv": "Variável de ambiente do segredo",
+      "secretEnvHint": "Nome da variável de ambiente do servidor que guarda o segredo compartilhado. O valor nunca é armazenado ou exibido.",
+      "maxBodyBytes": "Corpo máximo (bytes)",
+      "maxBodyHint": "Limite do corpo bruto de 1024 a 26214400 bytes.",
+      "rulesTitle": "Regras registradas",
+      "plugin": "Ativado"
+    },
+    "off": {
+      "about": {
+        "webhook": "Cria sessões a partir de webhooks assinados do GitHub."
+      }
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "harness": {
+    "workflow": {
+      "preferences": {
+        "id": {
+          "label": "Workflow preferences id"
+        },
+        "potetoDefault": {
+          "label": "Poteto default"
+        },
+        "budget": {
+          "label": "Budget"
+        },
+        "restrictSubagentModels": {
+          "label": "Restrict subagent models"
+        },
+        "checkpointContextPercent": {
+          "label": "Checkpoint context percent"
+        },
+        "checkpointTriggerTurns": {
+          "label": "Checkpoint trigger turns"
+        },
+        "checkpointRepeatTurns": {
+          "label": "Checkpoint repeat turns"
+        },
+        "updatedAt": {
+          "label": "Updated at"
+        },
+        "enabled": {
+          "label": "Enabled"
+        }
+      }
+    }
+  },
+  "settings": {
+    "off": {
+      "about": {
+        "workflow": "Adds workflow skills, roles and subagents."
+      }
+    }
+  }
+}

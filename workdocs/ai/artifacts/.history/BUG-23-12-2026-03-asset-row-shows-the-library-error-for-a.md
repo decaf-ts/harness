@@ -29,3 +29,9 @@ sees with a logo over the cap: the text of the row, the one of the library, or b
 ## Closing
 
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same change that completes it; in a team-mode session the orchestrator's closing commit does it, after the reviewer approves.
+
+## Resolution (2026-12-23)
+
+The row no longer adds its own error for a refused file: the library field draws the alert. The spec
+now expects that one alert (`component.file_upload.errors.max_size`, translated by the library catalogue
+in the application).

@@ -15,9 +15,12 @@
 - Settings are one row (`harness_webhook_settings`), read with
   `GET /webhooks/settings` and saved with `POST /webhooks/settings`; a save
   applies at once. The plugin configuration is only the value while no row
-  exists. The model is `@expose("never")`.
-- `src/ui/` holds the settings HTTP client; the settings card draws the page
-  from the shared model. It imports only `../shared` and never `../backend`.
+  exists. The model is `@expose("never")`. The model and the route are
+  registered in `registerAlways`, so they answer while the plugin is off.
+- `src/ui/` holds `WebhookPlugin` (texts only: no section of its own),
+  `WEBHOOK_SECTION` (the "GitHub webhooks" tab of the Git settings page, joined
+  there by the registry of the application) and the settings HTTP client; the
+  settings card draws the form from the shared model. It imports only `../shared` and never `../backend`.
 - Do not import host internals. Use `@decaf-ts/integrations/plugins/sdk`,
   `@decaf-ts/ui-decorators/plugin`, and host `BundleContext` services.
 - Every registration is disposable through the host context.

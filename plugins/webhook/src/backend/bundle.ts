@@ -25,7 +25,7 @@ import { WebhookRuntimeService } from "./services/WebhookRuntimeService.js";
 expose("never")(WebhookSettingsForm);
 
 interface WebhookBundleContext {
-  registerModel(model: unknown): () => void;
+  registerModel(model: unknown, options?: { always?: boolean }): () => void;
   config?: Readonly<Record<string, unknown>>;
   onConfigChange?: (
     handler: (
@@ -75,12 +75,8 @@ function sanitizeLogValue(value: unknown): string {
   return cleaned;
 }
 
-/**
- * @description Webhook harness bundle
- * @const webhookBundle
- * @category Plugins
- */
-export const webhookBundle = defineBundle({
+/** What runs while the plugin is on: the runtime and the GitHub route. */
+const activation = defineBundle({
   name: "webhook",
   async register(context: PluginContext): Promise<void> {
     const ctx = context as unknown as WebhookBundleContext;
@@ -126,10 +122,26 @@ export const webhookBundle = defineBundle({
         })
       );
     }
-    if (typeof ctx.registerController === "function") {
-      ctx.effect(ctx.registerController(WebhookSettingsController));
-    }
   },
 });
+
+/**
+ * @description Webhook harness bundle
+ * @const webhookBundle
+ * @category Plugins
+ * @summary `registerAlways` mounts the settings route and its model, so the settings still save after the plugin is
+ * turned off at run time. `defineBundle` keeps only `register`, so it is added here.
+ */
+export const webhookBundle = {
+  ...activation,
+  async registerAlways(context: PluginContext): Promise<void> {
+    const ctx = context as unknown as WebhookBundleContext;
+    ctx.effect(ctx.registerModel(WebhookSettingsForm, { always: true }));
+    await Service.get<WebhookSettingsService>("harness-webhook-settings").configure(ctx.config, ctx.context as any);
+    if (typeof ctx.registerController === "function") {
+      ctx.effect(ctx.registerController(WebhookSettingsController, { always: true }));
+    }
+  },
+};
 
 export default webhookBundle;

@@ -8,7 +8,7 @@ import {
   type TranslationObject,
 } from '@ngx-translate/core';
 import { type Observable, firstValueFrom, of } from 'rxjs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { addPluginTexts } from './plugin-activity';
 
 /** The catalogue of the library has a string where the files plugin has a group. */
@@ -28,5 +28,40 @@ describe('addPluginTexts', () => {
     await firstValueFrom(translate.use('en'));
     expect(translate.instant('harness.workspaces.files.pick')).toBe('Pick a file');
     expect(translate.instant('harness.workspaces.title')).toBe('Workspaces');
+  });
+});
+
+describe('addPluginTexts with many plugins', () => {
+  const PLUGINS = 14;
+  const ids = Array.from({ length: PLUGINS }, (_, index) => `p${index}`);
+
+  class Catalogues extends TranslateLoader {
+    getTranslation(lang: string): Observable<TranslationObject> {
+      return of({ app: `app ${lang}` });
+    }
+  }
+
+  it('writes a small multiple of the plugins per language load, and every text resolves', async () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService({ loader: provideTranslateLoader(Catalogues) })] });
+    const translate = TestBed.inject(TranslateService);
+    const write = translate.setTranslation.bind(translate);
+    let writes = 0;
+    // Past the cap nothing is written: the runaway loop ends in a failure and not in a hung run.
+    const spy = vi.spyOn(translate, 'setTranslation').mockImplementation((...args) => {
+      if (++writes <= 10 * PLUGINS) write(...args);
+    });
+    runInInjectionContext(TestBed.inject(EnvironmentInjector), () =>
+      ids.forEach((id) =>
+        addPluginTexts({ en: { app: 'no', [id]: { name: `${id} en` } }, pt: { app: 'no', [id]: { name: `${id} pt` } } })
+      )
+    );
+    for (const [lang, loads] of [['en', 1], ['pt', 1], ['en', 0]] as const) {
+      writes = 0;
+      await firstValueFrom(translate.use(lang));
+      expect(writes).toBeLessThanOrEqual(2 * PLUGINS * loads);
+      expect(translate.instant('app')).toBe(`app ${lang}`);
+      expect(ids.map((id) => translate.instant(`${id}.name`))).toEqual(ids.map((id) => `${id} ${lang}`));
+    }
+    spy.mockRestore();
   });
 });

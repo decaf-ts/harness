@@ -1,7 +1,7 @@
 {
   "name": "@decaf-ts/harness-webhook",
   "version": "0.1.0",
-  "description": "Signed GitHub webhook ingress for the decaf harness: session-creating rules, raw-body signature verification and the Webhooks settings section",
+  "description": "Signed GitHub webhook ingress for the decaf harness: session-creating rules, raw-body signature verification and the webhooks tab of the Git settings page",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -125,6 +125,7 @@
     "@decaf-ts/for-angular": "^1.7.2",
     "@decaf-ts/for-nest": "^1.2.0",
     "@decaf-ts/harness": "^0.5.0",
+    "@decaf-ts/harness-core": "^0.1.0",
     "@decaf-ts/integrations": "^1.8.0",
     "@decaf-ts/logging": "^1.0.0",
     "@nestjs/common": "^12.5.1",
@@ -144,6 +145,9 @@
       "optional": true
     },
     "@decaf-ts/harness": {
+      "optional": true
+    },
+    "@decaf-ts/harness-core": {
       "optional": true
     },
     "@decaf-ts/integrations": {

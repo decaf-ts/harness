@@ -1,0 +1,42 @@
+{
+  "harness": {
+    "workflow": {
+      "preferences": {
+        "id": {
+          "label": "Id das preferências de fluxo de trabalho"
+        },
+        "potetoDefault": {
+          "label": "Poteto predefinido"
+        },
+        "budget": {
+          "label": "Orçamento"
+        },
+        "restrictSubagentModels": {
+          "label": "Restringir modelos de subagente"
+        },
+        "checkpointContextPercent": {
+          "label": "Percentagem de contexto do checkpoint"
+        },
+        "checkpointTriggerTurns": {
+          "label": "Turnos de acionamento do checkpoint"
+        },
+        "checkpointRepeatTurns": {
+          "label": "Turnos de repetição do checkpoint"
+        },
+        "updatedAt": {
+          "label": "Atualizado em"
+        },
+        "enabled": {
+          "label": "Ativado"
+        }
+      }
+    }
+  },
+  "settings": {
+    "off": {
+      "about": {
+        "workflow": "Adiciona skills de fluxo, papéis e subagentes."
+      }
+    }
+  }
+}

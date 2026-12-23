@@ -25,11 +25,15 @@ set `HARNESS__AUTH__TOKEN`, and send a `Host` header the server accepts.
 
 ## Settings
 
-Configure **Settings > Webhooks**: `Enable GitHub
+Configure them in **Settings > Git**, tab **GitHub webhooks** (pt "Webhooks do
+GitHub"; the old address `/settings/webhooks` opens it): `Enable GitHub
 webhook`, `Source id`, `Path` (`/webhooks/github/<segment>`), `Secret
 environment variable` (the secret value itself is never shown or stored) and
 `Max body (bytes)` (1 024-26 214 400). Registered rule ids are listed read
 only.
+
+With the webhook plugin off the tab shows only its switch; the route itself
+still reads and saves.
 
 A save goes to `POST /webhooks/settings`, applies without a restart and is kept
 in the harness persistence (`harness_webhook_settings`, one row, no generated

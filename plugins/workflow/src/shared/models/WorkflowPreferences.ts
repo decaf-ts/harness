@@ -3,7 +3,8 @@ import { pk, table } from "@decaf-ts/core";
 import { WORKFLOW_PREFERENCES_TABLE } from "../constants/tables";
 import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
-import { uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { panel } from "@decaf-ts/ui-decorators/plugin";
 
 /**
  * @description Singleton id of the persisted workflow preferences row
@@ -36,7 +37,10 @@ export const WORKFLOW_PREFERENCES_ID = "workflow";
  * });
  * ```
  */
+// The `@panel` feeds the catalogue of the server, where the settings page reads the title and the order of the section.
+// `decaf.plugin.settings` of package.json repeats them for when the plugin is off. The order keeps the section last.
 @table(WORKFLOW_PREFERENCES_TABLE)
+@panel({ id: "workflow.preferences", pluginId: "workflow", slot: "sidebar.settings", title: "Workflow", description: "Configure workflow skills, roles, and subagents.", order: 100 })
 @uimodel("ngx-decaf-crud-form", { class: "dcfh-workflow-preferences-model" })
 @model()
 export class WorkflowPreferences extends Model {
@@ -48,15 +52,18 @@ export class WorkflowPreferences extends Model {
 
   /** Singleton row id; always {@link WORKFLOW_PREFERENCES_ID}. */
   @pk()
-  @uielement("ngx-decaf-crud-field", {
-    label: "harness.workflow.preferences.id.label",
-    hidden: ["create", "update", "read", "delete"],
-  })
+  @hidden()
+  @uielement("ngx-decaf-harness-settings-item", { label: "harness.workflow.preferences.id.label" })
   id!: string;
+
+  /** The switch of the plugin in the settings page; never stored. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", { label: "harness.workflow.preferences.enabled.label", switcher: true })
+  enabled?: boolean;
 
   /** Default poteto workflow state for sessions without an explicit switch. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.workflow.preferences.potetoDefault.label",
     switcher: true,
   })
@@ -64,7 +71,7 @@ export class WorkflowPreferences extends Model {
 
   /** Optional budget target carried over from the upstream role file. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.workflow.preferences.budget.label",
     type: "text",
   })
@@ -72,7 +79,7 @@ export class WorkflowPreferences extends Model {
 
   /** Whether child delegation may only use routes configured in the role catalog. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.workflow.preferences.restrictSubagentModels.label",
     switcher: true,
   })
@@ -80,7 +87,7 @@ export class WorkflowPreferences extends Model {
 
   /** Poteto checkpoint trigger threshold as a share of the context window. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.workflow.preferences.checkpointContextPercent.label",
     type: "number",
   })
@@ -88,7 +95,7 @@ export class WorkflowPreferences extends Model {
 
   /** User turns after which the first poteto checkpoint fires. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.workflow.preferences.checkpointTriggerTurns.label",
     type: "number",
   })
@@ -96,7 +103,7 @@ export class WorkflowPreferences extends Model {
 
   /** User turns between poteto checkpoint reminders after the first one. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.workflow.preferences.checkpointRepeatTurns.label",
     type: "number",
   })
@@ -104,7 +111,7 @@ export class WorkflowPreferences extends Model {
 
   /** Last update timestamp in epoch milliseconds. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.workflow.preferences.updatedAt.label",
     type: "number",
   })

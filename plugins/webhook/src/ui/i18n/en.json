@@ -1,0 +1,23 @@
+{
+  "settings": {
+    "webhooks": {
+      "tab": "GitHub webhooks",
+      "enabled": "Enable GitHub webhook",
+      "source": "Source id",
+      "sourceHint": "Adapter instance id carried to rules.",
+      "path": "Path",
+      "pathHint": "Exact route path with one segment after /webhooks/github/.",
+      "secretEnv": "Secret environment variable",
+      "secretEnvHint": "Name of the server environment variable holding the shared secret. The value is never stored or shown.",
+      "maxBodyBytes": "Max body (bytes)",
+      "maxBodyHint": "Raw body ceiling from 1024 to 26214400 bytes.",
+      "rulesTitle": "Registered rules",
+      "plugin": "Enabled"
+    },
+    "off": {
+      "about": {
+        "webhook": "Creates sessions from signed GitHub webhooks."
+      }
+    }
+  }
+}

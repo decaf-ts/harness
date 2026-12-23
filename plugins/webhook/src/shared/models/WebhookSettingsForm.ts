@@ -19,7 +19,7 @@ import {
   required,
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
-import { uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import type { WebhookSettings, WebhookSettingsResponse } from "../contracts.js";
 import {
   DEFAULT_WEBHOOK_SETTINGS,
@@ -52,19 +52,22 @@ export class WebhookSettingsForm extends Model {
 
   /** Fixed id of the only row. */
   @pk()
-  @uielement("ngx-decaf-crud-field", {
-    label: "settings.menu.webhooks",
-    hidden: ["create", "update", "read", "delete"],
-  })
+  @hidden()
+  @uielement("ngx-decaf-harness-settings-item", { label: "settings.webhooks.tab" })
   id!: string;
+
+  /** The switch of the plugin in the settings page; never stored. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", { label: "settings.webhooks.plugin", switcher: true })
+  enabled?: boolean;
 
   /**
    * The stored `enabled` value, which opens the GitHub route. The settings card reserves the name
-   * `enabled` for the switch of the plugin itself.
+   * `enabled` for the switch of the plugin itself (above).
    */
   @required()
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.webhooks.enabled",
     switcher: true,
   })
@@ -74,7 +77,7 @@ export class WebhookSettingsForm extends Model {
   @required()
   @pattern(WEBHOOK_SOURCE_PATTERN.source)
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.webhooks.source",
     helperText: "settings.webhooks.sourceHint",
     type: "text",
@@ -85,7 +88,7 @@ export class WebhookSettingsForm extends Model {
   @required()
   @pattern(WEBHOOK_PATH_PATTERN.source)
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.webhooks.path",
     helperText: "settings.webhooks.pathHint",
     type: "text",
@@ -96,7 +99,7 @@ export class WebhookSettingsForm extends Model {
   @required()
   @pattern(WEBHOOK_SECRET_ENV_PATTERN.source)
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.webhooks.secretEnv",
     helperText: "settings.webhooks.secretEnvHint",
     type: "text",
@@ -108,7 +111,7 @@ export class WebhookSettingsForm extends Model {
   @min(WEBHOOK_MIN_BODY_BYTES)
   @max(WEBHOOK_MAX_BODY_BYTES)
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.webhooks.maxBodyBytes",
     helperText: "settings.webhooks.maxBodyHint",
     type: "number",
@@ -117,7 +120,7 @@ export class WebhookSettingsForm extends Model {
 
   /** Ids of the registered rules, read-only. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.webhooks.rulesTitle",
     type: "text",
     readonly: true,
