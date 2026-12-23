@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { ModelService, Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { BadRequestError, ConflictError, NotFoundError } from "@decaf-ts/db-decorators";
 import { isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
-import { DUMMY_NOTE_MAX_LENGTH, DUMMY_NOTES_LIMIT, DummyNote } from "../shared/models/DummyNote.js";
+import { DummyNote } from "../shared/models/DummyNote.js";
+import { DUMMY_NOTE_MAX_LENGTH, DUMMY_NOTES_LIMIT } from "../shared/notes.js";
 
 /** Reads and writes the notes; every method answers the whole list, oldest first. */
 @service("harness-dummy-notes")

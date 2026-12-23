@@ -4,11 +4,6 @@ import { prop } from "@decaf-ts/decoration";
 import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { DUMMY_NOTES_TABLE } from "../constants/tables.js";
 
-/** Longest text of a note, in characters. */
-export const DUMMY_NOTE_MAX_LENGTH = 200;
-/** Most notes the server keeps. */
-export const DUMMY_NOTES_LIMIT = 100;
-
 /**
  * One note of the list, the example of a record: a list is its own model with one row for each item, never a field of the
  * settings. The server stores this class and the screen draws it; only `DummyNotesService` writes it.
@@ -36,11 +31,4 @@ export class DummyNote extends Model {
   @required()
   @prop()
   order!: number;
-}
-
-/** What the screen asks the server about the notes; every call answers the whole list. */
-export interface DummyNotesTransport {
-  list(): Promise<DummyNote[]>;
-  add(text: string): Promise<DummyNote[]>;
-  remove(id: string): Promise<DummyNote[]>;
 }
