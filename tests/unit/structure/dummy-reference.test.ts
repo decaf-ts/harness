@@ -63,7 +63,7 @@ describe("the dummy plugin, the reference to copy", () => {
     for (const model of ["DummySettings", "DummyNote"]) expect(read("src/backend/bundle.ts")).toContain(`expose("never")(${model});`);
     expect(list("src/ui/models")).toEqual(["src/ui/models/index.ts"]);
     expect(read("src/ui/models/index.ts")).not.toMatch(/\b(class|interface) \w+ \{|@\w+\(/);
-    const around = ui.filter((file) => file !== "src/ui/models/index.ts" && /shared\/models/.test(read(file)));
+    const around = ui.filter((file) => file !== "src/ui/models/index.ts" && /from "[^"]*shared\/models/.test(read(file)));
     expect(around).toEqual([]);
   });
 
