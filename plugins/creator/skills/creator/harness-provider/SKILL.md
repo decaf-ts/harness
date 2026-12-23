@@ -1,6 +1,6 @@
 ---
 name: harness-provider
-description: Contribute a native LLM provider, model list, and settings schema to the decaf harness with @llmProvider. Use when adding provider ids, models, provider settings fields, base URLs, or a selectable provider service to a harness plugin.
+description: Contribute a native LLM provider, model list, and settings schema to the decaf harness. Use when adding provider ids, models, provider settings fields, base URLs, or a selectable provider service to a harness plugin.
 ---
 
 # Harness LLM providers
@@ -39,8 +39,8 @@ when it can be used).
 | `settings` | no | `{ fields: LlmProviderSettingField[] }` published in the catalog; the web client draws no form from it today |
 
 Settings field types: `string`, `number`, `boolean`, `select`, `secret`.
-Use `secret` for keys; set `envVar` so the host can source the value without
-persisting it. Never put a key value in the manifest, skill, model, or a prompt.
+Use `secret` for keys. `envVar` only declares the variable: the host reads no value from it (it hides the name from
+child processes), so the service reads it (section 3). Never put a key value in the manifest, skill, model, or a prompt.
 
 | Field | Required | Meaning |
 |---|---|---|
@@ -50,7 +50,7 @@ persisting it. Never put a key value in the manifest, skill, model, or a prompt.
 | `required` | no | Settings validation |
 | `default` | no | Initial value |
 | `options` | no | `[{ value, label? }]` for `select` |
-| `envVar` | no | Environment variable that supplies the value |
+| `envVar` | no | Name of the variable the service reads; a declaration only |
 | `placeholder`, `description` | no | UI hints |
 
 ## 3. Template: provider with settings
@@ -75,6 +75,8 @@ export function createNotesLlmService(core: LlmCore): new () => BaseLlmService {
         ...resolved,
         provider: NOTES_PROVIDER_ID,
         baseUrl: resolved.baseUrl || "https://llm.example/v1",
+        // The host reads no value for `envVar`: the service does.
+        apiKey: resolved.apiKey ?? process.env.NOTES_LLM_API_KEY,
         model: resolved.model || "notes-mini",
       };
     }
@@ -117,11 +119,11 @@ A metadata-only contribution is valid for listing models and settings; the provi
 
 ## 4. Key-sourcing rules
 
-- Schema in code, value in the environment: `settings.fields[].envVar` plus
-  `type: "secret"`. A vendor key variable alone lists no provider and is never sent.
-- Precedence is explicit config > environment > settings default; the host
-  never writes a key back or logs it. `harness_inspect` redacts secret-shaped
-  config values.
+- Name in the descriptor, value in the environment: `settings.fields[].envVar` plus `type: "secret"` declare the
+  variable, and `resolveConfig` reads it. A key variable alone lists no provider.
+- `resolveLlmConfig` gives the explicit key, else the harness key when the provider and address are those of the
+  environment; the service falls back to its own variable. The host never writes a key back or logs it.
+  `harness_inspect` redacts secret-shaped config values.
 - The catalog publishes `id`, `models`, `label`, `defaultModel`, `baseUrl`,
   `order`, `pluginId`, and `settings` only. Never `service`, never a key.
 - Do not hard-code a key, token, or password in the skill example, plugin
@@ -146,9 +148,8 @@ rebuild, install + enable. `GET /plugins/ui-contributions` gains:
 }] }
 ```
 
-With `NOTES_LLM_API_KEY` set, `LlmSelector.providers()` lists `notes`,
-`models("notes")` returns both models, and `selectProvider("notes")` boots the
-service. Disable removes the descriptor and restores the previous entry.
+`LlmSelector.providers()` lists `notes`, `models("notes")` returns both models, and
+`selectProvider("notes")` boots the service, which sends the key of `NOTES_LLM_API_KEY`. Disable removes the descriptor and restores the previous entry.
 
 ## 6. Verify cheaply
 

@@ -23,7 +23,7 @@ convenience, not a second definition path.
 
 The v2 scaffolder ships as the `create-decaf-plugin` / `decaf-plugin` bins in
 `@decaf-ts/integrations`; the former root `create-decaf-plugin` package is
-retired. From the umbrella repository:
+retired.
 
 ```bash
 npx create-decaf-plugin @acme/notes --dir packages/notes
@@ -133,10 +133,7 @@ npm run lint
 npx tsc -p tsconfig.json --noEmit
 ```
 
-In-tree plugins (`harness/plugins/*`) use the harness tree instead:
-`npm run build:plugins`, then the harness suites `npm run test:unit` /
-`npm run test:integration`, `npm run lint`. Non-UI tests live in
-`tests/unit/**/*.test.ts`; never a sibling `test/`, never `.spec.ts`.
+Non-UI tests live in `tests/unit/**/*.test.ts`; never a sibling `test/`, never `.spec.ts`.
 
 Use the SDK's in-memory harness for authoring checks:
 

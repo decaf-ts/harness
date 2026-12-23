@@ -255,7 +255,6 @@ The Workspace right panel is a separate ordered, signal-reactive registry
 | `sidebar.right.pane.tab` | card and tab of the right panel | `icon`, `hostInputs`, `showInLauncher`, `settingsKey` |
 | `sidebar.right.pane.tab.title` | after the title of that tab | `tab`: id of the tab |
 | `chat-region.footer.branch` | branch seat under the chat | `hostInputs` |
-| `dock.bottom` | bottom part of the Workspace page, one component (`src/ui/harness/workspaces/bottom/README.md`) | `hostInputs`, `settingsKey` |
 
 A tab that needs functions (one tab per item, limit, close, menu, badge, restore) carries them in one static `hooks` of its
 class: `plugins/terminal/src/ui/panels.ts`.
@@ -276,7 +275,8 @@ consumer must be wired explicitly.
 ### Panel body: two options
 
 1. Decorated model, no Angular code: `@panel({...})` + `@uimodel(...)` + `@uielement(...)` on a `@model()` class. The settings
-   page of a plugin is this (skill `harness-settings`).
+   page of a plugin is this, or a layout (`layout` of `HarnessPlugin`) when one form is not enough (skill
+   `harness-settings`).
 
 2. Custom component: set `component: "<ComponentName>"` on the panel (dummy:
    `slot: "dock"`, `component: "DummyPluginPanelComponent"`). Needed for browser
@@ -341,7 +341,7 @@ Tests live in the harness `tests/unit` + `tests/integration` (and the plugin's
 own `tests/unit`), `.test.ts`, using `@decaf-ts/utils/tests` reporting helpers.
 Prefer the real `PluginLoaderService` over a built plugin; run
 `npm run build:plugins` first. The SDK provides `createMockBundleContext` in
-`@decaf-ts/integrations/plugins/sdk/testing` for contribution-level tests.
+`@decaf-ts/harness-plugin-sdk/testing` for contribution-level tests.
 
 ## 8. Checklist for a new plugin
 

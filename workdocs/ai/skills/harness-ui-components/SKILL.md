@@ -58,6 +58,7 @@ Copy the structure of `plugins/core/src/ui/components/settings/tabs/`: `<name>.c
 
 - **Folder and files** never repeat `harness` or the plugin name: inside a plugin a component is named only by what it is (`card`, `list`, `item`).
 - **Class**: `Dcf` + `Harness` + the plugin as its folder is named (`Providers`, not `Provider`) + what it is + type (`Component`, `Directive`, `Service`, `Pipe`, `Guard`). `plugins/core` leaves `Core` out and takes the grouping folder, if any.
+- The `Page` suffix is only for routed pages (`src/frontend`); a screen built as a component is a `Component`.
 - **Selector**: the kebab name with `ngx-decaf-` instead of `Dcf`. Interfaces and theme constants take no `Dcf`.
 
 | File | Class | Selector |
@@ -80,6 +81,8 @@ The app compiles the source. Reference: `plugins/terminal/src/ui`, imported as `
 | `src/frontend/src/tailwind.css` | `@source "../../../plugins/<id>/src/ui/**/*.{html,ts}";` |
 | `plugins/<id>/tsconfig.json` | `src/ui` in `exclude` |
 | `plugins/<id>/package.json` | Angular, `@decaf-ts/for-angular` and other ui-only packages as optional peers |
+
+The wiring of `browser` (`browser-ui.d.ts`) is old: do not copy it.
 
 ## What has not moved yet: `src/ui`
 

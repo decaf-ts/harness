@@ -16,7 +16,7 @@ queue.push("memory", values, (next) => api.save(next));
 ## A failed save
 
 - The base `saveSettings` rejects with the text of the server and its status.
-- The page keeps what was typed, shows a toast, and puts the message under the field it names; otherwise over the form. Name the field in the message of the server.
+- The page keeps what was typed, shows a toast, and puts the message under the field it names; otherwise under the form. Name the field in the message of the server.
 - A request is given up after 30 seconds (`SETTINGS_REQUEST_LIMIT_MS`).
 - A layout shows its own failure per record (`ProviderSaveState`).
 
