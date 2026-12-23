@@ -10,7 +10,7 @@ import {
   Component,
   ElementRef,
   Injector,
-  type OnInit,
+  computed,
   inject,
   input,
   model,
@@ -34,12 +34,10 @@ import {
   focusAfterDelete,
   harnessSettingsFieldActionTheme,
   harnessSettingsRowTheme,
-  withinLimit,
 } from "@decaf-ts/harness-core/ui";
-import { formatValidationError } from "@decaf-ts/harness/shared";
 import { DUMMY_NOTE_MAX_LENGTH } from "../../../shared/notes";
 import type { DummyNote } from "../../models";
-import { DUMMY_NOTES_TRANSPORT } from "../../transport/notes.transport";
+import { DummyNotesHandler } from "../../handlers/notes.handler";
 
 /**
  * @description List of the notes (`ngx-decaf-harness-dummy-notes`)
@@ -66,8 +64,7 @@ import { DUMMY_NOTES_TRANSPORT } from "../../transport/notes.transport";
   styleUrl: "./notes.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfHarnessDummyNotesComponent implements OnInit, IDecafComponent {
-  private readonly transport = inject(DUMMY_NOTES_TRANSPORT);
+export class DcfHarnessDummyNotesComponent implements IDecafComponent {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -85,53 +82,34 @@ export class DcfHarnessDummyNotesComponent implements OnInit, IDecafComponent {
   protected readonly addTheme = harnessSettingsFieldActionTheme;
   protected readonly rowTheme = harnessSettingsRowTheme;
   protected readonly maxLength = DUMMY_NOTE_MAX_LENGTH;
-  /** The notes, `null` until they are read. */
-  protected readonly notes = signal<readonly DummyNote[] | null>(null);
-  /** Why the last request failed. */
-  protected readonly error = signal("");
-  /** Whether a note is being added or deleted. */
-  protected readonly busy = signal(false);
+  /** Reads, changes and tells the user; while the plugin is off it does nothing. */
+  protected readonly handler = new DummyNotesHandler();
+  /** The buttons answer when nothing is on its way and the plugin is on: the one line a component of a plugin needs for it. */
+  protected readonly locked = computed(() => this.handler.busy() || !this.handler.on());
   /** Text of the note to add. */
   protected readonly text = signal("");
   /** The note the open question is about. */
   protected readonly asking = signal<DummyNote | null>(null);
 
-  ngOnInit(): void {
-    void this.run();
+  constructor() {
+    this.handler.open();
   }
 
-  /** Adds the note typed, which stays in the field when the server refuses it. */
-  protected handleAdd(event: Event): void {
+  /** Adds the note typed, which stays in the field when it was not saved. */
+  protected async handleAdd(event: Event): Promise<void> {
     event.preventDefault();
     const text = this.text().trim();
-    if (text && !this.busy()) void this.run(() => this.transport.add(text), () => this.text.set(""));
+    if (text && !this.locked() && (await this.handler.submit({ add: text }))) this.text.set("");
   }
 
   /** Deletes the note of the question, once it was confirmed. */
   protected async handleDelete(): Promise<void> {
     const note = this.asking();
-    if (!note || this.busy()) return;
-    const index = this.notes()?.findIndex(({ id }) => id === note.id) ?? 0;
-    await this.run(() => this.transport.remove(note.id));
+    if (!note || this.locked()) return;
+    const index = this.handler.values()?.findIndex(({ id }) => id === note.id) ?? 0;
+    await this.handler.submit({ remove: note.id });
     this.asking.set(null);
     const host = this.host.nativeElement;
     focusAfterDelete(this.injector, host, "dummy-note-delete", index, () => host.querySelector<HTMLElement>('input[name="dummy-note"]'));
-  }
-
-  /**
-   * One request, whose answer is the list. Without one it reads the list, which is also what Retry does: a change that failed is
-   * asked for again by the user, on the list as it is now.
-   */
-  protected async run(request = (): Promise<DummyNote[]> => this.transport.list(), done?: () => void): Promise<void> {
-    this.busy.set(true);
-    try {
-      this.notes.set(await withinLimit(request()));
-      this.error.set("");
-      done?.();
-    } catch (error: unknown) {
-      this.error.set(formatValidationError(error));
-    } finally {
-      this.busy.set(false);
-    }
   }
 }

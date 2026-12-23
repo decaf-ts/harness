@@ -1,7 +1,8 @@
 # ping-card
 
 `DcfHarnessDummyPingCardComponent` (`ngx-decaf-harness-dummy-ping-card`): the card a plugin adds to the settings page of another
-one: the ping panel (`../ping`) as a row of a settings card. The address and the token come from the application.
+one: a row of a settings card with the button that calls `GET /dummy/ping` and its answer. The address and the token come from the
+application; the token is read on each call.
 
 | Input | Value |
 | --- | --- |

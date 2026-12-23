@@ -1,7 +1,7 @@
 {
   "name": "@decaf-ts/harness-dummy",
   "version": "0.3.0",
-  "description": "Reference plugin, to read and copy: a route, a command, a tab of the right panel, a list of records and a settings page in its two forms",
+  "description": "Reference plugin, to read and to copy",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -78,7 +78,6 @@
   "peerDependencies": {
     "@angular/common": "^21.2.17",
     "@angular/core": "^21.2.17",
-    "@angular/forms": "^21.2.17",
     "@decaf-ts/db-decorators": "^1.0.0",
     "@decaf-ts/for-angular": "^1.7.2",
     "@decaf-ts/for-nest": "^1.2.0",
@@ -93,9 +92,6 @@
       "optional": true
     },
     "@angular/core": {
-      "optional": true
-    },
-    "@angular/forms": {
       "optional": true
     },
     "@decaf-ts/db-decorators": {

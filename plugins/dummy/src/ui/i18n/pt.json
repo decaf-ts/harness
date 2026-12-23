@@ -47,12 +47,5 @@
         "delete": "Excluir"
       }
     }
-  },
-  "settings": {
-    "off": {
-      "about": {
-        "dummy": "Plugin de exemplo: um botão que chama o lado do servidor."
-      }
-    }
   }
 }

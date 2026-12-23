@@ -42,7 +42,7 @@ describe("dummy bundle", () => {
       expect.objectContaining({ id: "dummy.echo" }),
     ]);
     expect(given.filter((dispose) => !kept.includes(dispose))).toEqual([]);
-    const { run } = registered[6] as { run: (call: { args: string }) => unknown };
+    const { run } = registered.at(-1) as { run: (call: { args: string }) => unknown };
     expect(run({ args: "hi" })).toEqual({ echo: "hi", plugin: "dummy" });
   });
 

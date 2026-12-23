@@ -6,6 +6,7 @@ import { EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
+import { DcfHarnessSettingsStateService } from "@decaf-ts/harness-core/ui";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { getPluginContributions, type PanelContribution } from "@decaf-ts/ui-decorators/plugin";
 import { HARNESS_UI_API_BASE, setActivePlugins } from "@harness/ui";
@@ -82,6 +83,32 @@ it.each([
   expect(all('[role="tablist"]')[0].closest("ngx-decaf-grid")!.classList).toContain("dcf-grid-collapse");
   expect(document.body.textContent).not.toMatch(/dummy\.(?!settings\b)/);
   expect(request.mock.calls.map(([url]) => url).sort()).toEqual(["http://x/dummy/notes", "http://x/dummy/settings"]);
+});
+
+it("draws every card disabled while the plugin is off, after the row of the application, and asks nothing", async () => {
+  const request = vi.fn();
+  vi.stubGlobal("fetch", request);
+  TestBed.configureTestingModule({
+    providers: [provideTranslateService(), provideRouter([]), DcfHarnessSettingsStateService],
+  });
+  const state = TestBed.inject(DcfHarnessSettingsStateService);
+  state.on.set(false);
+  state.switch.set({ busy: false, toggle: () => undefined });
+  NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
+  fixture = TestBed.createComponent(DcfRendererComponent);
+  fixture.componentRef.setInput("model", new DummyLayoutModel());
+  document.body.appendChild(fixture.nativeElement);
+  const controls = () => all('input, [role="combobox"], .dcf-card button').filter((control) => control.getAttribute("name") !== "enabled");
+  await until(() => expect(all('input[name="reply"], input[name="dummy-note"]')).toHaveLength(2));
+  await until(() =>
+    expect(controls().filter((control) => !control.matches(":disabled") && control.getAttribute("aria-disabled") !== "true")).toEqual([])
+  );
+  expect(controls().length).toBeGreaterThan(5);
+  // One row, the first of the first card.
+  expect(all('[data-testid="settings-active"]')).toHaveLength(1);
+  expect(all('[data-testid="settings-item"]')[0].closest('[data-testid="settings-active"]')).not.toBeNull();
+  expect(all('[data-testid="dummy-notes-empty"]')).toHaveLength(1);
+  expect(request).not.toHaveBeenCalled();
 });
 
 it("has both forms of the settings page, and the layout has its own title and order", async () => {

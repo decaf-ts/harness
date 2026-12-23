@@ -47,12 +47,5 @@
         "delete": "Delete"
       }
     }
-  },
-  "settings": {
-    "off": {
-      "about": {
-        "dummy": "Example plugin: a button that calls its server side."
-      }
-    }
   }
 }

@@ -1,12 +1,13 @@
 <ngx-decaf-harness-settings-card
   title="dummy.notes.title"
   [className]="className()"
-  [loading]="!notes() && !error()"
-  [error]="error()"
-  [errorTitle]="notes() ? 'dummy.notes.failed' : 'dummy.notes.loadFailed'"
-  (retryEvent)="run()"
+  [loading]="handler.on() && !handler.values() && !handler.error()"
+  [error]="handler.error()"
+  [errorTitle]="handler.values() ? 'dummy.notes.failed' : 'dummy.notes.loadFailed'"
+  (retryEvent)="handler.retry()"
 >
-  @if (notes(); as rows) {
+  @let rows = handler.values() ?? [];
+  @if (!handler.on() || handler.values()) {
     <form novalidate (submit)="handleAdd($event)">
       <ngx-decaf-harness-settings-item [theme]="addTheme" label="dummy.notes.new" helperText="dummy.notes.newHint">
         <ngx-decaf-input
@@ -15,9 +16,10 @@
           autocomplete="off"
           [maxlength]="maxLength"
           [value]="text()"
+          [disabled]="!handler.on()"
           (inputEvent)="text.set($event.value ?? '')"
         />
-        <ngx-decaf-button type="submit" color="primary" data-testid="dummy-note-add" [disabled]="busy() || !text().trim()">
+        <ngx-decaf-button type="submit" color="primary" data-testid="dummy-note-add" [disabled]="locked() || !text().trim()">
           {{ "dummy.notes.add" | translate }}
         </ngx-decaf-button>
       </ngx-decaf-harness-settings-item>
@@ -34,7 +36,7 @@
                 size="small"
                 data-testid="dummy-note-delete"
                 [ariaLabel]="('dummy.notes.delete' | translate) + ': ' + note.text"
-                [disabled]="busy()"
+                [disabled]="locked()"
                 (clickEvent)="asking.set(note)"
               >
                 <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
@@ -61,6 +63,6 @@
   [name]="asking()?.text ?? ''"
   [open]="!!asking()"
   (openChange)="$event || asking.set(null)"
-  [busy]="busy()"
+  [busy]="handler.busy()"
   (confirmEvent)="handleDelete()"
 />

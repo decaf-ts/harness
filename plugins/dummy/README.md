@@ -3,10 +3,10 @@
 Reference plugin: a complete v2 plugin, to read and to copy. It is not part of the product: `decaf.plugin.reference`
 in `package.json` keeps it out of the server and of the application.
 
-- `src/shared/` - what the server and the browser share: the models (settings, notes) and the default answer of the ping.
+- `src/shared/` - what the server and the browser share: the models and their contracts.
 - `src/backend/` - the bundle, the controllers, the services and the `dummy.echo` command.
 - `src/ui/` - the Angular side: `plugin.ts` (what the plugin has), `panels.ts` (where it goes), `models/` (the models of the
-  database, for the screens), `layout/` (the settings page), `slots.ts`, `components/`, `transport/` and the texts in `i18n/`.
+  database, for the screens), `components/`, `transport/` and the texts in `i18n/`.
 - `theme/` - CSS-only theming. No generated theme class and no convenience wrapper.
 - `assets/`, `skills/` - empty; files shipped with a plugin go there.
 - `tests/` - unit tests of the server side.
@@ -16,30 +16,26 @@ in `package.json` keeps it out of the server and of the application.
 Follow the skill `harness-plugin`, section 1. In the copy, first remove `"reference": true` from `package.json`: with it no server
 finds the plugin and `npm run plugin-list` leaves it out.
 
-Then choose the form of the settings page.
+Then choose the form of the settings page: the JSDoc of `DummyPlugin` (`src/ui/plugin.ts`) says when to use each one and every file
+and line to change.
 
-## The settings page, in two forms
+## The settings page
 
-| | A, one card from the model | B, a layout |
-|:--|:--|:--|
-| Looks like | the Browser page | the General page: tabs, and one card for each group |
-| Use it when | there are only fields: start here | there is also a list, buttons, groups with titles, or a card of another plugin |
-| In `DummyPlugin` | `settings = DummySettings` | `layout`, and `settings` for the fields that are saved |
-| Files | `src/shared/models/DummySettings.ts` | also `src/ui/layout/DummyLayoutModel.ts` and the components it places |
+`DummySettings` is the stored row and the form at once, with one field of each kind: text, number, select and switch. `GET` and
+`PUT /dummy/settings` read and save it through `DummySettingsService`, which refuses a bad value with `400`;
+`DummyPlugin.saveSettings` turns the text of the form into a number. With only `settings` in the plugin class, the application draws
+it in one card: form A, as the Browser page. Rules: skill `harness-settings`.
 
-With both, as here, the layout is drawn. The JSDoc of `DummyPlugin` says what to delete for each form.
+### Form B
 
-Form B has, once each:
+With `layout` in the plugin class, as here, the page is `src/ui/layout/DummyLayoutModel.ts`: tabs over cards, as the General page. It
+has, once each:
 
-- **a group of fields** (`components/group/`): text, number, select and switch, all declared in the model;
-- **a card of another plugin** (`components/guest/`, `slots.ts`): the page declares the slot `settings.dummy.card`, and the other
-  plugin fills it with a `@panel`. Here `DummyPingCard` of `panels.ts` does both parts;
-- **a list of records** (`components/notes/`, `components/delete-dialog/`): add, delete after a question, empty state.
-
-`DummySettings` is the stored row and the form at once. `GET` and `PUT /dummy/settings` read and save it through
-`DummySettingsService`, which refuses a bad value with `400`; `DummyPlugin.saveSettings` turns the text of the form into a number.
-The notes are `DummyNote`, one row for each: `GET` and `POST /dummy/notes`, `DELETE /dummy/notes/:id`. Rules: skill
-`harness-settings`.
+- **a group of fields**, drawn by `DcfHarnessSettingsGroupComponent` of the core and saved by `handlers/settings.handler.ts`;
+- **cards of other plugins** (`components/guest/`, `slots.ts`): the page declares the slot `settings.dummy.card`, and another plugin
+  fills it with a `@panel`. Here `DummyPingCard` of `panels.ts` does it (`components/ping-card/`);
+- **a list of records** (`components/notes/`, `handlers/notes.handler.ts`): add, delete after a question, empty state. The notes are
+  `DummyNote`, one row for each: `GET` and `POST /dummy/notes`, `DELETE /dummy/notes/:id`.
 
 ## Manifest
 

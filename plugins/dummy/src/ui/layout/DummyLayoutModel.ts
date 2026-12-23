@@ -13,15 +13,11 @@ import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout } from "@decaf-ts/ui-decorators";
 import { DcfCardTitleComponent, DcfSectionComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsGroupComponent, DcfHarnessSettingsTabsComponent, harnessSettingsHeading } from "@decaf-ts/harness-core/ui";
-import type { HarnessPluginApi, HarnessPluginSettings } from "@decaf-ts/harness-core/ui/shell";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
 import { DcfHarnessDummyGuestComponent } from "../components/guest/guest.component";
 import { DcfHarnessDummyNotesComponent } from "../components/notes/notes.component";
 import { DummySettings } from "../models";
-import { DummyPlugin } from "../plugin";
-
-/** The cards of fields read and save as the class of the plugin says, with its conversions. */
-const plugin = new DummyPlugin();
+import { DummySettingsHandler } from "../handlers/settings.handler";
 
 // The space between the cards: one row of the layout for each card, with the `medium` gap of the library, 24px at any width. In
 // the same row they would be 12px apart. The gap goes here, since a tab is drawn from its model alone.
@@ -44,8 +40,7 @@ export class DummyGeneralModel extends Model {
     title: "dummy.layout.answer",
     settings: DummySettings,
     fields: ["reply", "repeat", "letters", "lines"],
-    load: (api: HarnessPluginApi) => plugin.loadSettings(api),
-    save: (api: HarnessPluginApi, values: HarnessPluginSettings) => plugin.saveSettings(api, values),
+    handler: DummySettingsHandler,
     row: 1,
   })
   top!: string;
@@ -85,6 +80,11 @@ export class DummyNotesModel extends Model {
 export class DummyLayoutModel extends HarnessLayoutModel {
   /** Read by the settings page: the section draws its own title and cards. */
   static readonly ownCard = true;
+  /**
+   * Read by the settings page: this layout is drawn while the plugin is off too, disabled. It holds because everything in it reads
+   * and saves through a `HarnessSettingsHandler`. Without this line the page shows only the switch of the plugin.
+   */
+  static readonly drawnWhileOff = true;
   // Components drawn by name: listed here, the build keeps them.
   static ngxProviders = [
     DcfSectionComponent,
