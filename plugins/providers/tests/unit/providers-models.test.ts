@@ -250,7 +250,7 @@ describe("model records, protocol and listing of a provider", () => {
 
   it("refuses a reasoning mapping that the server or the model does not allow", async () => {
     const mappings = [
-      ...["model", "messages", "stream", "stream_options", "tools", "tool_choice", "max_tokens"].map(
+      ...["model", "messages", "stream", "stream_options", "tools", "tool_choice", "max_tokens", "max_completion_tokens"].map(
         (key) => ({ deep: { [key]: 1 } })
       ),
       { other: {} },
@@ -301,6 +301,25 @@ describe("model records, protocol and listing of a provider", () => {
     expect(await service.getDefault()).toBeUndefined();
     await restart();
     expect((await service.get("acme")).models).toEqual([]);
+  });
+
+  it("keeps a save made while a connection test ran", async () => {
+    await service.create(request({ models: ["m1", "m2"] }));
+    let held!: (response: Response) => void;
+    answer = () => new Promise<Response>((resolve) => (held = resolve));
+    const test = service.test("acme");
+    while (!held) await new Promise((resolve) => setImmediate(resolve));
+    answer = async () => Response.json({ data: [] });
+    await service.update("acme", {
+      baseUrl: "https://new.example.com/v1",
+      models: [{ id: "m1", enabled: false }, { id: "m2" }],
+    });
+    held(Response.json({ data: [{ id: "m1", service_tiers: [{ id: "priority" }] }] }));
+    await test;
+    expect(await service.get("acme")).toMatchObject({
+      baseUrl: "https://new.example.com/v1",
+      models: [{ id: "m1", enabled: false }, { id: "m2" }],
+    });
   });
 
   it("moves the chat off a default model that is turned off", async () => {

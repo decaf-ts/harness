@@ -232,6 +232,7 @@ const BUILT_BODY_KEYS = [
   "tools",
   "tool_choice",
   "max_tokens",
+  "max_completion_tokens",
 ];
 /** Longest reasoning mapping of one model, as JSON. */
 const MAX_REASONING_PARAMETERS_LENGTH = 4_000;
@@ -349,6 +350,16 @@ function coerceModels(value: unknown): CustomProviderModel[] {
     if (model && !models.has(model.id)) models.set(model.id, model);
   }
   return [...models.values()];
+}
+
+/** Refuses a typed key that would go to another host than the one the request says it is for. */
+function requireKeyHost(apiKey: unknown, origin: unknown, baseUrl: string): void {
+  if (!apiKey || typeof origin !== "string" || !origin) return;
+  if (providerHostChanged(origin, baseUrl)) {
+    throw new ProviderValidationError(
+      "The API key was typed for another host: enter it again"
+    );
+  }
 }
 
 function coerceProtocol(value: unknown): ProviderProtocol {
@@ -637,6 +648,7 @@ export class ProvidersService extends Service {
         ? request.label.trim()
         : id;
     const baseUrl = requireProviderAddress(request.baseUrl);
+    requireKeyHost(request.apiKey, request.apiKeyOrigin, baseUrl);
     const protocol = coerceProtocol(request.protocol);
     const enabled =
       request.enabled === undefined
@@ -784,6 +796,7 @@ export class ProvidersService extends Service {
         "The host of the provider changed: enter its API key again"
       );
     }
+    requireKeyHost(patch.apiKey, patch.apiKeyOrigin, baseUrl);
     const provisioned = await this.provisionCredential(
       current.id,
       patch.apiKey,
@@ -1064,37 +1077,17 @@ export class ProvidersService extends Service {
   ): Promise<ProviderConnectionTestResult> {
     const { log } = (await this.logCtx(args, "test", true)).for(this.test);
     const row = await this.requireRow(providerId, ...args);
+    let used: string | undefined;
     const result = await testProviderConnection({
       ...this.deps.egress,
       providerId: row.id,
       baseUrl: row.baseUrl,
       credentialRef: row.credentialRef,
-      resolveCredential: (reference) =>
-        this.resolveCredential(reference, row.id, row.credentialBindingId),
+      resolveCredential: async (reference) =>
+        (used = await this.resolveCredential(reference, row.id, row.credentialBindingId)),
     });
     if (result.ok && Array.isArray(result.fastModels)) {
-      const detected = [...result.fastModels];
-      const current = Array.isArray(row.fastModels) ? row.fastModels : [];
-      if (
-        detected.length !== current.length ||
-        detected.some((model, index) => model !== current[index])
-      ) {
-        const next = new CustomProvider({
-          ...row,
-          fastModels: detected,
-          updatedAt: Date.now(),
-        });
-        const updated = this.current(await this.repo().update(next, ...args));
-        this.unregister(updated.id);
-        if (updated.enabled) this.register(updated);
-        await this.emit(PROVIDER_UPDATED_EVENT, {
-          providerId: updated.id,
-          enabled: updated.enabled,
-        });
-        await this.emit(PROVIDER_CATALOG_CHANGED_EVENT, {
-          providerId: updated.id,
-        });
-      }
+      await this.keepFastModels(row, used, result.fastModels, ...args);
     }
     log.info(`Tested custom LLM provider "${row.id}"`, {
       ok: result.ok,
@@ -1109,6 +1102,33 @@ export class ProvidersService extends Service {
       ...(result.models !== undefined ? { models: result.models } : {}),
     });
     return result;
+  }
+
+  /**
+   * Writes the fast models a test found on the row as it is now: a save made while the test ran
+   * stays. Nothing is written when the address or the key is no longer the tested one.
+   */
+  private async keepFastModels(
+    tested: CustomProvider,
+    usedKey: string | undefined,
+    found: readonly string[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const row = (await this.listRows(...args)).find((entry) => entry.id === tested.id);
+    if (!row || row.baseUrl !== tested.baseUrl || row.credentialRef !== tested.credentialRef) return;
+    const known = Array.isArray(row.fastModels) ? row.fastModels : [];
+    if (found.length === known.length && found.every((model, index) => model === known[index])) return;
+    if (
+      usedKey !== undefined &&
+      usedKey !== (await this.resolveCredential(row.credentialRef!, row.id, row.credentialBindingId))
+    )
+      return;
+    const next = new CustomProvider({ ...row, fastModels: [...found], updatedAt: Date.now() });
+    const updated = this.current(await this.repo().update(next, ...args));
+    this.unregister(updated.id);
+    if (updated.enabled) this.register(updated);
+    await this.emit(PROVIDER_UPDATED_EVENT, { providerId: updated.id, enabled: updated.enabled });
+    await this.emit(PROVIDER_CATALOG_CHANGED_EVENT, { providerId: updated.id });
   }
 
   /**

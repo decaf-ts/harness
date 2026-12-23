@@ -93,6 +93,11 @@ export interface ProviderWriteRequest {
    */
   apiKey?: string;
   /**
+   * The address `apiKey` was typed for. The server refuses the request when the key would go to
+   * another host.
+   */
+  apiKeyOrigin?: string;
+  /**
    * Secret name for raw {@link apiKey} material, reserved to the provider's
    * derived `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` name
    * (lossless uppercase hex of the provider id's UTF-8 bytes); any other name
@@ -171,6 +176,11 @@ export interface ProviderUpdateRequest {
    * reference and bound instead of being stored as key material.
    */
   apiKey?: string;
+  /**
+   * The address `apiKey` was typed for. The server refuses the request when the key would go to
+   * another host.
+   */
+  apiKeyOrigin?: string;
   /**
    * Secret name for raw {@link apiKey} material, reserved to the provider's
    * derived `HARNESS_PROVIDER_<UPPERCASE_HEX_OF_UTF8_PROVIDER_ID>_API_KEY` name

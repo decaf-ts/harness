@@ -199,6 +199,21 @@ describe("ProvidersService credential binding security", () => {
     expect(sent).toEqual(["Bearer fake-second"]);
   });
 
+  it("refuses a key typed for another host than the one it would go to", async () => {
+    const sent = await useFakeKeyStore("dup");
+    const elsewhere = "https://93.184.216.35/v1";
+    await expect(
+      service.create(providerRequest({ id: "dup", apiKey: "fake-first", apiKeyOrigin: elsewhere }))
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+    await service.create(providerRequest({ id: "dup", apiKey: "fake-first", apiKeyOrigin: BASE_URL }));
+    await expect(
+      service.update("dup", { apiKey: "fake-second", apiKeyOrigin: elsewhere })
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+    sent.length = 0;
+    await service.test("dup");
+    expect(sent).toEqual(["Bearer fake-first"]);
+  });
+
   it("keeps the key for another path of the same host, and lets saveSettings clear it for a new one", async () => {
     const sent = await useFakeKeyStore("dup");
     await service.create(providerRequest({ id: "dup", apiKey: "fake-first" }));
