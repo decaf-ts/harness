@@ -8,7 +8,10 @@ import {
 import { EventBus } from "../events/EventBus";
 import { SessionLogService } from "../session/SessionLogService";
 import type { SessionEvent } from "../../../shared/session/models";
-import type { LlmMessage } from "../../../shared/session/models";
+import {
+  PROVIDER_REPLAY_FIELD,
+  type LlmMessage,
+} from "../../../shared/session/models";
 import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import { withHarnessContext } from "../context";
 import { LATEST_REMINDER_REQUEST_CHANNEL } from "../context/latest-reminder";
@@ -353,6 +356,9 @@ function toDurableAssistantMessage(response: LlmResponse): LlmMessage {
     ...(reasoning ? { reasoningContent: reasoning } : {}),
     ...(response.message.toolCalls?.length
       ? { toolCalls: response.message.toolCalls }
+      : {}),
+    ...(response.message[PROVIDER_REPLAY_FIELD] !== undefined
+      ? { [PROVIDER_REPLAY_FIELD]: response.message[PROVIDER_REPLAY_FIELD] }
       : {}),
   };
 }

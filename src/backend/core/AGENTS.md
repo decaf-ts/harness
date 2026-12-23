@@ -98,6 +98,11 @@ values only.
 - Events are never updated or deleted; `id` is `${sessionId}:${seq}`.
 - `seq` starts at 0 and is monotonic per session; appends are serialized
   in-process per session.
+- Signed reasoning (`providerReplay` of an assistant message) is stored and reaches only
+  `deriveMessages` and forks. `history`, the value `append` returns, `session/event`, the folds, the
+  live frames and the stored request header all go through `withoutProviderReplay`
+  (`src/shared/session/models.ts`). A new way out of the harness must use one of them. The service
+  keeps the `provider_replay` frame only from a client that declares `emitsReplay`.
 - `append` opens a missing session on first use; `getSession`, `history`, and
   `deriveMessages` raise `SessionNotFoundError` (404) for unknown ids.
 - `deriveMessages` mirrors the upstream projection: `user/message` carries the

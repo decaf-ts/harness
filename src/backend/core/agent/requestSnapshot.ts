@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { LlmRequest, LlmToolDefinition } from "../llm/LlmService";
 import type { TokenMeterRequestHeader } from "../../../shared/session/projections";
+import { withoutProviderReplay } from "../../../shared/session/models";
 import { isSecretName, scrubSensitivePatterns } from "../llm/redaction";
 
 /** Maximum characters kept for any string inside the request snapshot. */
@@ -249,7 +250,7 @@ export function buildRequestHeaderPayload(
       ? { system: capString(system, true, requestState) }
       : {}),
     messages: Array.isArray(request.messages)
-      ? (scrubDeep(request.messages, true, requestState) as unknown[])
+      ? (scrubDeep(withoutProviderReplay(request.messages), true, requestState) as unknown[])
       : [],
     toolNames,
   };

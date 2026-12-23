@@ -30,6 +30,7 @@ import {
   Session,
   SessionEvent,
   sessionEventTypes,
+  withoutProviderReplay,
   type LlmMessage,
   type SessionStatus,
 } from "../../../shared/session/models";
@@ -240,11 +241,13 @@ export class SessionLogService extends Service {
       this.dataService = new SessionDataService({
         load: async (sessionId) => ({
           session: await this.requireSession(sessionId),
-          events: (await this.events!
-            .select()
-            .where(Condition.attr<SessionEvent>("sessionId").eq(sessionId))
-            .orderBy("seq", OrderDirection.ASC)
-            .execute()) as SessionEvent[],
+          events: withoutProviderReplay(
+            (await this.events!
+              .select()
+              .where(Condition.attr<SessionEvent>("sessionId").eq(sessionId))
+              .orderBy("seq", OrderDirection.ASC)
+              .execute()) as SessionEvent[]
+          ),
         }),
         fork: (input: ForkSessionInput) => this.forkSession(input),
       });
@@ -489,9 +492,11 @@ export class SessionLogService extends Service {
       );
     }
     log.info(`Appended session event "${event.id}"`);
+    // What leaves this service never carries the signed reasoning of a provider.
+    const published = withoutProviderReplay(event);
     if (this.dataService?.hasRegistrations()) {
       try {
-        await this.dataService.drive(sessionId, event);
+        await this.dataService.drive(sessionId, published);
       } catch (error) {
         log.warn(
           `Failed to drive session data for "${sessionId}": ${
@@ -500,8 +505,8 @@ export class SessionLogService extends Service {
         );
       }
     }
-    await this.bus.dispatch(SESSION_EVENT_CHANNEL, event, ...args);
-    return event;
+    await this.bus.dispatch(SESSION_EVENT_CHANNEL, published, ...args);
+    return published;
   }
 
   /**
@@ -517,8 +522,26 @@ export class SessionLogService extends Service {
     sessionId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<SessionEvent[]> {
-    const { log } = (await this.logCtx(args, "history", true)).for(
-      this.history
+    return withoutProviderReplay(await this.storedEvents(sessionId, ...args));
+  }
+
+  /**
+   * @description Read the events of a session as they are stored
+   * @summary Includes the signed reasoning of the providers, so it is only for the model
+   * history and for a fork. Everything else reads {@link SessionLogService.history}.
+   * @param {string} sessionId - the session to read.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<SessionEvent[]>} events ordered by ascending `seq`.
+   * @throws {SessionNotFoundError} when no session row exists.
+   * @method
+   * @memberOf SessionLogService
+   */
+  private async storedEvents(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionEvent[]> {
+    const { log } = (await this.logCtx(args, "storedEvents", true)).for(
+      this.storedEvents
     );
     this.assertSessionId(sessionId);
     await this.ensureReady();
@@ -588,7 +611,7 @@ export class SessionLogService extends Service {
     const { log } = (await this.logCtx(args, "deriveMessages", true)).for(
       this.deriveMessages
     );
-    const events = await this.history(sessionId, ...args);
+    const events = await this.storedEvents(sessionId, ...args);
     const messages: LlmMessage[] = [];
     for (const event of events) {
       const message = deriveMessageFromEvent(event);
@@ -781,7 +804,7 @@ export class SessionLogService extends Service {
     }
     await this.ensureReady();
     const source = await this.requireSession(sourceSessionId, ...args);
-    const events = await this.history(sourceSessionId, ...args);
+    const events = await this.storedEvents(sourceSessionId, ...args);
     const boundaryEvent = events.find(
       (event) => event.seq === input.boundarySeq
     );
