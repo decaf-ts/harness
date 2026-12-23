@@ -13,12 +13,9 @@ import type { FilesExtraId, FilesExtraState } from "../../../shared/extras";
  * @property {string} root - list column
  * @property {string} description - short explanation over the list
  * @property {string} list - rows of the extras
- * @property {string} item - one extra row
- * @property {string} head - name and state line
- * @property {string} name - extra name
+ * @property {string} meta - size, host and licence line, under the description
+ * @property {string} side - right column: state, button, progress and failures
  * @property {string} state - state text
- * @property {string} text - description and metadata
- * @property {string} meta - size, host and licence line
  * @property {string} actions - action buttons of a row
  * @property {string} primary - install button
  * @property {string} secondary - cancel and remove buttons
@@ -33,12 +30,9 @@ export interface IDcfHarnessFilesExtrasTheme {
   readonly section: string;
   readonly description: string;
   readonly list: string;
-  readonly item: string;
-  readonly head: string;
-  readonly name: string;
-  readonly state: string;
-  readonly text: string;
   readonly meta: string;
+  readonly side: string;
+  readonly state: string;
   readonly actions: string;
   readonly primary: string;
   readonly secondary: string;
@@ -73,20 +67,16 @@ export const dcfHarnessFilesExtrasTheme = {
   root: "flex flex-col gap-3 pt-4 text-[var(--dcf-harness-fg)]",
   section: "flex flex-col gap-3 px-6 last:pb-4",
   description: "text-xs leading-5 text-gray-600 dark:text-gray-300",
-  list: "flex flex-col divide-y divide-[var(--dcf-harness-color-border)] border-t border-[var(--dcf-harness-color-border)]",
-  item:
-    "flex flex-col gap-2 px-6 py-4",
-  head: "flex flex-wrap items-center justify-between gap-2",
-  name: "text-sm font-medium text-gray-900 dark:text-white",
+  list: "border-t border-[var(--dcf-harness-color-border)]",
+  meta: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
+  side: "flex min-w-0 flex-col items-end gap-2 text-right sm:max-w-64",
   state: "text-xs text-gray-600 dark:text-gray-300",
-  text: "text-xs leading-5 text-gray-600 dark:text-gray-300",
-  meta: "text-xs text-gray-500 dark:text-gray-400",
   actions: "flex flex-wrap gap-2",
   primary:
     "inline-flex cursor-pointer items-center rounded-md border-0 bg-primary-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-primary-700 disabled:cursor-default disabled:opacity-50 dark:bg-primary-500 dark:hover:bg-primary-400",
   secondary:
     "inline-flex cursor-pointer items-center rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-2.5 py-1 text-xs font-medium text-gray-900 hover:bg-[var(--dcf-harness-interactive-hover)] disabled:cursor-default disabled:opacity-50 dark:text-gray-100",
-  progress: "flex w-full items-center gap-2",
+  progress: "flex w-full items-center gap-2 sm:w-40",
   failure: "text-xs leading-5 text-error-600 dark:text-error-400",
   notice:
     "rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] p-3 text-xs leading-5 text-gray-600 dark:text-gray-300",

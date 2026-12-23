@@ -82,11 +82,11 @@ workflows, the installer flow, `skillPin`, and zh-CN locales.
 
 - v2 manifest: `apiVersion: 2`, `id: "modlens"`, `entry: "./lib/esm/index.js"`,
   capabilities `panels`, `models`, `tools`, `services`, `skills`.
-- The `@panel({ id: "modlens.settings", slot: "sidebar", … })` decorator on
-  `ModlensSettings` is the plugin's client contribution; the loader v2 entry
-  scan publishes it to the server catalog and the client plane renders it from
-  the shared model decoration. The settings model mirrors
-  `ModlensEnvironment.modlens` read-only and never includes provider API keys.
+- Settings: one `@table` model, `ModlensSettings`, registered and saved by `harness-modlens-settings`
+  through `GET`/`PUT /modlens/settings`, which answer also while the plugin is off (`registerAlways`).
+  While no row is saved the `MODLENS__...` environment is in force; once saved, the row wins for the
+  fields of the model. The screen is the `HarnessPlugin` of `src/ui` (form, texts en/pt), and
+  `decaf.plugin.settings` of `package.json` repeats the `@panel` of the model. Provider keys, addresses and commands stay in the environment; keys are never stored nor returned.
 - The imperative registrations (vision tool, bundled skill provider,
   `modlens:vision-bridge` prompt section) stay in the `modlensBundle` escape
   hatch because they are not model metadata; each is pushed through

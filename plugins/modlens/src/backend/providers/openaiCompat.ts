@@ -62,7 +62,7 @@ function stringOrAbsent(value: unknown): string | undefined {
 }
 
 function toDataUrl(image: {
-  bytes: Buffer;
+  bytes: { toString(encoding: "base64"): string };
   mimeType: string;
 }): string {
   return `data:${image.mimeType};base64,${image.bytes.toString("base64")}`;

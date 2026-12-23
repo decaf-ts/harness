@@ -1,7 +1,7 @@
 import { Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import type { ComponentFixture } from "@angular/core/testing";
-import { provideTranslateService } from "@ngx-translate/core";
+import { TranslateService, provideTranslateService } from "@ngx-translate/core";
 import { FormControl } from "@angular/forms";
 import { DcfCheckboxComponent, DcfInputFieldComponent, DcfRendererComponent, DcfSelectComponent, NgxMediaService } from "@decaf-ts/for-angular";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -188,5 +188,21 @@ describe("DcfHarnessSettingsItemComponent", () => {
     const host = root.querySelector("ngx-decaf-harness-settings-item")!;
     const dark = TestBed.inject(NgxMediaService).isDarkModeSignal();
     expect(host.classList.contains("dcf-palette-dark")).toBe(dark);
+  });
+
+  it("shows a literal label and helper as typed, never as translation keys", async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", { settings: { menu: "Menu" }, x: "translated" });
+    translate.use("en");
+    const item = TestBed.createComponent(DcfHarnessSettingsItemComponent);
+    item.componentRef.setInput("literal", true);
+    item.componentRef.setInput("label", "settings.menu");
+    item.componentRef.setInput("helperText", "x {{x}}");
+    item.detectChanges();
+    const text = (id: string) => (item.nativeElement as HTMLElement).querySelector(`[data-testid="${id}"]`)!.textContent!.trim();
+    expect(text("settings-item-label")).toBe("settings.menu");
+    expect(text("settings-item-helper")).toBe("x {{x}}");
   });
 });

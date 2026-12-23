@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { HarnessError } from "../../../shared/errors";
 import type {
@@ -85,6 +85,18 @@ export class SkillsController {
   @Post("library/consolidate")
   consolidate(): Promise<SkillLibraryRow[]> {
     return this.skills.consolidateLibrary(this.context);
+  }
+
+  /**
+   * @description Delete one skill of the global folder
+   * @param {string} dir - entry name inside the global folder.
+   * @return {Promise<SkillLibraryRow[]>} the fresh rows.
+   * @method
+   * @memberOf SkillsController
+   */
+  @Delete("library/:dir")
+  remove(@Param("dir") dir: string): Promise<SkillLibraryRow[]> {
+    return this.skills.deleteLibrary(dir, this.context);
   }
 
   /**

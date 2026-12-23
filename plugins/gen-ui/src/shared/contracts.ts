@@ -181,7 +181,8 @@ export interface GenuiBundleContext {
   /** Collects a reversible effect for this registration. */
   effect(disposer: () => void): void;
   /** Adds a Nest controller to the generated HTTP surface. */
-  registerController?(controller: any): () => void;
+  registerModel(model: any, options?: { always?: boolean }): () => void;
+  registerController?(controller: any, options?: { always?: boolean }): () => void;
 }
 
 /**
@@ -191,6 +192,8 @@ export interface GenuiBundleContext {
  */
 export interface GenuiHarnessBundle {
   readonly name: string;
+  /** Registers what stays while the plugin is off: the settings model and routes. */
+  registerAlways?(ctx: GenuiBundleContext): void;
   register(ctx: GenuiBundleContext): void | Promise<void>;
 }
 

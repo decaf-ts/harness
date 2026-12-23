@@ -24,7 +24,7 @@ Before writing, load `decaf-angular`, `decaf-angular-renderer` (`references/deco
 
 1. One settings model per plugin. A page that is only one form gives `settings`, never `layout`.
 2. A layout extends `HarnessLayoutModel`. Its properties are only its positions, and the models inside it, which extend `Model`, use the same six names: `top` title, text and buttons; `left` list; `main` form or content; `right` last column or last button; `bottom` what follows the body; `footer` status.
-3. Columns are declared in the model: `cols` on the library section or layout, and the width on each part: `@uilayoutprop` on a `@uielement`, `{ layout: 1 }` on a `@uislot`, `col` in the props of a `@uichild`. No grid or flex class, `theme.ts` or SCSS arranges the page, and `ui/layout/` holds none.
+3. Columns are declared in the model: `cols` on the library section or layout, and the width on each part: `@uilayoutprop` on a `@uielement`, `{ layout: 1 }` or `col` in the props on a `@uislot`. No grid or flex class, `theme.ts` or SCSS arranges the page, and `ui/layout/` holds none.
 4. Title, text, button and card are library components: `@uielement`, `@uionclick` with a handler, `framed: true`. A component of ours is only for a part the library lacks, as a list with its own behaviour: one per part.
 5. Tabs outside the cards, the title above its card, one card per group.
 
@@ -32,6 +32,7 @@ Before writing, load `decaf-angular`, `decaf-angular-renderer` (`references/deco
 |:--|:--|
 | `heading`, `card`, `columns`, `providers`, `detail` | `top`, `main`, `left`, `main` of the model inside |
 | `class="grid grid-cols-4"` in a template or theme | `cols: 4` on the section, `{ layout: 1 }` on the list, `col: 3` on the detail |
+| `@uichild(Model.name, ...)` or `@uislot(X, "main")` on `top` | `@uislot(Model)`, `@uislot(X)` |
 | `main` = one component that draws title, buttons, card and rows | `top` = a model of library components, `main` = a framed section, our component draws only the rows |
 
 `tests/unit/structure/settings-layouts.test.ts` checks the names and the folder. Skeleton to copy: [layout](./references/layout.md).
@@ -73,7 +74,7 @@ export class ProvidersPlugin extends HarnessPlugin {
 }
 ```
 
-Run `npm run plugin-list`: it writes `src/frontend/src/app/plugins/plugins.generated.ts` from every `plugins/<id>/src/ui/plugin.ts`. `plugin-settings.registry.ts` (`src/frontend/src/app/pages/settings/`) builds the section: write no entry by hand. Layout sections come after Skills, model sections before Workflow, each group by `order`.
+Run `npm run plugin-list`: it writes `src/frontend/src/app/plugins/plugins.generated.ts` from every `plugins/<id>/src/ui/plugin.ts`. `plugin-settings.registry.ts` (`src/frontend/src/app/pages/settings/`) builds the section: write no entry by hand. Layout sections come after General, model sections last, each group by `order`.
 
 **A model section exists because the server lists it.** The page reads the `settings` list of `GET /plugins/ui-contributions` and matches each item with the `HarnessPlugin` of the same id, which gives the form, the load and the save. To be listed, on or off, the plugin declares in `package.json` a copy of the `@panel` of its model (the server never loads the code of a plugin that is off):
 
@@ -90,7 +91,7 @@ Without this block the section does not show. The server reads it when it starts
 
 The injector: a service of a panel is a plain `@Injectable()` in `providers`, so it dies with the plugin. The settings section is drawn **outside** that injector, so a service the section injects is `@Injectable({ providedIn: "root" })` (`DcfHarnessProvidersService`): it cannot use `providers` of the plugin and must hold nothing that has to die with it. What the rest of the application asks a plugin (the chat asks providers) is a token provided in `app.config.ts` (`provideHarnessProviders()`).
 
-Old, do not copy: sections written by hand in the registry (`webhooks`, `workflow`, `skills`, `hooks`, `genui`, `memory`, `modlens`; `genui`, `memory` and `modlens` do not even load or save). `above`, `below`, tabs and groups exist only there: a plugin that needs them uses a layout. The General section is declared by its plugins (`GENERAL_SECTION` of `core`, `WORKSPACE_SECTION` of `workspaces`, `FILES_SECTION` of `files`), because the contract has no tabs, no groups, no save on change and no group in the section of another plugin; the registry only puts them together.
+No plugin section is written by hand in the registry. `above`, `below`, tabs and groups exist only there: a plugin that needs them uses a layout. The General section is declared by its plugins (`GENERAL_SECTION` of `core`, `WORKSPACE_SECTION` of `workspaces`, `FILES_SECTION` of `files`), and so is the tab a plugin adds to the page of another (`WEBHOOK_SECTION` of `webhook` on the Git page), because the contract has no tabs, no groups, no save on change and no group in the section of another plugin; the registry only puts them together.
 
 ## 3 to 6
 

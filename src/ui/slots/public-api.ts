@@ -1,7 +1,7 @@
 /**
  * @module for-angular/slots
  * @description Public API for the `@harness/slots` secondary entry point.
- * @summary Re-exports the layout contract (`HarnessLayoutModel` and `@uislot`),
+ * @summary Re-exports the layout contract (`HarnessLayoutModel`, `HarnessPageModel` and `@uislot`),
  * the framework-neutral contracts, the registry, the theme
  * isolation helpers, the Angular injection token and the outlet component.
  *
@@ -21,6 +21,7 @@ export type {
 } from './contract';
 export {
   HarnessLayoutModel,
+  HarnessPageModel,
   getModelUiSlots,
   uislot,
   type UiSlotEntry,

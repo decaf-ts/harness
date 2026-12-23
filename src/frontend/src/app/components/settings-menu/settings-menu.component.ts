@@ -192,14 +192,16 @@ export class SettingsMenuService {
     const entry = findPluginSettings(key ?? null, this.entries());
     if (!entry?.plugin) return;
     const enabled = isPluginActive(entry.plugin);
-    if (this.pageService.select<string>(PAGE, 'state')() === 'off') {
-      if (enabled) void this.loadSection(entry, PAGE, this.mainSeq);
+    // With tabs, the form of the section is the one of its own tab.
+    const page = entry.tabs ? tabPage(entry.key) : PAGE;
+    if (this.pageService.select<string>(page, 'state')() === 'off') {
+      if (enabled) void this.loadSection(entry, page, this.mainSeq);
       return;
     }
-    const model = this.pageService.select<Model>(PAGE, 'model')();
-    const plugin = this.pageService.select<HarnessPluginStatus>(PAGE, 'plugin')();
+    const model = this.pageService.select<Model>(page, 'model')();
+    const plugin = this.pageService.select<HarnessPluginStatus>(page, 'plugin')();
     if (!model || !plugin || plugin.enabled === enabled) return;
-    this.pageService.set(PAGE, {
+    this.pageService.set(page, {
       plugin: { ...plugin, enabled },
       toggled: { model, enabled } satisfies SettingsToggle,
     });
@@ -238,7 +240,7 @@ export class SettingsMenuService {
     }
     const tab = plugin ? SETTINGS_ALIASES[plugin] : undefined;
     if (tab) {
-      void this.router.navigateByUrl(`${this.base}/general#${tab}`, { replaceUrl: true });
+      void this.router.navigateByUrl(`${this.base}/${tab}`, { replaceUrl: true });
       return;
     }
     void this.loadMain(plugin ?? DEFAULT_PLUGIN);
@@ -246,7 +248,8 @@ export class SettingsMenuService {
 
   /** Drops what the section on screen published. */
   private clearPages(): void {
-    const tabs = PLUGIN_SETTINGS.flatMap((entry) => entry.tabs ?? []).flatMap(sectionsOf);
+    // `untracked`: this also runs while the service is being created.
+    const tabs = untracked(this.entries).flatMap((entry) => entry.tabs ?? []).flatMap(sectionsOf);
     for (const page of [PAGE, ...tabs.map(({ key }) => tabPage(key))]) this.pageService.clear(page, ...MAIN_PROPS);
   }
 

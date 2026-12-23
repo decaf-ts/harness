@@ -127,13 +127,12 @@ describe("CustomCommandService", () => {
     ]);
   });
 
-  it("edits and deletes only what it created, and switches any command", async () => {
+  it("edits only what it created, and switches any command", async () => {
     const hand = join(root, "a", ".harness", "commands", "hand.md");
     await put(hand, "by hand");
     for (const call of [
       service.get("project:a:hand"),
       service.update({ id: "project:a:hand", prompt: "y" }),
-      service.delete("project:a:hand"),
     ]) {
       await expect(call).rejects.toMatchObject({ name: "readOnly" });
     }
@@ -146,6 +145,13 @@ describe("CustomCommandService", () => {
     });
     expect(await service.available("session-a")).toEqual([]);
     expect(await readFile(hand, "utf8")).toBe("by hand");
+    // the preview reads any listed row, by id only
+    expect(await service.source("project:a:hand")).toEqual({
+      id: "project:a:hand",
+      path: hand,
+      content: "by hand",
+    });
+    await expect(service.source("project:a:../secret")).rejects.toMatchObject({ name: "notFound" });
 
     const { id } = await inA("mine", "one");
     await service.update({ id, description: "d", prompt: "two" });
@@ -214,10 +220,35 @@ describe("CustomCommandService", () => {
     await service.list("global");
     expect(await records()).toEqual([]);
     await writeFile(path, "the user's own");
-    await expect(service.delete(id)).rejects.toMatchObject({
+    // not ours: no edit
+    await expect(service.update({ id, prompt: "x" })).rejects.toMatchObject({
       name: "readOnly",
     });
     expect(await readFile(path, "utf8")).toBe("the user's own");
+  });
+
+  it("deletes a file of any origin of its folders, and of a link only the link", async () => {
+    const dir = join(root, "home", "commands");
+    const source = join(root, "user", ".claude", "commands", "linked.md");
+    await put(source, "---\ndescription: l\n---\nbody");
+    await put(join(dir, "hand.md"), "by hand");
+    await put(join(dir, "copy.md"), "---\nimported-from: claude-code\n---\ncopied");
+    await symlink(source, join(dir, "linked.md"));
+    const rows = (await service.list("global")).commands;
+    expect(rows.map((row) => [row.name, row.origin])).toEqual([
+      ["copy", "copy"],
+      ["hand", "file"],
+      ["linked", "symlink"],
+    ]);
+    // a switched one has a record, which goes with it
+    await service.toggle({ id: "global:hand", enabled: false });
+
+    for (const row of rows) await service.delete(row.id);
+    expect((await service.list("global")).commands).toEqual([]);
+    expect(await records()).toEqual([]);
+    await expect(lstat(join(dir, "linked.md"))).rejects.toThrow();
+    expect(await readFile(source, "utf8")).toContain("body");
+    await expect(service.delete("global:../linked")).rejects.toMatchObject({ name: "notFound" });
   });
 
   it("skips a project file that leads outside its workspace", async () => {
@@ -228,6 +259,7 @@ describe("CustomCommandService", () => {
     const { commands, diagnostics } = await service.list("project", "a");
     expect(commands).toEqual([]);
     expect(diagnostics.map((entry) => entry.code)).toEqual(["outsideWorkspace"]);
+    await expect(service.source("project:a:env")).rejects.toMatchObject({ name: "notFound" });
     expect(await service.available("session-a")).toEqual([]);
     await expect(service.expand("session-a", "/env")).rejects.toMatchObject({
       name: "notFound",

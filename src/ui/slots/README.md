@@ -19,7 +19,7 @@ No extra peer packages are required for this entry point.
 
 | Export | Purpose |
 | --- | --- |
-| `HarnessLayoutModel`, `uislot`, `getModelUiSlots` | The layout contract (`layout-model.ts`): a page, or a section a plugin gives, extends the model and fills its positions with `@uislot(Component, slot?, props?, options?)`. `main` is drawn by the engine in the body; the others go to the shell region of the same name. |
+| `HarnessLayoutModel`, `HarnessPageModel`, `uislot`, `getModelUiSlots` | The layout contract (`layout-model.ts`): a section a plugin gives extends `HarnessLayoutModel`, a routed page `HarnessPageModel`, and both fill positions with `@uislot(Component \| Model, props?, options?)` (`@uislot(Component, slot?, props?, options?)` also works). In a layout every position is drawn in place; in a page `main` is drawn in the body and the others go to the shell region of the same name. |
 | `SlotRegistry` | Declares slots and registers component entries against them. |
 | `SLOT_ROOT` | Reserved root slot key. |
 | `SlotOutletComponent` (`ngx-decaf-slot-outlet`) | Renders the active entries of one slot. |

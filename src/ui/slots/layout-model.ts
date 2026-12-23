@@ -1,19 +1,22 @@
 /**
  * @module for-angular/slots/layout-model
  * @description The layout contract: the positions of a layout and the decorator that fills them.
- * @summary One decorator binds a page model property to the component that a shell region mounts while
- * the page is active: `@uislot(Component, slot?, props?, options?)`. The slot defaults to the property name
- * (`top`, `left`, `right`, `bottom`, `footer`); `props` are forwarded to the component as inputs; `options`
- * carry the registry entry fields a list slot needs (`id`, `order`, `label`, `registrant`). The decorator
- * only records metadata: it never touches the engine's ui metadata, so the page renderer ignores these
- * parts and `PageSlotsService` is the only reader. Stack several on one property to fill a list slot.
- * `main` is the page body, which the engine's renderer draws: for that one position the decorator declares
- * the engine metadata itself (`@uielement(<component selector>, props)` + `@uilayoutprop`), so every part
- * of a page model is declared the same way.
+ * @summary One decorator fills a position of a layout with a component or a model:
+ * `@uislot(Component | Model, props?, options?)`, or `@uislot(Component, slot?, props?, options?)`.
+ * The six positions are the properties of {@link HarnessLayoutModel}.
+ * In a layout (a section a plugin gives, or a model inside it) every position is drawn in place by the
+ * engine: a component becomes `@uielement(<component selector>, props)`, a model becomes
+ * `@uichild(Model.name, <tag of its @uilayout>, props)`, where the props of that `@uilayout` are kept and
+ * the props given here win.
+ * In a routed page ({@link HarnessPageModel}) only `main` is drawn by the engine. Any other slot (by
+ * default the property name) is a region of the application: the decorator only records it,
+ * `PageSlotsService` is its only reader and `props` are the inputs of the mounted component. Stack several
+ * on one property to fill a list slot.
  */
 import { reflectComponentType, type Type } from '@angular/core';
 import { Model } from '@decaf-ts/decorator-validation';
-import { uielement, uilayoutprop } from '@decaf-ts/ui-decorators';
+import { Metadata, type Constructor } from '@decaf-ts/decoration';
+import { UIKeys, uichild, uielement, type uilayoutprop } from '@decaf-ts/ui-decorators';
 
 /** Registry entry fields that a list slot may need. */
 export interface UiSlotOptions {
@@ -21,7 +24,10 @@ export interface UiSlotOptions {
   order?: number;
   label?: string;
   registrant?: string;
-  /** Layout position of the page body part (`main` only); defaults to `full`. */
+  /**
+   * Width of a part the engine draws (`col`). A component defaults to `full`; a model has no default.
+   * Not read for a region of the application.
+   */
   layout?: Parameters<typeof uilayoutprop>[0];
 }
 
@@ -56,39 +62,72 @@ const MODEL_UI_SLOTS = new WeakMap<object, UiSlotEntry[]>();
 const DEFAULT_SLOT_PROPS = { order: 0};
 
 /**
- * @description Binds a page model property to the component mounted into a shell slot.
- * @param {unknown} component - Standalone Angular component class for the slot.
- * @param {string} [slot] - Slot name; defaults to the decorated property name.
- * @param {Record<string, unknown>} [props] - Inputs forwarded to the component.
- * @param {UiSlotOptions} [options] - Registry entry id, order, label and registrant.
+ * @description Fills a position of a layout with a component or a model.
+ * @summary A part the engine draws carries its width in its own props, not in a `@uilayoutprop` record: the
+ * engine hands the record of a repeated name (`main` under `main`) to the first part of the inner model.
+ * So a `@uilayoutprop` stacked on the same property has no effect on a component: use `options.layout`.
+ * @param {unknown} component - Standalone Angular component class, or a model class decorated with `@uilayout`.
+ * @param {string} [slot] - Slot name; defaults to the decorated property name. Read only by a routed page,
+ * where a name other than `main` is a region of the application. Omit it, `props` may take its place: with
+ * `options` and no `props` write `{}`, since an `undefined` second argument is this slot name.
+ * @param {Record<string, unknown>} [props] - Inputs of the component, or props over those of the model's `@uilayout`.
+ * @param {UiSlotOptions} [options] - Width (`layout`); for a region, the registry entry id, order, label and registrant.
  * @returns {PropertyDecorator} The property decorator.
+ * @throws {Error} When the component has no selector, a region of the application receives a model, or
+ * the model has no `@uilayout`.
+ * @example
+ * class BodyModel extends Model {
+ *   @uislot(ListComponent, { part: "all" }, { layout: 1 }) left!: string;
+ *   @uislot(DetailModel, { col: 3 }) main!: string;
+ * }
  */
 export function uislot(
   component: unknown,
   slot?: string,
   props?: Readonly<Record<string, unknown>>,
   options?: UiSlotOptions
-): PropertyDecorator {
+): PropertyDecorator;
+export function uislot(
+  component: unknown,
+  props: Readonly<Record<string, unknown>>,
+  options?: UiSlotOptions
+): PropertyDecorator;
+export function uislot(component: unknown, ...args: unknown[]): PropertyDecorator {
+  const [slot, props, options] = (typeof args[0] === 'object' ? [undefined, ...args] : args) as [
+    string | undefined,
+    Readonly<Record<string, unknown>> | undefined,
+    UiSlotOptions | undefined,
+  ];
   return (target, propertyKey) => {
     const property = String(propertyKey);
     const name = slot ?? property;
-    if (name === 'main') {
-      // The page body belongs to the engine: declare what its renderer reads, record nothing for the shell.
-      const tag = selectorOf(component);
-      if (!tag) throw new Error(`@uislot: no selector found for the component of "${property}"`);
-      uielement(tag, { ...DEFAULT_SLOT_PROPS, ...(props ?? {}) })(target, propertyKey);
-      uilayoutprop(options?.layout ?? 'full')(target, propertyKey);
+    const isModel = typeof component === 'function' && component.prototype instanceof Model;
+    if (name !== 'main' && target instanceof HarnessPageModel) {
+      if (isModel) throw new Error(`@uislot: no selector found for the component of "${property}"`);
+      const owner = (target as { constructor: object }).constructor;
+      const entry: UiSlotEntry = {
+        property,
+        slot: name,
+        component,
+        ...(props ? { props } : {}),
+        ...(options ?? {}),
+      };
+      MODEL_UI_SLOTS.set(owner, [...(MODEL_UI_SLOTS.get(owner) ?? []), entry]);
       return;
     }
-    const owner = (target as { constructor: object }).constructor;
-    const entry: UiSlotEntry = {
-      property,
-      slot: name,
-      component,
-      ...(props ? { props } : {}),
-      ...(options ?? {}),
-    };
-    MODEL_UI_SLOTS.set(owner, [...(MODEL_UI_SLOTS.get(owner) ?? []), entry]);
+    // Drawn in place: declare what the engine's renderer reads, record nothing for the shell.
+    const width = options?.layout === undefined ? {} : { row: 1, col: options.layout };
+    if (isModel) {
+      const child = component as Constructor<Model>;
+      const layout = Metadata.get(child, Metadata.key(UIKeys.REFLECT, UIKeys.UILAYOUT));
+      if (!layout) throw new Error(`@uislot: no @uilayout found on the model of "${property}"`);
+      const { tag } = Metadata.get(child, Metadata.key(UIKeys.REFLECT, UIKeys.UIMODEL));
+      uichild(child.name, tag, { ...layout, ...width, ...(props ?? {}) })(target, propertyKey);
+      return;
+    }
+    const tag = selectorOf(component);
+    if (!tag) throw new Error(`@uislot: no selector found for the component of "${property}"`);
+    uielement(tag, { ...DEFAULT_SLOT_PROPS, row: 1, col: 'full', ...width, ...(props ?? {}) })(target, propertyKey);
   };
 }
 
@@ -107,8 +146,9 @@ export function getModelUiSlots(model: object): readonly UiSlotEntry[] {
 
 /**
  * @description Base of every layout: a page of the application or a section a plugin gives.
- * @summary Declares the shell positions once. A layout extends this class and overrides only the positions
- * it fills, with `@uislot(Component)`; the others stay empty.
+ * @summary Declares the six positions once. A layout extends this class and overrides only the positions
+ * it fills, with `@uislot(Component | Model)`; the others stay empty. A routed page extends
+ * {@link HarnessPageModel} instead.
  * @class HarnessLayoutModel
  * @extends Model
  */
@@ -120,3 +160,10 @@ export class HarnessLayoutModel extends Model {
   bottom!: string;
   footer!: string;
 }
+
+/**
+ * @description Base of the layout of a routed page: its positions but `main` are regions of the application.
+ * @class HarnessPageModel
+ * @extends HarnessLayoutModel
+ */
+export class HarnessPageModel extends HarnessLayoutModel {}

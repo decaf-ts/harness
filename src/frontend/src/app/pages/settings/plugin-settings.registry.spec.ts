@@ -4,7 +4,6 @@ import { ProvidersTabsLayoutModel } from '@decaf-ts/harness-providers/ui';
 import { GitSettings } from '@decaf-ts/harness-git/ui';
 import { DEFAULT_TERMINAL_SETTINGS, TerminalSettings } from '@decaf-ts/harness-terminal/ui';
 import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
-import { SkillSettings } from '@decaf-ts/harness/shared';
 import type { HarnessApiClient, HarnessSettingsSection } from '../../services/harness-api.client';
 import { PLUGIN_SETTINGS, findPluginSettings, settingsEntries } from './plugin-settings.registry';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
@@ -45,31 +44,14 @@ describe('terminal settings section', () => {
   });
 });
 
-describe('skills settings section', () => {
-  it('saves the form fields and keeps the switched-off names', async () => {
-    const entry = findPluginSettings('skills')!;
-    expect(entry.model).toBe(SkillSettings);
-    const stored = { catalogDescriptionMaxLength: 500, excludedSkills: ['beta'], customRoots: ['/a', '/b'], watch: true };
-    const saveSkillPreferences = vi.fn(async () => undefined);
-    const api = { skillPreferences: async () => stored, saveSkillPreferences } as unknown as HarnessApiClient;
-    const values = await entry.load!(api);
-    expect(values).toEqual({ catalogDescriptionMaxLength: 500, customRoots: '/a, /b', watch: true });
-
-    await entry.save!(api, { ...values, catalogDescriptionMaxLength: '900', customRoots: '/x, /y,', watch: false });
-    expect(saveSkillPreferences).toHaveBeenCalledWith({
-      catalogDescriptionMaxLength: 900,
-      excludedSkills: ['beta'],
-      customRoots: ['/x', '/y'],
-      watch: false,
-    });
-  });
-});
-
 describe('webhooks settings section', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('maps the ingress switch to `enabled` and never sends the rules', async () => {
-    const entry = findPluginSettings('webhooks')!;
+    const git = { ...TERMINAL, pluginId: 'git', id: 'git.settings', title: 'Git', order: 10 };
+    const page = findPluginSettings('git', settingsEntries([git]))!;
+    expect(page.tabs?.map(({ key, plugin }) => [key, plugin])).toEqual([['git', 'git'], ['webhooks', 'webhook']]);
+    const entry = page.tabs![1];
     expect(entry.model).toBe(WebhookSettingsForm);
     const settings = { enabled: false, source: 'primary', path: '/webhooks/github/primary', secretEnv: 'HOOK', maxBodyBytes: 2048 };
     const send = vi.fn(async (..._args: unknown[]) => new Response(JSON.stringify({ settings, rules: ['r1', 'r2'] })));
@@ -136,21 +118,47 @@ describe('commands settings section', () => {
   });
 });
 
+describe('workflow settings section', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads the cadence as three fields and saves it nested, with a blank budget cleared', async () => {
+    const workflow = { ...TERMINAL, pluginId: 'workflow', id: 'workflow.preferences', title: 'Workflow', order: 100 };
+    const entry = findPluginSettings('workflow', settingsEntries([workflow]))!;
+    const stored = { potetoDefault: true, restrictSubagentModels: false, budget: '5', updatedAt: 1,
+      checkpoint: { contextPercent: 40, triggerTurns: 5, repeatTurns: 2 } };
+    const send = vi.fn(async (..._args: unknown[]) => new Response(JSON.stringify(stored)));
+    vi.stubGlobal('fetch', send);
+    const api = { baseUrl: 'http://x' } as unknown as HarnessApiClient;
+    const values = await entry.load!(api);
+    expect(values).toMatchObject({ budget: '5', checkpointContextPercent: 40, checkpointTriggerTurns: 5, checkpointRepeatTurns: 2 });
+
+    await entry.save!(api, { ...values, budget: '  ', checkpointTriggerTurns: '7' });
+    const [url, init] = send.mock.calls[1] as [string, RequestInit];
+    expect([url, init.method]).toEqual(['http://x/workflow/settings', 'PUT']);
+    expect(JSON.parse(init.body as string)).toEqual({ potetoDefault: true, budget: null, restrictSubagentModels: false,
+      checkpoint: { contextPercent: 40, triggerTurns: 7, repeatTurns: 2 } });
+  });
+});
+
 describe('settings menu', () => {
   it('lists a plugin with a settings model only when the catalogue does', () => {
     expect(findPluginSettings('terminal', settingsEntries([]))).toBeUndefined();
     // Unknown to the application, drawn as a layout, or still written by hand: no second or broken entry.
-    const others = ['unknown', 'providers', 'workflow'].map((pluginId) => ({ ...TERMINAL, pluginId }));
+    const others = ['unknown', 'providers', 'hooks'].map((pluginId) => ({ ...TERMINAL, pluginId }));
     expect(settingsEntries(others)).toEqual(PLUGIN_SETTINGS);
   });
 
   it('keeps each plugin section in its place', () => {
     const browser = { ...TERMINAL, pluginId: 'browser', id: 'browser.settings', title: 'Browser', order: 5 };
     const git = { ...TERMINAL, pluginId: 'git', id: 'git.settings', title: 'Git', order: 10 };
-    const entries = settingsEntries([browser, git, TERMINAL]);
+    const [genui, memory, modlens] = ['genui', 'memory', 'modlens'].map((pluginId, index) => (
+      { ...TERMINAL, pluginId, id: `${pluginId}.settings`, order: 6 + index }
+    ));
+    const workflow = { ...TERMINAL, pluginId: 'workflow', id: 'workflow.preferences', title: 'Workflow', order: 100 };
+    const entries = settingsEntries([browser, genui, memory, modlens, git, TERMINAL, workflow]);
     expect(entries.find(({ key }) => key === 'git')).toMatchObject({ plugin: 'git', label: 'Git', model: GitSettings });
     expect(entries.map(({ key }) => key)).toEqual([
-      'general', 'hooks', 'webhooks', 'skills', 'commands', 'providers', 'browser', 'genui', 'memory',
+      'general', 'hooks', 'skills', 'commands', 'providers', 'browser', 'genui', 'memory',
       'modlens', 'git', 'terminal', 'workflow',
     ]);
   });

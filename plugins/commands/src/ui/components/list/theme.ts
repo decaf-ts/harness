@@ -11,12 +11,8 @@ export interface IHarnessCommandsListTheme {
   readonly iconButton: string;
   readonly state: string;
   readonly error: string;
-  readonly list: string;
-  readonly row: string;
   readonly rowDimmed: string;
   readonly rowMain: string;
-  readonly rowTitle: string;
-  readonly rowText: string;
   readonly rowHint: string;
   readonly rowError: string;
   readonly rowControls: string;
@@ -40,15 +36,11 @@ export const harnessCommandsListTheme = {
   state: "m-0 py-2 text-sm text-gray-600 dark:text-gray-300",
   error:
     "m-0 flex flex-wrap items-center gap-2 rounded-md bg-error-50 px-3 py-2 text-xs text-error-600 dark:bg-error-500/10 dark:text-error-400",
-  list: "m-0 flex list-none flex-col divide-y divide-[var(--dcf-harness-color-border)] p-0",
-  row: "flex flex-wrap items-center gap-3 px-6 py-3",
   rowDimmed: "[&>div:first-child]:opacity-60",
-  rowMain: "flex min-w-0 flex-1 basis-48 flex-col gap-0.5",
-  rowTitle: "m-0 text-sm font-medium break-words",
-  rowText: `m-0 line-clamp-2 break-words ${muted}`,
+  rowMain: "flex min-w-0 flex-col gap-0.5",
   rowHint: `m-0 truncate font-mono ${muted}`,
   rowError: "m-0 text-xs text-error-600 dark:text-error-400",
-  rowControls: "ml-auto flex shrink-0 flex-wrap items-center gap-2",
+  rowControls: "flex flex-wrap items-center justify-end gap-2",
   muted,
   rowToggle: "inline-flex items-center [&>span]:sr-only",
 } as const satisfies IHarnessCommandsListTheme;

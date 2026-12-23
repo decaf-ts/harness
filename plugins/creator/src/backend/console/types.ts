@@ -144,6 +144,21 @@ export interface CreatorPolicyDecision {
 }
 
 /**
+ * @description Optional parts of a scaffolded plugin; the server side always comes.
+ * @interface CreatorPluginParts
+ * @memberOf module:harness-creator
+ * @category Plugins
+ */
+export interface CreatorPluginParts {
+  /** A panel of the right panel. */
+  screen: boolean;
+  /** A settings model with its routes. */
+  settings: boolean;
+  /** A model tool. */
+  tool: boolean;
+}
+
+/**
  * @description Immutable plan produced for a creator request.
  * @summary Captures the resolved action, plugin identity, provenance, ordered
  * steps, risks, and the `planHash` used to bind an approval to what was
@@ -153,6 +168,8 @@ export interface CreatorPolicyDecision {
  * @category Plugins
  */
 export interface CreatorPlan {
+  /** What a scaffolded plugin gets; absent for `local` and `files` proposals. */
+  parts?: CreatorPluginParts;
   /** Plan schema version; currently always `1`. */
   version: 1;
   /** The resolved request action. */
@@ -386,6 +403,8 @@ export interface CreatorApply {
   previousVersion?: string;
   /** Whether the plugin was enabled before an update or removal. */
   previousEnabled?: boolean;
+  /** Whether that version had the link to the harness packages; its restore gets it again. */
+  previousLinked?: boolean;
   /** Whether the apply changed nothing (for example removing an absent plugin). */
   noop: boolean;
   /** Whether a rollback backup/snapshot is available for this apply. */
@@ -517,6 +536,8 @@ export interface CreateCreatorRequestInput {
  * @category Plugins
  */
 export interface PlanCreatorRequestInput {
+  /** Parts of a scaffolded plugin; what is left out is read from the prompt. */
+  parts?: Partial<Record<keyof CreatorPluginParts, unknown>>;
   /** Optional explicit action overriding the request. */
   action?: unknown;
   /** Optional target package name overriding the request. */

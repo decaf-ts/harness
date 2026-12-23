@@ -62,6 +62,12 @@ function under(texts: TranslationObject, loaded: TranslationObject): Translation
 }
 
 /**
+ * True while a plugin writes. One for all of them: with one per plugin each write makes every other plugin write
+ * again, and the number of writes grows as a factorial.
+ */
+let adding = false;
+
+/**
  * @description Adds the texts of a plugin under those of the application, which win, except a string where the plugin has
  * a group
  * @summary Called from an app initializer of the plugin. Only a language that is loaded gets them:
@@ -74,7 +80,6 @@ function under(texts: TranslationObject, loaded: TranslationObject): Translation
 export function addPluginTexts(texts: Readonly<Record<string, TranslationObject>>): void {
   const translate = inject(TranslateService);
   const store = inject(TranslateStore);
-  let adding = false;
   const add = (lang: string): void => {
     // The store and not the announced catalogue: another plugin may have added its texts since.
     const loaded = store.getTranslations(lang) as TranslationObject | undefined;

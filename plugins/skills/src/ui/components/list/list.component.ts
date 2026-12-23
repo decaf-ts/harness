@@ -1,15 +1,14 @@
 /**
- * @module ui/harness/settings/harness-skills-settings
- * @description The skill list of the Skills settings page.
- * @summary Shown below the preferences form, which the settings card draws from
- * the `SkillSettings` model. Lists the global skills folder with a switch and a
- * preview per skill and imports the skills of Claude Code, Codex CLI and
- * OpenCode. Switching a skill writes `excludedSkills`; no folder is removed.
+ * @module harness-skills/ui/components/list
+ * @description The global skills folder in Settings > Skills.
+ * @summary Each skill is a settings item with a switch, a preview and a delete button. It imports the skills of
+ * Claude Code, Codex CLI and OpenCode. Switching a skill writes `excludedSkills`; only the delete removes a folder.
  */
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  EnvironmentInjector,
   computed,
   effect,
   inject,
@@ -30,6 +29,7 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  presentModalConfirm,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type {
@@ -38,10 +38,18 @@ import type {
   SkillImportScan,
   SkillLibraryRow,
 } from "@decaf-ts/harness/shared";
-import { DcfHarnessModalComponent } from "../../modal/harness-modal/harness-modal.component";
-import { SKILL_LIBRARY_TRANSPORT } from "./skill-library.transport";
-import type { IHarnessSkillsSettingsTheme } from "./theme";
-import { harnessSkillsSettingsTheme } from "./theme";
+import {
+  DcfHarnessSettingsItemComponent,
+  DcfHarnessSettingsPreviewComponent,
+  focusAfterDelete,
+  harnessSettingsRowTheme,
+  harnessSettingsRowsClass,
+} from "@decaf-ts/harness-core/ui";
+import { DcfHarnessModalComponent } from "@harness/ui";
+import { TranslateService } from "@ngx-translate/core";
+import { SKILL_LIBRARY_TRANSPORT } from "../../transport/token";
+import type { IHarnessSkillsListTheme } from "./theme";
+import { harnessSkillsListTheme } from "./theme";
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -49,7 +57,7 @@ function messageOf(error: unknown): string {
 
 @Dynamic()
 @Component({
-  selector: "ngx-decaf-harness-skills-settings",
+  selector: "ngx-decaf-harness-skills-list",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -60,16 +68,22 @@ function messageOf(error: unknown): string {
     DcfInputFieldComponent,
     DcfTranslatePipe,
     DcfHarnessModalComponent,
+    DcfHarnessSettingsItemComponent,
+    DcfHarnessSettingsPreviewComponent,
   ],
-  templateUrl: "./harness-skills-settings.component.html",
-  styleUrl: "./harness-skills-settings.component.scss",
+  templateUrl: "./list.component.html",
+  styleUrl: "./list.component.scss",
 })
-export class DcfHarnessSkillsSettingsComponent
+export class DcfHarnessSkillsListComponent
   implements IDecafComponent, OnInit
 {
-  readonly theme: IHarnessSkillsSettingsTheme = harnessSkillsSettingsTheme;
+  readonly theme: IHarnessSkillsListTheme = harnessSkillsListTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
+  private readonly translate = inject(TranslateService);
+  private readonly injector = inject(EnvironmentInjector);
+  protected readonly rowTheme = harnessSettingsRowTheme;
+  protected readonly rowsClass = harnessSettingsRowsClass;
 
   readonly className = input("");
   readonly uid = input(`dcf-harness-skills-${generateRandomValue()}`);
@@ -181,6 +195,34 @@ export class DcfHarnessSkillsSettingsComponent
       });
       return this.transport.skillLibrary();
     });
+  }
+
+  /** The library confirmation of a delete; true when the user confirms. */
+  protected confirmDelete = async (name: string, linked?: boolean): Promise<boolean> => {
+    const modal = await presentModalConfirm(
+      {
+        title: this.translate.instant("settings.skills.delete"),
+        message: this.translate.instant(`settings.skills.${linked ? "deleteLinkConfirm" : "deleteConfirm"}`, { name }),
+        translatable: false,
+        role: "delete",
+        buttonColor: "error",
+      } as unknown as Parameters<typeof presentModalConfirm>[0],
+      undefined,
+      this.injector
+    );
+    await modal.present();
+    return (await modal.onDidDismiss()).role === "confirm";
+  };
+
+  /** Delete one skill of the global folder, once the user accepted it. */
+  async remove(row: SkillLibraryRow, index: number): Promise<void> {
+    if (await this.confirmDelete(row.name, row.linked)) {
+      await this.run(() => this.transport.deleteSkill(row.dir));
+    }
+    const host = this.host.nativeElement;
+    focusAfterDelete(this.injector, host, "skills-delete", index, () =>
+      host.querySelector<HTMLElement>('[data-testid="skills-search"] input')
+    );
   }
 
   /** Open the import dialog with a fresh scan and every group collapsed. */

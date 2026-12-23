@@ -28,73 +28,122 @@
     }
   </div>
 } @else {
-  <ul [class]="theme.list">
+  <ul [class]="rowsClass">
     @for (row of state.visible(); track row.id) {
       <li
-        [class]="theme.row + (row.reserved ? ' ' + theme.rowDimmed : '')"
         data-testid="commands-row"
         [attr.data-command]="row.name"
         [attr.data-reserved]="row.reserved ? '' : null"
       >
-        <div [class]="theme.rowMain">
-          <h4 [class]="theme.rowTitle">/{{ row.name }}</h4>
-          @if (row.argumentHint) {
-            <p [class]="theme.rowHint">{{ row.argumentHint }}</p>
-          }
-          <p [class]="theme.rowText">{{ row.description }}</p>
-          @if (row.registrationError; as failure) {
-            <p [class]="theme.rowError" role="alert">
-              {{ state.errorText(failure) }}
-            </p>
-          }
-        </div>
-        <div [class]="theme.rowControls">
-          <ngx-decaf-badge
-            size="small"
-            shape="rounded"
-            fill="light"
-            color="light"
-          >
-            @if (row.harness) {
-              {{ "settings.commands.imported" | translate }} ·
+        <ngx-decaf-harness-settings-item
+          [theme]="rowTheme"
+          [literal]="true"
+          [label]="'/' + row.name"
+          [helperText]="row.description"
+          [className]="row.reserved ? theme.rowDimmed : ''"
+        >
+          <div itemText [class]="theme.rowMain">
+            @if (row.argumentHint) {
+              <p [class]="theme.rowHint">{{ row.argumentHint }}</p>
             }
-            {{ originKey(row) | translate }}
-          </ngx-decaf-badge>
-          @if (row.reserved) {
-            <span [class]="theme.muted">
-              {{ "settings.commands.overriddenBy" | translate }}
-              {{ "settings.commands.scope.builtin" | translate }}
-            </span>
-          } @else {
-            <ngx-decaf-checkbox
-              [for]="uid() + '-toggle-' + $index"
-              [name]="'command-' + row.name"
-              [switcher]="true"
-              [label]="'settings.commands.enable'"
-              [className]="theme.rowToggle"
-              [checked]="row.enabled"
-              data-testid="commands-toggle"
-              (changeEvent)="state.toggle(row)"
-            ></ngx-decaf-checkbox>
-          }
-          @if (row.origin === "created") {
+            @if (row.reserved && row.origin !== "created") {
+              <p [class]="theme.muted">
+                {{ "settings.commands.deleteBlocked" | translate }}
+              </p>
+            }
+            @if (row.reserved) {
+              <p [class]="theme.muted">
+                {{ "settings.commands.overriddenBy" | translate }}
+                {{ "settings.commands.scope.builtin" | translate }}
+              </p>
+            }
+            @if (row.registrationError; as failure) {
+              <p [class]="theme.rowError" role="alert">
+                {{ state.errorText(failure) }}
+              </p>
+            }
+          </div>
+          <div [class]="theme.rowControls">
+            <ngx-decaf-badge size="small" shape="rounded" fill="light" color="light">
+              @if (row.harness) {
+                {{ "settings.commands.imported" | translate }} ·
+              }
+              {{ originKey(row) | translate }}
+            </ngx-decaf-badge>
+            @if (!row.reserved) {
+              <ngx-decaf-checkbox
+                [for]="uid() + '-toggle-' + $index"
+                [name]="'command-' + row.name"
+                [switcher]="true"
+                [label]="'settings.commands.enable'"
+                [className]="theme.rowToggle"
+                [checked]="row.enabled"
+                data-testid="commands-toggle"
+                (changeEvent)="state.toggle(row)"
+              ></ngx-decaf-checkbox>
+            }
             <ngx-decaf-button
               type="button"
               [unstyled]="true"
               [className]="theme.iconButton"
-              data-testid="commands-edit"
+              data-testid="commands-preview"
               [ariaLabel]="
-                ('settings.commands.edit' | translate) + ' /' + row.name
+                ('settings.commands.preview' | translate) + ' /' + row.name
               "
-              (clickEvent)="state.openEdit(row)"
+              (clickEvent)="state.openPreview(row)"
             >
-              <ngx-decaf-icon name="pencil" size="small" aria-hidden="true" />
+              <ngx-decaf-icon name="eye" size="small" aria-hidden="true" />
             </ngx-decaf-button>
-          }
-        </div>
+            @if (row.origin === "created") {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.iconButton"
+                data-testid="commands-edit"
+                [ariaLabel]="
+                  ('settings.commands.edit' | translate) + ' /' + row.name
+                "
+                (clickEvent)="state.openEdit(row)"
+              >
+                <ngx-decaf-icon name="pencil" size="small" aria-hidden="true" />
+              </ngx-decaf-button>
+            }
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.iconButton"
+              data-testid="commands-row-delete"
+              [disabled]="!!row.reserved && row.origin !== 'created'"
+              [ariaLabel]="
+                ('settings.commands.delete' | translate) + ' /' + row.name
+              "
+              (clickEvent)="remove(row, $index)"
+            >
+              <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
+            </ngx-decaf-button>
+          </div>
+        </ngx-decaf-harness-settings-item>
       </li>
     }
   </ul>
+}
+
+@if (state.actionError(); as message) {
+  <p [class]="theme.error" role="alert" data-testid="commands-action-error">
+    {{ message }}
+  </p>
+}
+
+@if (state.preview(); as shown) {
+  <ngx-decaf-harness-settings-preview
+    [open]="true"
+    [heading]="('settings.commands.preview' | translate) + ' · /' + shown.name"
+    [path]="shown.path"
+    [content]="shown.content"
+    closeLabel="settings.commands.close"
+    testId="commands-source"
+    (closed)="state.preview.set(null)"
+  />
 }
 
 <ngx-decaf-harness-commands-form />

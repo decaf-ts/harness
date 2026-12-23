@@ -63,7 +63,6 @@ import {
   previewManifest,
   readPackageIdentity,
   sandboxRoot,
-  scaffold,
   scanPackageSecrets,
   sourceFilesDigest,
   validatePackage,
@@ -73,9 +72,11 @@ import {
   type PackageIdentity,
   type TreeResult,
 } from "./sandbox.js";
+import { assertNamesFree, hasHostModulesLink, inferParts, linkHostModules, scaffold } from "./scaffold.js";
 import type {
   ApproveCreatorRequestInput,
   CreateCreatorRequestInput,
+  CreatorPluginParts,
   CreatorApply,
   CreatorApplyPlugin,
   CreatorAuditOutcome,
@@ -126,6 +127,15 @@ export interface CreatorPipelineConfig {
 
 function emptyTree(): TreeResult {
   return { files: new Map<string, FileStamp>(), truncated: false };
+}
+
+function requestedParts(prompt: string, given: PlanCreatorRequestInput["parts"]): CreatorPluginParts {
+  const parts = inferParts(prompt);
+  for (const key of Object.keys(parts) as Array<keyof CreatorPluginParts>) {
+    const value = given?.[key];
+    if (typeof value === "boolean") parts[key] = value;
+  }
+  return parts;
 }
 
 function safeId(value: unknown): string {
@@ -450,6 +460,8 @@ export class CreatorPipelineService extends Service {
         } else {
           pluginName = derivePluginName(prompt, target, action);
         }
+        const parts = sourceKind === "scaffold" && action !== "remove" ? requestedParts(prompt, input?.parts) : undefined;
+        if (parts) await assertNamesFree(pluginName, parts, await this.requireLoader().status(...this.args(args)));
         const plan = buildPlan(
           {
             prompt,
@@ -459,6 +471,7 @@ export class CreatorPipelineService extends Service {
             source,
             sourceKind,
             filesDigest,
+            ...(parts ? { parts } : {}),
             createdAt: Date.now(),
           },
           this.environment
@@ -668,12 +681,12 @@ export class CreatorPipelineService extends Service {
               policy.violations
             );
           }
-          buildResult = await runCreatorBuild(
-            paths.buildDir,
-            this.settings,
-            this.environment,
-            this.resolveSandbox()
-          );
+          // A scaffold is compiled by the creator itself: its build and test scripts need the packages of the
+          // harness, which the confined build cannot see. Proposals written by someone else keep the confined build.
+          buildResult =
+            plan.sourceKind === "scaffold" && !plan.source
+              ? { commands: [], note: "Scaffolded by the creator and compiled by it; no package script was run.", durationMs: 0 }
+              : await runCreatorBuild(paths.buildDir, this.settings, this.environment, this.resolveSandbox());
           const postBuildTree = await hashTree(
             paths.buildDir,
             this.settings.maxFiles,
@@ -969,6 +982,7 @@ export class CreatorPipelineService extends Service {
             ...this.args(args)
           );
           await makeTreeWritable(installed.directory).catch(() => undefined);
+          if (plan.sourceKind === "scaffold") await linkHostModules(installed.directory);
           apply = {
             status: "applied",
             action: plan.action,
@@ -987,6 +1001,7 @@ export class CreatorPipelineService extends Service {
             );
           }
           await this.verifyPreviewIntegrity(row, plan, paths.buildDir);
+          const previousLinked = await hasHostModulesLink(current.directory);
           await fs.rm(paths.backupDir, { recursive: true, force: true });
           await copyPackage(
             current.directory,
@@ -1009,6 +1024,7 @@ export class CreatorPipelineService extends Service {
               ...this.args(args)
             );
             await makeTreeWritable(installed.directory).catch(() => undefined);
+            if (plan.sourceKind === "scaffold") await linkHostModules(installed.directory);
             if (current.enabled) await this.setEnabled(loader, installed.name, true);
             apply = {
               status: "applied",
@@ -1018,13 +1034,14 @@ export class CreatorPipelineService extends Service {
               appliedVersion: installed.version,
               previousVersion: current.version,
               previousEnabled: current.enabled,
+              previousLinked,
               noop: false,
               rollbackAvailable: true,
               idempotencyKey,
               at: Date.now(),
             };
           } catch (error: unknown) {
-            await this.restoreBackup(loader, paths, current, current.enabled, args);
+            await this.restoreBackup(loader, paths, current, current.enabled, previousLinked, args);
             throw error;
           }
         } else {
@@ -1044,6 +1061,7 @@ export class CreatorPipelineService extends Service {
               plan,
               current.directory
             );
+            const previousLinked = await hasHostModulesLink(current.directory);
             await fs.rm(paths.backupDir, { recursive: true, force: true });
             await copyPackage(
               current.directory,
@@ -1055,7 +1073,7 @@ export class CreatorPipelineService extends Service {
               await this.verifyPreviewIntegrity(row, plan, current.directory);
               await loader.remove(current.name, ...this.args(args));
             } catch (error: unknown) {
-              await this.restoreBackup(loader, paths, current, current.enabled, args);
+              await this.restoreBackup(loader, paths, current, current.enabled, previousLinked, args);
               throw error;
             }
             apply = {
@@ -1065,6 +1083,7 @@ export class CreatorPipelineService extends Service {
               appliedVersion: current.version,
               previousVersion: current.version,
               previousEnabled: current.enabled,
+              previousLinked,
               noop: false,
               rollbackAvailable: true,
               idempotencyKey,
@@ -1181,6 +1200,7 @@ export class CreatorPipelineService extends Service {
               {},
               ...this.args(args)
             );
+            if (apply.previousLinked) await linkHostModules(restored.directory);
             if (apply.previousEnabled && restored)
               await this.setEnabled(loader, restored.name, true);
           }
@@ -1361,7 +1381,34 @@ export class CreatorPipelineService extends Service {
         });
       }
     }
+    await this.relinkScaffolds(rows, args).catch((error: unknown) => {
+      log.warn("Creator could not link a scaffolded plugin again", { reason: this.errorMessage(error) });
+    });
     await this.pruneWorkspaces(rows).catch(() => undefined);
+  }
+
+  /**
+   * The loader's update and restore copy no link, so each scaffold still installed gets it again: when the plugin
+   * catalogue changes, which a restore does, and at boot. Decided by the last applied request of the plugin:
+   * `sourceKind` scaffold, at the version it put in place.
+   */
+  async relink(...args: MaybeContextualArg<any>[]): Promise<void> {
+    if (!this.loader) return;
+    const rows = (await this.requests().select().execute(...this.args(args))) as CreatorRequest[];
+    await this.relinkScaffolds(rows, args);
+  }
+
+  private async relinkScaffolds(rows: CreatorRequest[], args: MaybeContextualArg<any>[]): Promise<void> {
+    const last = new Map<string, CreatorRequest>();
+    for (const row of [...rows].sort((a, b) => (a.apply?.at ?? 0) - (b.apply?.at ?? 0))) {
+      if (row.status === "applied" && row.apply && !row.apply.noop) last.set(row.apply.pluginName, row);
+    }
+    if (!last.size) return;
+    for (const plugin of await this.requireLoader().status(...this.args(args))) {
+      const row = last.get(plugin.name);
+      if (row?.plan?.sourceKind !== "scaffold" || row.apply?.action === "remove") continue;
+      if (row.apply?.appliedVersion === plugin.version) await linkHostModules(plugin.directory);
+    }
   }
 
   private async reconcileRow(
@@ -1944,6 +1991,7 @@ export class CreatorPipelineService extends Service {
     paths: { backupDir: string },
     previous: CreatorPluginStatus,
     wasEnabled: boolean,
+    linked: boolean,
     args: MaybeContextualArg<any>[]
   ): Promise<void> {
     try {
@@ -1962,6 +2010,7 @@ export class CreatorPipelineService extends Service {
       );
       if (restored) {
         await makeTreeWritable(restored.directory).catch(() => undefined);
+        if (linked) await linkHostModules(restored.directory);
       }
       if (wasEnabled && restored) {
         await this.setEnabled(loader, restored.name, true).catch(

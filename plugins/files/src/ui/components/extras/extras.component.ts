@@ -33,6 +33,11 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
+  DcfHarnessSettingsItemComponent,
+  harnessSettingsRowTheme,
+  harnessSettingsRowsClass,
+} from "@decaf-ts/harness-core/ui";
+import {
   FILES_EXTRAS,
   FILES_EXTRA_LABEL_KEYS,
   type FilesExtraId,
@@ -70,11 +75,19 @@ const STEP_KEYS: Readonly<Partial<Record<FilesExtraJob["state"], string>>> = {
   selector: "ngx-decaf-harness-files-extras",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfButtonComponent, DcfProgressComponent, DcfTranslatePipe],
+  imports: [
+    DcfButtonComponent,
+    DcfHarnessSettingsItemComponent,
+    DcfProgressComponent,
+    DcfTranslatePipe,
+  ],
   templateUrl: "./extras.component.html",
   styleUrl: "./extras.component.scss",
 })
 export class DcfHarnessFilesExtrasComponent implements IDecafComponent {
+  /** Theme of one settings item used as a list row, and of the list around the rows. */
+  protected readonly rowTheme = harnessSettingsRowTheme;
+  protected readonly rowsClass = harnessSettingsRowsClass;
   /** Tailwind class slots of the component. */
   readonly theme: IDcfHarnessFilesExtrasTheme = dcfHarnessFilesExtrasTheme;
   private readonly transport = inject(WORKSPACE_FILES_EXTRAS);

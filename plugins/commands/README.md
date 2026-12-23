@@ -7,8 +7,8 @@ Custom slash commands for the decaf harness: a command is a markdown file, typed
 - **Commands of the chat**: the files of `<harness home>/commands` and of `<workspace>/.harness/commands`. Each conversation
   lists the global ones and those of its workspace; both commands of one name can be used, and a typed name runs the
   one of the project first.
-- **Settings > Commands** (`/settings/commands`): create, edit, delete, switch, and import from Claude Code, Codex and OpenCode.
-- **Routes** under `/custom-commands`: list, `projects`, `file`, create, update, delete, `toggle`, `import/scan`, `import/run` and
+- **Settings > Commands** (`/settings/commands`): create, edit, delete, switch, preview, and import from Claude Code, Codex and OpenCode.
+- **Routes** under `/custom-commands`: list, `projects`, `file`, `source` (preview), create, update, delete, `toggle`, `import/scan`, `import/run` and
   `expand`. They answer `{ ok, value }` or `{ ok, error: { code, params } }`.
 - **Record** `CustomCommandRecord` (`harness_custom_commands`): the switch and the origin of a file, with no generated route.
 

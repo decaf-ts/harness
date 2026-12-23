@@ -1,9 +1,10 @@
 /**
  * @module harness-webhook/ui
  * @description Client entry of the webhook plugin (`@decaf-ts/harness-webhook/ui`).
- * @summary Exports the form model of the Webhooks settings page, the HTTP client
- * and the shared contracts. The shared settings card draws the page.
+ * @summary Exports the webhook tab of the Git settings page, its form model, the HTTP
+ * client and the shared contracts. The shared settings card draws the form.
  */
+export { WEBHOOK_SECTION } from "./helpers/settings-section";
 export {
   WebhookSettingsForm,
   webhookFormValues,

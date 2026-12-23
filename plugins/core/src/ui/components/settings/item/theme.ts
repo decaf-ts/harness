@@ -38,3 +38,21 @@ export const harnessSettingsItemTheme = {
   helper: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   control: "flex min-w-0 flex-col justify-center [&>*]:w-full",
 } as const satisfies IHarnessSettingsItemTheme;
+
+/**
+ * @description Theme of an item that is one row of a list: the text takes the width, the buttons and switch of the row
+ * stay on the right at their own size. Wrap the rows in a list with `harnessSettingsRowsClass`.
+ * @const harnessSettingsRowTheme
+ * @type {Partial<IHarnessSettingsItemTheme>}
+ * @memberOf module:harness-core/ui/components/settings/item/theme
+ */
+export const harnessSettingsRowTheme = {
+  root: "grid w-full grid-cols-1 items-center gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] border-b border-[var(--dcf-harness-color-border)] px-6 py-4",
+  control: "flex min-w-0 flex-wrap items-center justify-end gap-2",
+  // A description of a skill can be very long: two lines in the row, the whole text in the preview.
+  helper: `${harnessSettingsItemTheme.helper} line-clamp-2 break-words`,
+} as const satisfies Partial<IHarnessSettingsItemTheme>;
+
+/** Class of the list around item rows: no line after the last one. */
+export const harnessSettingsRowsClass =
+  "m-0 flex list-none flex-col p-0 [&>li:last-child_[data-testid=settings-item]]:border-b-0";

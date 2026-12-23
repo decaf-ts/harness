@@ -272,8 +272,6 @@ export {
   isValidProvider,
   looksLikeRawSecret,
 } from "./projects/scoping-validation";
-export { DcfHarnessSkillsSettingsComponent } from "./settings/harness-skills-settings/harness-skills-settings.component";
-export { SKILL_LIBRARY_TRANSPORT } from "./settings/harness-skills-settings/skill-library.transport";
 export { DcfHarnessModalComponent } from "./modal/harness-modal/harness-modal.component";
 export { DcfHarnessModalSectionComponent } from "./modal/harness-modal-section/harness-modal-section.component";
 export { DcfHarnessPathInputComponent } from "./path-input/harness-path-input/harness-path-input.component";

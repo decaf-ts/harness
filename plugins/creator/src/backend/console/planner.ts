@@ -7,8 +7,10 @@ import type {
   CreatorAction,
   CreatorPlan,
   CreatorPlanStep,
+  CreatorPluginParts,
   CreatorSourceKind,
 } from "./types.js";
+import { scaffoldLimits } from "./scaffold.js";
 
 /**
  * @description Validates a lowercase npm package name, scoped or unscoped.
@@ -79,6 +81,8 @@ export interface PlanInput {
   source?: string;
   /** Whether content is scaffolded, copied from a local source, or authored as files. */
   sourceKind: CreatorSourceKind;
+  /** Parts of a scaffolded plugin (included in `planHash`). */
+  parts?: CreatorPluginParts;
   /** Optional authored source files digest (included in `planHash`). */
   filesDigest?: string;
   /** Optional creation timestamp override, defaults to `Date.now()`. */
@@ -484,7 +488,7 @@ function stepsFor(
         : {
             id: "sandbox-build",
             title: "Scaffold the plugin package in an isolated sandbox workspace",
-            detail: "Package manifest, bundle entrypoint, and README are generated from the request.",
+            detail: "A plugin package in the current structure, its server side compiled, is generated from the request; no screen.",
           };
   if (action === "remove") {
     return [
@@ -595,8 +599,9 @@ export function buildPlan(
       : {}),
     sourceKind: input.sourceKind,
     ...(input.filesDigest ? { filesDigest: input.filesDigest } : {}),
+    ...(input.parts ? { parts: input.parts } : {}),
     summary: redactSecrets(
-      summaryFor(input.action, pluginName, input.sourceKind),
+      summaryFor(input.action, pluginName, input.sourceKind, input.parts),
       environment
     ),
     steps: stepsFor(input.action, input.sourceKind),
@@ -613,6 +618,7 @@ export function buildPlan(
         source: planWithoutHash.source,
         sourceKind: planWithoutHash.sourceKind,
         filesDigest: planWithoutHash.filesDigest,
+        parts: planWithoutHash.parts,
         prompt,
       })
     )
@@ -623,7 +629,8 @@ export function buildPlan(
 function summaryFor(
   action: CreatorAction,
   pluginName: string,
-  sourceKind: CreatorSourceKind
+  sourceKind: CreatorSourceKind,
+  parts?: CreatorPluginParts
 ): string {
   const origin =
     sourceKind === "local"
@@ -637,5 +644,6 @@ function summaryFor(
   if (action === "update") {
     return `Update plugin ${pluginName} ${origin}, then install it through the approval-gated loader.`;
   }
-  return `Add plugin ${pluginName} ${origin}, then install it through the approval-gated loader.`;
+  const added = `Add plugin ${pluginName} ${origin}, then install it through the approval-gated loader.`;
+  return parts ? `${added} ${scaffoldLimits(parts, false)}` : added;
 }

@@ -1,0 +1,8 @@
+@if (model(); as current) {
+  <ngx-decaf-renderer [tag]="form" [model]="current" [globals]="globals" [handlers]="handlers" />
+}
+@if (error()) {
+  <p [class]="theme.error" role="alert" data-testid="skills-preferences-error">
+    {{ "settings.skills.error" | translate }} {{ error() }}
+  </p>
+}

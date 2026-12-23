@@ -1,0 +1,70 @@
+{
+  "settings": {
+    "modlens": {
+      "id": {
+        "label": "Id"
+      },
+      "enabled": {
+        "label": "Ativado"
+      },
+      "allowRemoteImages": {
+        "label": "Imagens remotas"
+      },
+      "provider": {
+        "label": "Provedor preferido",
+        "description": "Tentado primeiro; o padrão segue a ordem abaixo.",
+        "default": "Padrão"
+      },
+      "model": {
+        "label": "Modelo preferido",
+        "description": "Vazio usa o modelo de cada provedor."
+      },
+      "timeoutMs": {
+        "label": "Tempo limite (ms)"
+      },
+      "maxImageBytes": {
+        "label": "Tamanho máximo da imagem (bytes)"
+      },
+      "providerOrder": {
+        "label": "Ordem dos provedores",
+        "description": "Nomes dos provedores separados por vírgula."
+      },
+      "geminiApiEnabled": {
+        "label": "Provedor Gemini API",
+        "description": "A chave de API continua no ambiente."
+      },
+      "openaiEnabled": {
+        "label": "Provedor OpenAI",
+        "description": "A chave de API continua no ambiente."
+      },
+      "anthropicEnabled": {
+        "label": "Provedor Anthropic",
+        "description": "A chave de API continua no ambiente."
+      },
+      "antigravityEnabled": {
+        "label": "Provedor Antigravity CLI"
+      },
+      "claudeCliEnabled": {
+        "label": "Provedor Claude CLI"
+      },
+      "toolName": {
+        "label": "Nome da ferramenta",
+        "description": "A skill incluída continua a chamá-la modlens_read_image."
+      },
+      "requiresApproval": {
+        "label": "Ferramenta pede aprovação"
+      },
+      "promptsEnabled": {
+        "label": "Seção de visão no prompt"
+      },
+      "skillsEnabled": {
+        "label": "Skill do Modlens"
+      }
+    },
+    "off": {
+      "about": {
+        "modlens": "Permite ao agente ler imagens por um modelo de visão."
+      }
+    }
+  }
+}

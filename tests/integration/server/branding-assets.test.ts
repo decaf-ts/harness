@@ -163,6 +163,12 @@ describe("branding asset routes", () => {
     );
   });
 
+  test("an empty upload is refused and the stored asset stays", async () => {
+    expect((await upload("logo", "image/png", base64OfSize(16))).status).toBe(200);
+    expect((await upload("logo", "image/png", "")).status).toBe(400);
+    expect((await fetch(`${baseUrl}/branding/logo`)).status).toBe(200);
+  });
+
   test("C36 unknown or unset branding targets answer 404", async () => {
     expect((await remove("logo")).status).toBe(204);
     expect((await remove("favicon")).status).toBe(204);

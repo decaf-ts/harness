@@ -20,22 +20,20 @@ wrapper class: the contribution is
 
 ## 1. Register the theme as data
 
-The default path is imperative registration in the backend entry:
+Register it in the `register` of the bundle:
 
 ```ts
-// src/backend/index.ts
+// src/backend/bundle.ts
 import type { BackendPluginContext } from "@decaf-ts/integrations/plugins";
 
-export function registerBackend(context: BackendPluginContext): void {
-  context.effect(
-    context.registerTheme({
-      kind: "theme",
-      id: "notes-dark",
-      name: "notes-dark",
-      stylesheets: ["./theme/notes-dark.css"],
-    })
-  );
-}
+export const notesBundle = {
+  name: "notes",
+  register(context: BackendPluginContext): void {
+    context.effect(
+      context.registerTheme({ kind: "theme", id: "notes-dark", name: "notes-dark", stylesheets: ["./theme/notes-dark.css"] })
+    );
+  },
+};
 ```
 
 The `@theme` decorator remains for compatibility and is equivalent:
@@ -98,7 +96,7 @@ A stylesheet reference is relative to the plugin package (`./theme/notes-dark.cs
 Prompt: *"Give the Notes panel a dark theme."*
 
 Add `theme/notes-dark.css` (section 4), register the theme as data in
-`src/backend/index.ts` (or add `@theme` on `NotesTheme`), rebuild. After enable,
+the bundle's `register` (or add `@theme` on `NotesTheme`), rebuild. After enable,
 `GET /plugins/ui-contributions` gains:
 
 ```json

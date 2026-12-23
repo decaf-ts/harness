@@ -13,5 +13,5 @@ export const chatMicButtonTheme = {
   disabled: 'cursor-not-allowed! opacity-50',
   enabled: '',
   tooltip:
-    'pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 hidden w-max max-w-64 -translate-x-1/2 rounded-md border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] px-3 py-1.5 text-xs text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)] group-hover:block group-focus-within:block',
+    'pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 hidden w-max max-w-64 -translate-x-1/2 rounded-md border border-gray-400 bg-gray-950 px-3 py-1.5 text-xs text-white [box-shadow:var(--dcf-harness-shadow-popover)] group-hover:block group-focus-within:block',
 } as const satisfies IChatMicButtonTheme;

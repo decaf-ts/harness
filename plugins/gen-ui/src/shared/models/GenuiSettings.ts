@@ -1,115 +1,136 @@
+/**
+ * @module harness-genui/shared/models/GenuiSettings
+ * @description The one model of the genui settings: what is stored and what the settings screen draws.
+ */
 import "reflect-metadata";
 import { pk, table } from "@decaf-ts/core";
-import { GENUI_SETTINGS_TABLE } from "../constants";
-import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
-import { uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { Model, type ModelArg, model } from "@decaf-ts/decorator-validation";
+import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
-import { GenuiEnvironment } from "../config";
-import { GENUI_LIMITS } from "../genui/runtime/limits";
+import { parseSelectOptions } from "@decaf-ts/harness-plugin-sdk/utils";
+import { GENUI_SETTINGS_TABLE } from "../constants";
 
+/** Id of the `@panel` of the settings section. */
 export const GENUI_SETTINGS_PANEL_ID = "genui.settings";
 
-/**
- * @description Primary key of the genui settings singleton row
- * @const GENUI_SETTINGS_ID
- * @type {string}
- * @category Plugins
- */
-export const GENUI_SETTINGS_ID = "genui";
-
-function fenceSectionLabel(): string {
-  const section = GenuiEnvironment.genui.fence.section;
-  return section === false ? "off" : section;
+/** Values of the settings, as stored and as the routes answer them. */
+export interface GenuiSettingsData {
+  id: string;
+  fenceSection: string;
+  fenceFeedback: boolean;
+  renderUi: boolean;
+  validate: boolean;
+  actions: boolean;
+  assets: boolean;
+  surface: boolean;
 }
 
+/** Primary key of the settings singleton row. */
+export const GENUI_SETTINGS_ID = "genui";
+
+/** What the form shows before the server answers. */
+export const DEFAULT_GENUI_SETTINGS: GenuiSettingsData = {
+  id: GENUI_SETTINGS_ID,
+  fenceSection: "full",
+  fenceFeedback: true,
+  renderUi: true,
+  validate: true,
+  actions: true,
+  assets: true,
+  surface: true,
+};
+
+/**
+ * @description Persisted genui settings (one singleton row)
+ * @summary The environment is in force until a row is saved.
+ * @param {ModelArg<GenuiSettings>} [data] - optional initial values.
+ * @class GenuiSettings
+ * @extends Model
+ * @category Plugins
+ */
+// The `@panel` feeds the catalogue of the server, where the settings page reads the title and the order of the section.
+// `decaf.plugin.settings` of package.json repeats them for when the plugin is off.
 @table(GENUI_SETTINGS_TABLE)
-@panel({
-  id: GENUI_SETTINGS_PANEL_ID,
-  slot: "sidebar",
-  title: "GenUI",
-  description: "Configure generative UI rendering and validation.",
-  order: 50,
-  weight: 1,
-  width: "md",
-  collapsible: true,
-  props: { modelId: "genui" },
-})
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-genui-settings-model" })
+@panel({ id: GENUI_SETTINGS_PANEL_ID, pluginId: "genui", slot: "sidebar.settings", title: "Gen UI", description: "Configure generative UI rendering and validation.", order: 6 })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-genui-settings-model" })
 @model()
 export class GenuiSettings extends Model {
+  static readonly description = "Persisted genui plugin settings.";
+
   constructor(data?: ModelArg<GenuiSettings>) {
     super(data);
+    // `Model` ignores what `super` gets: after this constructor, `@model()` writes the given `data`
+    // over the defaults and skips what is `undefined`.
+    Object.assign(this, DEFAULT_GENUI_SETTINGS);
   }
 
   /** Fixed singleton id; always {@link GENUI_SETTINGS_ID}. */
   @pk()
-  @uielement("ngx-decaf-crud-field", {
-    label: "Id",
-    hidden: ["create", "update", "read", "delete"],
-  })
-  id: string = GENUI_SETTINGS_ID;
+  @hidden()
+  @uielement("ngx-decaf-harness-settings-item", { label: "settings.genui.id.label" })
+  id!: string;
+
+  /** The switch of the plugin in the settings page; never stored. */
+  @uielement("ngx-decaf-harness-settings-item", { label: "settings.genui.enabled.label", switcher: true })
+  @prop()
+  enabled?: boolean;
 
   @prop()
-  @uielement("ngx-decaf-crud-field", {
-    label: "Fence section",
-    type: "text",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.genui.fenceSection.label",
+    helperText: "settings.genui.fenceSection.description",
+    type: "select",
+    startEmpty: false,
+    options: parseSelectOptions(["full", "minimal", "off"], { label: "settings.genui.fenceSections" }),
   })
-  fenceSection: string = fenceSectionLabel();
+  fenceSection!: string;
 
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "Fence feedback",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.genui.fenceFeedback.label",
+    helperText: "settings.genui.fenceFeedback.description",
     switcher: true,
   })
-  fenceFeedback: boolean = GenuiEnvironment.genui.fence.feedback;
+  fenceFeedback!: boolean;
 
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "Render UI tool",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.genui.renderUi.label",
+    helperText: "settings.genui.renderUi.description",
     switcher: true,
   })
-  renderUi: boolean = GenuiEnvironment.genui.tools.renderUi;
+  renderUi!: boolean;
 
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "Validate tool",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.genui.validate.label",
+    helperText: "settings.genui.validate.description",
     switcher: true,
   })
-  validate: boolean = GenuiEnvironment.genui.tools.validate;
+  validate!: boolean;
 
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "Action relay",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.genui.actions.label",
+    helperText: "settings.genui.actions.description",
     switcher: true,
   })
-  actions: boolean = GenuiEnvironment.genui.actions.enabled;
+  actions!: boolean;
 
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "Lazy assets",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.genui.assets.label",
+    helperText: "settings.genui.assets.description",
     switcher: true,
   })
-  assets: boolean = GenuiEnvironment.genui.assets.enabled;
+  assets!: boolean;
 
   @prop()
-  @uielement("ngx-decaf-checkbox", {
-    label: "HTTP surface",
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.genui.surface.label",
+    helperText: "settings.genui.surface.description",
     switcher: true,
   })
-  surface: boolean = GenuiEnvironment.genui.surface.enabled;
-
-  @prop()
-  @uielement("ngx-decaf-crud-field", {
-    label: "Max nodes",
-    type: "number",
-  })
-  maxNodes: number = GENUI_LIMITS.maxNodes;
-
-  @prop()
-  @uielement("ngx-decaf-crud-field", {
-    label: "Max depth",
-    type: "number",
-  })
-  maxDepth: number = GENUI_LIMITS.maxDepth;
+  surface!: boolean;
 }

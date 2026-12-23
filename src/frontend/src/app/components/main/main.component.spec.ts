@@ -22,6 +22,7 @@ import { FILES_FORM, FILES_SECTION } from '@decaf-ts/harness-files/ui';
 import { MenuService } from '../../services/menu.service';
 import { SettingsMenuComponent } from '../settings-menu/settings-menu.component';
 import { PROVIDERS_TRANSPORT } from '@decaf-ts/harness-providers/ui';
+import { SKILL_LIBRARY_TRANSPORT } from '@decaf-ts/harness-skills/ui';
 import { MainComponent } from './main.component';
 import { PLUGIN_SETTINGS, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
@@ -62,6 +63,8 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void; reje
 
 const branding = (heroHeadline: string) => generalSettingsValues({ heroHeadline, appTitle: 'Tab' });
 const workflow = (budget: string) => ({ potetoDefault: false, budget, checkpoint: {} });
+/** The Workflow section as the catalogue of the server lists it. */
+const WORKFLOW_SECTION = { pluginId: 'workflow', id: 'workflow.preferences', title: 'Workflow', order: 100, enabled: true };
 const files = (ignoreFiles: string[]) => ({ enabled: true, ignoreFiles, workspaceIgnoreFiles: [] });
 
 describe('settings form save', () => {
@@ -83,7 +86,7 @@ describe('settings form save', () => {
       saveFilesSetting: vi.fn().mockResolvedValue(undefined),
       pluginStatuses: vi.fn().mockResolvedValue([]),
       setPluginEnabled: vi.fn(),
-      uiContributions: vi.fn().mockResolvedValue({ settings: [] }),
+      uiContributions: vi.fn().mockResolvedValue({ settings: [WORKFLOW_SECTION] }),
       startCatalogStream: vi.fn((handlers: { onFrame: (frame: { channel: string }) => void }) => {
         catalogueFrame = () => handlers.onFrame({ channel: 'plugin.catalog' });
         return { controller: new AbortController(), ready: Promise.resolve() };
@@ -91,6 +94,14 @@ describe('settings form save', () => {
       // The sections ask the providers plugin over `fetch`, on this address.
       baseUrl: 'http://harness.test' as unknown as Mock,
     };
+    // The workflow plugin calls its route itself; a test that stubs `fetch` again leaves it out.
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/workflow/settings')) return new Response('', { status: 404 });
+      const answer = init?.method === 'PUT'
+        ? await api['updateWorkflowPreferences']?.(JSON.parse(init.body as string))
+        : await api['workflowPreferences']();
+      return new Response(JSON.stringify(answer ?? {}));
+    });
     preferences = {
       branding: vi.fn().mockReturnValue({}),
       saveGeneral: vi.fn().mockResolvedValue(undefined),
@@ -289,8 +300,8 @@ describe('settings form save', () => {
 
   describe('section of a plugin that is off', () => {
     const PLUGINS: Array<[string, string]> = [
-      ['hooks', 'hooks'], ['webhooks', 'webhook'], ['browser', 'browser'],
-      ['genui', 'genui'], ['memory', 'memory'], ['modlens', 'modlens'], ['git', 'git'],
+      ['hooks', 'hooks'], ['skills', 'skills'], ['browser', 'browser'],
+      ['genui', 'genui'], ['memory', 'memory'], ['modlens', 'modlens'],
       ['terminal', 'terminal'], ['workflow', 'workflow'],
     ];
     const status = (plugin: string, enabled: boolean) => ({ name: `@decaf-ts/harness-${plugin}`, id: plugin, enabled });
@@ -299,9 +310,11 @@ describe('settings form save', () => {
     it.each(PLUGINS)('shows the switch of %s and reads nothing', async (key, plugin) => {
       api['pluginStatuses'].mockResolvedValue([status(plugin, false)]);
       const terminal = { pluginId: 'terminal', id: 'terminal.settings', title: 'Terminal', enabled: false };
-      const git = { pluginId: 'git', id: 'git.settings', title: 'Git', enabled: false };
       const browser = { pluginId: 'browser', id: 'browser.settings', title: 'Browser', enabled: false };
-      api['uiContributions'].mockResolvedValue({ settings: [browser, git, terminal] });
+      const migrated = ['genui', 'memory', 'modlens'].map((pluginId) => (
+        { pluginId, id: `${pluginId}.settings`, title: pluginId, enabled: false }
+      ));
+      api['uiContributions'].mockResolvedValue({ settings: [browser, ...migrated, terminal, WORKFLOW_SECTION] });
       await TestBed.inject(Router).navigateByUrl(`/settings/${key}`);
       fixture = TestBed.createComponent(SettingsHostComponent);
       await until(() => expect(toggle()?.checked).toBe(false));
@@ -322,6 +335,7 @@ describe('settings form save', () => {
       api['pluginStatuses'].mockResolvedValue([status('workflow', true)]);
       toggle()!.click();
       await until(() => expect(field('budget')?.value).toBe('100'));
+      await until(() => expect(root().querySelector<HTMLInputElement>('input[name="enabled"]')?.checked).toBe(true));
       expect(api['setPluginEnabled']).toHaveBeenCalledWith('@decaf-ts/harness-workflow', true);
       expect(toggle()).toBeNull();
     });
@@ -839,7 +853,6 @@ describe('settings form save', () => {
     };
 
     beforeEach(() => {
-      vi.stubGlobal('fetch', async () => new Response('', { status: 404 }));
       api['pluginStatuses'].mockResolvedValue([{ ...FILES, enabled: true }]);
       api['workspaceSettings'].mockResolvedValue(workspaceSettingsValues({ workFolder: 'notes' }));
       api['openWithApps'] = vi.fn().mockResolvedValue({ apps: [] });
@@ -1149,9 +1162,10 @@ describe('settings form save', () => {
 
     it('leaves the other sections working when the catalogue cannot be read, and tries again on demand', async () => {
       api['uiContributions'].mockRejectedValue(new Error('catalogue down'));
-      await mount('workflow');
-      await until(() => expect(field('budget')?.value).toBe('100'));
-      expect(menu()).toContain('Workflow');
+      await mount('branding-form');
+      await until(() => expect(field('heroHeadline')?.value).toBe('Hello'));
+      expect(menu()).toContain('settings.menu.general');
+      expect(menu()).not.toContain('Workflow');
       expect(menu()).not.toContain('Shells');
 
       await TestBed.inject(Router).navigateByUrl('/settings/terminal');
@@ -1166,6 +1180,120 @@ describe('settings form save', () => {
     it('says that a section nobody lists was not found', async () => {
       await mount('terminal');
       await until(() => expect(root().querySelector('[data-testid="settings-not-found"]')).not.toBeNull());
+    });
+  });
+
+  describe('Git page with the webhooks tab', () => {
+    const git = (enabled: boolean) => ({ name: '@decaf-ts/harness-git', id: 'git', enabled });
+    const webhook = (enabled: boolean) => ({ name: '@decaf-ts/harness-webhook', id: 'webhook', enabled });
+    const panels = (): HTMLElement[] => [...root().querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    const tabs = (): HTMLElement[] => [...root().querySelectorAll<HTMLElement>('[role="tab"]')];
+    const off = (tab: number): Element | null => panels()[tab].querySelector('[data-testid="settings-off"]');
+    const source = (): HTMLInputElement | null => field('source');
+    const hooks = { enabled: false, source: 'primary', path: '/webhooks/github/primary', secretEnv: 'HOOK', maxBodyBytes: 2048 };
+    let send: Mock;
+
+    function states(gitOn: boolean, webhookOn: boolean): void {
+      api['pluginStatuses'].mockResolvedValue([git(gitOn), webhook(webhookOn)]);
+      api['uiContributions'].mockResolvedValue({
+        settings: [{ pluginId: 'git', id: 'git.settings', title: 'Git', order: 10, enabled: gitOn }],
+      });
+    }
+
+    async function mount(path: string): Promise<void> {
+      await TestBed.inject(Router).navigateByUrl(path);
+      fixture = TestBed.createComponent(SettingsHostComponent);
+      await until(() => expect(panels()).toHaveLength(2));
+    }
+
+    beforeEach(() => {
+      send = vi.fn(async (url: string) => {
+        if (url.endsWith('/webhooks/settings')) return new Response(JSON.stringify({ settings: hooks, rules: ['r1'] }));
+        if (url.endsWith('/ai/providers')) return new Response('[]');
+        return new Response(JSON.stringify({ worktreesPath: '.trees', commitAiEnabled: true, commitModel: 'default' }));
+      });
+      vi.stubGlobal('fetch', send);
+    });
+
+    const asked = (route: string): boolean => send.mock.calls.some(([url]) => String(url).endsWith(route));
+
+    it.each([
+      [true, true], [true, false], [false, true], [false, false],
+    ])('git %s and webhook %s: each tab shows its form or only its switch', async (gitOn, webhookOn) => {
+      states(gitOn, webhookOn);
+      await mount('/settings/git');
+      await until(() => {
+        expect(!!off(0)).toBe(!gitOn);
+        expect(!!off(1)).toBe(!webhookOn);
+        expect(!!panels()[0].querySelector('[data-name="worktreesPath"]')).toBe(gitOn);
+        expect(!!panels()[1].querySelector('[data-name="source"]')).toBe(webhookOn);
+      });
+      expect(panels().map((panel) => panel.hidden)).toEqual([false, true]);
+      expect(asked('/git/settings')).toBe(gitOn);
+      expect(asked('/webhooks/settings')).toBe(webhookOn);
+      expect(headings()).toEqual(['Git']);
+      expect(tabs().map((tab) => tab.textContent!.trim())).toEqual(['Git', 'settings.webhooks.tab']);
+      expect(TestBed.inject(MenuService).items()?.map(({ url }) => url)).not.toContain('/settings/webhooks');
+    });
+
+    it('/settings/webhooks opens the Git page on the webhooks tab', async () => {
+      states(true, true);
+      await mount('/settings/webhooks');
+      expect(TestBed.inject(Router).url).toBe('/settings/git#webhooks');
+      await until(() => expect(source()?.value).toBe('primary'));
+      expect(panels().map((panel) => panel.hidden)).toEqual([true, false]);
+    });
+
+    it('keeps what was typed in a tab, also after turning on and saving the other', async () => {
+      states(true, false);
+      await mount('/settings/git');
+      await until(() => expect(field('worktreesPath')?.value).toBe('.trees'));
+      const typed = field('worktreesPath')!;
+      type(typed, 'typed');
+      api['setPluginEnabled'].mockResolvedValue(webhook(true));
+      api['pluginStatuses'].mockResolvedValue([git(true), webhook(true)]);
+      tabs()[1].click();
+      panels()[1].querySelector<HTMLInputElement>('input[name="enabled"]')!.click();
+      await until(() => expect(source()?.value).toBe('primary'));
+      expect(api['setPluginEnabled']).toHaveBeenCalledWith('@decaf-ts/harness-webhook', true);
+      panels()[1].querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+      await until(() => expect(success).toHaveBeenCalledTimes(2));
+      expect(send.mock.calls.filter(([url, init]) => init?.method === 'PUT' && String(url).endsWith('/git/settings'))).toHaveLength(0);
+      tabs()[0].click();
+      await until(() => expect(panels()[0].hidden).toBe(false));
+      expect(field('worktreesPath')).toBe(typed);
+      expect(typed.value).toBe('typed');
+    });
+
+    it('turns the webhook plugin off from its tab, and keeps what was typed in the git one', async () => {
+      states(true, true);
+      await mount('/settings/git');
+      await until(() => expect(field('worktreesPath')?.value).toBe('.trees'));
+      await until(() => expect(source()?.value).toBe('primary'));
+      const typed = field('worktreesPath')!;
+      type(typed, 'typed');
+      const toggle = panels()[1].querySelector<HTMLInputElement>('input[name="enabled"]')!;
+      expect(toggle.checked).toBe(true);
+      api['setPluginEnabled'].mockResolvedValue(webhook(false));
+      api['pluginStatuses'].mockResolvedValue([git(true), webhook(false)]);
+      toggle.click();
+      await until(() => expect(success).toHaveBeenCalledTimes(1));
+      expect(api['setPluginEnabled']).toHaveBeenCalledWith('@decaf-ts/harness-webhook', false);
+      expect(field('worktreesPath')).toBe(typed);
+      expect(typed.value).toBe('typed');
+    });
+
+    it('moves the switch of the git tab when the plugin is turned off elsewhere, and keeps the text', async () => {
+      states(true, true);
+      await mount('/settings/git');
+      await until(() => expect(field('worktreesPath')?.value).toBe('.trees'));
+      const typed = field('worktreesPath')!;
+      type(typed, 'typed');
+      states(false, true);
+      catalogueFrame();
+      await until(() => expect(panels()[0].querySelector<HTMLInputElement>('input[name="enabled"]')!.checked).toBe(false));
+      expect(field('worktreesPath')).toBe(typed);
+      expect(typed.value).toBe('typed');
     });
   });
 
@@ -1199,6 +1327,28 @@ describe('settings form save', () => {
       expect(root().querySelector('[role="tablist"]')).not.toBeNull();
       expect(root().querySelector('[data-testid="settings-page-title"]')).toBeNull();
       expect(cards()).toEqual([]);
+    });
+  });
+
+  describe('skills settings', () => {
+    it('draws the preferences and the list again when the section is opened again', async () => {
+      const preferences = { catalogDescriptionMaxLength: 500, excludedSkills: [], customRoots: ['/a'], watch: true };
+      TestBed.overrideProvider(SKILL_LIBRARY_TRANSPORT, {
+        useValue: {
+          skillLibrary: vi.fn().mockResolvedValue([]),
+          skillPreferences: vi.fn().mockResolvedValue(preferences),
+        },
+      });
+      api['pluginStatuses'].mockResolvedValue([{ id: 'skills', name: '@decaf-ts/harness-skills', enabled: true }]);
+      for (let visit = 0; visit < 2; visit += 1) {
+        await TestBed.inject(Router).navigateByUrl('/settings/skills');
+        fixture = TestBed.createComponent(SettingsHostComponent);
+        await until(() => expect(root().querySelector<HTMLInputElement>('input[name="customRoots"]')?.value).toBe('/a'));
+        await until(() => expect(root().querySelector('[data-testid="skills-empty"]')).not.toBeNull());
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        fixture.destroy();
+        await TestBed.inject(Router).navigateByUrl('/settings/general');
+      }
     });
   });
 

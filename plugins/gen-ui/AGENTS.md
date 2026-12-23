@@ -87,9 +87,12 @@ parity map in `../../PARITY.md` current when this changes.
   `Service`; every public method takes trailing contextual args and resolves
   `logCtx(...)`. No `console.*`.
 - All failures are `BaseError` subclasses from `src/shared/errors.ts`.
-- The `@panel({ id: "genui.settings", slot: "sidebar", … })` decorator on
-  `GenuiSettings` is the plugin's client contribution; the loader v2 entry scan
-  publishes it to the server catalog. The `genuiBundle` escape hatch keeps the
+- Settings: one `@table` model, `GenuiSettings`, registered and saved by `harness-genui-settings`
+  through `GET`/`PUT /genui/settings`, which answer also while the plugin is off (`registerAlways`).
+  While no row is saved the `GENUI__...` environment is in force; once saved, the row wins for the
+  fields of the model. The screen is the `HarnessPlugin` of `src/ui` (form, texts en/pt), and
+  `decaf.plugin.settings` of `package.json` repeats the `@panel` of the model. `surface` needs a restart, or the plugin off and on.
+- The `genuiBundle` escape hatch keeps the
   non-metadata registrations (prompts, tools, skill provider, services,
   turn-stopping hook, controller) reversible through `ctx.effect`.
 - Config is `Environment.accumulate` under the `genui` group.

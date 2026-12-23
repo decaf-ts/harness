@@ -107,15 +107,22 @@ describe("plugin persistence model decoration metadata", () => {
     });
 
     it("resolves @uielement metadata and hides the primary key", () => {
-      expect(Model.uiElementOf(WorkflowPreferences, "potetoDefault")?.tag).toBe(
-        "ngx-decaf-checkbox"
-      );
-      expect(Model.uiElementOf(WorkflowPreferences, "id")?.tag).toBe(
-        "ngx-decaf-crud-field"
-      );
-      expect(
-        Model.uiElementOf(WorkflowPreferences, "id")?.props?.hidden
-      ).toEqual(["create", "update", "read", "delete"]);
+      for (const field of [
+        "id",
+        "enabled",
+        "potetoDefault",
+        "budget",
+        "restrictSubagentModels",
+        "checkpointContextPercent",
+        "checkpointTriggerTurns",
+        "checkpointRepeatTurns",
+        "updatedAt",
+      ]) {
+        expect(Model.uiElementOf(WorkflowPreferences, field as keyof WorkflowPreferences)?.tag).toBe(
+          "ngx-decaf-harness-settings-item"
+        );
+      }
+      expect(Model.uiIsHidden(WorkflowPreferences, "id")).toBe(true);
     });
   });
 });

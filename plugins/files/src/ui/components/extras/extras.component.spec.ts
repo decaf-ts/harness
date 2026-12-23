@@ -145,6 +145,16 @@ describe("DcfHarnessFilesExtrasComponent", () => {
     });
   });
 
+  it("each extra is a settings item with the button under the state on the control side", () => {
+    const item = find("files-extra-languages")!.querySelector('[data-testid="settings-item"]')!;
+    const [text, control] = Array.from(item.children);
+    expect(text.textContent).toContain("harness.files.extras.item.languages.name");
+    expect(text.textContent).toContain("registry.npmjs.org");
+    const state = control.querySelector('[data-testid="files-extra-state"]')!;
+    const install = control.querySelector('[data-testid="files-extra-install-languages"]')!;
+    expect(state.compareDocumentPosition(install) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("shows the failure reason of an install and offers it again", async () => {
     click("files-extra-install-word");
     job({ id: "word", state: "failed", code: "integrity" });

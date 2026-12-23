@@ -25,11 +25,11 @@ import {
   HarnessWorkspaceTopbarHostComponent,
 } from "@harness/ui";
 import { WorkspaceSidebarHostComponent } from "../../components/workspace-sidebar-host/workspace-sidebar-host.component";
-import { HarnessLayoutModel, uislot } from "@harness/slots";
+import { HarnessPageModel, uislot } from "@harness/slots";
 
 @uilayout("ngx-decaf-section", true, 1)
 @model()
-export class WorkspacePageModel extends HarnessLayoutModel {
+export class WorkspacePageModel extends HarnessPageModel {
   static ngxProviders = [HarnessWorkspaceChatComponent];
 
   constructor(args: ModelArg<WorkspacePageModel> = {}) {

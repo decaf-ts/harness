@@ -11,7 +11,6 @@ import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import type { WebhookSettingsResponse } from "../../shared/contracts.js";
 import { WebhookForbiddenError } from "../../shared/errors.js";
-import { normalizeWebhookSettings } from "../../shared/settings.js";
 import { WebhookRuntimeService } from "../services/WebhookRuntimeService.js";
 import { WebhookSettingsService } from "../services/WebhookSettingsService.js";
 import { decideWebhookAccess } from "./local-access.js";
@@ -55,10 +54,10 @@ export class WebhookSettingsController {
   settings(@Req() request?: WebhookHttpRequest): WebhookSettingsResponse {
     void this.context;
     this.assertLocal(request);
-    const runtime = runtimeService();
+    // Read from the store, not the runtime: this route also answers while the plugin is off.
     return {
-      settings: normalizeWebhookSettings(runtime.getSettings()),
-      rules: runtime.ruleIds(),
+      settings: Service.get<WebhookSettingsService>("harness-webhook-settings").snapshot(),
+      rules: runtimeService().ruleIds(),
     };
   }
 

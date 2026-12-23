@@ -36,6 +36,11 @@ only when the package name is in the plugin allowlist.
   scan publishes it to the server catalog and the client plane renders it from
   the shared model decoration. The settings model mirrors
   `WorkflowEnvironment.workflow` read-only.
+- The Settings > Workflow page is another model, the stored
+  `WorkflowPreferences` (`@panel` `workflow.preferences`, repeated in
+  `decaf.plugin.settings`), given as `settings` by `WorkflowPlugin`
+  (`src/ui/plugin.ts`) over `GET`/`PUT /workflow/settings`, which answer while
+  the plugin is off.
 - The imperative registrations (persisted models, three skill providers, tools,
   read-only guard, poteto prompt section, controller, SSE) stay in the
   `workflowBundle` escape hatch because they are not model metadata; each is

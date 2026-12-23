@@ -12,8 +12,10 @@
 - `options` (a list, or a function that gives one) go through `parseSelectOptions` of
   `@decaf-ts/harness-plugin-sdk/utils`: no option without a text, none repeated, a blank value is `default`.
 - In a template, it draws the control projected in it.
-- Inputs: `label`, `helperText` (text or translation key), `required` (mark only), `theme`,
-  `className`.
+- Inputs: `label`, `helperText` (text or translation key), `literal` (show both as given: a user's own names),
+  `required` (mark only), `theme`, `className`. `[itemText]` projects more lines under the helper.
+- A row of a list (Hooks, Skills, Commands): `[theme]="harnessSettingsRowTheme"`, inside a list with
+  `harnessSettingsRowsClass`.
 - Accessible name: after each render the row sets `aria-labelledby` and adds its helper to
   `aria-describedby` on the first control inside it, and points the label `for` at that control.
   A control with several focusable parts (the theme menus) names its own parts.

@@ -87,7 +87,12 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["id", "scope", "dialect", "path"],
+                "required": [
+                  "id",
+                  "scope",
+                  "dialect",
+                  "path"
+                ],
                 "properties": {
                   "id": {
                     "type": "string",
@@ -97,11 +102,17 @@
                   },
                   "scope": {
                     "type": "string",
-                    "enum": ["user", "project"]
+                    "enum": [
+                      "user",
+                      "project"
+                    ]
                   },
                   "dialect": {
                     "type": "string",
-                    "enum": ["claude-code", "codex"]
+                    "enum": [
+                      "claude-code",
+                      "codex"
+                    ]
                   },
                   "path": {
                     "type": "string",

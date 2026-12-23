@@ -82,92 +82,91 @@
     }
   </div>
   @if (!loading() && filtered().length) {
-    <ul [class]="theme.list" data-testid="skills-list">
+    <ul [class]="rowsClass + ' ' + theme.list" data-testid="skills-list">
       @for (row of filtered(); track row.name + row.dir) {
-        <li
-          [class]="theme.row"
-          data-testid="skills-row"
-          [attr.data-skill]="row.name"
-        >
-          <div [class]="theme.rowMain">
-            <h3 [class]="theme.rowTitle">{{ row.name }}</h3>
-            @if (row.description) {
-              <p [class]="theme.rowText">{{ row.description }}</p>
-            }
-            @if (row.error) {
-              <p [class]="theme.rowError">
-                {{
-                  (row.error === "source-missing"
-                    ? "settings.skills.rowSourceMissing"
-                    : "settings.skills.rowInvalidName"
-                  ) | translate
-                }}
-              </p>
-            }
-          </div>
-          <div
-            [class]="theme.rowControls"
-            role="group"
-            [attr.aria-label]="row.name"
+        <li data-testid="skills-row" [attr.data-skill]="row.name">
+          <ngx-decaf-harness-settings-item
+            [theme]="rowTheme"
+            [literal]="true"
+            [label]="row.name"
+            [helperText]="row.description"
           >
-            <ngx-decaf-checkbox
-              [for]="uid() + '-toggle-' + $index"
-              [name]="'skill-' + row.name"
-              [switcher]="true"
-              [label]="
-                row.enabled ? 'settings.skills.on' : 'settings.skills.off'
-              "
-              [className]="theme.toggle"
-              [checked]="row.enabled"
-              [disabled]="busy() || !!row.error"
-              data-testid="skills-toggle"
-              (changeEvent)="toggle(row)"
-            ></ngx-decaf-checkbox>
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [className]="theme.iconButton"
-              data-testid="skills-preview"
-              [ariaLabel]="
-                ('settings.skills.preview' | translate) + ' · ' + row.name
-              "
-              [disabled]="!row.content"
-              (clickEvent)="preview.set(row)"
+            <div itemText>
+              @if (row.error) {
+                <p [class]="theme.rowError">
+                  {{
+                    (row.error === "source-missing"
+                      ? "settings.skills.rowSourceMissing"
+                      : "settings.skills.rowInvalidName"
+                    ) | translate
+                  }}
+                </p>
+              }
+              @if (!row.dir) {
+                <p [class]="theme.muted">{{ "settings.skills.notInFolder" | translate }}</p>
+              }
+            </div>
+            <div
+              [class]="theme.rowControls"
+              role="group"
+              [attr.aria-label]="row.name"
             >
-              <ngx-decaf-icon name="eye" size="small" aria-hidden="true" />
-            </ngx-decaf-button>
-          </div>
+              <ngx-decaf-checkbox
+                [for]="uid() + '-toggle-' + $index"
+                [name]="'skill-' + row.name"
+                [switcher]="true"
+                label="settings.skills.enable"
+                [className]="theme.rowToggle"
+                [checked]="row.enabled"
+                [disabled]="busy() || !!row.error"
+                data-testid="skills-toggle"
+                (changeEvent)="toggle(row)"
+              ></ngx-decaf-checkbox>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.iconButton"
+                data-testid="skills-preview"
+                [ariaLabel]="
+                  ('settings.skills.preview' | translate) + ' · ' + row.name
+                "
+                [disabled]="!row.content"
+                (clickEvent)="preview.set(row)"
+              >
+                <ngx-decaf-icon name="eye" size="small" aria-hidden="true" />
+              </ngx-decaf-button>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.iconButton"
+                data-testid="skills-delete"
+                [ariaLabel]="
+                  ('settings.skills.delete' | translate) + ' · ' + row.name
+                "
+                [disabled]="busy() || !row.dir"
+                (clickEvent)="remove(row, $index)"
+              >
+                <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
+              </ngx-decaf-button>
+            </div>
+          </ngx-decaf-harness-settings-item>
         </li>
       }
     </ul>
   }
 </section>
 
-<ngx-decaf-harness-modal
+<ngx-decaf-harness-settings-preview
   [open]="!!preview()"
-  (openChange)="preview.set(null)"
-  [title]="
+  [heading]="
     ('settings.skills.preview' | translate) + ' · ' + (preview()?.name ?? '')
   "
-  [description]="preview()?.path"
-  [fullscreenToggle]="true"
-  size="large"
->
-  <pre [class]="theme.preview" data-testid="skills-source">{{
-    preview()?.content
-  }}</pre>
-  <div dcfModalFooter>
-    <ngx-decaf-button
-      type="button"
-      [unstyled]="true"
-      [className]="theme.button"
-      data-testid="skills-preview-close"
-      (clickEvent)="preview.set(null)"
-    >
-      {{ "settings.skills.close" | translate }}
-    </ngx-decaf-button>
-  </div>
-</ngx-decaf-harness-modal>
+  [path]="preview()?.path"
+  [content]="preview()?.content ?? ''"
+  closeLabel="settings.skills.close"
+  testId="skills-source"
+  (closed)="preview.set(null)"
+/>
 
 <ngx-decaf-harness-modal
   [(open)]="importOpen"

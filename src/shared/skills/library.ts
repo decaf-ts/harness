@@ -28,6 +28,8 @@ export interface SkillLibraryRow {
   /** Raw skill file, shown by the preview. */
   content: string;
   error?: SkillLibraryProblem;
+  /** The entry is a link: deleting it removes only the link. */
+  linked?: boolean;
 }
 
 /** One skill folder found under another agent's skills directory. */
@@ -74,6 +76,8 @@ export interface SkillLibraryTransport {
     mode: SkillImportMode,
     selections: SkillImportSelection[]
   ): Promise<{ results: SkillImportResult[]; rows: SkillLibraryRow[] }>;
+  /** Remove one skill of the global folder, by its entry name. */
+  deleteSkill(dir: string): Promise<SkillLibraryRow[]>;
   /** Stored `skills` preferences. */
   skillPreferences(): Promise<SkillPreferences>;
   saveSkillPreferences(preferences: SkillPreferences): Promise<void>;

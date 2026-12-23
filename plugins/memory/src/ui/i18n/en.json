@@ -1,0 +1,63 @@
+{
+  "settings": {
+    "memory": {
+      "id": {
+        "label": "Id"
+      },
+      "enabled": {
+        "label": "Enabled"
+      },
+      "workingEnabled": {
+        "label": "Working layer",
+        "description": "Include the working layer in the snapshot."
+      },
+      "projectEnabled": {
+        "label": "Project layer",
+        "description": "Include the project layer in the snapshot."
+      },
+      "crossSessionEnabled": {
+        "label": "Cross-session layer",
+        "description": "Include the cross-session layer in the snapshot."
+      },
+      "viewEnabled": {
+        "label": "View composition",
+        "description": "Compose a View each turn."
+      },
+      "snapshotEnabled": {
+        "label": "Snapshot rendering",
+        "description": "Put the runtime snapshot in the prompt."
+      },
+      "viewRoute": {
+        "label": "View route tool",
+        "description": "Register mnemon_view_route."
+      },
+      "viewAction": {
+        "label": "View action tool",
+        "description": "Register mnemon_view_action, which asks for approval."
+      },
+      "skillsEnabled": {
+        "label": "Memory skills",
+        "description": "Offer skills kept in memory. The skill version routes follow after a restart, or the plugin turned off and on."
+      },
+      "skillsEvolution": {
+        "label": "Skill evolution",
+        "description": "Allow renaming and merging memory skills."
+      },
+      "skillsCustomRoot": {
+        "label": "Custom skill root",
+        "description": "Folder with more skills, read only. Empty for none."
+      },
+      "maxProjectionCharacters": {
+        "label": "Max projection characters"
+      },
+      "maxSnapshotCharacters": {
+        "label": "Max snapshot characters"
+      }
+    },
+    "off": {
+      "about": {
+        "memory": "Keeps what the agent learned across turns and sessions."
+      }
+    }
+  }
+}

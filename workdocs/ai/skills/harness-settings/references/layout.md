@@ -2,7 +2,7 @@
 
 A screen with parts that work together: here, the providers as tabs, the form of the selected one and its models. For one form alone, give the model instead: [model](./model.md).
 
-A layout is a model too. It extends `HarnessLayoutModel` and fills positions with `@uichild` (a model of parts) or `@uislot` (one component). `HarnessLayoutModel` and `uislot` come from `@harness/slots`. It has no template and no logic. It lives in `src/ui/layout/` of the plugin, is exported from `src/ui/public-api.ts`, and the plugin gives its loader as `layout` (SKILL, section 2). No page class and no page file in `src/frontend`.
+A layout is a model too. It extends `HarnessLayoutModel` and fills positions with `@uislot`, which takes a model of parts or one component. `HarnessLayoutModel` and `uislot` come from `@harness/slots`. It has no template and no logic. It lives in `src/ui/layout/` of the plugin, is exported from `src/ui/public-api.ts`, and the plugin gives its loader as `layout` (SKILL, section 2). No page class and no page file in `src/frontend`.
 
 | Part of the example | File |
 |:--|:--|
@@ -30,14 +30,22 @@ property names of every model of a layout, the inner ones included. No `heading`
 | `bottom` | what follows the body in the same pane |
 | `footer` | the last line: a save notice |
 
-A layout overrides the positions it fills. A position that holds parts is one model (`@uichild`), and its parts take the
+A layout overrides the positions it fills. A position that holds parts is one model (`@uislot(Model)`), and its parts take the
 same six names. No model that only holds one child, except around a renderer (traps).
 
-**The slot is not the position.** The second argument of `@uislot` says who draws the component; the name of the property says where it goes.
+**`@uislot` fills a position, whatever it holds.** `@uislot(X, props?, options?)`; the name of the property says where it goes.
+With a width and no props write `@uislot(X, {}, { layout: 1 })`: after an `undefined` second argument, `{ layout: 1 }` is read as the props.
 
-| `@uislot(X, "main")` on any property | the engine draws it in this section, in the place of the property: always this one here, also on `top` or `footer` |
+| Declaration | What the engine draws, in the place of the property |
 |:--|:--|
-| `@uislot(X)` on any property but `main`, or another slot | without a second argument the slot is the property name: a region of the whole application (`shell.top`, ...), filled only by a routed page. In a settings section nothing is drawn |
+| `@uislot(Component, props?, { layout })` | the component; `props` are its inputs; the width defaults to `full` |
+| `@uislot(Model, props?, { layout })` | the model, as `@uichild(Model.name, tag of its @uilayout, props)`; the props of its `@uilayout` (`cols`, `gap`, `breakpoint`, `framed`, `className`) are kept and those given here win |
+
+The inner models extend `Model`. A routed page of the application extends `HarnessPageModel` instead: there only `main`
+is drawn, and every other position is a region of the whole application (`shell.top`, ...). Never use it in a plugin section.
+
+The old form (`@uichild` for a position, `@uislot(X, "main")`) still works; the commands, skills and hooks layouts still
+have it (TICKET-23-12-2026-03). Do not copy it.
 
 ## Skeleton to copy
 
@@ -45,7 +53,7 @@ same six names. No model that only holds one child, except around a renderer (tr
 
 ```ts
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
-import { uichild, uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
+import { uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
 import { DcfCrudFieldComponent, DcfRendererComponent, DcfSectionComponent } from "@decaf-ts/for-angular";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
 import { DcfHarnessExampleListComponent } from "../components/list/list.component";
@@ -82,7 +90,7 @@ export class ExampleFormModel extends Model {
     super(args);
   }
 
-  @uislot(DcfRendererComponent, "main", { model: new ExampleRecord() })
+  @uislot(DcfRendererComponent, { model: new ExampleRecord() })
   main!: string;
 }
 
@@ -94,10 +102,10 @@ export class ExampleBodyModel extends Model {
     super(args);
   }
 
-  @uislot(DcfHarnessExampleListComponent, "main", undefined, { layout: 1 })
+  @uislot(DcfHarnessExampleListComponent, {}, { layout: 1 })
   left!: string;
 
-  @uichild(ExampleFormModel.name, "ngx-decaf-section", { col: 3, breakpoint: "medium" })
+  @uislot(ExampleFormModel, { col: 3, breakpoint: "medium" })
   main!: string;
 }
 
@@ -111,10 +119,10 @@ export class ExampleLayoutModel extends HarnessLayoutModel {
     super(args);
   }
 
-  @uichild(ExampleHeadingModel.name, "ngx-decaf-section", { flexMode: true, breakpoint: "medium" })
+  @uislot(ExampleHeadingModel, { flexMode: true, breakpoint: "medium" })
   override top!: string;
 
-  @uichild(ExampleBodyModel.name, "ngx-decaf-section", {
+  @uislot(ExampleBodyModel, {
     framed: true,
     cols: 4,
     breakpoint: "medium",
@@ -133,28 +141,28 @@ From `ProvidersLayoutModel.ts`, without imports, constructors, the heading (as i
 @uilayout("ngx-decaf-section", 1)
 @model()
 export class ProviderDetailModel extends Model {
-  @uislot(DcfHarnessProvidersPaneComponent, "main", { part: "header" })
+  @uislot(DcfHarnessProvidersPaneComponent, { part: "header" })
   top!: string;
 
-  @uichild(ProviderFormModel.name, "ngx-decaf-section", { breakpoint: "medium" })
+  @uislot(ProviderFormModel, { breakpoint: "medium" })
   main?: ProviderFormModel;
 
-  @uislot(DcfHarnessProvidersModelsComponent, "main")
+  @uislot(DcfHarnessProvidersModelsComponent)
   bottom!: string;
 
-  @uislot(DcfHarnessProvidersPaneComponent, "main", { part: "status" })
+  @uislot(DcfHarnessProvidersPaneComponent, { part: "status" })
   footer!: string;
 }
 
 @uilayout("ngx-decaf-section", 4)
 @model()
 export class ProvidersBodyModel extends Model {
-  @uislot(DcfHarnessProvidersListComponent, "main", undefined, { layout: 1 })
+  @uislot(DcfHarnessProvidersListComponent, {}, { layout: 1 })
   left!: string;
 
-  // The width goes on the `@uichild`: this model is drawn under `main`, and there the engine hands a
-  // `@uilayoutprop` of `main` to the first part instead of this one.
-  @uichild(ProviderDetailModel.name, "ngx-decaf-section", { breakpoint: "medium", col: 3 })
+  // The width goes in the props, not in a `@uilayoutprop`: this model is drawn under `main`, and there
+  // the engine hands a `@uilayoutprop` of `main` to the first part instead of this one.
+  @uislot(ProviderDetailModel, { breakpoint: "medium", col: 3 })
   main!: string;
 }
 
@@ -173,13 +181,12 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
     DcfHarnessProvidersModelsComponent,
   ];
 
-  @uichild(ProvidersHeadingModel.name, "ngx-decaf-section", { flexMode: true, breakpoint: "medium" })
+  @uislot(ProvidersHeadingModel, { flexMode: true, breakpoint: "medium" })
   override top!: string;
 
-  // A `@uichild` replaces the class props of the linked model, so the frame and the columns are
-  // declared here. `theme.layout` reaches the grid: the library divider, in the border colour of the
+  // The frame and the columns of this position. `theme.layout` reaches the grid: the library divider, in the border colour of the
   // theme (its own colour is a fixed light grey).
-  @uichild(ProvidersBodyModel.name, "ngx-decaf-section", {
+  @uislot(ProvidersBodyModel, {
     framed: true,
     cols: 4,
     breakpoint: "medium",
@@ -191,12 +198,10 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
 }
 ```
 
-**Trap:** `@uichild` replaces the class props of the linked model, so `cols`, `breakpoint`, `gap`, `framed` and `className`
-are declared on the `@uichild`; those of `@uilayout` on the child model are lost. The default breakpoint is
-`large` (a window of 992px).
-
-**Trap:** the names repeat from a model to its parts, and the engine then loses a `@uilayoutprop` on a `@uichild`: in a
-model drawn under `main`, the one of its own `main` goes to its first part. Give the width in the `@uichild` (`col: 3`).
+**Trap:** the names repeat from a model to its parts, and the engine then hands a `@uilayoutprop` to the wrong one: in a
+model drawn under `main`, the one of its own `main` goes to its first part. `@uislot` writes the width in the props, so
+give it as `{ layout: 3 }` or `col: 3`, never as a `@uilayoutprop` on the same property (it has no effect on a component).
+The default breakpoint is `large` (a window of 992px).
 
 **Trap:** the `className` of a section stays on the section. The classes of its grid, as the library line between the columns
 (`dcf-grid-divider`, a fixed light colour: give it the border colour of the theme), go in `theme.layout`.
@@ -205,8 +210,7 @@ model drawn under `main`, the one of its own `main` goes to its first part. Give
 
 ## Traps of the engine
 
-- A renderer that draws a model (`@uislot(DcfRendererComponent, "main", { model })`) goes alone in its own section: the parts declared after it in the same layout are drawn a second time, outside it.
-- A slot declared on a subclass of `HarnessLayoutModel` can show in its other subclasses: the inner models extend `Model`.
+- A renderer that draws a model (`@uislot(DcfRendererComponent, { model })`) goes alone in its own section: the parts declared after it in the same layout are drawn a second time, outside it.
 
 ## Forms, windows, shared state
 

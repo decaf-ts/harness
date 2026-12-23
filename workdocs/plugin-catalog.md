@@ -37,7 +37,7 @@ DeepSeek harness and are the heaviest plugins in the tree.
 | `plugins/memory` | Composable layered memory: working, project, and cross-session layers, a provider registry, View/Route/Action receipts, prompt assembly, and memory-backed skills. |
 | `plugins/modlens` | The vision bridge: typed image evidence from local files and SSRF-guarded remote URLs through inline API providers or agent CLIs, provider failover, and the modlens skill. |
 | `plugins/hooks` | Claude Code and Codex command hooks: lifecycle bridge on the core agent/tool seams, sandboxed runner, sha256 project-file trust, local-only `/hooks` routes and the Hooks settings section. |
-| `plugins/webhook` | Signed GitHub webhook ingress: raw-body HMAC verification on `POST /webhooks/github/<segment>`, fire-and-forget session-creating rules, local-only `/webhooks/settings` and the Webhooks settings section. |
+| `plugins/webhook` | Signed GitHub webhook ingress: raw-body HMAC verification on `POST /webhooks/github/<segment>`, fire-and-forget session-creating rules, local-only `/webhooks/settings` and the webhooks tab of the Git settings page. |
 
 ## Creator and document tooling
 
@@ -68,7 +68,7 @@ DeepSeek harness and are the heaviest plugins in the tree.
 
 | Package | What it adds |
 |:--|:--|
-| `plugins/browser` | The browser plugin (dsh `skt-browser` port, round 1): shared browser contracts (settings model, defaults/validator, URL policy, permissions, frame/event protocol) and the live `BrowserPanelComponent` registered as `browser.panel` (`order: 100`) in the Workspace right-panel registry (`src/frontend/src/app/plugins/browser-panel.registration.ts`) plus the Browser settings entry; no Chromium backend yet. |
+| `plugins/browser` | The browser plugin (dsh `skt-browser` port, round 1): shared browser contracts (settings model, defaults/validator, URL policy, permissions, frame/event protocol) and the live `BrowserPanelComponent` registered as `browser.panel` (`order: 100`) in the Workspace right-panel registry (`plugins/browser/src/ui/panels.ts`) plus the Browser settings entry; no Chromium backend yet. |
 | `plugins/commands` | Custom slash commands, on by default: the command files of the user and of each workspace, their switches, the import from Claude Code, Codex and OpenCode, the `/custom-commands` routes and the Commands section of the settings. |
 | `plugins/providers` | User-managed OpenAI-compatible LLM providers: a settings layout, persisted provider catalog, REST controller, lifecycle service, and an SSRF-guarded connection test — plus the CLIs installed on this computer (`claude` today) as providers, with their profiles, models and quota. |
 | `plugins/rewind` | Conversation rewind: `POST /sessions/:id/rewind` retracts a user message, forks the completed-turn prefix into a child session, archives the source, and records a `session/rewind` event without losing the old conversation. |

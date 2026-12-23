@@ -62,5 +62,3 @@ export class BrowserSettings extends Model {
 ## Registration
 
 The bundle registers the model and closes its generated routes when the row has checks only the service makes: skill `harness-plugin`, `references/persistence.md`.
-
-Old, do not copy: `WebhookSettingsForm` still declares `crud-field` and `hidden: [...]`.

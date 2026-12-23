@@ -50,6 +50,7 @@ function makeTransport(
     create: vi.fn().mockResolvedValue({ id: "global:new" }),
     update: vi.fn().mockResolvedValue(undefined),
     delete: vi.fn().mockResolvedValue(undefined),
+    source: vi.fn().mockResolvedValue({ id: "global:beta", path: "/c/beta.md", content: "beta SOURCE" }),
     toggle: vi.fn().mockResolvedValue(undefined),
     scan: vi.fn().mockResolvedValue([
       {
@@ -234,6 +235,42 @@ describe("commands section of the settings", () => {
     refresh.click();
     await settle();
     expect(transport.list).toHaveBeenCalledTimes(2);
+  });
+
+  it("previews any row, deletes once the user accepts, and keeps the focus in the list", async () => {
+    const rows = [row("alpha"), row("beta", { reserved: true, origin: "copy" }), row("gamma", { origin: "symlink" })];
+    const transport = await open(makeTransport(rows));
+    const trash = (): HTMLButtonElement[] =>
+      all('[data-testid="commands-row-delete"] button') as HTMLButtonElement[];
+    // only a file that is not ours and that a built-in command overrides has no delete
+    expect(trash().map((button) => button.disabled)).toEqual([false, true, false]);
+    expect(all('[data-testid="commands-row"]')[1].textContent).toContain("A built-in command owns this name");
+
+    await click(all('[data-testid="commands-preview"]')[1]);
+    expect(transport.source).toHaveBeenCalledWith("global:beta");
+    expect(byId("commands-source")!.textContent).toContain("beta SOURCE");
+    await click(byId("commands-source-close"));
+    expect(byId("commands-source")).toBeNull();
+
+    // The library window of the confirmation is stood in for.
+    const component = fixture.debugElement.query(By.css("ngx-decaf-harness-commands-list"))
+      .componentInstance as unknown as { confirmDelete: (linked?: boolean) => Promise<boolean> };
+    component.confirmDelete = vi.fn(async () => false);
+    await click(all('[data-testid="commands-row-delete"]')[2]);
+    expect(component.confirmDelete).toHaveBeenCalledWith(true);
+    expect(transport.delete).not.toHaveBeenCalled();
+    await until(() => expect(document.activeElement).toBe(trash()[2]));
+
+    component.confirmDelete = async () => true;
+    transport.list.mockResolvedValue({ commands: rows.slice(1), diagnostics: [] });
+    await click(all('[data-testid="commands-row-delete"]')[0]);
+    expect(transport.delete).toHaveBeenCalledWith("global:alpha");
+    // the next row cannot be deleted, so the one after it takes the focus
+    await until(() => expect(document.activeElement).toBe(trash()[1]));
+
+    transport.list.mockResolvedValue({ commands: [], diagnostics: [] });
+    await click(all('[data-testid="commands-row-delete"]')[1]);
+    await until(() => expect(document.activeElement).toBe(search()));
   });
 
   it("switches a command and re-reads the rows", async () => {

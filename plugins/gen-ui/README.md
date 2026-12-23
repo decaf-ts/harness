@@ -161,3 +161,11 @@ This project is licensed under the [GNU Affero General Public License v3.0 (AGPL
 
 By developers, for developers...
 
+
+## Settings
+
+Settings: one `@table` model, `GenuiSettings`, registered and saved by `harness-genui-settings`
+through `GET`/`PUT /genui/settings`, which answer also while the plugin is off (`registerAlways`).
+While no row is saved the `GENUI__...` environment is in force; once saved, the row wins for the
+fields of the model. The screen is the `HarnessPlugin` of `src/ui` (form, texts en/pt), and
+`decaf.plugin.settings` of `package.json` repeats the `@panel` of the model. `surface` needs a restart, or the plugin off and on.

@@ -7,7 +7,7 @@ import "reflect-metadata";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
-import { ModelService } from "@decaf-ts/core";
+import { ModelService, Service } from "@decaf-ts/core";
 import { bootstrapHarnessServer } from "../../../../lib/esm/backend/server/bootstrap.js";
 
 const [phase, workspaceDir] = process.argv.slice(2);
@@ -19,7 +19,7 @@ const server = await bootstrapHarnessServer({
   pluginRoots: [],
   // The dummy is found only by its folder (`decaf.plugin.reference`); the list replaces the own search of the server.
   pluginDirs: readdirSync("plugins").map((name) => join(process.cwd(), "plugins", name)),
-  enabledPlugins: ["webhook", "hooks", "git", "core", "dummy"].map((id) => `@decaf-ts/harness-${id}`),
+  enabledPlugins: ["webhook", "hooks", "git", "core", "dummy", "genui", "memory", "modlens"].map((id) => `@decaf-ts/harness-${id}`),
 });
 await server.listen();
 const base = `http://127.0.0.1:${server.app.getHttpServer().address().port}`;
@@ -80,6 +80,32 @@ async function writeOldGroup(catalogDescriptionMaxLength) {
 }
 
 const out = {};
+/** The settings in force, then every answer of the routes, around a bad value, a save and the switch. */
+const PLUGIN_SETTINGS = {
+  genui: {
+    bad: { fenceSection: "nope" },
+    change: { renderUi: false, fenceFeedback: true },
+    tool: "validate_decaf_ui",
+  },
+  memory: {
+    bad: { maxSnapshotCharacters: -1 },
+    change: { viewRoute: true, skillsCustomRoot: "" },
+    tool: "mnemon_view_action",
+  },
+  modlens: {
+    bad: { toolName: "todo_read" },
+    change: { toolName: "kept_read_image", allowRemoteImages: false, model: "" },
+    tool: "kept_read_image",
+  },
+};
+/** Saves with the plugin on: the tools follow at once, also on a second save. */
+const LIVE = {
+  genui: [{ renderUi: false }, ["render_ui"]],
+  memory: [{ viewRoute: true }, ["mnemon_view_route"]],
+  modlens: [{ toolName: "live_read_image" }, ["live_read_image", "modlens_read_image"]],
+};
+const hasTool = (name) => Service.get("harness-tools").has(name);
+const toggle = async (id, action) => { const r = await call(`/plugins/${encodeURIComponent(`@decaf-ts/harness-${id}`)}/${action}`, "POST", {}); return r.status; };
 async function item(name, task) {
   try {
     out[name] = await task();
@@ -93,6 +119,24 @@ const workspaceId =
 const git = `/workspaces/${workspaceId}/git`;
 
 if (phase === "save") {
+  for (const [id, { bad, change, tool }] of Object.entries(PLUGIN_SETTINGS)) {
+    await item(id, async () => {
+      const path = `/${id}/settings`;
+      const initial = (await call(path)).body;
+      const invalid = (await call(path, "PUT", bad)).status;
+      const unknown = (await call(path, "PUT", { apiKey: "x" })).status;
+      const unchanged = (await call(path)).body;
+      const [patch, tools] = LIVE[id];
+      const before = tools.map(hasTool);
+      const statuses = [(await call(path, "PUT", patch)).status, (await call(path, "PUT", patch)).status];
+      const live = { before, statuses, after: tools.map(hasTool) };
+      const off = await toggle(id, "disable");
+      const saved = await call(path, "PUT", change);
+      const whileOff = hasTool(tool);
+      const on = await toggle(id, "enable");
+      return { live, initial, invalid, unknown, unchanged, off, saved: saved.status, whileOff, on, tool: hasTool(tool), answer: saved.body };
+    });
+  }
   await item("webhook", async () => ({
     invalid: (await call("/webhooks/settings", "POST", { ...WEBHOOK, secretEnv: "not a name" })).status,
     unknown: (await call("/webhooks/settings", "POST", { ...WEBHOOK, secret: "value" })).status,
@@ -128,6 +172,9 @@ if (phase === "save") {
 }
 
 if (phase === "read") {
+  for (const [id, { tool }] of Object.entries(PLUGIN_SETTINGS)) {
+    await item(id, async () => ({ settings: (await call(`/${id}/settings`)).body, tool: hasTool(tool), generated: (await call(`/harness-${id}-settings/${id}`)).status }));
+  }
   await item("webhook", async () => (await call("/webhooks/settings")).body?.settings);
   await item("hooks", async () => (await call("/hooks/sources")).body?.settings);
   await item("skills", async () => (await call("/settings")).body?.values?.skills);

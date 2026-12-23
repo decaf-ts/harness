@@ -1,0 +1,63 @@
+{
+  "settings": {
+    "memory": {
+      "id": {
+        "label": "Id"
+      },
+      "enabled": {
+        "label": "Ativado"
+      },
+      "workingEnabled": {
+        "label": "Camada de trabalho",
+        "description": "Inclui a camada de trabalho no snapshot."
+      },
+      "projectEnabled": {
+        "label": "Camada de projeto",
+        "description": "Inclui a camada de projeto no snapshot."
+      },
+      "crossSessionEnabled": {
+        "label": "Camada entre sessões",
+        "description": "Inclui a camada entre sessões no snapshot."
+      },
+      "viewEnabled": {
+        "label": "Composição de View",
+        "description": "Compõe uma View a cada turno."
+      },
+      "snapshotEnabled": {
+        "label": "Snapshot no prompt",
+        "description": "Coloca o snapshot no prompt."
+      },
+      "viewRoute": {
+        "label": "Ferramenta de consulta",
+        "description": "Registra mnemon_view_route."
+      },
+      "viewAction": {
+        "label": "Ferramenta de ação",
+        "description": "Registra mnemon_view_action, que pede aprovação."
+      },
+      "skillsEnabled": {
+        "label": "Skills da memória",
+        "description": "Oferece as skills guardadas na memória. As rotas de versões de skill só mudam ao reiniciar, ou ao desligar e ligar o plugin."
+      },
+      "skillsEvolution": {
+        "label": "Evolução de skills",
+        "description": "Permite renomear e unir skills da memória."
+      },
+      "skillsCustomRoot": {
+        "label": "Pasta extra de skills",
+        "description": "Pasta com mais skills, somente leitura. Vazio para nenhuma."
+      },
+      "maxProjectionCharacters": {
+        "label": "Máximo de caracteres da projeção"
+      },
+      "maxSnapshotCharacters": {
+        "label": "Máximo de caracteres do snapshot"
+      }
+    },
+    "off": {
+      "about": {
+        "memory": "Guarda o que o agente aprendeu entre turnos e sessões."
+      }
+    }
+  }
+}

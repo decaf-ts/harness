@@ -75,6 +75,8 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   readonly label = input("");
   /** Helper text or translation key. */
   readonly helperText = input<string | undefined>();
+  /** Shows label and helper as given, never as translation keys: for the name and text of a user's item. */
+  readonly literal = input(false);
   /** Whether the label carries the required mark. */
   readonly required = input(false);
   /** Caller-provided classes joined to the row. */

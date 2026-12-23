@@ -239,6 +239,26 @@ async function registerConsole(
         });
       });
     context.effect(() => pipeline.reset());
+    // A failed update of the loader restores a scaffold without its link: put it back before the next restart.
+    const { bus } = context as unknown as {
+      bus?: { register(event: string, mode: "emit", handler: () => Promise<void>, ...args: unknown[]): () => void };
+    };
+    if (bus) {
+      context.effect(
+        bus.register(
+          "plugin.catalog",
+          "emit",
+          () =>
+            pipeline.relink().catch((error: unknown) => {
+              log.warn("Creator could not link a scaffolded plugin again", {
+                error: error instanceof Error ? error.message : String(error),
+              });
+            }),
+          context.context,
+          { description: "Links a scaffolded plugin again after a failed update of the loader." }
+        )
+      );
+    }
     for (const model of [CreatorRequest, CreatorAuditEvent]) {
       context.effect(surface.registerModel.call(context, model));
     }

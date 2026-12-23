@@ -93,6 +93,13 @@ export interface CustomCommandDetail {
   readonly prompt: string;
 }
 
+/** The file of one listed command, for the preview. */
+export interface CustomCommandSource {
+  readonly id: string;
+  readonly path: string;
+  readonly content: string;
+}
+
 /** Fields of a new command. */
 export interface CustomCommandCreate {
   readonly scope: CustomCommandScope;

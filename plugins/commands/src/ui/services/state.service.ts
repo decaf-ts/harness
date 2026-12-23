@@ -15,6 +15,7 @@ import type {
   CustomCommandProject,
   CustomCommandRow,
   CustomCommandScope,
+  CustomCommandSource,
 } from "../../shared/types.js";
 import { CustomCommandsRequestError } from "../transport/client";
 import { COMMANDS_TRANSPORT } from "../transport/token";
@@ -69,6 +70,10 @@ export class DcfHarnessCommandsService {
   readonly form = signal<OpenForm | null>(null);
   readonly formErrors = signal<FormErrors>({});
   readonly importing = signal<OpenImport | null>(null);
+  /** The open preview. */
+  readonly preview = signal<(CustomCommandSource & { readonly name: string }) | null>(null);
+  /** Translated failure of an action on a row. */
+  readonly actionError = signal("");
 
   /** Options of the scope selectors. */
   readonly scopeOptions = computed(() => [
@@ -96,6 +101,8 @@ export class DcfHarnessCommandsService {
     this.rows.set([]);
     this.form.set(null);
     this.importing.set(null);
+    this.preview.set(null);
+    this.actionError.set("");
     return this.load();
   }
 
@@ -192,6 +199,28 @@ export class DcfHarnessCommandsService {
       await this.load();
     } catch (error) {
       this.formErrors.set({ general: this.messageOf(error) });
+    }
+  }
+
+  /** Reads the file of a row and opens the preview. */
+  async openPreview(row: CustomCommandRow): Promise<void> {
+    this.actionError.set("");
+    try {
+      this.preview.set({ ...(await this.transport.source(row.id)), name: row.name });
+    } catch (error) {
+      this.actionError.set(this.messageOf(error));
+    }
+  }
+
+  /** Deletes the command of a row, once the user accepted it. */
+  async removeRow(row: CustomCommandRow, confirm: () => Promise<boolean>): Promise<void> {
+    this.actionError.set("");
+    try {
+      if (!(await confirm())) return;
+      await this.transport.delete(row.id);
+      await this.load();
+    } catch (error) {
+      this.actionError.set(this.messageOf(error));
     }
   }
 

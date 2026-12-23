@@ -44,6 +44,8 @@ tools, skill provider, controller, and bundle, and `src/ui/` exposes the shared
 decorated models to the client contribution plane. The `@panel`-decorated
 `WorkflowSettings` model contributes the `workflow.settings` sidebar panel
 through loader v2; the imperative registrations remain in `workflowBundle`.
+Settings > Workflow draws the stored `WorkflowPreferences` row, declared by
+`WorkflowPlugin` in `src/ui/plugin.ts`.
 
 ## What it provides
 

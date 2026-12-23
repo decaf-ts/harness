@@ -1,0 +1,70 @@
+{
+  "settings": {
+    "modlens": {
+      "id": {
+        "label": "Id"
+      },
+      "enabled": {
+        "label": "Enabled"
+      },
+      "allowRemoteImages": {
+        "label": "Remote images"
+      },
+      "provider": {
+        "label": "Preferred provider",
+        "description": "Tried first; the default follows the order below.",
+        "default": "Default"
+      },
+      "model": {
+        "label": "Preferred model",
+        "description": "Empty uses the model of each provider."
+      },
+      "timeoutMs": {
+        "label": "Timeout (ms)"
+      },
+      "maxImageBytes": {
+        "label": "Max image bytes"
+      },
+      "providerOrder": {
+        "label": "Provider order",
+        "description": "Provider names separated by commas."
+      },
+      "geminiApiEnabled": {
+        "label": "Gemini API provider",
+        "description": "The API key stays in the environment."
+      },
+      "openaiEnabled": {
+        "label": "OpenAI provider",
+        "description": "The API key stays in the environment."
+      },
+      "anthropicEnabled": {
+        "label": "Anthropic provider",
+        "description": "The API key stays in the environment."
+      },
+      "antigravityEnabled": {
+        "label": "Antigravity CLI provider"
+      },
+      "claudeCliEnabled": {
+        "label": "Claude CLI provider"
+      },
+      "toolName": {
+        "label": "Tool name",
+        "description": "The bundled skill still calls it modlens_read_image."
+      },
+      "requiresApproval": {
+        "label": "Tool requires approval"
+      },
+      "promptsEnabled": {
+        "label": "Vision prompt section"
+      },
+      "skillsEnabled": {
+        "label": "Modlens skill"
+      }
+    },
+    "off": {
+      "about": {
+        "modlens": "Lets the agent read images through a vision model."
+      }
+    }
+  }
+}

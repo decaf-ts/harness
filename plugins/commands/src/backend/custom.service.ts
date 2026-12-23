@@ -30,6 +30,7 @@ import {
 import type {
   CustomCommandCreate,
   CustomCommandDetail,
+  CustomCommandSource,
   CustomCommandDiagnostic,
   CustomCommandExpansion,
   CustomCommandHarness,
@@ -238,6 +239,34 @@ export class CustomCommandService extends Service {
   }
 
   /**
+   * @description The file of any listed command, for the preview
+   * @summary The id is looked up in the folder as the list reads it, so no path comes from the caller and a
+   * link of a project that leaves its workspace is not read.
+   * @param {string} id - command id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<CustomCommandSource>} the path and the text.
+   * @throws {CustomCommandFailure} `notFound` or `unknownProject`.
+   */
+  async source(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<CustomCommandSource> {
+    await this.logCtx(args, "source", true);
+    const key = String(id ?? "");
+    const folder = await this.folder(
+      key.startsWith("project:")
+        ? key.slice("project:".length, key.lastIndexOf(":"))
+        : undefined,
+      ...args
+    );
+    const entry = [...(await this.scanFolder(folder, ...args)).entries.values()].find(
+      ({ row }) => row.id === id
+    );
+    if (!entry) throw new CustomCommandFailure("notFound");
+    return { id, path: entry.path, content: entry.content };
+  }
+
+  /**
    * @description Write a new command file and remember that it is ours
    * @param {CustomCommandCreate} input - scope, name and texts.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -343,17 +372,28 @@ export class CustomCommandService extends Service {
   }
 
   /**
-   * @description Delete a created command: its file and its record
+   * @description Delete a listed command: its file and its record
+   * @summary Any origin of the harness's own command folders; of a link only the link goes. A file that is not
+   * ours and whose name a built-in command owns stays.
    * @param {string} id - command id.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<void>}
-   * @throws {CustomCommandFailure} `notFound`, `readOnly` or `pathOutsideAllowed`.
+   * @throws {CustomCommandFailure} `notFound`, `readOnly`, `changedOnDisk` or `pathOutsideAllowed`.
    */
   async delete(id: string, ...args: MaybeContextualArg<any>): Promise<void> {
     const { log } = (await this.logCtx(args, "delete", true)).for(this.delete);
-    const { path } = await this.unchanged(id, ...args);
-    await unlink(path);
-    await this.repo().delete(id, ...(args as []));
+    const entry = await this.find(id, ...args);
+    if (entry.row.origin === "created") await this.unchanged(id, ...args);
+    else if (entry.row.reserved) throw new CustomCommandFailure("readOnly");
+    if (entry.folder.root) {
+      await assertInsideWorkspace(entry.folder.root, entry.folder.dir);
+    }
+    await assertInsideWorkspace(entry.folder.dir, dirname(entry.path));
+    // `unlink` never follows a link: its target stays.
+    await unlink(entry.path);
+    if ((await this.records(...args)).has(id)) {
+      await this.repo().delete(id, ...(args as []));
+    }
     this.deps.host.changed();
     log.info("Deleted command", { id });
   }

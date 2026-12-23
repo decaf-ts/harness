@@ -397,117 +397,116 @@
           }
         </div>
         @if (rows().length) {
-          <ul [class]="theme.list" role="list" data-testid="hooks-sources">
+          <ul [class]="rowsClass + ' ' + theme.list" role="list" data-testid="hooks-sources">
             @for (item of rows(); track item.config.id) {
               <li
-                [class]="theme.row"
                 [id]="rowId(item.config.id)"
                 [attr.data-testid]="'hooks-source-' + item.config.id"
               >
-                <header [class]="theme.rowHeader">
-                  <span [class]="theme.badges">
-                    <span
-                      [class]="theme.badge"
-                      data-testid="hooks-source-scope"
-                    >
-                      {{ scopeKey(item.config.scope) | translate }}
-                    </span>
-                    <span
-                      [class]="theme.badge"
-                      data-testid="hooks-source-dialect"
-                    >
-                      {{ dialectKey(item.config.dialect) | translate }}
-                    </span>
-                    @if (item.view; as view) {
-                      <span
-                        [class]="theme.statusBadge[view.status]"
-                        [attr.data-state]="view.status"
-                        data-testid="hooks-source-status"
-                      >
-                        {{ statusKey(view.status) | translate }}
+                <ngx-decaf-harness-settings-item
+                  [theme]="theme.rowItem"
+                  [literal]="true"
+                  [label]="item.config.path"
+                >
+                  <div itemText [class]="theme.rowText">
+                    <span [class]="theme.badges">
+                      <span [class]="theme.badge" data-testid="hooks-source-scope">
+                        {{ scopeKey(item.config.scope) | translate }}
                       </span>
-                    }
-                  </span>
-                  <code [class]="theme.code" data-testid="hooks-source-path">
-                    {{ item.config.path }}
-                  </code>
-                </header>
+                      <span [class]="theme.badge" data-testid="hooks-source-dialect">
+                        {{ dialectKey(item.config.dialect) | translate }}
+                      </span>
+                      @if (item.view; as view) {
+                        <span
+                          [class]="theme.statusBadge[view.status]"
+                          [attr.data-state]="view.status"
+                          data-testid="hooks-source-status"
+                        >
+                          {{ statusKey(view.status) | translate }}
+                        </span>
+                      }
+                    </span>
 
-                @if (sourcePathError(item.config); as code) {
-                  <p
-                    [class]="theme.fieldError"
-                    role="alert"
-                    aria-live="assertive"
-                    data-testid="hooks-source-path-error"
-                  >
-                    {{ "settings.hooks.errors." + code | translate }}
-                  </p>
-                }
-
-                @if (item.view; as view) {
-                  <p [class]="theme.rowMeta" data-testid="hooks-source-meta">
-                    {{
-                      "settings.hooks.eventsCount"
-                        | translate: { count: view.events.length }
-                    }}
-                    ·
-                    {{
-                      "settings.hooks.skippedCount"
-                        | translate: { count: view.skipped }
-                    }}
-                  </p>
-                  @if (view.error) {
-                    <p [class]="theme.fieldError" role="alert">
-                      {{
-                        "settings.hooks.sourceError"
-                          | translate: { message: view.error }
-                      }}
-                    </p>
-                  }
-                  @if (view.status === "untrusted") {
-                    <div
-                      [class]="theme.commands"
-                      data-testid="hooks-source-commands"
-                    >
-                      <p [class]="theme.rowMeta">
-                        {{ "settings.hooks.commandsLabel" | translate }}
-                      </p>
-                      <ul [class]="theme.commandList" role="list">
-                        @for (command of view.commands ?? []; track $index) {
-                          <li>
-                            <code [class]="theme.command">{{ command }}</code>
-                          </li>
-                        }
-                      </ul>
-                    </div>
-                  }
-                }
-
-                <div [class]="theme.rowActions">
-                  @if (item.view; as view) {
-                    @if (view.status === "untrusted" && view.sha256) {
-                      <ngx-decaf-button
-                        type="button"
-                        [unstyled]="true"
-                        [className]="theme.buttonPrimary"
-                        [attr.data-testid]="'hooks-trust-' + item.config.id"
-                        [disabled]="trustingId() === item.config.id"
-                        (clickEvent)="trust(view)"
+                    @if (sourcePathError(item.config); as code) {
+                      <p
+                        [class]="theme.fieldError"
+                        role="alert"
+                        aria-live="assertive"
+                        data-testid="hooks-source-path-error"
                       >
-                        {{ "settings.hooks.trust" | translate }}
-                      </ngx-decaf-button>
+                        {{ "settings.hooks.errors." + code | translate }}
+                      </p>
                     }
-                  }
-                  <ngx-decaf-button
-                    type="button"
-                    [unstyled]="true"
-                    [className]="theme.buttonDanger"
-                    [attr.data-testid]="'hooks-remove-' + item.config.id"
-                    (clickEvent)="requestRemove(item.config.id)"
-                  >
-                    {{ "settings.hooks.remove" | translate }}
-                  </ngx-decaf-button>
-                </div>
+
+                    @if (item.view; as view) {
+                      <p [class]="theme.rowMeta" data-testid="hooks-source-meta">
+                        {{
+                          "settings.hooks.eventsCount"
+                            | translate: { count: view.events.length }
+                        }}
+                        ·
+                        {{
+                          "settings.hooks.skippedCount"
+                            | translate: { count: view.skipped }
+                        }}
+                      </p>
+                      @if (view.error) {
+                        <p [class]="theme.fieldError" role="alert">
+                          {{
+                            "settings.hooks.sourceError"
+                              | translate: { message: view.error }
+                          }}
+                        </p>
+                      }
+                      @if (view.status === "untrusted") {
+                        <div
+                          [class]="theme.commands"
+                          data-testid="hooks-source-commands"
+                        >
+                          <p [class]="theme.rowMeta">
+                            {{ "settings.hooks.commandsLabel" | translate }}
+                          </p>
+                          <ul [class]="theme.commandList" role="list">
+                            @for (command of view.commands ?? []; track $index) {
+                              <li>
+                                <code [class]="theme.command">{{ command }}</code>
+                              </li>
+                            }
+                          </ul>
+                        </div>
+                      }
+                    }
+                  </div>
+
+                  <div [class]="theme.rowActions">
+                    @if (item.view; as view) {
+                      @if (view.status === "untrusted" && view.sha256) {
+                        <ngx-decaf-button
+                          type="button"
+                          [unstyled]="true"
+                          [className]="theme.buttonPrimary"
+                          [attr.data-testid]="'hooks-trust-' + item.config.id"
+                          [disabled]="trustingId() === item.config.id"
+                          (clickEvent)="trust(view)"
+                        >
+                          {{ "settings.hooks.trust" | translate }}
+                        </ngx-decaf-button>
+                      }
+                    }
+                    <ngx-decaf-button
+                      type="button"
+                      [unstyled]="true"
+                      [className]="theme.iconButton"
+                      [attr.data-testid]="'hooks-remove-' + item.config.id"
+                      [ariaLabel]="
+                        ('settings.hooks.remove' | translate) + ' · ' + item.config.path
+                      "
+                      (clickEvent)="requestRemove(item.config.id)"
+                    >
+                      <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
+                    </ngx-decaf-button>
+                  </div>
+                </ngx-decaf-harness-settings-item>
               </li>
             }
           </ul>

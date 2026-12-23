@@ -1,25 +1,25 @@
 /**
  * @module harness-core/ui/components/settings/asset-row
  * @description Settings row for one branding asset (logo or favicon).
- * @summary The settings item draws the label and description. Renders the library file upload
- * control, the current asset preview and a remove button shown only while the
- * asset is set. Uploads travel as JSON base64 to `PUT /branding/:target` and
- * the server's error message renders in the row on failure.
+ * @summary The settings item draws the label and description. The row is the library file
+ * input, fed with the stored asset: it shows the preview instead of the field, and its Remove
+ * only brings the field back. Nothing here deletes a stored asset, and an empty value is never
+ * sent. Uploads travel as JSON base64 to `PUT /branding/:target` and the server's error message
+ * renders in the row on failure.
  */
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
 } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormControl } from "@angular/forms";
 import {
-  DcfButtonComponent,
   DcfFileInputComponent,
-  DcfImageComponent,
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
@@ -52,6 +52,23 @@ function parseDataUrl(
   return { contentType, data };
 }
 
+/** The stored image as a data URL, the only form the library previews; the URL when it cannot be read. */
+async function readStored(url: string): Promise<string> {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return url;
+    const blob = await response.blob();
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return url;
+  }
+}
+
 /**
  * @description Branding asset upload row (logo or favicon).
  * @class HarnessBrandingAssetRowComponent
@@ -61,12 +78,7 @@ function parseDataUrl(
 @Component({
   selector: "ngx-decaf-harness-branding-asset-row",
   standalone: true,
-  imports: [
-    DcfButtonComponent,
-    DcfFileInputComponent,
-    DcfImageComponent,
-    DcfTranslatePipe,
-  ],
+  imports: [DcfFileInputComponent, DcfTranslatePipe],
   templateUrl: "./asset-row.component.html",
   styleUrl: "./asset-row.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -85,7 +97,7 @@ export class HarnessBrandingAssetRowComponent {
   );
   /** Form control handed to the library file input. */
   protected readonly uploadControl = new FormControl<string | null>(null);
-  /** Whether an upload or delete request is in flight. */
+  /** Whether an upload is in flight. */
   protected readonly busy = signal(false);
   /** Error shown in the row: the message of the server, or a translation key. */
   protected readonly error = signal<string | null>(null);
@@ -97,30 +109,24 @@ export class HarnessBrandingAssetRowComponent {
       ? branding.logoVersion
       : branding.faviconVersion;
   });
-  /** Preview URL of the stored asset, or `null` while unset. */
-  protected readonly previewUrl = computed(() => {
-    const version = this.version();
-    return version > 0
-      ? this.preferences.assetUrl(this.target(), version)
-      : null;
-  });
-  /** Translation key of the preview alternative text. */
-  protected readonly previewAltKey = computed(
-    () => `settings.branding.${this.target()}.preview`
-  );
-  /** Translation key of the remove button label. */
-  protected readonly removeLabelKey = computed(
-    () => `settings.branding.${this.target()}.remove`
-  );
+  /** Data URL of the stored asset as the row last knew it: what a failed upload goes back to. */
+  private stored: string | null = null;
 
   constructor() {
-    // The library field refuses a wrong or too large file without a message and without an event.
-    this.uploadControl.statusChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe((status) => {
-        if (status === "INVALID")
-          this.error.set(`settings.branding.${this.target()}.description`);
-      });
+    effect(() => {
+      const version = this.version();
+      untracked(() => void this.showStored(version));
+    });
+  }
+
+  /** Feeds the stored asset to the field, unless the user already chose or removed a file. */
+  private async showStored(version: number): Promise<void> {
+    if (!(version > 0) || !this.uploadControl.pristine) return;
+    const value = await readStored(this.preferences.assetUrl(this.target(), version));
+    if (version !== this.version()) return;
+    this.stored = value;
+    if (!this.uploadControl.pristine) return;
+    this.uploadControl.setValue(value);
   }
 
   /**
@@ -129,10 +135,7 @@ export class HarnessBrandingAssetRowComponent {
    * @return {Promise<void>} resolves once the upload settles.
    * @method
    */
-  async handleUploadChange(event: {
-    value?: unknown;
-    event?: unknown;
-  }): Promise<void> {
+  async handleUploadChange(event: { value?: unknown }): Promise<void> {
     const parsed = parseDataUrl(event?.value);
     if (!parsed || this.busy()) return;
     this.busy.set(true);
@@ -143,28 +146,10 @@ export class HarnessBrandingAssetRowComponent {
         parsed.contentType,
         parsed.data
       );
-      // The preview shows the stored image: an empty picker lets the same file be chosen again.
-      const picker = (event.event as Event | undefined)?.target;
-      if (picker instanceof HTMLInputElement) picker.value = "";
+      this.stored = event.value as string;
     } catch (caught) {
-      this.error.set(formatValidationError(caught));
-    } finally {
-      this.busy.set(false);
-    }
-  }
-
-  /**
-   * @description Remove the stored asset
-   * @return {Promise<void>} resolves once the removal settles.
-   * @method
-   */
-  async handleRemove(): Promise<void> {
-    if (this.busy()) return;
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      await this.preferences.removeBrandingAsset(this.target());
-    } catch (caught) {
+      // The refused file was not saved: the row goes back to what is stored.
+      this.uploadControl.reset(this.stored);
       this.error.set(formatValidationError(caught));
     } finally {
       this.busy.set(false);

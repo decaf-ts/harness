@@ -240,8 +240,8 @@ let chatReceiver: WorkspaceFilesChat;
 let resizeWidth = 800;
 let originalFetch: typeof fetch | undefined;
 let originalResizeObserver: typeof ResizeObserver | undefined;
-let originalCreateObjectUrl: typeof URL.createObjectURL | undefined;
-let originalRevokeObjectUrl: typeof URL.revokeObjectURL | undefined;
+let originalCreateObjectUrl: PropertyDescriptor | undefined;
+let originalRevokeObjectUrl: PropertyDescriptor | undefined;
 let originalAnchorClick: typeof HTMLAnchorElement.prototype.click;
 let createdUrls: string[];
 let revokedUrls: string[];
@@ -442,8 +442,8 @@ beforeEach(() => {
     writable: true,
   });
 
-  originalCreateObjectUrl = URL.createObjectURL;
-  originalRevokeObjectUrl = URL.revokeObjectURL;
+  originalCreateObjectUrl = Object.getOwnPropertyDescriptor(URL, "createObjectURL");
+  originalRevokeObjectUrl = Object.getOwnPropertyDescriptor(URL, "revokeObjectURL");
   Object.defineProperty(URL, "createObjectURL", {
     configurable: true,
     value: vi.fn(() => {
@@ -483,18 +483,11 @@ afterEach(() => {
       writable: true,
     });
   }
-  if (originalCreateObjectUrl) {
-    Object.defineProperty(URL, "createObjectURL", {
-      configurable: true,
-      value: originalCreateObjectUrl,
-    });
-  }
-  if (originalRevokeObjectUrl) {
-    Object.defineProperty(URL, "revokeObjectURL", {
-      configurable: true,
-      value: originalRevokeObjectUrl,
-    });
-  }
+  // jsdom has neither: what is not removed stays read-only for the specs that run after this one.
+  if (originalCreateObjectUrl) Object.defineProperty(URL, "createObjectURL", originalCreateObjectUrl);
+  else Reflect.deleteProperty(URL, "createObjectURL");
+  if (originalRevokeObjectUrl) Object.defineProperty(URL, "revokeObjectURL", originalRevokeObjectUrl);
+  else Reflect.deleteProperty(URL, "revokeObjectURL");
   HTMLAnchorElement.prototype.click = originalAnchorClick;
   Reflect.deleteProperty(globalThis as Record<string, unknown>, "showSaveFilePicker");
   localStorage.clear();

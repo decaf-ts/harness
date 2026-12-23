@@ -9,3 +9,5 @@ export * from "./services/GenuiActionService";
 export * from "./services/GenuiAssetService";
 export * from "./services/GenuiFenceFeedbackService";
 export * from "./http/GenuiController";
+export * from "./http/GenuiSettingsController";
+export * from "./services/GenuiSettingsService";

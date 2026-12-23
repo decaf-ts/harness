@@ -9,13 +9,13 @@ import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";
 import { MainComponent } from "../../components/main/main.component";
 import { SettingsMenuComponent } from "../../components/settings-menu/settings-menu.component";
-import { HarnessLayoutModel, uislot } from "@harness/slots";
+import { HarnessPageModel, uislot } from "@harness/slots";
 import { DcfCheckboxComponent } from "@decaf-ts/for-angular";
 import { HarnessBrandingAssetRowComponent } from "@decaf-ts/harness-core/ui";
 
 @uilayout("ngx-decaf-section", true, 1)
 @model()
-export class SettingsPageModel extends HarnessLayoutModel {
+export class SettingsPageModel extends HarnessPageModel {
   static ngxProviders = [
     SettingsMenuComponent,
     DcfCheckboxComponent,

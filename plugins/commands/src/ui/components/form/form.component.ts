@@ -19,12 +19,12 @@ import {
   DcfRendererComponent,
   DcfTranslatePipe,
   Dynamic,
-  presentModalConfirm,
-} from "@decaf-ts/for-angular";
+  } from "@decaf-ts/for-angular";
 import { ComponentEventNames } from "@decaf-ts/ui-decorators";
 import { DcfHarnessModalComponent } from "@harness/ui";
 import { TranslateService } from "@ngx-translate/core";
 import { CommandForm, setScopeOptions } from "../../../shared/models/CommandForm.js";
+import { confirmCommandDelete } from "../../helpers/confirm";
 import { DcfHarnessCommandsService } from "../../services/state.service";
 import { harnessCommandsFormTheme, type IHarnessCommandsFormTheme } from "./theme";
 
@@ -89,21 +89,7 @@ export class DcfHarnessCommandsFormComponent {
   }
 
   /** The library confirmation of a delete; true when the user confirms. */
-  protected readonly confirmDelete = async (): Promise<boolean> => {
-    const modal = await presentModalConfirm(
-      {
-        title: this.translate.instant("settings.commands.delete"),
-        message: this.translate.instant("settings.commands.deleteConfirm"),
-        translatable: false,
-        role: "delete",
-        buttonColor: "error",
-      } as unknown as Parameters<typeof presentModalConfirm>[0],
-      undefined,
-      this.injector
-    );
-    await modal.present();
-    return (await modal.onDidDismiss()).role === "confirm";
-  };
+  protected readonly confirmDelete = (): Promise<boolean> => confirmCommandDelete(this.translate, this.injector);
 
   private group(): FormGroup | undefined {
     return (this.renderer() as unknown as { ownedSession?: { formGroup?: FormGroup } } | undefined)?.ownedSession
