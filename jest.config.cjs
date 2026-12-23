@@ -45,9 +45,13 @@ const config = {
   testPathIgnorePatterns: [
     "/node_modules/",
     "/upstream/",
+    // A worktree kept under `.claude/` repeats every test and package. `<rootDir>` keeps a run
+    // from inside one working: its own root holds `.claude` too.
+    "<rootDir>/.claude/",
     "/src/frontend/src/.*\\.spec\\.ts$",
     "/src/ui/.*\\.spec\\.ts$",
   ],
+  modulePathIgnorePatterns: ["<rootDir>/.claude/"],
   moduleFileExtensions: ["ts", "tsx", "js", "jsx", "json", "node"],
   collectCoverage: false,
   coverageDirectory: "./workdocs/reports/coverage",
