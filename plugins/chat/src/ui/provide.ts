@@ -2,7 +2,7 @@
  * @module harness-chat/ui/provide
  * @description The wiring of the chat in the application.
  * @summary Provided in the application, outside the injector of the plugin: the transports are the application's,
- * and `WorkspaceService` reaches the running chat from there.
+ * and the service of the Workspace page reaches the running chat from there.
  */
 import { type EnvironmentProviders, makeEnvironmentProviders, type Type } from "@angular/core";
 import type { SkillTransport } from "@decaf-ts/harness/shared";

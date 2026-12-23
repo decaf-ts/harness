@@ -13,6 +13,10 @@ const ROOT = resolve(__dirname, "../../..");
 const BEFORE_MOVE = "426ca7f9";
 const CHAT = "plugins/chat/src/ui/components";
 const SCREEN = "plugins/workspaces/src/ui/components/chat";
+/** The screen is two components since the split: what moved there is now held by both. */
+const SPLIT = `${CHAT}/chat`;
+/** `/context` finds the meter by its hook from here. */
+const SLASH = "plugins/chat/src/ui/services/slash.controller.ts";
 
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 const git = (...args: string[]): string => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
@@ -67,7 +71,10 @@ describe("the move of the chat into its plugin", () => {
       .map((line) => line.split("\t"))
       .filter(([, from]) => from?.endsWith(".spec.ts"));
     expect(moved.length).toBeGreaterThan(30);
-    expect(moved.filter(([, from, to]) => count(read(to)) < count(git("show", `${BEFORE_MOVE}:${from}`)))).toEqual([]);
+    const screenSpecs = [`${SCREEN}/chat.component.spec.ts`, `${SPLIT}/chat.component.spec.ts`];
+    const now = (from: string, to: string): number =>
+      from.startsWith(`${MOVED_FROM[SCREEN]}/`) ? screenSpecs.reduce((total, file) => total + count(read(file)), 0) : count(read(to));
+    expect(moved.filter(([, from, to]) => now(from, to) < count(git("show", `${BEFORE_MOVE}:${from}`)))).toEqual([]);
   });
 
   it("C15 no moved folder lost a data-testid hook", () => {
@@ -78,7 +85,7 @@ describe("the move of the chat into its plugin", () => {
     for (const [folder, old] of Object.entries(MOVED_FROM)) {
       const before = filesAt(BEFORE_MOVE, old);
       expect({ old, files: before.length > 0 }).toEqual({ old, files: true });
-      expect({ folder, kept: hooks(filesIn(folder), read) >= hooks(before, (file) => git("show", `${BEFORE_MOVE}:${file}`)) }).toEqual({ folder, kept: true });
+      expect({ folder, kept: hooks(folder === SCREEN ? [...filesIn(folder), ...filesIn(SPLIT), SLASH] : filesIn(folder), read) >= hooks(before, (file) => git("show", `${BEFORE_MOVE}:${file}`)) }).toEqual({ folder, kept: true });
     }
   });
 

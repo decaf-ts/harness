@@ -1,8 +1,7 @@
 /**
- * @module harness-ui/workspaces/harness-workspace-chat/harness-workspace-chat.component.spec
- * @summary Message ids sent by Fork and Roll back of {@link DcfHarnessWorkspacesChatComponent}: the durable
- * id of a live message, and the message id itself for a reopened one. Roll back retracts the first user
- * message that the session log, not the screen, holds after the reply.
+ * @module harness-workspaces/ui/components/chat/chat.component.spec
+ * @summary The chat as the Workspace page binds it: the page data load, Roll back against the session log, the
+ * command plane against the real {@link WorkspaceService}, and the footer and composer parts of the page.
  */
 import { Component, ElementRef, computed, input, signal, type WritableSignal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
@@ -16,7 +15,7 @@ import { join } from 'node:path';
 import { BUILTIN_COMMAND_DEFINITION_IDS } from '@decaf-ts/harness/shared';
 import type { CommandDescriptor, SkillCatalogEntry } from '@decaf-ts/harness/shared';
 import { WORKSPACE_FILES_CHAT } from '@decaf-ts/harness-files/ui';
-import { AGENT_COMMAND_TRANSPORT, AGENT_SKILL_TRANSPORT, AgentChatService, DcfHarnessClientCommandsService, agentChatMessagesFromUI } from '@decaf-ts/harness-chat/ui';
+import { AGENT_COMMAND_TRANSPORT, AGENT_SKILL_TRANSPORT, AgentChatService, DcfHarnessClientCommandsService, agentChatMessagesFromUI, DcfHarnessChatComponent } from '@decaf-ts/harness-chat/ui';
 import { HARNESS_CHAT_ENGINE } from '@harness/ui';
 import { DcfHarnessCommandDirectoryService } from '@decaf-ts/harness-chat/ui';
 import type { AgentChatMessageView } from '@decaf-ts/harness-chat/shared';
@@ -31,7 +30,7 @@ import { HARNESS_WORKSPACE_API } from '@harness/ui';
 import { HARNESS_PROVIDERS_API } from '@harness/ui';
 import { sessionTranscript } from '@harness/ui';
 import { WorkspaceService } from '@harness/ui';
-import { CHAT_WIDTH_STORAGE_KEY, DcfHarnessWorkspacesChatComponent } from './chat.component';
+import { DcfHarnessWorkspacesChatComponent } from './chat.component';
 
 const COMMAND_TRANSPORT = {
   list: vi.fn(async () => []),
@@ -51,84 +50,30 @@ function message(role: AgentChatMessageView['role'], id: string, durableId?: str
   return { id, role, content: id, attachments: [], knowledgeSourceIds: [], createdAt: '', durableId };
 }
 
-describe('DcfHarnessWorkspacesChatComponent message ids', () => {
+describe('DcfHarnessWorkspacesChatComponent page load', () => {
   const page = {
     activeSessionId: signal('session-1'),
     pendingApproval: signal(null),
     init: vi.fn(() => Promise.resolve()),
-    forkFromMessage: vi.fn(),
-    rollbackToMessage: vi.fn(),
   };
-  const messages = signal<AgentChatMessageView[]>([]);
-  let component: MessageHandlers;
+  let component: DcfHarnessWorkspacesChatComponent;
 
   beforeEach(() => {
     vi.clearAllMocks();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: HARNESS_WORKSPACE_API, useValue: {} },
-        { provide: HARNESS_PROVIDERS_API, useValue: {} },
         { provide: HarnessPreferencesService, useValue: { generalDefaults: GENERAL_VALUES, general: signal({ ...GENERAL_VALUES }) } },
-        { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
         { provide: WorkspaceService, useValue: page },
-        {
-          provide: AgentChatService,
-          useValue: { messages, running: signal(false), error: signal(null), sessionId: 'session-1' },
-        },
+        { provide: AgentChatService, useValue: { running: signal(false) } },
       ],
     });
-    component = TestBed.runInInjectionContext(
-      () => new DcfHarnessWorkspacesChatComponent()
-    ) as unknown as MessageHandlers;
-  });
-
-  it('sends the durable ids of live messages, across a stopped turn', () => {
-    const [first, last] = [message('assistant', 'run-1', 'event-3'), message('assistant', 'run-3', 'event-20')];
-    messages.set([
-      message('user', 'client-1', 'user-1'),
-      first,
-      message('user', 'client-2', 'user-2'),
-      message('error', 'run-2'),
-      message('user', 'client-3', 'user-3'),
-      last,
-    ]);
-
-    component.handleFork(last);
-    component.handleRollback(first);
-
-    expect(page.forkFromMessage).toHaveBeenCalledWith('session-1', 'event-20');
-    expect(page.rollbackToMessage).toHaveBeenCalledWith('session-1', 'event-3');
-  });
-
-  it('forks a stopped live reply, which the server never stored, at the message that opened its turn', () => {
-    const stopped = message('assistant', 'run-2');
-    messages.set([
-      message('user', 'client-1', 'user-1'),
-      message('assistant', 'run-1', 'event-3'),
-      message('user', 'client-2', 'user-2'),
-      stopped,
-    ]);
-
-    component.handleFork(stopped);
-
-    expect(page.forkFromMessage).toHaveBeenCalledWith('session-1', 'user-2');
-  });
-
-  it('sends the message ids of a reopened session', () => {
-    const reply = message('assistant', 'session-1:3');
-    messages.set([message('user', 'user-1'), reply, message('user', 'user-2')]);
-
-    component.handleFork(reply);
-    component.handleRollback(reply);
-
-    expect(page.forkFromMessage).toHaveBeenCalledWith('session-1', 'session-1:3');
-    expect(page.rollbackToMessage).toHaveBeenCalledWith('session-1', 'session-1:3');
+    component = TestBed.runInInjectionContext(() => new DcfHarnessWorkspacesChatComponent());
   });
 
   it('starts the workspace page data load even when the sidebar host is not mounted', () => {
-    (component as unknown as DcfHarnessWorkspacesChatComponent).ngOnInit();
+    component.ngOnInit();
 
     expect(page.init).toHaveBeenCalledTimes(1);
   });
@@ -181,9 +126,11 @@ describe('DcfHarnessWorkspacesChatComponent roll back against the session log', 
       ],
     });
     TestBed.inject(WorkspaceService).activeSessionId.set('session-1');
-    component = TestBed.runInInjectionContext(
-      () => new DcfHarnessWorkspacesChatComponent()
-    ) as unknown as MessageHandlers;
+    component = TestBed.runInInjectionContext(() => {
+      // The chat of the page, bound to the host the binding builds.
+      const binding = new DcfHarnessWorkspacesChatComponent();
+      return Object.assign(new DcfHarnessChatComponent(), { host: () => binding.chatHost });
+    }) as unknown as MessageHandlers;
   });
 
   it('cuts before a failed turn that Retry took off the screen', async () => {
@@ -510,6 +457,10 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     fixture.detectChanges();
   }
 
+  function chatInstance(): DcfHarnessChatComponent {
+    return fixture.debugElement.query(By.directive(DcfHarnessChatComponent)).componentInstance;
+  }
+
   function root(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
@@ -673,7 +624,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
   it('says that the selected model does not read an attached image', async () => {
     await flushAll();
     const notice = () => root().querySelector('[data-testid="workspace-vision-notice"]');
-    (fixture.componentInstance as unknown as { handleFilesSelected(files: File[]): void }).handleFilesSelected([
+    (chatInstance() as unknown as { handleFilesSelected(files: File[]): void }).handleFilesSelected([
       new File(['x'], 'a.png', { type: 'image/png' }),
     ]);
     fixture.detectChanges();
@@ -1032,7 +983,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     await flushAll();
     typeInto('ship it');
     (
-      fixture.componentInstance as unknown as { handleFilesSelected(files: File[]): void }
+      chatInstance() as unknown as { handleFilesSelected(files: File[]): void }
     ).handleFilesSelected([new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
     fixture.detectChanges();
     expect(root().querySelector('ngx-decaf-harness-chat-attachment-preview')).not.toBeNull();
@@ -1059,7 +1010,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
 
   it('C22 undeclared attachments are refused before dispatch', async () => {
     (
-      fixture.componentInstance as unknown as { handleFilesSelected(files: File[]): void }
+      chatInstance() as unknown as { handleFilesSelected(files: File[]): void }
     ).handleFilesSelected([new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
     fixture.detectChanges();
     typeInto('/compact ');
@@ -1575,6 +1526,34 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     expect(rows[1].textContent).not.toContain('Feedback recorded for session');
   });
 
+  it('C32 the workspace binding fills the footer and the composer', async () => {
+    page.workspaces.set([{ workspaceId: 'ws-1', title: 'one', path: '/w' }]);
+    page.branch.set('main');
+    page.noProvider.set(true);
+    const turn = { usage: { inputTokens: 1200, outputTokens: 30 } };
+    Object.defineProperty(page, 'turns', { value: signal([turn]) });
+    const second = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
+    second.detectChanges();
+    const view = second.nativeElement as HTMLElement;
+    const text = (id: string) => view.querySelector(`[data-testid="${id}"]`)?.textContent?.trim();
+    expect(text('workspace-footer-folder')).toBe('one');
+    expect(text('workspace-footer-branch')).toBe('main');
+    expect(text('workspace-footer-turns')).toContain('1');
+    expect(text('workspace-footer-input')).toContain('1.2');
+    expect(text('workspace-footer-output')).toContain('30');
+    const composer = view.querySelector('[data-testid="chat-composer"] [data-role="end"]') as HTMLElement;
+    expect(composer.querySelector('ngx-decaf-harness-workspace-approval-selector')).not.toBeNull();
+    expect(composer.querySelector('[data-testid="chat-mic-button"]')).not.toBeNull();
+    expect(text('workspace-no-provider')).toContain(lookup('harness.workspace.no_provider'));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    (view.querySelector('[data-testid="workspace-no-provider-settings"] button') as HTMLElement).click();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/settings/providers');
+    second.destroy();
+    page.workspaces.set([]);
+    page.branch.set(null);
+    page.noProvider.set(false);
+  });
+
   it('C33 the footer shows the branch seat with git on, the label with git off and nothing without a repository', async () => {
     seatRepo.set(true);
     const dispose = registerWorkspaceBranchEntry({
@@ -1646,115 +1625,4 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     }
   });
 
-  it('drags the column width from either side, remembers it and keeps it in a narrow region', () => {
-    localStorage.removeItem(CHAT_WIDTH_STORAGE_KEY);
-    const component = fixture.componentInstance as unknown as { regionWidth: { set(width: number): void } };
-    const chatRoot = () => root().querySelector('[data-testid="workspace-chat"]') as HTMLElement;
-    const handles = () => [...root().querySelectorAll<HTMLElement>('[data-testid="shell-resize-handle"]')];
-    const variable = () => chatRoot().style.getPropertyValue('--dcf-chat-width');
-    const region = (width: number) => {
-      component.regionWidth.set(width);
-      fixture.detectChanges();
-    };
-
-    region(700);
-    expect(handles()).toEqual([]);
-
-    region(1200);
-    expect(handles().map((handle) => handle.dataset['edge'])).toEqual(['start', 'end']);
-    expect(handles()[1].getAttribute('aria-label')).toBe('Resize conversation width');
-    expect(handles()[1].getAttribute('aria-valuenow')).toBe('768');
-    expect(variable()).toBe('');
-
-    // a press without movement stores nothing
-    for (const type of ['pointerdown', 'pointerup']) {
-      handles()[1].dispatchEvent(Object.assign(new MouseEvent(type, { button: 0 }), { pointerId: 1 }));
-    }
-    expect(localStorage.getItem(CHAT_WIDTH_STORAGE_KEY)).toBeNull();
-
-    handles()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
-    fixture.detectChanges();
-    expect(variable()).toBe('784px');
-    expect(localStorage.getItem(CHAT_WIDTH_STORAGE_KEY)).toBe('784');
-
-    region(800);
-    expect(handles()).toEqual([]);
-    expect(variable()).toBe('768px');
-    expect(localStorage.getItem(CHAT_WIDTH_STORAGE_KEY)).toBe('784');
-    localStorage.removeItem(CHAT_WIDTH_STORAGE_KEY);
-  });
-
-  it.each([
-    ['900', '900px'],
-    ['abc', ''],
-  ])('reads the stored width %s', (stored, expected) => {
-    localStorage.setItem(CHAT_WIDTH_STORAGE_KEY, stored);
-    const second = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
-    second.detectChanges();
-    const chatRoot = (second.nativeElement as HTMLElement).querySelector('[data-testid="workspace-chat"]') as HTMLElement;
-    expect(chatRoot.style.getPropertyValue('--dcf-chat-width')).toBe(expected);
-    second.destroy();
-    localStorage.removeItem(CHAT_WIDTH_STORAGE_KEY);
-  });
-});
-
-describe('DcfHarnessWorkspacesChatComponent composer reference', () => {
-  const page = {
-    activeSessionId: signal('session-1'),
-    pendingApproval: signal(null),
-    sendMessage: vi.fn(async (_text: string, _attachments: unknown[]) => undefined),
-  };
-  const reference = { label: '1 element', text: 'BLOCK', rows: [], removeRow: () => undefined };
-  let store: DcfHarnessComposerInsertService;
-  let component: DcfHarnessWorkspacesChatComponent;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    page.activeSessionId.set('session-1');
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
-        { provide: HARNESS_WORKSPACE_API, useValue: {} },
-        { provide: HARNESS_PROVIDERS_API, useValue: {} },
-        { provide: HarnessPreferencesService, useValue: { generalDefaults: GENERAL_VALUES, general: signal({ ...GENERAL_VALUES }) } },
-        { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
-        { provide: WorkspaceService, useValue: page },
-        { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
-        {
-          provide: AgentChatService,
-          useValue: { messages: signal([]), running: signal(false), error: signal(null), sessionId: 'session-1' },
-        },
-      ],
-    });
-    store = TestBed.inject(DcfHarnessComposerInsertService);
-    store.writeReference('session-1', reference);
-    component = TestBed.runInInjectionContext(() => new DcfHarnessWorkspacesChatComponent());
-  });
-
-  it('sends the block after the draft, or alone, and then drops the chip', async () => {
-    await component.handleSend('look at this');
-    expect(page.sendMessage).toHaveBeenLastCalledWith('look at this\n\nBLOCK', [], false);
-    expect(store.readReference('session-1')).toBeUndefined();
-
-    store.writeReference('session-1', reference);
-    await component.handleSend('');
-    expect(page.sendMessage).toHaveBeenLastCalledWith('BLOCK', [], false);
-  });
-
-  it('keeps the chip when the send fails', async () => {
-    page.sendMessage.mockRejectedValueOnce(new Error('down'));
-    const shown = vi.spyOn(component as unknown as { showCommandError(text: string): void }, 'showCommandError');
-    shown.mockImplementation(() => undefined);
-    await component.handleSend('look');
-    expect(shown).toHaveBeenCalledWith('down');
-    expect(store.readReference('session-1')).toBe(reference);
-  });
-
-  it('keeps the chip in its own conversation', async () => {
-    page.activeSessionId.set('session-2');
-    await component.handleSend('other');
-    expect(page.sendMessage).toHaveBeenLastCalledWith('other', [], false);
-    expect(store.readReference('session-1')).toBe(reference);
-  });
 });

@@ -31,7 +31,7 @@ describe("the rows of the chat", () => {
   });
 
   it("C24 the screen theme does not repaint the tool rows", () => {
-    const source = read(join(ROOT, "plugins/workspaces/src/ui/components/chat/theme.ts"));
+    const source = read(join(UI, "components/chat/theme.ts"));
     const block = /((?:\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*))export const harnessWorkspaceToolTheme[^{]*\{([\s\S]*?)\n\};/.exec(source)!;
     const slots = [...block[2].matchAll(/^ {2}(\w+):/gm)].map((match) => match[1]);
     const painted = /^(row|subagent|body|cardContent|diffBody|diffHeader|diffPath|diffLine|diffCount)/;
