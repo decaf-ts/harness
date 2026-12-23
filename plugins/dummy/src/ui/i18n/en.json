@@ -39,7 +39,6 @@
       "delete": "Delete note",
       "empty": "No notes yet",
       "emptyHint": "Write one above.",
-      "failed": "The change was not saved.",
       "loadFailed": "The notes could not be read.",
       "confirm": {
         "title": "Delete this note?",

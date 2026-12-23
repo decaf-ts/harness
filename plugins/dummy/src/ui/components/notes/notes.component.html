@@ -3,8 +3,8 @@
   [className]="className()"
   [loading]="handler.on() && !handler.values() && !handler.error()"
   [error]="handler.error()"
-  [errorTitle]="handler.values() ? 'dummy.notes.failed' : 'dummy.notes.loadFailed'"
-  (retryEvent)="handler.retry()"
+  errorTitle="dummy.notes.loadFailed"
+  (retryEvent)="handler.read()"
 >
   @let rows = handler.values() ?? [];
   @if (!handler.on() || handler.values()) {

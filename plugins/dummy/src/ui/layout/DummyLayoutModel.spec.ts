@@ -2,11 +2,11 @@
  * @module harness-dummy/ui/layout/DummyLayoutModel.spec
  * @summary Form B drawn for real from its layout model, on a fake server.
  */
-import { EnvironmentInjector } from "@angular/core";
+import { Component, EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
-import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsStateService } from "@decaf-ts/harness-core/ui";
+import { DcfRendererComponent, I18nParser, NgxRenderingEngine, getNgxToast } from "@decaf-ts/for-angular";
+import { DcfHarnessSettingsPageComponent, DcfHarnessSettingsStateService } from "@decaf-ts/harness-core/ui";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { getPluginContributions, type PanelContribution } from "@decaf-ts/ui-decorators/plugin";
 import { HARNESS_UI_API_BASE, setActivePlugins } from "@harness/ui";
@@ -32,6 +32,7 @@ afterEach(() => {
   document.body.replaceChildren();
   setActivePlugins(null);
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** What the server answers, by route. */
@@ -122,6 +123,44 @@ it("draws every card disabled while the plugin is off, after the row of the appl
   expect(all('[data-testid="settings-active"]')).toHaveLength(1);
   expect(all('[data-testid="settings-item"]')[0].closest('[data-testid="settings-active"]')).not.toBeNull();
   expect(request).not.toHaveBeenCalled();
+});
+
+@Component({
+  imports: [DcfHarnessSettingsPageComponent, DcfRendererComponent],
+  template: `<ngx-decaf-harness-settings-page [bare]="true"
+    ><ng-template><ngx-decaf-renderer [model]="layout" /></ng-template
+  ></ngx-decaf-harness-settings-page>`,
+  providers: [DcfHarnessSettingsStateService],
+})
+class PageComponent {
+  protected readonly layout = new DummyLayoutModel();
+}
+
+it("shows a save that failed over the page, once, and nothing in the cards", async () => {
+  vi.spyOn(getNgxToast(), "success").mockResolvedValue(undefined as never);
+  let refuse = true;
+  vi.stubGlobal("fetch", async (url: string, { method }: RequestInit) => {
+    if (method === "PUT" && refuse) throw new TypeError("Failed to fetch");
+    return Response.json(url.endsWith("/settings") ? { ...DEFAULT_DUMMY_SETTINGS, ...(method === "PUT" && { reply: "hi" }) } : []);
+  });
+  TestBed.configureTestingModule({ providers: [provideTranslateService(), provideRouter([])] });
+  NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
+  const page = TestBed.createComponent(PageComponent);
+  fixture = page as unknown as typeof fixture;
+  document.body.appendChild(page.nativeElement);
+  const reply = () => document.querySelector<HTMLInputElement>('input[name="reply"]');
+  await until(() => expect(reply()).not.toBeNull());
+  reply()!.value = "hi";
+  for (const event of ["input", "change"]) reply()!.dispatchEvent(new Event(event, { bubbles: true }));
+  await until(() => expect(all('[role="alert"]')).toHaveLength(1));
+  const [alert] = all('[role="alert"]');
+  expect(alert.textContent).toContain("settings.failure.save settings.failure.offline");
+  expect(alert.closest(".dcf-card")).toBeNull();
+  expect(alert.compareDocumentPosition(all('[role="tablist"]')[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  refuse = false;
+  alert.querySelector("button")!.click();
+  await until(() => expect(all('[role="alert"]')).toEqual([]));
+  expect(reply()!.value).toBe("hi");
 });
 
 it("has both forms of the settings page, and the layout has its own title and order", async () => {

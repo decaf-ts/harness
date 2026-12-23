@@ -80,31 +80,32 @@ describe("DcfHarnessDummyNotesComponent", () => {
     await until(() => expect(document.activeElement).toBe(button("dummy-note-delete")));
   });
 
-  it("says why a change failed, and keeps what was typed and the list", async () => {
+  it("leaves a change that failed to the page, whose Retry sends it again, and keeps what was typed and the list", async () => {
     const { add, remove } = open("one");
+    const { failures } = TestBed.inject(DcfHarnessSettingsStateService);
     await until(() => expect(labels()).toEqual(["one"]));
     add.mockRejectedValueOnce(new Error("too many"));
     type("two");
     button("dummy-note-add").click();
-    await until(() => expect(all("settings-card-error")[0]?.textContent).toContain("too many"));
-    expect(input().value).toBe("two");
-    remove.mockRejectedValueOnce(new Error("gone"));
+    await until(() => expect(failures()).toMatchObject([{ reason: "too many" }]));
+    expect([input().value, labels(), document.querySelector('[role="alert"]')]).toEqual(["two", ["one"], null]);
+    failures()[0].retry();
+    await until(() => expect(labels()).toEqual(["one", "two"]));
+    expect(failures()).toEqual([]);
+    remove.mockRejectedValueOnce(new Error("busy disk"));
     button("dummy-note-delete").click();
     await until(() => expect(all("settings-delete-dialog-confirm")).toHaveLength(1));
     button("settings-delete-dialog-confirm").click();
-    await until(() => expect(all("settings-card-error")[0]?.textContent).toContain("gone"));
-    expect(labels()).toEqual(["one"]);
-    button("settings-card-retry").click();
-    await until(() => expect(all("settings-card-error")).toHaveLength(0));
-    expect([input().value, labels()]).toEqual(["two", ["one"]]);
+    await until(() => expect(failures()).toMatchObject([{ reason: "busy disk" }]));
+    expect(labels()).toEqual(["one", "two"]);
   });
 
   it("shows the wait, then a failed read with Retry", async () => {
     const { list } = open("one");
-    list.mockRejectedValueOnce(new Error("offline"));
+    list.mockRejectedValueOnce(new Error("no disk"));
     fixture.detectChanges();
     expect(document.querySelector("ngx-decaf-spinner")).not.toBeNull();
-    await until(() => expect(all("settings-card-error")[0]?.textContent).toContain("offline"));
+    await until(() => expect(all("settings-card-error")[0]?.textContent).toContain("no disk"));
     expect(input()).toBeNull();
     button("settings-card-retry").click();
     await until(() => expect(labels()).toEqual(["one"]));

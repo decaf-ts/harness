@@ -39,7 +39,6 @@
       "delete": "Excluir nota",
       "empty": "Nenhuma nota ainda",
       "emptyHint": "Escreva uma acima.",
-      "failed": "A mudança não foi salva.",
       "loadFailed": "Não foi possível ler as notas.",
       "confirm": {
         "title": "Excluir esta nota?",
