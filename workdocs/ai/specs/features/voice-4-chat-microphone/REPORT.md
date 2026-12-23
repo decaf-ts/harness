@@ -186,3 +186,17 @@ conversation open before the text arrives ("Insert here"); an agent running (Sto
 ### Tokens
 
 not available
+
+## Review fixes
+
+Commit: `537c1401`. Probes: `evidence/review-head-probes.txt`.
+
+- F8 took the keyboard from the field (AC 6): the capture row focuses stop only when the focus was left on
+  nothing; on stop, the busy button takes it under the same rule, during the transcription.
+- "Insert here" wrote the text again in the next chat: it now passes `captureInsertion()`, so the chat
+  consumes the request. The plain `insert(text)` of the other plugins is unchanged (`BUG-23-12-2026-20` stays open).
+- Three tests with the real button inside the chat component; all three failed before the fix
+  (`Tests 3 failed | 51 passed`).
+- Gates: chat and composer `338 passed`, plugin UI `53 passed`, structure `94 passed`, `eslint`, plugin
+  `typecheck` and `tsconfig.app.json` without TS6059: no error. Server tests not run again: no server change.
+- Tokens: not available. Not visually verified.
