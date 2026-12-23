@@ -15,7 +15,7 @@ import { CUSTOM_PROVIDER_TABLE } from "../constants/tables";
 import type { ProviderScheme } from "../address";
 import { CustomProviderModel } from "./CustomProviderModel";
 
-/** One protocol of the select; the disabled ones are known but have no client yet. */
+/** One protocol of the select; a disabled one is known but has no client yet. */
 export interface ProviderProtocolOption {
   value: ProviderProtocol;
   /** Product name, shown as it is in every language. */
@@ -36,9 +36,9 @@ export const DEFAULT_PROVIDER_PROTOCOL: ProviderProtocol = "openai-completions";
 /** Every protocol, in the order of the select. */
 export const PROVIDER_PROTOCOLS: ProviderProtocolOption[] = [
   { value: "openai-completions", text: "OpenAI Chat Completions" },
-  { value: "openai-responses", text: "OpenAI Responses", disabled: true },
-  { value: "anthropic-messages", text: "Anthropic Messages", disabled: true },
-  { value: "google-generative-ai", text: "Gemini API", disabled: true },
+  { value: "openai-responses", text: "OpenAI Responses" },
+  { value: "anthropic-messages", text: "Anthropic Messages" },
+  { value: "google-generative-ai", text: "Gemini API" },
 ];
 
 /** Id of a provider: a lowercase letter, then letters, digits, dots, dashes or underscores. */
@@ -130,7 +130,7 @@ export class CustomProvider extends Model {
   // Not a `crud-field` of type password: the library asks a strong password of that one.
   @uielement("ngx-decaf-password-field", {
     label: "harness.ai.providers.apiKeyLabel",
-    placeholder: "harness.ai.providers.apiKeyPlaceholder",
+    placeholder: "harness.ai.providers.apiKeyHint",
     autocomplete: "new-password",
   })
   apiKey?: string;

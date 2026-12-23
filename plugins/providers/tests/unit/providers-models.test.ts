@@ -183,7 +183,7 @@ describe("model records, protocol and listing of a provider", () => {
     }
   });
 
-  it.each(["openai-responses", "anthropic-messages", "google-generative-ai", "smoke-signals"])(
+  it.each(["smoke-signals"])(
     "refuses the protocol %s and stores nothing",
     async (protocol) => {
       await expect(service.create(request({ protocol }))).rejects.toMatchObject({ code: 400 });
@@ -487,5 +487,25 @@ describe("model records, protocol and listing of a provider", () => {
       ProviderEgressError
     );
     expect(calls).toEqual([]);
+  });
+
+  it("gives each protocol its adapter, and keeps a selected provider answering when saved", async () => {
+    await service.create(request({ protocol: "anthropic-messages" }));
+    await llm.boot({ provider: "mock", baseUrl: "mock://llm", model: "mock-model" });
+    const adapterOf = async (): Promise<string> => (await llm.clientFor("acme", "alpha")).constructor.name;
+    expect(await adapterOf()).toBe("SdkLlmService");
+    await llm.selectProvider("acme");
+
+    await service.update("acme", { label: "Renamed" });
+    expect([llm.bound, llm.provider]).toEqual([true, "acme"]);
+    for (const [protocol, adapter] of [
+      ["openai-completions", "ChatCompletionsLlmService"],
+      ["google-generative-ai", "SdkLlmService"],
+    ] as const) {
+      await service.update("acme", { protocol });
+      expect([llm.bound, llm.provider, llm.providerService.constructor.name]).toEqual([true, "acme", adapter]);
+    }
+    await service.remove("acme");
+    expect(llm.providerDescriptor("acme")).toBeUndefined();
   });
 });

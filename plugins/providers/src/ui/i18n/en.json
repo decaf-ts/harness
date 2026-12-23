@@ -7,6 +7,7 @@
         "displayName": "Display name",
         "protocolLabel": "API format",
         "baseUrlField": "Base URL",
+        "apiKeyHint": "Paste the provider API key (Gemini API always needs one)",
         "keyForNewHost": "The host changed: enter the API key again.",
         "fetchModels": "Fetch available models",
         "addModel": "Add model",

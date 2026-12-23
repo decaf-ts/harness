@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { postJson, putJson, request } from "./server-support";
+import { FormatServer } from "../../../plugins/providers/tests/unit/formats-server";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
 import {
   cleanEnvironment,
@@ -202,9 +203,6 @@ describe("the built server runs only the providers the user registered", () => {
     });
 
     const REFUSED = [
-      "openai-responses",
-      "anthropic-messages",
-      "google-generative-ai",
       "smoke-signals",
     ];
     it("[C27-create] refuses a protocol without a client", async () => {
@@ -317,6 +315,40 @@ describe("the built server runs only the providers the user registered", () => {
       });
       await request(`${server!.url}/providers/thinking-models`, { method: "DELETE" });
     });
+
+    it.each([
+      ["openai-responses", "gpt-test", "/v1", "/v1/responses", "authorization", "Bearer "],
+      ["anthropic-messages", "claude-sonnet-4-5", "/api/anthropic", "/api/anthropic/v1/messages", "x-api-key", ""],
+      ["google-generative-ai", "gemini-3-flash", "/v1beta", "/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse", "x-goog-api-key", ""],
+    ] as const)(
+      "registers a %s provider, offers it and answers a message",
+      async (protocol, model, typed, path, header, scheme) => {
+        const api = await new FormatServer(protocol).start();
+        const id = `sdk-${protocol}`;
+        try {
+          api.replies.push({ status: 404 });
+          const created = await postJson(
+            `${server!.url}/providers`,
+            row(id, { protocol, baseUrl: `${api.url}${typed}`, models: [model] })
+          );
+          expect(created.status).toBe(201);
+          expect((await listed()).find((entry) => entry.id === id)).toMatchObject({ models: [model] });
+          const session = await newSession();
+          expect((await send(session, { provider: id, model })).status).toBe(201);
+          const answered = async () =>
+            JSON.stringify((await request(`${server!.url}/sessions/${session}/history`)).body);
+          await waitFor(answered, (history) => history.includes('"assistant/message"'), 20000);
+          expect(await answered()).toContain('"text":"ok"');
+          const sent = api.requests.filter((entry) => entry.method === "POST");
+          expect(sent.map((entry) => entry.url)).toEqual([path]);
+          expect(sent[0].headers[header]).toBe(`${scheme}key-of-${id}`);
+          expect(JSON.stringify(api.requests)).not.toContain("vendor-key");
+        } finally {
+          await request(`${server!.url}/providers/${id}`, { method: "DELETE" });
+          await api.stop();
+        }
+      }
+    );
 
     it("[C11] is on by default; off, its routes answer 404 and no row is listed", async () => {
       expect((await request(`${server!.url}/providers`)).status).toBe(200);

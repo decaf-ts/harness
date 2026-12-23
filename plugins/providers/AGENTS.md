@@ -7,7 +7,9 @@
 - `src/shared/` holds the models (`CustomProvider`, `CustomProviderModel`, `ProviderDefault`), the
   contracts and the address rule. One model per thing: the form, the row and the server use the same class.
 - `src/backend/` holds `ProvidersService`, `ProvidersController`, the connection test with the model
-  listing, and the adapter. Core arrives as `BundleContext.llmCore`; `@decaf-ts/harness/llm` is imported with
+  listing, and the adapters. `backend/llm/` is the client of the protocols served by the AI SDK
+  (`@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google`): `sdk-client` (the `LlmClient`, one factory per
+  protocol, imported on first use), `prompt` (request to SDK prompt) and `replay` (signed reasoning). Core arrives as `BundleContext.llmCore`; `@decaf-ts/harness/llm` is imported with
   `import type` only, because a value import does not resolve from the built plugin.
 - `src/ui/` holds the settings layout: `layout/` (the model of the screen), `handlers/` (the form),
   `components/` (list: the providers as tabs; pane: header and notices of the selected one; models: the models
@@ -18,7 +20,9 @@
   `src/ui/i18n`, and `provideHarnessProviders()` answers the core contract `HARNESS_PROVIDERS_API`; the core
   `src/ui` never imports this plugin. `DcfHarnessProvidersService` is `providedIn: "root"`: the settings page
   draws the section outside the injector of the plugin.
-- No vendor code: no address, model, key name or adapter of a vendor. One adapter by protocol.
+- One adapter by protocol: `openai-completions` is `"*"` and uses the client of core; each provider of another
+  protocol gets its own adapter, registered by its id while the protocol stays. No provider address, model or
+  key name ships. Vendor packages are dependencies of this package only; core gets none.
 
 ## Rules
 
@@ -40,10 +44,18 @@
   Link-local and cloud metadata addresses stay refused (`connection-test.ts`; the shared egress policy is unchanged).
 - A key goes to the secret store; the row holds the reference and no view carries the key. The stored key
   is sent only to the stored address.
-- A new protocol: its adapter, then `disabled` leaves its entry in `PROVIDER_PROTOCOLS`.
+- A new protocol: its adapter, its factory, listing headers and `providerApiBase` rule, then its entry in
+  `PROVIDER_PROTOCOLS`.
+- The AI SDK packages read keys and addresses from the environment when given none: always give both. A
+  call without the key of the row is refused before the package is loaded. A redirect is refused.
+- A request changes the stored address only through `providerApiBase` (`src/shared/address.ts`).
+- Signed reasoning goes back only to the same provider, protocol and model, and for Anthropic only while the
+  request before it is what it was (`backend/llm/prompt.ts`). It never goes to a screen, export or log line.
+- The AI SDK needs Node 22.
 
 ## Tests
 
-`tests/unit/**/*.test.ts` here, the built server in
+`tests/unit/**/*.test.ts` here (`formats.test.ts` runs each AI SDK protocol against the local server
+of `formats-server.ts`), the built server in
 `tests/integration/server/providers-registration.test.ts` of the repository, and the screen in
 `src/ui/layout/ProvidersLayoutModel.spec.ts`. No test reaches a real provider.
