@@ -10,7 +10,6 @@ import {
 } from '@decaf-ts/for-angular';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
-  HARNESS_CHAT_ENGINE,
   HARNESS_PREFERENCES_API,
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
@@ -27,13 +26,7 @@ import { provideGenui } from '@harness/gen-ui';
 import { SLOT_REGISTRY } from '@harness/slots';
 import { SHELL_SLOTS } from './components/shell/slot.directive';
 import { PageSlotsService } from './services/page-slots.service';
-import {
-  AGENT_CHAT_TRANSPORT,
-  AGENT_COMMAND_TRANSPORT,
-  AGENT_SKILL_PREVIEW_OPENER,
-  AGENT_SKILL_TRANSPORT,
-  AgentChatService,
-} from '@decaf-ts/harness-chat/ui/shell';
+import { provideHarnessChat } from '@decaf-ts/harness-chat/ui/shell';
 import { AppRoutes } from './AppRoutes';
 import { IonicRouteStrategy } from '@ionic/angular';
 import { harnessApiBaseInterceptor } from './services/harness-api-base.interceptor';
@@ -76,17 +69,14 @@ export const appConfig: ApplicationConfig = {
     { provide: HARNESS_PREFERENCES_API, useExisting: HarnessApiClient },
     provideHarnessProviders(),
     provideHarnessFiles(),
-    { provide: AGENT_CHAT_TRANSPORT, useExisting: HarnessAgentChatTransport },
-    { provide: AGENT_COMMAND_TRANSPORT, useExisting: HarnessAgentCommandTransport },
-    { provide: AGENT_SKILL_TRANSPORT, useExisting: HarnessApiClient },
+    provideHarnessChat({
+      transport: HarnessAgentChatTransport,
+      commands: HarnessAgentCommandTransport,
+      skills: HarnessApiClient,
+      openSkill: (name) => requestRightPanelEntry('skill.source', { name }),
+    }),
     // Built at start, so the right panel knows which plugins are off before a card opens.
     provideAppInitializer(() => void inject(DcfHarnessPluginActivity)),
     provideHarnessPlugins(HARNESS_PLUGINS),
-    {
-      provide: AGENT_SKILL_PREVIEW_OPENER,
-      useValue: (name: string) => requestRightPanelEntry('skill.source', { name }),
-    },
-    AgentChatService,
-    { provide: HARNESS_CHAT_ENGINE, useExisting: AgentChatService },
   ],
 };

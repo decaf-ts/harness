@@ -7,3 +7,4 @@ export { ChatPlugin } from "./plugin";
 export * from "./tokens/agent-chat.tokens";
 export * from "./tokens/agent-skill.tokens";
 export * from "./services/AgentChatService";
+export * from "./provide";
