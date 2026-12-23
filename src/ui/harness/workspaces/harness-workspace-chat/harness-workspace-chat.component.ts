@@ -102,6 +102,7 @@ import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../api/harness-api
 import { HarnessPreferencesService } from "../../settings/harness-preferences.service";
 import { isPluginActive } from "../../right-panel/harness-right-panel/plugin-activity";
 import { workspaceBranchEntry } from "../workspace-branch.registry";
+import { workspaceComposerMicEntry } from "../composer-mic.registry";
 import { componentOf, requestComponent } from "../../right-panel/harness-right-panel/lazy-component";
 import {
   harnessWorkspaceAttachmentInputTheme,
@@ -239,8 +240,30 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     return type ? { entry, type } : null;
   });
   /** Host inputs forwarded to the branch-seat component. */
-  protected readonly branchSeatInputs = computed<Record<string, unknown>>(() => {
-    const entry = this.branchSeat()?.entry;
+  protected readonly branchSeatInputs = computed<Record<string, unknown>>(() =>
+    this.seatInputs(this.branchSeat()?.entry)
+  );
+  /** Microphone-seat entry drawn in place of the disabled mic button while its plugin is active. */
+  protected readonly micSeat = computed(() => {
+    const entry = workspaceComposerMicEntry();
+    if (!entry || !isPluginActive(entry.pluginId)) return null;
+    requestComponent(entry);
+    const type = componentOf(entry);
+    return type ? { entry, type } : null;
+  });
+  /** Host inputs forwarded to the microphone-seat component. */
+  protected readonly micSeatInputs = computed<Record<string, unknown>>(() =>
+    this.seatInputs(this.micSeat()?.entry)
+  );
+
+  /**
+   * Inputs of a slot seat: its static `data` merged with the host values named in `hostInputs`.
+   * @param {import("../workspace-branch.registry").WorkspaceBranchEntry | undefined} entry - registered seat entry.
+   * @returns {Record<string, unknown>} the component inputs.
+   */
+  private seatInputs(
+    entry: { readonly data?: Readonly<Record<string, unknown>>; readonly hostInputs?: readonly string[] } | undefined
+  ): Record<string, unknown> {
     const inputs: Record<string, unknown> = { ...(entry?.data ?? {}) };
     if (!entry?.hostInputs?.length) return inputs;
     const context: Record<string, unknown> = {
@@ -254,7 +277,7 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
       if (name in context) inputs[name] = context[name];
     }
     return inputs;
-  });
+  }
   /** Text size of the conversation, or `null` for the default one. */
   protected readonly chatFontSize = computed(() => {
     const { fontSize } = this.preferences.general();

@@ -47,7 +47,15 @@ The composer passes the attachment-input theme override without a `glyph` slot, 
 `ngx-decaf-chat-attachment-input` renders its fallback `ngx-decaf-chat-icon name="plus"`
 (Tabler `tabler-plus`) at 14 px; the translated label, title, 28 px target and file staging stay
 unchanged. The `@` file picker, attachment pill, context meter, model selector, approval
-selector, mic button, queueing while running and error block are unchanged.
+selector, queueing while running and error block are unchanged.
+
+## Composer microphone seat
+
+The composer's end row draws the always-disabled `ngx-decaf-chat-mic-button`. A plugin may take
+the seat through the `chat-region.composer.microphone` slot (`composer-mic.registry.ts`): while
+the entry's plugin is active the entry component is mounted in its place (host context inputs as
+in the branch seat), and with no entry, with the plugin off or on a failed load the disabled
+button stays. The voice plugin registers its working mic button here.
 
 When the composer is 468 px wide or less the approval selector shows only its icon, with the
 current mode in a tooltip.

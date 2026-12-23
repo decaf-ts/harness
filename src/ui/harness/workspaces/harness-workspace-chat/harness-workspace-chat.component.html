@@ -354,7 +354,11 @@
       </div>
       <div chatComposerEnd [class]="theme.endSelectors">
         <ngx-decaf-harness-workspace-approval-selector [disabled]="running()" />
-        <ngx-decaf-chat-mic-button />
+        @if (micSeat(); as seat) {
+          <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="micSeatInputs()" [ngComponentOutletEnvironmentInjector]="seat.entry.injector" />
+        } @else {
+          <ngx-decaf-chat-mic-button />
+        }
       </div>
     </ngx-decaf-chat-composer>
     @if (page.activeWorkspace(); as workspace) {

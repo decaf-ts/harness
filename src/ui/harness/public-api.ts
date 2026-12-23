@@ -307,6 +307,11 @@ export {
 } from "./workspaces/workspace-branch.registry";
 export type { WorkspaceBranchEntry } from "./workspaces/workspace-branch.registry";
 export {
+  registerWorkspaceComposerMicEntry,
+  workspaceComposerMicEntry,
+} from "./workspaces/composer-mic.registry";
+export type { WorkspaceComposerMicEntry } from "./workspaces/composer-mic.registry";
+export {
   currentNewSessionTarget,
   registerNewSessionTarget,
 } from "./workspaces/workspace-new-session.registry";

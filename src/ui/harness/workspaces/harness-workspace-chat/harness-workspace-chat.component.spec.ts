@@ -22,6 +22,7 @@ import type { AgentChatMessageView } from '@harness/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActivePlugins } from '../../right-panel/harness-right-panel/plugin-activity';
 import { registerWorkspaceBranchEntry } from '../workspace-branch.registry';
+import { registerWorkspaceComposerMicEntry } from '../composer-mic.registry';
 import { GENERAL_VALUES } from '../../testing/general-values';
 import { HarnessPreferencesService } from '../../settings/harness-preferences.service';
 import { DcfHarnessComposerInsertService } from '../composer-insert.service';
@@ -258,6 +259,18 @@ const seatRepo = signal(true);
 class TestBranchSeatComponent {
   readonly workspaceId = input<string | undefined>(undefined);
   protected readonly seatRepo = seatRepo;
+}
+
+/** Stand-in for the voice mic button of the composer microphone seat. */
+@Component({
+  selector: 'ngx-test-mic-seat',
+  standalone: true,
+  template: `<span data-testid="test-mic-seat">mic-seat</span>`,
+})
+class TestMicSeatComponent {
+  readonly sessionId = input<string | undefined>(undefined);
+  readonly apiBaseUrl = input('');
+  readonly apiToken = input<string | undefined>(undefined);
 }
 
 describe('HarnessWorkspaceChatComponent command plane', () => {
@@ -1506,6 +1519,36 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
       page.branch.set(null);
       page.workspaces.set([]);
       page.activeSessionId.set(null);
+    }
+  });
+
+  it('C33 the composer mic seat replaces the disabled button while its plugin is on, and leaves the button otherwise', () => {
+    // With no entry, and with the entry of a plugin that is off, the always-disabled button stays.
+    expect(root().querySelector('[data-testid="chat-mic-button"]')).not.toBeNull();
+    const dispose = registerWorkspaceComposerMicEntry({
+      id: 'test.mic',
+      pluginId: 'voice',
+      component: TestMicSeatComponent,
+      hostInputs: ['sessionId', 'apiBaseUrl', 'apiToken'],
+    });
+    try {
+      setActivePlugins(['files']);
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="test-mic-seat"]')).toBeNull();
+      expect(root().querySelector('[data-testid="chat-mic-button"]')).not.toBeNull();
+
+      setActivePlugins(['voice']);
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="test-mic-seat"]')?.textContent?.trim()).toBe('mic-seat');
+      expect(root().querySelector('[data-testid="chat-mic-button"]')).toBeNull();
+
+      setActivePlugins([]);
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="test-mic-seat"]')).toBeNull();
+      expect(root().querySelector('[data-testid="chat-mic-button"]')).not.toBeNull();
+    } finally {
+      dispose();
+      setActivePlugins(null);
     }
   });
 });

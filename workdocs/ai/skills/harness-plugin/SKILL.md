@@ -105,6 +105,7 @@ All belong to the workspaces plugin (`plugins/workspaces/src/ui/slots.ts`).
 | `sidebar.right.pane.tab` | card and tab of the right panel | `icon`, `hostInputs`, `showInLauncher`, `settingsKey`, `shortcut` | the card stays, dimmed |
 | `sidebar.right.pane.tab.title` | after the title of that tab | `tab`: id of the tab | nothing |
 | `chat-region.footer.branch` | branch seat under the chat; one component | `hostInputs` | nothing |
+| `chat-region.composer.microphone` | microphone seat of the composer, in place of the disabled mic button; one component | `hostInputs` | the disabled button |
 | `workspace.dock.bottom` | bottom part of the page; one component | `hostInputs`, `settingsKey` | its name and the link to its settings |
 
 In a place for one component the last panel registered wins. What a tab of the right panel can do is in
