@@ -31,7 +31,6 @@ class HostComponent {
 }
 
 /** The texts as the application shows them: those of the plugin under its own. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const withPlugin = (app: any, plugin: typeof pluginEn) => ({
   ...app,
   harness: { ...app['harness'], ai: { ...app['harness'].ai, providers: { ...plugin.harness.ai.providers, ...app['harness'].ai.providers } } },
