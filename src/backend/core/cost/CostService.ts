@@ -1,5 +1,13 @@
 import "reflect-metadata";
-import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
+import {
+  Condition,
+  Repository,
+  Service,
+  service,
+  type MaybeContextualArg,
+  type Repo,
+} from "@decaf-ts/core";
+import { ConflictError } from "@decaf-ts/db-decorators";
 import { withHarnessContext } from "../context";
 import { HarnessError } from "../../../shared/errors";
 import { EventBus, SESSION_EVENT_CHANNEL } from "../events/EventBus";
@@ -15,6 +23,7 @@ import type {
   LlmTokenPrice,
 } from "../ai/models";
 import { CostRow } from "./CostRow";
+import { dayRange, foldDays, type CostDay } from "./days";
 
 /**
  * @description Event-bus channel and session event type for a recorded cost row
@@ -47,7 +56,8 @@ function snapshotPrice(price: LlmTokenPrice): Record<string, number | string> {
  * @description Optional collaborators and limits for the cost service
  * @summary `bus` and `sessions` override the injected event bus and session log
  * (useful for isolated tests); `maxRows` caps the retained in-memory rows;
- * `providers` pre-registers provider models and their pricing.
+ * `providers` pre-registers provider models and their pricing; `alias` is the
+ * persistence adapter that saves the rows, which stay only in memory without it.
  * @interface CostServiceDependencies
  * @category Cost
  */
@@ -56,6 +66,7 @@ export interface CostServiceDependencies {
   sessions?: SessionLogService;
   maxRows?: number;
   providers?: LlmModelProviderDescriptor[];
+  alias?: string;
 }
 
 /**
@@ -79,7 +90,9 @@ export interface CostTotals {
  * {@link computeCost}, and keeps a bounded in-memory list of {@link CostRow}
  * records. It observes `assistant/message` session events and records a row for
  * every message that carries usage; observation failures are captured rather
- * than propagated so cost tracking never breaks a run.
+ * than propagated so cost tracking never breaks a run. Each row is also saved,
+ * for {@link CostService.saved} and {@link CostService.days}; `rows` and
+ * `totals`, which the budget reads, answer only what is in memory.
  * @class CostService
  * @extends Service
  * @category Cost
@@ -99,6 +112,8 @@ export class CostService extends Service {
   private readonly modelProvider = new Map<string, string>();
   private readonly errors: Array<{ at: number; message: string }> = [];
   private maxRows = 10_000;
+  private repository?: Repo<CostRow>;
+  private readonly saving = new Set<Promise<void>>();
   private disposer?: () => void;
   private typeDisposer?: () => void;
 
@@ -121,16 +136,20 @@ export class CostService extends Service {
    * {@link COST_ROW_EVENT_TYPE}, and subscribes to `session/event` to ingest
    * `assistant/message` usage.
    * @param {CostServiceDependencies} [deps] - optional collaborators, row cap,
-   * and providers.
+   * providers and persistence alias.
    * @param {...MaybeContextualArg} [args] - trailing contextual arguments for `logCtx`.
-   * @return {function(): void} a disposer that unsubscribes and disposes.
+   * @return {function(): Promise<void>} a disposer that unsubscribes at once and
+   * resolves when the rows being saved are written.
    */
   initialize(
     deps: CostServiceDependencies = {},
     ...args: MaybeContextualArg<any>
-  ): () => void {
+  ): () => Promise<void> {
     const { log } = this.logCtx(withHarnessContext(args), this.initialize);
-    this.dispose();
+    void this.dispose();
+    if (deps.alias) {
+      this.repository = Repository.forModel<CostRow, Repo<CostRow>>(CostRow, deps.alias);
+    }
     if (deps.bus) this.busRef = deps.bus;
     if (deps.sessions) this.sessionsRef = deps.sessions;
     if (typeof deps.maxRows === "number" && deps.maxRows > 0) {
@@ -205,9 +224,9 @@ export class CostService extends Service {
    * @description Price and store one model call as a cost row
    * @summary Uses `input.pricing` when supplied, otherwise the registered price
    * for the provider/model; with no price, costs are zero and `priceKnown` is
-   * `false`. The row is appended (evicting the oldest rows past `maxRows`) and a
-   * {@link COST_ROW_EVENT_TYPE} event is dispatched asynchronously; dispatch
-   * failures are captured, not thrown.
+   * `false`. The row is appended (evicting the oldest rows past `maxRows`) and
+   * saved, and a {@link COST_ROW_EVENT_TYPE} event is dispatched, both without
+   * waiting; their failures are captured, not thrown.
    * @param {LlmCostRowInput} input - the call's provider, model, usage, and
    * optional identity/pricing fields.
    * @param {...MaybeContextualArg} [args] - trailing contextual arguments for `logCtx`.
@@ -262,6 +281,7 @@ export class CostService extends Service {
       createdAt: input.createdAt ?? Date.now(),
     });
     this.push(row);
+    this.save(row);
     void this.bus
       .dispatch(COST_ROW_EVENT_TYPE, row, ...args)
       .catch((error) => this.captureError(error));
@@ -277,6 +297,65 @@ export class CostService extends Service {
     return sessionId
       ? this.records.filter((row) => row.sessionId === sessionId)
       : [...this.records];
+  }
+
+  /**
+   * @description Read the saved calls of a range of local days
+   * @summary Includes the calls of earlier runs of the server. Answers nothing
+   * while cost tracking is off or has no persistence.
+   * @param {unknown} from - first day, `YYYY-MM-DD`.
+   * @param {unknown} to - last day, included, `YYYY-MM-DD`.
+   * @param {string} [sessionId] - when set, only the calls of this session.
+   * @param {...MaybeContextualArg} [args] - trailing contextual arguments for `logCtx`.
+   * @return {Promise<CostRow[]>} the saved calls, the oldest first.
+   * @throws {HarnessError} (400) when a day is not real or `from` is after `to`.
+   */
+  async saved(
+    from: unknown,
+    to: unknown,
+    sessionId?: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<CostRow[]> {
+    const range = dayRange(from, to);
+    if (!range) {
+      throw new HarnessError(
+        "`from` and `to` must be real days as YYYY-MM-DD, and `from` cannot be after `to`",
+        "ValidationError",
+        400
+      );
+    }
+    const repository = this.repository;
+    if (!repository) return [];
+    const { ctxArgs } = await this.logCtx(args, "saved", true);
+    await this.flush();
+    const createdAt = () => Condition.attr<CostRow>("createdAt");
+    const rows = (await repository
+      .select()
+      .where(createdAt().gte(range.start).and(createdAt().lt(range.end)))
+      .execute(...ctxArgs)) as CostRow[];
+    // One order, so that a sum of the same rows is always the same number.
+    return rows
+      .filter((row) => !sessionId || row.sessionId === sessionId)
+      .sort((left, right) => left.createdAt - right.createdAt || (left.id < right.id ? -1 : 1));
+  }
+
+  /**
+   * @description Add the saved calls of each local day
+   * @param {unknown} from - first day, `YYYY-MM-DD`.
+   * @param {unknown} to - last day, included, `YYYY-MM-DD`.
+   * @param {string} [provider] - when set, only the calls of this provider.
+   * @param {...MaybeContextualArg} [args] - trailing contextual arguments for `logCtx`.
+   * @return {Promise<CostDay[]>} the days that have calls, the oldest first.
+   * @throws {HarnessError} (400) when a day is not real or `from` is after `to`.
+   */
+  async days(
+    from: unknown,
+    to: unknown,
+    provider?: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<CostDay[]> {
+    const rows = await this.saved(from, to, undefined, ...args);
+    return foldDays(provider ? rows.filter((row) => row.provider === provider) : rows);
   }
 
   /**
@@ -304,9 +383,9 @@ export class CostService extends Service {
   }
 
   /**
-   * @description Read the observation failures captured while ingesting events
-   * @summary Cost tracking is best-effort; failures that occurred while reading
-   * or recording a session event are returned here rather than thrown.
+   * @description Read the failures captured while ingesting events and saving rows
+   * @summary Cost tracking is best-effort; failures that occurred while reading,
+   * recording or saving a call are returned here rather than thrown.
    * @return {Array<{at: number, message: string}>} the captured failures.
    */
   errorsSeen(): Array<{ at: number; message: string }> {
@@ -315,7 +394,7 @@ export class CostService extends Service {
 
   /**
    * @description Drop all retained cost rows and captured failures
-   * @summary Registered prices and provider mappings are preserved.
+   * @summary Registered prices, provider mappings and saved rows are preserved.
    * @return {void}
    */
   clear(): void {
@@ -337,11 +416,15 @@ export class CostService extends Service {
         (typeof payload.model === "string" && payload.model) ||
         undefined;
       if (!model) return;
+      // The same event can arrive twice; it is one call.
+      if (event.id && this.records.some((row) => row.id === event.id)) return;
       const provider =
         (typeof payload.provider === "string" && payload.provider) ||
         this.modelProvider.get(model) ||
         "unknown";
       const input: LlmCostRowInput = {
+        id: event.id,
+        createdAt: event.ts,
         provider,
         model,
         usage,
@@ -369,6 +452,24 @@ export class CostService extends Service {
     }
   }
 
+  private save(row: CostRow): void {
+    const repository = this.repository;
+    if (!repository) return;
+    const saving = (async () => {
+      try {
+        await repository.create(row);
+      } catch (error) {
+        // An event of an earlier run that arrives again is already saved.
+        if (!(error instanceof ConflictError)) this.captureError(error);
+      }
+    })().finally(() => this.saving.delete(saving));
+    this.saving.add(saving);
+  }
+
+  private async flush(): Promise<void> {
+    while (this.saving.size) await Promise.all(this.saving);
+  }
+
   private captureError(error: unknown): void {
     this.errors.push({
       at: Date.now(),
@@ -385,9 +486,11 @@ export class CostService extends Service {
   /**
    * @description Unsubscribe from session events and unregister the event type
    * @summary Idempotent; safe to call before re-initialization or on shutdown.
-   * @return {void}
+   * The unsubscription happens before it returns.
+   * @return {Promise<void>} resolves when the rows being saved are written.
    */
-  dispose(): void {
+  dispose(): Promise<void> {
+    this.repository = undefined;
     if (this.disposer) {
       this.disposer();
       this.disposer = undefined;
@@ -396,5 +499,6 @@ export class CostService extends Service {
       this.typeDisposer();
       this.typeDisposer = undefined;
     }
+    return this.flush();
   }
 }

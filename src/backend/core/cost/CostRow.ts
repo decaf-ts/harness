@@ -13,7 +13,9 @@ import {
  * reported token usage, the per-category and total costs, and the currency. The
  * optional identity columns (`projectId`, `taskId`, `agentId`, `runId`,
  * `sessionId`, `stepId`, `blockId`) attribute the call to its originating
- * entities; `blockId` identifies the workflow block that made the call.
+ * entities; `blockId` identifies the workflow block that made the call. The id of
+ * a call of a session is the id of its session event, so a repeated event is one
+ * row; any other call has a random id. The server closes the generated routes.
  * @class CostRow
  * @extends Model
  * @category Cost

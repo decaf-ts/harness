@@ -60,7 +60,12 @@ export const aiBundle: HarnessBundle = {
     const cost = Service.get<CostService>("harness-cost");
     ctx.effect(
       cost.initialize(
-        { bus: ctx.bus, sessions: ctx.sessions, providers },
+        {
+          bus: ctx.bus,
+          sessions: ctx.sessions,
+          providers,
+          alias: ctx.sessions?.adapterAlias,
+        },
         {},
         ctx.context
       )
