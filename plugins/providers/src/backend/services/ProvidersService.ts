@@ -67,7 +67,7 @@ import {
   testProviderModel,
   type TestProviderConnectionOptions,
 } from "./connection-test";
-import { providerHostChanged } from "../../shared/address";
+import { composeProviderAddress, providerAddress, providerHostChanged } from "../../shared/address";
 import type { LlmCore } from "@decaf-ts/harness/llm";
 
 /** Organization id used by the single-organization scoped credential store. */
@@ -689,7 +689,7 @@ export class ProvidersService extends Service {
       createdAt: now,
       updatedAt: now,
     });
-    const created = this.current(await this.repo().create(row, ...args));
+    const created = this.current(await this.repo().create(this.toStore(row), ...args));
     if (created.enabled) this.register(created);
     log.info(`Added custom LLM provider "${created.id}"`, {
       models: created.models.length,
@@ -869,7 +869,7 @@ export class ProvidersService extends Service {
       createdAt: current.createdAt,
       updatedAt: Date.now(),
     });
-    const updated = this.current(await this.repo().update(next, ...args));
+    const updated = this.current(await this.repo().update(this.toStore(next), ...args));
     if (current.credentialRef && credentialRef !== current.credentialRef) {
       await this.deleteProviderCredential(current, updated);
     }
@@ -1150,7 +1150,7 @@ export class ProvidersService extends Service {
     const known = Array.isArray(row.fastModels) ? row.fastModels : [];
     if (found.length === known.length && found.every((model, index) => model === known[index])) return;
     const next = new CustomProvider({ ...row, fastModels: [...found], updatedAt: Date.now() });
-    const updated = this.current(await this.repo().update(next, ...args));
+    const updated = this.current(await this.repo().update(this.toStore(next), ...args));
     this.unregister(updated.id);
     if (updated.enabled) this.register(updated);
     await this.emit(PROVIDER_UPDATED_EVENT, { providerId: updated.id, enabled: updated.enabled });
@@ -1373,7 +1373,7 @@ export class ProvidersService extends Service {
       credentialBindingId: "",
       updatedAt: Date.now(),
     });
-    const bare = this.current(await this.repo().update(next, ...args));
+    const bare = this.current(await this.repo().update(this.toStore(next), ...args));
     this.unregister(bare.id);
     if (bare.enabled) this.register(bare);
   }
@@ -1576,6 +1576,7 @@ export class ProvidersService extends Service {
    * required; it changes on disk only when it is saved again.
    */
   private current(row: CustomProvider): CustomProvider {
+    row.baseUrl = composeProviderAddress(row.scheme, row.baseUrl);
     row.models = providerModelRecords(row.models).map(
       (record) => new CustomProviderModel(record)
     );
@@ -1586,6 +1587,15 @@ export class ProvidersService extends Service {
     row.createdAt ??= row.updatedAt ?? Date.now();
     row.updatedAt ??= row.createdAt;
     return row;
+  }
+
+  /**
+   * The row as it is written: the scheme apart from the address. An older address the rule
+   * refuses is written as it is.
+   */
+  private toStore(row: CustomProvider): CustomProvider {
+    const { scheme, location, problem } = providerAddress(row.baseUrl);
+    return problem ? row : new CustomProvider({ ...row, scheme, baseUrl: location });
   }
 
   private async requireRow(

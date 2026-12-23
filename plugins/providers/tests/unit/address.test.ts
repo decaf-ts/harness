@@ -1,4 +1,4 @@
-import { providerAddress } from "../../src/shared/address";
+import { composeProviderAddress, providerAddress } from "../../src/shared/address";
 
 describe("the address of a provider", () => {
   it.each([
@@ -21,16 +21,17 @@ describe("the address of a provider", () => {
       "https://api.acme.test/v1beta",
     ],
     ["https://api.acme.test/messages/v1", "https://api.acme.test/messages/v1"],
+    ["http://api.acme.test/v1", "http://api.acme.test/v1"],
+    ["HTTP://127.0.0.1:11434/v1/", "http://127.0.0.1:11434/v1"],
   ])("[C37-address] %j is %j", (typed, address) => {
-    expect(providerAddress(typed)).toEqual({ address });
+    const [scheme, location] = address.split("://");
+    expect(providerAddress(typed)).toEqual({ address, scheme, location });
   });
 
   it.each([
     ["", "required"],
     ["   ", "required"],
     [undefined, "required"],
-    ["http://api.acme.test/v1", "insecure"],
-    ["HTTP://api.acme.test/v1", "insecure"],
     ["ftp://api.acme.test", "invalid"],
     ["https://", "invalid"],
     ["https://user:pass@api.acme.test/v1", "invalid"],
@@ -40,5 +41,14 @@ describe("the address of a provider", () => {
     ["two words", "invalid"],
   ])("[C37-refused] %j is refused as %s", (typed, problem) => {
     expect(providerAddress(typed)).toEqual({ problem });
+  });
+
+  it.each([
+    ["http", "127.0.0.1:11434/v1", "http://127.0.0.1:11434/v1"],
+    [undefined, "api.acme.test/v1", "https://api.acme.test/v1"],
+    ["https", "http://api.acme.test/v1", "http://api.acme.test/v1"],
+    ["http", "", ""],
+  ] as const)("composes %j and %j as %j", (scheme, location, address) => {
+    expect(composeProviderAddress(scheme, location)).toBe(address);
   });
 });

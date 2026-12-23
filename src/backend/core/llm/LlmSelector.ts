@@ -418,7 +418,7 @@ export class LlmSelector extends ClientBasedService<
   /**
    * @description Record a runtime override for a registered provider
    * @summary Overrides are persisted by the providers plugin and replayed on
-   * boot. `baseUrl` must be an https URL and `apiKeyReference` must be a
+   * boot. `baseUrl` must be an http or https URL and `apiKeyReference` must be a
    * credential reference; key material is never accepted here.
    * @param {string} providerId - the provider to override.
    * @param {LlmProviderOverride} override - the values to apply.
@@ -479,8 +479,8 @@ export class LlmSelector extends ClientBasedService<
         `Provider base URL "${trimmed}" is not a valid URL`
       );
     }
-    if (url.protocol !== "https:") {
-      throw new LlmServiceError("Provider base URLs must use https");
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+      throw new LlmServiceError("Provider base URLs must use http or https");
     }
     if (url.username || url.password) {
       throw new LlmServiceError(

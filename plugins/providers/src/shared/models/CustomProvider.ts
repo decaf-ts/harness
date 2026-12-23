@@ -12,6 +12,7 @@ import { prop } from "@decaf-ts/decoration";
 import { readonly, transient } from "@decaf-ts/db-decorators";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { CUSTOM_PROVIDER_TABLE } from "../constants/tables";
+import type { ProviderScheme } from "../address";
 import { CustomProviderModel } from "./CustomProviderModel";
 
 /** One protocol of the select; the disabled ones are known but have no client yet. */
@@ -91,7 +92,10 @@ export class CustomProvider extends Model {
   @required()
   label!: string;
 
-  /** HTTPS base URL used for completions and the connection test. */
+  /**
+   * Base URL used for completions and the connection test. The form, requests and views carry
+   * the whole URL; a stored row holds it without the scheme, which is in {@link scheme}.
+   */
   @required()
   @uielement("ngx-decaf-crud-field", {
     label: "harness.ai.providers.baseUrlField",
@@ -99,6 +103,10 @@ export class CustomProvider extends Model {
     type: "text",
   })
   baseUrl!: string;
+
+  /** Scheme of {@link baseUrl} in a stored row; no screen shows it. */
+  @prop()
+  scheme?: ProviderScheme;
 
   /**
    * API protocol the provider speaks. A row saved before the field existed has

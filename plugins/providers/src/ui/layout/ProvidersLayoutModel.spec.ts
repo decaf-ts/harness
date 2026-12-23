@@ -219,8 +219,8 @@ describe('providers settings', () => {
     await press(en['harness'].ai.providers.addProvider);
     await until(() => expect(input('baseUrl')).not.toBeNull());
     expect(dots()).toEqual(['missing']);
-    await type(input('baseUrl'), 'http://acme.test/v1');
-    expect(root().textContent).toContain('http:// is not accepted');
+    await type(input('baseUrl'), 'ftp://acme.test/v1');
+    expect(root().textContent).toContain(en['harness'].ai.providers.address.invalid);
     expect(transport['create']).not.toHaveBeenCalled();
     await type(input('baseUrl'), 'acme.test/v1/chat/completions/');
     await until(() => expect(transport['create']).toHaveBeenCalledOnce());

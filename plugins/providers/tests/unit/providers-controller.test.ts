@@ -179,24 +179,24 @@ describe("ProvidersController route surface", () => {
     expect(await controller.list()).toEqual([]);
   });
 
-  it("refuses a connection test against a plain-http stored base URL", async () => {
+  it("refuses a connection test against a stored base URL of another scheme", async () => {
     await seedRow({
-      id: "http-provider",
-      baseUrl: "http://127.0.0.1:9999/v1",
+      id: "ftp-provider",
+      baseUrl: "ftp://127.0.0.1:9999/v1",
     });
 
-    await expect(controller.test("http-provider")).rejects.toBeInstanceOf(
+    await expect(controller.test("ftp-provider")).rejects.toBeInstanceOf(
       ProviderValidationError
     );
   });
 
-  it("refuses a connection test against a loopback target by default", async () => {
+  it("refuses a connection test against a link-local target", async () => {
     await seedRow({
-      id: "loopback-provider",
-      baseUrl: "https://127.0.0.1:9999/v1",
+      id: "link-local-provider",
+      baseUrl: "http://169.254.169.254/v1",
     });
 
-    await expect(controller.test("loopback-provider")).rejects.toBeInstanceOf(
+    await expect(controller.test("link-local-provider")).rejects.toBeInstanceOf(
       ProviderEgressError
     );
   });

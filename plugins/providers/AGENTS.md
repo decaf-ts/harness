@@ -30,6 +30,10 @@
 - There is no save button: every change is a patch of `DcfHarnessProvidersService`, sent through the one save
   queue of the settings (`DcfHarnessSettingsSaveQueueService` of the core plugin).
 - The base URL goes through `providerAddress` (`src/shared/address.ts`) in the form and in the server.
+  `http` and `https` are accepted on any host; no scheme means `https`. A row stores `scheme` and the rest
+  (`baseUrl`) apart; requests, views and the form carry the whole URL, composed by `composeProviderAddress`.
+- The connection test, model listing and model test reach a provider on this machine or the local network.
+  Link-local and cloud metadata addresses stay refused (`connection-test.ts`; the shared egress policy is unchanged).
 - A key goes to the secret store; the row holds the reference and no view carries the key. The stored key
   is sent only to the stored address.
 - A new protocol: its adapter, then `disabled` leaves its entry in `PROVIDER_PROTOCOLS`.

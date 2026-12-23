@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import {
   PROVIDER_TEST_ALLOWLIST_ENV,
   PROVIDER_TEST_TIMEOUT_MS,
@@ -45,7 +47,7 @@ const PUBLIC_BASE = "https://93.184.216.34/v1";
 
 describe("connection-test base URL and endpoint derivation", () => {
   it.each([
-    ["plain http", "http://93.184.216.34/v1"],
+    ["another scheme", "ftp://93.184.216.34/v1"],
     ["embedded credentials", "https://user:pass@93.184.216.34/v1"],
     ["query string", "https://93.184.216.34/v1?key=1"],
     ["fragment", "https://93.184.216.34/v1#frag"],
@@ -55,6 +57,10 @@ describe("connection-test base URL and endpoint derivation", () => {
     expect(() => requireProviderAddress(value)).toThrow(
       ProviderValidationError
     );
+  });
+
+  it("accepts a plain http base URL", () => {
+    expect(requireProviderAddress("http://93.184.216.34/v1")).toBe("http://93.184.216.34/v1");
   });
 
   it("accepts a clean https base URL", () => {
@@ -90,13 +96,9 @@ describe("connection-test base URL and endpoint derivation", () => {
 
 describe("connection-test egress negatives", () => {
   it.each([
-    ["loopback v4", "https://127.0.0.1/v1"],
-    ["loopback v6", "https://[::1]/v1"],
-    ["localhost", "https://localhost/v1"],
-    ["rfc1918 10/8", "https://10.1.2.3/v1"],
-    ["rfc1918 172.16/12", "https://172.16.5.5/v1"],
-    ["rfc1918 192.168/16", "https://192.168.0.5/v1"],
     ["link-local", "https://169.254.10.10/v1"],
+    ["link-local v6", "http://[fe80::1]/v1"],
+    ["IPv6 metadata", "http://[fd00:ec2::254]/v1"],
     ["metadata address", "https://169.254.169.254/latest/meta-data"],
     ["metadata hostname", "https://metadata.google.internal/v1"],
   ])("blocks a %s target by default without a request", async (_label, baseUrl) => {
@@ -108,12 +110,67 @@ describe("connection-test egress negatives", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("rejects a plain http target before any egress check", async () => {
+  it.each([
+    ["loopback v4", "http://127.0.0.1:11434/v1"],
+    ["loopback v6", "http://[::1]:11434/v1"],
+    ["rfc1918 10/8", "http://10.1.2.3/v1"],
+    ["rfc1918 172.16/12", "https://172.16.5.5/v1"],
+    ["rfc1918 192.168/16", "http://192.168.0.5:8080/v1"],
+  ])("reaches a %s provider with no operator setting", async (_label, baseUrl) => {
+    const { fetchImpl, calls } = captureFetch(async () => jsonResponse({ data: [] }));
+    const result = await testProviderConnection({
+      providerId: "p",
+      baseUrl,
+      fetchImpl,
+      env: {} as NodeJS.ProcessEnv,
+    });
+    expect(result.ok).toBe(true);
+    expect(calls.map((call) => call.url)).toEqual([`${baseUrl}/models`]);
+  });
+
+  it.each([
+    ["only the local network", ["192.168.0.9"], true],
+    ["a link-local address", ["169.254.1.1"], false],
+    ["a local and a link-local address", ["127.0.0.1", "169.254.169.254"], false],
+  ])("judges a name that resolves to %s", async (_label, addresses, reached) => {
+    const { fetchImpl, calls } = captureFetch(async () => jsonResponse({ data: [] }));
+    const run = testProviderConnection({
+      providerId: "p",
+      baseUrl: "http://models.lan/v1",
+      fetchImpl,
+      env: {} as NodeJS.ProcessEnv,
+      resolveHost: async () => addresses.map((address) => ({ address, family: 4 })),
+    });
+    if (reached) await expect(run).resolves.toMatchObject({ ok: true });
+    else await expect(run).rejects.toBeInstanceOf(ProviderEgressError);
+    expect(calls).toHaveLength(reached ? 1 : 0);
+  });
+
+  it("lists the models of a server on this machine over http", async () => {
+    const server = createServer((request, response) => {
+      response.setHeader("content-type", "application/json");
+      response.end(JSON.stringify({ data: request.url === "/v1/models" ? [{ id: "local" }] : [] }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const result = await listProviderModels({
+        providerId: "p",
+        baseUrl: `http://127.0.0.1:${port}/v1`,
+        env: {} as NodeJS.ProcessEnv,
+      });
+      expect(result.models).toEqual([{ id: "local" }]);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it("rejects another scheme before any egress check", async () => {
     const { fetchImpl, calls } = captureFetch(async () => jsonResponse({}));
     await expect(
       testProviderConnection({
         providerId: "p",
-        baseUrl: "http://93.184.216.34/v1",
+        baseUrl: "ftp://93.184.216.34/v1",
         fetchImpl,
         env: {} as NodeJS.ProcessEnv,
       })

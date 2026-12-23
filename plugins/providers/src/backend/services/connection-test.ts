@@ -1,3 +1,5 @@
+import { lookup } from "node:dns/promises";
+import { BlockList, isIP } from "node:net";
 import {
   egressFetch,
   isWebError,
@@ -77,16 +79,15 @@ export function providerTestAllowlist(
 
 const ADDRESS_PROBLEMS: Readonly<Record<ProviderAddressProblem, string>> = {
   required: "A provider base URL is required",
-  insecure: "Provider base URLs must use https",
   invalid:
-    "The provider base URL is not a valid https address; it must not have a user, a query or a fragment",
+    "The provider base URL is not a valid http or https address; it must not have a user, a query or a fragment",
 };
 
 /**
  * @description Read the address of a provider, or refuse it
  * @summary Applies {@link providerAddress}, the rule the form uses too.
  * @param {unknown} value - the address as typed or stored.
- * @return {string} the https base address.
+ * @return {string} the base address, `http` or `https`.
  * @throws {ProviderValidationError} when the address cannot be used.
  */
 export function requireProviderAddress(value: unknown): string {
@@ -265,15 +266,58 @@ interface ListingAnswer {
   reason?: string;
 }
 
+/** This machine and the local network. Link-local, where cloud metadata lives, is not in it. */
+const LOCAL = new BlockList();
+LOCAL.addSubnet("127.0.0.0", 8);
+LOCAL.addSubnet("10.0.0.0", 8);
+LOCAL.addSubnet("172.16.0.0", 12);
+LOCAL.addSubnet("192.168.0.0", 16);
+LOCAL.addAddress("::1", "ipv6");
+LOCAL.addSubnet("fc00::", 7, "ipv6");
+
+/** The IPv6 metadata address of one cloud sits inside the private range. */
+const METADATA = new BlockList();
+METADATA.addAddress("fd00:ec2::254", "ipv6");
+
+function isLocalAddress(address: string): boolean {
+  const family = isIP(address) === 6 ? "ipv6" : "ipv4";
+  return LOCAL.check(address, family) && !METADATA.check(address, family);
+}
+
+/**
+ * The policy that lets the address of a provider be on this machine or on the local network:
+ * its host is allowed only when every address it resolves to is one of those, and those
+ * addresses are then the only ones the request may use. Anything else keeps the default rules.
+ */
+async function providerPolicy(
+  url: string,
+  options: TestProviderConnectionOptions
+): Promise<EgressPolicy> {
+  const allowlist = providerTestAllowlist(options.env);
+  const policy: EgressPolicy = {
+    allowlist,
+    ...(options.resolveHost ? { resolveHost: options.resolveHost } : {}),
+  };
+  const host = canonicalHost(new URL(url).hostname);
+  if (allowlist.includes(host)) return policy;
+  const resolve =
+    options.resolveHost ?? ((name: string) => lookup(name, { all: true }));
+  // A name that does not resolve is left to the policy, which says so.
+  const addresses = isIP(host)
+    ? [{ address: host, family: isIP(host) }]
+    : await Promise.resolve(resolve(host)).catch(() => []);
+  if (!addresses.length || !addresses.every(({ address }) => isLocalAddress(address))) {
+    return policy;
+  }
+  return { allowlist: [...allowlist, host], resolveHost: async () => addresses };
+}
+
 /** The egress policy of the providers, after it accepted the target. */
 async function requireEgressTarget(
   url: string,
   options: TestProviderConnectionOptions
 ): Promise<EgressPolicy> {
-  const policy: EgressPolicy = {
-    allowlist: providerTestAllowlist(options.env),
-    ...(options.resolveHost ? { resolveHost: options.resolveHost } : {}),
-  };
+  const policy = await providerPolicy(url, options);
   try {
     await resolveEgressTarget(url, policy);
   } catch (error: unknown) {
@@ -319,9 +363,9 @@ async function bearerKey(
 
 /**
  * Requests `/models` under the provider's address through the central egress
- * policy: https only, bounded, no redirect, and no private, loopback, link-local
- * or metadata target unless the operator allowlisted the host. The key goes only
- * in the header of this request.
+ * policy: bounded, no redirect, and no link-local or metadata target unless the
+ * operator allowlisted the host. A provider may be on this machine or on the local
+ * network. The key goes only in the header of this request.
  */
 async function requestListing(
   options: TestProviderConnectionOptions

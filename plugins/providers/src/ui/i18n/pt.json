@@ -30,8 +30,7 @@
         "removeSessions": "{count} sessão(ões) usam este provedor e vão precisar de outro:",
         "address": {
           "required": "Informe a URL base.",
-          "insecure": "http:// não é aceito. Use um endereço https://.",
-          "invalid": "Informe um endereço https:// válido, sem usuário, query ou fragmento."
+          "invalid": "Informe um endereço http:// ou https:// válido, sem usuário, query ou fragmento."
         },
         "heading": "Configurações de modelos",
         "intro": "Gerencie seus próprios provedores de modelos. Depois de configurados, podem ser escolhidos no chat.",

@@ -30,8 +30,7 @@
         "removeSessions": "{count} session(s) run on this provider and will need another one:",
         "address": {
           "required": "Enter the base URL.",
-          "insecure": "http:// is not accepted. Use an https:// address.",
-          "invalid": "Enter a valid https:// address, with no user, query or fragment."
+          "invalid": "Enter a valid http:// or https:// address, with no user, query or fragment."
         },
         "heading": "Model settings",
         "intro": "Manage your own model providers. Once set up, they can be picked in the chat.",

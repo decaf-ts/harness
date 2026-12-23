@@ -202,7 +202,7 @@ describe("ProvidersService descriptor validation and CRUD", () => {
   });
 
   it.each([
-    ["plain http", "http://api.example.com/v1"],
+    ["another scheme", "ftp://api.example.com/v1"],
     ["embedded credentials", "https://user:pass@api.example.com/v1"],
     ["query string", "https://api.example.com/v1?key=1"],
     ["fragment", "https://api.example.com/v1#frag"],
@@ -211,6 +211,46 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     await expect(service.create(request({ baseUrl }))).rejects.toBeInstanceOf(
       ProviderValidationError
     );
+  });
+
+  it("stores the scheme and the address apart and reads them back whole", async () => {
+    const baseUrl = "http://127.0.0.1:11434/v1";
+    const created = await service.create(request({ baseUrl }));
+    expect(created.baseUrl).toBe(baseUrl);
+    expect(await rawRow(created.id)).toMatchObject({ scheme: "http", baseUrl: "127.0.0.1:11434/v1" });
+
+    const renamed = await service.update(created.id, { label: "Local" });
+    expect(renamed.baseUrl).toBe(baseUrl);
+    expect(await rawRow(created.id)).toMatchObject({ scheme: "http", baseUrl: "127.0.0.1:11434/v1" });
+
+    // A restart: a new selector and service over the same rows.
+    service.dispose();
+    llm = newSelector();
+    service = new ProvidersService();
+    await service.attach({ llm, bus, sessions });
+    expect(llm.hasProvider(created.id)).toBe(true);
+    expect((await service.get(created.id)).baseUrl).toBe(baseUrl);
+  });
+
+  it("reads a row whose stored address still has its scheme", async () => {
+    const created = await service.create(request());
+    const row = await rawRow(created.id);
+    await ModelService.forModel(CustomProvider).update(
+      new CustomProvider({ ...row, scheme: undefined, baseUrl: "http://old.example.com/v1" })
+    );
+    expect((await service.get(created.id)).baseUrl).toBe("http://old.example.com/v1");
+  });
+
+  it("asks for the key again when only the scheme changes", async () => {
+    const created = await service.create(request());
+    const row = await rawRow(created.id);
+    await ModelService.forModel(CustomProvider).update(
+      new CustomProvider({ ...row, credentialRef: "${credential:EXAMPLE_KEY}" })
+    );
+    await expect(
+      service.update(created.id, { baseUrl: "http://api.example.com/v1" })
+    ).rejects.toThrow("enter its API key again");
+    expect(await rawRow(created.id)).toMatchObject({ scheme: "https", baseUrl: "api.example.com/v1" });
   });
 
   it("accepts a provider without models and keeps each model once", async () => {

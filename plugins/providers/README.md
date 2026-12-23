@@ -152,9 +152,10 @@ reserved id is `409` (`ProviderConflictError`), and an egress refusal is `403`
 letters, digits, dots, hyphens, or underscores (2-63 characters).
 
 One rule settles the base URL in the form and in the server
-(`src/shared/address.ts`): without a scheme it gets `https://`; `http://`, a
-user, a query or a fragment is refused; a pasted full endpoint
-(`.../chat/completions`) is cut to its base.
+(`src/shared/address.ts`): `http` and `https` are accepted on any host; without a scheme it gets
+`https://`. Another scheme, a user, a query or a fragment is refused; a pasted full endpoint
+(`.../chat/completions`) is cut to its base. A row stores `scheme` and the rest of the address apart;
+requests and views carry the whole URL.
 
 ## Models
 
@@ -236,16 +237,19 @@ derived `/models` path; a caller can never supply an arbitrary URL.
 `POST /providers/:id/test-model` calls only the chat path under the stored URL,
 with `POST`, one output token and the same rules below.
 
-- `https` only; embedded credentials, query strings, and fragments are rejected
+- `http` or `https`; embedded credentials, query strings, and fragments are rejected
   before any request.
 - Redirects are refused (`maxRedirects: 0`), so no other host is reached.
 - The timeout is bounded to 8 seconds (`PROVIDER_TEST_TIMEOUT_MS`), with a
   1-second floor for an explicit `timeoutMs`.
-- Private, loopback, link-local, and metadata targets are blocked by the
-  central `@decaf-ts/integrations/web` egress policy.
-- A local development endpoint can be allowed by hostname with the
-  comma-separated operator setting `HARNESS__PROVIDERS__ALLOWED_HOSTS`. A
-  provider request can never widen this allowlist.
+- A provider on this machine or on the local network (loopback, RFC1918, IPv6 unique local) is
+  reached: its host is allowed for that request, pinned to the addresses it resolved to.
+- Link-local, cloud metadata and other reserved targets are blocked by the central
+  `@decaf-ts/integrations/web` egress policy, which is unchanged for other callers.
+- Any other host can be allowed by name with the comma-separated operator setting
+  `HARNESS__PROVIDERS__ALLOWED_HOSTS`.
+- The chat request itself does not pass this policy: it is a plain `fetch` to the registered
+  address.
 - The request uses `GET`, sends `accept: application/json`, and adds
   `authorization: Bearer <resolved key>` only when a credential reference is
   configured.

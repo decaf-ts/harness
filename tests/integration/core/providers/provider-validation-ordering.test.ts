@@ -117,7 +117,7 @@ describe("integration: provider validation happens before credential provisionin
     [string, Partial<ProviderWriteRequest> & Record<string, unknown>]
   > = [
     ["an invalid provider id", { id: "Bad ID" }],
-    ["a non-https base URL", { baseUrl: "http://insecure.example.com/v1" }],
+    ["a base URL of another scheme", { baseUrl: "ftp://insecure.example.com/v1" }],
     ["a malformed base URL", { baseUrl: "not a url" }],
     ["a default model not in the model list", { defaultModel: "missing-model" }],
     ["an invalid enabled flag", { enabled: "yes" }],
@@ -162,8 +162,8 @@ describe("integration: provider validation happens before credential provisionin
 
   const INVALID_UPDATE_CASES: Array<[string, ProviderUpdateRequest]> = [
     [
-      "a non-https base URL",
-      { baseUrl: "http://insecure.example.com/v1", apiKey: SECRET_ROTATION },
+      "a base URL of another scheme",
+      { baseUrl: "ftp://insecure.example.com/v1", apiKey: SECRET_ROTATION },
     ],
     [
       "a malformed base URL",

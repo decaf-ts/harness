@@ -472,7 +472,7 @@ describe("model records, protocol and listing of a provider", () => {
   it("[C14-400] refuses an invalid request", async () => {
     for (const body of [
       {},
-      { baseUrl: "http://api.example.com" },
+      { baseUrl: "ftp://api.example.com" },
       { baseUrl: "two words" },
       { baseUrl: BASE_URL, apiKey: "a", credentialRef: "${credential:B}" },
       { baseUrl: BASE_URL, apiKey: "a\r\nx: y" },
@@ -482,8 +482,8 @@ describe("model records, protocol and listing of a provider", () => {
     expect(calls).toEqual([]);
   });
 
-  it("refuses a private address", async () => {
-    await expect(list({ baseUrl: "https://10.0.0.8/v1" })).rejects.toBeInstanceOf(
+  it("refuses a link-local address", async () => {
+    await expect(list({ baseUrl: "http://169.254.0.8/v1" })).rejects.toBeInstanceOf(
       ProviderEgressError
     );
     expect(calls).toEqual([]);
