@@ -20,7 +20,7 @@ Let a dictation of the voice plugin last more than 29 seconds. One recording run
 - Done: first version of the plugin, approved in three reviews and in `refactoring` at `a3daa16f`, pushed. Reports in `workdocs/ai/tasks/.history/voice-plugin/`.
 - Done: comparison with SKT Voice and the order of what is missing, `workdocs/ai/analisys/ANALYSIS-23-12-2026-voice-from-skt-voice.md`; this work is item 1 of its section 4.
 - Not started: the cuts. No code, no spec, no measure.
-- Not verified: the owner has not used the microphone in the application yet (`workdocs/ai/reviews/HANDOFF-23-12-2026-01-validar-uso-clis-do-claude-e-voz.md`). What he finds there comes before this work.
+- Not verified: the owner has not used the microphone in the application yet (`workdocs/ai/reviews/HANDOFF-23-12-2026-02-validar-uso-clis-do-claude-e-voz.md`). What he finds there comes before this work.
 
 ### Where the 29 seconds live (read in the code, 2026-12-23)
 
