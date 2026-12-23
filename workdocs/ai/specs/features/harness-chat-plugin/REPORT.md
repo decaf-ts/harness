@@ -422,3 +422,25 @@ STATUS D: DONE
 **Tokens:** not available.
 
 STATUS E: DONE
+
+### Fix round
+
+**Commits:** `55480513` docs: the notes of `REVIEW-E.md`, with the review itself; then the report commit.
+
+**Done**
+
+- Finding 1: `UNUSED.md` lists the path of the agent README in `DOCUMENTATION_FILES` of `decaf-naming.test.ts`, and "Proof of each step" runs `tests/unit/plugins/gen-ui/`.
+- Findings 2 and 3: the two sentences of `plugins/gen-ui/skills/genui/SKILL.md`, as the review proposes.
+- Notes on documents: the chat among the locked plugins (`README.md`, `.env.template`, `PARITY.md`), the class name of the feedback dialog in `PARITY.md`, the `Plan:` path of `checks.md`, `INVENTORY.md` in `UNUSED.md`.
+- `UNUSED.md` records the rehearsal of the seven steps at once in a clone, and the assertions of `b14`, `b15` and `b16` to remove.
+
+**Proof**
+
+- `validate_checks.py` on `checks.md`: `0 error(s), 3 warning(s)`, before and after the path change.
+- `tests/unit/plugins/gen-ui/` with `chat-unused` and `chat-docs`: `Tests:       167 passed, 167 total`.
+- `tests/integration/server/genui-plugin-boot`: `Tests:       2 passed, 2 total`.
+- `tests/unit/bin`, `tests/unit/structure`, browser docs and open-with packaging (they read the other files touched): `Tests:       1 failed, 153 passed, 154 total`, the baseline `usage plugin structure > C48`.
+
+**Tokens:** not available.
+
+STATUS F: DONE
