@@ -681,6 +681,7 @@ export class ProvidersService extends Service {
     const fastModels = await this.detectFastModels(
       id,
       baseUrl,
+      protocol,
       credentialRef,
       credentialBindingId
     );
@@ -859,6 +860,7 @@ export class ProvidersService extends Service {
       ? await this.detectFastModels(
           current.id,
           baseUrl,
+          protocol,
           persistedRef,
           persistedBindingId
         )
@@ -1132,6 +1134,7 @@ export class ProvidersService extends Service {
       ...this.deps.egress,
       providerId: row.id,
       baseUrl: row.baseUrl,
+      protocol: row.protocol,
       credentialRef: row.credentialRef,
       resolveCredential: async (reference) =>
         (used = await this.resolveCredential(reference, row.id, row.credentialBindingId)),
@@ -1222,6 +1225,7 @@ export class ProvidersService extends Service {
       providerId: row.id,
       model,
       baseUrl: row.baseUrl,
+      protocol: row.protocol,
       credentialRef: row.credentialRef,
       resolveCredential: (reference) =>
         this.resolveCredential(reference, row.id, row.credentialBindingId),
@@ -1258,7 +1262,7 @@ export class ProvidersService extends Service {
       throw new ProviderValidationError("A provider models request is required");
     }
     const baseUrl = requireProviderAddress(request.baseUrl);
-    coerceProtocol(request.protocol);
+    const asked = coerceProtocol(request.protocol);
     const typed = typeof request.apiKey === "string" ? request.apiKey.trim() : "";
     const token = /^(\$\{credential:|secretRef:)/i.test(typed);
     if (typed && request.credentialRef) {
@@ -1288,6 +1292,8 @@ export class ProvidersService extends Service {
       ...this.deps.egress,
       providerId: id,
       baseUrl,
+      // a request that names none is about the provider as saved
+      protocol: request.protocol === undefined ? saved?.protocol : asked,
       ...(typed && !token ? { apiKey: typed } : {}),
       ...(credentialRef ? { credentialRef } : {}),
       resolveCredential: (value) =>
@@ -1340,6 +1346,7 @@ export class ProvidersService extends Service {
   private async detectFastModels(
     providerId: string,
     baseUrl: string,
+    protocol: string | undefined,
     credentialRef?: string,
     expectedBindingId?: string
   ): Promise<string[] | undefined> {
@@ -1348,6 +1355,7 @@ export class ProvidersService extends Service {
         ...this.deps.egress,
         providerId,
         baseUrl,
+        protocol,
         credentialRef,
         timeoutMs: SAVE_LISTING_TIMEOUT_MS,
         resolveCredential: (reference) =>

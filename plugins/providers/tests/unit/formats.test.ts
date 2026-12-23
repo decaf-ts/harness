@@ -15,6 +15,12 @@ import { SessionLogService } from "../../../../src/backend/core/session/SessionL
 import { Tool, type ToolOutput } from "../../../../src/backend/core/tools/Tool";
 import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import { createSdkAdapter } from "../../src/backend/adapters";
+import {
+  listProviderModels,
+  testProviderConnection,
+  testProviderModel,
+} from "../../src/backend/services/connection-test";
+import { providerApiBase } from "../../src/shared/address";
 import { answerCall, answerHalf, answerText, FormatServer, type Format } from "./formats-server";
 
 const MARKER = "MARKER-FROM-THE-ENVIRONMENT";
@@ -299,4 +305,108 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
     ).rejects.toThrow("aborted");
     expect(seen).toEqual(["half"]);
   });
+});
+
+describe.each([
+  {
+    format: "openai-responses" as const,
+    typed: ["/v1"],
+    url: "/v1/models",
+    header: ["authorization", `Bearer ${KEY}`],
+    listing: { data: [{ id: "gpt-test", context_length: 1000 }] },
+    record: { id: "gpt-test", contextWindow: 1000 },
+  },
+  {
+    format: "anthropic-messages" as const,
+    typed: ["/api/anthropic", "/api/anthropic/v1", "/api/anthropic/v1/messages"],
+    url: "/api/anthropic/v1/models?limit=1000",
+    header: ["x-api-key", KEY],
+    listing: {
+      data: [
+        {
+          type: "model",
+          id: "claude-test",
+          display_name: "Claude Test",
+          max_input_tokens: 2000,
+          max_tokens: 300,
+          capabilities: { image_input: { supported: true } },
+        },
+      ],
+    },
+    record: { id: "claude-test", name: "Claude Test", contextWindow: 2000, maxTokens: 300, vision: true },
+  },
+  {
+    format: "google-generative-ai" as const,
+    typed: ["/v1beta"],
+    url: "/v1beta/models?pageSize=1000",
+    header: ["x-goog-api-key", KEY],
+    listing: {
+      models: [
+        {
+          name: "models/gemini-test",
+          displayName: "Gemini Test",
+          inputTokenLimit: 4000,
+          outputTokenLimit: 500,
+          supportedGenerationMethods: ["generateContent"],
+        },
+        { name: "models/embedding", supportedGenerationMethods: ["embedContent"] },
+      ],
+    },
+    record: { id: "gemini-test", name: "Gemini Test", contextWindow: 4000, maxTokens: 500 },
+  },
+])("$format listing and tests", ({ format, typed, url, header, listing, record }) => {
+  const server = new FormatServer(format);
+  beforeAll(async () => void (await server.start()));
+  afterAll(() => server.stop());
+  beforeEach(() => server.reset());
+
+  const options = (suffix = typed[0]) => ({
+    providerId: "row",
+    protocol: format,
+    baseUrl: `${server.url}${suffix}`,
+    apiKey: KEY,
+  });
+  const answerListing = () =>
+    server.replies.push({
+      status: 200,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(listing),
+    });
+
+  it("lists by the endpoint and header of the format, with what the endpoint tells", async () => {
+    for (const suffix of typed) {
+      server.reset();
+      answerListing();
+      // the form cuts a pasted endpoint to its base before it gets here
+      const result = await listProviderModels(options(suffix));
+      expect(result.models).toEqual([record]);
+      expect(server.requests[0].url).toBe(url);
+      expect(server.requests[0].headers[header[0]]).toBe(header[1]);
+      expect(Boolean(server.requests[0].headers["authorization"])).toBe(header[0] === "authorization");
+    }
+    answerListing();
+    await expect(testProviderConnection(options())).resolves.toMatchObject({ ok: true });
+  });
+
+  it("tests a model with the client of the format", async () => {
+    server.replies.push({ frames: answerText(format, "p") });
+    await expect(testProviderModel({ ...options(), model: record.id, llmCore: core })).resolves.toMatchObject({
+      ok: true,
+      status: 200,
+    });
+    expect(server.requests[0].headers[header[0]]).toBe(header[1]);
+    server.replies.push({ status: 401, body: JSON.stringify({ error: { message: `no ${KEY}` } }) });
+    const refused = await testProviderModel({ ...options(), model: record.id, llmCore: core });
+    expect(refused).toMatchObject({ ok: false, status: 401 });
+    expect(JSON.stringify(refused)).not.toContain(KEY);
+  });
+});
+
+it("adds the version to the public Gemini host only when the address names none", () => {
+  const host = "https://generativelanguage.googleapis.com";
+  expect(providerApiBase("google-generative-ai", host)).toBe(`${host}/v1beta`);
+  expect(providerApiBase("google-generative-ai", `${host}/v1beta`)).toBe(`${host}/v1beta`);
+  expect(providerApiBase("google-generative-ai", "https://gateway.test/google")).toBe("https://gateway.test/google");
+  expect(providerApiBase("anthropic-messages", "https://api.anthropic.com")).toBe("https://api.anthropic.com/v1");
+  expect(providerApiBase("openai-responses", "https://api.openai.com/v1")).toBe("https://api.openai.com/v1");
 });
