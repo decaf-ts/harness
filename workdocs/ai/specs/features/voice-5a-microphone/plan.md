@@ -17,6 +17,7 @@ row, the 80 bars and the busy icon are already ported; these are the differences
 | Chat, leaving the window or the tab | cancels the recording (`MicButton.tsx:216-220`) | goes on recording |
 | Chat, Escape | cancels only a recording | also throws away a text being transcribed |
 | Chat, shortcut | one press starts, another stops | mixes two behaviours: a short press starts or stops, and a key held over 500 ms stops when let go; the user cannot choose |
+| Filters and volume | work for the engines that receive our audio; with the recognition of the browser the card says they do not apply | the same, but the note shows only when "Reconhecimento do navegador" is chosen: with "Automático" falling to the browser, the four switches and the volume change nothing and nobody is told |
 | Browser recognition, language | the language of the application when none is chosen | the language of the browser |
 
 When this ships, the microphones of the device are in the list, and dictating in the chat looks and acts as in the DSH, with the way of the shortcut chosen by the user.
@@ -107,6 +108,12 @@ Permission, list, choice and level, in Settings, Voice, card "Microfone".
 6. WHEN a microphone is plugged in or taken out THEN the list SHALL change by itself; IF the chosen one is gone THEN it SHALL stay in the list as "<nome> — indisponível"
 7. WHEN the user leaves the section or the page is hidden THEN the microphone SHALL be released, also when the permission arrives after that; WHEN the page is shown again THEN it SHALL be opened again
 8. IF the permission is denied, there is no microphone, or the page is not on HTTPS or localhost THEN the card SHALL show the text of that case under the list, and the other controls SHALL go on working
+21. WHEN a recording for an engine that is not the browser begins THEN the system SHALL open the microphone with "Cancelamento de eco", "Redução de ruído" and "Controle automático de ganho" exactly as saved, and SHALL apply "Volume do microfone"
+    - a switch changed in Settings → holds for the next recording, without opening the chat again
+22. WHILE "Normalizar volume" is on, WHEN such a recording ends THEN a recording whose peak is under 0.5 SHALL be raised to 0.9, at most 8 times; WHILE it is off THEN the samples SHALL be sent as they were captured
+    - peak 0.05 → 0.4; 0.25 → 0.9; 0.6 → 0.6; 0 → 0
+23. WHILE the engine that would be used is the browser, chosen or by "Automático", the card SHALL say that the microphone, the volume and the filters do not change the recognition of the browser, which hears the default microphone by itself
+    - the control of "Volume do microfone" keeps its look and its range of 25% to 400%
 
 ### S2: Dictating in the chat (P1)
 
@@ -131,6 +138,9 @@ Icon, capture row and animation, in the composer.
     - let go while the microphone is still opening → nothing is recorded; the key repeating while held → one recording; the button of the chat → always press to start, press to stop
 20. The card "Atalho" SHALL have the list "Modo do atalho" with "Tocar para iniciar e parar", the default, and "Segurar para falar"; a choice SHALL be saved and SHALL hold for the next press, without opening the chat again
     - a row saved before this change → "Tocar para iniciar e parar"; "Restaurar padrões" of the card → F8 and "Tocar para iniciar e parar"
+
+**Checked in the code on 2026-12-23**: the filters already go from the switch to the saved row and to the opening of the microphone, and the
+rule of "Normalizar volume" is the one of the DSH (the four examples of criterion 22 were run). No test proves criterion 22 today; it gains one.
 
 ## Out of scope
 
@@ -179,6 +189,7 @@ What is `n` above is approved with this plan.
 
 ## Sources
 
+- Owner, 2026-12-23, on the filters and the volume - binding - "Você tem que verificar no código se está funcional. Quanto à barra de volume, pode ficar que está agora."
 - Owner, 2026-12-23 - binding - "Quero o comportamento em paridade com o DSH. Do cadastro, da listagem, de pedir permissão, do microfone no chat, de quando ativar, mudar o ícone, de animar a parte inferior do chat enquanto eu estiver captando."
 - DSH, `/home/demerson/development/saaskit/harness/dsh/src/tools/voice/client` - binding - behaviour, order of the calls, texts and drawing
 - DSH, `/home/demerson/development/saaskit/harness/engine/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx` - binding - what the composer hides while it records
