@@ -1596,7 +1596,7 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     expect(textarea().value).toBe('abcdx');
   });
 
-  it('refuses a text meant for a conversation that is not the open one', async () => {
+  it('C7 keeps the text of another conversation', async () => {
     const store = TestBed.inject(DcfHarnessComposerInsertService);
     page.activeSessionId.set('session-a');
     await flushAll();
@@ -1609,9 +1609,20 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
     expect(store.insert('x', caret)).toBe(false);
     await applyInsert();
     expect(textarea().value).toBe(before);
+    page.activeSessionId.set('session-a');
+    await flushAll();
+    expect(textarea().value).not.toContain('x');
+
+    // "Insert here": the kept text goes to the conversation that is open.
+    page.activeSessionId.set('session-b');
+    await flushAll();
+    draftWithSelection('', 0);
+    expect(store.insert('x')).toBe(true);
+    await applyInsert();
+    expect(textarea().value).toBe('x');
   });
 
-  it('hides the other controls while the mic seat has the row, and keeps Stop', async () => {
+  it('C1 the capture row takes the place of the controls', async () => {
     const dispose = registerWorkspaceComposerMicEntry({ id: 'test.mic', component: TestMicSeatComponent });
     const hidden = (selector: string): boolean => root().querySelector(selector)!.closest('.hidden, .hidden\\!') !== null;
     const grows = (): boolean[] =>
@@ -1626,17 +1637,30 @@ describe('HarnessWorkspaceChatComponent command plane', () => {
       expect(hidden('[data-testid="test-mic-seat"]')).toBe(false);
       expect(grows()).toEqual([true, true]);
 
-      chat.running.set(true);
-      await flushAll();
-      expect(hidden('[data-action="stop"] button')).toBe(false);
-
-      chat.running.set(false);
       workspaceComposerMicExpanded.set(false);
       await flushAll();
       expect([hidden(plus), hidden(approval), hidden('[data-action="send"] button')]).toEqual([false, false, false]);
       expect(root().querySelector('[data-testid="test-mic-seat"]')).toBe(seat);
       expect(grows()).toEqual([false, false]);
     } finally {
+      workspaceComposerMicExpanded.set(false);
+      dispose();
+    }
+  });
+  it('C17 keeps the stop button of the agent', async () => {
+    const dispose = registerWorkspaceComposerMicEntry({ id: 'test.mic', component: TestMicSeatComponent });
+    try {
+      chat.cancel.mockClear();
+      workspaceComposerMicExpanded.set(true);
+      chat.running.set(true);
+      await flushAll();
+      const stop = root().querySelector<HTMLButtonElement>('[data-action="stop"] button')!;
+      expect(stop.closest('.hidden, .hidden\\!')).toBeNull();
+      stop.click();
+      await flushAll();
+      expect(chat.cancel).toHaveBeenCalledTimes(1);
+    } finally {
+      chat.running.set(false);
       workspaceComposerMicExpanded.set(false);
       dispose();
     }
@@ -1702,4 +1726,5 @@ describe('HarnessWorkspaceChatComponent composer reference', () => {
     expect(page.sendMessage).toHaveBeenLastCalledWith('other', [], false);
     expect(store.readReference('session-1')).toBe(reference);
   });
+
 });
