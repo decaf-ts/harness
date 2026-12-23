@@ -422,13 +422,26 @@ async function openWorkspaceFile(
   return response;
 }
 
+/**
+ * @description Fill and submit the chat composer.
+ * @param {Page} page - Playwright page.
+ * @param {string} message - prompt text to send.
+ * @returns {Promise<void>} resolves after the send button is clicked.
+ */
+async function sendComposerMessage(page: Page, message: string): Promise<void> {
+  const input = page.locator("[data-testid='workspace-composer'] [data-testid='chat-composer-input'] textarea").first();
+  await expect(input).toBeVisible({ timeout: 30_000 });
+  await input.fill(message);
+  await page.locator('[data-action="send"]:visible').first().click();
+}
+
 test.describe("SAA-4622 clean first-open flow", () => {
   // The steps share one harness server and temp workspace: keep them ordered
   // and skip dependent steps after a failure instead of running stale state.
   test.describe.configure({ mode: "serial" });
 
-  test("setup: the provider every later step runs on", async ({ request }) => {
-    await apiJson(request, "POST", "/providers", {
+  test("setup: the provider every later step runs on, with its key never returned", async ({ request }) => {
+    const created = await apiJson(request, "POST", "/providers", {
       id: "pdm.ai",
       label: "pdm.ai",
       baseUrl: HTTPS_BASE,
@@ -436,7 +449,128 @@ test.describe("SAA-4622 clean first-open flow", () => {
       defaultModel: MODEL,
       apiKey: SYNTHETIC_API_KEY,
     });
+    expect(JSON.stringify(created)).not.toContain(SYNTHETIC_API_KEY);
     await apiJson(request, "PUT", "/providers/default", { provider: "pdm.ai", model: MODEL });
+
+    const providersListText = await (
+      await request.get(`${API_BASE}/providers`)
+    ).text();
+    const providersList = JSON.parse(providersListText) as Array<
+      Record<string, unknown>
+    >;
+    expect(providersList).toHaveLength(1);
+    expect(providersList[0]["id"]).toBe("pdm.ai");
+    expect(providersList[0]["hasCredential"]).toBe(true);
+    expect(String(providersList[0]["credentialRef"] ?? "")).toMatch(
+      /^\$\{credential:[^}\s]+\}$/
+    );
+    expect(providersListText).not.toContain(SYNTHETIC_API_KEY);
+
+    const defaultSelection = await apiJson<{
+      provider: string;
+      model: string;
+    }>(request, "GET", "/providers/default");
+    expect(defaultSelection).toMatchObject({
+      provider: "pdm.ai",
+      model: MODEL,
+    });
+  });
+
+  test("steps 1-2: new-session chat on the registered provider -> reopen root", async ({
+    page,
+    request,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) =>
+      pageErrors.push(`${error.name}: ${error.message}`)
+    );
+    await initPage(page);
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(/\/chat\/[^/?#]+/, { timeout: 30_000 });
+    const firstSessionId = new URL(page.url()).pathname.split("/").filter(Boolean).pop();
+
+    const providerChip = page.locator('[data-testid="chat-composer-provider"]');
+    const modelChip = page.locator('[data-testid="chat-composer-model"]');
+    await expect(providerChip).toHaveAttribute("data-provider", "pdm.ai");
+    await expect(providerChip).toHaveText("pdm.ai");
+    await expect(modelChip).toHaveAttribute("data-model", MODEL);
+    await expect(modelChip).toHaveText(MODEL);
+    await shot(page, "02-provider-configured-chat.png");
+
+    const baselineFirst = (await readFixtureRequests()).length;
+    await sendComposerMessage(
+      page,
+      "Hello from the SAA-4622 first-open flow"
+    );
+    const firstRequests = await waitForFixtureRequest(baselineFirst);
+    const firstRequest = firstRequests[firstRequests.length - 1];
+    expect(firstRequest.model).toBe(MODEL);
+    expect(firstRequest.authorized).toBe(true);
+    expect(firstRequest.userText).toContain(
+      "Hello from the SAA-4622 first-open flow"
+    );
+    const firstAssistant = page
+      .locator(".agent-chat__message--assistant")
+      .filter({ hasText: "Fixture completion OK" })
+      .last();
+    await expect(firstAssistant).toBeVisible({ timeout: 30_000 });
+    await expect(firstAssistant).toContainText(
+      "Hello from the SAA-4622 first-open flow"
+    );
+    await shot(page, "03-first-session-chat-response.png");
+
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(/\/chat\/[^/?#]+/, { timeout: 30_000 });
+    const reopenedSessionId = new URL(page.url()).pathname
+      .split("/")
+      .filter(Boolean)
+      .pop();
+    expect(reopenedSessionId, "reopened session id").toBeTruthy();
+    expect(reopenedSessionId).not.toBe(firstSessionId);
+    await expect
+      .poll(
+        async () =>
+          (
+            await apiJson<Array<Record<string, unknown>>>(
+              request,
+              "GET",
+              "/sessions"
+            )
+          ).length
+      )
+      .toBe(2);
+    await expect(page.locator('[data-testid="chat-composer-provider"]')).toHaveAttribute(
+      "data-provider",
+      "pdm.ai"
+    );
+    await expect(page.locator('[data-testid="chat-composer-model"]')).toHaveAttribute(
+      "data-model",
+      MODEL
+    );
+    const input = page.locator("[data-testid='workspace-composer'] [data-testid='chat-composer-input'] textarea").first();
+    await expect(input).toBeVisible({ timeout: 30_000 });
+    await shot(page, "04-reopened-new-session-chat.png");
+
+    const baselineSecond = (await readFixtureRequests()).length;
+    await sendComposerMessage(
+      page,
+      "Second message after reopening the root route"
+    );
+    const secondRequests = await waitForFixtureRequest(baselineSecond);
+    const secondRequest = secondRequests[secondRequests.length - 1];
+    expect(secondRequest.model).toBe(MODEL);
+    expect(secondRequest.authorized).toBe(true);
+    const secondAssistant = page
+      .locator(".agent-chat__message--assistant")
+      .filter({ hasText: "Fixture completion OK" })
+      .last();
+    await expect(secondAssistant).toBeVisible({ timeout: 30_000 });
+    await expect(secondAssistant).toContainText(
+      "Second message after reopening the root route"
+    );
+    await shot(page, "05-reopened-session-chat-response.png");
+
+    expect.soft(pageErrors, "page errors").toEqual([]);
   });
 
   test("steps 3-5: project creation, workspace creation, explorer previews", async ({
