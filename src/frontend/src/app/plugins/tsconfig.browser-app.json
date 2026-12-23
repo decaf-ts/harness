@@ -26,6 +26,7 @@
       "@decaf-ts/harness-git/ui/shell": ["../../plugins/git/src/ui/shell.ts"],
       "@decaf-ts/harness-git/shared": ["../../plugins/git/src/shared/index.ts"],
       "@decaf-ts/harness-core/ui": ["../../plugins/core/src/ui/public-api.ts"],
+      "@decaf-ts/harness-core/ui/shell": ["../../plugins/core/src/ui/shell.ts"],
       "@decaf-ts/harness-workspaces/ui": ["../../plugins/workspaces/src/ui/public-api.ts"],
       "@decaf-ts/harness-providers/ui": ["../../plugins/providers/src/ui/public-api.ts"],
       "@decaf-ts/harness-providers/ui/shell": ["../../plugins/providers/src/ui/shell.ts"],

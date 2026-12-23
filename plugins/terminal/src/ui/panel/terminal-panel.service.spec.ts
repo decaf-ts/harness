@@ -129,6 +129,7 @@ describe("terminal tabs of the right panel", () => {
         { provide: HARNESS_UI_API_BASE, useValue: "http://127.0.0.1:9" },
         { provide: HarnessPreferencesService, useValue: { workspace: signal({ defaultEditor: "" }) } },
         { provide: TERMINAL_PTY_TRANSPORT, useValue: server },
+        DcfHarnessTerminalPanelService,
       ],
     });
     TestBed.inject(TranslateService).setTranslation("en", {

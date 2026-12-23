@@ -5,7 +5,8 @@ import { provideRouter } from "@angular/router";
 import { provideTranslateService } from "@ngx-translate/core";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import { GIT_PANELS } from "@decaf-ts/harness-git/ui/shell";
-import { TERMINAL_PANELS } from "@decaf-ts/harness-terminal/ui/shell";
+import { registerPluginPanels } from "@decaf-ts/harness-core/ui/shell";
+import { TerminalPlugin } from "@decaf-ts/harness-terminal/ui/shell";
 import {
   DcfHarnessRightPanelStateService,
   HarnessPreferencesService,
@@ -15,10 +16,11 @@ import {
   workspaceBranchEntry,
 } from "@harness/ui";
 import "./panel-stubs.registration";
-import { registerPluginPanels } from "./plugin-panels.registration";
 
 vi.mock("@xterm/xterm", async () => await import("../../../../../plugins/terminal/src/ui/testing/xterm.stub"));
 vi.mock("@xterm/addon-fit", async () => await import("../../../../../plugins/terminal/src/ui/testing/xterm.stub"));
+
+const TERMINAL_PANELS = new TerminalPlugin().panels;
 
 @panel({ id: "x.elsewhere", pluginId: "x", slot: "dock", component: "Any" })
 class ElsewherePanel {

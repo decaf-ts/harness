@@ -227,7 +227,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   board-github/ GitHub board source for the board page
   board-jira/  Jira board source for the board page
   browser/     agent browser tools, live screencast panel and site permissions
-  core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`)
+  core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`) and the base class of a plugin in the browser, `HarnessPlugin` (`plugins/core/src/ui/plugin`, `@decaf-ts/harness-core/ui/shell`)
   cost/        AI usage/cost screen, usage widgets and budget settings
   creator/     merged creator skill plugin: five first-party skills, theme, optional gated decaf subset
   dummy/       creator-mode acceptance demo: GET /dummy/ping and Click me panel
@@ -358,6 +358,9 @@ Hard rules (from the library contract):
   `@decaf-ts/for-angular` until the owner moves them. The terminal panel is not a
   core component: it lives in `plugins/terminal/src/ui`, imported as
   `@decaf-ts/harness-terminal/ui`.
+- **One class per plugin.** `plugins/<id>/src/ui/plugin.ts` exports a class that extends `HarnessPlugin`; `bin/plugin-list.mjs`
+  writes the list the application uses (`src/frontend/src/app/plugins/plugins.generated.ts`, never edited by hand). Today only
+  the terminal works this way; the other plugins still register one by one.
 - New frontend components extend or compose library components; a library
   template copied into the app is re-synced by hand and must say so in its JSDoc.
 

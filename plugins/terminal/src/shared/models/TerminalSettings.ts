@@ -17,8 +17,8 @@ export const TERMINAL_SETTINGS_PANEL_ID = "terminal.settings";
  */
 export const TERMINAL_SETTINGS_ID = DEFAULT_TERMINAL_SETTINGS.id;
 
-// This `@panel` only feeds the catalogue the server publishes (`GET /plugins/ui-contributions`); the
-// settings page reads `TerminalSettingsPanel` of `src/ui/panels.ts`.
+// This `@panel` feeds the catalogue the server publishes (`GET /plugins/ui-contributions`) and gives the
+// settings page the title and the order of the section.
 @table(TERMINAL_SETTINGS_TABLE)
 @panel({
   id: TERMINAL_SETTINGS_PANEL_ID,

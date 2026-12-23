@@ -6,7 +6,7 @@
  * the plugin that owns it. The chat footer draws the entry while its plugin is active; otherwise
  * (and while no entry is registered) it keeps the plain label of today.
  */
-import { signal, type Type } from '@angular/core';
+import { signal, type EnvironmentInjector, type Type } from '@angular/core';
 import type { ComponentLoader } from '../right-panel/harness-right-panel/lazy-component';
 
 /** One component registered for the chat footer branch seat. */
@@ -22,6 +22,8 @@ export interface WorkspaceBranchEntry {
    * stays in the seat until then, and when the load fails.
    */
   readonly loadComponent?: ComponentLoader;
+  /** Injector that creates the component; the one of the application when absent. */
+  readonly injector?: EnvironmentInjector;
   /** Originating plugin or module name for diagnostics. */
   readonly registrant?: string;
   /** Optional static inputs forwarded to the component when it is mounted. */

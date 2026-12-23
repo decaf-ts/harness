@@ -6,7 +6,8 @@
  * into the matching shell region (`top`, `right`) or, for `left`, the shell menu header.
  * The right region is the tabbed panel host (`HarnessRightPanelComponent`): importing the panel
  * registration modules exposes the inspector, files and browser entries it lists as launcher
- * cards and tabs. The panels a plugin declares with `@panel` are listed here instead.
+ * cards and tabs. The git panels, declared with `@panel`, are listed here instead; those of the
+ * plugins of `HARNESS_PLUGINS` come with `provideHarnessPlugins`.
  * The `top` slot mounts `HarnessWorkspaceTopbarHostComponent`, which projects the registered topbar
  * actions (the open-with split button) after the new-session button. The parts share state
  * through `WorkspaceService` and the library `AgentChatService`.
@@ -20,8 +21,7 @@ import "../../plugins/inspector-panel.registration";
 import "../../plugins/skill-source-panel.registration";
 import "../../plugins/panel-stubs.registration";
 import { GIT_PANELS } from "@decaf-ts/harness-git/ui/shell";
-import { TERMINAL_PANELS } from "@decaf-ts/harness-terminal/ui/shell";
-import { registerPluginPanels } from "../../plugins/plugin-panels.registration";
+import { registerPluginPanels } from "@decaf-ts/harness-core/ui/shell";
 import {
   HarnessWorkspaceChatComponent,
   HarnessRightPanelComponent,
@@ -30,7 +30,7 @@ import {
 import { WorkspaceSidebarHostComponent } from "../../components/workspace-sidebar-host/workspace-sidebar-host.component";
 import { HarnessLayoutModel, uislot } from "@harness/slots";
 
-registerPluginPanels([...GIT_PANELS, ...TERMINAL_PANELS]);
+registerPluginPanels(GIT_PANELS);
 
 @uilayout("ngx-decaf-section", true, 1)
 @model()

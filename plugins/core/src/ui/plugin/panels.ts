@@ -1,9 +1,10 @@
 /**
- * @module app/plugins/plugin-panels.registration
+ * @module harness-core/ui/plugin/panels
  * @description Gives the panels a plugin declares with `@panel` to the hosts of the workspace page.
- * @summary Reads the classes a page lists. A slot this application does not have is ignored, so a plugin may
- * declare more than what is drawn here.
+ * @summary The only file that knows the hosts. A slot without a host is ignored, so a plugin may declare more
+ * than what is drawn here.
  */
+import type { EnvironmentInjector } from "@angular/core";
 import { registerRightPanelEntry, registerWorkspaceBranchEntry, type RightPanelEntry } from "@harness/ui";
 import { getPluginContributions, type PanelContribution } from "@decaf-ts/ui-decorators/plugin";
 
@@ -32,10 +33,11 @@ interface PanelProps extends Pick<RightPanelEntry, "hostInputs" | "showInLaunche
 /**
  * @description Registers the panels of the listed classes
  * @param {readonly PluginPanelClass[]} classes - classes decorated with `@panel`.
+ * @param {EnvironmentInjector} [injector] - injector of the plugin, which creates its screens.
  * @returns {() => void} disposer of every entry.
  * @function registerPluginPanels
  */
-export function registerPluginPanels(classes: readonly PluginPanelClass[]): () => void {
+export function registerPluginPanels(classes: readonly PluginPanelClass[], injector?: EnvironmentInjector): () => void {
   const panels = classes.flatMap((type) =>
     getPluginContributions(type, "panel").map((entry) => {
       const panel = entry as PanelContribution;
@@ -44,7 +46,7 @@ export function registerPluginPanels(classes: readonly PluginPanelClass[]): () =
   );
   const disposers = panels.flatMap(({ panel, props, load, hooks }) => {
     const { hostInputs, settingsKey, showInLauncher } = props;
-    const owner = { id: panel.id, pluginId: panel.pluginId, registrant: panel.pluginId, loadComponent: load, hostInputs };
+    const owner = { id: panel.id, pluginId: panel.pluginId, registrant: panel.pluginId, loadComponent: load, hostInputs, injector };
     switch (panel.slot) {
       case "sidebar.right.pane.tab":
         return registerRightPanelEntry({

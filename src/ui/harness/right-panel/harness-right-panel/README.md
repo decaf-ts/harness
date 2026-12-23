@@ -43,7 +43,7 @@ All optional on `RightPanelEntry`:
 An entry gives `component`, or `loadComponent: () => import(...).then(...)` to keep the body out of the
 first load. The loader is asked once when a tab of the entry first exists; the tab shows a loading
 state and, on failure, a Retry button. Hooks and requests work before the component is there, and a
-plugin keeps them in its light `ui/shell` entry.
+plugin keeps them in its light `ui/shell` entry. `injector` creates the body and the title with the injector of the plugin.
 
 - `newInstance()`: each pick in the launcher opens a new tab; the host gives the component `instanceKey`
   (list it in `hostInputs`).

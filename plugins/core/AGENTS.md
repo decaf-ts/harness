@@ -15,6 +15,9 @@
 - `src/ui/components/settings/`: the page, its card, item, form, section, tabs, palette and upload rows. It imports only `../shared`,
   `@harness/*`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`. Other plugins draw their settings with
   these components, imported from `@decaf-ts/harness-core/ui` (hooks uses the item).
+- `src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class, `provideHarnessPlugins`
+  (`provide.ts`) turns each plugin on and off with the one of the server, and `panels.ts` is the only file that hands panels
+  to the hosts of `@harness/ui`. Exported by the light entry `@decaf-ts/harness-core/ui/shell`, which imports no component.
 
 ## What stays outside
 
@@ -28,4 +31,4 @@
 ## Tests
 
 `tests/unit/plugins/core`, `tests/integration/plugins/model-settings.test.ts` (restart and old groups),
-specs beside the components, and `src/frontend/src/app/components/main/main.component.spec.ts` for the page.
+specs beside the components and the plugin contract, and `src/frontend/src/app/components/main/main.component.spec.ts` for the page.

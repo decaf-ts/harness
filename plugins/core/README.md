@@ -1,7 +1,8 @@
 # @decaf-ts/harness-core
 
 General and theme settings of the harness (Settings > General, with the tabs Generals and Theme), and the settings
-components every plugin uses (`src/ui/components/settings`, imported from `@decaf-ts/harness-core/ui`).
+components every plugin uses (`src/ui/components/settings`, imported from `@decaf-ts/harness-core/ui`). Also the base class of a plugin in the browser, `HarnessPlugin`
+(`src/ui/plugin`, imported from `@decaf-ts/harness-core/ui/shell`).
 
 - `GET /general-settings` answers every field; `PUT /general-settings` saves the fields of the body and
   keeps the others. An invalid field answers 400 with a message that starts with it.

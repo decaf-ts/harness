@@ -389,14 +389,15 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   packages, `@xterm/xterm` and `@xterm/addon-fit` included, are optional peers.
 - Contribution: the `@panel({ id: "terminal.settings", slot: "sidebar", … })`
   decorator on `TerminalSettings` replaces manual UI registration and the loader
-  v2 entry scan publishes it to the server contribution catalog; the settings page does not read it.
+  v2 entry scan publishes it to the server contribution catalog; the settings page takes its title and order from it.
   `DEFAULT_TERMINAL_SETTINGS` (`plugins/terminal/src/shared/settings.ts`) holds every default of the row; the `TERMINAL__*` settings
   values only fill the first row, and `TERMINAL__SURFACE__ENABLED` also decides at each start whether the routes exist. The persisted model, question tool and provider
   seat, approval handler, controller and SSE surface remain imperative
   registrations in the `terminalBundle` escape hatch.
-- Workspace right panel: the plugin declares it with `@panel` in `plugins/terminal/src/ui/panels.ts` (`TerminalPanel`, listed by
-  `WorkspacePageModel`; the settings section is `TerminalSettingsPanel`), and `provideHarnessTerminal()` starts its service and adds its
-  en/pt texts (`plugins/terminal/src/ui/i18n`, through `addPluginTexts` of `@harness/ui`). It registers `TerminalComponent` as `terminal.panel` (`order: 30`, host inputs `sessionId`,
+- Workspace right panel: the plugin declares it with `@panel` in `plugins/terminal/src/ui/panels.ts` (`TerminalPanel`), and
+  `TerminalPlugin` (`plugins/terminal/src/ui/plugin.ts`, the first `HarnessPlugin` of `@decaf-ts/harness-core/ui/shell`) states its settings,
+  panel, en/pt texts and providers. `provideHarnessPlugins` turns it on and off with the plugin of the server: off, its card, tabs of the
+  agent and event stream leave with its injector. The application takes it from a generated list (`bin/plugin-list.mjs`). It registers `TerminalComponent` as `terminal.panel` (`order: 30`, host inputs `sessionId`,
   `workspaceId`, `apiBaseUrl`, `apiToken`, `savedState`, `saveState`, `instanceKey`; one tab per
   terminal, up to three of the person per session, closing ends the shell; pin entries, hourglass,
   agent tabs the user can type in and close, a pin mark on a pinned tab of another session and restore after a reload through `TERMINAL_PANEL_HOOKS` and

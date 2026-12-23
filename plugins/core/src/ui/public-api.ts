@@ -5,6 +5,7 @@
 export { GeneralSettings } from "../shared/models/GeneralSettings";
 export { generalSettingsValues } from "../shared/settings";
 export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/settings";
+export * from "./shell";
 export { SETTINGS_TABS } from "./helpers/settings-tabs";
 export type {
   GeneralSettingsApi,
