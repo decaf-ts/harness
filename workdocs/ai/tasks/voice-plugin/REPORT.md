@@ -134,6 +134,43 @@ Shared files touched, one line each, committed alone (`git show` verified only v
 `claude-cli-provider` tracks were never touched. `plugin-settings.registry.spec.ts` and
 `src/frontend/src/environments/environment.ts` were left as the other tracks hold them.
 
+## Fix round 1
+
+Review `REVIEW.md` of this folder; the round follows the review: each finding got its failing
+test first, then the fix, one commit per finding. No commit message of this round carries an
+AI attribution line (finding 6). The old commits keep theirs; rewriting them is the
+orchestrator's job, not this round's.
+
+| Finding | Line (REPORT of the round) |
+|:--|:--|
+| 1 — limit text delivered without a press | Commit `fix(voice): the text of a recording ended by the limit is delivered without a press`: the component that drew the recording (`drewRecording`) asks for the stop itself when the status says `hasPendingText`, once; a click or a press in that state delivers instead of starting; a component that drew no recording (a page reload) leaves the text for the first press. Tests: mic spec `delivers the text by itself…`, `a press while a text is pending…`, `a key press while a text is pending…` (all fail-first) |
+| 2 — cancel during the transcription delivers no text | Commit `fix(voice): a cancel during the transcription delivers no text`: `transcriptionCancelled` set by `cancel()` while a stop or a limit end is transcribing — the stop answers empty, the limit end stores nothing. Tests: `a cancel during the transcription of the limit delivers no text`, `a cancel during a stop delivers no text` (fail-first, gated fake engine) |
+| 3 — cleanup on a failed transcription + reason in the tooltip | Commit `fix(voice): the recording artifacts go on a failed transcription, and the reason is shown`: the engine `end()` runs `cleanup` in a `finally` (no temporary audio survives a failed transcript); `finishByLimit()` failures set `engineDetail`, so the status detail (and the tooltip) name the reason. Tests: `cleans the artifacts up even when the transcription fails` (engine), `a limit end that fails to transcribe names the reason in the status detail` (service), both fail-first |
+| 4 — release/blur during preparing cancels | Commit `fix(voice): a hold released while the start prepares is cancelled, and the window takes the key`: a keyup or a window `blur` past the hold threshold (500 ms) while `preparing` asks for the cancel — no recording opens with no key held; a short tap still records; the blur only clears the hold of a live recording. Tests: `a key released while it is preparing cancels…`, `a short tap during preparing still records`, `losing the window while it is preparing cancels…`, `losing the window clears the key held` (fail-first) |
+| 5 — Escape yields, F1-F24 only, modifiers ignored | Commit `fix(voice): Escape yields to the surfaces that own it, and the shortcut key is F1-F24`: Escape cancels only with no dialog/menu/listbox/popup in the document and only when there is something to cancel (never a `preventDefault` it did not earn); ctrl/alt/shift/meta never match the shortcut; the server accepts only `F1`-`F24` now (`shortcut accepts only F1 to F24 for now…`) and the settings help says it in en and pt (`voice.settings.shortcutHelp`). Tests: mic spec `escape leaves the key to an open dialog…`, `escape does nothing while idle…`, `a key down with ctrl, alt, shift or meta…`; settings tests `refuse {"shortcut":"KeyA"/"Digit1"/"Space"/"F25"}…`, `the shortcut accepts only F1 to F24…` (fail-first) |
+| 6 — no AI attribution in new commits | Applied: every commit of this round has none; the five old commits keep theirs (not rewritten here) |
+| Notes — `attach()` listener leak | Commit `fix(voice): the settings listener does not leak across turn-on cycles…`: `dispose()` removes the listener of `attach()`; test `dispose removes the settings listener, so no turn-on cycle leaks one` (fail-first) |
+| Notes — `void voice.attach(...)` | Same commit: the bundle catches the attach promise and logs it (no unhandled rejection) |
+| Notes — capture backend `auto` | Not changed: for-os does not resolve `auto` outside `parseConfig` (the `Config.backend` type has no `auto`), and `parseConfig`'s own `auto` resolves exactly to what the engine builds in code (darwin `avfoundation`, win32 `dshow`, else `pulse`). No behavioural difference; no change to make |
+
+Gates of the round (real output):
+
+| Gate | Result |
+|:--|:--|
+| Plugin unit tests | `Tests: 69 passed, 69 total` (settings 29, service 17, for-os engine 10, loopback 13) |
+| Structure tests (`voice-plugin-structure`, `plugin-list`) | `Tests: 6 passed, 6 total` |
+| Mic button spec | `Tests 22 passed (22)` |
+| Chat host spec | `Tests 46 passed (46)` |
+| Voice plugin spec + workspaces spec | `Test Files 3 passed (3)` / `Tests 27 passed (27)` |
+| `npx tsc -p tsconfig.json --noEmit` | `TypeScript: No errors found` |
+| `npx tsc -p tsconfig.app.json --noEmit` / `tsconfig.spec.json` | exit 0 both |
+| `npm --prefix plugins/voice run build` | clean |
+| `npm --prefix plugins/voice run lint` | clean |
+| `npm run lint` (root) | no problem in any file of this task (the pre-existing `angular-lib/fesm2022` baseline is unchanged) |
+
+The Angular build of the other tracks did not block this round: every spec run passed whole
+(no `CliLayoutModel`/`models.component` failure at the time of this run).
+
 ## Tokens
 
 Not available — this harness exposes no token counts for the run.
