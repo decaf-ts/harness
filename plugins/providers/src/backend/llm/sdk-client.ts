@@ -50,6 +50,22 @@ const FACTORIES: Record<SdkProtocol, (model: string, settings: ModelSettings) =>
 // ponytail: mirrors the SDK's own table, which it does not export; check it when the package moves
 const BUDGET_THINKING = /^(?!.*claude-)|claude-(?:3|(?:opus|sonnet|haiku)-4(?:-[015])?(?:-\d{8})?(?![-.]?\d))/;
 
+/** Output limit of an Anthropic request for a model that is no Claude, when nobody gave one. */
+const ANTHROPIC_OUTPUT_TOKENS = 32_000;
+
+/**
+ * The limit to send when neither the caller nor the row gives one. Anthropic requires one, and
+ * the SDK uses 4096 for a model that is no Claude, which cuts its answers with no notice. A
+ * model with a smaller context window gets half of it, so that the prompt still fits. A gateway
+ * with a lower limit answers an error, which is shown.
+ */
+function defaultOutput(protocol: SdkProtocol, model: string, contextWindow?: number): number | undefined {
+  if (protocol !== "anthropic-messages" || model.includes("claude-")) return undefined;
+  return contextWindow !== undefined && contextWindow <= ANTHROPIC_OUTPUT_TOKENS
+    ? Math.floor(contextWindow / 2)
+    : ANTHROPIC_OUTPUT_TOKENS;
+}
+
 /** The levels each protocol takes as its own option; any other sends nothing. */
 const LEVELS: Record<SdkProtocol, readonly string[]> = {
   "openai-responses": ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
@@ -224,10 +240,13 @@ export class SdkClient implements LlmClient {
       (reasoning.body?.["thinking"] as { type?: unknown } | undefined)?.type === "enabled" ||
       (!!reasoning.options.reasoning && BUDGET_THINKING.test(model));
     const { prompt, prefix } = buildPrompt(request, route, budgetThinking);
-    const declared = own(this.config.modelSettings, model)?.maxTokens;
+    const settings = own(this.config.modelSettings, model);
+    const declared = settings?.maxTokens;
     const asked = request.maxTokens;
     const maxOutputTokens =
-      asked !== undefined && declared !== undefined ? Math.min(asked, declared) : asked ?? declared;
+      asked !== undefined && declared !== undefined
+        ? Math.min(asked, declared)
+        : asked ?? declared ?? defaultOutput(this.protocol, model, settings?.contextWindow);
 
     const controller = new AbortController();
     const timeout = this.config.timeoutMs

@@ -1400,9 +1400,10 @@ export class ProvidersService extends Service {
     this.useAdapter(row);
     const modelSettings = Object.fromEntries(
       offered.flatMap(
-        ({ id, maxTokens, vision, reasoningEfforts, reasoningParameters }) => {
+        ({ id, maxTokens, contextWindow, vision, reasoningEfforts, reasoningParameters }) => {
           const settings = {
             ...(maxTokens ? { maxTokens } : {}),
+            ...(contextWindow ? { contextWindow } : {}),
             ...(typeof vision === "boolean" ? { vision } : {}),
             ...(reasoningEfforts?.length ? { efforts: [...reasoningEfforts] } : {}),
             ...(reasoningParameters ? { reasoningParameters } : {}),

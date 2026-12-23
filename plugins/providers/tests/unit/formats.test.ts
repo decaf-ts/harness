@@ -329,6 +329,30 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header }) => {
     }
   });
 
+  it("sends an output limit of its own for a model that is no Claude, under its context window", async () => {
+    if (format !== "anthropic-messages") return;
+    const limit = async (model: string, settings?: Record<string, unknown>, asked?: number): Promise<number> => {
+      const bare = new (base as new () => any)();
+      await bare.boot({
+        provider: "row",
+        baseUrl: `${server.url}${typed[0]}`,
+        model,
+        apiKey: KEY,
+        modelSettings: settings ? { [model]: settings } : {},
+      });
+      server.reset();
+      await bare.stream({ ...say("hi"), ...(asked ? { maxTokens: asked } : {}) }, () => undefined);
+      return server.requests[0].body.max_tokens;
+    };
+    expect(await limit("glm-5.2")).toBe(32000);
+    expect(await limit("glm-5.2", { contextWindow: 8000 })).toBeLessThan(8000);
+    expect(await limit("glm-5.2", { contextWindow: 200000 })).toBe(32000);
+    expect(await limit("glm-5.2", { maxTokens: 64000 })).toBe(64000);
+    expect(await limit("glm-5.2", undefined, 100)).toBe(100);
+    // the SDK knows the limit of a Claude model
+    expect(await limit("claude-sonnet-4-5")).toBe(64000);
+  });
+
   it("takes the address with or without the version", async () => {
     for (const suffix of typed) {
       server.reset();

@@ -186,9 +186,9 @@ the stored provider. Delete the row, or change its address, and the environment 
   the first of them: the server sets it, and a row without models has none. A
   submitted one is only checked to be in the list. With every model off the
   provider is not offered.
-- `maxTokens` is sent as `max_tokens`; a smaller value of the caller wins. Set it for an
-  `anthropic-messages` model whose id has no `claude-`: without it the SDK limits the answer to
-  4096 tokens.
+- `maxTokens` is sent as `max_tokens`; a smaller value of the caller wins. An
+  `anthropic-messages` model whose id has no `claude-` and no `maxTokens` gets 32000 (half its
+  context window when that is 32000 or less); lower `maxTokens` if the gateway refuses it.
 - `reasoningEfforts` are free-text levels, low to high. A request sends the level
   as `reasoning_effort` (or the option of the API format), or the parameters `reasoningParameters`
   maps it to, merged into the body. The mapping cannot set what the server builds (`model`,

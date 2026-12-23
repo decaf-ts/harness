@@ -58,6 +58,8 @@ export interface LlmModelSettings {
   reasoningParameters?: Record<string, Record<string, unknown>>;
   /** Longest answer of the model; the request sends it as `max_tokens`. */
   maxTokens?: number;
+  /** Context window of the model, when the provider states it. */
+  contextWindow?: number;
   /** Whether the model takes images; absent when unknown. */
   vision?: boolean;
 }

@@ -76,6 +76,8 @@ interface Turn {
   text?: string;
   /** Arguments of one `ping` call, in the fragments the server sends. */
   call?: string[];
+  /** The answer stopped at the output token limit (Anthropic and Responses). */
+  cut?: boolean;
 }
 
 function anthropic(turn: Turn): string[] {
@@ -116,7 +118,7 @@ function anthropic(turn: Turn): string[] {
   frames.push(
     event({
       type: "message_delta",
-      delta: { stop_reason: turn.call ? "tool_use" : "end_turn", stop_sequence: null },
+      delta: { stop_reason: turn.cut ? "max_tokens" : turn.call ? "tool_use" : "end_turn", stop_sequence: null },
       usage: { output_tokens: 7 },
     }),
     event({ type: "message_stop" })
@@ -183,9 +185,9 @@ function responses(turn: Turn): string[] {
   }
   frames.push(
     event({
-      type: "response.completed",
+      type: turn.cut ? "response.incomplete" : "response.completed",
       response: {
-        incomplete_details: null,
+        incomplete_details: turn.cut ? { reason: "max_output_tokens" } : null,
         usage: {
           input_tokens: 16,
           input_tokens_details: { cached_tokens: 4 },
@@ -240,3 +242,7 @@ export const answerHalf = (format: Format): string[] => {
   const frames = BUILDERS[format]({ text: "half" });
   return frames.slice(0, format === "anthropic-messages" ? 3 : format === "openai-responses" ? 3 : 1);
 };
+
+/** A `ping` call whose arguments the token limit cut: after `fragments`, or before any. */
+export const answerCut = (format: Format, fragments: string[] = ['{"word":"h']): string[] =>
+  BUILDERS[format]({ text: "writing", call: fragments, cut: true });
