@@ -74,8 +74,8 @@ While enabled the plugin contributes the `providers` capabilities (`models`,
 ### Settings screen (`./ui`)
 
 `ProvidersLayoutModel` (`src/ui/layout`) draws title, text, "Refresh providers" and "Add provider" with library
-components, then one framed layout (`ngx-decaf-layout`) with two columns, side by side from 40rem of width and
-stacked below it (`src/ui/layout/theme.ts`: the application has no rule for the width classes of the layout).
+components, then one framed section around a layout (`ngx-decaf-layout`) with two columns, a quarter and three
+quarters, side by side from a window of 640px.
 
 | Position | What it is |
 |:--|:--|

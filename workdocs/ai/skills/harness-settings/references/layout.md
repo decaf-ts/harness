@@ -17,9 +17,11 @@ A layout is a model too. It extends `HarnessLayoutModel` and fills positions wit
 
 ## Positions and frame
 
-Columns are declared with `ngx-decaf-layout`: the model says how many, each property says its column. The
-application has no rule for the width classes the library columns emit, so `className` gives them their size
-(`plugins/providers/src/ui/layout/theme.ts`, a container query on the section around them).
+Columns are declared with `ngx-decaf-layout`; each property says its column.
+
+**Trap:** `@uichild` replaces the class props of the linked model, so `cols`, `breakpoint`, `gap` and `className`
+are declared on the `@uichild`; those of `@uilayout` on the child model are lost. The default breakpoint is
+`large` (a window of 992px).
 
 ```ts
 @uilayout("ngx-decaf-layout", 4)
@@ -33,17 +35,29 @@ export class ProvidersCardModel extends Model {
   detail!: string;                         // the other three
 }
 
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank", className: providersCardTheme.container })
+@uilayout("ngx-decaf-section", 1)
+@model()
+export class ProvidersFrameModel extends Model {
+  @uichild(ProvidersCardModel.name, "ngx-decaf-layout", {
+    cols: 4,
+    breakpoint: "medium",
+    gap: "small",
+    className: "dcf-grid-divider",         // the library line between the columns
+  })
+  columns?: ProvidersCardModel;
+}
+
+@uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
 @model()
 export class ProvidersLayoutModel extends HarnessLayoutModel {
   static readonly ownCard = true;          // the section draws its own title and frame
   static ngxProviders = [/* every component drawn by name */];
 
-  @uichild(ProvidersHeadingModel.name, "ngx-decaf-section", { flexMode: true })
+  @uichild(ProvidersHeadingModel.name, "ngx-decaf-section", { flexMode: true, breakpoint: "medium" })
   heading?: ProvidersHeadingModel;         // title, text and buttons: library components, none of ours
 
-  @uichild(ProvidersCardModel.name, "ngx-decaf-layout", { className: providersCardTheme.card })
-  card?: ProvidersCardModel;
+  @uichild(ProvidersFrameModel.name, "ngx-decaf-section", { framed: true, breakpoint: "medium" })
+  card?: ProvidersFrameModel;
 }
 ```
 

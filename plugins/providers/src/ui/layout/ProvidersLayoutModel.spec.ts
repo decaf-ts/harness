@@ -12,7 +12,6 @@ import { AngularEngineKeys, DcfRendererComponent, I18nParser, NgxMediaService } 
 import { harnessProvidersListTheme } from '../components/list/theme';
 import { harnessProvidersModelsTheme } from '../components/models/theme';
 import { harnessProvidersPaneTheme } from '../components/pane/theme';
-import { providersCardTheme } from './theme';
 import { en as appEn, pt as appPt } from '../../../../../src/ui/harness/testing/catalogs';
 import pluginEn from '../i18n/en.json';
 import pluginPt from '../i18n/pt.json';
@@ -182,17 +181,18 @@ describe('providers settings', () => {
     expect(root().textContent).not.toContain('harness.ai.');
   });
 
-  it('lays the list and the selected provider out as the two columns of one layout', async () => {
+  it('lays the list and the selected provider out as one quarter and three quarters of one row', async () => {
     await open(provider('acme'));
     const list = find('ngx-decaf-harness-providers-list')!;
-    const grid = list.closest('ngx-decaf-grid')!;
+    const column = list.closest('ngx-decaf-col')!;
+    const grid = column.parentElement!;
     const columns = [...grid.children];
-    // The grid of the columns belongs to the layout component itself, not to a section.
-    expect(grid.parentElement!.parentElement!.tagName).toBe('NGX-DECAF-LAYOUT');
-    for (const name of providersCardTheme.card.split(' ')) expect(grid.classList).toContain(name);
-    expect(grid.closest(`.\\${providersCardTheme.container}`)).not.toBeNull();
-    expect(columns.map((column) => column.tagName)).toEqual(['NGX-DECAF-COL', 'NGX-DECAF-COL']);
-    expect(columns[0].contains(list)).toBe(true);
+    expect(grid.tagName).toBe('NGX-DECAF-GRID');
+    expect(grid.classList).toContain('dcf-grid-divider');
+    expect(columns.map((item) => item.tagName)).toEqual(['NGX-DECAF-COL', 'NGX-DECAF-COL']);
+    expect(columns[0]).toBe(column);
+    expect(columns[0].classList).toContain('dcf-width-1-4@m');
+    expect(columns[1].classList).toContain('dcf-width-3-4@m');
     expect(columns[1].querySelector('form')).not.toBeNull();
   });
 

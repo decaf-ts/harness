@@ -20,7 +20,6 @@ import { DcfHarnessProvidersModelsComponent } from "../components/models/models.
 import { DcfHarnessProvidersPaneComponent } from "../components/pane/pane.component";
 import { PROVIDER_FORM } from "../handlers/form.handler";
 import { ProvidersHeadingHandler } from "../handlers/heading.handler";
-import { providersCardTheme } from "./theme";
 
 /** The refresh icon of the sprite, as the button takes an icon. */
 const REFRESH_ICON =
@@ -112,7 +111,7 @@ export class ProviderDetailModel extends Model {
   @uislot(DcfHarnessProvidersPaneComponent, "main", { part: "header" })
   header!: string;
 
-  @uichild(ProviderFormModel.name, "ngx-decaf-section")
+  @uichild(ProviderFormModel.name, "ngx-decaf-section", { breakpoint: "medium" })
   form?: ProviderFormModel;
 
   @uislot(DcfHarnessProvidersModelsComponent, "main")
@@ -137,9 +136,32 @@ export class ProvidersCardModel extends Model {
   @uislot(DcfHarnessProvidersListComponent, "main", undefined, { layout: 1 })
   providers!: string;
 
-  @uichild(ProviderDetailModel.name, "ngx-decaf-section")
+  @uichild(ProviderDetailModel.name, "ngx-decaf-section", { breakpoint: "medium" })
   @uilayoutprop(3)
   detail!: string;
+}
+
+/**
+ * @description The frame around the two columns
+ * @summary A `@uichild` replaces the class props of the linked model, so the column count, the
+ * breakpoint and the gap are declared here; `dcf-grid-divider` of the library draws the line.
+ * @class ProvidersFrameModel
+ * @extends Model
+ */
+@uilayout("ngx-decaf-section", 1)
+@model()
+export class ProvidersFrameModel extends Model {
+  constructor(args: ModelArg<ProvidersFrameModel> = {}) {
+    super(args);
+  }
+
+  @uichild(ProvidersCardModel.name, "ngx-decaf-layout", {
+    cols: 4,
+    breakpoint: "medium",
+    gap: "small",
+    className: "dcf-grid-divider",
+  })
+  columns?: ProvidersCardModel;
 }
 
 /**
@@ -147,7 +169,7 @@ export class ProvidersCardModel extends Model {
  * @class ProvidersLayoutModel
  * @extends HarnessLayoutModel
  */
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank", className: providersCardTheme.container })
+@uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
 @model()
 export class ProvidersLayoutModel extends HarnessLayoutModel {
   /** Read by the settings page: the section draws its own title and frame. */
@@ -167,10 +189,9 @@ export class ProvidersLayoutModel extends HarnessLayoutModel {
     super(args);
   }
 
-  @uichild(ProvidersHeadingModel.name, "ngx-decaf-section", { flexMode: true })
+  @uichild(ProvidersHeadingModel.name, "ngx-decaf-section", { flexMode: true, breakpoint: "medium" })
   heading?: ProvidersHeadingModel;
 
-  // The layout declares the two columns; the classes only give them a size and draw the frame.
-  @uichild(ProvidersCardModel.name, "ngx-decaf-layout", { className: providersCardTheme.card })
-  card?: ProvidersCardModel;
+  @uichild(ProvidersFrameModel.name, "ngx-decaf-section", { framed: true, breakpoint: "medium" })
+  card?: ProvidersFrameModel;
 }
