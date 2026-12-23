@@ -276,6 +276,10 @@
         "addTab": "Open a new tab",
         "closeTab": "Close {title}",
         "unsaved": "Unsaved changes",
+        "closeUnsaved": {
+          "title": "Close tab with unsaved changes?",
+          "message": "This tab has changes that are not saved."
+        },
         "tabMenu": "Tab menu",
         "close": "Close",
         "closeOthers": "Close others",
@@ -292,14 +296,6 @@
         "noTabsHint": "Open a tab from the launcher.",
         "inspector": {
           "description": "Session info, model and usage."
-        },
-        "browser": {
-          "label": "Browser",
-          "description": "Browse websites and preview apps."
-        },
-        "files": {
-          "label": "Files",
-          "description": "Select a file from the navigation."
         },
         "sites": {
           "label": "Sites",
@@ -882,126 +878,6 @@
       "error": "Workspace paths are unavailable.",
       "empty": "No matching workspace paths",
       "truncated": "The workspace index is truncated; refine the query."
-    },
-    "files": {
-      "settings": {
-        "id": {
-          "label": "Files settings id"
-        },
-        "enabled": {
-          "label": "Path mentions"
-        },
-        "ignoreFiles": {
-          "label": "Ignored files"
-        },
-        "ignoreFilesConfigured": {
-          "label": "Ignore list configured"
-        },
-        "workspaceIgnoreFiles": {
-          "label": "Workspace ignore rules"
-        },
-        "ignorePastedMentions": {
-          "label": "Ignore pasted mentions"
-        },
-        "updatedAt": {
-          "label": "Updated at"
-        },
-        "excludedPatterns": {
-          "label": "Excluded patterns"
-        },
-        "compactFolders": {
-          "label": "Join single folders"
-        },
-        "gitGutter": {
-          "label": "Git marks in the editor"
-        },
-        "pinnedApps": {
-          "label": "Pinned applications"
-        },
-        "askUnsaved": {
-          "label": "Ask before discarding unsaved changes"
-        },
-        "openInPlace": {
-          "label": "Open files in place"
-        }
-      },
-      "extras": {
-        "title": "Extras",
-        "description": "Optional viewers and grammars. Nothing is downloaded until you ask for it.",
-        "needsPlugin": "The extras need the files plugin. Enable it above to install them.",
-        "loadFailed": "Could not read the extras: {reason}",
-        "actionFailed": "Action failed: {reason}",
-        "size": "Size",
-        "host": "Host",
-        "licence": "Licence",
-        "state": {
-          "absent": "Not installed",
-          "installing": "Installing",
-          "installed": "Installed",
-          "damaged": "Damaged",
-          "failed": "Failed"
-        },
-        "step": {
-          "downloading": "downloading",
-          "verifying": "verifying",
-          "installing": "installing"
-        },
-        "action": {
-          "install": "Install",
-          "reinstall": "Install again",
-          "cancel": "Cancel",
-          "remove": "Remove"
-        },
-        "failure": {
-          "integrity": "The archive did not match its pinned integrity. Nothing was kept.",
-          "network": "The host could not be reached. Nothing was kept.",
-          "timeout": "The install took too long. Nothing was kept.",
-          "failed": "The install failed. Nothing was kept.",
-          "toolarge": "The extra is over the size limit. Nothing was kept."
-        },
-        "item": {
-          "languages": {
-            "name": "Language grammars",
-            "description": "Colours Markdown, HTML, CSS, PHP, Vue and 48 more file kinds in the editor."
-          },
-          "pdf": {
-            "name": "Rich PDF viewer",
-            "description": "Selectable text, fit to width and zoom for PDF files."
-          },
-          "word": {
-            "name": "Word documents",
-            "description": "Shows .docx files read-only."
-          },
-          "powerpoint": {
-            "name": "PowerPoint slides",
-            "description": "Shows .pptx files read-only."
-          },
-          "sheets": {
-            "name": "Spreadsheets",
-            "description": "Shows .xlsx, .xls, .ods, .csv and .tsv files."
-          },
-          "mermaid": {
-            "name": "Mermaid diagrams",
-            "description": "Draws Mermaid diagrams in Markdown previews and chat."
-          }
-        }
-      },
-      "document": {
-        "label": "Document viewer",
-        "pdfToolbar": "PDF controls",
-        "zoomIn": "Zoom in",
-        "zoomOut": "Zoom out",
-        "fitWidth": "Fit width",
-        "browserViewer": "Use the browser viewer",
-        "cellsTruncated": "Showing at most {max} cells.",
-        "timeout": "The document did not answer in 30 seconds.",
-        "navigated": "The document viewer left its page and was closed.",
-        "openLink": "Open link",
-        "dismissLink": "Close the link address",
-        "htmlLeftOut": "Embedded HTML in this document is not shown.",
-        "pageFailed": "This page could not be shown",
-        "failed": "Could not show the document: {reason}"
-      }
     },
     "memory": {
       "entry": {
@@ -1803,148 +1679,6 @@
         "image": "Image preview",
         "contents": "Contents",
         "invalidRecord": "Invalid record"
-      },
-      "files": {
-        "results": "Results: {count}",
-        "pick": "Pick a workspace to browse its files.",
-        "retry": "Retry",
-        "copied": "Path copied",
-        "actions": {
-          "reload": "Reload files",
-          "search": "Search files",
-          "showHidden": "Show hidden files",
-          "hideHidden": "Hide hidden files"
-        },
-        "searchPlaceholder": "Search files and folders",
-        "settings": {
-          "toggle": "Search settings",
-          "title": "Search exclusions",
-          "close": "Close search settings",
-          "addPlaceholder": "Exclude a file or folder path",
-          "add": "Add",
-          "remove": "Remove {path}",
-          "respectGitignore": "Respect ignore files (.gitignore, etc.)",
-          "restore": "Restore defaults",
-          "invalid": {
-            "empty": "Enter a file or folder path.",
-            "nul": "A path cannot contain NUL characters.",
-            "absolute": "Use a path relative to the workspace, not an absolute path.",
-            "parent": "A path cannot contain . or .. segments.",
-            "glob": "Use a literal path; wildcard patterns are not supported."
-          }
-        },
-        "level": {
-          "loading": "Loading…",
-          "empty": "This folder is empty.",
-          "hiddenOnly": "Only hidden entries are in this folder.",
-          "truncated": "More entries exist than the server listed."
-        },
-        "error": {
-          "notFound": "Not found",
-          "outside": "Outside the workspace",
-          "notDirectory": "Not a directory",
-          "other": "Read failed: {message}"
-        },
-        "search": {
-          "searching": "Searching…",
-          "failed": "Search failed: {reason}",
-          "noMatches": "No matches",
-          "truncated": "More matches exist than the search returned.",
-          "incomplete": "Some folders could not be read.",
-          "filters": {
-            "hidden": "hidden entries included",
-            "excluded": "excluded paths applied",
-            "ignored": "ignored files respected"
-          }
-        },
-        "resizeTree": "Resize the file tree",
-        "fileView": "File view",
-        "toggleNavigator": "Toggle file tree",
-        "closeTree": "Close file tree",
-        "closeFile": "Close file",
-        "fileError": "Could not open the file: {reason}",
-        "menu": {
-          "label": "File actions",
-          "open": "Open",
-          "showInFolder": "Show in file manager",
-          "openIn": "Open in {app}",
-          "copyPath": "Copy path",
-          "addToChat": "Add to chat",
-          "download": "Download",
-          "saveAs": "Save as...",
-          "openDefault": "Open with default app",
-          "openWith": "Open with",
-          "pin": "Pin {app}",
-          "unpin": "Unpin {app}",
-          "copyRelativePath": "Copy relative path",
-          "copyAbsolutePath": "Copy absolute path",
-          "newFile": "New file",
-          "newFolder": "New folder",
-          "rename": "Rename",
-          "delete": "Delete",
-          "uploadHere": "Upload here",
-          "openInTab": "Open in new tab",
-          "openToSide": "Open to the side"
-        },
-        "sort": {
-          "label": "Sort",
-          "name": "Name",
-          "type": "Type",
-          "foldersFirst": "Folders first",
-          "selected": "selected"
-        },
-        "link": "link",
-        "brokenLink": "broken link",
-        "closeAlert": "Dismiss",
-        "addRowToChat": "Add {name} to chat",
-        "pathField": "File path",
-        "editor": {
-          "saving": "Saving",
-          "failed": "Save failed: {reason}",
-          "unsaved": "Unsaved",
-          "saved": "Saved",
-          "readOnly": "Read-only",
-          "save": "Save",
-          "preview": "Preview",
-          "edit": "Edit",
-          "binary": "Binary file: it cannot be shown as text.",
-          "tooLarge": "File too large to edit.",
-          "restoreTitle": "Restore draft",
-          "restoreMessage": "There is unsaved text for {path}. Restore it?",
-          "restoreChangedMessage": "There is unsaved text for {path}, and the file changed since. Restore it?",
-          "overwriteTitle": "File changed on disk",
-          "overwriteMessage": "{path} changed on disk. Overwrite it?",
-          "reloadTitle": "Discard and reload?",
-          "reloadMessage": "{path} has unsaved changes. Discard them and reload the file from disk?",
-          "discardTitle": "Unsaved changes",
-          "discardMessage": "Discard the unsaved changes of {path}?",
-          "tooLargeToShow": "File too large to show here.",
-          "loadAll": "Load all",
-          "rowLimit": "The preview stops at 50000 lines. Download the file to see the rest.",
-          "needsExtra": "Opens with the {extra} extra.",
-          "extraDamaged": "The {extra} extra is damaged. Install it again to open this file.",
-          "extraInstalling": "The {extra} extra is still installing. Open the file again when it is done.",
-          "openSettings": "Open settings"
-        },
-        "quoteChip": "Quote {where}",
-        "addToConversation": "Add to conversation",
-        "nameField": "Name",
-        "badName": "That name is not allowed.",
-        "deleteTitle": "Delete {name}",
-        "deleteUnsavedFileMessage": "{name} will be deleted permanently, with its unsaved changes.",
-        "deleteUnsavedFolderMessage": "{name} and everything inside it will be deleted permanently, with unsaved changes.",
-        "deleteFileMessage": "{name} will be deleted permanently.",
-        "deleteFolderMessage": "{name} and everything inside it will be deleted permanently.",
-        "upload": {
-          "files": "Upload files",
-          "folder": "Upload folder",
-          "progress": "Uploading {done} of {total}: {name}",
-          "cancel": "Cancel",
-          "done": "{count} file(s) uploaded",
-          "failed": "Upload failed: {reason}",
-          "replaceTitle": "Replace files",
-          "replaceMessage": "These files already exist: {names}. Replace them?"
-        }
       }
     },
     "credentials": {
@@ -2312,8 +2046,6 @@
         "providers": "Registers the AI providers and runs the messages on them.",
         "hooks": "Runs command hooks around the work of the agent.",
         "webhook": "Creates sessions from signed GitHub webhooks.",
-        "browser": "Gives the agent a browser, with a live view and site permissions.",
-        "files": "References workspace files with @ and adds the workspace files tab.",
         "genui": "Lets the agent answer with interactive screens in the chat.",
         "memory": "Keeps what the agent learned across turns and sessions.",
         "modlens": "Lets the agent read images through a vision model.",
@@ -2665,146 +2397,6 @@
     "pluginDisabledToast": "Plugin {name} disabled.",
     "settingsSavedToast": "Settings saved.",
     "settingsSaveError": "Could not save the settings."
-  },
-  "browser": {
-    "address": "Address",
-    "placeholder": "Enter a URL, e.g. example.com",
-    "start": "Enter a URL to start browsing",
-    "toolbar": "Browser toolbar",
-    "tabs": "Browser tabs",
-    "tabNew": "New tab",
-    "tabClose": "Close tab",
-    "back": "Back",
-    "forward": "Forward",
-    "reload": "Reload",
-    "agentBusy": "Agent using the browser",
-    "freeSize": "Free size: set the page width and height",
-    "inspect": "Inspect: click a page element to send it to the chat",
-    "inspectOne": "{n} element",
-    "inspectMany": "{n} elements",
-    "inspectNoConversation": "Open a conversation to send elements to the chat",
-    "inspectFull": "Limit of 20 elements",
-    "more": "More options",
-    "fullscreen": "Fullscreen",
-    "showWindow": "Show browser window",
-    "noDisplay": "No display on this server",
-    "preset": "Viewport",
-    "presetCustom": "Custom",
-    "presetPhone": "Phone",
-    "presetTablet": "Tablet",
-    "presetDesktop": "Desktop",
-    "width": "Width",
-    "height": "Height",
-    "zoom": "Zoom",
-    "zoomFit": "Fit to window",
-    "invalid": "Invalid URL",
-    "blockedScheme": "Blocked: only http/https links are supported",
-    "blockedLoopback": "Blocked: local or internal addresses are not allowed in the browser",
-    "blockedHarness": "Blocked: the harness server port is not reachable from the browser",
-    "screencastNoChrome": "No Chrome, Chromium or Edge was found on the server.",
-    "screencastLaunchFailed": "The server browser failed to start.",
-    "screencastClosed": "The browser was closed.",
-    "connectionLost": "The connection to the server browser was lost.",
-    "unauthorized": "The server refused access to the browser",
-    "unauthorizedHint": "Check the access token of this client, then open the panel again.",
-    "reconnecting": "Reconnecting to the server browser…",
-    "retry": "Retry",
-    "install": {
-      "title": "This server has no browser",
-      "description": "The server needs one to show pages here.",
-      "confirm": "{browser} {version} from {host}, using up to {size} on the server's disk.",
-      "unavailable": "There is no browser to download for this system. Install one by hand:",
-      "download": "Download browser",
-      "checkAgain": "Check again",
-      "state": {
-        "downloading": "Downloading the browser…",
-        "extracting": "Unpacking the browser…",
-        "verifying": "Checking the browser…",
-        "installingDeps": "Installing system libraries…"
-      },
-      "librariesTitle": "System libraries are missing",
-      "librariesRunning": "The server is asking for permission to run this command. Confirm it in the dialog on the server's screen.",
-      "librariesManual": "The browser was downloaded, but it needs system libraries that are missing. Run this command on the server, then check again.",
-      "failure": {
-        "failed": "The download did not finish. Check the server's connection and try again.",
-        "verify": "The downloaded browser did not start, so it was removed. Try again.",
-        "timeout": "The download took too long and was stopped. Try again.",
-        "tooLarge": "The browser is larger than the server allows. Raise BROWSER__INSTALL_MAX_BYTES or install it by hand.",
-        "unsupported": "There is no browser to download for this system. Install one by hand.",
-        "request": "The server did not answer. Try again."
-      },
-      "advanced": "Install it by hand",
-      "commandsHint": "Run one of these commands on the server:",
-      "pathHint": "If a browser is already installed, set BROWSER__EXECUTABLE_PATH to its path and restart the server.",
-      "copy": "Copy command",
-      "copied": "Command copied"
-    },
-    "selectOptions": "Options",
-    "dialogOk": "OK",
-    "dialogCancel": "Cancel",
-    "dialogLeave": "This page has unsaved changes.",
-    "authTitle": "Sign-in required",
-    "authUser": "Username",
-    "authPass": "Password",
-    "authSignIn": "Sign in",
-    "sitePermissions": "Site permissions",
-    "perm": {
-      "loading": "Loading site permissions…",
-      "close": "Close",
-      "setSuffix": "permissions set",
-      "reset": "Reset site permissions",
-      "ask": "Ask",
-      "allow": "Allow",
-      "block": "Block",
-      "fail": "Could not change {permission}",
-      "unsupported": "Not supported by this Chrome",
-      "modalNote": "Also applies to this conversation's agent",
-      "insecureNote": "Insecure origin: Chrome only allows these permissions on secure origins (https or localhost).",
-      "insecureRow": "Not available on insecure origins",
-      "askWants": "{origin} wants to use {permission}",
-      "rows": {
-        "cameraMicrophone": "camera and microphone",
-        "clipboard": "clipboard reading",
-        "location": "location",
-        "notifications": "notifications",
-        "midi": "MIDI devices",
-        "midiSysex": "MIDI devices",
-        "idleDetection": "idle detection",
-        "speakerSelection": "audio output selection",
-        "windowManagement": "window management",
-        "storageAccess": "storage access",
-        "topLevelStorageAccess": "storage access",
-        "keyboardLock": "keyboard lock",
-        "fileSystem": "file access"
-      },
-      "desc": {
-        "midiSysex": "MIDI with SysEx messages",
-        "topLevelStorage": "top-level storage access"
-      }
-    },
-    "settings": {
-      "id": "Id",
-      "enabled": "Enabled",
-      "chromePath": "Chrome path",
-      "headless": "Headless",
-      "noSandbox": "Disable sandbox (unsafe)",
-      "approvalMode": "Approval mode",
-      "approvalModes": {
-        "off": "Off (never ask for approval)",
-        "mutating": "Mutating (ask before click, input, script, or navigation)",
-        "always": "Always (ask before every browser action)"
-      },
-      "viewportWidth": "Viewport width",
-      "viewportHeight": "Viewport height",
-      "toolTimeoutMs": "Tool timeout (ms)",
-      "maxWaitSeconds": "Max wait (s)",
-      "scriptMaxLines": "Script max lines",
-      "scriptMaxBytes": "Script max bytes",
-      "outputDir": "Output directory",
-      "maxContextDeltas": "Max context deltas"
-    },
-    "backendUnavailable": "Browser viewer unavailable",
-    "backendUnavailableHint": "The harness server has no browser backend running. Enable the browser plugin with its Chromium backend to view pages here."
   },
   "component": {
     "agent": {

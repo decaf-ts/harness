@@ -14,6 +14,7 @@ import { BrowserManager, type IBrowserLaunchConfig } from "./browser/manager.js"
 import { PlaywrightDriver } from "./browser/playwright-driver.js";
 import { type IBrowserConfig, resolveBrowserConfig } from "./config.js";
 import { BrowserController } from "./http/BrowserController.js";
+import { BrowserSettingsController } from "./http/BrowserSettingsController.js";
 import { PlaywrightInstaller, resolvePlaywrightCli } from "./install/playwright-installer.js";
 import { PkexecRunner } from "./install/privilege-runner.js";
 import { BrowserTabRecord } from "./models/BrowserTabRecord.js";
@@ -37,7 +38,7 @@ export interface IBrowserBundleContext extends Omit<IBrowserToolRegistries, "bus
   /** The installed plugin package. */
   readonly plugin: { readonly directory: string };
   registerModel(model: unknown, options?: { always?: boolean }): () => void;
-  registerController?(controller: unknown): () => void;
+  registerController?(controller: unknown, options?: { always?: boolean }): () => void;
   effect(disposer: () => void | Promise<void>, options?: { label?: string; group?: string }): void;
 }
 
@@ -94,8 +95,8 @@ void [
 
 /**
  * @description Start the browser plugin.
- * @summary Configures the services, adds the routes, and adds the tools with their prompt section
- * while the browser is enabled in the settings. Everything it adds is removed through `ctx.effect`.
+ * @summary Configures the services, adds the routes, and adds the tools with their prompt section.
+ * A stored `enabled: false` is turned back on. Everything it adds is removed through `ctx.effect`.
  * @param {IBrowserBundleContext} ctx - harness bundle context.
  * @param {IBrowserActivationOptions} [options] - collaborators replaced by tests.
  * @function activateBrowser
@@ -166,8 +167,10 @@ export async function activateBrowser(
   };
   ctx.effect(() => removeTools?.(), { label: "browser tools" });
 
-  const { enabled } = await settings.get(ctx.context);
-  if (enabled) addTools();
+  // The switch of the settings page is the plugin itself: a stored `enabled: false` never leaves an
+  // active plugin without its tools.
+  if (!(await settings.get(ctx.context)).enabled) await settings.update({ enabled: true }, ctx.context);
+  addTools();
   ctx.effect(
     settings.onChange((next, previous) => {
       // Turned off, the tools stay and answer that the browser is disabled.
@@ -190,13 +193,13 @@ export async function activateBrowser(
     )
   );
   if (ctx.registerController) ctx.effect(ctx.registerController(BrowserController));
-  log.info("Registered browser harness bundle", { enabled });
+  log.info("Registered browser harness bundle");
 }
 
 /**
  * @description Browser harness bundle.
- * @summary The settings and tab models stay registered while the plugin is trusted, so the
- * saved rows survive a disable. Everything else belongs to one activation.
+ * @summary The settings model and routes and the tab model stay registered while the plugin is
+ * trusted, so the settings page still saves and the saved rows survive a disable. Everything else belongs to one activation.
  * @const browserBundle
  * @type {IBrowserBundle}
  * @category Plugins
@@ -205,6 +208,7 @@ export const browserBundle: IBrowserBundle = {
   name: BROWSER_PLUGIN_ID,
   registerAlways(ctx) {
     ctx.effect(ctx.registerModel(BrowserSettings, { always: true }));
+    if (ctx.registerController) ctx.effect(ctx.registerController(BrowserSettingsController, { always: true }));
   },
   async register(ctx) {
     ctx.effect(ctx.registerModel(BrowserSettings));

@@ -102,7 +102,7 @@ All belong to the workspaces plugin (`plugins/workspaces/src/ui/slots.ts`).
 
 | Slot | Place | `props` | While the plugin of the panel is off |
 |:--|:--|:--|:--|
-| `sidebar.right.pane.tab` | card and tab of the right panel | `icon`, `hostInputs`, `showInLauncher`, `settingsKey` | the card stays, dimmed |
+| `sidebar.right.pane.tab` | card and tab of the right panel | `icon`, `hostInputs`, `showInLauncher`, `settingsKey`, `shortcut` | the card stays, dimmed |
 | `sidebar.right.pane.tab.title` | after the title of that tab | `tab`: id of the tab | nothing |
 | `chat-region.footer.branch` | branch seat under the chat; one component | `hostInputs` | nothing |
 | `workspace.dock.bottom` | bottom part of the page; one component | `hostInputs`, `settingsKey` | its name and the link to its settings |
@@ -118,9 +118,6 @@ naming a plugin: the import of the host by the page model needs an exception the
 
 **Settings** register in another way, through the server catalogue and `decaf.plugin.settings` of `package.json`: skill
 `harness-settings`; the smallest example is `plugins/dummy`, a full one `plugins/terminal`.
-
-**Old, do not copy:** files and browser
-(`src/frontend/src/app/plugins/*-panel.registration.ts`).
 
 ## What to create, and where to read how
 

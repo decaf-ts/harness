@@ -75,9 +75,12 @@ function realPlugins(): RealPlugin[] {
  * their plugin is disabled. The list is exact, so any other entry left behind fails the test.
  */
 const ALWAYS_SERVED: readonly string[] = [
+  "browser:controller:BrowserSettingsController",
   "browser:model:BrowserSettings",
   "files:controller:FilesSettingsController",
   "files:model:FilesSettings",
+  "git:controller:GitSettingsController",
+  "git:model:GitSettings",
   "terminal:controller:TerminalSettingsController",
   "workflow:controller:WorkflowSettingsController",
   "workflow:model:WorkflowPreferences",

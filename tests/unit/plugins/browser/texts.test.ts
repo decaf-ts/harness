@@ -11,7 +11,7 @@ function catalog(language: string): Map<string, string> {
     if (typeof node === "string") texts.set(path, node);
     else for (const [key, child] of Object.entries(node as object)) visit(child, path === "" ? key : `${path}.${key}`);
   };
-  visit(JSON.parse(readFileSync(join(ROOT, `src/frontend/src/assets/i18n/${language}.json`), "utf8")), "");
+  visit(JSON.parse(readFileSync(join(ROOT, `plugins/browser/src/ui/i18n/${language}.json`), "utf8")), "");
   return texts;
 }
 

@@ -1,0 +1,283 @@
+{
+  "harness": {
+    "files": {
+      "settings": {
+        "id": {
+          "label": "Files settings id"
+        },
+        "enabled": {
+          "label": "Path mentions"
+        },
+        "ignoreFiles": {
+          "label": "Ignored files"
+        },
+        "ignoreFilesConfigured": {
+          "label": "Ignore list configured"
+        },
+        "workspaceIgnoreFiles": {
+          "label": "Workspace ignore rules"
+        },
+        "ignorePastedMentions": {
+          "label": "Ignore pasted mentions"
+        },
+        "updatedAt": {
+          "label": "Updated at"
+        },
+        "excludedPatterns": {
+          "label": "Excluded patterns"
+        },
+        "compactFolders": {
+          "label": "Join single folders"
+        },
+        "gitGutter": {
+          "label": "Git marks in the editor"
+        },
+        "pinnedApps": {
+          "label": "Pinned applications"
+        },
+        "askUnsaved": {
+          "label": "Ask before discarding unsaved changes"
+        },
+        "openInPlace": {
+          "label": "Open files in place"
+        }
+      },
+      "extras": {
+        "title": "Extras",
+        "description": "Optional viewers and grammars. Nothing is downloaded until you ask for it.",
+        "needsPlugin": "The extras need the files plugin. Enable it above to install them.",
+        "loadFailed": "Could not read the extras: {reason}",
+        "actionFailed": "Action failed: {reason}",
+        "size": "Size",
+        "host": "Host",
+        "licence": "Licence",
+        "state": {
+          "absent": "Not installed",
+          "installing": "Installing",
+          "installed": "Installed",
+          "damaged": "Damaged",
+          "failed": "Failed"
+        },
+        "step": {
+          "downloading": "downloading",
+          "verifying": "verifying",
+          "installing": "installing"
+        },
+        "action": {
+          "install": "Install",
+          "reinstall": "Install again",
+          "cancel": "Cancel",
+          "remove": "Remove"
+        },
+        "failure": {
+          "integrity": "The archive did not match its pinned integrity. Nothing was kept.",
+          "network": "The host could not be reached. Nothing was kept.",
+          "timeout": "The install took too long. Nothing was kept.",
+          "failed": "The install failed. Nothing was kept.",
+          "toolarge": "The extra is over the size limit. Nothing was kept."
+        },
+        "item": {
+          "languages": {
+            "name": "Language grammars",
+            "description": "Colours Markdown, HTML, CSS, PHP, Vue and 48 more file kinds in the editor."
+          },
+          "pdf": {
+            "name": "Rich PDF viewer",
+            "description": "Selectable text, fit to width and zoom for PDF files."
+          },
+          "word": {
+            "name": "Word documents",
+            "description": "Shows .docx files read-only."
+          },
+          "powerpoint": {
+            "name": "PowerPoint slides",
+            "description": "Shows .pptx files read-only."
+          },
+          "sheets": {
+            "name": "Spreadsheets",
+            "description": "Shows .xlsx, .xls, .ods, .csv and .tsv files."
+          },
+          "mermaid": {
+            "name": "Mermaid diagrams",
+            "description": "Draws Mermaid diagrams in Markdown previews and chat."
+          }
+        }
+      },
+      "document": {
+        "label": "Document viewer",
+        "pdfToolbar": "PDF controls",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "fitWidth": "Fit width",
+        "browserViewer": "Use the browser viewer",
+        "cellsTruncated": "Showing at most {max} cells.",
+        "timeout": "The document did not answer in 30 seconds.",
+        "navigated": "The document viewer left its page and was closed.",
+        "openLink": "Open link",
+        "dismissLink": "Close the link address",
+        "htmlLeftOut": "Embedded HTML in this document is not shown.",
+        "pageFailed": "This page could not be shown",
+        "failed": "Could not show the document: {reason}"
+      }
+    },
+    "workspaces": {
+      "files": {
+        "results": "Results: {count}",
+        "pick": "Pick a workspace to browse its files.",
+        "retry": "Retry",
+        "copied": "Path copied",
+        "actions": {
+          "reload": "Reload files",
+          "search": "Search files",
+          "showHidden": "Show hidden files",
+          "hideHidden": "Hide hidden files"
+        },
+        "searchPlaceholder": "Search files and folders",
+        "settings": {
+          "toggle": "Search settings",
+          "title": "Search exclusions",
+          "close": "Close search settings",
+          "addPlaceholder": "Exclude a file or folder path",
+          "add": "Add",
+          "remove": "Remove {path}",
+          "respectGitignore": "Respect ignore files (.gitignore, etc.)",
+          "restore": "Restore defaults",
+          "invalid": {
+            "empty": "Enter a file or folder path.",
+            "nul": "A path cannot contain NUL characters.",
+            "absolute": "Use a path relative to the workspace, not an absolute path.",
+            "parent": "A path cannot contain . or .. segments.",
+            "glob": "Use a literal path; wildcard patterns are not supported."
+          }
+        },
+        "level": {
+          "loading": "Loading…",
+          "empty": "This folder is empty.",
+          "hiddenOnly": "Only hidden entries are in this folder.",
+          "truncated": "More entries exist than the server listed."
+        },
+        "error": {
+          "notFound": "Not found",
+          "outside": "Outside the workspace",
+          "notDirectory": "Not a directory",
+          "other": "Read failed: {message}"
+        },
+        "search": {
+          "searching": "Searching…",
+          "failed": "Search failed: {reason}",
+          "noMatches": "No matches",
+          "truncated": "More matches exist than the search returned.",
+          "incomplete": "Some folders could not be read.",
+          "filters": {
+            "hidden": "hidden entries included",
+            "excluded": "excluded paths applied",
+            "ignored": "ignored files respected"
+          }
+        },
+        "resizeTree": "Resize the file tree",
+        "fileView": "File view",
+        "toggleNavigator": "Toggle file tree",
+        "closeTree": "Close file tree",
+        "closeFile": "Close file",
+        "fileError": "Could not open the file: {reason}",
+        "menu": {
+          "label": "File actions",
+          "open": "Open",
+          "showInFolder": "Show in file manager",
+          "openIn": "Open in {app}",
+          "copyPath": "Copy path",
+          "addToChat": "Add to chat",
+          "download": "Download",
+          "saveAs": "Save as...",
+          "openDefault": "Open with default app",
+          "openWith": "Open with",
+          "pin": "Pin {app}",
+          "unpin": "Unpin {app}",
+          "copyRelativePath": "Copy relative path",
+          "copyAbsolutePath": "Copy absolute path",
+          "newFile": "New file",
+          "newFolder": "New folder",
+          "rename": "Rename",
+          "delete": "Delete",
+          "uploadHere": "Upload here",
+          "openInTab": "Open in new tab",
+          "openToSide": "Open to the side"
+        },
+        "sort": {
+          "label": "Sort",
+          "name": "Name",
+          "type": "Type",
+          "foldersFirst": "Folders first",
+          "selected": "selected"
+        },
+        "link": "link",
+        "brokenLink": "broken link",
+        "closeAlert": "Dismiss",
+        "addRowToChat": "Add {name} to chat",
+        "pathField": "File path",
+        "editor": {
+          "saving": "Saving",
+          "failed": "Save failed: {reason}",
+          "unsaved": "Unsaved",
+          "saved": "Saved",
+          "readOnly": "Read-only",
+          "save": "Save",
+          "preview": "Preview",
+          "edit": "Edit",
+          "binary": "Binary file: it cannot be shown as text.",
+          "tooLarge": "File too large to edit.",
+          "restoreTitle": "Restore draft",
+          "restoreMessage": "There is unsaved text for {path}. Restore it?",
+          "restoreChangedMessage": "There is unsaved text for {path}, and the file changed since. Restore it?",
+          "overwriteTitle": "File changed on disk",
+          "overwriteMessage": "{path} changed on disk. Overwrite it?",
+          "reloadTitle": "Discard and reload?",
+          "reloadMessage": "{path} has unsaved changes. Discard them and reload the file from disk?",
+          "discardTitle": "Unsaved changes",
+          "discardMessage": "Discard the unsaved changes of {path}?",
+          "tooLargeToShow": "File too large to show here.",
+          "loadAll": "Load all",
+          "rowLimit": "The preview stops at 50000 lines. Download the file to see the rest.",
+          "needsExtra": "Opens with the {extra} extra.",
+          "extraDamaged": "The {extra} extra is damaged. Install it again to open this file.",
+          "extraInstalling": "The {extra} extra is still installing. Open the file again when it is done.",
+          "openSettings": "Open settings"
+        },
+        "quoteChip": "Quote {where}",
+        "addToConversation": "Add to conversation",
+        "nameField": "Name",
+        "badName": "That name is not allowed.",
+        "deleteTitle": "Delete {name}",
+        "deleteUnsavedFileMessage": "{name} will be deleted permanently, with its unsaved changes.",
+        "deleteUnsavedFolderMessage": "{name} and everything inside it will be deleted permanently, with unsaved changes.",
+        "deleteFileMessage": "{name} will be deleted permanently.",
+        "deleteFolderMessage": "{name} and everything inside it will be deleted permanently.",
+        "upload": {
+          "files": "Upload files",
+          "folder": "Upload folder",
+          "progress": "Uploading {done} of {total}: {name}",
+          "cancel": "Cancel",
+          "done": "{count} file(s) uploaded",
+          "failed": "Upload failed: {reason}",
+          "replaceTitle": "Replace files",
+          "replaceMessage": "These files already exist: {names}. Replace them?"
+        }
+      }
+    },
+    "workspace": {
+      "rightPanel": {
+        "files": {
+          "label": "Files",
+          "description": "Select a file from the navigation."
+        }
+      }
+    }
+  },
+  "settings": {
+    "off": {
+      "about": {
+        "files": "References workspace files with @ and adds the workspace files tab."
+      }
+    }
+  }
+}

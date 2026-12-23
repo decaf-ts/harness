@@ -174,7 +174,7 @@ describe('providers settings', () => {
 
   it('shows the title, the empty state and no card of the settings page', async () => {
     await open();
-    expect(find('[role="heading"][aria-level="2"]')!.textContent).toContain(en['harness'].ai.providers.heading);
+    expect(find('[role="heading"][aria-level="1"]')!.textContent).toContain(en['harness'].ai.providers.heading);
     expect(find('form')!.hidden).toBe(true);
     expect(find('[role="tab"]')).toBeNull();
     expect(ProvidersLayoutModel.ownCard).toBe(true);

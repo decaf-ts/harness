@@ -1,0 +1,159 @@
+{
+  "browser": {
+    "address": "Address",
+    "placeholder": "Enter a URL, e.g. example.com",
+    "start": "Enter a URL to start browsing",
+    "toolbar": "Browser toolbar",
+    "tabs": "Browser tabs",
+    "tabNew": "New tab",
+    "tabClose": "Close tab",
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload",
+    "agentBusy": "Agent using the browser",
+    "freeSize": "Free size: set the page width and height",
+    "inspect": "Inspect: click a page element to send it to the chat",
+    "inspectOne": "{n} element",
+    "inspectMany": "{n} elements",
+    "inspectNoConversation": "Open a conversation to send elements to the chat",
+    "inspectFull": "Limit of 20 elements",
+    "more": "More options",
+    "fullscreen": "Fullscreen",
+    "showWindow": "Show browser window",
+    "noDisplay": "No display on this server",
+    "preset": "Viewport",
+    "presetCustom": "Custom",
+    "presetPhone": "Phone",
+    "presetTablet": "Tablet",
+    "presetDesktop": "Desktop",
+    "width": "Width",
+    "height": "Height",
+    "zoom": "Zoom",
+    "zoomFit": "Fit to window",
+    "invalid": "Invalid URL",
+    "blockedScheme": "Blocked: only http/https links are supported",
+    "blockedLoopback": "Blocked: local or internal addresses are not allowed in the browser",
+    "blockedHarness": "Blocked: the harness server port is not reachable from the browser",
+    "screencastNoChrome": "No Chrome, Chromium or Edge was found on the server.",
+    "screencastLaunchFailed": "The server browser failed to start.",
+    "screencastClosed": "The browser was closed.",
+    "connectionLost": "The connection to the server browser was lost.",
+    "unauthorized": "The server refused access to the browser",
+    "unauthorizedHint": "Check the access token of this client, then open the panel again.",
+    "reconnecting": "Reconnecting to the server browser…",
+    "retry": "Retry",
+    "install": {
+      "title": "This server has no browser",
+      "description": "The server needs one to show pages here.",
+      "confirm": "{browser} {version} from {host}, using up to {size} on the server's disk.",
+      "unavailable": "There is no browser to download for this system. Install one by hand:",
+      "download": "Download browser",
+      "checkAgain": "Check again",
+      "state": {
+        "downloading": "Downloading the browser…",
+        "extracting": "Unpacking the browser…",
+        "verifying": "Checking the browser…",
+        "installingDeps": "Installing system libraries…"
+      },
+      "librariesTitle": "System libraries are missing",
+      "librariesRunning": "The server is asking for permission to run this command. Confirm it in the dialog on the server's screen.",
+      "librariesManual": "The browser was downloaded, but it needs system libraries that are missing. Run this command on the server, then check again.",
+      "failure": {
+        "failed": "The download did not finish. Check the server's connection and try again.",
+        "verify": "The downloaded browser did not start, so it was removed. Try again.",
+        "timeout": "The download took too long and was stopped. Try again.",
+        "tooLarge": "The browser is larger than the server allows. Raise BROWSER__INSTALL_MAX_BYTES or install it by hand.",
+        "unsupported": "There is no browser to download for this system. Install one by hand.",
+        "request": "The server did not answer. Try again."
+      },
+      "advanced": "Install it by hand",
+      "commandsHint": "Run one of these commands on the server:",
+      "pathHint": "If a browser is already installed, set BROWSER__EXECUTABLE_PATH to its path and restart the server.",
+      "copy": "Copy command",
+      "copied": "Command copied"
+    },
+    "selectOptions": "Options",
+    "dialogOk": "OK",
+    "dialogCancel": "Cancel",
+    "dialogLeave": "This page has unsaved changes.",
+    "authTitle": "Sign-in required",
+    "authUser": "Username",
+    "authPass": "Password",
+    "authSignIn": "Sign in",
+    "sitePermissions": "Site permissions",
+    "perm": {
+      "loading": "Loading site permissions…",
+      "close": "Close",
+      "setSuffix": "permissions set",
+      "reset": "Reset site permissions",
+      "ask": "Ask",
+      "allow": "Allow",
+      "block": "Block",
+      "fail": "Could not change {permission}",
+      "unsupported": "Not supported by this Chrome",
+      "modalNote": "Also applies to this conversation's agent",
+      "insecureNote": "Insecure origin: Chrome only allows these permissions on secure origins (https or localhost).",
+      "insecureRow": "Not available on insecure origins",
+      "askWants": "{origin} wants to use {permission}",
+      "rows": {
+        "cameraMicrophone": "camera and microphone",
+        "clipboard": "clipboard reading",
+        "location": "location",
+        "notifications": "notifications",
+        "midi": "MIDI devices",
+        "midiSysex": "MIDI devices",
+        "idleDetection": "idle detection",
+        "speakerSelection": "audio output selection",
+        "windowManagement": "window management",
+        "storageAccess": "storage access",
+        "topLevelStorageAccess": "storage access",
+        "keyboardLock": "keyboard lock",
+        "fileSystem": "file access"
+      },
+      "desc": {
+        "midiSysex": "MIDI with SysEx messages",
+        "topLevelStorage": "top-level storage access"
+      }
+    },
+    "settings": {
+      "id": "Id",
+      "enabled": "Enabled",
+      "chromePath": "Chrome path",
+      "headless": "Headless",
+      "noSandbox": "Disable sandbox (unsafe)",
+      "approvalMode": "Approval mode",
+      "approvalModes": {
+        "off": "Off (never ask for approval)",
+        "mutating": "Mutating (ask before click, input, script, or navigation)",
+        "always": "Always (ask before every browser action)"
+      },
+      "viewportWidth": "Viewport width",
+      "viewportHeight": "Viewport height",
+      "toolTimeoutMs": "Tool timeout (ms)",
+      "maxWaitSeconds": "Max wait (s)",
+      "scriptMaxLines": "Script max lines",
+      "scriptMaxBytes": "Script max bytes",
+      "outputDir": "Output directory",
+      "maxContextDeltas": "Max context deltas"
+    },
+    "backendUnavailable": "Browser viewer unavailable",
+    "backendUnavailableHint": "The harness server has no browser backend running. Enable the browser plugin with its Chromium backend to view pages here."
+  },
+  "harness": {
+    "workspace": {
+      "rightPanel": {
+        "browser": {
+          "label": "Browser",
+          "description": "Browse websites and preview apps."
+        }
+      }
+    }
+  },
+  "settings": {
+    "off": {
+      "about": {
+        "browser": "Gives the agent a browser, with a live view and site permissions."
+      }
+    }
+  }
+}

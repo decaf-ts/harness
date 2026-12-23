@@ -24,6 +24,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  EnvironmentInjector,
   computed,
   effect,
   inject,
@@ -43,6 +44,7 @@ import {
   DcfSearchbarComponent,
   Dynamic,
   generateRandomValue,
+  presentModalConfirm,
 } from "@decaf-ts/for-angular";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../api/harness-api.service";
 import { HarnessPreferencesService } from "../../settings/harness-preferences.service";
@@ -132,6 +134,7 @@ export class HarnessRightPanelComponent {
   protected readonly uid = `harness-right-panel-${generateRandomValue()}`;
 
   private readonly translate = inject(TranslateService);
+  private readonly injector = inject(EnvironmentInjector);
   private readonly page = inject(WorkspaceService);
   private readonly preferences = inject(HarnessPreferencesService, {
     optional: true,
@@ -653,7 +656,8 @@ export class HarnessRightPanelComponent {
 
   /**
    * Closes a tab the person chose. A mounted component with `canClose()` resolving `false` keeps
-   * its tab; a late yes removes only that tab, in its own session.
+   * its tab; a late yes removes only that tab, in its own session. An unsaved tab with no component
+   * mounted (its plugin is off) is asked about by the panel.
    */
   protected handleClose(id: string, event?: Event): void {
     event?.stopPropagation();
@@ -662,7 +666,8 @@ export class HarnessRightPanelComponent {
 
   /** One close for the cross and the menu; answers at once when nothing has to be asked. */
   private close(id: string, mounted = this.instanceOf(id)): void | Promise<void> {
-    const answer = mounted?.canClose?.();
+    const tab = this.tabs().find((candidate) => candidate.id === id);
+    const answer = mounted ? mounted.canClose?.() : tab && this.isUnsaved(tab) ? this.askCloseUnsaved() : true;
     if (answer === undefined || answer === true) {
       this.closeNow(id, mounted);
       return;
@@ -671,6 +676,21 @@ export class HarnessRightPanelComponent {
     return answer.then((yes) => {
       if (yes) this.closeNow(id, mounted);
     });
+  }
+
+  /** The question of a tab whose component is not there to ask it. The plugin keeps the text either way. */
+  protected async askCloseUnsaved(): Promise<boolean> {
+    const modal = await presentModalConfirm(
+      {
+        title: this.translate.instant("harness.workspace.rightPanel.closeUnsaved.title"),
+        message: this.translate.instant("harness.workspace.rightPanel.closeUnsaved.message"),
+        translatable: false,
+      } as unknown as Parameters<typeof presentModalConfirm>[0],
+      undefined,
+      this.injector
+    );
+    await modal.present();
+    return (await modal.onDidDismiss()).role === "confirm";
   }
 
   private closeNow(id: string, mounted: MountedTab | undefined): void {

@@ -75,7 +75,11 @@ export abstract class HarnessPlugin {
     );
   }
 
-  private async request(
+  /**
+   * One call of the settings route; a plugin whose route has another shape uses it in its overrides. Rejects with the
+   * text of the server when it refuses or does not answer a JSON object.
+   */
+  protected async request(
     { baseUrl, token }: HarnessPluginApi,
     method: "GET" | "PUT",
     values?: HarnessPluginSettings

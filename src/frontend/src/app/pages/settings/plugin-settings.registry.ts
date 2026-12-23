@@ -12,7 +12,6 @@ import type { Type } from "@angular/core";
 import type { Model } from "@decaf-ts/decorator-validation";
 import { getPluginContributions, type PanelContribution } from "@decaf-ts/ui-decorators/plugin";
 import { DcfRendererComponent } from "@decaf-ts/for-angular";
-import { BrowserSettings } from "@decaf-ts/harness-browser/ui";
 import { GenuiSettings } from "@decaf-ts/harness-genui/ui";
 import { DcfHarnessHooksSettingsComponent } from "@decaf-ts/harness-hooks/ui";
 import {
@@ -25,14 +24,8 @@ import { MemorySettings } from "@decaf-ts/harness-memory/ui";
 import { ProvidersClient, providersApiOf } from "@decaf-ts/harness-providers/ui/shell";
 import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
 import { WorkflowPreferences } from "@decaf-ts/harness-workflow/ui";
+import { FILES_SECTION } from "@decaf-ts/harness-files/ui";
 import {
-  DcfHarnessFilesExtrasComponent,
-  FilesSettings,
-  filesFormValues,
-  filesSettingsUpdates,
-} from "@decaf-ts/harness-files/ui";
-import {
-  HarnessError,
   SkillSettings,
   skillPreferencesFromValues,
   skillSettingsValues,
@@ -85,6 +78,8 @@ export interface PluginSettingsEntry {
   readonly belowHeading?: string;
   /** Component rendered over the form of a model-backed section, in the same card and with no inputs. */
   readonly above?: Type<unknown>;
+  /** Order of a section of the catalogue. */
+  readonly order?: number;
   /** Menu icon; the one of the plugin by default. */
   readonly icon?: string;
   /** Tabs of the section, each one with its own model, load and save. */
@@ -181,13 +176,14 @@ const LAYOUT_ENTRIES: readonly PluginSettingsEntry[] = HARNESS_PLUGINS.flatMap((
  */
 function publishedEntries(sections: readonly HarnessSettingsSection[]): PluginSettingsEntry[] {
   const target = (api: HarnessApiClient) => ({ baseUrl: api.baseUrl, token: resolveHarnessApiToken() });
-  return sections.flatMap(({ pluginId, title, description }): PluginSettingsEntry[] => {
+  return sections.flatMap(({ pluginId, title, description, order }): PluginSettingsEntry[] => {
     const plugin = HARNESS_PLUGINS.find(({ id }) => id === pluginId);
     if (!plugin?.settings || plugin.layout) return [];
     return [
       {
         key: pluginId,
         plugin: pluginId,
+        order,
         label: title,
         title,
         description,
@@ -199,67 +195,10 @@ function publishedEntries(sections: readonly HarnessSettingsSection[]): PluginSe
   });
 }
 
-/** Settings of the Files plugin. */
-export const FILES_SETTINGS = {
-  key: "files",
-  plugin: "files",
-  label: "settings.general.sections.files",
-  model: FilesSettings as unknown as PluginSettingsModel,
-  load: async (api) => filesFormValues(await api.filesSettings()),
-  save: async (api, values) => {
-    for (const update of filesSettingsUpdates(values, await api.filesSettings())) {
-      await api.saveFilesSetting(update.field, update.value);
-    }
-  },
-} satisfies PluginSettingsEntry;
-
-/** Values of the Files form while its plugin is off: none of its routes answers. */
-const FILES_OFF_VALUES = filesFormValues({
-  enabled: false,
-  ignoreFiles: [],
-  workspaceIgnoreFiles: [],
-  excludedPatterns: [],
-});
-
-/** Whether the Files values of the form came from the server; the defaults are never saved. */
-let filesLoaded = false;
-
-async function filesPluginOn(api: HarnessApiClient): Promise<boolean> {
-  const statuses = await api.pluginStatuses().catch(() => []);
-  return (
-    statuses.find(
-      ({ id, name }) => id === "files" || name === "@decaf-ts/harness-files"
-    )?.enabled === true
-  );
-}
-
-/** Files group under the general settings; its switch turns the plugin on. */
+/** Files group under the general settings. */
 const FILES_BLOCK: PluginSettingsEntry = {
-  ...FILES_SETTINGS,
-  plugin: undefined,
-  switches: "files",
-  heading: FILES_SETTINGS.label,
-  gate: "enabled",
-  autosave: true,
-  below: DcfHarnessFilesExtrasComponent,
-  belowHeading: "harness.files.extras.title",
-  load: async (api) => {
-    if (!(await filesPluginOn(api))) return FILES_OFF_VALUES;
-    const files = await FILES_SETTINGS.load(api);
-    filesLoaded = true;
-    return { ...files, enabled: true };
-  },
-  save: async (api, values) => {
-    if (values["enabled"] === false || !(await filesPluginOn(api))) return;
-    if (!filesLoaded) {
-      throw new HarnessError(
-        "The file settings were not loaded; open this page again before saving",
-        "ConflictError",
-        409
-      );
-    }
-    await FILES_SETTINGS.save(api, values);
-  },
+  ...FILES_SECTION,
+  model: FILES_SECTION.model as unknown as PluginSettingsModel,
 };
 
 /** A group of the core plugin, saved through the store of the application. */
@@ -343,32 +282,6 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
   // Layout sections come before the hand-written plugin sections, forms after them.
   ...LAYOUT_ENTRIES,
   {
-    key: "browser",
-    plugin: "browser",
-    label: "Browser",
-    model: BrowserSettings as unknown as PluginSettingsModel,
-    load: async (api) => ({ chromePath: "", outputDir: "", ...(await api.browserSettings()), id: "browser" }),
-    save: async (api, values) => {
-      // The form gives text for every input; the server takes numbers as numbers.
-      const numbers = new Set([
-        "viewportWidth",
-        "viewportHeight",
-        "toolTimeoutMs",
-        "maxWaitSeconds",
-        "scriptMaxLines",
-        "scriptMaxBytes",
-        "maxContextDeltas",
-      ]);
-      await api.saveBrowserSettings(
-        Object.fromEntries(
-          Object.entries(values)
-            .filter(([key, value]) => key !== "id" && value !== undefined && value !== null)
-            .map(([key, value]) => [key, numbers.has(key) ? Number(value) : value]),
-        ),
-      );
-    },
-  },
-  {
     key: "genui",
     plugin: "genui",
     label: "Gen UI",
@@ -422,14 +335,23 @@ export const PLUGIN_SETTINGS: readonly PluginSettingsEntry[] = [
   },
 ];
 
+/** Published sections with a lower `order` come before the hand-written forms; the others, before Workflow. */
+const LEADING_ORDER = 10;
+
 /**
  * @description Every section of the settings menu
  * @param {ReadonlyArray<HarnessSettingsSection>} sections - sections listed by the catalogue of the server.
- * @returns {PluginSettingsEntry[]} the static sections, with the published ones before Workflow.
+ * @returns {PluginSettingsEntry[]} the static sections, with the published ones before Gen UI when their `order` is
+ * below {@link LEADING_ORDER} and before Workflow otherwise.
  */
 export function settingsEntries(sections: readonly HarnessSettingsSection[]): PluginSettingsEntry[] {
   const entries = [...PLUGIN_SETTINGS];
-  entries.splice(entries.findIndex(({ key }) => key === "workflow"), 0, ...publishedEntries(sections));
+  const published = publishedEntries(sections);
+  const leads = ({ order }: PluginSettingsEntry) => order !== undefined && order < LEADING_ORDER;
+  const insert = (before: string, added: PluginSettingsEntry[]) =>
+    entries.splice(entries.findIndex(({ key }) => key === before), 0, ...added);
+  insert("genui", published.filter(leads));
+  insert("workflow", published.filter((entry) => !leads(entry)));
   return entries;
 }
 

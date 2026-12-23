@@ -33,7 +33,7 @@ contract as well.
 `GraphCanvas` (`graph/graph-canvas/`) follows the same contract.
 `HarnessProjectsPage` (`projects/harness-projects-page/`) follows the same contract.
 `HarnessWorkspaceFilesTab` lives in the files plugin (`@decaf-ts/harness-files/ui`,
-`plugins/files/src/ui/components/harness-workspace-files-tab/`) and follows the same contract;
+`plugins/files/src/ui/components/tab/`) and follows the same contract;
 the app registers it as the right-panel entry `files.panel` with host inputs `workspaceId`,
 `workspacePath` and `defaultEditor`. The right-panel host forwards those active-workspace values
 plus `sessionId`, `apiBaseUrl` and `apiToken` when listed in `hostInputs`, handles `Mod+P` by

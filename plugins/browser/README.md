@@ -8,10 +8,10 @@ right-sidebar panel (`BrowserPanelComponent`), the browser discovery and the in-
 | Path | Contents |
 | --- | --- |
 | `src/shared/` | `BrowserSettings` model (stored, and drawn by the settings screen), defaults, patch validator, errors, URL policy, permissions table, frame/event/command protocol types, constants |
-| `src/backend/` | Server side: `bundle.ts` (registration), `config.ts` (environment), `platform.ts` (every rule that depends on the operating system), `http/` (controller), `services/`, `install/`, `browser/` (driver, manager, operations), `cdp/` and `dom/` (page snapshot), `screencast/` (views), `tools/`, `memory/` (recall) |
-| `src/ui/` | `BrowserPanelComponent`, `theme.ts` Tailwind class map, feed contract, dev-only fake feed |
-| `src/ui/components/` | `harness-browser-chrome-install/`: the screen shown while the server has no browser |
-| `src/ui/transport/` | Clients of the install, the settings menu; the composer of the picks |
+| `src/backend/` | Server side: `bundle.ts` (registration), `config.ts` (environment), `platform.ts` (every rule that depends on the operating system), `http/` (controllers; the settings routes also answer with the plugin off), `services/`, `install/`, `browser/` (driver, manager, operations), `cdp/` and `dom/` (page snapshot), `screencast/` (views), `tools/`, `memory/` (recall) |
+| `src/ui/` | `BrowserPlugin` (`plugin.ts`, `panels.ts`, `shell.ts`), texts (`i18n/`), dev-only fake feed |
+| `src/ui/components/` | `chrome-install/`: the screen shown while the server has no browser; `panel/`: the Browser tab |
+| `src/ui/transport/` | Feed of the views, clients of the install and of the settings menu; the composer of the picks |
 | `src/ui/helpers/` | Frame codec, input mapping, reconnect plan, client URL policy, dev-fixture guard, install flow, feed spec (+ `*.spec.ts`) |
 | `tests/` | Plugin-local jest test placeholder; shared tests live in `tests/unit/plugins/browser/` |
 
@@ -144,7 +144,7 @@ sandbox, viewport, approvals, limits) are one row of `harness_browser_settings`.
   no-session restriction.
 - Output: `inspectPickEvent` (picked page element).
 - Picked elements also go to the composer the application provides as `BROWSER_PICK_CHAT`
-  (`ui/transport/browser-pick-chat.ts`): one chip per conversation, at most 20 elements of one
+  (`ui/transport/pick-chat.ts`): one chip per conversation, at most 20 elements of one
   page (`ui/helpers/inspect-picks.ts`). Without a provider the panel says no conversation can
   receive them.
 - The more menu reads `GET /browser/settings` each time it opens and offers "Show browser window"
@@ -160,7 +160,7 @@ sandbox, viewport, approvals, limits) are one row of `harness_browser_settings`.
   `error` events and on retry/replacement; HTTP statuses map 401/403→4401 (stops with a notice),
   404→4504, 410→4404, 4503, 429/503→1013, 502/504→1012, other 5xx→1011 (`closeCodeForHttpStatus`).
 - `viewId` is unique per panel by default.
-- The panel registration's `closed` hook runs when the person closes the panel tab and calls
+- The `closed` hook of the panel (`ui/panels.ts`) runs when the person closes the panel tab and calls
   `endSessionBrowser` (`DELETE /browser/sessions/:sessionId`); its `restore` hook shows the tab again
   after a reload while the server holds tabs (`hasSessionBrowser`).
 - **No fake data is ever used by default.** The dev-only fixture is opt-in through
@@ -191,11 +191,7 @@ their own `IBrowserFeed` through `[feed]`.
 - Shared unit tests: `NODE_OPTIONS=--experimental-vm-modules npx jest --testPathPatterns="tests/unit/plugins/browser"`
 - Helper specs: `npx vitest run plugins/browser/src/ui/helpers --cache=false`
 - Frontend app typecheck: `./node_modules/.bin/tsc -p src/frontend/tsconfig.app.json --noEmit --rootDir src`
-  (the plain check resolves `@decaf-ts/harness-browser/ui` through
-  `src/frontend/src/app/plugins/browser-ui.d.ts`; the Angular build uses
-  `src/frontend/src/app/plugins/tsconfig.browser-app.json`, which maps both
-  `@decaf-ts/harness-browser/ui` and `@harness/agent` to their sources so the Angular compiler
-  processes the component template).
+  (`tsconfig.app.json` and `tsconfig.browser-app.json` map `@decaf-ts/harness-browser/ui` to its sources).
 - Angular specs: `npm run test:frontend -- "../../../plugins/browser/src/ui/**/*.spec.ts"` (the paths
   are relative to `src/frontend/src`)
 - Server tests: `npm --prefix plugins/browser run build`, then

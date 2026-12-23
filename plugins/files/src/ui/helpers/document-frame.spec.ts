@@ -3,8 +3,8 @@
  * @description Coverage of the document viewer map and the frame message filter.
  */
 import { describe, expect, it, vi } from "vitest";
-import en from "../../../../../src/frontend/src/assets/i18n/en.json";
-import pt from "../../../../../src/frontend/src/assets/i18n/pt.json";
+import en from "../i18n/en.json";
+import pt from "../i18n/pt.json";
 import {
   DOCUMENT_FRAME_SANDBOX,
   documentExtraFiles,

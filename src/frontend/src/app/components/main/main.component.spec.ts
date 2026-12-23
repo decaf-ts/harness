@@ -18,23 +18,27 @@ import { HarnessBrandingAssetRowComponent, generalSettingsValues } from '@decaf-
 import { HarnessApiClient } from '../../services/harness-api.client';
 import { WORKSPACE_FILES_EXTRAS } from '@decaf-ts/harness-files/ui';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
+import { FILES_FORM, FILES_SECTION } from '@decaf-ts/harness-files/ui';
 import { MenuService } from '../../services/menu.service';
 import { SettingsMenuComponent } from '../settings-menu/settings-menu.component';
 import { PROVIDERS_TRANSPORT } from '@decaf-ts/harness-providers/ui';
 import { MainComponent } from './main.component';
-import { FILES_SETTINGS, PLUGIN_SETTINGS, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
+import { PLUGIN_SETTINGS, findPluginSettings } from '../../pages/settings/plugin-settings.registry';
 import type { PluginSettingsEntry } from '../../pages/settings/plugin-settings.registry';
 
 // Sections with an Update button, made from models whose real section saves on change.
 const textsGroup = findPluginSettings('general')!.tabs![1].blocks!.find(({ key }) => key === 'texts')!;
 (PLUGIN_SETTINGS as PluginSettingsEntry[]).push(
   { ...textsGroup, key: 'branding-form', label: 'Texts', heading: undefined, autosave: false },
-  { ...FILES_SETTINGS, key: 'files-form' }
+  {
+    key: 'files-form',
+    plugin: 'files',
+    label: 'settings.general.sections.files',
+    model: FILES_SECTION.model as unknown as PluginSettingsEntry['model'],
+    load: FILES_FORM.load,
+    save: FILES_FORM.save,
+  }
 );
-
-// The spec tsconfig maps this entry to a declaration file, so the run would load the plugin's built
-// package outside the Angular linker. The settings model is the only part these cases use.
-vi.mock('@decaf-ts/harness-browser/ui', () => import('../../../../../../plugins/browser/src/shared/models/BrowserSettings'));
 
 @Component({
   imports: [SettingsMenuComponent, MainComponent],
@@ -197,8 +201,15 @@ describe('settings form save', () => {
   it('draws and saves the browser settings, whose fields are declared with the settings item', async () => {
     const status = { name: '@decaf-ts/harness-browser', id: 'browser', enabled: true };
     api['pluginStatuses'].mockResolvedValue([status]);
-    api['browserSettings'] = vi.fn().mockResolvedValue({ headless: false, approvalMode: 'always', viewportWidth: 1440 });
-    api['saveBrowserSettings'] = vi.fn().mockResolvedValue(undefined);
+    api['uiContributions'].mockResolvedValue({
+      settings: [{ pluginId: 'browser', id: 'browser.settings', title: 'Browser', order: 5, enabled: true }],
+    });
+    let stored: Record<string, unknown> = { headless: false, approvalMode: 'always', viewportWidth: 1440 };
+    const send = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') stored = { ...stored, ...JSON.parse(init.body as string).settings };
+      return new Response(JSON.stringify({ settings: stored }));
+    });
+    vi.stubGlobal('fetch', send);
     const width = await open('browser', 'viewportWidth', '1440');
 
     const items = [...root().querySelectorAll<HTMLElement>('[data-testid="settings-item"]')];
@@ -227,10 +238,10 @@ describe('settings form save', () => {
     const button = root().querySelector<HTMLButtonElement>('button[type="submit"]');
     if (button) submit();
     await until(() =>
-      expect(api['saveBrowserSettings']).toHaveBeenLastCalledWith(
-        expect.objectContaining({ viewportWidth: 1600, headless: true, approvalMode: 'always' })
-      )
+      expect(stored).toMatchObject({ viewportWidth: 1600, headless: true, approvalMode: 'always' })
     );
+    // The switch of the form is the plugin's, never the stored setting.
+    expect(stored).not.toHaveProperty('enabled');
     await until(() => expect(success).toHaveBeenCalled());
 
     api['setPluginEnabled'].mockRejectedValue(new Error('toggle refused'));
@@ -289,7 +300,8 @@ describe('settings form save', () => {
       api['pluginStatuses'].mockResolvedValue([status(plugin, false)]);
       const terminal = { pluginId: 'terminal', id: 'terminal.settings', title: 'Terminal', enabled: false };
       const git = { pluginId: 'git', id: 'git.settings', title: 'Git', enabled: false };
-      api['uiContributions'].mockResolvedValue({ settings: [git, terminal] });
+      const browser = { pluginId: 'browser', id: 'browser.settings', title: 'Browser', enabled: false };
+      api['uiContributions'].mockResolvedValue({ settings: [browser, git, terminal] });
       await TestBed.inject(Router).navigateByUrl(`/settings/${key}`);
       fixture = TestBed.createComponent(SettingsHostComponent);
       await until(() => expect(toggle()?.checked).toBe(false));
@@ -995,16 +1007,17 @@ describe('settings form save', () => {
     it('opens with the Files plugin off, and reads its values when it is switched on', async () => {
       api['pluginStatuses'].mockResolvedValue([{ ...FILES, enabled: false }]);
       const input = await open('general', 'workFolder', 'notes');
-      const row = (name: string): Element => root().querySelector(`[data-name="${name}"]`)!.closest('ngx-decaf-harness-settings-item')!;
-      await until(() => expect(row('ignoreFiles').hasAttribute('hidden')).toBe(true));
-      expect(row('workFolder').hasAttribute('hidden')).toBe(false);
+      // The section hides the renderer around a row declared as a settings item.
+      const hidden = (name: string): boolean => !!root().querySelector(`[data-name="${name}"]`)!.closest('[hidden]');
+      await until(() => expect(hidden('ignoreFiles')).toBe(true));
+      expect(hidden('workFolder')).toBe(false);
       expect(api['filesSettings']).not.toHaveBeenCalled();
       type(input, 'other');
       api['workspaceSettings'].mockResolvedValue(workspaceSettingsValues({ workFolder: 'other' }));
       api['setPluginEnabled'].mockResolvedValue({ ...FILES, enabled: true });
       api['pluginStatuses'].mockResolvedValue([{ ...FILES, enabled: true }]);
       byName('enabled').click();
-      await until(() => expect(row('ignoreFiles').hasAttribute('hidden')).toBe(false));
+      await until(() => expect(hidden('ignoreFiles')).toBe(false));
       await until(() => expect(field('ignoreFiles')?.value).toBe('dist'));
       expect(input.value).toBe('other');
       expect(api['saveFilesSetting']).not.toHaveBeenCalled();

@@ -12,7 +12,7 @@ const components = { Screen: load };
 @panel({ id: "x.tab", pluginId: "x", slot: "sidebar.right.pane.tab", component: "Screen", props: { settingsKey: "x-settings" } })
 class TabPanel {
   static readonly components = components;
-  static readonly hooks = { closed: () => undefined, badge: () => 1 };
+  static readonly hooks = { closed: () => undefined, unsaved: () => true, badge: () => 1 };
 }
 
 const loadTitle = async () => class {};
@@ -58,10 +58,10 @@ describe("WorkspacesPlugin", () => {
     expect([tab(), workspaceBranchEntry(), workspaceBottomEntry()]).toEqual([undefined, null, null]);
   });
 
-  it("keeps only the card and the name of the bottom part of a plugin that is off", () => {
+  it("keeps the card, the close and unsaved hooks and the name of the bottom part of a plugin that is off", () => {
     start();
     dispose = registerPluginPanels(PANELS, null);
-    expect(tab()).toMatchObject({ closed: TabPanel.hooks.closed, settingsKey: "x-settings" });
+    expect(tab()).toMatchObject({ closed: TabPanel.hooks.closed, unsaved: TabPanel.hooks.unsaved, settingsKey: "x-settings" });
     expect([tab()?.loadComponent, tab()?.loadTitle, tab()?.badge]).toEqual([undefined, undefined, undefined]);
     expect(workspaceBranchEntry()).toBeNull();
     expect(workspaceBottomEntry()).toMatchObject({ id: "x.bottom", labelKey: "x.name" });

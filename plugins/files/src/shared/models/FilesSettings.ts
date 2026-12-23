@@ -8,7 +8,7 @@ import {
   model,
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
-import { uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import type { FileIgnoreRuleInput, WorkspaceIgnoreFiles } from "../contracts";
 import {
@@ -16,6 +16,7 @@ import {
   ignoreRulesText,
   workspaceIgnoreRulesText,
 } from "../ignore-rules";
+import { defaultAtFileSettings } from "../defaults";
 
 /**
  * @description Primary key of the settings singleton row
@@ -79,19 +80,20 @@ export class FilesSettings extends Model {
 
   constructor(data?: ModelArg<FilesSettings>) {
     super(data);
+    // `Model` ignores what `super` gets: after this constructor, `@model()` writes the given `data`
+    // over the defaults and skips what is `undefined`.
+    Object.assign(this, { id: FILES_SETTINGS_ID }, defaultAtFileSettings());
   }
 
   /** Fixed singleton id; always {@link FILES_SETTINGS_ID}. */
   @pk()
-  @uielement("ngx-decaf-crud-field", {
-    label: "harness.files.settings.id.label",
-    hidden: ["create", "update", "read", "delete"],
-  })
+  @hidden()
+  @uielement("ngx-decaf-harness-settings-item", { label: "harness.files.settings.id.label" })
   id!: string;
 
   /** Whether `@path` mentions are active. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.enabled.label",
     switcher: true,
   })
@@ -101,7 +103,7 @@ export class FilesSettings extends Model {
   @prop()
   @list([String, Object])
   @ignoreRulesText()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.ignoreFiles.label",
     type: "text",
   })
@@ -109,7 +111,7 @@ export class FilesSettings extends Model {
 
   /** Whether `ignoreFiles` was explicitly saved rather than defaulted. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.ignoreFilesConfigured.label",
     switcher: true,
   })
@@ -119,7 +121,7 @@ export class FilesSettings extends Model {
   @prop()
   @list([String, Object])
   @workspaceIgnoreRulesText()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.workspaceIgnoreFiles.label",
     type: "text",
   })
@@ -127,7 +129,7 @@ export class FilesSettings extends Model {
 
   /** Whether pasted `@` tokens are ignored. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.ignorePastedMentions.label",
     switcher: true,
   })
@@ -137,7 +139,7 @@ export class FilesSettings extends Model {
   @prop()
   @list([String])
   @excludedPatternsText()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.excludedPatterns.label",
     type: "text",
   })
@@ -145,7 +147,7 @@ export class FilesSettings extends Model {
 
   /** Whether chains of single folders show as one row. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.compactFolders.label",
     switcher: true,
   })
@@ -153,7 +155,7 @@ export class FilesSettings extends Model {
 
   /** Whether the editor marks the lines git sees as changed. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.gitGutter.label",
     switcher: true,
   })
@@ -162,7 +164,7 @@ export class FilesSettings extends Model {
   /** Ids of the applications pinned to the first level of the row menus. */
   @prop()
   @list([String])
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.pinnedApps.label",
     type: "text",
   })
@@ -170,7 +172,7 @@ export class FilesSettings extends Model {
 
   /** Whether a file opens in place in the tab instead of in a tab of its own. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.openInPlace.label",
     switcher: true,
   })
@@ -178,7 +180,7 @@ export class FilesSettings extends Model {
 
   /** Whether closing or leaving a file with unsaved text asks to discard it; off keeps the text. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.askUnsaved.label",
     switcher: true,
   })
@@ -186,7 +188,7 @@ export class FilesSettings extends Model {
 
   /** Millisecond timestamp of the last update. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.updatedAt.label",
     type: "number",
   })

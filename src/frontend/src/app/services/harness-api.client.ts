@@ -2105,26 +2105,6 @@ export class HarnessApiClient {
   }
 
   /**
-   * @description Read the browser plugin settings
-   * @summary Calls `GET /browser/settings`.
-   * @return {Promise<Record<string, unknown>>} the settings as the server uses them.
-   */
-  async browserSettings(): Promise<Record<string, unknown>> {
-    const reply = await this.request<{ settings: Record<string, unknown> }>("GET", "/browser/settings");
-    return reply.settings;
-  }
-
-  /**
-   * @description Change browser plugin settings
-   * @summary Calls `PUT /browser/settings`; the server validates each field.
-   * @param {Record<string, unknown>} settings - fields to change.
-   * @return {Promise<void>} resolves once they are stored.
-   */
-  async saveBrowserSettings(settings: Record<string, unknown>): Promise<void> {
-    await this.request<unknown>("PUT", "/browser/settings", { settings });
-  }
-
-  /**
    * @description List the applications discovered on the machine
    * @summary Calls `GET /open-with/apps`; callers catch a disabled or failed
    * plugin (`404`) and treat it as an empty catalog. Pass `quiet` to keep an

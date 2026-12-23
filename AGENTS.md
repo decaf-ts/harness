@@ -226,7 +226,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   board/       board page, columns and local board source
   board-github/ GitHub board source for the board page
   board-jira/  Jira board source for the board page
-  browser/     agent browser tools, live screencast panel and site permissions
+  browser/     agent browser tools, live screencast panel, site permissions and the browser settings section
   commands/    custom slash commands: the command files of the user and of each workspace, their switches, the import from other agents, the `/custom-commands` routes and the settings layout (`plugins/commands/src/ui`, `@decaf-ts/harness-commands/ui`); the dispatcher and the built-in commands stay in core
   core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`) and the base class of a plugin in the browser, `HarnessPlugin` (`plugins/core/src/ui/plugin`, `@decaf-ts/harness-core/ui/shell`)
   cost/        AI usage/cost screen, usage widgets and budget settings

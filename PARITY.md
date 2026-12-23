@@ -357,11 +357,9 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
 - Viewer transport: the stream `GET /browser/view/:viewId/stream` (SSE) and the commands
   `POST /browser/view/:viewId/:command` replace the WebSocket of the source
   (server-paced base64 frames, client ack dropped).
-- Frontend wiring: static plugin-UI import registers `BrowserPanelComponent` as entry
-  `browser.panel` (`order: 100`) in the Workspace right-panel registry
-  (`registerRightPanelEntry`, `src/frontend/src/app/plugins/browser-panel.registration.ts`);
-  `plugin-settings.registry.ts` adds the Browser settings entry; `browser.*` i18n keys live
-  in `src/frontend/src/assets/i18n/{en,pt}.json`.
+- Frontend wiring: `BrowserPlugin` (`plugins/browser/src/ui/plugin.ts`) declares the `browser.panel` tab (`@panel`, order
+  100) and the settings section of `BrowserSettings`, listed by the server catalogue; `browser.*` texts live in
+  `plugins/browser/src/ui/i18n/`; `GET`/`PUT /browser/settings` (`BrowserSettingsController`) answer with the plugin off.
 - Deferred: the Tauri native child-webview carrier
   (`workdocs/ai/artifacts/TICKET-18-12-2026-02-browser-tauri-native-webview-carrier-def.md`).
 - Dropped: sandboxed iframe backend and `/browser/probe`, Cordis `browserUse` fiber registry
@@ -1475,7 +1473,7 @@ reviewed delivery decisions (see `/SAA/issues/SAA-4800#document-plan`).
   (`@decaf-ts/harness-core`, id `core`, always on); other plugins (hooks) draw their rows with its settings item,
   from `@decaf-ts/harness-core/ui`. Workspace and Files are drawn under the general settings
   with their own models and storage. Each group is a card with its title above, and the tabs are outside the cards. The core plugin declares the section
-  (`GENERAL_SECTION`) and the workspaces plugin its group (`WORKSPACE_SECTION`), with model, load and save; the Files form is the stored `FilesSettings` model of its plugin, whose list fields it
+  (`GENERAL_SECTION`) and the workspaces plugin its group (`WORKSPACE_SECTION`), with model, load and save; the Files group is declared by its plugin (`FILES_SECTION`) with the stored `FilesSettings` model, whose list fields it
   edits as text (`plugins/files/src/shared/settings-form.ts`). The screen saves each change on its own (`autosave` of the registry entry).
 - **Stored:** one `GeneralSettings` row (`harness_general_settings`, `GET`/`PUT /general-settings`, no generated route) with
   the preferences and the branding texts. While it does not exist, the old `preferences` and `branding` groups of the

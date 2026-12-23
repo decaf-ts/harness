@@ -121,6 +121,25 @@ describe('right panel entry hooks', () => {
     expect(find(fixture, 'term')!.textContent).toContain('asked|/later');
   });
 
+  it('asks before closing an unsaved tab whose plugin is off, and keeps it on Cancel', async () => {
+    // No component: what the panel has of a plugin that is off.
+    register({ component: undefined, unsaved: () => true });
+    const fixture = mount();
+    const ask = vi
+      .spyOn(fixture.componentInstance as unknown as { askCloseUnsaved(): Promise<boolean> }, 'askCloseUnsaved')
+      .mockResolvedValue(false);
+    requestRightPanelEntry('test.term', {});
+    await settle(fixture);
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    await settle(fixture);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(find(fixture, 'harness-right-panel-tab')).not.toBeNull();
+    ask.mockResolvedValue(true);
+    find(fixture, 'harness-right-panel-tab-close')!.click();
+    await settle(fixture);
+    expect(find(fixture, 'harness-right-panel-tab')).toBeNull();
+  });
+
   it('a tab with a tooltip of its own shows it, also in "Recently closed"', async () => {
     register({ newInstance: () => ({ key: 'raw-key', title: 'a.ts', tooltip: 'src/a.ts' }) });
     const fixture = mount();

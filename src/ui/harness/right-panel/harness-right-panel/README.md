@@ -54,7 +54,8 @@ While its plugin is off, the tab of an entry with no component shows the "Enable
   workspace, reload or destroy.
 - `tabActions(key, context)`: entries of the tab's right-click menu, above Close.
 - `restore(context)`: tabs the server still holds, asked once per session and page load.
-- `unsaved(key, context)`: marks the tab; `context.state` is what the tab saved. An update with a
+- `unsaved(key, context)`: marks the tab, and closing it asks when no component is mounted to ask (plugin off);
+  `context.state` is what the tab saved. An update with a
   `workspaceId` changes only that workspace's tabs and recently closed entries.
 - `badge(key, context)`: the context lets a count follow the tab's session.
 - `loadTitle`: loader of a component drawn after the title of the tab, for a count a plugin draws itself. No

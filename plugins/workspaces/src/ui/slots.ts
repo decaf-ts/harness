@@ -2,7 +2,8 @@
  * @module harness-workspaces/ui/slots
  * @description The slots of the Workspace page: the tabs of its right panel, the branch seat under the chat and its bottom part.
  * @summary Each function hands a panel to the registry its host reads. While the plugin of the panel is off, the right
- * panel keeps its card, with no screen and, of the hooks, only `closed`; the bottom part keeps its name and settings; the
+ * panel keeps its card, with no screen and, of the hooks, only `closed` and `unsaved`, so that closing a tab with unsaved
+ * text still asks; the bottom part keeps its name and settings; the
  * branch seat keeps nothing.
  */
 import type { PanelSlots, PluginPanel } from "@decaf-ts/harness-core/ui/shell";
@@ -15,7 +16,7 @@ type PanelHooks = Pick<
 >;
 
 /** What the hosts read of the `props` of a panel. */
-interface PanelProps extends Pick<RightPanelEntry, "hostInputs" | "showInLauncher" | "settingsKey"> {
+interface PanelProps extends Pick<RightPanelEntry, "hostInputs" | "showInLauncher" | "settingsKey" | "shortcut"> {
   readonly icon?: string;
   /** Id of the tab a title belongs to. */
   readonly tab?: string;
@@ -35,10 +36,10 @@ const entryOf = (entry: PluginPanel) => ({
 export const WORKSPACE_SLOTS: PanelSlots = {
   "sidebar.right.pane.tab": (entry) => {
     const { panel, injector, siblings } = entry;
-    const { icon, settingsKey, showInLauncher } = propsOf(entry);
+    const { icon, settingsKey, showInLauncher, shortcut } = propsOf(entry);
     const hooks = entry.hooks as PanelHooks | undefined;
     return registerRightPanelEntry({
-      ...(injector === null ? { closed: hooks?.closed } : hooks),
+      ...(injector === null ? { closed: hooks?.closed, unsaved: hooks?.unsaved } : hooks),
       ...entryOf(entry),
       labelKey: panel.title ?? panel.id,
       descriptionKey: panel.description ?? "",
@@ -46,6 +47,7 @@ export const WORKSPACE_SLOTS: PanelSlots = {
       order: panel.order ?? 0,
       settingsKey,
       showInLauncher,
+      shortcut,
       loadTitle:
         injector === null
           ? undefined

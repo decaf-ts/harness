@@ -144,10 +144,12 @@ the default `DcfHarnessWorkspaceFilesService`, `provideWorkspaceFilesTransport`,
 and the optional `WORKSPACE_FILES_CHAT`, `WORKSPACE_FILES_TABS` and
 `WORKSPACE_FILES_EXTRAS` (which has a root default)). The tab consumes inputs `workspaceId`,
 `workspacePath`, `defaultEditor`, `focusRequest`, `openRequest`, `savedState` and
-`saveState`; the app registers it as the right-panel entry `files.panel` (host
+`saveState`; `FilesPlugin` declares it as the right-panel tab `files.panel` (host
 inputs `workspaceId`, `workspacePath`, `defaultEditor`, `savedState`,
-`saveState`; `Mod+P` shortcut; a tab with unsaved text is marked) and provides
-`WORKSPACE_FILES_CHAT` and `WORKSPACE_FILES_TABS`. Its search preferences persist in
+`saveState`; `Mod+P` shortcut; a tab with unsaved text is marked), and
+`provideHarnessFiles()` (`ui/shell`) provides `WORKSPACE_FILES_CHAT`,
+`WORKSPACE_FILES_TABS` and the mermaid engine of the generated UI, with the plugin
+on or off. The "File mentions" settings group is `FILES_SECTION`. Its search preferences persist in
 `localStorage` key `dcf-harness-workspace-files-search.v1` per workspace root.
 When `files/changes` answers `404` while `files/list` works, the tab keeps the
 tree and file view and hides search, reveal, add-to-chat, download and save-as.

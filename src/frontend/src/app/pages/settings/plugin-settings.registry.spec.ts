@@ -9,9 +9,6 @@ import type { HarnessApiClient, HarnessSettingsSection } from '../../services/ha
 import { PLUGIN_SETTINGS, findPluginSettings, settingsEntries } from './plugin-settings.registry';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
 
-// The browser entry pulls packages the runner cannot load; its section is not looked at here.
-vi.mock('@decaf-ts/harness-browser/ui', () => ({ BrowserSettings: class {} }));
-
 /** What the server publishes for the terminal plugin, with texts that are not those of the compiled model. */
 const TERMINAL: HarnessSettingsSection = {
   pluginId: 'terminal', id: 'terminal.settings', title: 'Shells', description: 'About shells', order: 60, enabled: false,
@@ -32,7 +29,7 @@ describe('terminal settings section', () => {
     vi.stubGlobal('fetch', send);
     const api = { baseUrl: 'http://x' } as unknown as HarnessApiClient;
     const values = await entry.load!(api);
-    expect(values).toEqual({ ...DEFAULT_TERMINAL_SETTINGS, shell: '/bin/zsh' });
+    expect(values).toEqual({ ...DEFAULT_TERMINAL_SETTINGS, shell: '/bin/zsh', fontFamily: 'default' });
     const body = () => JSON.parse(send.mock.calls.at(-1)![1].body as string);
 
     // The form gives text for every input; zero turns the timer off.
@@ -148,8 +145,9 @@ describe('settings menu', () => {
   });
 
   it('keeps each plugin section in its place', () => {
+    const browser = { ...TERMINAL, pluginId: 'browser', id: 'browser.settings', title: 'Browser', order: 5 };
     const git = { ...TERMINAL, pluginId: 'git', id: 'git.settings', title: 'Git', order: 10 };
-    const entries = settingsEntries([git, TERMINAL]);
+    const entries = settingsEntries([browser, git, TERMINAL]);
     expect(entries.find(({ key }) => key === 'git')).toMatchObject({ plugin: 'git', label: 'Git', model: GitSettings });
     expect(entries.map(({ key }) => key)).toEqual([
       'general', 'hooks', 'webhooks', 'skills', 'commands', 'providers', 'browser', 'genui', 'memory',

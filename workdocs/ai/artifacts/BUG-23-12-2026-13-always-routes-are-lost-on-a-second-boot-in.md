@@ -18,7 +18,8 @@ Boot the harness from `lib/esm`, close it and boot it again in the same process:
 one plugin. One boot per process, as the CLI does, is fine.
 
 In `tests/integration/server` a test of such a route passes only in the first server its file boots
-(`git-settings-off.test.ts` is alone for this reason).
+(`git-settings-off.test.ts` is alone for this reason, and `browser-plugin-restart.test.ts` reads the
+browser settings from the service after its second boot).
 
 ## Suggested fix
 

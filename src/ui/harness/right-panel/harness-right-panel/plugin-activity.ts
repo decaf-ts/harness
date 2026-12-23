@@ -6,7 +6,7 @@
  * yet and counts as active, so a first render never hides a panel before the status arrives.
  */
 import { inject, signal } from '@angular/core';
-import { TranslateService, TranslateStore, mergeDeep, type TranslationObject } from '@ngx-translate/core';
+import { TranslateService, TranslateStore, type TranslationObject } from '@ngx-translate/core';
 
 const active = signal<ReadonlySet<string> | null>(null);
 
@@ -45,8 +45,25 @@ export function isPluginActive(id: string | null | undefined): boolean {
   return current.has(id);
 }
 
+const isGroup = (value: unknown): value is TranslationObject => !!value && typeof value === 'object';
+
 /**
- * @description Adds the texts of a plugin under those of the application, which win
+ * The texts of a plugin under the loaded ones, which win. A group of the plugin also wins over a loaded string: the
+ * library has a string where a plugin has a group (`harness.workspaces.files`).
+ */
+function under(texts: TranslationObject, loaded: TranslationObject): TranslationObject {
+  const result: Record<string, unknown> = { ...loaded };
+  for (const [key, text] of Object.entries(texts)) {
+    const own = result[key];
+    if (isGroup(text)) result[key] = isGroup(own) ? under(text, own) : text;
+    else if (own === undefined) result[key] = text;
+  }
+  return result as TranslationObject;
+}
+
+/**
+ * @description Adds the texts of a plugin under those of the application, which win, except a string where the plugin has
+ * a group
  * @summary Called from an app initializer of the plugin. Only a language that is loaded gets them:
  * writing one before that would make the translate service believe it has the catalogue of the
  * application, and never ask for it.
@@ -65,7 +82,7 @@ export function addPluginTexts(texts: Readonly<Record<string, TranslationObject>
     if (adding || !loaded || !texts[lang]) return;
     adding = true;
     try {
-      translate.setTranslation(lang, mergeDeep(texts[lang], loaded) as TranslationObject);
+      translate.setTranslation(lang, under(texts[lang], loaded));
     } finally {
       adding = false;
     }

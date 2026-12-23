@@ -163,11 +163,20 @@ describe("harness server integration: browser plugin enabled", () => {
     await putJson(`${baseUrl}/browser/settings`, { settings: { enabled: true } });
   });
 
-  it("[C2] answers 404 on every browser route once the plugin is disabled", async () => {
+  it("[C2] once disabled, answers 404 on every browser route but the settings, which still save", async () => {
     const toggle = (action: string) => postJson(`${baseUrl}/plugins/${encodeURIComponent(BROWSER_PLUGIN)}/${action}`, {});
     await toggle("disable");
-    expect(await statuses(baseUrl)).toEqual(ROUTES.map(() => 404));
+    const settings = ([, path]: [string, string]) => path === "/browser/settings";
+    expect((await statuses(baseUrl)).filter((_, index) => !settings(ROUTES[index]))).toEqual(
+      ROUTES.filter((route) => !settings(route)).map(() => 404)
+    );
+    const saved = await putJson(`${baseUrl}/browser/settings`, { settings: { enabled: false, viewportWidth: 1600 } });
+    expect([saved.status, saved.body.settings]).toEqual([200, expect.objectContaining({ viewportWidth: 1600 })]);
+    expect((await request(`${baseUrl}/browser/settings`)).body.settings).toMatchObject({ enabled: false, viewportWidth: 1600 });
     await toggle("enable");
-    expect((await request(`${baseUrl}/browser/settings`)).status).toBe(200);
+    // Off, save, on: the plugin is back with its tools, whatever was saved.
+    expect((await request(`${baseUrl}/browser/settings`)).body.settings).toMatchObject({ enabled: true, viewportWidth: 1600 });
+    const tools = await libService("harness-tools");
+    expect(tools.list().map((tool: { name: string }) => tool.name)).toContain("browser_goto");
   });
 });

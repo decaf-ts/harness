@@ -19,8 +19,8 @@
       "default": "./dist/backend/index.js"
     },
     "./ui": {
-      "types": "./dist/ui/index.d.ts",
-      "default": "./dist/ui/index.js"
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -40,7 +40,13 @@
         "controllers",
         "events"
       ],
-      "entry": "./dist/index.js"
+      "entry": "./dist/index.js",
+      "settings": {
+        "id": "browser.settings",
+        "title": "Browser",
+        "description": "Browser launch, viewport, approval, time and output limits.",
+        "order": 5
+      }
     }
   },
   "scripts": {
@@ -78,5 +84,25 @@
   "devDependencies": {
     "@types/node": "^24.0.0",
     "typescript": "6.0.3"
+  },
+  "peerDependencies": {
+    "@angular/common": "^21.2.17",
+    "@angular/core": "^21.2.17",
+    "@decaf-ts/for-angular": "^1.7.2",
+    "@decaf-ts/harness-core": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@angular/common": {
+      "optional": true
+    },
+    "@angular/core": {
+      "optional": true
+    },
+    "@decaf-ts/for-angular": {
+      "optional": true
+    },
+    "@decaf-ts/harness-core": {
+      "optional": true
+    }
   }
 }

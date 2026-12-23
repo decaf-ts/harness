@@ -5,7 +5,7 @@ import {
   createHttpBrowserFeed,
   type IBrowserFeedHandlers,
   type IHttpBrowserFeedOptions,
-} from '../browser-feed';
+} from '../transport/feed';
 
 const STARTED = { ok: true };
 

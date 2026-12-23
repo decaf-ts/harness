@@ -7,30 +7,33 @@
  * `backend/`.
  */
 export { FilesSettings } from "../shared/models/FilesSettings";
+export { FILES_FORM, FILES_SECTION } from "./helpers/settings-section";
+export type { FilesSettingsApi } from "./helpers/settings-section";
+export { FilesPlugin } from "./plugin";
 export { filesFormValues, filesSettingsUpdates } from "../shared/settings-form";
-export { HarnessWorkspaceFilesTab } from "./components/harness-workspace-files-tab/harness-workspace-files-tab.component";
+export { HarnessWorkspaceFilesTab } from "./components/tab/tab.component";
 export type {
   IHarnessWorkspaceFilesTabTheme,
-} from "./components/harness-workspace-files-tab/theme";
-export { harnessWorkspaceFilesTabTheme } from "./components/harness-workspace-files-tab/theme";
-export { DcfHarnessWorkspaceFilesService } from "./transport/workspace-files.client";
-export { DcfHarnessFileEditorComponent } from "./components/harness-file-editor/harness-file-editor.component";
-export type { FileEditorContent } from "./components/harness-file-editor/harness-file-editor.component";
-export { DcfHarnessFilesExtrasComponent } from "./components/harness-files-extras/harness-files-extras.component";
+} from "./components/tab/theme";
+export { harnessWorkspaceFilesTabTheme } from "./components/tab/theme";
+export { DcfHarnessWorkspaceFilesService } from "./transport/workspace.client";
+export { DcfHarnessFileEditorComponent } from "./components/editor/editor.component";
+export type { FileEditorContent } from "./components/editor/editor.component";
+export { DcfHarnessFilesExtrasComponent } from "./components/extras/extras.component";
 export type {
   IDcfHarnessFilesExtrasTheme,
   IFilesExtraRow,
-} from "./components/harness-files-extras/theme";
-export { dcfHarnessFilesExtrasTheme } from "./components/harness-files-extras/theme";
-export { WORKSPACE_FILES_CHAT } from "./transport/workspace-files-chat";
-export { isFileUnsaved, moveFileText } from "./helpers/file-buffers";
-export { WORKSPACE_FILES_TABS } from "./transport/workspace-files-tabs";
-export type { WorkspaceFilesTabs, WorkspaceFilesTarget } from "./transport/workspace-files-tabs";
-export type { WorkspaceFilesChat } from "./transport/workspace-files-chat";
+} from "./components/extras/theme";
+export { dcfHarnessFilesExtrasTheme } from "./components/extras/theme";
+export { WORKSPACE_FILES_CHAT } from "./transport/chat";
+export { isFileUnsaved, moveFileText } from "./helpers/buffers";
+export { WORKSPACE_FILES_TABS } from "./transport/tabs";
+export type { WorkspaceFilesTabs, WorkspaceFilesTarget } from "./transport/tabs";
+export type { WorkspaceFilesChat } from "./transport/chat";
 export {
   WORKSPACE_FILES_TRANSPORT,
   provideWorkspaceFilesTransport,
-} from "./transport/workspace-files.transport";
+} from "./transport/workspace.transport";
 export type {
   IWorkspaceFilesTransport,
   WorkspaceFilesAppsResult,
@@ -88,8 +91,8 @@ export type {
   FilesExtraSummary,
   IFilesExtrasTransport,
 } from "../shared/extras";
-export { DcfHarnessFilesExtrasService } from "./transport/files-extras.client";
-export { WORKSPACE_FILES_EXTRAS } from "./transport/files-extras.transport";
+export { DcfHarnessFilesExtrasService } from "./transport/extras.client";
+export { WORKSPACE_FILES_EXTRAS } from "./transport/extras.transport";
 export {
   SEARCH_PREFERENCES_STORAGE_KEY,
   readWorkspaceSearchPreferences,
@@ -115,7 +118,7 @@ export {
   matchRanges,
   orderEntries,
   visibleEntries,
-} from "./helpers/files-tree";
+} from "./helpers/tree";
 export type {
   FilesTreeDirectoryRecord,
   FilesTreeError,
@@ -123,4 +126,4 @@ export type {
   FilesTreeLevelState,
   HighlightPart,
   MatchRange,
-} from "./helpers/files-tree";
+} from "./helpers/tree";

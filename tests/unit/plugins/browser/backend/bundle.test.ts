@@ -53,13 +53,12 @@ async function activate(stored: Partial<IBrowserSettings> = {}) {
 }
 
 describe("browser bundle", () => {
-  it("[C9] adds no tool and no prompt section while the settings turn the browser off", async () => {
+  it("[C9] has its tools once active, also with a stored `enabled: false`, which it turns back on", async () => {
     const { tools, sections, controllers, settings, unwind } = await activate({ enabled: false });
-    expect([tools, sections]).toEqual([[], []]);
-    expect(controllers).toHaveLength(1);
-    await settings.update({ enabled: true });
     expect(tools).toHaveLength(17);
     expect(sections).toEqual(["tool:dcf-browser"]);
+    expect(controllers).toHaveLength(1);
+    expect((await settings.get()).enabled).toBe(true);
     await settings.update({ enabled: false });
     expect(tools).toHaveLength(17);
     await unwind();

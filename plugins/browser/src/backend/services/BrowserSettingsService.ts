@@ -157,7 +157,7 @@ export class BrowserSettingsService extends Service {
    */
   async update(patch: unknown, ...args: MaybeContextualArg<any>): Promise<IBrowserSettings> {
     const { log } = (await this.logCtx(args, "update", true)).for(this.update);
-    const result = validateBrowserSettingsPatch(patch, { baseDir: this.dataDir });
+    const result = validateBrowserSettingsPatch(patch, { baseDir: this.dataDir || resolveBrowserConfig().dataDir });
     if (!result.ok) throw new BrowserValidationError(result.error, result.field);
     const { previous, next } = await this.serialize(async () => {
       const previous = await this.load(...args);

@@ -7,6 +7,7 @@ import { pk, table } from "@decaf-ts/core";
 import { prop } from "@decaf-ts/decoration";
 import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { panel } from "@decaf-ts/ui-decorators/plugin";
 import { parseSelectOptions } from "@decaf-ts/harness-plugin-sdk/utils";
 import {
   BROWSER_APPROVAL_MODES,
@@ -22,7 +23,10 @@ import { DEFAULT_BROWSER_SETTINGS } from "../settings.js";
  * @extends Model
  * @category Plugins
  */
+// The `@panel` feeds the catalogue of the server, where the settings page reads the title and the order of the section.
+// `decaf.plugin.settings` of package.json repeats them for when the plugin is off.
 @table(BROWSER_SETTINGS_TABLE)
+@panel({ id: "browser.settings", pluginId: "browser", slot: "sidebar.settings", title: "Browser", description: "Browser launch, viewport, approval, time and output limits.", order: 5 })
 @uimodel("ngx-decaf-crud-form", { class: "dcf-browser-settings-model" })
 @model()
 export class BrowserSettings extends Model {

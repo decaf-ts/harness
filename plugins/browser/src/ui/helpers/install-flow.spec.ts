@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IBrowserInstallEvent, IBrowserNoChromeInfo } from "../../shared/protocol.js";
-import { createHttpBrowserInstallFeed } from "../transport/browser-install-feed.js";
+import { createHttpBrowserInstallFeed } from "../transport/install-feed.js";
 import { createInstallFlow, type IInstallView, installView } from "./install-flow.js";
 
 const INFO: IBrowserNoChromeInfo = {

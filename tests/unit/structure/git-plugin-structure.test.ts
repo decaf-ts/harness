@@ -108,8 +108,8 @@ describe("C2 git and files keep their boundaries", () => {
 
   it("manifest repeats the @panel", () => {
     const { capabilities, settings } = JSON.parse(read(join(PLUGIN, "package.json"))).decaf.plugin;
-    const [{ id, title, order }] = getPluginContributions(GitSettings, "panel") as PanelContribution[];
-    expect(settings).toEqual({ id, title, order });
+    const [{ id, title, description, order }] = getPluginContributions(GitSettings, "panel") as PanelContribution[];
+    expect(settings).toEqual({ id, title, description, order });
     expect(capabilities).toContain("panels");
   });
 

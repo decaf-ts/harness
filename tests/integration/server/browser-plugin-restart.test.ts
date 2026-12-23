@@ -32,8 +32,10 @@ describe("harness server integration: browser settings across a restart", () => 
 
     const second = await bootBrowser({ alias: "browser-restart", root });
     try {
-      const { body } = await request(`${serverUrl(second)}/browser/settings`);
-      expect(body.settings).toEqual({ ...body.defaults, headless: false });
+      // Read from the service: a route that outlives a disable is not mounted on a second boot in one
+      // process (BUG-23-12-2026-13).
+      const settings = await libService("harness-browser-settings");
+      expect(await settings.get()).toMatchObject({ headless: false, enabled: true, viewportWidth: 1280 });
       const listed = await request(`${serverUrl(second)}/browser/sessions/s1/tabs`);
       expect(listed.body.tabs).toEqual([
         { id: "kept", url: "https://site.test/a", title: "A", active: true, stopped: true },

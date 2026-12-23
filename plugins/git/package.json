@@ -91,6 +91,7 @@
       "settings": {
         "id": "git.settings",
         "title": "Git",
+        "description": "Worktree isolation, the agent worktree tool and AI commit messages.",
         "order": 10
       }
     }

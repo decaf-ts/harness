@@ -13,7 +13,7 @@ A plugin chooses by how much the page must be customised.
 
 | The page | Give | Code of ours | Reference plugin | Read |
 |:--|:--|:--|:--|:--|
-| One form: fields, switches, selects | `settings`: the model | the model, no component | `dummy` (the smallest whole one), `terminal` (declaration), `browser` (the model class only: its registry entry is the old way) | [model](./references/model.md) |
+| One form: fields, switches, selects | `settings`: the model | the model, no component | `dummy` (the smallest whole one), `terminal` (declaration), `browser` (a route with another answer: overrides) | [model](./references/model.md) |
 | Parts that work together: a list and the form of the selected item, models, buttons, windows | `layout`: a loader of a layout model | layout, components, a service | `providers` | [layout](./references/layout.md) |
 
 Start with the model. A section is not obliged to be a layout.
@@ -90,7 +90,7 @@ Without this block the section does not show. The server reads it when it starts
 
 The injector: a service of a panel is a plain `@Injectable()` in `providers`, so it dies with the plugin. The settings section is drawn **outside** that injector, so a service the section injects is `@Injectable({ providedIn: "root" })` (`DcfHarnessProvidersService`): it cannot use `providers` of the plugin and must hold nothing that has to die with it. What the rest of the application asks a plugin (the chat asks providers) is a token provided in `app.config.ts` (`provideHarnessProviders()`).
 
-Old, do not copy: sections written by hand in the registry (`browser`, `webhooks`, `workflow`, `skills`, `hooks`, `genui`, `memory`, `modlens`, the Files group; `genui`, `memory` and `modlens` do not even load or save). `above`, `below`, tabs and groups exist only there: a plugin that needs them uses a layout. The General section is declared by its plugins (`GENERAL_SECTION` of `core`, `WORKSPACE_SECTION` of `workspaces`), because the contract has no tabs, no groups, no save on change and no group in the section of another plugin; the registry only puts them together.
+Old, do not copy: sections written by hand in the registry (`webhooks`, `workflow`, `skills`, `hooks`, `genui`, `memory`, `modlens`; `genui`, `memory` and `modlens` do not even load or save). `above`, `below`, tabs and groups exist only there: a plugin that needs them uses a layout. The General section is declared by its plugins (`GENERAL_SECTION` of `core`, `WORKSPACE_SECTION` of `workspaces`, `FILES_SECTION` of `files`), because the contract has no tabs, no groups, no save on change and no group in the section of another plugin; the registry only puts them together.
 
 ## 3 to 6
 

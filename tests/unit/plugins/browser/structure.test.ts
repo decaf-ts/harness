@@ -40,7 +40,7 @@ const TREE: Record<string, readonly string[]> = {
     "tools/",
     "memory/",
   ],
-  "backend/http/": ["BrowserController.ts"],
+  "backend/http/": ["BrowserController.ts", "BrowserSettingsController.ts"],
   "backend/services/": [
     "BrowserSettingsService.ts",
     "ChromeResolverService.ts",
@@ -57,20 +57,15 @@ const TREE: Record<string, readonly string[]> = {
     "components/",
     "transport/",
     "helpers/",
-    "browser-panel.component.ts",
-    "browser-panel.component.html",
-    "browser-panel.component.scss",
-    "browser-panel.component.spec.ts",
-    "browser-feed.ts",
+    "i18n/",
+    "plugin.ts",
+    "plugin.spec.ts",
+    "panels.ts",
     "shell.ts",
     "dev-fake-feed.ts",
-    "theme.ts",
   ],
-  "ui/transport/": [
-    "browser-install-feed.ts",
-    "browser-pick-chat.ts",
-    "browser-settings-client.ts",
-  ],
+  "ui/i18n/": ["en.json", "pt.json"],
+  "ui/transport/": ["feed.ts", "install-feed.ts", "pick-chat.ts", "settings-client.ts"],
 };
 
 /** Packages each layer may import; relative imports are checked against `layers`. */
@@ -88,6 +83,9 @@ const IMPORTS: Record<string, { layers: string[]; allows: (name: string, spec: b
     allows: (name, spec) =>
       // reflect-metadata is the decorator runtime of the existing settings model.
       /^(@angular\/|@ngx-translate\/core$|rxjs(\/|$)|@harness\/|reflect-metadata$)/.test(name) ||
+      // The plugin base class; its spec also turns on the owner of the slots.
+      name === "@decaf-ts/harness-core/ui/shell" ||
+      (spec && name === "@decaf-ts/harness-workspaces/ui/shell") ||
       (/^@decaf-ts\//.test(name) && !/^@decaf-ts\/harness-/.test(name)) ||
       (spec && name === "vitest"),
   },
@@ -135,8 +133,9 @@ function treeProblems(sources: Sources): string[] {
     expected.push("theme.ts", "README.md");
     for (const file of expected.filter((entry) => !files.includes(entry))) problems.add(`${folder}: misses ${file}`);
     for (const file of files.filter((entry) => !expected.includes(entry))) problems.add(`${folder}/${file}: not in the tree`);
-    const className = `Dcf${pascal(name)}Component`;
-    if (!className.startsWith("DcfHarnessBrowser")) problems.add(`${folder}: not named harness-browser-*`);
+    if (/harness|browser/.test(name)) problems.add(`${folder}: repeats the plugin name`);
+    // The panel keeps the class name it had before the short folder names.
+    const className = name === "panel" ? "BrowserPanelComponent" : `DcfHarnessBrowser${pascal(name)}Component`;
     if (!new RegExp(`export class ${className}\\b`).test(sources[`${folder}/${name}.component.ts`] ?? "")) {
       problems.add(`${folder}: misses the class ${className}`);
     }
@@ -176,7 +175,7 @@ describe("browser plugin structure", () => {
     expect(treeProblems(sources)).toEqual([]);
     expect(missingEntries(sources)).toEqual([]);
 
-    const name = "harness-browser-sample";
+    const name = "sample";
     const folder = `ui/components/${name}`;
     const synthetic: Sources = {
       "ui/foo.component.ts": "",

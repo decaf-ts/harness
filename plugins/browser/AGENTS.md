@@ -14,7 +14,8 @@ v2 `decaf.plugin` manifest (`apiVersion: 2`, `id: "browser"`, entry
   defaults and validator, `BrowserSettings` model, errors, URL policy, frame and
   event protocol types, constants.
 - `src/backend/` — server-only surface: `bundle.ts`, `config.ts`, `platform.ts`,
-  `http/BrowserController.ts`, `services/`, `install/`, `browser/`, `cdp/`, `dom/`,
+  `http/BrowserController.ts`, `http/BrowserSettingsController.ts` (the settings routes, served also with the plugin
+  off), `services/`, `install/`, `browser/`, `cdp/`, `dom/`,
   `screencast/`, `tools/`, `memory/`. A view is addressed by its id alone
   (`/browser/view/:viewId/stream`, `/browser/view/:viewId/:command`); `sessionId`
   is an optional `?sessionId=...` query parameter, never a path segment. The other
@@ -25,9 +26,10 @@ v2 `decaf.plugin` manifest (`apiVersion: 2`, `id: "browser"`, entry
   open tabs (`backend/models/BrowserTabRecord.ts`) and the runtime applies one tab limit to all.
   Never delete stored tabs on a shutdown, restart or disable path.
 - `src/ui/` — client-only surface: pure helpers
-  (frame codec, input mapping, reconnect plan, client URL policy), the live
-  `BrowserPanelComponent`, overlays and `theme.ts`; the dev-only fake feed used
-  by specs and the marked dev fixture. A new component goes to
+  (frame codec, input mapping, reconnect plan, client URL policy), `BrowserPlugin`
+  (`plugin.ts`, `panels.ts`), the live `BrowserPanelComponent` (`components/panel/`)
+  and the dev-only fake feed used by specs and the marked dev fixture. Texts in
+  `i18n/`. A new component goes to
   `src/ui/components/<name>/`, a transport to `src/ui/transport/`.
 - `README.md` — routes, tools, configuration, download and the panel contract.
 

@@ -21,8 +21,16 @@ function flatten(node: unknown, prefix = ""): Record<string, string> {
   return out;
 }
 
-const en = flatten(load("en"));
-const pt = flatten(load("pt"));
+const PLUGIN_DIR = path.join(__dirname, "..", "..", "..", "plugins", "files", "src", "ui", "i18n");
+
+/** The texts of the application and those of the files plugin. */
+const texts = (language: "en" | "pt"): Record<string, string> => ({
+  ...flatten(JSON.parse(readFileSync(path.join(PLUGIN_DIR, `${language}.json`), "utf8"))),
+  ...flatten(load(language)),
+});
+
+const en = texts("en");
+const pt = texts("pt");
 
 // Portuguese strings that are legitimately identical to English: a proper noun
 // ("Global") and a technical term ("Regex").

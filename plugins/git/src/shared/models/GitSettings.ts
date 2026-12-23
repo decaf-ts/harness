@@ -55,7 +55,7 @@ export const GIT_SETTINGS_TABLE = "harness_git_settings";
 // reads the title and the order of the section. `decaf.plugin.settings` of package.json repeats them for when the
 // plugin is off.
 @table(GIT_SETTINGS_TABLE)
-@panel({ id: "git.settings", pluginId: "git", slot: "sidebar.settings", title: "Git", order: 10 })
+@panel({ id: "git.settings", pluginId: "git", slot: "sidebar.settings", title: "Git", description: "Worktree isolation, the agent worktree tool and AI commit messages.", order: 10 })
 @uimodel("ngx-decaf-crud-form", { class: "dcf-git-settings-model" })
 @model()
 export class GitSettings extends Model {

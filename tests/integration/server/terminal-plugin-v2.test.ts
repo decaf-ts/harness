@@ -172,12 +172,12 @@ describe("harness server integration: terminal plugin v2 contribution lifecycle"
       };
       report.assertToEqual(
         [{ ...section, enabled: true }],
-        catalog.body.settings,
+        catalog.body.settings.filter((entry: { pluginId: string }) => entry.pluginId === "terminal"),
         "settings section listed while the plugin is on"
       );
       report.assertToEqual(
         [{ ...section, enabled: false }],
-        after.body.settings,
+        after.body.settings.filter((entry: { pluginId: string }) => entry.pluginId === "terminal"),
         "settings section still listed, as off, after disable"
       );
       const settings = await request<Record<string, any>>(

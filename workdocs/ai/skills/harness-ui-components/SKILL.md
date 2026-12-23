@@ -80,7 +80,7 @@ The app compiles the source. References: `plugins/dummy/src/ui` (the smallest; o
 | `plugins/<id>/tsconfig.json` | `src/ui` in `exclude` |
 | `plugins/<id>/package.json` | Angular, `@decaf-ts/for-angular` and other ui-only packages as optional peers |
 
-The specs need no wiring: `tsconfig.spec.json` and `angular.json` already take `plugins/*/src/ui/**/*.spec.ts`. The wiring of `browser` (`browser-ui.d.ts`) is old: do not copy it.
+The specs need no wiring: `tsconfig.spec.json` and `angular.json` already take `plugins/*/src/ui/**/*.spec.ts`.
 
 ## What has not moved yet: `src/ui`
 

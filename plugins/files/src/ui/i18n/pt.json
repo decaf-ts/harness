@@ -1,0 +1,283 @@
+{
+  "harness": {
+    "files": {
+      "settings": {
+        "id": {
+          "label": "Id das configurações de ficheiros"
+        },
+        "enabled": {
+          "label": "Menções de caminho"
+        },
+        "ignoreFiles": {
+          "label": "Ficheiros ignorados"
+        },
+        "ignoreFilesConfigured": {
+          "label": "Lista de ignorados configurada"
+        },
+        "workspaceIgnoreFiles": {
+          "label": "Regras de ignorados por espaço de trabalho"
+        },
+        "ignorePastedMentions": {
+          "label": "Ignorar menções coladas"
+        },
+        "updatedAt": {
+          "label": "Atualizado em"
+        },
+        "excludedPatterns": {
+          "label": "Padrões excluídos"
+        },
+        "compactFolders": {
+          "label": "Juntar pastas únicas"
+        },
+        "gitGutter": {
+          "label": "Marcas do git no editor"
+        },
+        "pinnedApps": {
+          "label": "Aplicativos fixados"
+        },
+        "askUnsaved": {
+          "label": "Perguntar antes de descartar alterações não salvas"
+        },
+        "openInPlace": {
+          "label": "Abrir arquivos no lugar"
+        }
+      },
+      "extras": {
+        "title": "Extras",
+        "description": "Visualizadores e gramáticas opcionais. Nada é baixado sem você pedir.",
+        "needsPlugin": "Os extras precisam do plugin de arquivos. Ative-o acima para instalá-los.",
+        "loadFailed": "Não foi possível ler os extras: {reason}",
+        "actionFailed": "A ação falhou: {reason}",
+        "size": "Tamanho",
+        "host": "Host",
+        "licence": "Licença",
+        "state": {
+          "absent": "Não instalado",
+          "installing": "Instalando",
+          "installed": "Instalado",
+          "damaged": "Danificado",
+          "failed": "Falhou"
+        },
+        "step": {
+          "downloading": "baixando",
+          "verifying": "verificando",
+          "installing": "instalando"
+        },
+        "action": {
+          "install": "Instalar",
+          "reinstall": "Instalar de novo",
+          "cancel": "Cancelar",
+          "remove": "Remover"
+        },
+        "failure": {
+          "integrity": "O arquivo não corresponde à integridade fixada. Nada foi mantido.",
+          "network": "Não foi possível acessar o host. Nada foi mantido.",
+          "timeout": "A instalação demorou demais. Nada foi mantido.",
+          "failed": "A instalação falhou. Nada foi mantido.",
+          "toolarge": "O extra passa do limite de tamanho. Nada foi mantido."
+        },
+        "item": {
+          "languages": {
+            "name": "Gramáticas de linguagem",
+            "description": "Colore Markdown, HTML, CSS, PHP, Vue e mais 48 tipos de arquivo no editor."
+          },
+          "pdf": {
+            "name": "Visualizador de PDF completo",
+            "description": "Texto selecionável, ajuste à largura e zoom para arquivos PDF."
+          },
+          "word": {
+            "name": "Documentos do Word",
+            "description": "Mostra arquivos .docx somente leitura."
+          },
+          "powerpoint": {
+            "name": "Slides do PowerPoint",
+            "description": "Mostra arquivos .pptx somente leitura."
+          },
+          "sheets": {
+            "name": "Planilhas",
+            "description": "Mostra arquivos .xlsx, .xls, .ods, .csv e .tsv."
+          },
+          "mermaid": {
+            "name": "Diagramas Mermaid",
+            "description": "Desenha diagramas Mermaid nas prévias de Markdown e no chat."
+          }
+        }
+      },
+      "document": {
+        "label": "Visualizador de documento",
+        "pdfToolbar": "Controles do PDF",
+        "zoomIn": "Aumentar zoom",
+        "zoomOut": "Diminuir zoom",
+        "fitWidth": "Ajustar à largura",
+        "browserViewer": "Usar o visualizador do navegador",
+        "cellsTruncated": "Mostrando no máximo {max} células.",
+        "timeout": "O documento não respondeu em 30 segundos.",
+        "navigated": "O visualizador saiu da própria página e foi fechado.",
+        "openLink": "Abrir link",
+        "dismissLink": "Fechar o endereço do link",
+        "htmlLeftOut": "O HTML embutido neste documento não é exibido.",
+        "pageFailed": "Não foi possível mostrar esta página",
+        "failed": "Não foi possível mostrar o documento: {reason}"
+      }
+    },
+    "workspaces": {
+      "files": {
+        "results": "Resultados: {count}",
+        "pick": "Escolha um workspace para navegar nos arquivos.",
+        "retry": "Tentar novamente",
+        "copied": "Caminho copiado",
+        "actions": {
+          "reload": "Recarregar arquivos",
+          "search": "Pesquisar arquivos",
+          "showHidden": "Mostrar arquivos ocultos",
+          "hideHidden": "Ocultar arquivos ocultos"
+        },
+        "searchPlaceholder": "Pesquisar arquivos e pastas",
+        "settings": {
+          "toggle": "Configurações da pesquisa",
+          "title": "Exclusões da pesquisa",
+          "close": "Fechar configurações da pesquisa",
+          "addPlaceholder": "Excluir um caminho de arquivo ou pasta",
+          "add": "Adicionar",
+          "remove": "Remover {path}",
+          "respectGitignore": "Respeitar arquivos de ignorados (.gitignore, etc.)",
+          "restore": "Restaurar padrões",
+          "invalid": {
+            "empty": "Informe um caminho de arquivo ou pasta.",
+            "nul": "Um caminho não pode conter caracteres NUL.",
+            "absolute": "Use um caminho relativo ao workspace, não um caminho absoluto.",
+            "parent": "Um caminho não pode conter segmentos . ou ..",
+            "glob": "Use um caminho literal; padrões com curingas não são suportados."
+          }
+        },
+        "level": {
+          "loading": "Carregando…",
+          "empty": "Esta pasta está vazia.",
+          "hiddenOnly": "Só há entradas ocultas nesta pasta.",
+          "truncated": "Existem mais entradas do que o servidor listou."
+        },
+        "error": {
+          "notFound": "Não encontrado",
+          "outside": "Fora do workspace",
+          "notDirectory": "Não é uma pasta",
+          "other": "Falha na leitura: {message}"
+        },
+        "search": {
+          "searching": "Pesquisando…",
+          "failed": "A pesquisa falhou: {reason}",
+          "noMatches": "Nenhum resultado",
+          "truncated": "Existem mais resultados do que a pesquisa retornou.",
+          "incomplete": "Algumas pastas não puderam ser lidas.",
+          "filters": {
+            "hidden": "entradas ocultas incluídas",
+            "excluded": "caminhos excluídos aplicados",
+            "ignored": "arquivos ignorados respeitados"
+          }
+        },
+        "resizeTree": "Redimensionar a árvore de arquivos",
+        "fileView": "Visualização do arquivo",
+        "toggleNavigator": "Alternar árvore de arquivos",
+        "closeTree": "Fechar árvore de arquivos",
+        "closeFile": "Fechar arquivo",
+        "fileError": "Não foi possível abrir o arquivo: {reason}",
+        "menu": {
+          "label": "Ações do arquivo",
+          "open": "Abrir",
+          "showInFolder": "Mostrar no gerenciador de arquivos",
+          "openIn": "Abrir em {app}",
+          "copyPath": "Copiar caminho",
+          "addToChat": "Adicionar ao chat",
+          "download": "Baixar",
+          "saveAs": "Salvar como...",
+          "openDefault": "Abrir com o app padrão",
+          "openWith": "Abrir com",
+          "pin": "Fixar {app}",
+          "unpin": "Desafixar {app}",
+          "copyRelativePath": "Copiar caminho relativo",
+          "copyAbsolutePath": "Copiar caminho absoluto",
+          "newFile": "Novo arquivo",
+          "newFolder": "Nova pasta",
+          "rename": "Renomear",
+          "delete": "Excluir",
+          "uploadHere": "Enviar para cá",
+          "openInTab": "Abrir em nova aba",
+          "openToSide": "Abrir ao lado"
+        },
+        "sort": {
+          "label": "Ordenar",
+          "name": "Nome",
+          "type": "Tipo",
+          "foldersFirst": "Pastas primeiro",
+          "selected": "selecionado"
+        },
+        "link": "link",
+        "brokenLink": "link quebrado",
+        "closeAlert": "Dispensar",
+        "addRowToChat": "Adicionar {name} ao chat",
+        "pathField": "Caminho do arquivo",
+        "editor": {
+          "saving": "Salvando",
+          "failed": "Falha ao salvar: {reason}",
+          "unsaved": "Não salvo",
+          "saved": "Salvo",
+          "readOnly": "Somente leitura",
+          "save": "Salvar",
+          "preview": "Visualizar",
+          "edit": "Editar",
+          "binary": "Arquivo binário: não pode ser exibido como texto.",
+          "tooLarge": "Arquivo grande demais para editar.",
+          "restoreTitle": "Restaurar rascunho",
+          "restoreMessage": "Há texto não salvo de {path}. Restaurar?",
+          "restoreChangedMessage": "Há texto não salvo de {path}, e o arquivo mudou desde então. Restaurar?",
+          "overwriteTitle": "Arquivo alterado no disco",
+          "overwriteMessage": "{path} mudou no disco. Sobrescrever?",
+          "reloadTitle": "Descartar e recarregar?",
+          "reloadMessage": "{path} tem alterações não salvas. Descartar e recarregar o arquivo do disco?",
+          "discardTitle": "Alterações não salvas",
+          "discardMessage": "Descartar as alterações não salvas de {path}?",
+          "tooLargeToShow": "Arquivo grande demais para exibir aqui.",
+          "loadAll": "Carregar tudo",
+          "rowLimit": "A prévia para em 50000 linhas. Baixe o arquivo para ver o resto.",
+          "needsExtra": "Abre com o extra {extra}.",
+          "extraDamaged": "O extra {extra} está danificado. Instale-o de novo para abrir este arquivo.",
+          "extraInstalling": "O extra {extra} ainda está instalando. Abra o arquivo de novo quando terminar.",
+          "openSettings": "Abrir configurações"
+        },
+        "quoteChip": "Citação {where}",
+        "addToConversation": "Adicionar à conversa",
+        "nameField": "Nome",
+        "badName": "Esse nome não é permitido.",
+        "deleteTitle": "Excluir {name}",
+        "deleteUnsavedFileMessage": "{name} será excluído permanentemente, com as alterações não salvas.",
+        "deleteUnsavedFolderMessage": "{name} e tudo dentro dele serão excluídos permanentemente, com as alterações não salvas.",
+        "deleteFileMessage": "{name} será excluído permanentemente.",
+        "deleteFolderMessage": "{name} e tudo que há dentro serão excluídos permanentemente.",
+        "upload": {
+          "files": "Enviar arquivos",
+          "folder": "Enviar pasta",
+          "progress": "Enviando {done} de {total}: {name}",
+          "cancel": "Cancelar",
+          "done": "{count} arquivo(s) enviado(s)",
+          "failed": "Falha no envio: {reason}",
+          "replaceTitle": "Substituir arquivos",
+          "replaceMessage": "Estes arquivos já existem: {names}. Substituir?"
+        }
+      }
+    },
+    "workspace": {
+      "rightPanel": {
+        "files": {
+          "label": "Arquivos",
+          "description": "Selecione um arquivo da navegação."
+        }
+      }
+    }
+  },
+  "settings": {
+    "off": {
+      "about": {
+        "files": "Referencia arquivos do workspace com @ e adiciona a aba de arquivos."
+      }
+    }
+  }
+}

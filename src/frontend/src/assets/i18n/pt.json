@@ -276,6 +276,10 @@
         "addTab": "Abrir uma nova aba",
         "closeTab": "Fechar {title}",
         "unsaved": "Alterações não salvas",
+        "closeUnsaved": {
+          "title": "Fechar aba com alterações não salvas?",
+          "message": "Esta aba tem alterações que não foram salvas."
+        },
         "tabMenu": "Menu da aba",
         "close": "Fechar",
         "closeOthers": "Fechar as outras",
@@ -292,14 +296,6 @@
         "noTabsHint": "Abra uma aba pelo iniciador.",
         "inspector": {
           "description": "Informação da sessão, modelo e utilização."
-        },
-        "browser": {
-          "label": "Navegador",
-          "description": "Navegue por sites e visualize aplicativos."
-        },
-        "files": {
-          "label": "Arquivos",
-          "description": "Selecione um arquivo da navegação."
         },
         "sites": {
           "label": "Sites",
@@ -882,126 +878,6 @@
       "error": "Os caminhos do espaço de trabalho não estão disponíveis.",
       "empty": "Nenhum caminho do espaço de trabalho corresponde",
       "truncated": "O índice do espaço de trabalho está truncado; refine a pesquisa."
-    },
-    "files": {
-      "settings": {
-        "id": {
-          "label": "Id das configurações de ficheiros"
-        },
-        "enabled": {
-          "label": "Menções de caminho"
-        },
-        "ignoreFiles": {
-          "label": "Ficheiros ignorados"
-        },
-        "ignoreFilesConfigured": {
-          "label": "Lista de ignorados configurada"
-        },
-        "workspaceIgnoreFiles": {
-          "label": "Regras de ignorados por espaço de trabalho"
-        },
-        "ignorePastedMentions": {
-          "label": "Ignorar menções coladas"
-        },
-        "updatedAt": {
-          "label": "Atualizado em"
-        },
-        "excludedPatterns": {
-          "label": "Padrões excluídos"
-        },
-        "compactFolders": {
-          "label": "Juntar pastas únicas"
-        },
-        "gitGutter": {
-          "label": "Marcas do git no editor"
-        },
-        "pinnedApps": {
-          "label": "Aplicativos fixados"
-        },
-        "askUnsaved": {
-          "label": "Perguntar antes de descartar alterações não salvas"
-        },
-        "openInPlace": {
-          "label": "Abrir arquivos no lugar"
-        }
-      },
-      "extras": {
-        "title": "Extras",
-        "description": "Visualizadores e gramáticas opcionais. Nada é baixado sem você pedir.",
-        "needsPlugin": "Os extras precisam do plugin de arquivos. Ative-o acima para instalá-los.",
-        "loadFailed": "Não foi possível ler os extras: {reason}",
-        "actionFailed": "A ação falhou: {reason}",
-        "size": "Tamanho",
-        "host": "Host",
-        "licence": "Licença",
-        "state": {
-          "absent": "Não instalado",
-          "installing": "Instalando",
-          "installed": "Instalado",
-          "damaged": "Danificado",
-          "failed": "Falhou"
-        },
-        "step": {
-          "downloading": "baixando",
-          "verifying": "verificando",
-          "installing": "instalando"
-        },
-        "action": {
-          "install": "Instalar",
-          "reinstall": "Instalar de novo",
-          "cancel": "Cancelar",
-          "remove": "Remover"
-        },
-        "failure": {
-          "integrity": "O arquivo não corresponde à integridade fixada. Nada foi mantido.",
-          "network": "Não foi possível acessar o host. Nada foi mantido.",
-          "timeout": "A instalação demorou demais. Nada foi mantido.",
-          "failed": "A instalação falhou. Nada foi mantido.",
-          "toolarge": "O extra passa do limite de tamanho. Nada foi mantido."
-        },
-        "item": {
-          "languages": {
-            "name": "Gramáticas de linguagem",
-            "description": "Colore Markdown, HTML, CSS, PHP, Vue e mais 48 tipos de arquivo no editor."
-          },
-          "pdf": {
-            "name": "Visualizador de PDF completo",
-            "description": "Texto selecionável, ajuste à largura e zoom para arquivos PDF."
-          },
-          "word": {
-            "name": "Documentos do Word",
-            "description": "Mostra arquivos .docx somente leitura."
-          },
-          "powerpoint": {
-            "name": "Slides do PowerPoint",
-            "description": "Mostra arquivos .pptx somente leitura."
-          },
-          "sheets": {
-            "name": "Planilhas",
-            "description": "Mostra arquivos .xlsx, .xls, .ods, .csv e .tsv."
-          },
-          "mermaid": {
-            "name": "Diagramas Mermaid",
-            "description": "Desenha diagramas Mermaid nas prévias de Markdown e no chat."
-          }
-        }
-      },
-      "document": {
-        "label": "Visualizador de documento",
-        "pdfToolbar": "Controles do PDF",
-        "zoomIn": "Aumentar zoom",
-        "zoomOut": "Diminuir zoom",
-        "fitWidth": "Ajustar à largura",
-        "browserViewer": "Usar o visualizador do navegador",
-        "cellsTruncated": "Mostrando no máximo {max} células.",
-        "timeout": "O documento não respondeu em 30 segundos.",
-        "navigated": "O visualizador saiu da própria página e foi fechado.",
-        "openLink": "Abrir link",
-        "dismissLink": "Fechar o endereço do link",
-        "htmlLeftOut": "O HTML embutido neste documento não é exibido.",
-        "pageFailed": "Não foi possível mostrar esta página",
-        "failed": "Não foi possível mostrar o documento: {reason}"
-      }
     },
     "memory": {
       "entry": {
@@ -1708,148 +1584,6 @@
         "image": "Pré-visualização da imagem",
         "contents": "Sumário",
         "invalidRecord": "Registro inválido"
-      },
-      "files": {
-        "results": "Resultados: {count}",
-        "pick": "Escolha um workspace para navegar nos arquivos.",
-        "retry": "Tentar novamente",
-        "copied": "Caminho copiado",
-        "actions": {
-          "reload": "Recarregar arquivos",
-          "search": "Pesquisar arquivos",
-          "showHidden": "Mostrar arquivos ocultos",
-          "hideHidden": "Ocultar arquivos ocultos"
-        },
-        "searchPlaceholder": "Pesquisar arquivos e pastas",
-        "settings": {
-          "toggle": "Configurações da pesquisa",
-          "title": "Exclusões da pesquisa",
-          "close": "Fechar configurações da pesquisa",
-          "addPlaceholder": "Excluir um caminho de arquivo ou pasta",
-          "add": "Adicionar",
-          "remove": "Remover {path}",
-          "respectGitignore": "Respeitar arquivos de ignorados (.gitignore, etc.)",
-          "restore": "Restaurar padrões",
-          "invalid": {
-            "empty": "Informe um caminho de arquivo ou pasta.",
-            "nul": "Um caminho não pode conter caracteres NUL.",
-            "absolute": "Use um caminho relativo ao workspace, não um caminho absoluto.",
-            "parent": "Um caminho não pode conter segmentos . ou ..",
-            "glob": "Use um caminho literal; padrões com curingas não são suportados."
-          }
-        },
-        "level": {
-          "loading": "Carregando…",
-          "empty": "Esta pasta está vazia.",
-          "hiddenOnly": "Só há entradas ocultas nesta pasta.",
-          "truncated": "Existem mais entradas do que o servidor listou."
-        },
-        "error": {
-          "notFound": "Não encontrado",
-          "outside": "Fora do workspace",
-          "notDirectory": "Não é uma pasta",
-          "other": "Falha na leitura: {message}"
-        },
-        "search": {
-          "searching": "Pesquisando…",
-          "failed": "A pesquisa falhou: {reason}",
-          "noMatches": "Nenhum resultado",
-          "truncated": "Existem mais resultados do que a pesquisa retornou.",
-          "incomplete": "Algumas pastas não puderam ser lidas.",
-          "filters": {
-            "hidden": "entradas ocultas incluídas",
-            "excluded": "caminhos excluídos aplicados",
-            "ignored": "arquivos ignorados respeitados"
-          }
-        },
-        "resizeTree": "Redimensionar a árvore de arquivos",
-        "fileView": "Visualização do arquivo",
-        "toggleNavigator": "Alternar árvore de arquivos",
-        "closeTree": "Fechar árvore de arquivos",
-        "closeFile": "Fechar arquivo",
-        "fileError": "Não foi possível abrir o arquivo: {reason}",
-        "menu": {
-          "label": "Ações do arquivo",
-          "open": "Abrir",
-          "showInFolder": "Mostrar no gerenciador de arquivos",
-          "openIn": "Abrir em {app}",
-          "copyPath": "Copiar caminho",
-          "addToChat": "Adicionar ao chat",
-          "download": "Baixar",
-          "saveAs": "Salvar como...",
-          "openDefault": "Abrir com o app padrão",
-          "openWith": "Abrir com",
-          "pin": "Fixar {app}",
-          "unpin": "Desafixar {app}",
-          "copyRelativePath": "Copiar caminho relativo",
-          "copyAbsolutePath": "Copiar caminho absoluto",
-          "newFile": "Novo arquivo",
-          "newFolder": "Nova pasta",
-          "rename": "Renomear",
-          "delete": "Excluir",
-          "uploadHere": "Enviar para cá",
-          "openInTab": "Abrir em nova aba",
-          "openToSide": "Abrir ao lado"
-        },
-        "sort": {
-          "label": "Ordenar",
-          "name": "Nome",
-          "type": "Tipo",
-          "foldersFirst": "Pastas primeiro",
-          "selected": "selecionado"
-        },
-        "link": "link",
-        "brokenLink": "link quebrado",
-        "closeAlert": "Dispensar",
-        "addRowToChat": "Adicionar {name} ao chat",
-        "pathField": "Caminho do arquivo",
-        "editor": {
-          "saving": "Salvando",
-          "failed": "Falha ao salvar: {reason}",
-          "unsaved": "Não salvo",
-          "saved": "Salvo",
-          "readOnly": "Somente leitura",
-          "save": "Salvar",
-          "preview": "Visualizar",
-          "edit": "Editar",
-          "binary": "Arquivo binário: não pode ser exibido como texto.",
-          "tooLarge": "Arquivo grande demais para editar.",
-          "restoreTitle": "Restaurar rascunho",
-          "restoreMessage": "Há texto não salvo de {path}. Restaurar?",
-          "restoreChangedMessage": "Há texto não salvo de {path}, e o arquivo mudou desde então. Restaurar?",
-          "overwriteTitle": "Arquivo alterado no disco",
-          "overwriteMessage": "{path} mudou no disco. Sobrescrever?",
-          "reloadTitle": "Descartar e recarregar?",
-          "reloadMessage": "{path} tem alterações não salvas. Descartar e recarregar o arquivo do disco?",
-          "discardTitle": "Alterações não salvas",
-          "discardMessage": "Descartar as alterações não salvas de {path}?",
-          "tooLargeToShow": "Arquivo grande demais para exibir aqui.",
-          "loadAll": "Carregar tudo",
-          "rowLimit": "A prévia para em 50000 linhas. Baixe o arquivo para ver o resto.",
-          "needsExtra": "Abre com o extra {extra}.",
-          "extraDamaged": "O extra {extra} está danificado. Instale-o de novo para abrir este arquivo.",
-          "extraInstalling": "O extra {extra} ainda está instalando. Abra o arquivo de novo quando terminar.",
-          "openSettings": "Abrir configurações"
-        },
-        "quoteChip": "Citação {where}",
-        "addToConversation": "Adicionar à conversa",
-        "nameField": "Nome",
-        "badName": "Esse nome não é permitido.",
-        "deleteTitle": "Excluir {name}",
-        "deleteUnsavedFileMessage": "{name} será excluído permanentemente, com as alterações não salvas.",
-        "deleteUnsavedFolderMessage": "{name} e tudo dentro dele serão excluídos permanentemente, com as alterações não salvas.",
-        "deleteFileMessage": "{name} será excluído permanentemente.",
-        "deleteFolderMessage": "{name} e tudo que há dentro serão excluídos permanentemente.",
-        "upload": {
-          "files": "Enviar arquivos",
-          "folder": "Enviar pasta",
-          "progress": "Enviando {done} de {total}: {name}",
-          "cancel": "Cancelar",
-          "done": "{count} arquivo(s) enviado(s)",
-          "failed": "Falha no envio: {reason}",
-          "replaceTitle": "Substituir arquivos",
-          "replaceMessage": "Estes arquivos já existem: {names}. Substituir?"
-        }
       }
     },
     "credentials": {
@@ -2217,8 +1951,6 @@
         "providers": "Cadastra os provedores de IA e envia as mensagens por eles.",
         "hooks": "Executa comandos (hooks) em volta do trabalho do agente.",
         "webhook": "Cria sessões a partir de webhooks assinados do GitHub.",
-        "browser": "Dá ao agente um navegador, com visualização ao vivo e permissões por site.",
-        "files": "Referencia arquivos do workspace com @ e adiciona a aba de arquivos.",
         "genui": "Permite ao agente responder com telas interativas no chat.",
         "memory": "Guarda o que o agente aprendeu entre turnos e sessões.",
         "modlens": "Permite ao agente ler imagens por um modelo de visão.",
@@ -2570,146 +2302,6 @@
     "pluginDisabledToast": "Plugin {name} desativado.",
     "settingsSavedToast": "Definições guardadas.",
     "settingsSaveError": "Não foi possível guardar as definições."
-  },
-  "browser": {
-    "address": "Endereço",
-    "placeholder": "Digite uma URL, ex. exemplo.com",
-    "start": "Digite uma URL para começar a navegar",
-    "toolbar": "Barra do navegador",
-    "tabs": "Abas do navegador",
-    "tabNew": "Nova aba",
-    "tabClose": "Fechar aba",
-    "back": "Voltar",
-    "forward": "Avançar",
-    "reload": "Recarregar",
-    "agentBusy": "Agente usando o navegador",
-    "freeSize": "Tamanho livre: definir largura e altura da página",
-    "inspect": "Inspecionar: clique em um elemento da página para enviá-lo ao chat",
-    "inspectOne": "{n} elemento",
-    "inspectMany": "{n} elementos",
-    "inspectNoConversation": "Abra uma conversa para enviar elementos ao chat",
-    "inspectFull": "Limite de 20 elementos",
-    "more": "Mais opções",
-    "fullscreen": "Tela cheia",
-    "showWindow": "Mostrar janela do navegador",
-    "noDisplay": "Sem tela neste servidor",
-    "preset": "Viewport",
-    "presetCustom": "Personalizado",
-    "presetPhone": "Celular",
-    "presetTablet": "Tablet",
-    "presetDesktop": "Desktop",
-    "width": "Largura",
-    "height": "Altura",
-    "zoom": "Zoom",
-    "zoomFit": "Ajustar à janela",
-    "invalid": "URL inválida",
-    "blockedScheme": "Bloqueado: apenas links http/https são suportados",
-    "blockedLoopback": "Bloqueado: endereços locais ou internos não são permitidos no navegador",
-    "blockedHarness": "Bloqueado: a porta do servidor do harness não é alcançável pelo navegador",
-    "screencastNoChrome": "Nenhum Chrome, Chromium ou Edge foi encontrado no servidor.",
-    "screencastLaunchFailed": "O navegador do servidor falhou ao iniciar.",
-    "screencastClosed": "O navegador foi fechado.",
-    "connectionLost": "A conexão com o navegador do servidor foi perdida.",
-    "unauthorized": "O servidor recusou o acesso ao navegador",
-    "unauthorizedHint": "Verifique o token de acesso deste cliente e abra o painel de novo.",
-    "reconnecting": "Reconectando ao navegador do servidor…",
-    "retry": "Tentar novamente",
-    "install": {
-      "title": "Este servidor não tem navegador",
-      "description": "O servidor precisa de um para mostrar páginas aqui.",
-      "confirm": "{browser} {version} de {host}, usando até {size} do disco do servidor.",
-      "unavailable": "Não há navegador para baixar neste sistema. Instale um manualmente:",
-      "download": "Baixar navegador",
-      "checkAgain": "Verificar de novo",
-      "state": {
-        "downloading": "Baixando o navegador…",
-        "extracting": "Descompactando o navegador…",
-        "verifying": "Verificando o navegador…",
-        "installingDeps": "Instalando bibliotecas do sistema…"
-      },
-      "librariesTitle": "Faltam bibliotecas do sistema",
-      "librariesRunning": "O servidor está pedindo permissão para executar este comando. Confirme na janela aberta na tela do servidor.",
-      "librariesManual": "O navegador foi baixado, mas precisa de bibliotecas do sistema que estão faltando. Execute este comando no servidor e verifique de novo.",
-      "failure": {
-        "failed": "O download não terminou. Verifique a conexão do servidor e tente novamente.",
-        "verify": "O navegador baixado não iniciou e foi removido. Tente novamente.",
-        "timeout": "O download demorou demais e foi interrompido. Tente novamente.",
-        "tooLarge": "O navegador é maior do que o servidor permite. Aumente BROWSER__INSTALL_MAX_BYTES ou instale manualmente.",
-        "unsupported": "Não há navegador para baixar neste sistema. Instale um manualmente.",
-        "request": "O servidor não respondeu. Tente novamente."
-      },
-      "advanced": "Instalar manualmente",
-      "commandsHint": "Execute um destes comandos no servidor:",
-      "pathHint": "Se já houver um navegador instalado, defina BROWSER__EXECUTABLE_PATH com o caminho dele e reinicie o servidor.",
-      "copy": "Copiar comando",
-      "copied": "Comando copiado"
-    },
-    "selectOptions": "Opções",
-    "dialogOk": "OK",
-    "dialogCancel": "Cancelar",
-    "dialogLeave": "Esta página tem alterações não salvas.",
-    "authTitle": "Autenticação necessária",
-    "authUser": "Usuário",
-    "authPass": "Senha",
-    "authSignIn": "Entrar",
-    "sitePermissions": "Permissões do site",
-    "perm": {
-      "loading": "Carregando permissões do site…",
-      "close": "Fechar",
-      "setSuffix": "permissões definidas",
-      "reset": "Redefinir permissões do site",
-      "ask": "Perguntar",
-      "allow": "Permitir",
-      "block": "Bloquear",
-      "fail": "Não foi possível alterar {permission}",
-      "unsupported": "Não suportado por este Chrome",
-      "modalNote": "Também se aplica ao agente desta conversa",
-      "insecureNote": "Origem insegura: o Chrome só permite estas permissões em origens seguras (https ou localhost).",
-      "insecureRow": "Indisponível em origens inseguras",
-      "askWants": "{origin} quer usar {permission}",
-      "rows": {
-        "cameraMicrophone": "câmera e microfone",
-        "clipboard": "leitura da área de transferência",
-        "location": "localização",
-        "notifications": "notificações",
-        "midi": "dispositivos MIDI",
-        "midiSysex": "dispositivos MIDI",
-        "idleDetection": "detecção de ociosidade",
-        "speakerSelection": "seleção de saída de áudio",
-        "windowManagement": "gerenciamento de janelas",
-        "storageAccess": "acesso ao armazenamento",
-        "topLevelStorageAccess": "acesso ao armazenamento",
-        "keyboardLock": "bloqueio de teclado",
-        "fileSystem": "acesso a arquivos"
-      },
-      "desc": {
-        "midiSysex": "MIDI com mensagens SysEx",
-        "topLevelStorage": "acesso ao armazenamento de nível superior"
-      }
-    },
-    "settings": {
-      "id": "Id",
-      "enabled": "Ativado",
-      "chromePath": "Caminho do Chrome",
-      "headless": "Sem interface (headless)",
-      "noSandbox": "Desativar sandbox (inseguro)",
-      "approvalMode": "Modo de aprovação",
-      "approvalModes": {
-        "off": "Desligado (nunca pede aprovação)",
-        "mutating": "Alterações (pede antes de clicar, digitar, rodar script ou navegar)",
-        "always": "Sempre (pede antes de qualquer ação no navegador)"
-      },
-      "viewportWidth": "Largura do viewport",
-      "viewportHeight": "Altura do viewport",
-      "toolTimeoutMs": "Tempo limite da ferramenta (ms)",
-      "maxWaitSeconds": "Espera máxima (s)",
-      "scriptMaxLines": "Máximo de linhas do script",
-      "scriptMaxBytes": "Máximo de bytes do script",
-      "outputDir": "Diretório de saída",
-      "maxContextDeltas": "Máximo de deltas de contexto"
-    },
-    "backendUnavailable": "Visualizador do navegador indisponível",
-    "backendUnavailableHint": "O servidor do harness não tem um backend de navegador em execução. Ative o plugin de navegador com seu backend Chromium para ver páginas aqui."
   },
   "component": {
     "agent": {

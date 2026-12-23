@@ -30,17 +30,20 @@ allowlist.
   registration for the imperative seams.
 - `src/ui/` — the plugin-owned Angular UI entry (`@decaf-ts/harness-files/ui`):
   the shared model re-export for the contribution plane,
-  `HarnessWorkspaceFilesTab` (`components/harness-workspace-files-tab/`, which
+  `HarnessWorkspaceFilesTab` (`components/tab/`, which
   keeps the tree, view and upload inside it), `DcfHarnessFileEditorComponent`
-  (`components/harness-file-editor/`), `DcfHarnessFileFrameComponent`
-  (`components/harness-file-frame/`, `sandbox="allow-scripts"` document frame
+  (`components/editor/`), `DcfHarnessFileFrameComponent`
+  (`components/frame/`, `sandbox="allow-scripts"` document frame
   for Word, PowerPoint, spreadsheets and rich PDF), `DcfHarnessFilesExtrasComponent`
-  (`components/harness-files-extras/`, the extras list shown under the Files
+  (`components/extras/`, the extras list shown under the Files
   settings form), pure helpers (`helpers/`: tree, editor setup and grammars,
   document frame protocol, drafts, uploads, markdown media, search preferences)
   and the transport seams (`transport/`: `WORKSPACE_FILES_TRANSPORT`,
   `WORKSPACE_FILES_EXTRAS`, optional `WORKSPACE_FILES_CHAT` and
-  `WORKSPACE_FILES_TABS`). It imports no host service.
+  `WORKSPACE_FILES_TABS`). `FilesPlugin` (`plugin.ts`, `panels.ts`) declares the
+  tab, `provideHarnessFiles()` (`provide.ts`, `services/`) answers the chat, other
+  plugins and the generated UI with the plugin on or off, `FILES_SECTION`
+  (`helpers/settings-section.ts`) is the settings group, texts are in `i18n/`.
 - Root-level `contracts.ts`, `defaults.ts`, `errors.ts`, `files.ts`,
   `mention.ts`, `paste.ts`, `config.ts`, `models/`, `services/`, `http/`, and
   `bundle.ts` are thin re-export shims kept for existing deep-import consumers

@@ -3,11 +3,10 @@
  * @description HTTP surface of the browser plugin.
  */
 import "reflect-metadata";
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, Query, Req, Res } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { BrowserInstallError, BrowserNotFoundError } from "../../shared/errors.js";
-import { DEFAULT_BROWSER_SETTINGS } from "../../shared/settings.js";
 import type { IBrowserViewSource } from "../../shared/view-source.js";
 import { parseBrowserCommand } from "../screencast/core.js";
 import { type ISseResponse, SseStream, SseViewSink } from "../screencast/sse-sink.js";
@@ -42,7 +41,7 @@ const chromeService = (): ChromeResolverService => Service.get<ChromeResolverSer
  * @param {unknown} error - failure to report.
  * @param {number} [code] - status to use instead of the code of the error.
  */
-function writeError(response: IBrowserHttpResponse, error: unknown, code?: number): void {
+export function writeError(response: IBrowserHttpResponse, error: unknown, code?: number): void {
   const failure = error as { code?: unknown; message?: string; field?: string; reason?: string };
   const status = code ?? (typeof failure.code === "number" && failure.code >= 400 && failure.code <= 599 ? failure.code : 500);
   response.status(status).json({
@@ -56,7 +55,7 @@ function writeError(response: IBrowserHttpResponse, error: unknown, code?: numbe
 }
 
 /**
- * @description View, settings and Chrome routes of the browser plugin.
+ * @description View and Chrome routes of the browser plugin.
  * @summary Every handler writes its own response: the plugin gateway answers a returned value
  * with a fixed status, and these routes need theirs.
  * @param {DecafRequestContext} context - request context injected by `for-nest`.
@@ -66,34 +65,9 @@ function writeError(response: IBrowserHttpResponse, error: unknown, code?: numbe
 @Controller("browser")
 export class BrowserController {
   static readonly description =
-    "Serves the live browser views, the browser settings, the Chrome discovery status and the browser install.";
+    "Serves the live browser views, the Chrome discovery status and the browser install.";
 
   constructor(private readonly context: DecafRequestContext) {}
-
-  /**
-   * @description Read the settings, their defaults and whether the host has a display.
-   * @param {IBrowserHttpResponse} response - `200 {settings, defaults, display}`.
-   */
-  @Get("settings")
-  async settings(@Res() response: IBrowserHttpResponse): Promise<void> {
-    await this.answer(response, async () => ({
-      settings: await settingsService().get(this.context),
-      defaults: { ...DEFAULT_BROWSER_SETTINGS, id: undefined },
-      display: settingsService().display(),
-    }));
-  }
-
-  /**
-   * @description Change some settings.
-   * @param {unknown} body - `{settings: patch}`.
-   * @param {IBrowserHttpResponse} response - `200 {settings}`, or `422` naming the invalid field.
-   */
-  @Put("settings")
-  async updateSettings(@Body() body: unknown, @Res() response: IBrowserHttpResponse): Promise<void> {
-    await this.answer(response, async () => ({
-      settings: await settingsService().update((body as { settings?: unknown } | undefined)?.settings, this.context),
-    }));
-  }
 
   /**
    * @description Report the browser found on the server, or how to get one.
