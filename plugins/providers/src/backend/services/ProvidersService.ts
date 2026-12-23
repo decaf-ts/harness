@@ -1114,15 +1114,25 @@ export class ProvidersService extends Service {
     found: readonly string[],
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const row = (await this.listRows(...args)).find((entry) => entry.id === tested.id);
-    if (!row || row.baseUrl !== tested.baseUrl || row.credentialRef !== tested.credentialRef) return;
-    const known = Array.isArray(row.fastModels) ? row.fastModels : [];
-    if (found.length === known.length && found.every((model, index) => model === known[index])) return;
+    const read = async () => {
+      const row = (await this.listRows(...args)).find((entry) => entry.id === tested.id);
+      return row && row.baseUrl === tested.baseUrl && row.credentialRef === tested.credentialRef
+        ? row
+        : undefined;
+    };
+    const current = await read();
+    if (!current) return;
     if (
       usedKey !== undefined &&
-      usedKey !== (await this.resolveCredential(row.credentialRef!, row.id, row.credentialBindingId))
+      usedKey !==
+        (await this.resolveCredential(current.credentialRef!, current.id, current.credentialBindingId))
     )
       return;
+    // Read last: a save made while the key was resolved stays.
+    const row = await read();
+    if (!row) return;
+    const known = Array.isArray(row.fastModels) ? row.fastModels : [];
+    if (found.length === known.length && found.every((model, index) => model === known[index])) return;
     const next = new CustomProvider({ ...row, fastModels: [...found], updatedAt: Date.now() });
     const updated = this.current(await this.repo().update(next, ...args));
     this.unregister(updated.id);

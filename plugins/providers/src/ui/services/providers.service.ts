@@ -125,9 +125,17 @@ export class DcfHarnessProvidersService {
   /** The creation in progress, if any. */
   private creation?: Promise<void>;
   /** The create request not answered yet: a retry waits for it instead of sending another. */
-  private request?: { sent: Row; answer: Promise<ProviderSettingsView>; done: boolean };
-  /** A create failed: it may have been stored, so the list is read before another one. */
-  private doubtful = false;
+  private request?: {
+    sent: Row;
+    /** Providers that existed when it was sent: none of them is what it stored. */
+    known: ReadonlySet<string>;
+    answer: Promise<ProviderSettingsView>;
+    done: boolean;
+  };
+  /** Id of the provider the last draft became. */
+  private createdId?: string;
+  /** Providers whose refused change the server rejected, as opposed to an outage. */
+  private readonly rejected = new Set<string>();
 
   /** The saved providers, with the changes on the way. */
   readonly providers = signal<readonly ProviderSettingsView[]>([]);
@@ -319,7 +327,6 @@ export class DcfHarnessProvidersService {
   discardDraft(): void {
     if (this.creation || !this.draft()) return;
     this.request = undefined;
-    this.doubtful = false;
     this.draft.set(null);
     this.forget(DRAFT_PROVIDER);
     if (this.selectedId() === DRAFT_PROVIDER) this.open(this.providers()[0]?.id ?? "");
@@ -391,9 +398,29 @@ export class DcfHarnessProvidersService {
       return;
     }
     if (!this.server.has(id)) return;
+    change = this.withoutRejected(id, change);
     this.replace(id, shown(change));
     this.supersede(id, change);
     this.send(id, change);
+  }
+
+  /**
+   * A new model list leaves out what the server rejected and this change did not touch, or a bad
+   * reasoning mapping would hold every later switch: those models go back to what is stored.
+   */
+  private withoutRejected(id: string, change: ProviderUpdateRequest): ProviderUpdateRequest {
+    const refused = this.rejected.has(id) ? this.failed.get(id)?.models : undefined;
+    if (!refused || !change.models) return change;
+    const stored = this.server.get(id)?.models ?? [];
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    const nameOf = (model: unknown) => (model as { id?: string }).id;
+    const models = change.models.flatMap((model) => {
+      const bad = refused.find((entry) => nameOf(entry) === nameOf(model));
+      const kept = stored.find((entry) => nameOf(entry) === nameOf(model));
+      if (!bad || !same(bad, model) || same(model, kept)) return [model];
+      return kept ? [kept] : [];
+    });
+    return { ...change, models };
   }
 
   /**
@@ -453,6 +480,9 @@ export class DcfHarnessProvidersService {
     } catch (error) {
       if (!this.server.has(id)) return;
       this.failed.set(id, { ...this.failed.get(id), ...request });
+      const status = Number((error as { code?: unknown }).code);
+      if (status >= 400 && status < 500) this.rejected.add(id);
+      else this.rejected.delete(id);
       this.failures.set(id, reasonOf(error));
       // What a newer change sets replaces what was just refused.
       const waiting = this.queue.waiting<ProviderUpdateRequest>(key);
@@ -568,6 +598,7 @@ export class DcfHarnessProvidersService {
     this.queue.drop(this.queueKey(id));
     this.failed.delete(id);
     this.failures.delete(id);
+    this.rejected.delete(id);
     this.saves.update((saves) =>
       Object.fromEntries(Object.entries(saves).filter(([key]) => key !== id))
     );
@@ -596,9 +627,10 @@ export class DcfHarnessProvidersService {
     this.saves.update((saves) => ({ ...saves, [id]: { ...IDLE, ...state } }));
   }
 
-  /** Resolves once the draft being created is stored or refused. */
-  async created(): Promise<void> {
+  /** Resolves once the draft being created is stored or refused, with its id when stored. */
+  async created(): Promise<string | undefined> {
     await this.creation;
+    return this.createdId;
   }
 
   /** Creates the draft once it has a valid address; its models may come later. */
@@ -607,27 +639,31 @@ export class DcfHarnessProvidersService {
     const draft = this.draft();
     if (!draft?.baseUrl) return Promise.resolve();
     this.setSave(DRAFT_PROVIDER, { saving: true });
+    this.createdId = undefined;
     this.creation = this.attempt(draft);
     return this.creation;
   }
 
   private async attempt(draft: Row): Promise<void> {
     try {
-      if (!this.request && this.doubtful) {
-        // The create that failed may have been stored: that row is the draft.
+      if (this.request) {
+        // A retry: the create that failed or still runs may have stored it already.
+        const { sent, known, done } = this.request;
         const found = (await withinLimit(this.transport.list())).find(
           (row) =>
-            !this.server.has(row.id) &&
-            row.label === draft.label &&
-            row.baseUrl === draft.baseUrl &&
-            row.protocol === draft.protocol
+            !known.has(row.id) &&
+            row.label === sent.label &&
+            row.baseUrl === sent.baseUrl &&
+            row.protocol === sent.protocol
         );
-        if (found) return this.adopt(found, { ...draft, apiKey: undefined });
+        if (found) return this.adopt(found, sent);
+        if (done) this.request = undefined;
       }
       if (!this.request) {
         const { label, protocol, baseUrl, models, enabled, apiKey } = draft;
         const request = {
           sent: draft,
+          known: new Set(this.server.keys()),
           done: false,
           answer: this.transport.create({
             label,
@@ -644,15 +680,11 @@ export class DcfHarnessProvidersService {
       const { answer, sent } = this.request;
       this.adopt(await withinLimit(answer), sent);
     } catch (error) {
-      // Still unanswered after the limit: the request is kept. Refused or lost: it goes.
-      if (this.request?.done) {
-        this.request = undefined;
-        this.doubtful = true;
-      }
+      // The request is kept: unanswered or lost, the next try reads the list against it.
       this.creation = undefined;
       this.setSave(DRAFT_PROVIDER, { error: reasonOf(error) });
       // Changed meanwhile: the newer values may be accepted.
-      if (!this.request && this.draft() && this.draft() !== draft) void this.create();
+      if (this.request?.done && this.draft() && this.draft() !== draft) void this.create();
     }
   }
 
@@ -660,7 +692,7 @@ export class DcfHarnessProvidersService {
   private adopt(saved: ProviderSettingsView, sent: Row): void {
     const now = this.draft();
     this.request = undefined;
-    this.doubtful = false;
+    this.createdId = saved.id;
     this.server.set(saved.id, saved);
     this.providers.update((rows) => [...rows.filter((row) => row.id !== saved.id), saved]);
     this.draft.set(null);

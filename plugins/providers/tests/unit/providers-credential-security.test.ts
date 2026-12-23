@@ -214,6 +214,28 @@ describe("ProvidersService credential binding security", () => {
     expect(sent).toEqual(["Bearer fake-first"]);
   });
 
+  it.each([
+    ["the address and the key change", "https://93.184.216.35/v1"],
+    ["only the key rotates", "https://93.184.216.34/v1"],
+  ])("writes nothing from a test when %s while it runs", async (_case, baseUrl) => {
+    await useFakeKeyStore("dup");
+    await service.create(providerRequest({ id: "dup", apiKey: "fake-first" }));
+    let held!: (response: Response) => void;
+    const answers = [() => new Promise<Response>((resolve) => (held = resolve))];
+    (service as any).deps.egress.fetchImpl = async () =>
+      answers.shift()?.() ?? Response.json({ data: [] });
+    const test = service.test("dup");
+    while (!held) await new Promise((resolve) => setImmediate(resolve));
+    await service.update("dup", { baseUrl, apiKey: "fake-second", models: [{ id: "m9" }] as never });
+    held(Response.json({ data: [{ id: "m9", service_tiers: [{ id: "priority" }] }] }));
+    await test;
+    const after = await service.get("dup");
+    expect(after.baseUrl).toBe(baseUrl);
+    expect(after.models).toEqual([expect.objectContaining({ id: "m9" })]);
+    const stored = (await (service as any).listRows()).find((row: { id: string }) => row.id === "dup");
+    expect(stored.fastModels ?? []).toEqual([]);
+  });
+
   it("keeps the key for another path of the same host, and lets saveSettings clear it for a new one", async () => {
     const sent = await useFakeKeyStore("dup");
     await service.create(providerRequest({ id: "dup", apiKey: "fake-first" }));

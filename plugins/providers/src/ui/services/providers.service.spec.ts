@@ -156,6 +156,65 @@ describe('DcfHarnessProvidersService', () => {
     expect(state.entries().map((provider) => provider.id)).toEqual(['lost']);
   });
 
+  it('stores a draft once when its address changes after a lost answer', async () => {
+    await open();
+    transport['create'].mockImplementationOnce(async (body) => {
+      rows.push(row('lost', { ...body, hasCredential: false }));
+      throw new Error('connection reset');
+    });
+    state.add();
+    await leave('baseUrl', 'https://a.test/v1');
+    await leave('baseUrl', 'https://a.test/v2');
+    await tick();
+    expect(transport['create']).toHaveBeenCalledOnce();
+    expect(transport['update']).toHaveBeenLastCalledWith('lost', { baseUrl: 'https://a.test/v2' });
+  });
+
+  it('stores a draft once when the list was read before the retry', async () => {
+    await open();
+    transport['create'].mockImplementationOnce(async (body) => {
+      rows.push(row('lost', { ...body, hasCredential: false }));
+      throw new Error('connection reset');
+    });
+    state.add();
+    await leave('baseUrl', 'https://a.test/v1');
+    await state.load();
+    state.retry();
+    await tick();
+    expect(transport['create']).toHaveBeenCalledOnce();
+    expect(state.entries().map((provider) => provider.id)).toEqual(['lost']);
+  });
+
+  it('reads the list on retry while the first create never answers', async () => {
+    await open();
+    transport['create'].mockImplementationOnce(
+      (body) =>
+        new Promise(() => {
+          rows.push(row('stored', { ...body, hasCredential: false }));
+        })
+    );
+    state.add();
+    await leave('baseUrl', 'https://a.test/v1');
+    await tick(SETTINGS_REQUEST_LIMIT_MS);
+    state.retry();
+    await tick();
+    expect(transport['create']).toHaveBeenCalledOnce();
+    expect(state.entries().map((provider) => provider.id)).toEqual(['stored']);
+  });
+
+  it('does not let a rejected mapping travel with a later model switch', async () => {
+    await open(row('a', { models: [{ id: 'x' }, { id: 'y' }] }));
+    transport['update'].mockRejectedValueOnce(Object.assign(new Error('bad mapping'), { code: 400 }));
+    state.patch({ models: [{ id: 'x', reasoningParameters: { q: {} } }, { id: 'y' }] });
+    await tick();
+    const x = state.current()!.models[0];
+    state.patch({ models: [x, { id: 'y', enabled: false }] });
+    await tick();
+    expect(transport['update']).toHaveBeenLastCalledWith('a', {
+      models: [{ id: 'x' }, { id: 'y', enabled: false }],
+    });
+  });
+
   it('keeps an edit when the list is read while it is being saved', async () => {
     await open(row('a', { models: [{ id: 'x' }, { id: 'y' }] }));
     const served = transport['update'].getMockImplementation() as (id: string, body: object) => unknown;

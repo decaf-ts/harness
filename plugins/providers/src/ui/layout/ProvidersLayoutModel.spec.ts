@@ -366,6 +366,22 @@ describe('providers settings', () => {
     expect(transport['update']).toHaveBeenCalledWith('new', { models: [{ id: 'alpha', enabled: false }] });
   });
 
+  it('asks nothing when another provider is selected while the draft is created', async () => {
+    let create!: () => void;
+    const served = transport['create'].getMockImplementation() as (body: object) => unknown;
+    transport['create'].mockImplementationOnce((body) => new Promise((resolve) => (create = () => resolve(served(body)))));
+    await open(provider('acme'));
+    await press(en['harness'].ai.providers.addProvider);
+    await until(() => expect(input('baseUrl').value).toBe(''));
+    await type(input('baseUrl'), 'other.test/v1');
+    find<HTMLButtonElement>('[data-testid="provider-models-fetch"] button')!.click();
+    find<HTMLButtonElement>('[data-testid="provider-tab-acme"] button')!.click();
+    fixture.detectChanges();
+    create();
+    await settle();
+    expect(transport['models']).not.toHaveBeenCalled();
+  });
+
   it('drops a listing that answers after another provider was selected', async () => {
     let answer!: (result: unknown) => void;
     transport['models'].mockImplementation(() => new Promise((resolve) => (answer = resolve)));

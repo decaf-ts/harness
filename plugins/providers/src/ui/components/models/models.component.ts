@@ -267,10 +267,14 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
    */
   protected async fetch(): Promise<void> {
     if (!this.state.current() || this.loading()) return;
-    this.loading.set(true);
-    // A provider being created is waited for: its id changes, and the answer is for the new one.
-    await this.state.created();
-    this.loading.set(false);
+    // A draft being created is waited for: its id changes, and the answer is for the new one.
+    if (this.state.selectedId() === DRAFT_PROVIDER) {
+      this.loading.set(true);
+      const stored = await this.state.created();
+      this.loading.set(false);
+      // The user went to another provider meanwhile: nothing is asked for that one.
+      if (this.state.selectedId() !== (stored ?? DRAFT_PROVIDER)) return;
+    }
     const provider = this.state.current();
     if (!provider) return;
     const { address } = providerAddress(provider.baseUrl);
