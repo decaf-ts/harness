@@ -1,9 +1,9 @@
 /**
  * @module harness-voice/ui/transport/voice.client
  * @description HTTP client of the voice plugin UI.
- * @summary The mic button asks `GET /voice/status`, toggles with `POST /voice/start`,
- * `POST /voice/stop` and `POST /voice/cancel`. The transcript text comes only in the answer
- * of a stop and is inserted straight into the composer: it is never kept in a store.
+ * @summary The mic button asks `GET /voice/status` and the settings, and sends the pieces to
+ * `POST /voice/transcriptions`. The transcript goes straight into the composer: it is never kept
+ * in a store.
  */
 import { InjectionToken, inject } from "@angular/core";
 import { HarnessError } from "@decaf-ts/harness/shared";
@@ -20,10 +20,9 @@ import type { VoiceSettings, VoiceStatusView } from "../../shared/models/VoiceSe
  */
 export interface VoiceTransport {
   status(): Promise<VoiceStatusView>;
-  start(): Promise<VoiceStatusView>;
-  /** Stops the recording; `id` names the one this caller started, and a stale id refuses. */
-  stop(id?: string): Promise<string>;
-  cancel(): Promise<void>;
+  settings(): Promise<VoiceSettings>;
+  /** The text of one piece: base64 of 16 kHz mono PCM16. */
+  transcribe(pcm: string, signal?: AbortSignal): Promise<{ text: string; engine: string }>;
 }
 
 /** Overrides the transport of the mic button; optional, so the seat inputs build the default. */
@@ -93,38 +92,10 @@ export class VoiceClient implements VoiceTransport, VoiceSettingsTransport {
 
   /**
    * @description Reports the dictation status
-   * @return {Promise<VoiceStatusView>} phase, availability and the running recording.
+   * @return {Promise<VoiceStatusView>} the engines and the limits.
    */
   async status(): Promise<VoiceStatusView> {
     return this.call<VoiceStatusView>("GET", "status");
-  }
-
-  /**
-   * @description Starts one recording
-   * @return {Promise<VoiceStatusView>} the status right after the recording started.
-   */
-  async start(): Promise<VoiceStatusView> {
-    return this.call<VoiceStatusView>("POST", "start");
-  }
-
-  /**
-   * @description Stops the recording and answers its transcript text
-   * @summary `id` names the recording this caller started; a stop without one keeps the old
-   * behaviour.
-   * @param {string} [id] - id of the recording, as the start answer carried it.
-   * @return {Promise<string>} the transcript text, possibly empty.
-   */
-  async stop(id?: string): Promise<string> {
-    const answer = await this.call<{ text: string }>("POST", "stop", id ? { id } : undefined);
-    return answer.text;
-  }
-
-  /**
-   * @description Cancels the recording without a transcript
-   * @return {Promise<void>} resolves once the server handed the cancellation over.
-   */
-  async cancel(): Promise<void> {
-    await this.call<{ cancelled: boolean }>("POST", "cancel");
   }
 
   settings(): Promise<VoiceSettings> {

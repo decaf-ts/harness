@@ -9,8 +9,7 @@ import { RamAdapter } from "@decaf-ts/core/ram";
 import { ExternalInstallerService } from "../../../../src/backend/core/externals";
 import { VoiceHealthController } from "../../src/backend/http/VoiceHealthController.js";
 import { VoiceHealthService } from "../../src/backend/services/VoiceHealthService.js";
-import { VoiceService } from "../../src/backend/services/VoiceService.js";
-import { VoiceSettingsService } from "../../src/backend/services/VoiceSettingsService.js";
+import { captureEnvironment } from "../../src/backend/engines/for-os.js";
 import { resetVoiceServices } from "./support.js";
 
 jest.mock(
@@ -142,18 +141,17 @@ describe("voice health", () => {
     const before = process.env["PATH"];
     resetVoiceServices();
     attach(host(release(0)).request);
-    // The capture environment starts from the real PATH, which may hold an ffmpeg.
+    // The environment starts from the real PATH, which may hold an ffmpeg.
     process.env["PATH"] = join(home, "empty");
-    const voice = new VoiceService();
+    const environment = captureEnvironment();
     try {
-      await voice.attach(new VoiceSettingsService());
-      expect((await voice.status()).engineAvailable).toBe(false);
+      expect((await ffmpegRow()).ok).toBe(false);
       await health.fix("ffmpeg");
       await settled();
-      expect((await voice.status()).engineAvailable).toBe(true);
+      expect((await ffmpegRow()).ok).toBe(true);
+      expect(environment["PATH"]).toContain(join(home, "externals"));
       expect(process.env["PATH"]).toBe(join(home, "empty"));
     } finally {
-      await voice.dispose();
       process.env["PATH"] = before;
     }
   });

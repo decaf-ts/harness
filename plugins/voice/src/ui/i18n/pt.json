@@ -32,12 +32,17 @@
     "mic": {
       "panel": "Microfone",
       "idle": "Gravar uma mensagem",
-      "preparing": "Preparando o modelo de reconhecimento…",
-      "recording": "Gravando — pressione de novo para transcrever",
+      "live": "Gravando",
       "transcribing": "Transcrevendo…",
       "off": "O ditado por voz está desativado",
-      "busy": "Uma gravação está em curso em outra aba",
-      "error": "Falha de voz"
+      "error": "Falha de voz",
+      "cancel": "Cancelar gravação",
+      "stop": "Parar gravação",
+      "wave": "Volume da voz",
+      "insertHere": "Inserir aqui",
+      "kept": "O texto foi guardado: outra conversa está aberta",
+      "missed": "Trechos não transcritos: {count}",
+      "engine": "transcrito por {engine}"
     },
     "engine": {
       "noModel": "O modelo não está instalado",

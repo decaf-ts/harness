@@ -1,10 +1,24 @@
 <span [class]="resolvedTheme().root" [attr.data-uid]="uid()" data-testid="voice-mic-button">
-  <ngx-decaf-chat-mic-button
-    [disabled]="disabled()"
-    [recording]="recording()"
-    [label]="label()"
-    [theme]="buttonTheme()"
-    [uid]="uid()"
-    (toggleEvent)="handleToggle()"
-  />
+  @if (recording()) {
+    <ngx-decaf-harness-voice-capture-bar [level]="level" (cancelEvent)="cancel()" (stopEvent)="stop()" />
+  } @else if (transcribing()) {
+    <ngx-decaf-button type="button" fill="clear" color="medium" shape="round" [className]="resolvedTheme().busy"
+      [ariaLabel]="'voice.mic.transcribing' | translate" [attr.title]="'voice.mic.transcribing' | translate"
+      data-testid="voice-mic-busy">
+      <span [class]="resolvedTheme().busyBars" aria-hidden="true">
+        @for (bar of busyBars; track $index) {
+          <i [class]="resolvedTheme().busyBar + ' ' + bar.height" [style.animationDelay.ms]="bar.delay"
+            [attr.data-pulse]="still ? null : ''"></i>
+        }
+      </span>
+    </ngx-decaf-button>
+  } @else if (held() !== null) {
+    <ngx-decaf-button type="button" fill="outline" color="primary" size="small" [className]="resolvedTheme().insert"
+      [attr.title]="label()" data-testid="voice-mic-insert" (clickEvent)="insertHeld()">
+      {{ "voice.mic.insertHere" | translate }}
+    </ngx-decaf-button>
+  } @else {
+    <ngx-decaf-chat-mic-button [disabled]="disabled()" [label]="label()" [uid]="uid()" (toggleEvent)="start()" />
+  }
+  <span class="sr-only" role="status">{{ announcement() }}</span>
 </span>

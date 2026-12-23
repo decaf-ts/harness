@@ -2,30 +2,29 @@
 
 `<ngx-decaf-harness-voice-mic-button>` (`DcfHarnessVoiceMicButtonComponent`): the working
 microphone button the voice plugin puts in the composer microphone seat
-(`chat-region.composer.microphone`, host `harness-workspace-chat`). It wraps
-`ngx-decaf-chat-mic-button` (`@harness/agent`), which is always disabled when no plugin fills
-the seat.
+(`chat-region.composer.microphone`, host `harness-workspace-chat`). Idle, it is
+`ngx-decaf-chat-mic-button` (`@harness/agent`); recording, the `capture-bar`; transcribing, four
+small bars.
 
 ## Behaviour
 
-- Polls `GET /voice/status` once a second; the phase, the `enabled` flag, the engine
-  availability and the shortcut key all come from that answer.
-- Click (or the configured key) starts the recording; the next click (or the next press, or
-  the release of a key held down for at least 500 ms) stops it and puts the transcript in the
-  composer at the caret through `DcfHarnessComposerInsertService` (`@harness/ui`). The message
-  is never sent.
-- Escape cancels a recording, also while it is still starting.
-- The key listener is a capture listener on `document`, owned by this component: it dies with
-  it, so no conversation on the screen means no listener. Events from the button itself are
-  left to its click, so a shortcut of `Space` does not double-fire.
-- The tooltip is the accessible name: the phase, or `voice.mic.error` plus the failure reason.
-- The transcript text is never stored: it goes to the composer and to `transcriptEvent`.
+- Asks `GET /voice/status` when drawn, before each recording and after a change of the settings.
+- A press or the configured key records the microphone of the browser (`DictationRun`); the next
+  press, a press on the row, the release of a key held 500 ms or more, silence or the longest
+  duration end it. A key let go while the microphone is still opening cancels.
+- Escape cancels, also while the text is produced; an open dialog, menu or list keeps Escape.
+- While it records it sets `workspaceComposerMicExpanded`, so the chat hides its other controls.
+- The text goes where the caret was (`DcfHarnessComposerInsertService`). With another
+  conversation open it is kept and the button is "Insert here". The message is never sent.
+- The tooltip is the accessible name: why it is off or failed, the parts missed, or the engine
+  that answered in place of the first choice of "Automatic". A live region says the state.
+- The key listener is a capture listener on `document`, owned by this component.
 
 ## Inputs
 
 `apiBaseUrl`, `apiToken` (both forwarded by the seat), `className`, `uid`, `locale`,
-`refreshing`, `enableDarkMode`, `theme` (slots `root`, `recording`, `transcribing`; the live
-states are merged into the chat button's `theme.enabled` slot).
+`refreshing`, `enableDarkMode`, `theme` (slots `root`, `busy`, `busyBars`, `busyBar`, `insert`).
+Output: `transcriptEvent`, the text of each recording.
 
-Spec: `mic-button.component.spec.ts`. The states of the disabled button without the plugin are
-proved in the chat component spec (`harness-workspace-chat.component.spec.ts`).
+Spec: `mic-button.component.spec.ts`. The row and the disabled button without the plugin are
+proved in `harness-workspace-chat.component.spec.ts`.

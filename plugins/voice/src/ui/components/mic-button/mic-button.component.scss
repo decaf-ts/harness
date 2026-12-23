@@ -1,2 +1,16 @@
-// The wrapper adds no box of its own: the chat mic button keeps its layout. The live states
-// are classes of the theme map, applied through the button's `theme.enabled` slot.
+// Utilities cannot declare @keyframes: the small bars of the busy button pulse through the data
+// attribute, which the component sets only when motion is welcome.
+[data-pulse] {
+  animation: dcf-voice-pulse 900ms ease-in-out infinite;
+}
+
+@keyframes dcf-voice-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.4);
+  }
+
+  50% {
+    transform: scaleY(1);
+  }
+}

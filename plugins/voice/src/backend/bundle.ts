@@ -1,11 +1,10 @@
 /**
  * @module harness-voice/backend/bundle
  * @description Bundle registration of the voice plugin.
- * @summary Registers the settings row, the controllers, the health list and the dictation service, and hands
+ * @summary Registers the settings row, the controllers, the health list and the status service, and hands
  * the encrypted secret store of the host to the settings service. Every registration is
- * pushed through `ctx.effect`, so disabling the plugin unwinds it and ends any recording.
+ * pushed through `ctx.effect`, so disabling the plugin unwinds it.
  */
-import { Logging } from "@decaf-ts/logging";
 import { defineBundle } from "@decaf-ts/integrations/plugins/sdk";
 import { expose } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
@@ -51,8 +50,7 @@ interface InstallerCapableContext extends PluginContext {
 /**
  * @description Voice harness bundle
  * @summary Registers the `VoiceSettings` model, the `/voice` controllers, the install plans of FFmpeg, the engines, the
- * models and the graphics packs, the transcription of pieces and the `harness-voice` service. The service is disposed on disable, which cancels a recording and
- * releases the engine.
+ * models and the graphics packs, the transcription of pieces and the `harness-voice` service of the status.
  * @const voiceBundle
  * @category Plugins
  */
@@ -85,16 +83,7 @@ export const voiceBundle = defineBundle({
     });
     const voice = Service.get<VoiceService>("harness-voice");
     voice.describeWith((row) => transcription.describe(row));
-    ctx.effect(() => {
-      void voice.dispose();
-    });
-    // The attach runs outside the synchronous register; a failed probe never blocks the boot,
-    // and a failure of the attach itself is logged, never an unhandled rejection.
-    voice.attach(settings).catch((error: unknown) => {
-      Logging.for("HarnessVoicePlugin").warn("The voice service failed to attach", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    });
+    voice.attach(settings);
   },
 });
 

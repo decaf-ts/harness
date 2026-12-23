@@ -20,7 +20,7 @@ export const VOICE_SETTINGS_ID = "voice";
 
 /** Upper bound of a recording, in seconds. */
 export const VOICE_MAX_SECONDS_LIMIT = 600;
-/** Longest recording `@decaf-ts/for-os` takes, in seconds: the old recording routes stop there. */
+/** Longest recording `@decaf-ts/for-os` takes, in seconds. */
 export const VOICE_FOR_OS_MAX_SECONDS = 29;
 /** Lower bound of a recording, in seconds. */
 export const VOICE_MIN_SECONDS_LIMIT = 2;
@@ -244,9 +244,6 @@ export function voiceLanguageOptions(): { value: VoiceLanguage; text: string }[]
   ];
 }
 
-/** Phase of the dictation service, as the mic button and the status route report it. */
-export type VoicePhase = "idle" | "preparing" | "recording" | "transcribing";
-
 /** An engine that can turn speech into text; `browser` never sends the audio to the server. */
 export type VoiceEngineId = Exclude<VoiceBackend, "auto">;
 
@@ -276,19 +273,4 @@ export interface VoiceStatusView {
   };
   /** Keyboard key that starts and ends a recording, as a `KeyboardEvent.code` name. */
   readonly shortcut: string;
-  /** Phase of the dictation service. */
-  readonly phase: VoicePhase;
-  /** Whether the recording engine of this machine could be loaded (`@decaf-ts/for-os` present). */
-  readonly engineAvailable: boolean;
-  /** Why the engine is unavailable, or the diagnostic of the last failure; absent when fine. */
-  readonly detail?: string;
-  /** The running recording, or `null`. */
-  readonly recording: { readonly startedAt: number; readonly maxSeconds: number } | null;
-  /** Whether a recording ended by the limit and still holds its text for the next stop. */
-  readonly hasPendingText: boolean;
-  /**
-   * Id of the live recording, or of the pending text of one that ended by the cap; `null`
-   * when nothing is recorded and no text waits. A stop that names another id refuses.
-   */
-  readonly recordingId: string | null;
 }

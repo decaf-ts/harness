@@ -32,12 +32,17 @@
     "mic": {
       "panel": "Microphone",
       "idle": "Record a message",
-      "preparing": "Preparing the recognition model…",
-      "recording": "Recording — press again to transcribe",
+      "live": "Recording",
       "transcribing": "Transcribing…",
       "off": "Voice dictation is off",
-      "busy": "A recording is running in another tab",
-      "error": "Voice failed"
+      "error": "Voice failed",
+      "cancel": "Cancel recording",
+      "stop": "Stop recording",
+      "wave": "Level of the voice",
+      "insertHere": "Insert here",
+      "kept": "The text was kept: another conversation is open",
+      "missed": "Parts not transcribed: {count}",
+      "engine": "transcribed by {engine}"
     },
     "engine": {
       "noModel": "The model is not installed",

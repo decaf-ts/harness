@@ -1,0 +1,19 @@
+<!-- The row is a mouse shortcut of the stop button, which the keyboard reaches. -->
+<div [class]="theme.row" data-testid="voice-capture-bar" (click)="handleRow($event)">
+  <ngx-decaf-button type="button" fill="clear" color="medium" shape="round" [className]="theme.button"
+    [ariaLabel]="'voice.mic.cancel' | translate" [attr.title]="'voice.mic.cancel' | translate"
+    data-testid="voice-capture-cancel" (clickEvent)="cancelEvent.emit()">
+    <ngx-decaf-icon name="x" [size]="18" />
+  </ngx-decaf-button>
+  <svg [class]="theme.wave" viewBox="0 0 640 40" preserveAspectRatio="none" role="img" [attr.aria-label]="'voice.mic.wave' | translate">
+    @for (bar of bars(); track $index) {
+      <line [attr.x1]="$index * 8 + 4" [attr.x2]="$index * 8 + 4" [attr.y1]="20 - bar" [attr.y2]="20 + bar"
+        stroke="currentColor" stroke-width="3" stroke-linecap="round" [attr.opacity]="0.25 + $index / 120" />
+    }
+  </svg>
+  <ngx-decaf-button type="button" fill="clear" color="medium" shape="round" [className]="theme.button"
+    [ariaLabel]="'voice.mic.stop' | translate" [attr.title]="'voice.mic.stop' | translate"
+    data-testid="voice-capture-stop" (clickEvent)="stopEvent.emit()">
+    <ngx-decaf-icon name="player-stop" [size]="18" />
+  </ngx-decaf-button>
+</div>

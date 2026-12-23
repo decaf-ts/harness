@@ -1,38 +1,32 @@
 /**
  * @module harness-voice/backend/engines/for-os
- * @description The recording engine over `@decaf-ts/for-os` — the only file of the plugin that imports it.
+ * @description The light model of `@decaf-ts/for-os` — the only file of the plugin that imports it.
  * @summary The package is an optional peer: `loadVoiceModule()` answers `null` when it is absent, and the
- * service reports what to install instead of failing the plugin. The `Config` object of for-os is built in
+ * caller reports what to install instead of failing the plugin. The `Config` object of for-os is built in
  * code: `parseConfig` would read `VOICE_*` variables and a `voice.config.json` of the current folder, and
- * neither may reach a recording. The hotkey service, the clipboard paste and the tool routing of for-os are
- * never started: this engine calls one for-os engine (`native` or `remote`) directly.
+ * neither may reach a transcription. Only the transcription of a file is used: nothing here opens a
+ * microphone, starts the hotkey service, pastes or routes tools.
  */
-import type {
-  Config,
-  EngineContext,
-  RecordingSession,
-  VoiceEngine as ForOsVoiceEngine,
-} from "@decaf-ts/for-os/voice";
+import type { Config, RecordingSession } from "@decaf-ts/for-os/voice";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { VoiceError, VoiceTranscriptionError } from "../../shared/errors.js";
 import { toWav } from "./wav.js";
 import { installedFfmpegDirectory } from "../install/ffmpeg.js";
-import type { VoiceEngine, VoiceEngineAvailability, VoiceEngineSession } from "./contract.js";
 import {
   VOICE_FOR_OS_MAX_SECONDS,
   type VoiceBackend,
   type VoiceLanguage,
 } from "../../shared/models/VoiceSettings.js";
 
-/** What the service resolved from the settings row for one engine instance. */
+/** What the settings row gives the for-os configuration. */
 export interface VoiceEngineInput {
   /** Recognition backend: a local model, or an OpenAI-compatible endpoint. */
   readonly backend: VoiceBackend;
   /** Language hint; `auto` is absent from the for-os configuration. */
   readonly language: VoiceLanguage;
-  /** Capture device; empty is the default microphone. */
+  /** Capture device of the configuration; for-os opens none here. */
   readonly device: string;
   /** Recognition vocabulary hints. */
   readonly keywords: readonly string[];
@@ -69,13 +63,13 @@ export function loadVoiceModule(): Promise<ForOsVoiceModule | null> {
 }
 
 /**
- * @description Builds the environment a capture command runs with
- * @summary Only what the microphone capture needs: the lookup path, the home and locale
+ * @description Builds the environment the commands of for-os run with
+ * @summary Only what such a command needs: the lookup path, the home and locale
  * directories and the audio servers. The variables of the harness and of the model providers
- * never reach the capture process. The folder of an installed FFmpeg is added after the
+ * never reach the child process. The folder of an installed FFmpeg is added after the
  * lookup path, read on each use: an engine built before the install finds it.
  * @param {NodeJS.ProcessEnv} [source] - environment to pick from; the process environment by default.
- * @return {NodeJS.ProcessEnv} the scrubbed capture environment.
+ * @return {NodeJS.ProcessEnv} the scrubbed environment.
  * @function captureEnvironment
  */
 export function captureEnvironment(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
@@ -128,129 +122,6 @@ export function buildForOsConfig(input: VoiceEngineInput): Config {
     if (input.key) config.apiKey = input.key;
   }
   return config;
-}
-
-/**
- * @description Creates the recording engine over `@decaf-ts/for-os`
- * @summary Wraps one for-os engine (`native` or `remote`, chosen by the backend of `input`)
- * in the harness {@link VoiceEngine} contract. `prepare()` downloads the local model on the
- * first use; `stop()` answers the transcript text; `cancel()` flushes and cleans without
- * transcribing; `dispose()` ends a recording the service did not end itself.
- * @param {VoiceEngineInput} input - the resolved settings of this instance.
- * @param {() => Promise<ForOsVoiceModule | null>} [loader] - seam of the module resolution;
- * tests inject a fake module or `null` for an absent package.
- * @return {VoiceEngine} the engine, whatever the availability of the package (reported by `available()`).
- * @function createForOsEngine
- */
-export function createForOsEngine(
-  input: VoiceEngineInput,
-  loader: () => Promise<ForOsVoiceModule | null> = loadVoiceModule
-): VoiceEngine {
-  const config = buildForOsConfig(input);
-  const platform = process.platform;
-  const environment = captureEnvironment();
-  // Built lazily, once per engine instance: importing for-os is allowed to fail, and the
-  // module answers null then. The for-os engine face is created once and kept, so its
-  // `prepare()` (the model download) is paid one time while this engine is alive.
-  let facePromise: Promise<{ face: ForOsVoiceEngine; context: EngineContext } | null> | null = null;
-  const engine = async (): Promise<{ face: ForOsVoiceEngine; context: EngineContext } | null> => {
-    facePromise ??= loader().then((module) => {
-      if (!module) {
-        // Not kept: the package may be installed before the next probe.
-        facePromise = null;
-        return null;
-      }
-      const face = module.createEngine(config.engine);
-      const context = module.createEngineContext(
-        config,
-        platform,
-        environment,
-        module.createRuntime(platform, environment)
-      );
-      return { face, context };
-    });
-    return facePromise;
-  };
-  // The recording this engine started and nobody ended yet; `dispose()` closes it.
-  let live: { raw: RecordingSession } | null = null;
-
-  const end = async (
-    session: VoiceEngineSession,
-    raw: RecordingSession,
-    keep: boolean
-  ): Promise<string> => {
-    const face = await engine();
-    if (!face) throw new Error("The recording engine disappeared while recording");
-    let text = "";
-    try {
-      await face.face.stop(face.context, raw);
-      if (keep) {
-        const transcript = await face.face.transcript(face.context, raw);
-        text = transcript.text;
-      }
-    } finally {
-      // The temporary recording goes on every path, a failed transcription included.
-      await face.face.cleanup(face.context, raw);
-    }
-    return text;
-  };
-
-  return {
-    id: "for-os",
-    label: "for-os voice",
-    async available(): Promise<VoiceEngineAvailability> {
-      const face = await engine();
-      if (!face) {
-        return {
-          available: false,
-          detail: "The recording engine package @decaf-ts/for-os is not installed on this machine",
-        };
-      }
-      try {
-        const availability = await face.face.probe(face.context);
-        return { available: availability.available, detail: availability.detail };
-      } catch (error: unknown) {
-        return {
-          available: false,
-          detail: error instanceof Error ? error.message : String(error),
-        };
-      }
-    },
-    async prepare(): Promise<void> {
-      const face = await engine();
-      if (!face) throw new Error("The recording engine package @decaf-ts/for-os is not installed on this machine");
-      await face.face.prepare(face.context);
-    },
-    async start(): Promise<VoiceEngineSession> {
-      const face = await engine();
-      if (!face) throw new Error("The recording engine package @decaf-ts/for-os is not installed on this machine");
-      const raw = await face.face.start(face.context);
-      live = { raw };
-      return { startedAt: raw.startedAt };
-    },
-    async stop(session: VoiceEngineSession): Promise<string> {
-      const face = await engine();
-      if (!face || !live || live.raw.startedAt !== session.startedAt) return "";
-      const raw = live.raw;
-      live = null;
-      return end(session, raw, true);
-    },
-    async cancel(session?: VoiceEngineSession): Promise<void> {
-      if (!live) return;
-      if (session && live.raw.startedAt !== session.startedAt) return;
-      const raw = live.raw;
-      live = null;
-      const face = await engine();
-      if (!face) return;
-      await face.face.stop(face.context, raw).catch(() => undefined);
-      await face.face.cleanup(face.context, raw).catch(() => undefined);
-    },
-    async dispose(): Promise<void> {
-      await this.cancel();
-      const face = await engine();
-      await face?.face.dispose();
-    },
-  };
 }
 
 /**
