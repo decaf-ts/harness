@@ -34,7 +34,7 @@
           "invalid": "Informe um endereço http:// ou https:// válido, sem usuário, query ou fragmento."
         },
         "byKey": "Por chave",
-        "heading": "Configurações de modelos",
+        "heading": "Provedores",
         "intro": "Gerencie seus próprios provedores de modelos. Depois de configurados, podem ser escolhidos no chat.",
         "refresh": "Atualizar provedores",
         "newProvider": "Novo provedor",

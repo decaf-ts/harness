@@ -431,6 +431,20 @@ select,
   border-color: var(--dcf-harness-color-success);
 }
 
+// The open list of a library select: never narrower than its field, and as wide as its longest option up to 24rem,
+// so a select in a narrow control stays readable. The library gives it the width of the field and has no option for
+// this. In a settings row the control is at the right of the card: there it grows to the left.
+ngx-decaf-select [role="combobox"] ~ div:has(> [role="listbox"]) {
+  width: max-content;
+  min-width: 100%;
+  max-width: max(100%, 24rem);
+}
+
+[data-testid="settings-item"] ngx-decaf-select [role="combobox"] ~ div:has(> [role="listbox"]) {
+  right: 0;
+  left: auto;
+}
+
 input::placeholder,
 textarea::placeholder {
   color: var(--dcf-harness-fg-muted);

@@ -31,10 +31,20 @@ describe("DcfHarnessSettingsRowsComponent", () => {
       fixture.detectChanges();
       expect(drawn()).toHaveLength(count);
     });
-  const scroll = async (): Promise<void> => {
-    root
-      .querySelector("ion-infinite-scroll")!
-      .dispatchEvent(new CustomEvent("ionInfinite", { detail: {} }));
+  const scroller = (): HTMLElement => root.querySelector<HTMLElement>('[data-testid="settings-rows-scroller"]')!;
+  /** jsdom has no layout: the box shows 400px of rows of 40px, and is scrolled to its end. */
+  const layout = (): void => {
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this === scroller() ? 400 : 50;
+    });
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(400);
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(() => drawn().length * 40);
+  };
+  const scroll = async (target: EventTarget = scroller()): Promise<void> => {
+    scroller().scrollTop = scroller().scrollHeight - 400;
+    // The element finds its scroll host on its own turn.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    target.dispatchEvent(new Event("scroll"));
   };
 
   beforeEach(() => {
@@ -42,40 +52,67 @@ describe("DcfHarnessSettingsRowsComponent", () => {
       imports: [HostComponent],
       providers: [provideTranslateService(), provideRouter([])],
     });
-    // The Ionic element is not upgraded in jsdom.
-    (HTMLElement.prototype as unknown as { complete: () => void }).complete = () => undefined;
     fixture = TestBed.createComponent(HostComponent);
     root = fixture.nativeElement as HTMLElement;
-    document.body.appendChild(root);
+    // The page scrolls too, as in the application.
+    const page = document.body.appendChild(document.createElement("ion-content"));
+    page.appendChild(root);
+    layout();
   });
 
   afterEach(() => {
     fixture.destroy();
-    root.remove();
-    delete (HTMLElement.prototype as unknown as { complete?: () => void }).complete;
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
   });
 
   it("draws one page and the next ones as it is scrolled, each row once", async () => {
-    await until(50);
+    await until(40);
     await scroll();
-    await until(100);
+    await until(80);
     await scroll();
     await until(120);
     expect(new Set(drawn().map((row) => row.textContent)).size).toBe(120);
     expect(root.querySelector("ion-infinite-scroll")).toBeNull();
   });
 
-  it("shows a change of a row in place, with the focus and the pages kept", async () => {
-    await until(50);
+  it("follows the scroll of its own box, never the one of the page", async () => {
+    await until(40);
+    expect(root.querySelector("ion-infinite-scroll")!.closest("ion-content, .ion-content-scroll-host")).toBe(scroller());
+    await scroll(document.querySelector("ion-content")!);
+    await scroll(document);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fixture.detectChanges();
+    expect(drawn()).toHaveLength(40);
     await scroll();
-    await until(100);
-    const button = drawn()[70].querySelector("button")!;
+    await until(80);
+  });
+
+  it("holds the wheel at its end only while the rows overflow", async () => {
+    await until(40);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(scroller().classList).toContain("overscroll-contain");
+    });
+    fixture.componentInstance.rows.set(rowsOf(3));
+    await until(3);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(scroller().classList).not.toContain("overscroll-contain");
+    });
+  });
+
+  it("shows a change of a row in place, with the focus and the pages kept", async () => {
+    await until(40);
+    await scroll();
+    await until(80);
+    const button = drawn()[60].querySelector("button")!;
     button.focus();
-    fixture.componentInstance.rows.update((rows) => rows.map((row) => (row.id === 70 ? { ...row, on: true } : row)));
+    fixture.componentInstance.rows.update((rows) => rows.map((row) => (row.id === 60 ? { ...row, on: true } : row)));
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(drawn()).toHaveLength(100);
-    expect(drawn()[70].textContent).toContain("70 true");
+    expect(drawn()).toHaveLength(80);
+    expect(drawn()[60].textContent).toContain("60 true");
     expect(document.activeElement).toBe(button);
   });
 
@@ -84,8 +121,10 @@ describe("DcfHarnessSettingsRowsComponent", () => {
     await until(3);
     // Asked in the same turn the rows change, before they are drawn.
     fixture.componentInstance.rows.set(rowsOf(200));
+    scroller().scrollTop = 80;
     fixture.componentInstance.list().restart();
-    await until(50);
+    await until(40);
+    expect(scroller().scrollTop).toBe(0);
     fixture.componentInstance.list().showAll();
     await until(200);
   });

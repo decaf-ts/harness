@@ -192,6 +192,12 @@ describe("commands section of the settings", () => {
     transport.list.mockResolvedValue({ commands: [], diagnostics: [] });
     const select = (): HTMLElement => find("ngx-decaf-select")!;
     expect(select().textContent!.trim()).toBe("User");
+    select().querySelector<HTMLElement>('[role="combobox"]')!.click();
+    await settle();
+    // What the width rule of `global.scss` reaches: the open list, beside the field it opens from.
+    expect(all('ngx-decaf-select [role="combobox"] ~ div:has(> [role="listbox"])')).toHaveLength(1);
+    select().querySelector<HTMLElement>('[role="combobox"]')!.click();
+    await settle();
     await pick(select(), "Repo");
     expect(transport.list).toHaveBeenLastCalledWith("project", "w1");
     expect(texts()).toEqual(["Commands 0", "Installed 0"]);

@@ -3,7 +3,7 @@
  * @description Infinite list of rows in the settings.
  * @summary The library list, type `infinite`, around rows the caller draws. The list only decides how many
  * rows are on screen: the caller draws them from its own live data, so a switch or a test result never makes
- * the list read again and the focus stays where it is.
+ * the list read again and the focus stays where it is. The rows scroll in a box of their own, never with the page.
  */
 import {
   ChangeDetectionStrategy,
@@ -11,11 +11,13 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
   input,
   model,
+  signal,
   untracked,
   viewChild,
 } from "@angular/core";
@@ -49,6 +51,7 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly injector = inject(Injector);
+  private readonly scroller = viewChild.required<ElementRef<HTMLElement>>("scroller");
   private readonly list = viewChild.required(DcfListComponent);
 
   /** Theme override, merged one level over the default slots. */
@@ -61,11 +64,12 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
   readonly rows = input.required<readonly object[]>();
   protected readonly data = computed(() => [...this.rows()] as Record<string, unknown>[]);
   /**
-   * Rows of one page. The library loads the next page only on a scroll, so the first one has to be taller than
-   * the window: 50 rows of 45px pass the 2160px of a 4K screen.
-   * ponytail: a taller window would need the list to load until it overflows.
+   * Rows of one page. The library loads the next page only on a scroll, so the first one has to be taller than the
+   * scroller: 40 rows of the lowest kind (37px) pass its 75rem.
    */
-  protected readonly limit = 50;
+  protected readonly limit = 40;
+  /** Whether there are more rows than the scroller shows. A short list lets the wheel move the page. */
+  protected readonly overflowing = signal(false);
   /** Caller-provided classes, on the library list. */
   readonly className = input("");
   /** Unique component instance id. */
@@ -83,6 +87,12 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
   );
 
   constructor() {
+    afterRenderEffect(() => {
+      this.rows();
+      this.count();
+      const { scrollHeight, clientHeight } = this.scroller().nativeElement;
+      this.overflowing.set(scrollHeight > clientHeight);
+    });
     effect(() => {
       const isDark = this.enableDarkMode() && this.mediaService.isDarkModeSignal();
       untracked(() =>
@@ -91,10 +101,16 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
     });
   }
 
-  /** Goes back to the first page, for rows that are not the ones it was opened with. */
+  /** Goes back to the first page and to the top, for rows that are not the ones it was opened with. */
   restart(): void {
     // The rows just changed: they reach the list with the next render.
-    afterNextRender(() => void this.list().handleRefresh(), { injector: this.injector });
+    afterNextRender(
+      () => {
+        this.scroller().nativeElement.scrollTop = 0;
+        void this.list().handleRefresh();
+      },
+      { injector: this.injector }
+    );
   }
 
   /** Draws every row, such as to show one just added at the end. */
