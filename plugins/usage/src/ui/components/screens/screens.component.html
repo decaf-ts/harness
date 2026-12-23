@@ -1,0 +1,5 @@
+@let error = failed() ? ("harness.ai.usage.error" | translate) : null;
+<div [class]="resolvedTheme().root + ' ' + className()">
+  <ngx-decaf-harness-usage-attribution [rows]="rows()" [loading]="loading()" [error]="error" />
+  <ngx-decaf-harness-usage-summary [rows]="rows()" [loading]="loading()" [error]="error" />
+</div>

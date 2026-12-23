@@ -72,8 +72,7 @@
         "tab": "Uso",
         "tokensIn": "entrada",
         "tokensOut": "saída",
-        "tokensShort": "tokens",
-        "attributionTable": "Custo por projeto e modelo"
+        "tokensShort": "tokens"
       }
     }
   }

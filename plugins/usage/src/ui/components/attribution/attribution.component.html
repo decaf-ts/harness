@@ -1,494 +1,404 @@
-<section [class]="theme.root" data-testid="usage-cost-page">
-  <header [class]="theme.head">
-    <div>
-      <h1 [class]="theme.title">{{ 'harness.ai.usage.title' | translate }}</h1>
-      <p [class]="theme.subtitle">{{ 'harness.ai.usage.costSubtitle' | translate }}</p>
+@let slots = resolvedTheme();
+<div [class]="slots.root + ' ' + className()" data-testid="usage-cost-page">
+  <div [ngClass]="slots.header">
+    <ngx-decaf-card-description content="harness.ai.usage.costSubtitle" [translatable]="true" [className]="slots.intro" />
+    <div [ngClass]="slots.actions">
+      <div
+        [ngClass]="slots.group"
+        role="group"
+        [attr.aria-label]="'harness.ai.usage.exportHint' | translate"
+        data-testid="usage-export"
+      >
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          data-testid="usage-export-csv"
+          [disabled]="!rows().length"
+          (clickEvent)="handleExport('csv')"
+        >
+          {{ "harness.ai.usage.exportCsv" | translate }}
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          data-testid="usage-export-json"
+          [disabled]="!rows().length"
+          (clickEvent)="handleExport('json')"
+        >
+          {{ "harness.ai.usage.exportJson" | translate }}
+        </ngx-decaf-button>
+      </div>
+      <ngx-decaf-badge color="light" data-testid="usage-cost-calls">
+        {{ count(rows().length) }} {{ "harness.ai.usage.calls" | translate }}
+      </ngx-decaf-badge>
     </div>
-    <span [class]="theme.spacer"></span>
-    <div
-      [class]="theme.exportGroup"
-      role="group"
-      [attr.aria-label]="'harness.ai.usage.export' | translate"
-      data-testid="usage-export"
-    >
-      <span [class]="theme.exportLabel" data-slot="export-label" [title]="'harness.ai.usage.exportHint' | translate">
-        {{ 'harness.ai.usage.export' | translate }}
-      </span>
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.exportButton"
-        data-testid="usage-export-csv"
-        [disabled]="!rows().length"
-        (clickEvent)="exportUsage('csv')"
-      >
-        {{ 'harness.ai.usage.exportCsv' | translate }}
-      </ngx-decaf-button>
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.exportButton"
-        data-testid="usage-export-json"
-        [disabled]="!rows().length"
-        (clickEvent)="exportUsage('json')"
-      >
-        {{ 'harness.ai.usage.exportJson' | translate }}
-      </ngx-decaf-button>
-    </div>
-    <span [class]="theme.calls" data-testid="usage-cost-calls"
-      >{{ count(totals().reduce(sum, 0)) }} {{ 'harness.ai.usage.calls' | translate }}</span
-    >
-  </header>
-
-  <nav
-    [class]="theme.chrome"
-    data-testid="usage-cost-chrome"
-    tabindex="0"
-    [attr.aria-label]="'harness.ai.usage.views' | translate"
-  >
-    @for (view of usageViews; track view) {
-      <span
-        [class]="view === 'overview' ? theme.tab + ' ' + theme.tabActive : theme.tab"
-        [attr.aria-current]="view === 'overview' ? 'page' : null"
-        [attr.data-testid]="'usage-cost-view-' + view"
-      >
-        {{ 'harness.ai.usage.view.' + view | translate }}
-      </span>
-    }
-    <span [class]="theme.spacer"></span>
-    <span [class]="theme.range" data-slot="range" data-testid="usage-cost-range">{{
-      'harness.ai.usage.lastDays' | translate
-    }}</span>
-  </nav>
-
-  @if (error()) {
-    <p [class]="theme.error" role="alert" aria-live="assertive">{{ error() }}</p>
-  }
-
-  <div [class]="theme.tiles" data-testid="usage-cost-tiles">
-    @for (total of totals(); track total.currency) {
-      <article [class]="theme.tile + ' p-[13px] px-[15px]'" [attr.data-testid]="'usage-cost-total-' + total.currency">
-        <p [class]="theme.tileLabel" data-slot="kpi-label">
-          {{ 'harness.ai.usage.total' | translate }} · {{ total.currency }}
-        </p>
-        <p [class]="theme.tileValue">{{ money(total.totalCost, total.currency) }}</p>
-        <p [class]="theme.tileSub" data-slot="kpi-sub">
-          {{ count(total.calls) }} {{ 'harness.ai.usage.calls' | translate }} ·
-          {{ count(total.inputTokens + total.outputTokens) }} tok
-        </p>
-      </article>
-    }
-    <article [class]="theme.tile + ' p-[13px] px-[15px]'" data-testid="usage-cost-tokens">
-      <p [class]="theme.tileLabel" data-slot="kpi-label">{{ 'harness.ai.usage.tokens' | translate }}</p>
-      <p [class]="theme.tileValue">{{ count(inTokens()) }} in / {{ count(outTokens()) }} out</p>
-      <p [class]="theme.tileSub" data-slot="kpi-sub">
-        {{ 'harness.ai.usage.cacheSavings' | translate }}: {{ count(cacheTokens()) }}
-      </p>
-    </article>
-    <article [class]="theme.tile + ' p-[13px] px-[15px]'" data-testid="usage-cost-avg">
-      <p [class]="theme.tileLabel" data-slot="kpi-label">{{ 'harness.ai.usage.costPerCall' | translate }}</p>
-      <p [class]="theme.tileValue">{{ avgCost() }}</p>
-      <p [class]="theme.tileSub" data-slot="kpi-sub">{{ 'harness.ai.usage.perCall' | translate }}</p>
-    </article>
-    <article [class]="theme.tile + ' p-[13px] px-[15px]'" data-testid="usage-cost-today">
-      <p [class]="theme.tileLabel" data-slot="kpi-label">{{ 'harness.ai.usage.today' | translate }}</p>
-      <p [class]="theme.tileValue">{{ money(todaySpend(), currency()) }}</p>
-      <p [class]="theme.tileSub" data-slot="kpi-sub">{{ 'harness.ai.usage.todayHint' | translate }}</p>
-    </article>
-    <article [class]="theme.tile + ' p-[13px] px-[15px]'" data-testid="usage-cost-mtd">
-      <p [class]="theme.tileLabel" data-slot="kpi-label">{{ 'harness.ai.usage.monthToDate' | translate }}</p>
-      <p [class]="theme.tileValue">{{ money(mtdSpend(), currency()) }}</p>
-      @if (budget(); as b) {
-        <p [class]="theme.tileSub" data-slot="kpi-sub">
-          {{ 'harness.ai.usage.budgetUsed' | translate }} {{ budgetPct() }}% · {{ money(b.limit, b.currency) }}
-        </p>
-      } @else {
-        <p [class]="theme.tileSub" data-slot="kpi-sub">{{ 'harness.ai.usage.monthToDateHint' | translate }}</p>
-      }
-    </article>
-    <article [class]="theme.tile + ' p-[13px] px-[15px]'" data-testid="usage-cost-cache-savings">
-      <p [class]="theme.tileLabel" data-slot="kpi-label">{{ 'harness.ai.usage.savedByCache' | translate }}</p>
-      <p [class]="theme.tileValue">{{ cacheHitRate() }}%</p>
-      <p [class]="theme.tileSub" data-slot="kpi-sub">
-        {{ 'harness.ai.usage.cacheTokens' | translate }}: {{ count(cacheTokens()) }}
-      </p>
-    </article>
-    <article [class]="theme.tile + ' p-[13px] px-[15px]'" data-testid="usage-cost-projected">
-      <p [class]="theme.tileLabel" data-slot="kpi-label">{{ 'harness.ai.usage.projected' | translate }}</p>
-      <p [class]="theme.tileValue">{{ money(projectedSpend(), currency()) }}</p>
-      <p [class]="theme.tileSub" data-slot="kpi-sub">{{ 'harness.ai.usage.projectedHint' | translate }}</p>
-    </article>
   </div>
 
-  @if (dailySeries().length) {
-    <div [class]="theme.grid" data-testid="usage-cost-trends">
-      <section [class]="theme.card" data-testid="usage-cost-daily-spend">
-        <header [class]="theme.cardHead">
-          <h2 [class]="theme.cardTitle">{{ 'harness.ai.usage.dailySpend' | translate }}</h2>
-          <span [class]="theme.spacer"></span>
-          <div
-            [class]="theme.seg"
-            role="group"
-            data-testid="usage-cost-breakdown"
-            [attr.aria-label]="'harness.ai.usage.breakdown' | translate"
-          >
-            @for (scope of breakdownScopes; track scope) {
-              <ngx-decaf-button
-                type="button"
-                [unstyled]="true"
-                [className]="
-                  breakdownScope() === scope ? theme.segButton + ' ' + theme.segButtonActive : theme.segButton
-                "
-                [attr.data-testid]="'usage-cost-scope-' + scope"
-                [ariaPressed]="breakdownScope() === scope"
-                (clickEvent)="setBreakdownScope(scope)"
-              >
-                {{ 'harness.ai.usage.scope.' + scope | translate }}
-              </ngx-decaf-button>
-            }
-          </div>
-          @if (dailyBudget() > 0 && breakdownScope() === 'day') {
-            <span [class]="theme.pill"
-              >{{ 'harness.ai.usage.budgetLine' | translate }} {{ money(dailyBudget(), currency()) }}/{{
-                'harness.ai.usage.day' | translate
-              }}</span
-            >
-          }
-        </header>
-        <div [class]="theme.cardBody">
-          <svg
-            [class]="theme.chartSvg"
-            viewBox="0 0 640 200"
-            preserveAspectRatio="none"
-            role="img"
-            [attr.aria-label]="'harness.ai.usage.dailySpend' | translate"
-          >
-            <path [class]="theme.chartArea" [attr.d]="chart().area"></path>
-            <polyline
-              [class]="theme.chartLine"
-              [attr.points]="chart().points"
-              stroke-width="2.5"
-              stroke-linejoin="round"
-              stroke-linecap="round"
-            ></polyline>
-            @if (chart().budgetY !== null) {
-              <line
-                [class]="theme.chartBudgetLine"
-                x1="6"
-                [attr.y1]="chart().budgetY"
-                x2="634"
-                [attr.y2]="chart().budgetY"
-                stroke-width="1.5"
-                stroke-dasharray="6 5"
-              ></line>
-            }
-          </svg>
-          <div [class]="theme.chartAxis" data-slot="chart-axis">
-            <span>{{ firstDayLabel() }}</span>
-            <span>{{ lastDayLabel() }}</span>
-          </div>
-          <ul [class]="theme.legend" role="list">
-            <li [class]="theme.legendItem">
-              <span [class]="theme.legendDot + ' ' + theme.dotSpend"></span
-              >{{ 'harness.ai.usage.actualSpend' | translate }}
-            </li>
-            @if (dailyBudget() > 0 && breakdownScope() === 'day') {
-              <li [class]="theme.legendItem">
-                <span [class]="theme.legendDot + ' ' + theme.dotBudget"></span
-                >{{ 'harness.ai.usage.dailyBudget' | translate }}
-              </li>
-            }
-          </ul>
-        </div>
-      </section>
-
-      <div [class]="theme.side">
-        <section [class]="theme.card" data-testid="usage-cost-by-project">
-          <header [class]="theme.cardHead">
-            <h2 [class]="theme.cardTitle">{{ 'harness.ai.usage.byProject' | translate }}</h2>
-          </header>
-          <div [class]="theme.cardBody + ' ' + theme.breakdown">
-            @for (row of byProject(); track row.key) {
-              <div [class]="theme.breakdownRow" [attr.data-testid]="'usage-cost-project-' + row.key">
-                <span [class]="theme.breakdownLabel">{{ row.label }}</span>
-                <ngx-decaf-progress
-                  [value]="barWidth(row, byProjectMax())"
-                  [max]="100"
-                  [ariaLabel]="row.label"
-                  [className]="theme.breakdownBar"
-                ></ngx-decaf-progress>
-                <span [class]="theme.breakdownValue">{{ money(row.cost, row.currency) }}</span>
-              </div>
-            }
-          </div>
-        </section>
-        <section [class]="theme.card" data-testid="usage-cost-by-model">
-          <header [class]="theme.cardHead">
-            <h2 [class]="theme.cardTitle">{{ 'harness.ai.usage.byModel' | translate }}</h2>
-          </header>
-          <div [class]="theme.cardBody + ' ' + theme.breakdown">
-            @for (row of byModel(); track row.key) {
-              <div [class]="theme.breakdownRow" [attr.data-testid]="'usage-cost-model-' + row.key">
-                <span [class]="theme.breakdownLabel">{{ row.label }}</span>
-                <ngx-decaf-progress
-                  [value]="barWidth(row, byModelMax())"
-                  [max]="100"
-                  [ariaLabel]="row.label"
-                  [className]="theme.breakdownBar"
-                ></ngx-decaf-progress>
-                <span [class]="theme.breakdownValue">{{ money(row.cost, row.currency) }}</span>
-              </div>
-            }
-          </div>
-        </section>
-      </div>
-    </div>
+  @if (error(); as message) {
+    <ngx-decaf-alert
+      data-testid="usage-cost-error"
+      color="danger"
+      [closable]="false"
+      [animated]="false"
+      [translatable]="false"
+      [message]="message"
+    />
   }
 
-  @if (stackedDays().length) {
-    <section [class]="theme.card" data-testid="usage-cost-daily-stacked">
-      <header [class]="theme.cardHead">
-        <h2 [class]="theme.cardTitle">{{ 'harness.ai.usage.dailySpendByProject' | translate }}</h2>
-        <span [class]="theme.spacer"></span>
-        <span [class]="theme.muted">{{ firstDayLabel() }} – {{ lastDayLabel() }}</span>
-      </header>
-      <div [class]="theme.cardBody">
-        <div [class]="theme.stacked" role="img" [attr.aria-label]="'harness.ai.usage.dailySpendByProject' | translate">
-          @for (day of stackedDays(); track day.key) {
-            <div [class]="theme.stackedCol" [attr.data-testid]="'usage-cost-stacked-' + day.key">
-              <svg
-                [class]="theme.stackedBars"
-                viewBox="0 0 100 100"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                @for (seg of day.segments; track seg.projectKey) {
-                  <rect
-                    x="0"
-                    width="100"
-                    [attr.y]="100 - seg.offsetPct - seg.heightPct"
-                    [attr.height]="seg.heightPct"
-                    [attr.class]="seg.color"
-                    fill="currentColor"
-                  ></rect>
-                }
-              </svg>
-              <span [class]="theme.stackedLabel" data-slot="stacked-label">{{ day.label }}</span>
+  <div [ngClass]="slots.tiles" data-testid="usage-cost-tiles">
+    @for (total of totals(); track total.currency) {
+      <ngx-decaf-card size="small" [attr.data-testid]="'usage-cost-total-' + total.currency">
+        <div>
+          <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.total" | translate }} · {{ total.currency }}</p>
+          <p [ngClass]="slots.tileValue">{{ money(total.totalCost, total.currency) }}</p>
+          <p [ngClass]="slots.tileNote">
+            {{ count(total.calls) }} {{ "harness.ai.usage.calls" | translate }} ·
+            {{ count(total.inputTokens + total.outputTokens) }} {{ "harness.ai.usage.tokensShort" | translate }}
+          </p>
+        </div>
+      </ngx-decaf-card>
+    }
+    <ngx-decaf-card size="small" data-testid="usage-cost-tokens">
+      <div>
+        <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.tokens" | translate }}</p>
+        <p [ngClass]="slots.tileValue">
+          {{ count(tokens().input) }} {{ "harness.ai.usage.tokensIn" | translate }} / {{ count(tokens().output) }}
+          {{ "harness.ai.usage.tokensOut" | translate }}
+        </p>
+        <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.cacheSavings" | translate }}: {{ count(tokens().cache) }}</p>
+      </div>
+    </ngx-decaf-card>
+    <ngx-decaf-card size="small" data-testid="usage-cost-avg">
+      <div>
+        <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.costPerCall" | translate }}</p>
+        <p [ngClass]="slots.tileValue">{{ average() }}</p>
+        <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.perCall" | translate }}</p>
+      </div>
+    </ngx-decaf-card>
+    <ngx-decaf-card size="small" data-testid="usage-cost-today">
+      <div>
+        <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.today" | translate }}</p>
+        <p [ngClass]="slots.tileValue">{{ money(today(), currency()) }}</p>
+        <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.todayHint" | translate }}</p>
+      </div>
+    </ngx-decaf-card>
+    <ngx-decaf-card size="small" data-testid="usage-cost-mtd">
+      <div>
+        <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.monthToDate" | translate }}</p>
+        <p [ngClass]="slots.tileValue">{{ money(month(), currency()) }}</p>
+        <p [ngClass]="slots.tileNote">
+          @if (budget(); as plan) {
+            {{ "harness.ai.usage.budgetUsed" | translate }} {{ percent(plan.spent, plan.limit) }}% ·
+            {{ money(plan.limit, plan.currency) }}
+          } @else {
+            {{ "harness.ai.usage.monthToDateHint" | translate }}
+          }
+        </p>
+      </div>
+    </ngx-decaf-card>
+    <ngx-decaf-card size="small" data-testid="usage-cost-cache-savings">
+      <div>
+        <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.savedByCache" | translate }}</p>
+        <p [ngClass]="slots.tileValue">{{ tokens().cacheHitRate }}%</p>
+        <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.cacheTokens" | translate }}: {{ count(tokens().cache) }}</p>
+      </div>
+    </ngx-decaf-card>
+    <ngx-decaf-card size="small" data-testid="usage-cost-projected">
+      <div>
+        <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.projected" | translate }}</p>
+        <p [ngClass]="slots.tileValue">{{ money(projected(), currency()) }}</p>
+        <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.projectedHint" | translate }}</p>
+      </div>
+    </ngx-decaf-card>
+  </div>
+
+  @if (spend().length) {
+    <div [ngClass]="slots.trends" data-testid="usage-cost-trends">
+      <ngx-decaf-card size="small" data-testid="usage-cost-daily-spend">
+        <div>
+          <div [ngClass]="slots.cardHead">
+            <ngx-decaf-card-title
+              ariaLevel="2"
+              content="harness.ai.usage.dailySpend"
+              [translatable]="true"
+              [className]="slots.cardTitle"
+            />
+            @if (dailyBudget() && scope() === "day") {
+              <ngx-decaf-badge color="light" size="small">
+                {{ "harness.ai.usage.budgetLine" | translate }} {{ money(dailyBudget(), budget()!.currency) }}/{{
+                  "harness.ai.usage.day" | translate
+                }}
+              </ngx-decaf-badge>
+            }
+            <div
+              [ngClass]="slots.group"
+              role="group"
+              data-testid="usage-cost-breakdown"
+              [attr.aria-label]="'harness.ai.usage.breakdown' | translate"
+            >
+              @for (option of scopes; track option) {
+                <ngx-decaf-button
+                  type="button"
+                  size="small"
+                  [fill]="scope() === option ? 'solid' : 'outline'"
+                  [ariaPressed]="scope() === option"
+                  [attr.data-testid]="'usage-cost-scope-' + option"
+                  (clickEvent)="scope.set(option)"
+                >
+                  {{ "harness.ai.usage.scope." + option | translate }}
+                </ngx-decaf-button>
+              }
             </div>
+          </div>
+          @for (chart of spend(); track chart.currency) {
+            <p [ngClass]="slots.muted">{{ chart.currency }}</p>
+            <ngx-decaf-apex-line-chart [data]="chart.points" [config]="chart.config" [height]="260" />
           }
         </div>
-        <ul [class]="theme.legend" role="list">
-          @for (project of stackedProjects(); track project.key) {
-            <li [class]="theme.legendItem">
-              <span [class]="theme.legendDot + ' ' + project.color"></span>{{ project.label }}
-            </li>
-          }
-        </ul>
+      </ngx-decaf-card>
+
+      <div [ngClass]="slots.side">
+        <ngx-decaf-card size="small" data-testid="usage-cost-by-project">
+          <ng-container
+            *ngTemplateOutlet="breakdown; context: { title: 'harness.ai.usage.byProject', rows: projects(), id: 'project' }"
+          />
+        </ngx-decaf-card>
+        <ngx-decaf-card size="small" data-testid="usage-cost-by-model">
+          <ng-container
+            *ngTemplateOutlet="breakdown; context: { title: 'harness.ai.usage.byModel', rows: models(), id: 'model' }"
+          />
+        </ngx-decaf-card>
       </div>
-    </section>
+    </div>
+
+    <ngx-decaf-card size="small" data-testid="usage-cost-daily-stacked">
+      <div>
+        <div [ngClass]="slots.cardHead">
+          <ngx-decaf-card-title
+            ariaLevel="2"
+            content="harness.ai.usage.dailySpendByProject"
+            [translatable]="true"
+            [className]="slots.cardTitle"
+          />
+        </div>
+        @for (chart of daily(); track chart.currency) {
+          <p [ngClass]="slots.muted">{{ chart.currency }} · {{ chart.points[0].label }} – {{ chart.points.at(-1)!.label }}</p>
+          <ngx-decaf-apex-bar-chart [data]="chart.points" [config]="dailyConfig" [height]="260" />
+        }
+      </div>
+    </ngx-decaf-card>
   }
 
   @if (drilldown().length) {
-    <section [class]="theme.card" data-testid="usage-cost-drilldown">
-      <header [class]="theme.cardHead">
-        <h2 [class]="theme.cardTitle">{{ 'harness.ai.usage.costDrilldown' | translate }}</h2>
-        <span [class]="theme.muted">{{ 'harness.ai.usage.drilldownHint' | translate }}</span>
-      </header>
-      <div [class]="theme.cardBody + ' ' + theme.drill">
-        @for (project of drilldown(); track project.key) {
-          <details [class]="theme.drillProject" [attr.data-testid]="'usage-cost-drill-project-' + project.key">
-            <summary [class]="theme.drillSummary">
-              <span [class]="theme.drillName">{{ project.projectId }}</span>
-              <span [class]="theme.spacer"></span>
-              <span [class]="theme.muted">{{ count(project.calls) }} {{ 'harness.ai.usage.calls' | translate }}</span>
-              <span [class]="theme.drillCost">{{ money(project.cost, project.currency) }}</span>
-            </summary>
-            <div [class]="theme.drillBody">
-              @for (task of project.tasks; track task.key) {
-                <details [class]="theme.drillTask" [attr.data-testid]="'usage-cost-drill-task-' + task.key">
-                  <summary [class]="theme.drillSummary + ' ' + theme.drillSummarySub">
-                    <span [class]="theme.drillTaskId">{{ task.taskId }}</span>
-                    <span [class]="theme.spacer"></span>
-                    <span [class]="theme.muted">{{ count(task.calls) }} {{ 'harness.ai.usage.calls' | translate }}</span>
-                    <span [class]="theme.drillCost">{{ money(task.cost, task.currency) }}</span>
-                  </summary>
-                  <ul [class]="theme.drillAgents" role="list">
-                    @for (agent of task.agents; track agent.key) {
-                      <li [class]="theme.drillAgent" [attr.data-testid]="'usage-cost-drill-agent-' + agent.key">
-                        <span>{{ agent.agentId }}</span>
-                        <span [class]="theme.spacer"></span>
-                        <span [class]="theme.muted"
-                          >{{ count(agent.calls) }} {{ 'harness.ai.usage.calls' | translate }}</span
-                        >
-                        <span [class]="theme.drillCost">{{ money(agent.cost, agent.currency) }}</span>
-                      </li>
-                    }
-                  </ul>
-                </details>
-              }
-            </div>
-          </details>
-        }
-      </div>
-    </section>
-  }
-
-  @if (budget(); as b) {
-    <section [class]="theme.card" data-testid="usage-cost-budget">
-      <header [class]="theme.cardHead">
-        <h2 [class]="theme.cardTitle">{{ 'harness.ai.usage.budget' | translate }}</h2>
-        <span
-          [class]="
-            theme.pill +
-            ' ' +
-            (budgetRatio() >= 1 ? theme.pillFail : budgetRatio() >= 0.8 ? theme.pillWarn : '')
-          "
-          [attr.data-state]="budgetRatio() >= 1 ? 'fail' : budgetRatio() >= 0.8 ? 'warn' : 'ok'"
-        >
-          {{
-            budgetRatio() >= 1 ? ('harness.ai.usage.hardStop' | translate) : ('harness.ai.usage.ask' | translate)
-          }}
-        </span>
-      </header>
-      <div [class]="theme.cardBody + ' ' + theme.guardrails">
-        <div [class]="theme.budget">
-          <ngx-decaf-progress
-            [value]="budgetPct()"
-            [max]="100"
-            [ariaLabel]="'harness.ai.usage.budget' | translate"
-            [palette]="budgetPalette"
-            [className]="theme.budgetProgress"
-          ></ngx-decaf-progress>
-          <span [class]="theme.budgetLabel">{{ money(b.spent, b.currency) }} / {{ money(b.limit, b.currency) }}</span>
+    <ngx-decaf-card size="small" data-testid="usage-cost-drilldown">
+      <div>
+        <div [ngClass]="slots.cardHead">
+          <ngx-decaf-card-title
+            ariaLevel="2"
+            content="harness.ai.usage.costDrilldown"
+            [translatable]="true"
+            [className]="slots.cardTitle"
+          />
+          <span [ngClass]="slots.muted">{{ "harness.ai.usage.drilldownHint" | translate }}</span>
         </div>
-        @if (perRunCap() !== null) {
-          <p [class]="theme.guardrailsRun">
-            <span>{{ 'harness.ai.usage.perRunCap' | translate }}</span>
-            <span [class]="theme.budgetLabel">{{ money(perRunCap()!, b.currency) }}</span>
-          </p>
-        }
-        <ul [class]="theme.guardrailsList" role="list">
-          <li [class]="theme.guardrailRow" data-testid="usage-guardrail-hard-stop">
-            <span>{{ 'harness.ai.usage.hardStopAtCap' | translate }}</span>
-            <span
-              [class]="theme.toggle + ' ' + (guardrailFlag('hardStop') ? theme.toggleOn : '')"
-              [attr.data-state]="guardrailFlag('hardStop') ? 'on' : 'off'"
-              >{{
-                (guardrailFlag('hardStop') ? 'harness.ai.usage.on' : 'harness.ai.usage.off') | translate
-              }}</span
-            >
-          </li>
-          <li [class]="theme.guardrailRow" data-testid="usage-guardrail-ask-first">
-            <span>{{ 'harness.ai.usage.askBeforeExpensive' | translate }}</span>
-            <span
-              [class]="theme.toggle + ' ' + (guardrailFlag('askFirst') ? theme.toggleOn : '')"
-              [attr.data-state]="guardrailFlag('askFirst') ? 'on' : 'off'"
-              >{{ (guardrailFlag('askFirst') ? 'harness.ai.usage.on' : 'harness.ai.usage.off') | translate }}</span
-            >
-          </li>
-          <li [class]="theme.guardrailRow" data-testid="usage-guardrail-alert">
-            <span>{{ 'harness.ai.usage.alertAt' | translate }} {{ guardrailAlert() }}%</span>
-            <span [class]="theme.toggle + ' ' + theme.toggleOn" data-state="on">{{
-              'harness.ai.usage.on' | translate
-            }}</span>
-          </li>
-          <li [class]="theme.guardrailRow" data-testid="usage-guardrail-fallback">
-            <span>{{ 'harness.ai.usage.fallbackCheaper' | translate }}</span>
-            <span
-              [class]="theme.toggle + ' ' + (guardrailFlag('fallback') ? theme.toggleOn : '')"
-              [attr.data-state]="guardrailFlag('fallback') ? 'on' : 'off'"
-              >{{
-                (guardrailFlag('fallback') ? 'harness.ai.usage.on' : 'harness.ai.usage.off') | translate
-              }}</span
-            >
-          </li>
-        </ul>
+        <div [ngClass]="slots.list">
+          @for (project of drilldown(); track project.key) {
+            <details [ngClass]="slots.branch" [attr.data-testid]="'usage-cost-drill-project-' + project.key">
+              <summary [ngClass]="slots.branchHead">
+                <ng-container *ngTemplateOutlet="node; context: { $implicit: project }" />
+              </summary>
+              <div [ngClass]="slots.branchBody">
+                @for (task of project.children; track task.key) {
+                  <details [ngClass]="slots.branch" [attr.data-testid]="'usage-cost-drill-task-' + task.key">
+                    <summary [ngClass]="slots.branchHead">
+                      <ng-container *ngTemplateOutlet="node; context: { $implicit: task }" />
+                    </summary>
+                    <ul [ngClass]="slots.branchBody" role="list">
+                      @for (agent of task.children; track agent.key) {
+                        <li [ngClass]="slots.leaf" [attr.data-testid]="'usage-cost-drill-agent-' + agent.key">
+                          <ng-container *ngTemplateOutlet="node; context: { $implicit: agent }" />
+                        </li>
+                      }
+                    </ul>
+                  </details>
+                }
+              </div>
+            </details>
+          }
+        </div>
       </div>
-    </section>
+    </ngx-decaf-card>
   }
 
-  <section [class]="theme.card" data-testid="usage-cost-attribution">
-    <header [class]="theme.cardHead">
-      <h2 [class]="theme.cardTitle">{{ 'harness.ai.usage.attribution' | translate }}</h2>
-      <span [class]="theme.muted">{{ 'harness.ai.usage.attributionHint' | translate }}</span>
-    </header>
-    <table [class]="theme.table">
-      <caption class="sr-only">{{ 'harness.ai.usage.attribution' | translate }}</caption>
-      <thead>
-        <tr>
-          <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
-            {{ 'harness.ai.usage.project' | translate }}
-          </th>
-          <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
-            {{ 'harness.ai.usage.model' | translate }}
-          </th>
-          <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
-            {{ 'harness.ai.usage.provider' | translate }}
-          </th>
-          <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
-            {{ 'harness.ai.usage.calls' | translate }}
-          </th>
-          <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
-            {{ 'harness.ai.usage.inputTokens' | translate }}
-          </th>
-          <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
-            {{ 'harness.ai.usage.outputTokens' | translate }}
-          </th>
-          <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
-            {{ 'harness.ai.usage.cost' | translate }}
-          </th>
-          <th scope="col" [class]="theme.tableHeadCell" data-slot="table-head">
-            {{ 'harness.ai.usage.costPerCall' | translate }}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of attribution(); track row.key) {
-          <tr [attr.data-testid]="'usage-cost-row-' + row.key">
-            <td [class]="theme.tableCell">{{ row.projectId }}</td>
-            <td [class]="theme.tableCell">
-              <code>{{ row.model }}</code>
-            </td>
-            <td [class]="theme.tableCell">{{ row.provider }}</td>
-            <td [class]="theme.tableCell + ' ' + theme.numCell">{{ count(row.calls) }}</td>
-            <td [class]="theme.tableCell + ' ' + theme.numCell">{{ count(row.inputTokens) }}</td>
-            <td [class]="theme.tableCell + ' ' + theme.numCell">{{ count(row.outputTokens) }}</td>
-            <td [class]="theme.tableCell + ' ' + theme.numCell">{{ money(row.cost, row.currency) }}</td>
-            <td [class]="theme.tableCell + ' ' + theme.numCell">
-              {{ money(row.calls ? row.cost / row.calls : 0, row.currency) }}
-            </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="8" [class]="theme.emptyCell" data-testid="usage-cost-empty">
-              {{ 'harness.ai.usage.empty' | translate }}
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </section>
+  @if (budget() || guardrails()) {
+    <ngx-decaf-card size="small" data-testid="usage-cost-budget">
+      <div>
+        <div [ngClass]="slots.cardHead">
+          <ngx-decaf-card-title
+            ariaLevel="2"
+            content="harness.ai.usage.budget"
+            [translatable]="true"
+            [className]="slots.cardTitle"
+          />
+          @if (budget()) {
+            <ngx-decaf-badge
+              size="small"
+              [color]="budgetRatio() >= 1 ? 'error' : budgetRatio() >= 0.8 ? 'warning' : 'light'"
+              [attr.data-state]="budgetRatio() >= 1 ? 'fail' : budgetRatio() >= 0.8 ? 'warn' : 'ok'"
+            >
+              {{ (budgetRatio() >= 1 ? "harness.ai.usage.hardStop" : "harness.ai.usage.ask") | translate }}
+            </ngx-decaf-badge>
+          }
+        </div>
+        <div [ngClass]="slots.list">
+          @if (budget(); as plan) {
+            <div [ngClass]="slots.meter">
+              <ngx-decaf-progress
+                [value]="percent(plan.spent, plan.limit)"
+                [ariaLabel]="'harness.ai.usage.budget' | translate"
+                [palette]="slots.budgetPalette"
+                [className]="slots.meterBar"
+              />
+              <span [ngClass]="slots.amount">{{ money(plan.spent, plan.currency) }} / {{ money(plan.limit, plan.currency) }}</span>
+            </div>
+          }
+          @if (guardrails(); as rules) {
+            @if (rules.perRunCap !== undefined) {
+              <p [ngClass]="slots.setting" data-testid="usage-guardrail-per-run">
+                {{ "harness.ai.usage.perRunCap" | translate }}
+                <span [ngClass]="slots.amount">{{ money(rules.perRunCap, budget()?.currency ?? currency()) }}</span>
+              </p>
+            }
+            @if (rules.alertAt !== undefined) {
+              <p [ngClass]="slots.setting" data-testid="usage-guardrail-alert">
+                {{ "harness.ai.usage.alertAt" | translate }} {{ rules.alertAt }}%
+                <ngx-decaf-badge size="small" color="primary" data-state="on">{{ "harness.ai.usage.on" | translate }}</ngx-decaf-badge>
+              </p>
+            }
+            @for (rule of switches(); track rule.id) {
+              <p [ngClass]="slots.setting" [attr.data-testid]="'usage-guardrail-' + rule.id">
+                {{ rule.label | translate }}
+                <ngx-decaf-badge size="small" [color]="rule.on ? 'primary' : 'light'" [attr.data-state]="rule.on ? 'on' : 'off'">
+                  {{ (rule.on ? "harness.ai.usage.on" : "harness.ai.usage.off") | translate }}
+                </ngx-decaf-badge>
+              </p>
+            }
+          }
+        </div>
+      </div>
+    </ngx-decaf-card>
+  }
+
+  <ngx-decaf-card size="small" data-testid="usage-cost-attribution">
+    <div>
+      <div [ngClass]="slots.cardHead">
+        <ngx-decaf-card-title
+          ariaLevel="2"
+          content="harness.ai.usage.attribution"
+          [translatable]="true"
+          [className]="slots.cardTitle"
+        />
+        <span [ngClass]="slots.muted">{{ "harness.ai.usage.attributionHint" | translate }}</span>
+      </div>
+      @if (attribution().length) {
+        <div
+          [ngClass]="slots.tableWrap"
+          tabindex="0"
+          role="region"
+          [attr.aria-label]="'harness.ai.usage.attribution' | translate"
+        >
+          <table [ngClass]="slots.table">
+            <caption class="sr-only">
+              {{ "harness.ai.usage.attribution" | translate }}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.project" | translate }}</th>
+                <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.model" | translate }}</th>
+                <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.provider" | translate }}</th>
+                <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.calls" | translate }}</th>
+                <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.inputTokens" | translate }}</th>
+                <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.outputTokens" | translate }}</th>
+                <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.cost" | translate }}</th>
+                <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.costPerCall" | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of attribution(); track row.key) {
+                <tr [attr.data-testid]="'usage-cost-row-' + row.key">
+                  <td [ngClass]="slots.cell">{{ row.projectId }}</td>
+                  <td [ngClass]="slots.cell">
+                    <code>{{ row.model }}</code>
+                  </td>
+                  <td [ngClass]="slots.cell">{{ row.provider }}</td>
+                  <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.calls) }}</td>
+                  <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.inputTokens) }}</td>
+                  <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.outputTokens) }}</td>
+                  <td [ngClass]="[slots.cell, slots.numeric]">{{ money(row.cost, row.currency) }}</td>
+                  <td [ngClass]="[slots.cell, slots.numeric]">{{ money(row.cost / row.calls, row.currency) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (!loading() && !error()) {
+        <!-- `subtitle`, not `title`: the library draws its title as a heading of level one. -->
+        <ngx-decaf-empty-state data-testid="usage-cost-empty" subtitle="harness.ai.usage.empty" [showIcon]="false" />
+      }
+    </div>
+  </ngx-decaf-card>
 
   @if (providerLimits().length) {
-    <section [class]="theme.card" data-testid="usage-cost-provider-limits">
-      <header [class]="theme.cardHead">
-        <h2 [class]="theme.cardTitle">{{ 'harness.ai.usage.providerLimits' | translate }}</h2>
-      </header>
-      <div [class]="theme.cardBody + ' ' + theme.limits">
-        @for (limit of providerLimits(); track limit.id) {
-          <div [class]="theme.limit" [attr.data-testid]="'usage-cost-limit-' + limit.id">
-            <span [class]="theme.limitLabel">{{ limit.label }}</span>
-            <ngx-decaf-progress
-              [value]="pct(limit)"
-              [max]="100"
-              [ariaLabel]="limit.label"
-              [palette]="limitPalette"
-              [className]="theme.limitBar"
-            ></ngx-decaf-progress>
-            <span [class]="theme.numCell">{{ pct(limit) }}%</span>
-          </div>
-        }
+    <ngx-decaf-card size="small" data-testid="usage-cost-provider-limits">
+      <div>
+        <div [ngClass]="slots.cardHead">
+          <ngx-decaf-card-title
+            ariaLevel="2"
+            content="harness.ai.usage.providerLimits"
+            [translatable]="true"
+            [className]="slots.cardTitle"
+          />
+        </div>
+        <div [ngClass]="slots.list">
+          @for (limit of providerLimits(); track limit.id) {
+            <div [ngClass]="slots.meter" [attr.data-testid]="'usage-cost-limit-' + limit.id">
+              <span>{{ limit.label }}</span>
+              <ngx-decaf-progress
+                [value]="percent(limit.used, limit.limit)"
+                [ariaLabel]="limit.label"
+                [palette]="slots.limitPalette"
+                [className]="slots.meterBar"
+              />
+              <span [ngClass]="slots.amount">{{ percent(limit.used, limit.limit) }}%</span>
+            </div>
+          }
+        </div>
       </div>
-    </section>
+    </ngx-decaf-card>
   }
-</section>
+</div>
+
+<ng-template #breakdown let-title="title" let-rows="rows" let-id="id">
+  <div>
+    <div [ngClass]="slots.cardHead">
+      <ngx-decaf-card-title ariaLevel="2" [content]="title" [translatable]="true" [className]="slots.cardTitle" />
+    </div>
+    <div [ngClass]="slots.list">
+      @for (row of rows; track row.key) {
+        <div [ngClass]="slots.breakdownRow" [attr.data-testid]="'usage-cost-' + id + '-' + row.key">
+          <span [ngClass]="slots.breakdownLabel" [title]="row.label">{{ row.label }}</span>
+          <ngx-decaf-progress [value]="share(row, rows)" [ariaLabel]="row.label" />
+          <span [ngClass]="slots.amount">{{ money(row.cost, row.currency) }}</span>
+        </div>
+      }
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #node let-node>
+  <span [ngClass]="slots.branchName">{{ node.label }}</span>
+  <span [ngClass]="slots.muted">{{ count(node.calls) }} {{ "harness.ai.usage.calls" | translate }}</span>
+  <span [ngClass]="slots.amount">{{ money(node.cost, node.currency) }}</span>
+</ng-template>

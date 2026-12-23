@@ -72,8 +72,7 @@
         "tab": "Usage",
         "tokensIn": "in",
         "tokensOut": "out",
-        "tokensShort": "tok",
-        "attributionTable": "Cost by project and model"
+        "tokensShort": "tok"
       }
     }
   }
