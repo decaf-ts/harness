@@ -13,6 +13,7 @@
  * @class HarnessWorkspaceChatComponent
  * @memberOf module:harness-ui/workspaces/harness-workspace-chat/harness-workspace-chat.component
  */
+import { modelKey } from "../../../agent/utils/modelKey";
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -482,13 +483,10 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     }
     const selected = this.page.selectedModel();
     return this.page.models().map((model) => ({
-      id: model.id,
+      id: modelKey(model),
       label: model.name,
       ...(model.provider ? { detail: model.provider } : {}),
-      active: selected
-        ? model.id === selected.id &&
-          (!model.providerId || model.providerId === selected.providerId)
-        : false,
+      active: selected ? modelKey(model) === modelKey(selected) : false,
     }));
   });
   /** Accessible name of the open popup select. */
@@ -505,6 +503,12 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
   protected readonly selectedModel = this.page.selectedModel;
   /** Selected reasoning effort id, or `null` for the provider default. */
   protected readonly selectedEffort = this.page.selectedEffort;
+  /** An image is attached and the selected model is registered as not reading images. */
+  protected readonly imageIgnored = computed(
+    () =>
+      this.selectedModel()?.vision === false &&
+      this.attachments().some((attachment) => attachment.mime.startsWith("image/"))
+  );
 
   /** Whether the Files plugin is enabled and its settings allow `@path` mentions. */
   protected readonly atFileEnabled = signal(false);
@@ -929,7 +933,7 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     } else if (popup.kind === "permission") {
       this.page.selectApprovalMode(option.id as WorkspaceApprovalMode);
     } else {
-      const model = this.page.models().find((entry) => entry.id === option.id);
+      const model = this.page.models().find((entry) => modelKey(entry) === option.id);
       if (model) this.page.selectModel(model);
     }
     this.commandPopup.set(null);
@@ -1113,14 +1117,11 @@ export class HarnessWorkspaceChatComponent implements OnInit, AfterViewInit, OnD
     if (!match) return;
     const provider = match[1].trim();
     const modelId = match[2].trim();
-    const entry =
-      this.page
-        .models()
-        .find(
-          (model) =>
-            model.id === modelId &&
-            (!model.providerId || model.providerId === provider)
-        ) ?? this.page.models().find((model) => model.id === modelId);
+    const entry = this.page
+      .models()
+      .find(
+        (model) => model.id === modelId && (!model.providerId || model.providerId === provider)
+      );
     if (entry) this.page.selectModel(entry);
   }
 

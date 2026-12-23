@@ -26,3 +26,9 @@ export type { IHarnessSettingsSectionTheme } from "./components/settings/section
 export { DcfHarnessSettingsTabsComponent } from "./components/settings/tabs/tabs.component";
 export type { IHarnessSettingsTab } from "./components/settings/tabs/tabs.component";
 export type { IHarnessSettingsTabsTheme } from "./components/settings/tabs/theme";
+export {
+  DcfHarnessSettingsSaveQueueService,
+  SETTINGS_REQUEST_LIMIT_MS,
+  withinLimit,
+} from "./services/save-queue.service";
+export type { IHarnessSaveOptions } from "./services/save-queue.service";

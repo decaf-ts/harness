@@ -48,6 +48,8 @@ import {
   DcfHarnessSettingsFormComponent,
   DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsPageComponent,
+  DcfHarnessSettingsSaveQueueService,
+  withinLimit,
 } from "@decaf-ts/harness-core/ui";
 import {
   formatValidationError,
@@ -61,7 +63,7 @@ import {
   leavesOf,
 } from "../../utils/settings-values";
 import { applyPluginStatuses } from "../../plugins/plugin-activity.provider";
-import { withinLimit } from "../settings-menu/settings-menu.component";
+
 import type {
   SettingsRefresh,
   SettingsToggle,
@@ -92,10 +94,7 @@ const SAVING_BUTTONS = { submit: { icon: "loader-2" } };
 /** Page name holding the settings sections with a save in progress, by section key. */
 const SAVING = "settings-saving";
 
-/** Page name holding the values handed to a save (`running`) and those waiting for it (`next`). */
-const AUTOSAVE = "settings-autosave";
-
-/** Values of a section to save: a change made during a save waits for it, so none is lost. */
+/** What one autosave sends; `values` are read when the field changed. */
 interface AutosaveJob {
   readonly save: SettingsSave;
   readonly model: Model;
@@ -151,6 +150,8 @@ interface UiMetadata {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainComponent {
+  /** The save queue the settings sections share. */
+  private readonly queue = inject(DcfHarnessSettingsSaveQueueService);
   /** Page-scoped property store publishing the settings model. */
   private readonly pageService = inject(PageService);
   /** REST client used to toggle the selected plugin. */
@@ -356,6 +357,17 @@ export class MainComponent {
       : undefined;
   });
 
+  /**
+   * Whether the section on screen brings its own card: its layout model says so with a static
+   * `ownCard`. The states `main` draws itself keep the card of the page.
+   */
+  protected readonly ownCard = computed<boolean>(
+    () =>
+      !!this.resolvedComponent() &&
+      !this.resolvedState() &&
+      !!(this.resolvedComponentInputs()?.["model"]?.constructor as { ownCard?: boolean } | undefined)?.ownCard
+  );
+
   /** Persists the submitted values, reading the page store when `model` carries a page key. */
   private readonly resolvedSave = computed<SettingsSave | undefined>(() => {
     const key = this.model();
@@ -548,9 +560,8 @@ export class MainComponent {
     const section = this.resolvedSection();
     const model = this.resolvedModel();
     if (!save || !section || !model) return;
-    const job = (name: string) =>
-      this.pageService.select<AutosaveJob>(AUTOSAVE, `${section}:${name}`)();
-    const before = (job("next") ?? job("running"))?.values ?? (model as unknown as Record<string, unknown>);
+    const before =
+      this.queue.latest<AutosaveJob>(section)?.values ?? (model as unknown as Record<string, unknown>);
     const leaves = leavesOf(before);
     for (const path of Object.keys(leaves)) {
       const control = this.fieldControl(path);
@@ -562,25 +573,13 @@ export class MainComponent {
       if (!this.saving()) this.submitError.set(null);
       return;
     }
-    this.pageService.set(AUTOSAVE, { [`${section}:next`]: { save, model, values } });
-    if (!this.saving()) void this.runAutosave(section);
-  }
-
-  /** Runs the waiting saves of a section, one at a time and newest values last. */
-  private async runAutosave(section: string): Promise<void> {
-    const next = () =>
-      this.pageService.select<AutosaveJob>(AUTOSAVE, `${section}:next`)();
     this.pageService.set(SAVING, { [section]: true });
-    try {
-      for (let job = next(); job; job = next()) {
-        this.pageService.set(AUTOSAVE, { [`${section}:running`]: job });
-        this.pageService.clear(AUTOSAVE, `${section}:next`);
-        await this.saveSection(section, job.save, job.values, job);
-      }
-    } finally {
-      this.pageService.clear(AUTOSAVE, `${section}:running`);
-      this.pageService.clear(SAVING, section);
-    }
+    void this.queue.push<AutosaveJob>(
+      section,
+      { save, model, values },
+      (job) => this.saveSection(section, job.save, job.values, job),
+      { idle: () => this.pageService.clear(SAVING, section) }
+    );
   }
 
   /** Runs one save and its refresh; every request in it is bounded, so it always settles. */

@@ -213,12 +213,14 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     );
   });
 
-  it("requires at least one unique model and rejects empty lists", async () => {
-    await expect(service.create(request({ models: [] }))).rejects.toBeInstanceOf(
-      ProviderValidationError
+  it("accepts a provider without models and keeps each model once", async () => {
+    const none = await service.create(
+      request({ id: "bare", models: ["  ", ""], defaultModel: undefined })
     );
+    expect(none.models).toEqual([]);
+    expect(none.defaultModel).toBeUndefined();
     await expect(
-      service.create(request({ models: ["  ", ""] }))
+      service.create(request({ models: 5 as unknown as string[] }))
     ).rejects.toBeInstanceOf(ProviderValidationError);
 
     const created = await service.create(
@@ -438,7 +440,8 @@ describe("ProvidersService secret redaction", () => {
       values: { apiKey: "${credential:FORM_KEY}", model: "model-b" },
     });
     expect(saved.credentialRef).toBe("${credential:FORM_KEY}");
-    expect(saved.defaultModel).toBe("model-b");
+    // The order of the list sets the default; a submitted one is only checked.
+    expect(saved.defaultModel).toBe("model-a");
   });
 
   // saveSettings maps an empty apiKey to a cleared credential reference, so the

@@ -1,43 +1,43 @@
 /**
  * @module harness-providers/ui/components/list
- * @description The registered providers: edit, test, remove and set default.
- * @summary A settings section with one row per provider and, for an enabled one, the row of its
- * default model. Shows the state of `DcfHarnessProvidersService`, which does the requests and puts the
- * provider to edit in the form. A removal is confirmed in a dialog that names the sessions that run
- * on the provider.
+ * @description The providers as tabs, the left position of the providers section.
+ * @summary Only lists: each provider with its status dot, and the loading, error and empty states.
+ * It reads the providers when drawn, and on the way out saves what was typed and forgets a draft.
  */
+import { NgClass } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  OnDestroy,
   OnInit,
+  computed,
   inject,
-  signal,
+  input,
+  model,
 } from "@angular/core";
 import {
+  DcfAlertComponent,
   DcfButtonComponent,
-  DcfSelectComponent,
+  DcfEmptyStateComponent,
+  DcfIconComponent,
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  mergeTheme,
 } from "@decaf-ts/for-angular";
-import {
-  DcfHarnessSettingsItemComponent,
-  DcfHarnessSettingsSectionComponent,
-} from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent } from "@harness/ui";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { resolveProviderMark } from "@harness/agent";
+import { HarnessInnerAriaDirective } from "@harness/ui";
 import type { ProviderSettingsView } from "../../../shared/contracts";
-import { PROVIDER_PROTOCOLS } from "../../../shared/models/CustomProvider";
-import { textOf } from "../../helpers/values";
-import { DcfHarnessProvidersService } from "../../services/providers.service";
-import {
-  harnessProvidersListTheme,
-  type IHarnessProvidersListTheme,
-} from "./theme";
+import { ProvidersHeadingHandler } from "../../handlers/heading.handler";
+import { followTheme } from "../../helpers/theme";
+import { PANEL_ID, DcfHarnessProvidersService } from "../../services/providers.service";
+import { harnessProvidersListTheme, type IHarnessProvidersListTheme } from "./theme";
 
 /**
- * @description Provider list (`ngx-decaf-harness-providers-list`)
+ * @description Providers list (`ngx-decaf-harness-providers-list`)
  * @class DcfHarnessProvidersListComponent
  * @category Harness UI
  */
@@ -46,63 +46,79 @@ import {
   selector: "ngx-decaf-harness-providers-list",
   standalone: true,
   imports: [
+    DcfAlertComponent,
     DcfButtonComponent,
-    DcfHarnessModalComponent,
-    DcfHarnessSettingsItemComponent,
-    DcfHarnessSettingsSectionComponent,
-    DcfSelectComponent,
+    DcfEmptyStateComponent,
+    DcfIconComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
+    HarnessInnerAriaDirective,
+    NgClass,
   ],
   templateUrl: "./list.component.html",
   styleUrl: "./list.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfHarnessProvidersListComponent implements OnInit {
-  /** Theme slots of the list. */
-  readonly theme: IHarnessProvidersListTheme = harnessProvidersListTheme;
-  protected readonly state = inject(DcfHarnessProvidersService);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  protected readonly uid = `dcf-harness-providers-list-${generateRandomValue()}`;
+export class DcfHarnessProvidersListComponent implements IDecafComponent, OnInit, OnDestroy {
+  /** Theme override, merged one level over the default slots. */
+  readonly theme = input<Partial<IHarnessProvidersListTheme>>();
+  protected readonly resolvedTheme = computed<IHarnessProvidersListTheme>(() =>
+    mergeTheme<IHarnessProvidersListTheme>(harnessProvidersListTheme, this.theme())
+  );
+  /** Caller-provided classes. */
+  readonly className = input("");
+  /** Unique component instance id. */
+  readonly uid = input(`dcf-harness-providers-list-${generateRandomValue()}`);
+  /** Application locale. */
+  readonly locale = model("");
+  /** Whether the component is refreshing. */
+  readonly refreshing = model(false);
+  /** Whether the component follows the dark palette of the media service. */
+  readonly enableDarkMode = input(true);
 
-  /** Model picked in a row for the default, by provider id. */
-  private readonly picked = signal<Readonly<Record<string, string>>>({});
+  protected readonly state = inject(DcfHarnessProvidersService);
+  protected readonly panelId = PANEL_ID;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    followTheme(this.enableDarkMode);
+    ProvidersHeadingHandler.state = this.state;
+  }
 
   /** Reads the providers. */
   ngOnInit(): void {
     void this.state.load();
   }
 
-  protected pick(provider: ProviderSettingsView, event: unknown): void {
-    this.picked.update((picked) => ({ ...picked, [provider.id]: textOf(event) }));
+  /** Leaving the section saves what was typed and forgets a draft the server cannot take. */
+  ngOnDestroy(): void {
+    this.state.commitForm();
+    this.state.discardDraft();
   }
 
-  /** Model a row makes the default: the picked one, the current default, or the provider's own. */
-  protected modelOf(provider: ProviderSettingsView): string {
-    const selected = this.state.selected();
-    return (
-      this.picked()[provider.id] ||
-      (selected?.provider === provider.id ? selected.model : provider.defaultModel)
-    );
+  /** The mark the chat shows for the same provider. */
+  protected markOf(provider: ProviderSettingsView): ReturnType<typeof resolveProviderMark> {
+    return resolveProviderMark(provider.id, provider.baseUrl);
   }
 
-  protected modelOptions(
-    provider: ProviderSettingsView
-  ): Array<{ value: string; text: string }> {
-    return provider.models.map(({ id }) => ({ value: id, text: id }));
-  }
-
-  protected protocolName(provider: ProviderSettingsView): string {
-    return (
-      PROVIDER_PROTOCOLS.find(({ value }) => value === provider.protocol)?.text ?? ""
-    );
-  }
-
-  /** Removes the confirmed provider; its row is gone, so the title takes the focus. */
-  protected async remove(): Promise<void> {
-    await this.state.remove();
+  /** Arrows, Home and End move through the providers, as tabs do. */
+  protected handleKey(event: KeyboardEvent, index: number): void {
+    const entries = this.state.entries();
+    const count = entries.length;
+    const target = {
+      ArrowDown: (index + 1) % count,
+      ArrowRight: (index + 1) % count,
+      ArrowUp: (index - 1 + count) % count,
+      ArrowLeft: (index - 1 + count) % count,
+      Home: 0,
+      End: count - 1,
+    }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    const { id } = entries[target];
+    this.state.select(id);
     setTimeout(() =>
-      this.host.nativeElement.querySelector<HTMLElement>(`#${this.uid}-title`)?.focus()
+      this.host.nativeElement.querySelector<HTMLElement>(`[data-testid="provider-tab-${id}"] button`)?.focus()
     );
   }
 }

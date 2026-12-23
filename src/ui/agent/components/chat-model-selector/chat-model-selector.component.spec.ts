@@ -417,4 +417,23 @@ describe('DcfChatModelSelectorComponent', () => {
       expect(element(fixture).classList.contains(AngularEngineKeys.DARK_PALETTE_CLASS)).toBe(true);
     });
   });
+
+  it('asks for the model of a provider chosen in the tray, told apart by id', () => {
+    const models = [
+      { id: 'm', name: 'm', provider: 'Same', providerId: 'p' },
+      { id: 'm', name: 'm', provider: 'Same', providerId: 'q' },
+    ];
+    const fixture = mount({ variant: 'panel', models, model: models[0] });
+    const picked: string[] = [];
+    fixture.componentInstance.providerPickEvent.subscribe((id) => picked.push(id));
+    open(fixture);
+
+    const tray = element(fixture).querySelectorAll<HTMLButtonElement>('[data-provider]');
+    expect(tray).toHaveLength(2);
+    tray[1].click();
+    fixture.detectChanges();
+    tray[0].click();
+
+    expect(picked).toEqual(['q']);
+  });
 });

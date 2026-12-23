@@ -31,18 +31,6 @@
           {{ clearButtonLabel() | translate }}
         </ngx-decaf-button>
       }
-      @if (showSecondaryButton()) {
-        <ngx-decaf-button
-          type="button"
-          data-testid="secondary-btn"
-          [color]="secondaryColor()"
-          [fill]="secondaryFill()"
-          [disabled]="secondaryDisabled()"
-          (clickEvent)="handleSecondary()"
-        >
-          {{ secondaryButtonLabel() | translate }}
-        </ngx-decaf-button>
-      }
       @let submitKey = locale() + "." + submitText();
       @let submitLabel = submitKey | translate;
       <ngx-decaf-button

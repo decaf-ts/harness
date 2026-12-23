@@ -122,7 +122,7 @@ describe("integration: provider validation happens before credential provisionin
     ["a default model not in the model list", { defaultModel: "missing-model" }],
     ["an invalid enabled flag", { enabled: "yes" }],
     ["a negative order", { order: -1 }],
-    ["an empty model list", { models: [] }],
+    ["a model list that is not a list", { models: 5 as unknown as string[] }],
   ];
 
   it.each(INVALID_CREATE_CASES)(
@@ -185,8 +185,8 @@ describe("integration: provider validation happens before credential provisionin
       { order: -1, apiKey: SECRET_ROTATION },
     ],
     [
-      "an empty model list",
-      { models: [], apiKey: SECRET_ROTATION },
+      "a model list that is not a list",
+      { models: 5 as unknown as string[], apiKey: SECRET_ROTATION },
     ],
     [
       "both apiKey and credentialRef",

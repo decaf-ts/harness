@@ -5,8 +5,10 @@ import {
   type EgressPolicy,
 } from "@decaf-ts/integrations/web";
 import { extractCredentialReferences } from "@decaf-ts/integrations/secrets";
+import type { LlmCore } from "@decaf-ts/harness/llm";
 import type {
   ProviderConnectionTestResult,
+  ProviderModelTestResult,
   ProviderModelsResult,
 } from "../../shared/contracts";
 import {
@@ -188,7 +190,12 @@ function tokens(
 /**
  * @description Read the model records of a `/models` listing
  * @summary There is no standard for the names of the optional fields: the common
- * ones are read, and any other is left empty.
+ * ones are read, and any other is left empty. Vision comes from the list of input
+ * modalities (`architecture.input_modalities` or `input_modalities`: whether it has
+ * `image`) or from the boolean `capabilities.vision`. Reasoning levels come from
+ * `reasoning.supported_efforts`, which lists them high to low and is read reversed.
+ * A list of supported parameters names no level and is not read, and nothing is
+ * deduced from the id or name of a model.
  * @param {unknown} payload - the parsed response body.
  * @return {ProviderModelRecord[]} one record for each usable model id, in order.
  * @function modelsOfListing
@@ -214,14 +221,33 @@ export function modelsOfListing(payload: unknown): ProviderModelRecord[] {
       "max_completion_tokens",
       "max_tokens"
     );
+    const modalities =
+      entry.architecture?.input_modalities ?? entry.input_modalities;
+    const vision = Array.isArray(modalities)
+      ? modalities.includes("image")
+      : entry.capabilities?.vision;
+    const levels = entry.reasoning?.supported_efforts;
+    const reasoningEfforts = Array.isArray(levels)
+      ? levels.filter(isReasoningLevel).slice(0, MAX_REASONING_LEVELS).reverse()
+      : [];
     records.set(id, {
       id,
+      ...(typeof vision === "boolean" ? { vision } : {}),
+      ...(reasoningEfforts.length ? { reasoningEfforts } : {}),
       ...(typeof name === "string" && name.trim() ? { name: name.trim() } : {}),
       ...(contextWindow ? { contextWindow } : {}),
       ...(maxTokens ? { maxTokens } : {}),
     });
   }
   return [...records.values()];
+}
+
+/** Most reasoning levels of one model. */
+export const MAX_REASONING_LEVELS = 16;
+
+/** Whether a value can be a reasoning level: one word of at most 64 characters. */
+export function isReasoningLevel(value: unknown): value is string {
+  return typeof value === "string" && /^\S{1,64}$/.test(value);
 }
 
 /** Whether a text can be a model id: one word of at most 200 characters. */
@@ -239,21 +265,15 @@ interface ListingAnswer {
   reason?: string;
 }
 
-/**
- * Requests `/models` under the provider's address through the central egress
- * policy: https only, bounded, no redirect, and no private, loopback, link-local
- * or metadata target unless the operator allowlisted the host. The key goes only
- * in the header of this request.
- */
-async function requestListing(
+/** The egress policy of the providers, after it accepted the target. */
+async function requireEgressTarget(
+  url: string,
   options: TestProviderConnectionOptions
-): Promise<ListingAnswer> {
-  const base = new URL(requireProviderAddress(options.baseUrl));
+): Promise<EgressPolicy> {
   const policy: EgressPolicy = {
     allowlist: providerTestAllowlist(options.env),
     ...(options.resolveHost ? { resolveHost: options.resolveHost } : {}),
   };
-  const url = providerModelsEndpoint(base).toString();
   try {
     await resolveEgressTarget(url, policy);
   } catch (error: unknown) {
@@ -269,6 +289,46 @@ async function requestListing(
       }`
     );
   }
+  return policy;
+}
+
+/** The key of one request: the typed one, or the stored reference resolved. */
+async function bearerKey(
+  options: TestProviderConnectionOptions
+): Promise<string | undefined> {
+  if (options.apiKey) return options.apiKey;
+  if (!options.credentialRef || !options.resolveCredential) return undefined;
+  if (extractCredentialReferences(options.credentialRef).length === 0) {
+    throw new ProviderValidationError(
+      "Provider credentials must be stored as a ${credential:...} reference"
+    );
+  }
+  const key = await options.resolveCredential(options.credentialRef);
+  if (!key || !key.trim().length) {
+    throw new ProviderEgressError(
+      "The configured provider credential did not resolve to a value"
+    );
+  }
+  if (/\s/.test(key.trim())) {
+    throw new ProviderEgressError(
+      "The configured provider credential is not valid: it has white space inside"
+    );
+  }
+  return key.trim();
+}
+
+/**
+ * Requests `/models` under the provider's address through the central egress
+ * policy: https only, bounded, no redirect, and no private, loopback, link-local
+ * or metadata target unless the operator allowlisted the host. The key goes only
+ * in the header of this request.
+ */
+async function requestListing(
+  options: TestProviderConnectionOptions
+): Promise<ListingAnswer> {
+  const base = new URL(requireProviderAddress(options.baseUrl));
+  const url = providerModelsEndpoint(base).toString();
+  const policy = await requireEgressTarget(url, options);
 
   const timeoutMs = Math.max(
     1_000,
@@ -277,27 +337,8 @@ async function requestListing(
       : PROVIDER_TEST_TIMEOUT_MS
   );
   const headers: Record<string, string> = { accept: "application/json" };
-  if (options.apiKey) {
-    headers.authorization = `Bearer ${options.apiKey}`;
-  } else if (options.credentialRef && options.resolveCredential) {
-    if (extractCredentialReferences(options.credentialRef).length === 0) {
-      throw new ProviderValidationError(
-        "Provider credentials must be stored as a ${credential:...} reference"
-      );
-    }
-    const key = await options.resolveCredential(options.credentialRef);
-    if (!key || !key.trim().length) {
-      throw new ProviderEgressError(
-        "The configured provider credential did not resolve to a value"
-      );
-    }
-    if (/\s/.test(key.trim())) {
-      throw new ProviderEgressError(
-        "The configured provider credential is not valid: it has white space inside"
-      );
-    }
-    headers.authorization = `Bearer ${key.trim()}`;
-  }
+  const key = await bearerKey(options);
+  if (key) headers.authorization = `Bearer ${key}`;
 
   const started = Date.now();
   const controller = new AbortController();
@@ -407,5 +448,105 @@ export async function listProviderModels(
     supported: true,
     models,
     ...(models.length ? {} : { reason: "The provider listed no models" }),
+  };
+}
+
+/**
+ * @description Send one minimal message to a model, through the central egress policy
+ * @summary The host's request builder and client send it, with one output token, to the stored
+ * address only, with no redirect and the key in the header alone. The first stream frame decides.
+ * The result names status, latency and cause, never the key or the provider body: the client's
+ * own error carries part of that body and is never repeated.
+ * @param {TestProviderConnectionOptions} options - the provider, the model and the resolver.
+ * @return {Promise<ProviderModelTestResult>} the secret-safe result.
+ * @throws {ProviderValidationError} when the base URL is invalid.
+ * @throws {ProviderEgressError} when the egress policy refuses the target or the credential does not resolve.
+ * @function testProviderModel
+ * @category Providers
+ */
+export async function testProviderModel(
+  options: TestProviderConnectionOptions & { model: string; llmCore: LlmCore }
+): Promise<ProviderModelTestResult> {
+  const { llmCore, providerId, model } = options;
+  const baseUrl = requireProviderAddress(options.baseUrl);
+  const policy = await requireEgressTarget(baseUrl, options);
+  const apiKey = await bearerKey(options);
+  const answer = { providerId, model };
+  if (!apiKey) {
+    return { ok: false, ...answer, latencyMs: 0, reason: "The provider has no API key" };
+  }
+  const timeoutMs = options.timeoutMs ?? PROVIDER_TEST_TIMEOUT_MS;
+  let status: number | undefined;
+  let blocked: unknown;
+  const config = llmCore.resolveLlmConfig(providerId, {
+    baseUrl,
+    model,
+    apiKey,
+    noEnvironmentKey: true,
+    fetch: (async (input: string, init: RequestInit) => {
+      try {
+        const { response } = await egressFetch(input, init, {
+          ...policy,
+          maxRedirects: 0,
+          ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+        });
+        status = response.status;
+        return response;
+      } catch (error: unknown) {
+        if (isWebError(error) && error.webCode === "WEB_BLOCKED_URL") blocked = error;
+        throw error;
+      }
+    }) as typeof fetch,
+  });
+  const started = Date.now();
+  let answered = false;
+  let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const controller = new AbortController();
+  const read = async (): Promise<void> => {
+    const client = new llmCore.ChatCompletionsClient(config);
+    const body = llmCore.buildOpenAiRequestBody(config, {
+      messages: [{ id: "ping", role: "user", content: "ping" }],
+      maxTokens: 1,
+    });
+    for await (const frame of client.stream(body, { signal: controller.signal })) {
+      const payload = frame === "[DONE]" ? undefined : JSON.parse(frame);
+      answered = !!payload && !payload.error;
+      break;
+    }
+  };
+  try {
+    // Its own deadline: a transport may not abort a body that already started and then stalls.
+    await Promise.race([
+      read(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error("timeout"));
+        }, timeoutMs);
+      }),
+    ]);
+  } catch {
+    if (blocked) throw new ProviderEgressError((blocked as Error).message);
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
+  const result = { ...answer, latencyMs: Date.now() - started, ...(status !== undefined ? { status } : {}) };
+  if (answered) return { ok: true, ...result };
+  if (timedOut) {
+    return { ok: false, ...result, timedOut: true, reason: timeoutReason(timeoutMs) };
+  }
+  return {
+    ok: false,
+    ...result,
+    reason:
+      status === undefined
+        ? "The provider could not be reached"
+        : status === 401 || status === 403
+          ? "The provider rejected the configured credential"
+          : status < 300
+            ? "The provider did not answer the test message"
+            : `The provider responded with status ${status}`,
   };
 }

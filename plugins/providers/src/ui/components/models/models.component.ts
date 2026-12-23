@@ -1,111 +1,81 @@
 /**
  * @module harness-providers/ui/components/models
- * @description Models section of the provider form.
- * @summary Drawn by the renderer for the `models` field of `CustomProvider`. The library has no
- * control that edits a list of records in place, so this one does: a row per record, its fields taken
- * from the metadata of `CustomProviderModel`, and the list kept in the form control it receives. It
- * asks the provider for its models with what the form holds, before anything is saved.
+ * @description Models of the provider on screen.
+ * @summary A list the library has no control for: each row has its own actions (drag or move with
+ * the arrows, test, edit, switch), and the list asks the provider for its models. The window that
+ * adds or edits one is the model `CustomProviderModel` drawn by the renderer. Every change is a
+ * patch of the service.
  */
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  EnvironmentInjector,
   computed,
   effect,
   inject,
   input,
+  model,
   signal,
   untracked,
+  viewChildren,
 } from "@angular/core";
-import type { FormControl, FormGroup, ValidationErrors } from "@angular/forms";
-import { Model } from "@decaf-ts/decorator-validation";
+import type { FormGroup } from "@angular/forms";
+import { IonReorder, IonReorderGroup } from "@ionic/angular";
 import {
+  DcfAlertComponent,
+  DcfBadgeComponent,
   DcfButtonComponent,
+  DcfCardComponent,
+  DcfCheckboxComponent,
   DcfIconComponent,
-  DcfInputFieldComponent,
-  DcfLabelComponent,
+  DcfRendererComponent,
+  DcfSearchbarComponent,
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  mergeTheme,
+  escapeHtml,
+  presentModalConfirm,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessSettingsSectionComponent } from "@decaf-ts/harness-core/ui";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { ComponentEventNames } from "@decaf-ts/ui-decorators";
+import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@harness/ui";
 import { TranslateService } from "@ngx-translate/core";
+import { providerAddress } from "../../../shared/address";
 import {
   CustomProviderModel,
+  providerModelRecords,
+  reasoningEffortsFromText,
+  reasoningParametersFromText,
   type ProviderModelRecord,
 } from "../../../shared/models/CustomProviderModel";
-import { providerAddress } from "../../../shared/address";
-import { refuseField } from "../../handlers/form.handler";
+import { followTheme } from "../../helpers/theme";
 import { reasonOf, textOf } from "../../helpers/values";
-import { PROVIDERS_TRANSPORT } from "../../transport/providers.transport";
-import { DcfHarnessProvidersPickerComponent } from "../picker/picker.component";
 import {
-  harnessProvidersModelsTheme,
-  type IHarnessProvidersModelsTheme,
-} from "./theme";
+  DRAFT_PROVIDER,
+  DcfHarnessProvidersService,
+  refuseField,
+} from "../../services/providers.service";
+import { PROVIDERS_TRANSPORT } from "../../transport/providers.transport";
+import { harnessProvidersModelsTheme, type IHarnessProvidersModelsTheme } from "./theme";
 
-type ModelField = keyof ProviderModelRecord;
+/** The fields of the window, by the form that draws them. */
+const BASIC = ["id", "name", "contextWindow", "maxTokens"];
+const ADVANCED = ["vision", "reasoningEfforts", "reasoningParameters"];
 
-/** Reader of `@uielement` metadata that the decorators add to `Model` at run time. */
-interface UiMetadata {
-  uiElementOf(
-    model: unknown,
-    field: string
-  ): { props?: { label?: string; type?: string } } | undefined;
-}
+/** From this length on, the list has a search field. */
+const SEARCH_FROM = 8;
 
-/** One row on screen: the text of each field, and a key that survives the edits. */
-interface ModelRow extends Partial<Record<ModelField, string>> {
-  readonly key: number;
-  readonly id: string;
-}
-
-const FIELDS: readonly ModelField[] = ["id", "name", "contextWindow", "maxTokens"];
-const NUMBERS: readonly ModelField[] = ["contextWindow", "maxTokens"];
-
-let nextKey = 0;
-
-function rowOf(record: ProviderModelRecord): ModelRow {
-  return {
-    key: nextKey++,
-    id: record.id,
-    name: record.name ?? "",
-    contextWindow: textOf(record.contextWindow),
-    maxTokens: textOf(record.maxTokens),
-  };
-}
-
-function isBlank(row: ModelRow): boolean {
-  return FIELDS.every((field) => !row[field]?.trim());
-}
-
-/** Records of the filled rows; a text that is not a number stays, for the validation to refuse. */
-function recordsOf(rows: readonly ModelRow[]): ProviderModelRecord[] {
-  return rows
-    .filter((row) => !isBlank(row))
-    .map((row) => ({
-      id: row.id.trim(),
-      ...(row.name?.trim() ? { name: row.name.trim() } : {}),
-      ...(row.contextWindow?.trim() ? { contextWindow: Number(row.contextWindow) } : {}),
-      ...(row.maxTokens?.trim() ? { maxTokens: Number(row.maxTokens) } : {}),
-    }));
-}
-
-/** Translation key of what is wrong with a list, or `null`. */
-function problemOf(records: readonly ProviderModelRecord[]): string | null {
-  const ids = records.map((record) => record.id);
-  if (!ids.length || ids.some((id) => !id || /\s/.test(id)))
-    return "harness.ai.providers.invalidModels";
-  if (new Set(ids).size !== ids.length) return "harness.ai.providers.duplicateModel";
-  const tokens = records.flatMap((record) => [record.contextWindow, record.maxTokens]);
-  if (tokens.some((value) => value !== undefined && !(Number.isInteger(value) && value > 0)))
-    return "harness.ai.providers.invalidTokens";
-  return null;
+/** A context window as people read it: 1M, 500K. */
+function sizeOf(tokens: number): string {
+  if (tokens >= 1_000_000) return `${Math.round(tokens / 100_000) / 10}M`;
+  return tokens >= 1000 ? `${Math.round(tokens / 1000)}K` : String(tokens);
 }
 
 /**
- * @description Models section of the provider form (`ngx-decaf-harness-providers-models`)
+ * @description Models of a provider (`ngx-decaf-harness-providers-models`)
  * @class DcfHarnessProvidersModelsComponent
  * @category Harness UI
  */
@@ -114,201 +84,325 @@ function problemOf(records: readonly ProviderModelRecord[]): string | null {
   selector: "ngx-decaf-harness-providers-models",
   standalone: true,
   imports: [
+    DcfAlertComponent,
+    DcfBadgeComponent,
     DcfButtonComponent,
-    DcfHarnessProvidersPickerComponent,
-    DcfHarnessSettingsSectionComponent,
+    DcfCardComponent,
+    DcfCheckboxComponent,
+    DcfHarnessModalComponent,
+    HarnessInnerAriaDirective,
     DcfIconComponent,
-    DcfInputFieldComponent,
-    DcfLabelComponent,
+    DcfRendererComponent,
+    DcfSearchbarComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
+    IonReorder,
+    IonReorderGroup,
   ],
   templateUrl: "./models.component.html",
   styleUrl: "./models.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfHarnessProvidersModelsComponent {
-  /** Theme slots of the section. */
-  readonly theme: IHarnessProvidersModelsTheme = harnessProvidersModelsTheme;
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly transport = inject(PROVIDERS_TRANSPORT);
-  private readonly translate = inject(TranslateService);
-
-  /** Title of the section, as text or translation key. */
-  readonly label = input("");
-  /** Control that holds the records. */
-  readonly formControl = input<FormControl | undefined>();
-  /** Group of the whole form, read for the address, the protocol, the id and the key. */
-  readonly parentForm = input<FormGroup | undefined>();
+export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
+  /** Theme override, merged one level over the default slots. */
+  readonly theme = input<Partial<IHarnessProvidersModelsTheme>>();
+  protected readonly resolvedTheme = computed<IHarnessProvidersModelsTheme>(() =>
+    mergeTheme<IHarnessProvidersModelsTheme>(harnessProvidersModelsTheme, this.theme())
+  );
+  /** Caller-provided classes. */
+  readonly className = input("");
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-providers-models-${generateRandomValue()}`);
+  /** Application locale. */
+  readonly locale = model("");
+  /** Whether the component is refreshing. */
+  readonly refreshing = model(false);
+  /** Whether the component follows the dark palette of the media service. */
+  readonly enableDarkMode = input(true);
+  protected readonly state = inject(DcfHarnessProvidersService);
+  private readonly transport = inject(PROVIDERS_TRANSPORT);
+  private readonly translate = inject(TranslateService);
+  private readonly injector = inject(EnvironmentInjector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly draftId = DRAFT_PROVIDER;
+  protected readonly sizeOf = sizeOf;
 
-  /** Fields of a row, as `CustomProviderModel` declares them. */
-  protected readonly fields = FIELDS.map((name) => {
-    const props = (Model as unknown as UiMetadata).uiElementOf(CustomProviderModel, name)?.props;
-    return { name, label: props?.label ?? name, required: name === "id" };
+  protected readonly models = computed(() => this.state.current()?.models ?? []);
+  protected readonly search = signal("");
+  protected readonly searchable = computed(() => this.models().length > SEARCH_FROM);
+  /** The rows on screen, each with its place in the list. */
+  protected readonly rows = computed(() => {
+    const text = this.searchable() ? this.search().trim().toLowerCase() : "";
+    return this.models()
+      .map((model, index) => ({ model, index }))
+      .filter(({ model }) => `${model.id} ${model.name ?? ""}`.toLowerCase().includes(text));
   });
-  protected readonly numbers = NUMBERS;
-  protected readonly rows = signal<readonly ModelRow[]>([]);
-  protected readonly records = computed(() => recordsOf(this.rows()));
-  /** Ids in the list, for the dialog to check. */
-  protected readonly current = computed(() => this.records().map((record) => record.id));
-  protected readonly problem = computed(() => problemOf(this.records()));
-  /** Whether the problem shows: after the first attempt to save. */
-  protected readonly touched = signal(false);
-  /** Whether the form has an address to ask. */
-  protected readonly hasAddress = signal(false);
+  /** The order is changed on the full list only. */
+  protected readonly filtered = computed(() => this.rows().length !== this.models().length);
   protected readonly loading = signal(false);
-  /** Why the last listing gave no models: a translation key and its text. */
-  protected readonly notice = signal<{ key: string; reason?: string } | null>(null);
-  /** Models of the last listing, while the dialog is open. */
-  protected readonly listed = signal<readonly ProviderModelRecord[]>([]);
-  protected readonly picking = signal(false);
+  /** Whether "Advanced settings" is open. */
+  protected readonly advancedOpen = signal(false);
+  /** The two forms of the window: basic fields, then advanced ones. */
+  private readonly forms = viewChildren(DcfRendererComponent);
+  /** What the last listing gave: a translation key and its values. */
+  protected readonly notice = signal<{ key: string; reason?: string; count?: number } | null>(null);
 
-  /** Last list this section put in the control. */
-  private written = "";
+  /** The window: the model being added or edited, with the reasoning fields as text. */
+  protected readonly window = computed(() => {
+    const editing = this.state.editingModel();
+    if (!editing) return null;
+    const record = untracked(this.models)[editing.index];
+    const data = record && {
+      ...record,
+      reasoningEfforts: record.reasoningEfforts?.join(", "),
+      reasoningParameters:
+        record.reasoningParameters && JSON.stringify(record.reasoningParameters, null, 2),
+    };
+    return {
+      index: editing.index,
+      record,
+      // One instance per form: the engine writes what it resolves on the model it draws.
+      model: new CustomProviderModel(data as unknown as Partial<CustomProviderModel>),
+      advanced: new CustomProviderModel(data as unknown as Partial<CustomProviderModel>),
+    };
+  });
+
+  /** The basic form is a `create` one and the advanced an `update` one: see `CustomProviderModel`. */
+  protected readonly basicGlobals = {
+    operation: "create",
+    locale: "harness.ai.providers",
+    buttons: { clear: false },
+    theme: { buttonsGrid: "hidden" },
+  };
+  protected readonly advancedGlobals = { ...this.basicGlobals, operation: "update" };
+
+  /** Enter in either form saves both. */
+  protected readonly formHandlers = {
+    [ComponentEventNames.Submit]: async (): Promise<void> => this.saveModel(),
+  };
 
   constructor() {
-    effect((onCleanup) => {
-      const control = this.formControl();
-      if (!control) return;
-      // The validator reads the rows: tracked, each edit would run this again and lose them.
-      const stop = untracked(() => this.follow(control));
-      onCleanup(stop);
-    });
-    effect((onCleanup) => {
-      const form = this.parentForm();
-      const update = (): void => this.hasAddress.set(!!this.valueOf("baseUrl"));
-      update();
-      const changes = form?.valueChanges.subscribe(update);
-      onCleanup(() => changes?.unsubscribe());
+    followTheme(this.enableDarkMode);
+    effect(() => {
+      this.state.selectedId();
+      untracked(() => {
+        this.search.set("");
+        this.notice.set(null);
+      });
     });
   }
 
-  /** Adds an empty row and puts the focus in it. */
-  protected add(): void {
-    this.write([...this.rows(), rowOf({ id: "" })]);
-    this.focus("li:last-child input");
+  protected testKey(model: ProviderModelRecord): string {
+    return `${this.state.selectedId()} ${model.id}`;
   }
 
-  /** Removes a row; the focus goes to the add button, which is always there. */
-  protected remove(row: ModelRow): void {
-    this.write(this.rows().filter((entry) => entry !== row));
-    this.focus('[data-testid="provider-models-add"] button');
+  protected toggle(index: number, checked: unknown): void {
+    const enabled = textOf(checked) === "true";
+    if (enabled === (this.models()[index]?.enabled !== false)) return;
+    this.write(this.models().map((model, at) => (at === index ? { ...model, enabled } : model)));
   }
 
-  /** Writes one field of a row. */
-  protected edit(row: ModelRow, field: ModelField, event: unknown): void {
-    this.write(
-      this.rows().map((entry) =>
-        entry.key === row.key ? { ...entry, [field]: textOf(event) } : entry
-      )
+  /** The end of a drag of `ion-reorder-group`. */
+  protected handleDrag(event: Event): void {
+    const detail = (event as CustomEvent<{ from: number; to: number; complete: (move?: boolean) => void }>).detail;
+    // The list is redrawn from the data: Ionic must not move the nodes itself.
+    detail.complete(false);
+    this.move(detail.from, detail.to);
+  }
+
+  /** The arrows on the handle move a model; the focus follows it. */
+  protected handleKey(event: Event, index: number, direction: -1 | 1): void {
+    event.preventDefault();
+    if (this.move(index, index + direction)) this.focus(`[data-handle="${index + direction}"] button`);
+  }
+
+  /** Opens the window; the advanced fields start open when one has a value. */
+  protected edit(index: number): void {
+    const record = this.models()[index];
+    this.advancedOpen.set(
+      record?.vision !== undefined || !!record?.reasoningEfforts || !!record?.reasoningParameters
+    );
+    this.state.editingModel.set({ index });
+  }
+
+  /** Asks, then takes the model of the window out of the list. */
+  protected async deleteModel(): Promise<void> {
+    const open = this.window();
+    if (!open?.record) return;
+    const confirmed = await this.confirmDeletion(open.record.id);
+    // The window may have moved on while the question was open.
+    if (!confirmed || this.window() !== open) return;
+    this.state.editingModel.set(null);
+    this.write(this.models().filter((model) => model.id !== open.record!.id));
+    // The next row's same action, else the previous, else the add button.
+    const next = Math.min(open.index, this.models().length - 1);
+    this.focus(
+      next < 0
+        ? '[data-testid="provider-models-add"] button'
+        : `[data-edit="${next}"] button`
     );
   }
 
+  /** The confirmation of the library: whether the user accepted to delete the model. */
+  protected async confirmDeletion(model: string): Promise<boolean> {
+    const modal = await presentModalConfirm(
+      {
+        title: this.translate.instant("harness.ai.providers.deleteModelTitle"),
+        message: this.translate.instant("harness.ai.providers.deleteModelMessage", { model: escapeHtml(model) }),
+        translatable: false,
+        role: "delete",
+        buttonColor: "error",
+      } as unknown as Parameters<typeof presentModalConfirm>[0],
+      undefined,
+      this.injector
+    );
+    await modal.present();
+    const { role } = await modal.onDidDismiss();
+    return role === "confirm";
+  }
+
   /**
-   * Asks the provider for its models, with the address, the protocol and the key of the form. The id
-   * lets the server use the key it already has, only for the address it was saved with. An answer
-   * that arrives after the form moved to another provider, or after the address, the protocol or the
-   * key changed, is dropped.
+   * Asks the provider for its models with what it holds, and adds the unknown ones, turned off.
+   * The ones in the list are not touched. An answer for another provider, address, protocol or key
+   * is dropped.
    */
   protected async fetch(): Promise<void> {
-    if (this.loading() || !this.hasAddress()) return;
-    const { address, problem } = providerAddress(this.valueOf("baseUrl"));
-    if (problem) {
-      refuseField(
-        this.parentForm()?.get("baseUrl"),
-        this.translate.instant(`harness.ai.providers.address.${problem}`)
-      );
-      return;
+    if (!this.state.current() || this.loading()) return;
+    // A draft being created is waited for: its id changes, and the answer is for the new one.
+    if (this.state.selectedId() === DRAFT_PROVIDER) {
+      this.loading.set(true);
+      const stored = await this.state.created();
+      this.loading.set(false);
+      // The user went to another provider meanwhile: nothing is asked for that one.
+      if (this.state.selectedId() !== (stored ?? DRAFT_PROVIDER)) return;
     }
+    const provider = this.state.current();
+    if (!provider) return;
+    const { address } = providerAddress(provider.baseUrl);
+    if (!address) return;
+    // A key just typed is on its way: the listing uses the stored one.
+    await this.state.settled();
+    const asked = this.asked();
     this.loading.set(true);
     this.notice.set(null);
-    const [id, apiKey] = [this.valueOf("id"), this.valueOf("apiKey")];
-    const asked = this.asked();
     try {
       const result = await this.transport.models({
         baseUrl: address,
-        protocol: this.valueOf("protocol"),
-        ...(id ? { id } : {}),
-        ...(apiKey ? { apiKey } : {}),
+        protocol: provider.protocol,
+        ...(provider.id === DRAFT_PROVIDER ? {} : { id: provider.id }),
+        ...(provider.apiKey ? { apiKey: provider.apiKey } : {}),
       });
       if (asked !== this.asked()) return;
-      if (result.models.length) {
-        this.listed.set(result.models);
-        this.picking.set(true);
-      } else {
+      if (!result.models.length) {
         this.notice.set(
           result.supported
             ? { key: "harness.ai.providers.fetchFailed", reason: result.reason ?? "" }
             : { key: "harness.ai.providers.fetchUnsupported" }
         );
+        return;
       }
+      const known = new Set(this.models().map((model) => model.id));
+      const added = providerModelRecords(result.models)
+        .filter((model) => !known.has(model.id))
+        .map((model) => ({ ...model, enabled: false }));
+      if (added.length) this.write([...this.models(), ...added]);
+      this.notice.set({ key: "harness.ai.providers.fetched", count: added.length });
     } catch (error) {
-      if (asked !== this.asked()) return;
-      this.notice.set({ key: "harness.ai.providers.fetchFailed", reason: reasonOf(error) });
+      if (asked === this.asked())
+        this.notice.set({ key: "harness.ai.providers.fetchFailed", reason: reasonOf(error) });
     } finally {
       this.loading.set(false);
     }
   }
 
-  /**
-   * Applies the dialog: the checked models are in the list, the listed ones left unchecked are not,
-   * and what the listing does not name stays. A row already there keeps what the user wrote.
-   */
-  protected pick(checked: readonly string[]): void {
-    const listed = new Set(this.listed().map((record) => record.id));
-    const kept = this.rows().filter(
-      (row) => !isBlank(row) && (!listed.has(row.id.trim()) || checked.includes(row.id.trim()))
+  /** Checks what was typed in the window and saves the list with it. */
+  protected saveModel(): void {
+    const open = this.window();
+    if (!open) return;
+    const [basic, advanced] = this.forms().map(
+      (renderer) =>
+        (renderer as unknown as { ownedSession?: { formGroup?: FormGroup } }).ownedSession?.formGroup
     );
-    const present = new Set(kept.map((row) => row.id.trim()));
-    this.write([
-      ...kept,
-      ...this.listed()
-        .filter(({ id }) => checked.includes(id) && !present.has(id))
-        .map(rowOf),
+    if (!basic || !advanced) return;
+    const groupOf = (field: string): FormGroup => (ADVANCED.includes(field) ? advanced : basic);
+    const refuse = (field: string, message: string): void => {
+      if (ADVANCED.includes(field)) this.advancedOpen.set(true);
+      refuseField(groupOf(field).get(field), message);
+    };
+    const values: Record<string, unknown> = Object.fromEntries(
+      [...BASIC, ...ADVANCED].map((field) => [field, groupOf(field).get(field)?.value])
+    );
+    // What the forms themselves refuse, such as an empty id.
+    for (const field of [...BASIC, ...ADVANCED]) {
+      const control = groupOf(field).get(field);
+      if (control?.invalid && !control.errors?.["server"]) {
+        control.markAsTouched();
+        if (ADVANCED.includes(field)) this.advancedOpen.set(true);
+        return;
+      }
+    }
+    const id = textOf(values["id"]).trim();
+    if (!id || /\s/.test(id))
+      return refuse("id", this.translate.instant("harness.ai.providers.modelIdInvalid"));
+    if (this.models().some((model, at) => model.id === id && at !== open.index))
+      return refuse("id", this.translate.instant("harness.ai.providers.duplicateModel"));
+    const numbers: Record<string, number> = {};
+    for (const field of ["contextWindow", "maxTokens"]) {
+      const typed = textOf(values[field]).trim();
+      if (!typed) continue;
+      numbers[field] = Number(typed);
+      if (!Number.isInteger(numbers[field]) || numbers[field] <= 0)
+        return refuse(field, this.translate.instant("harness.ai.providers.invalidTokens"));
+    }
+    let efforts: string[] | undefined;
+    let parameters: Record<string, Record<string, unknown>> | undefined;
+    let field = "reasoningEfforts";
+    try {
+      efforts = reasoningEffortsFromText(values[field]);
+      field = "reasoningParameters";
+      parameters = reasoningParametersFromText(values[field]);
+    } catch (error) {
+      return refuse(field, reasonOf(error));
+    }
+    const vision = textOf(values["vision"]) === "true";
+    const [record] = providerModelRecords([
+      {
+        id,
+        name: textOf(values["name"]).trim(),
+        ...numbers,
+        enabled: open.record?.enabled,
+        // Never ticked and unknown before: it stays unknown.
+        ...(vision || open.record?.vision !== undefined ? { vision } : {}),
+        reasoningEfforts: efforts,
+        reasoningParameters: parameters,
+      },
     ]);
+    this.state.editingModel.set(null);
+    // A row just added takes the focus.
+    if (open.index < 0) this.focus(`[data-handle="${this.models().length}"] button`);
+    this.write(
+      open.index < 0
+        ? [...this.models(), record]
+        : this.models().map((model, at) => (at === open.index ? record : model))
+    );
   }
 
-  /** Shows the list of the control, validates it, and follows what others put in it. */
-  private follow(control: FormControl): () => void {
-    this.read(control);
-    // The validators of the library compare the value to text, and this one is a list.
-    control.setValidators((): ValidationErrors | null => {
-      const problem = problemOf(recordsOf(this.rows()));
-      return problem ? { models: problem } : null;
-    });
-    control.updateValueAndValidity();
-    const events = control.events.subscribe(() => {
-      this.touched.set(control.touched);
-      // Another provider was put in the form.
-      if (JSON.stringify(control.value ?? []) !== this.written) this.read(control);
-    });
-    return () => events.unsubscribe();
+  private move(from: number, to: number): boolean {
+    const models = [...this.models()];
+    if (this.filtered() || to < 0 || to >= models.length || from === to) return false;
+    models.splice(to, 0, ...models.splice(from, 1));
+    this.write(models);
+    return true;
   }
 
-  private read(control: FormControl): void {
-    this.written = JSON.stringify(control.value ?? []);
-    this.notice.set(null);
-    this.rows.set(((control.value ?? []) as ProviderModelRecord[]).map(rowOf));
+  private write(models: ProviderModelRecord[]): void {
+    this.state.patch({ models });
   }
 
-  private write(rows: readonly ModelRow[]): void {
-    this.rows.set(rows);
-    const control = this.formControl();
-    const records = recordsOf(rows);
-    this.written = JSON.stringify(records);
-    control?.setValue(records);
-    control?.markAsDirty();
-  }
-
-  /** What a listing depends on, as the form holds it now. */
+  /** What a listing depends on. */
   private asked(): string {
-    return JSON.stringify(["id", "baseUrl", "protocol", "apiKey"].map((field) => this.valueOf(field)));
-  }
-
-  private valueOf(field: string): string {
-    return textOf(this.parentForm()?.get(field)?.value).trim();
+    const provider = this.state.current();
+    return JSON.stringify([provider?.id, provider?.baseUrl, provider?.protocol, provider?.apiKey]);
   }
 
   private focus(selector: string): void {

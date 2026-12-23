@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import * as llm from "../../../src/backend/core/llm/public";
 
 const ROOT = resolve(__dirname, "../../..");
@@ -50,7 +50,10 @@ describe("no vendor code is left", () => {
     expect(layout).toContain("class ProvidersLayoutModel extends HarnessLayoutModel");
     expect(layout.match(/@uislot\([^)]*\)/g)).toEqual([
       '@uislot(DcfRendererComponent, "main", PROVIDER_FORM)',
-      '@uislot(DcfHarnessProvidersListComponent, "main")',
+      '@uislot(DcfHarnessProvidersPaneComponent, "main", { part: "header" })',
+      '@uislot(DcfHarnessProvidersModelsComponent, "main")',
+      '@uislot(DcfHarnessProvidersPaneComponent, "main", { part: "status" })',
+      '@uislot(DcfHarnessProvidersListComponent, "main", undefined, { layout: 1 })',
     ]);
     const files = sources(ui).map((path) => path.slice(ui.length + 1));
     expect(files.filter((path) => /harness|(^|\/)page|\.page\.|form\.component/.test(path))).toEqual([]);
@@ -59,6 +62,7 @@ describe("no vendor code is left", () => {
         expect(name).toMatch(/^DcfHarnessProviders\w+Component$/);
       }
     }
-    expect(sources(app).filter((path) => /provider/i.test(path))).toEqual([]);
+    // The name below the folder only: a checkout may have the word in its own path.
+    expect(sources(app).filter((path) => /provider/i.test(relative(app, path)))).toEqual([]);
   });
 });

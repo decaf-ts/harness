@@ -18,6 +18,7 @@ import { DecafRequestContext, Service } from "@decaf-ts/for-nest";
 import { Service as CoreService } from "@decaf-ts/core";
 import { Observable } from "rxjs";
 import type { Session, SessionEvent } from "../../../shared/session/models";
+import type { ILastUsedModels } from "../../../shared/session/lastUsed";
 import { HarnessError } from "../../../shared/errors";
 import { SseBridgeService } from "../events/sse";
 import {
@@ -115,6 +116,17 @@ export class SessionsController {
   @Get()
   list(): Promise<Session[]> {
     return this.sessions.list(this.context);
+  }
+
+  /**
+   * @description The models the user used last, by workspace and by provider
+   * @return {Promise<ILastUsedModels>} the memory the chat starts from.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Get("last-used-models")
+  lastUsedModels(): Promise<ILastUsedModels> {
+    return this.sessions.lastUsedModels(this.context);
   }
 
   /**

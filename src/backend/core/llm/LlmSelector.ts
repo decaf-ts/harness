@@ -27,6 +27,7 @@ import { withHarnessContext } from "../context";
 import { envCredentialNames } from "../credentials/secretStore";
 import {
   LLM_PROVIDER_CONTRIBUTION_KIND,
+  type LlmModelSettings,
   type LlmProviderContribution,
   type LlmProviderDescriptor,
   type LlmProviderServiceConstructor,
@@ -36,6 +37,8 @@ interface RegisteredProvider extends LlmProviderDescriptor {
   service?: LlmProviderServiceConstructor;
   /** Context window of a model on this provider, by model id. */
   contextWindows?: Record<string, number>;
+  /** Levels, parameters, output limit and vision of its models, by model id. */
+  modelSettings?: Record<string, LlmModelSettings>;
   /** `mock` and `custom`: always known, never removable, listed only when chosen. */
   builtin?: boolean;
 }
@@ -135,17 +138,37 @@ function builtinProviders(): RegisteredProvider[] {
   ];
 }
 
+/** Whether the models of a provider bring their own reasoning levels, which replace the table. */
+function hasOwnLevels(entry: RegisteredProvider): boolean {
+  return Object.values(entry.modelSettings ?? {}).some(
+    (settings) => settings.efforts?.length
+  );
+}
+
 function publicDescriptor(
   entry: RegisteredProvider,
   override?: LlmProviderOverride
 ): LlmProviderDescriptor {
   const baseUrl = override?.baseUrl ?? entry.baseUrl;
   const defaultModel = override?.defaultModel ?? entry.defaultModel;
-  const efforts = REASONING_EFFORTS[entry.id];
+  const efforts = hasOwnLevels(entry) ? undefined : REASONING_EFFORTS[entry.id];
+  const capabilities = entry.models.flatMap((model) => {
+    const { efforts: levels, vision } = entry.modelSettings?.[model] ?? {};
+    const contextWindow = entry.contextWindows?.[model];
+    const declared = {
+      ...(levels?.length ? { efforts: [...levels] } : {}),
+      ...(vision !== undefined ? { vision } : {}),
+      ...(contextWindow !== undefined ? { contextWindow } : {}),
+    };
+    return Object.keys(declared).length ? [[model, declared]] : [];
+  });
   return {
     id: entry.id,
     models: [...entry.models],
     ...(efforts ? { efforts: [...efforts] } : {}),
+    ...(capabilities.length
+      ? { modelCapabilities: Object.fromEntries(capabilities) }
+      : {}),
     ...(entry.fastModels ? { fastModels: [...entry.fastModels] } : {}),
     ...(entry.label ? { label: entry.label } : {}),
     ...(defaultModel ? { defaultModel } : {}),
@@ -512,6 +535,9 @@ export class LlmSelector extends ClientBasedService<
       ...(contribution.contextWindows
         ? { contextWindows: { ...contribution.contextWindows } }
         : {}),
+      ...(contribution.modelSettings
+        ? { modelSettings: { ...contribution.modelSettings } }
+        : {}),
       ...(Array.isArray(contribution.fastModels)
         ? {
             fastModels: contribution.fastModels.filter(
@@ -658,6 +684,25 @@ export class LlmSelector extends ClientBasedService<
    */
   contextWindow(providerId: string, model: string): number | undefined {
     return this.providersById.get(providerId)?.contextWindows?.[model];
+  }
+
+  /**
+   * @description Reasoning efforts one model of a provider accepts
+   * @summary The levels of the model when the provider's models bring their own; else the table
+   * of the provider id.
+   * @param {string} providerId - the provider id.
+   * @param {string} model - the model id.
+   * @return {string[]} the levels, empty when it takes none.
+   * @method
+   */
+  effortsOf(providerId: string, model: string): string[] {
+    const entry = this.entryOf(providerId);
+    if (!entry) return [];
+    if (!hasOwnLevels(entry)) return [...(REASONING_EFFORTS[entry.id] ?? [])];
+    const settings = entry.modelSettings ?? {};
+    return Object.prototype.hasOwnProperty.call(settings, model)
+      ? [...(settings[model].efforts ?? [])]
+      : [];
   }
 
   /**
@@ -963,6 +1008,7 @@ export class LlmSelector extends ClientBasedService<
         registered?.baseUrl ||
         "",
       model: explicit?.model || override?.defaultModel || "",
+      modelSettings: registered?.modelSettings,
       ...(override?.baseUrl ? { noEnvironmentKey: true } : {}),
       ...(saved
         ? {

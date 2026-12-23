@@ -4,6 +4,9 @@
     [className]="resolvedTheme().root + ' ' + className()"
     data-testid="main"
   >
+    @if (bare()) {
+      <ng-container *ngTemplateOutlet="content()" />
+    } @else {
     <ngx-decaf-harness-settings-card [title]="title()">
       @if (tabs(); as list) {
         <ngx-decaf-harness-settings-tabs
@@ -20,5 +23,6 @@
         <ng-container *ngTemplateOutlet="content()" />
       }
     </ngx-decaf-harness-settings-card>
+    }
   </ngx-decaf-container>
 </div>

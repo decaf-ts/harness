@@ -258,6 +258,48 @@ describe("the built server runs only the providers the user registered", () => {
       expect(await server!.ask("outbound")).toEqual([]);
     });
 
+    it("sends what the stored model declares, and publishes it by model", async () => {
+      const models = [
+        { id: "off", enabled: false },
+        {
+          id: "think",
+          maxTokens: 700,
+          vision: true,
+          reasoningEfforts: ["light", "deep"],
+          reasoningParameters: { deep: { thinking: { budget: 9 } } },
+        },
+      ];
+      const created = await postJson(`${server!.url}/providers`, {
+        label: "Thinking Models",
+        baseUrl: fake.url,
+        models,
+        apiKey: "key-of-thinking",
+      });
+      expect([created.status, (created.body as any).id]).toEqual([201, "thinking-models"]);
+      await restart();
+      expect((await listed()).find((entry) => entry.id === "thinking-models")).toMatchObject({
+        models: ["think"],
+        modelCapabilities: { think: { efforts: ["light", "deep"], vision: true } },
+      });
+      const picked = { provider: "thinking-models", model: "think" };
+      const deep = await turn({ ...picked, reasoningEffort: "deep" });
+      expect(deep.body).toMatchObject({ model: "think", max_tokens: 700, thinking: { budget: 9 } });
+      expect(deep.body).not.toHaveProperty("reasoning_effort");
+      expect((await turn({ ...picked, reasoningEffort: "light" })).body).toMatchObject({
+        reasoning_effort: "light",
+      });
+      expect((await send(await newSession(), { ...picked, reasoningEffort: "high" })).status).toBe(400);
+      const tested = await postJson(`${server!.url}/providers/thinking-models/test-model`, {
+        model: "off",
+      });
+      expect([tested.status, (tested.body as any).ok]).toEqual([200, true]);
+      expect(fake.seen.at(-1)).toMatchObject({
+        auth: "Bearer key-of-thinking",
+        body: { model: "off", max_tokens: 1 },
+      });
+      await request(`${server!.url}/providers/thinking-models`, { method: "DELETE" });
+    });
+
     it("[C11] is on by default; off, its routes answer 404 and no row is listed", async () => {
       expect((await request(`${server!.url}/providers`)).status).toBe(200);
       expect((await toggle("disable")).status).toBeLessThan(300);

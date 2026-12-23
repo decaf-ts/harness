@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ProvidersLayoutModel } from '@decaf-ts/harness-providers/ui';
 import { GitSettings, getGitCommitModelOptions } from '@decaf-ts/harness-git/ui';
 import { DEFAULT_TERMINAL_SETTINGS, TerminalSettings } from '@decaf-ts/harness-terminal/ui';
 import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
@@ -168,5 +169,14 @@ describe('workspace settings block', () => {
     await block.save!(api, values);
     const [url, init] = send.mock.calls.at(-1)!;
     expect([init.method, url, init.body]).toEqual(['PUT', 'http://x/providers/default', '{"provider":"p","model":"m"}']);
+  });
+});
+
+describe('providers settings section', () => {
+  it('is the one the plugin declares, drawn as its layout', async () => {
+    const entry = findPluginSettings('providers')!;
+    expect(entry).toMatchObject({ plugin: 'providers', label: 'settings.menu.providers' });
+    const values = await entry.load!({} as never);
+    expect(values['model']).toBeInstanceOf(ProvidersLayoutModel);
   });
 });

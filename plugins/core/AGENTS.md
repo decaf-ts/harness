@@ -12,7 +12,7 @@
 - `src/backend/`: `GeneralSettingsService` (`harness-general-settings`) validates, merges and stores the row
   and copies the old groups of `harness-settings` once; a failed read of them throws and stores nothing.
   `GeneralSettingsController` serves `/general-settings`. The bundle closes the generated routes.
-- `src/ui/components/settings/`: the page, its card, item, form, section, tabs, palette and upload rows. It imports only `../shared`,
+- `src/ui/components/settings/`: the page, its card, item, form, section, tabs, palette and upload rows, and the one save queue of the settings sections (`src/ui/services/save-queue.service.ts`). It imports only `../shared`,
   `@harness/*`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`. Other plugins draw their settings with
   these components, imported from `@decaf-ts/harness-core/ui` (hooks uses the item).
 - `src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class, `provideHarnessPlugins`

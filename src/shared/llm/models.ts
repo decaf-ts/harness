@@ -44,8 +44,9 @@ export const LLM_MODEL_CATALOG: readonly LlmCatalogModel[] = Object.freeze([
 
 /**
  * @description Reasoning efforts each provider accepts, by provider id
- * @summary The one list the server validates against and the composer offers
- * (`efforts` of `GET /ai/providers`). A provider not listed takes no effort.
+ * @summary Used only by a provider whose models bring no levels of their own: the server
+ * validates against it and `GET /ai/providers` publishes it as `efforts`. Levels declared by
+ * model replace it; a provider with neither takes no effort.
  * @const REASONING_EFFORTS
  * @category Llm
  */

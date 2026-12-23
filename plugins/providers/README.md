@@ -73,14 +73,25 @@ While enabled the plugin contributes the `providers` capabilities (`models`,
 
 ### Settings screen (`./ui`)
 
-`ProvidersLayoutModel` (`src/ui/layout`) has two parts:
+`ProvidersLayoutModel` (`src/ui/layout`) draws title, text, "Refresh providers" and "Add provider" with library
+components, then one framed section with two positions. It brings its own frame (`static ownCard`, read by the
+settings page).
 
-| Part | What it is |
+| Position | What it is |
 |:--|:--|
-| `main` | the model `CustomProvider` drawn by the renderer with the settings form (`ngx-decaf-harness-settings-form`, one row per field) and `ProvidersFormHandler`; its `models` field is `DcfHarnessProvidersModelsComponent`, at full width, which opens the picker |
-| `bottom` | `DcfHarnessProvidersListComponent`: test, edit, remove, set default |
+| Left | `DcfHarnessProvidersListComponent`: the providers as tabs, each with a dot: ready, needs setup or turned off |
+| Right, header | `DcfHarnessProvidersPaneComponent`: name (renamed in place), switch, "Test connection", menu with Rename and Delete |
+| Right, form | the model `CustomProvider` (base URL, API format, key) drawn by the renderer (`ngx-decaf-crud-form`), with `ProvidersFormHandler` |
+| Right, models | `DcfHarnessProvidersModelsComponent`; its window is the model `CustomProviderModel` |
+| Right, notices | the pane: save notice, failed save |
 
-They share `DcfHarnessProvidersService`, over the token `PROVIDERS_TRANSPORT`.
+There is no save button: a field saves when it is left or on Enter, a switch, a select, the order and a model
+at once, one request per provider at a time (the save queue of the settings,
+`DcfHarnessSettingsSaveQueueService`). A new provider is a draft until its address is valid, then it is created by itself;
+leaving before that discards it. A stored key does
+not follow the address to another host: the address waits until the key is typed. A typed key is sent with the
+address it was typed for (`apiKeyOrigin`), and dropped when the address moves to another host; the server
+refuses one that does not match.
 
 ### What the application uses (`./ui/shell`)
 
@@ -121,11 +132,13 @@ Handlers pass the decaf request context and never return resolved key material.
 | `PUT` | `/providers/:id/settings` | `{ values: Record<string, unknown> }` | The updated `ProviderSettingsView`. |
 | `POST` | `/providers/models` | `{ baseUrl, protocol?, id?, apiKey?, credentialRef? }` | `{ supported, models, reason? }`: the live listing of an address, saved or not. The stored key goes only to the stored address of the row `id`. |
 | `POST` | `/providers/:id/test` | - | Secret-safe `ProviderConnectionTestResult`. |
+| `POST` | `/providers/:id/test-model` | `{ model }` | Secret-safe `ProviderModelTestResult`: one minimal message to that model. |
 | `GET` | `/providers/default` | - | The persisted `ProviderDefaultView`, or an empty response when unset. |
 | `PUT` | `/providers/default` | `{ provider: string; model?: string }` | The persisted `ProviderDefaultView`. |
 
 `ProviderSettingsView` carries `id`, `label`, `protocol`, `baseUrl`, `models`
-(records `{ id, name?, contextWindow?, maxTokens? }`),
+(records `{ id, name?, contextWindow?, maxTokens?, enabled?, vision?,
+reasoningEfforts?, reasoningParameters? }`; `enabled` appears only when `false`),
 `defaultModel`, `enabled`, optional `order`, optional `credentialRef`, and
 `hasCredential` plus timestamps. `credentialRef` is the stored reference token,
 never a resolved secret. The connection-test result carries `ok`, `providerId`,
@@ -142,6 +155,27 @@ One rule settles the base URL in the form and in the server
 (`src/shared/address.ts`): without a scheme it gets `https://`; `http://`, a
 user, a query or a fragment is refused; a pasted full endpoint
 (`.../chat/completions`) is cut to its base.
+
+## Models
+
+- A provider may have no model: it is stored, its connection test and its model
+  listing work, and it is offered nowhere until one is turned on.
+- Only enabled models are offered, in the order of the row, and `defaultModel` is
+  the first of them: the server sets it, and a row without models has none. A
+  submitted one is only checked to be in the list. With every model off the
+  provider is not offered.
+- `maxTokens` is sent as `max_tokens`; a smaller value of the caller wins.
+- `reasoningEfforts` are free-text levels, low to high. A request sends the level
+  as `reasoning_effort`, or the parameters `reasoningParameters` maps it to. The
+  mapping cannot set what the server builds (`model`, `messages`, `stream`,
+  `stream_options`, `tools`, `tool_choice`, `max_tokens`) and has at most 4000
+  characters. A provider whose models bring no level keeps the table of
+  `REASONING_EFFORTS`.
+- `vision` is published only; the server blocks nothing.
+- `GET /ai/providers` publishes levels and vision in `modelCapabilities`, by model.
+- A create without `id` makes one from `label`; it never changes.
+- The model listing of the host is requested on create and when the address,
+  protocol or key changes, not on other saves.
 
 ## Persistence
 
@@ -167,8 +201,8 @@ format:
   an unavailable provider or model. An invalid persisted default is left unset
   on boot rather than failing startup.
 - Removing or disabling a provider that is the current default clears the
-  default; editing a provider so it no longer offers the default model does the
-  same.
+  default; turning off or removing the default model does the same, and a
+  selector bound to that model moves to the provider's first enabled one.
 - The default selection is stored once; per-session provider overrides never
   write this row.
 
@@ -199,6 +233,8 @@ views, events, and logs expose only the reference token and a
 
 `POST /providers/:id/test` calls only the stored provider base URL plus the
 derived `/models` path; a caller can never supply an arbitrary URL.
+`POST /providers/:id/test-model` calls only the chat path under the stored URL,
+with `POST`, one output token and the same rules below.
 
 - `https` only; embedded credentials, query strings, and fragments are rejected
   before any request.
@@ -388,3 +424,11 @@ So if you can, if this project in any way. either by learning something or simpl
 This project is licensed under the [GNU Affero General Public License v3.0 (AGPL-3.0)](./LICENSE.md).
 
 By developers, for developers...
+
+## In the application
+
+The plugin declares itself from `@decaf-ts/harness-providers/ui/shell`: `ProvidersSettingsPanel`
+(`@panel`, slot `sidebar.settings`), whose layout is imported when the section opens, and
+`provideHarnessProviders()`, which answers `HARNESS_PROVIDERS_API` and adds the texts of
+`src/ui/i18n`. A key the catalogue of `@decaf-ts/for-angular` already has would win over the plugin's,
+so none is reused.

@@ -64,6 +64,7 @@ export async function registerProvidersBackend(
       pluginId: ctx.pluginId ?? "providers",
       context: backend.context,
       llm,
+      ...(llmCore ? { llmCore: llmCore as LlmCore } : {}),
       ...(backend.bus ? { bus: backend.bus } : {}),
       ...(backend.sessions ? { sessions: backend.sessions } : {}),
       ...(backend.secrets ? { secrets: backend.secrets } : {}),

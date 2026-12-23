@@ -8,6 +8,7 @@ import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@harness/ui";
 import type {
   ProviderConnectionTestResult,
   ProviderDefaultView,
+  ProviderModelTestResult,
   ProviderModelsRequest,
   ProviderModelsResult,
   ProviderPinnedSession,
@@ -36,6 +37,8 @@ export interface ProvidersTransport {
   remove(id: string): Promise<ProviderRemovalResult>;
   /** Asks a saved provider for its models with its own key. */
   test(id: string): Promise<ProviderConnectionTestResult>;
+  /** Sends one minimal message to a model of a saved provider, on demand. */
+  testModel(id: string, model: string): Promise<ProviderModelTestResult>;
   /** Lists the models of the address in the form, saved or not. */
   models(body: ProviderModelsRequest): Promise<ProviderModelsResult>;
   /** The default provider and model; `undefined` while no complete one is stored. */

@@ -377,6 +377,7 @@
       "no_provider": "Nenhum provedor de IA está configurado.",
       "no_provider_link": "Adicionar provedor",
       "mock_notice": "Provedor mock: as respostas não são reais",
+      "vision_notice": "Este modelo não lê imagens",
       "footer": {
         "branch": "Branch",
         "turns": "Turnos: {count}",
@@ -393,48 +394,6 @@
       }
     },
     "ai": {
-      "providers": {
-        "listTitle": "Provedores cadastrados",
-        "addProvider": "Adicionar provedor",
-        "saveProvider": "Salvar provedor",
-        "editingBadge": "Em edição",
-        "idHint": "identificador em minúsculas que começa com uma letra",
-        "labelLabel": "Nome de exibição",
-        "protocolLabel": "Protocolo da API",
-        "baseUrlLabel": "URL base",
-        "baseUrlHint": "Somente https. Um endpoint completo é cortado até a base.",
-        "apiKeyHint": "Fica cifrada e não é mostrada de novo. Deixe vazio para manter a chave salva.",
-        "keyForNewHost": "O host mudou: informe a chave da API de novo.",
-        "fetchModels": "Buscar modelos disponíveis",
-        "addModel": "Adicionar modelo",
-        "removeModel": "Remover modelo {model}",
-        "modelsEmpty": "Nenhum modelo ainda. Busque no provedor ou adicione à mão.",
-        "modelId": "ID do modelo",
-        "modelName": "Nome",
-        "modelContextWindow": "Janela de contexto",
-        "modelMaxTokens": "Máximo de tokens de saída",
-        "invalidModels": "Adicione ao menos um modelo, cada um com um ID sem espaços.",
-        "duplicateModel": "Cada ID de modelo só pode aparecer uma vez.",
-        "invalidTokens": "A janela de contexto e o máximo de tokens devem ser números inteiros positivos.",
-        "fetchFailed": "Não foi possível ler os modelos: {reason}",
-        "fetchUnsupported": "Este provedor não lista modelos. Adicione os modelos à mão.",
-        "pickTitle": "Modelos disponíveis",
-        "pickHint": "Marque os modelos que este provedor oferece na conversa.",
-        "pickSearch": "Buscar modelos",
-        "pickAll": "Selecionar todos",
-        "pickEmpty": "Nenhum modelo corresponde à busca.",
-        "pickConfirm": "Usar {count} modelos",
-        "emptyRecords": "Nenhum provedor ainda.",
-        "emptyRecordsHint": "Adicione um provedor para enviar mensagens. Uma chave em variável de ambiente, sozinha, não adiciona mais nenhum.",
-        "actionError": "A ação falhou: {message}",
-        "loadError": "Não foi possível carregar os provedores: {message}",
-        "removeSessions": "{count} sessão(ões) usam este provedor e vão precisar de outro:",
-        "address": {
-          "required": "Informe a URL base.",
-          "insecure": "http:// não é aceito. Use um endereço https://.",
-          "invalid": "Informe um endereço https:// válido, sem usuário, query ou fragmento."
-        }
-      },
       "budget": {
         "title": "Orçamentos e limites",
         "subtitle": "Defina o limite de gasto, os limites de aviso e de paragem e os limites por fornecedor. O medidor de utilização lê o orçamento persistido no servidor.",
@@ -2341,7 +2300,6 @@
     "menu": {
       "general": "Geral",
       "skills": "Habilidades",
-      "providers": "Fornecedores",
       "hooks": "Hooks",
       "webhooks": "Webhooks",
       "commands": "Comandos"

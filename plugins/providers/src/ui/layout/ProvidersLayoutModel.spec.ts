@@ -1,14 +1,23 @@
 /**
  * @module harness-providers/ui/layout/ProvidersLayoutModel.spec
- * @summary The providers settings drawn for real: the layout model, the form that is the model
- * `CustomProvider` with its handler, the models section with its dialog, and the list.
+ * @summary The providers screen drawn for real from its layout model: the tabs, the form that is the
+ * model `CustomProvider`, and the models with their window, driven as a user does.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Component } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { TranslateParser, TranslateService, provideTranslateService } from '@ngx-translate/core';
-import { DcfRendererComponent, I18nParser, getNgxToast } from '@decaf-ts/for-angular';
-import { en, pt } from '../../../../../src/ui/harness/testing/catalogs';
+import { AngularEngineKeys, DcfRendererComponent, I18nParser, NgxMediaService } from '@decaf-ts/for-angular';
+import { harnessProvidersListTheme } from '../components/list/theme';
+import { harnessProvidersModelsTheme } from '../components/models/theme';
+import { harnessProvidersPaneTheme } from '../components/pane/theme';
+import { en as appEn, pt as appPt } from '../../../../../src/ui/harness/testing/catalogs';
+import pluginEn from '../i18n/en.json';
+import pluginPt from '../i18n/pt.json';
+import { DcfHarnessProvidersPaneComponent } from '../components/pane/pane.component';
+import { DcfHarnessProvidersModelsComponent } from '../components/models/models.component';
+import { DcfHarnessProvidersService } from '../services/providers.service';
 import { PROVIDERS_TRANSPORT } from '../transport/providers.transport';
 import { ProvidersLayoutModel } from './ProvidersLayoutModel';
 
@@ -21,7 +30,14 @@ class HostComponent {
   readonly layout = new ProvidersLayoutModel();
 }
 
-const PROTOCOLS = ['OpenAI Chat Completions', 'OpenAI Responses', 'Anthropic Messages', 'Gemini API'];
+/** The texts as the application shows them: those of the plugin under its own. */
+const withPlugin = (app: any, plugin: typeof pluginEn) => ({
+  ...app,
+  harness: { ...app['harness'], ai: { ...app['harness'].ai, providers: { ...plugin.harness.ai.providers, ...app['harness'].ai.providers } } },
+});
+const en = withPlugin(appEn, pluginEn);
+const pt = withPlugin(appPt, pluginPt);
+
 const provider = (id: string, more: Record<string, unknown> = {}) => ({
   id,
   label: `Provider ${id}`,
@@ -40,18 +56,18 @@ describe('providers settings', () => {
   let fixture: ComponentFixture<HostComponent>;
   let rows: ReturnType<typeof provider>[];
   let transport: Record<string, ReturnType<typeof vi.fn>>;
-  let failure: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     rows = [];
     transport = {
       list: vi.fn(async () => [...rows]),
-      getDefault: vi.fn(async () => undefined),
-      create: vi.fn(async (body) => {
-        rows.push(provider(body.id, body));
+      create: vi.fn(async ({ apiKey, ...body }) => {
+        rows.push(provider('new', { ...body, hasCredential: !!apiKey }));
         return rows.at(-1);
       }),
-      update: vi.fn(async (id, body) => {
+      update: vi.fn(async (id, sent) => {
+        const body = { ...sent };
+        delete body.apiKey;
         rows = rows.map((row) => (row.id === id ? { ...row, ...body } : row));
         return rows.find((row) => row.id === id);
       }),
@@ -60,14 +76,13 @@ describe('providers settings', () => {
       }),
       test: vi.fn(async () => ({ ok: true, latencyMs: 12, models: 2 })),
       models: vi.fn(),
-      setDefault: vi.fn(async (id, model) => ({ provider: id, model, updatedAt: 1 })),
+      testModel: vi.fn(async () => ({ ok: true, latencyMs: 7 })),
       pinnedSessions: vi.fn(async () => []),
     };
-    vi.spyOn(getNgxToast(), 'success').mockResolvedValue(undefined as never);
-    failure = vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never) as never;
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
+        provideRouter([]),
         provideTranslateService({ parser: { provide: TranslateParser, useClass: I18nParser } }),
         { provide: PROVIDERS_TRANSPORT, useValue: transport },
       ],
@@ -93,337 +108,467 @@ describe('providers settings', () => {
       fixture.detectChanges();
       check();
     }, 4000);
+  /** Lets the pending requests, renders and focus moves of one action finish. */
   const settle = async (): Promise<void> => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    for (let turn = 0; turn < 2; turn += 1) {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
     fixture.detectChanges();
   };
-  const click = async (testId: string): Promise<void> => {
-    const host = find(`[data-testid="${testId}"]`)!;
+  /** A button of the layout model, found by its text. */
+  const press = async (text: string): Promise<void> => {
+    all('button').find((button) => button.textContent!.trim() === text)!.click();
+    await settle();
+  };
+  const click = async (testId: string, scope = ''): Promise<void> => {
+    const host = find(`${scope}[data-testid="${testId}"]`)!;
     (host.querySelector<HTMLElement>('button') ?? host).click();
     await settle();
   };
-  const input = (name: string): HTMLInputElement => find<HTMLInputElement>(`form input[name="${name}"]`)!;
-  const type = async (field: HTMLInputElement, value: string): Promise<void> => {
+  const input = (name: string, scope = ''): HTMLInputElement => find<HTMLInputElement>(`${scope}input[name="${name}"]`)!;
+  /** Types and leaves the field, as a user does. */
+  const type = async (field: HTMLInputElement | HTMLTextAreaElement, value: string): Promise<void> => {
     field.value = value;
     field.dispatchEvent(new Event('input', { bubbles: true }));
     field.dispatchEvent(new Event('change', { bubbles: true }));
+    field.dispatchEvent(new Event('blur'));
     await settle();
   };
-  const submit = async (): Promise<void> => {
-    root().querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  const win = '[data-testid="provider-model-window"] ';
+  const submitWindow = async (): Promise<void> => {
+    find(`${win}form`)!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await settle();
   };
-  const modelIds = (): string[] =>
-    all('[data-testid="provider-model-id"] input').map((field) => (field as HTMLInputElement).value);
-  const boxes = (): HTMLInputElement[] =>
-    all('[data-testid="provider-picker-model"] input[type="checkbox"]') as HTMLInputElement[];
-  const checked = (): string[] => boxes().filter((box) => box.checked).map((box) => box.name);
-  const toggle = async (box: HTMLInputElement): Promise<void> => {
+  const tabs = (): string[] => all('[role="tab"] [data-name]').map((name) => name.textContent!.trim());
+  const dots = (): string[] => all('[role="tab"] [data-status]').map((dot) => dot.dataset['status']!);
+  const modelIds = (): string[] => all('[data-testid="provider-model-row"]').map((row) => row.dataset['model']!);
+  const switchOf = (testId: string, scope = ''): HTMLInputElement =>
+    find<HTMLInputElement>(`${scope}[data-testid="${testId}"] input[type="checkbox"]`)!;
+  const flip = async (box: HTMLInputElement): Promise<void> => {
     box.click();
     await settle();
   };
+  const addModel = async (id: string, more: Record<string, string> = {}): Promise<void> => {
+    await click('provider-models-add');
+    await until(() => expect(input('id', win)).not.toBeNull());
+    await type(input('id', win), id);
+    for (const [name, value] of Object.entries(more))
+      await type(find<HTMLInputElement>(`${win}[name="${name}"]`)!, value);
+    await submitWindow();
+  };
 
   async function open(...saved: ReturnType<typeof provider>[]): Promise<void> {
+    // The service outlives the screen.
     rows = saved;
     fixture = TestBed.createComponent(HostComponent);
     document.body.appendChild(fixture.nativeElement);
     await until(() => {
-      expect(input('baseUrl')).not.toBeNull();
-      expect(find(saved.length ? '[data-testid^="provider-row-"]' : '[data-testid="provider-empty"]')).not.toBeNull();
+      expect(find('input[name="baseUrl"]')).not.toBeNull();
+      expect(find(saved.length ? '[role="tab"][aria-selected="true"]' : '[data-testid="provider-empty"]')).not.toBeNull();
+      // Filled, or hidden with nothing to fill.
+      expect(saved.length ? input('baseUrl').value : find('form')!.hidden).toBeTruthy();
     });
   }
-  async function fill(values: Record<string, string>): Promise<void> {
-    for (const [name, value] of Object.entries(values)) await type(input(name), value);
-  }
 
-  it('[C17] shows an empty state whose button goes to the form', async () => {
+  it('shows the title, the empty state and no card of the settings page', async () => {
     await open();
-    const empty = find('[data-testid="provider-empty"]')!;
-    expect(empty.textContent).toContain(en['harness'].ai.providers.emptyRecords);
-    await click('provider-empty');
-    await until(() => expect(document.activeElement).toBe(input('id')));
-  });
-
-  it('[C18] draws the form of the settings pages from the model: one row per field, then the models', async () => {
-    await open();
-    const form = root().querySelector('form')!;
-    expect(form.closest('ngx-decaf-harness-settings-form')).not.toBeNull();
-    const rows = [...form.querySelectorAll('[data-testid="settings-item"]')];
-    expect(rows.map((row) => row.querySelector('input')?.name ?? row.querySelector('[data-name]')?.getAttribute('data-name'))).toEqual(
-      ['id', 'label', 'protocol', 'baseUrl', 'apiKey']
-    );
-    expect(rows.every((row) => row.querySelector('[data-testid="settings-item-label"]')?.textContent?.trim())).toBe(true);
-    expect(input('id').placeholder).toBe('acme-gateway');
-    expect(rows[0].textContent).toContain('lowercase identifier starting with a letter');
-    expect([input('apiKey').type, input('apiKey').autocomplete]).toEqual(['password', 'new-password']);
-    // The list of models is no row: it takes the width of the form.
-    const section = find('[data-testid="provider-models"]')!;
-    expect(section.closest('[data-testid="settings-item"]')).toBeNull();
-    const texts = [...section.querySelectorAll('h3, button')].map((node) => node.textContent?.trim());
-    expect(texts).toEqual(['Models', 'Fetch available models', expect.stringMatching(/^\+\s*Add model$/)]);
+    expect(find('[role="heading"][aria-level="2"]')!.textContent).toContain(en['harness'].ai.providers.heading);
+    expect(find('form')!.hidden).toBe(true);
+    expect(find('[role="tab"]')).toBeNull();
+    expect(ProvidersLayoutModel.ownCard).toBe(true);
     expect(root().textContent).not.toContain('harness.ai.');
   });
 
-  it('empties the form on cancel and saves a double submit once', async () => {
-    let answer!: (value: unknown) => void;
-    transport['update'].mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+  it('lists the providers as tabs with their status, moved by the arrows', async () => {
+    await open(provider('acme'), provider('off', { enabled: false }), provider('bare', { models: [] }));
+    expect(tabs()).toEqual(['Provider acme', 'Provider off', 'Provider bare']);
+    expect(dots()).toEqual(['ready', 'off', 'missing']);
+    expect(find('[role="tab"]')!.textContent).toContain(en['harness'].ai.providers.status.ready);
+    find('[role="tab"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await until(() => expect(input('baseUrl').value).toBe('https://off.test/v1'));
+    expect(find('[data-testid="provider-name"]')!.textContent).toContain('Provider off');
+    await until(() => expect(document.activeElement).toBe(all('[role="tab"]')[1]));
+    expect(transport['update']).not.toHaveBeenCalled();
+  });
+
+  it('draws the three fields of the model, with no button and no id or name', async () => {
     await open(provider('acme'));
-    await click('provider-edit-acme');
-    await until(() => expect(input('label').value).toBe('Provider acme'));
-    await click('secondary-btn');
-    await until(() => expect(input('label').value).toBe(''));
-    expect(input('id').disabled).toBe(false);
-
-    await click('provider-edit-acme');
-    await submit();
-    await submit();
-    expect(transport['update']).toHaveBeenCalledOnce();
-    answer(provider('acme'));
+    const form = find('form')!;
+    // Base URL, format, key.
+    expect(form.textContent!.indexOf('Base URL')).toBeLessThan(form.textContent!.indexOf(en['harness'].ai.providers.protocolLabel));
+    expect(
+      form.textContent!.indexOf(en['harness'].ai.providers.protocolLabel)
+    ).toBeGreaterThan(-1);
+    const password = form.querySelector('ngx-decaf-password-field')!;
+    const protocol = [...form.querySelectorAll('ngx-decaf-crud-field')].at(-1)!;
+    expect(protocol.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(input('apiKey').type).toBe('password');
+    await until(() => expect(find('ngx-decaf-password-field')!.textContent).toContain(en['harness'].ai.providers.keyStored));
+    expect(find('[role="tabpanel"] form')).not.toBeNull();
+    expect(find('[role="tab"]')!.getAttribute('aria-controls')).toBe(find('[role="tabpanel"]')!.id);
+    expect(find(`[aria-label="${en['harness'].ai.providers.refresh}"]`)).not.toBeNull();
+    await until(() => expect(switchOf('provider-enabled').getAttribute('aria-label')).toBe(en['harness'].ai.providers.enabled));
+    expect(switchOf('provider-model-enabled', '[data-model="beta"] ').getAttribute('aria-label')).toBe('Use beta');
+    expect(form.querySelector('[data-testid="submit-btn"]')!.closest('.hidden')).not.toBeNull();
   });
 
-  it('[C19] offers four protocols, one of them usable, and keeps the choice of the user', async () => {
+  it('creates the draft by itself once its address is valid', async () => {
     await open();
-    await fill({ baseUrl: 'https://api.anthropic.test/v1/messages' });
-    const combo = root().querySelector<HTMLElement>('[data-name="protocol"] [role="combobox"]')!;
-    expect(combo.textContent?.trim()).toBe(PROTOCOLS[0]);
-    combo.click();
-    await settle();
-    const options = [...root().querySelectorAll<HTMLElement>('[data-name="protocol"] [role="option"]')];
-    expect(options.map((option) => [option.textContent?.trim(), option.getAttribute('aria-disabled')])).toEqual([
-      [PROTOCOLS[0], null],
-      ...PROTOCOLS.slice(1).map((name) => [name, 'true']),
-    ]);
-    options[2].click();
-    await settle();
-    expect(combo.textContent?.trim()).toBe(PROTOCOLS[0]);
-  });
-
-  it('[C20] saves an edit, sends no untouched key, and shows the new values', async () => {
-    await open(provider('acme'));
-    await click('provider-edit-acme');
-    await until(() => expect(input('label').value).toBe('Provider acme'));
-    expect(input('id').disabled || input('id').readOnly).toBe(true);
-    expect(input('apiKey').value).toBe('');
-    await fill({ label: 'Renamed' });
-    await submit();
-    await until(() => expect(find('[data-testid="provider-row-acme"] [data-testid="settings-item-label"]')?.textContent?.trim()).toBe('Renamed'));
-    expect(transport['update']).toHaveBeenCalledExactlyOnceWith('acme', {
-      label: 'Renamed',
-      protocol: 'openai-completions',
-      baseUrl: 'https://acme.test/v1',
-      models: [{ id: 'alpha', contextWindow: 1000 }, { id: 'beta' }],
-    });
-    expect(input('id').value).toBe('');
-  });
-
-  it('[C37-form] corrects the address, and refuses http on the field', async () => {
-    await open();
-    await fill({ id: 'acme', label: 'Acme', baseUrl: 'http://acme.test/v1', apiKey: 'typed-key' });
-    await click('provider-models-add');
-    await type(find<HTMLInputElement>('[data-testid="provider-model-id"] input')!, 'alpha');
-    await submit();
-    await until(() =>
-      expect(input('baseUrl').closest('[data-testid="settings-item"]')?.textContent).toContain('http:// is not accepted')
-    );
+    await press(en['harness'].ai.providers.addProvider);
+    await until(() => expect(input('baseUrl')).not.toBeNull());
+    expect(dots()).toEqual(['missing']);
+    await type(input('baseUrl'), 'http://acme.test/v1');
+    expect(root().textContent).toContain('http:// is not accepted');
     expect(transport['create']).not.toHaveBeenCalled();
-
-    await fill({ baseUrl: 'acme.test/v1/chat/completions/' });
-    await submit();
-    await until(() => expect(find('[data-testid="provider-row-acme"]')).not.toBeNull());
-    expect(transport['create']).toHaveBeenCalledExactlyOnceWith({
-      id: 'acme',
-      label: 'Acme',
+    await type(input('baseUrl'), 'acme.test/v1/chat/completions/');
+    await until(() => expect(transport['create']).toHaveBeenCalledOnce());
+    expect(transport['create']).toHaveBeenCalledWith({
+      label: en['harness'].ai.providers.newProvider,
       protocol: 'openai-completions',
       baseUrl: 'https://acme.test/v1',
-      apiKey: 'typed-key',
-      models: [{ id: 'alpha' }],
+      models: [],
+      enabled: true,
     });
-    expect(input('apiKey').value).toBe('');
+    await type(input('apiKey'), 'typed-key');
+    expect(transport['update']).toHaveBeenLastCalledWith('new', {
+      apiKey: 'typed-key',
+      apiKeyOrigin: 'https://acme.test/v1',
+    });
+    await until(() => expect(input('apiKey').value).toBe(''));
+    await addModel('alpha', { contextWindow: '64000' });
+    expect(transport['update']).toHaveBeenLastCalledWith('new', { models: [{ id: 'alpha', contextWindow: 64000 }] });
+    expect(dots()).toEqual(['ready']);
   });
 
-  it('asks for the key again, on its field, when the host changes', async () => {
+  it('forgets a draft when the screen is left', async () => {
     await open(provider('acme'));
-    await click('provider-edit-acme');
-    await fill({ baseUrl: 'https://moved.test/v1' });
-    await submit();
+    await press(en['harness'].ai.providers.addProvider);
+    expect(tabs()).toHaveLength(2);
+    fixture.destroy();
+    expect(TestBed.inject(DcfHarnessProvidersService).draft()).toBeNull();
+    expect(transport['create']).not.toHaveBeenCalled();
+  });
 
-    const message = en['harness'].ai.providers.keyForNewHost;
-    await until(() => expect(input('apiKey').closest('[data-testid="settings-item"]')?.textContent).toContain(message));
+  it('saves a field when it is left, one request at a time, the newest values last', async () => {
+    let answer!: () => void;
+    const served = transport['update'].getMockImplementation() as (id: string, body: object) => unknown;
+    transport['update'].mockImplementationOnce(
+      (id, body) => new Promise((resolve) => (answer = () => resolve(served(id, body))))
+    );
+    await open(provider('acme'));
+    await type(input('baseUrl'), 'https://acme.test/v2');
+    expect(find('[data-testid="provider-notice"]')!.textContent).toContain(en['harness'].ai.providers.saving);
+    await type(input('baseUrl'), 'https://acme.test/v3');
+    await flip(switchOf('provider-enabled'));
+    expect(transport['update']).toHaveBeenCalledOnce();
+    answer();
+    await until(() => expect(transport['update']).toHaveBeenCalledTimes(2));
+    expect(transport['update']).toHaveBeenLastCalledWith('acme', { baseUrl: 'https://acme.test/v3', enabled: false });
+    await until(() => expect(find('[data-testid="provider-notice"]')!.textContent).toContain('Provider acme saved'));
+    expect(input('baseUrl').value).toBe('https://acme.test/v3');
+  });
+
+  it('keeps what was typed when the save fails, and sends it again on retry', async () => {
+    transport['update'].mockRejectedValueOnce(new Error('refused by the server'));
+    await open(provider('acme'));
+    await type(input('baseUrl'), 'https://acme.test/v2');
+    await until(() => expect(find('[data-testid="provider-save-error"]')!.textContent).toContain('refused by the server'));
+    expect(input('baseUrl').value).toBe('https://acme.test/v2');
+    await click('provider-save-retry');
+    expect(transport['update']).toHaveBeenLastCalledWith('acme', { baseUrl: 'https://acme.test/v2' });
+    expect(find('[data-testid="provider-save-error"]')).toBeNull();
+  });
+
+  it('asks for the key when the host changes, holding only the address', async () => {
+    await open(provider('acme'));
+    await type(input('baseUrl'), 'https://moved.test/v1');
+    expect(root().textContent).toContain(en['harness'].ai.providers.keyForNewHost);
     expect(pt['harness'].ai.providers.keyForNewHost).toBeTruthy();
     expect(transport['update']).not.toHaveBeenCalled();
-
-    // Back to the saved host: the stored key stays and the save goes through.
-    await fill({ baseUrl: 'https://acme.test/v2' });
-    await submit();
-    await until(() => expect(transport['update']).toHaveBeenCalledOnce());
+    await flip(switchOf('provider-enabled'));
+    expect(transport['update']).toHaveBeenLastCalledWith('acme', { enabled: false });
+    await type(input('apiKey'), 'new-key');
+    expect(transport['update']).toHaveBeenLastCalledWith('acme', {
+      baseUrl: 'https://moved.test/v1',
+      apiKey: 'new-key',
+      apiKeyOrigin: 'https://moved.test/v1',
+    });
+    expect(input('apiKey').value).toBe('');
   });
 
-  it('keeps what was typed when the server refuses the save', async () => {
-    transport['update'].mockRejectedValue(new Error('refused by the server'));
-    await open(provider('acme'));
-    await click('provider-edit-acme');
-    await fill({ label: 'Renamed' });
-    await submit();
-    await until(() => expect(failure).toHaveBeenCalledWith(expect.stringContaining('refused by the server')));
-    expect(input('label').value).toBe('Renamed');
-  });
-
-  it('[C21-remove] names the sessions of the provider and removes only on confirm', async () => {
+  it('renames on the title and deletes only after the confirmation that names the sessions', async () => {
     transport['pinnedSessions'].mockResolvedValue([{ sessionId: 's1', title: 'My session', model: 'alpha' }]);
     await open(provider('acme'), provider('other'));
-    await click('provider-remove-acme');
-    await until(() => expect(find('[data-testid="provider-removal"]')?.textContent).toContain('My session'));
-    await click('provider-removal-cancel');
+    await click('provider-menu');
+    await click('provider-rename');
+    const name = input('provider-name');
+    await type(name, 'Renamed');
+    name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+    expect(transport['update']).toHaveBeenCalledExactlyOnceWith('acme', { label: 'Renamed' });
+    expect(tabs()[0]).toBe('Renamed');
+
+    // The library confirmation does not answer in jsdom: its answer is given here.
+    const confirm = vi
+      .spyOn(
+        DcfHarnessProvidersPaneComponent.prototype as unknown as {
+          confirmRemoval: (title: string, message: string) => Promise<boolean>;
+        },
+        'confirmRemoval'
+      )
+      .mockResolvedValue(false);
+    await click('provider-menu');
+    await click('provider-delete');
+    await until(() => expect(confirm).toHaveBeenCalledOnce());
+    expect(confirm.mock.calls[0][1]).toContain('<li>My session</li>');
     expect(transport['remove']).not.toHaveBeenCalled();
-    await click('provider-remove-acme');
-    await click('provider-removal-confirm');
-    await until(() => expect(find('[data-testid="provider-row-acme"]')).toBeNull());
-    expect(transport['remove']).toHaveBeenCalledExactlyOnceWith('acme');
-    expect(find('[data-testid="provider-row-other"]')).not.toBeNull();
-    // The row is gone: the title of the list takes the focus.
-    await until(() => expect(document.activeElement?.textContent?.trim()).toBe(en['harness'].ai.providers.listTitle));
+    confirm.mockResolvedValue(true);
+    await click('provider-menu');
+    await click('provider-delete');
+    await until(() => expect(tabs()).toEqual(['Provider other']));
+    await until(() => expect(document.activeElement).toBe(find('[role="tab"]')));
   });
 
-  it('[C21-test] shows the result of the test in the row', async () => {
+  it('shows the result of the tests where they belong', async () => {
     await open(provider('acme'));
-    await click('provider-test-acme');
+    await click('provider-test');
+    expect(find('[data-testid="provider-test-result"]')!.textContent).toContain('2 models');
+    await click('provider-model-test', '[data-model="beta"] ');
+    expect(transport['testModel']).toHaveBeenCalledExactlyOnceWith('acme', 'beta');
+    expect(find('[data-model="beta"] [role="status"]')!.textContent).toContain('7 ms');
+    expect(find('[data-model="alpha"] [role="status"]')!.textContent!.trim()).toBe('');
+  });
+
+  it('adds what the endpoint lists, turned off, without touching or removing the others', async () => {
+    transport['models'].mockResolvedValue({
+      supported: true,
+      models: [{ id: 'alpha', contextWindow: 9 }, { id: 'gamma', contextWindow: 500000, vision: true }],
+    });
+    await open(provider('acme'));
+    await click('provider-models-fetch');
+    await click('provider-models-fetch');
+    expect(transport['models']).toHaveBeenCalledWith({ baseUrl: 'https://acme.test/v1', protocol: 'openai-completions', id: 'acme' });
+    expect(transport['update']).toHaveBeenCalledExactlyOnceWith('acme', {
+      models: [{ id: 'alpha', contextWindow: 1000 }, { id: 'beta' }, { id: 'gamma', contextWindow: 500000, vision: true, enabled: false }],
+    });
+    const row = find('[data-model="gamma"]')!.textContent!;
+    expect(row).toContain('500K');
+    expect(row).toContain(en['harness'].ai.providers.vision);
+  });
+
+  it('waits for the draft being created before asking for its models', async () => {
+    let create!: () => void;
+    const served = transport['create'].getMockImplementation() as (body: object) => unknown;
+    transport['create'].mockImplementationOnce((body) => new Promise((resolve) => (create = () => resolve(served(body)))));
+    transport['models'].mockResolvedValue({ supported: true, models: [{ id: 'alpha' }] });
+    await open();
+    await press(en['harness'].ai.providers.addProvider);
+    await until(() => expect(input('baseUrl')).not.toBeNull());
+    await type(input('baseUrl'), 'acme.test/v1');
+    find<HTMLButtonElement>('[data-testid="provider-models-fetch"] button')!.click();
+    fixture.detectChanges();
+    expect(transport['models']).not.toHaveBeenCalled();
+    create();
+    await until(() => expect(modelIds()).toEqual(['alpha']));
+    expect(transport['models']).toHaveBeenCalledWith(expect.objectContaining({ id: 'new' }));
+    expect(transport['update']).toHaveBeenCalledWith('new', { models: [{ id: 'alpha', enabled: false }] });
+  });
+
+  it('asks nothing when another provider is selected while the draft is created', async () => {
+    let create!: () => void;
+    const served = transport['create'].getMockImplementation() as (body: object) => unknown;
+    transport['create'].mockImplementationOnce((body) => new Promise((resolve) => (create = () => resolve(served(body)))));
+    await open(provider('acme'));
+    await press(en['harness'].ai.providers.addProvider);
+    await until(() => expect(input('baseUrl').value).toBe(''));
+    await type(input('baseUrl'), 'other.test/v1');
+    find<HTMLButtonElement>('[data-testid="provider-models-fetch"] button')!.click();
+    find<HTMLButtonElement>('[data-testid="provider-tab-acme"] button')!.click();
+    fixture.detectChanges();
+    create();
+    await settle();
+    expect(transport['models']).not.toHaveBeenCalled();
+  });
+
+  it('drops a listing that answers after another provider was selected', async () => {
+    let answer!: (result: unknown) => void;
+    transport['models'].mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    await open(provider('acme'), provider('other'));
+    await click('provider-models-fetch');
+    await click('provider-tab-other');
+    answer({ supported: true, models: [{ id: 'stale' }] });
+    await settle();
+    expect(transport['update']).not.toHaveBeenCalled();
+    expect(modelIds()).toEqual(['alpha', 'beta']);
+  });
+
+  it('adds and edits a model in the window, with its advanced fields', async () => {
+    await open(provider('acme', { models: [{ id: 'alpha', enabled: false }] }));
+    await addModel('alpha');
+    expect(find(`${win}form`)!.textContent).toContain(en['harness'].ai.providers.duplicateModel);
+    await type(input('id', win), 'beta');
+    await type(find<HTMLTextAreaElement>(`${win}textarea[name="reasoningParameters"]`)!, 'not json');
+    await submitWindow();
+    expect(find(win)!.textContent).toContain('Write a JSON object');
+    expect(find(win)!.textContent).toContain(en['harness'].ai.providers.advancedSettings);
+    await type(find<HTMLTextAreaElement>(`${win}textarea[name="reasoningEfforts"]`)!, 'low, high');
+    await type(find<HTMLTextAreaElement>(`${win}textarea[name="reasoningParameters"]`)!, '{"high": {"thinking": true}}');
+    await submitWindow();
+    expect(transport['update']).toHaveBeenCalledExactlyOnceWith('acme', {
+      models: [
+        { id: 'alpha', enabled: false },
+        { id: 'beta', reasoningEfforts: ['low', 'high'], reasoningParameters: { high: { thinking: true } } },
+      ],
+    });
+    expect(find(win)).toBeNull();
+
+    await click('provider-model-edit', '[data-model="alpha"] ');
+    await until(() => expect(input('id', win).value).toBe('alpha'));
+    await type(input('name', win), 'First');
+    await submitWindow();
+    expect(transport['update'].mock.calls.at(-1)![1].models[0]).toEqual({ id: 'alpha', name: 'First', enabled: false });
+  });
+
+  it('turns a model off and reorders by drag and by the arrows: the order is the preference', async () => {
+    await open(provider('acme'));
+    await flip(switchOf('provider-model-enabled', '[data-model="alpha"] '));
+    expect(transport['update']).toHaveBeenLastCalledWith('acme', {
+      models: [{ id: 'alpha', contextWindow: 1000, enabled: false }, { id: 'beta' }],
+    });
+    find('[data-model="beta"] [data-handle] button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    await settle();
+    expect(modelIds()).toEqual(['beta', 'alpha']);
+    expect(document.activeElement).toBe(find('[data-model="beta"] [data-handle] button'));
+    const complete = vi.fn();
+    find('ion-reorder-group')!.dispatchEvent(new CustomEvent('ionReorderEnd', { detail: { from: 0, to: 1, complete } }));
+    await settle();
+    expect(complete).toHaveBeenCalledWith(false);
+    expect(modelIds()).toEqual(['alpha', 'beta']);
+  });
+
+  it('filters a long list, where the order cannot change', async () => {
+    await open(provider('acme', { models: Array.from({ length: 9 }, (_, index) => ({ id: `m${index}` })) }));
+    await type(find<HTMLInputElement>('[data-testid="provider-models-search"] input')!, 'm3');
+    await until(() => expect(modelIds()).toEqual(['m3']));
+    expect(find<HTMLButtonElement>('[data-handle] button')!.disabled).toBe(true);
+  });
+
+  it('writes nothing of one provider into another when the arrows are faster than the form', async () => {
+    await open(provider('acme'), provider('other'), provider('third'));
+    const tab = (index: number): void => {
+      all('[role="tab"]')[index].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    };
+    tab(0);
+    tab(1);
+    fixture.destroy();
+    expect(transport['update']).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing while the address is being typed', async () => {
+    await open(provider('acme'));
+    const field = input('baseUrl');
+    for (const value of ['h', 'https://ac']) {
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle();
+    }
+    expect(field.value).toBe('https://ac');
+    expect(transport['update']).not.toHaveBeenCalled();
+  });
+
+  it('tests with the key just typed, after it is saved', async () => {
+    let answer!: (value: unknown) => void;
+    transport['update'].mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await open(provider('acme'));
+    await type(input('apiKey'), 'new-key');
+    await click('provider-test');
+    expect(transport['test']).not.toHaveBeenCalled();
+    answer(provider('acme'));
+    await until(() => expect(transport['test']).toHaveBeenCalledOnce());
+  });
+
+  it('escapes a provider name and a model id that reach a library confirmation', async () => {
+    const removal = vi
+      .spyOn(
+        DcfHarnessProvidersPaneComponent.prototype as unknown as {
+          confirmRemoval: (title: string, message: string) => Promise<boolean>;
+        },
+        'confirmRemoval'
+      )
+      .mockResolvedValue(false);
+    await open(provider('acme', { label: '<img src=x>', models: [{ id: '<b>m</b>' }] }));
+    await click('provider-menu');
+    await click('provider-delete');
+    await until(() => expect(removal).toHaveBeenCalledOnce());
+    expect(removal.mock.calls[0][0]).toContain('&lt;img src=x&gt;');
+    expect(removal.mock.calls[0][0]).not.toContain('<img');
+
+    const translate = vi.spyOn(TestBed.inject(TranslateService), 'instant');
+    await click('provider-model-edit');
+    await click('provider-model-delete');
     await until(() =>
-      expect(find('[data-testid="provider-test-result-acme"]')?.textContent).toContain('2 models')
+      expect(translate).toHaveBeenCalledWith('harness.ai.providers.deleteModelMessage', {
+        model: '&lt;b&gt;m&lt;/b&gt;',
+      })
     );
   });
 
-  it('[C21-default] makes the provider the default', async () => {
-    await open(provider('acme'));
-    await click('provider-set-default-acme');
-    await until(() => expect(find('[data-testid="provider-default-badge"]')).not.toBeNull());
-    expect(transport['setDefault']).toHaveBeenCalledExactlyOnceWith('acme', 'alpha');
+  it('stores a provider with no model, and deletes the last one', async () => {
+    await open();
+    await press(en['harness'].ai.providers.addProvider);
+    await until(() => expect(input('baseUrl')).not.toBeNull());
+    await type(input('baseUrl'), 'acme.test/v1');
+    await until(() => expect(transport['create']).toHaveBeenCalledOnce());
+    expect(transport['create'].mock.calls[0][0].models).toEqual([]);
+    await until(() => expect(dots()).toEqual(['missing']));
+    expect(find('[data-testid="provider-models-empty"]')!.textContent).toContain(en['harness'].ai.providers.modelsEmpty);
+    expect(find<HTMLButtonElement>('[data-testid="provider-test"] button')!.disabled).toBe(false);
+
+    await addModel('alpha');
+    await until(() => expect(dots()).toEqual(['ready']));
+    // The library confirmation does not answer in jsdom: its answer is given here.
+    vi.spyOn(
+      DcfHarnessProvidersModelsComponent.prototype as unknown as { confirmDeletion: () => Promise<boolean> },
+      'confirmDeletion'
+    ).mockResolvedValue(true);
+    await click('provider-model-edit');
+    await click('provider-model-delete');
+    await until(() => expect(modelIds()).toEqual([]));
+    expect(transport['update']).toHaveBeenLastCalledWith('new', { models: [] });
+    expect(dots()).toEqual(['missing']);
   });
 
-  describe('fetching the models', () => {
-    it.each([
-      ['the address', () => fill({ baseUrl: 'https://moved.test/v1' })],
-      ['the key', () => fill({ apiKey: 'other-key' })],
-      ['the provider', () => click('provider-edit-other')],
-    ])('drops a listing that answers after %s changed', async (_what, move) => {
-      let answer!: (result: unknown) => void;
-      transport['models'].mockImplementation(() => new Promise((resolve) => (answer = resolve)));
-      await open(provider('acme'), provider('other'));
-      await click('provider-edit-acme');
-      await click('provider-models-fetch');
-      await move();
+  it('keeps the advanced fields closed until one has a value or an error', async () => {
+    await open(provider('acme', { models: [{ id: 'alpha' }, { id: 'beta', vision: true }] }));
+    const details = () => find<HTMLDetailsElement>('[data-testid="provider-model-advanced"]')!;
+    await click('provider-model-edit', '[data-model="alpha"] ');
+    await until(() => expect(details()).not.toBeNull());
+    expect(details().open).toBe(false);
+    expect(details().querySelector('textarea[name="reasoningEfforts"]')).not.toBeNull();
+    expect(details().querySelector('input[name="id"]')).toBeNull();
+    await type(find<HTMLTextAreaElement>(`${win}textarea[name="reasoningEfforts"]`)!, 'low, low');
+    await click('provider-model-save');
+    await until(() => expect(details().open).toBe(true));
+    expect(transport['update']).not.toHaveBeenCalled();
+    await click('provider-model-cancel');
+    await click('provider-model-edit', '[data-model="beta"] ');
+    await until(() => expect(details().open).toBe(true));
+  });
 
-      answer({ supported: true, models: [{ id: 'stale' }] });
-      await settle();
-
-      expect(boxes()).toEqual([]);
-    });
-
-    const listing = [
-      { id: 'alpha', name: 'Listed alpha', contextWindow: 9 },
-      { id: 'gamma', contextWindow: 32000 },
-      { id: 'delta' },
-    ];
-    async function fetchModels(): Promise<void> {
-      transport['models'].mockResolvedValue({ supported: true, models: listing });
-      await click('provider-models-fetch');
-      await until(() => expect(find('[data-testid="provider-picker"]')).not.toBeNull());
-    }
-    async function edit(): Promise<void> {
-      await open(provider('acme'));
-      await click('provider-edit-acme');
-      await until(() => expect(modelIds()).toEqual(['alpha', 'beta']));
-    }
-
-    it('[C30] asks with what the form holds, once there is an address', async () => {
-      await open();
-      const button = () => find<HTMLButtonElement>('[data-testid="provider-models-fetch"] button')!;
-      expect(button().disabled).toBe(true);
-      await fill({ baseUrl: 'acme.test/v1/', apiKey: 'typed-key' });
-      expect(button().disabled).toBe(false);
-      await fetchModels();
-      expect(transport['models']).toHaveBeenCalledExactlyOnceWith({
-        baseUrl: 'https://acme.test/v1',
-        protocol: 'openai-completions',
-        apiKey: 'typed-key',
-      });
-      await type(find<HTMLInputElement>('[data-testid="provider-picker-search"] input')!, 'gam');
-      expect(boxes().map((box) => box.name)).toEqual(['gamma']);
-      await toggle(find<HTMLInputElement>('[data-testid="provider-picker-all"] input')!);
-      await type(find<HTMLInputElement>('[data-testid="provider-picker-search"] input')!, '');
-      expect(checked()).toEqual(['alpha', 'delta']);
-    });
-
-    it('[C31-empty] checks every model when the list is empty', async () => {
-      await open();
-      await fill({ baseUrl: 'https://acme.test/v1' });
-      await fetchModels();
-      expect(checked()).toEqual(['alpha', 'gamma', 'delta']);
-    });
-
-    it('[C31-existing] checks only the ones already in the list', async () => {
-      await edit();
-      await fetchModels();
-      expect(checked()).toEqual(['alpha']);
-    });
-
-    it('[C32-add] adds the checked ones', async () => {
-      await edit();
-      await fetchModels();
-      await toggle(boxes()[1]);
-      await click('provider-picker-confirm');
-      expect(modelIds()).toEqual(['alpha', 'beta', 'gamma']);
-      const windows = all('[data-testid="provider-model-contextWindow"] input') as HTMLInputElement[];
-      expect(windows[2].value).toBe('32000');
-    });
-
-    it('[C32-drop] drops the listed ones left unchecked', async () => {
-      await edit();
-      await fetchModels();
-      await toggle(boxes()[0]);
-      await click('provider-picker-confirm');
-      expect(modelIds()).not.toContain('alpha');
-    });
-
-    it('[C32-unlisted] keeps the ones the listing does not name', async () => {
-      await edit();
-      await fetchModels();
-      await toggle(boxes()[0]);
-      await click('provider-picker-confirm');
-      expect(modelIds()).toEqual(['beta']);
-    });
-
-    it('[C32-edits] keeps what the user wrote in a row', async () => {
-      await edit();
-      await type(find<HTMLInputElement>('[data-testid="provider-model-name"] input')!, 'My name');
-      await fetchModels();
-      await click('provider-picker-confirm');
-      await submit();
-      await until(() => expect(transport['update']).toHaveBeenCalled());
-      expect(transport['update'].mock.calls[0][1].models[0]).toEqual({
-        id: 'alpha',
-        name: 'My name',
-        contextWindow: 1000,
-      });
-    });
-
-    it('[C33] saves models typed by hand when the provider lists none', async () => {
-      await open();
-      await fill({ id: 'acme', label: 'Acme', baseUrl: 'https://acme.test/v1' });
-      transport['models'].mockResolvedValue({ supported: false, models: [] });
-      await click('provider-models-fetch');
-      await until(() =>
-        expect(find('[data-testid="provider-models-notice"]')?.textContent).toContain('no model listing')
-      );
-      await submit();
-      expect(find('[data-testid="provider-models-error"]')).not.toBeNull();
-      await click('provider-models-add');
-      expect(modelIds()).toEqual(['']);
-      await type(find<HTMLInputElement>('[data-testid="provider-model-id"] input')!, 'by-hand');
-      await type(find<HTMLInputElement>('[data-testid="provider-model-contextWindow"] input')!, '64000');
-      await submit();
-      await until(() => expect(transport['create']).toHaveBeenCalled());
-      expect(transport['create'].mock.calls[0][0].models).toEqual([{ id: 'by-hand', contextWindow: 64000 }]);
-    });
+  it('takes the theme slots of its parts and follows the dark palette', async () => {
+    vi.spyOn(TestBed.inject(NgxMediaService), 'isDarkModeSignal').mockReturnValue(true);
+    await open(provider('acme'));
+    const tab = find('[role="tab"]')!;
+    for (const name of harnessProvidersListTheme.tab.split(' ')) expect(tab.classList).toContain(name);
+    for (const name of harnessProvidersPaneTheme.name.split(' '))
+      expect(find('[data-testid="provider-name"]')!.classList).toContain(name);
+    for (const name of harnessProvidersModelsTheme.row.split(' '))
+      expect(find('[data-testid="provider-model-row"]')!.classList).toContain(name);
+    await until(() =>
+      expect(find('ngx-decaf-harness-providers-list')!.classList).toContain(AngularEngineKeys.DARK_PALETTE_CLASS)
+    );
   });
 
   it('has the same texts in Portuguese', () => {

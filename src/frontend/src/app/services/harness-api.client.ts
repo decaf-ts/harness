@@ -1,3 +1,4 @@
+import type { ILastUsedModels } from "@decaf-ts/harness/shared";
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import type {
   HarnessGeneralValues,
@@ -1159,6 +1160,11 @@ export class HarnessApiClient {
   /** List sessions newest first. */
   async listSessions(): Promise<HarnessSession[]> {
     return this.request<HarnessSession[]>("GET", "/sessions");
+  }
+
+  /** The models the user used last, by workspace and by provider. */
+  async lastUsedModels(): Promise<ILastUsedModels> {
+    return this.request<ILastUsedModels>("GET", "/sessions/last-used-models");
   }
 
   /** Read aggregate cost totals for the usage meter. */

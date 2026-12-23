@@ -1,14 +1,15 @@
 # list
 
-`DcfHarnessProvidersListComponent` (`ngx-decaf-harness-providers-list`): the registered providers, with
-test, edit, remove and set default. The bottom position of `ProvidersLayoutModel`.
+`DcfHarnessProvidersListComponent` (`ngx-decaf-harness-providers-list`): the providers, the left position of
+the providers section. It only lists. Inputs: `theme`, `className`, `uid`.
 
-- A `ngx-decaf-harness-settings-section` with one `ngx-decaf-harness-settings-item` per provider and, for an
-  enabled one, a second row for its default model. Load error and empty list are rows too. The buttons are
-  `ngx-decaf-button` with the library colours.
+- One `ngx-decaf-button` (unstyled) per provider, made a tab by `harnessInnerAria`: arrows, Home and End move,
+  only the selected one is in the Tab order. A status dot (ready, needs setup, off) with a text for screen
+  readers.
+- Loading, load error with retry, and no provider yet.
+- Drawn, it reads the providers; destroyed, it saves what was typed and discards a draft.
 
-- It has no inputs: the state and the requests are in `services/providers.service.ts`, shared with the
-  form. Edit puts the provider in the form.
-- Remove opens a dialog that names the sessions that run on the provider.
+The library `ngx-decaf-tab` has no place for the dot, `ngx-decaf-menu` navigates by route and
+`ngx-decaf-list` is fed by a repository and has no selected item.
 
 Proof: `layout/ProvidersLayoutModel.spec.ts`.

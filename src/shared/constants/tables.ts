@@ -22,3 +22,6 @@ export const HARNESS_CUSTOM_COMMANDS_TABLE = "harness_custom_commands";
 
 /** @description Table name of the `SkillSettings` model */
 export const HARNESS_SKILL_SETTINGS_TABLE = "harness_skill_settings";
+
+/** @description Table name of the `LastUsedModel` model */
+export const HARNESS_LAST_USED_MODELS_TABLE = "harness_last_used_models";

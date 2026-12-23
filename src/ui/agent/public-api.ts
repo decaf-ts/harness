@@ -8,3 +8,5 @@ export * from './index';
 export * from './utils/markdown';
 export * from './components/chat-markdown/chat-markdown.component';
 export * from './components/chat-markdown/theme';
+export { resolveProviderMark } from './utils/providerMark';
+export type { ProviderMark } from './utils/providerMark';

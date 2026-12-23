@@ -27,7 +27,7 @@ import type {
   DcfAgentChatComponent,
 } from '@harness/agent';
 import { projectSessionEvents, projectSessionTurns } from '@decaf-ts/harness/shared';
-import type { LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from '@decaf-ts/harness/shared';
+import type { ILastUsedModels, IModelRoute, LlmProviderDescriptor, SessionEvent, SessionTurnProjection } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import type { TerminalInteractionSnapshot } from '@decaf-ts/for-angular/terminal';
@@ -36,6 +36,8 @@ import { durableEventFromFrame, mergeTurnEvent } from './workspace-turn-state';
 import type { WorkspaceLiveFrame } from './workspace-turn-state';
 import { HARNESS_WORKSPACE_API } from './workspace-api';
 import { HARNESS_PROVIDERS_API } from '../settings/harness-providers-api';
+import { modelKey } from '../../agent/utils/modelKey';
+import { findModel, modelOfProvider, startingModel } from './model-choice';
 import type {
   HarnessSession,
   HarnessSessionEvent,
@@ -149,9 +151,9 @@ function isUnauthorized(error: unknown): boolean {
 
 /**
  * Flattens the provider catalogue into the selector model list.
- * @summary Stable-orders the active provider (`active === true`) first before flattening and deduping,
- * so the default `models[0]` is the active provider's default model; each model keeps `isDefault` from
- * its own provider.
+ * @summary Stable-orders the active provider (`active === true`) first; inside a provider the order is
+ * the order of preference. A model is identified by provider and id. Its efforts are its own, or the
+ * ones of its provider.
  */
 function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
   const seen = new Set<string>();
@@ -163,10 +165,11 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
     const group = provider.label ?? provider.id;
     const fastModels = provider.fastModels ?? [];
     for (const model of provider.models ?? []) {
-      const key = `${group}:${model}`;
+      const key = `${provider.id}/${model}`;
       if (!model || seen.has(key)) continue;
       seen.add(key);
-      const reasoning = reasoningOf(provider.efforts);
+      const own = provider.modelCapabilities?.[model];
+      const reasoning = reasoningOf(own?.efforts ?? provider.efforts);
       models.push({
         id: model,
         name: model,
@@ -177,15 +180,12 @@ function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
         ...(provider.defaultModel === model ? { isDefault: true } : {}),
         ...(provider.description ? { description: provider.description } : {}),
         ...(reasoning ? { reasoning } : {}),
+        ...(own?.vision !== undefined ? { vision: own.vision } : {}),
+        ...(own?.contextWindow ? { contextWindow: own.contextWindow } : {}),
       });
     }
   }
-  const uniqueIds = new Set<string>();
-  return models.filter((model) => {
-    if (uniqueIds.has(model.id)) return false;
-    uniqueIds.add(model.id);
-    return true;
-  });
+  return models;
 }
 
 /**
@@ -350,8 +350,16 @@ export class WorkspaceService {
     };
   });
 
+  /** The models the user used last, as the server remembers them. */
+  private readonly lastUsed = signal<ILastUsedModels>({ workspaces: {}, providers: {} });
+  /** Default provider and model of the settings. */
+  private readonly savedDefault = signal<IModelRoute | null>(null);
+  /** The sessions answered once: before that a routed session looks new. */
+  private readonly sessionsSettled = signal(false);
   /** Session whose stored model the composer already shows. */
   private restoredModelOf: string | null = null;
+  /** What the user picked in each conversation; a pick stands over what is read later. */
+  private readonly picks = new Map<string, IModelRoute & { effort: string | null }>();
 
   // FUTURE SPLIT -> WorkspaceSessionsService: init/transcript bookkeeping fields
   private initPromise: Promise<void> | null = null;
@@ -383,6 +391,7 @@ export class WorkspaceService {
       const running = this.chat.running();
       untracked(() => {
         if (this.wasRunning && !running) {
+          void this.loadLastUsed();
           void this.loadSessions().then(() => {
             this.syncTabTitles();
             return this.refreshContextReading();
@@ -400,22 +409,17 @@ export class WorkspaceService {
       const settings = this.activeSession()?.settings;
       untracked(() => this.autoCompact.set(normalizeAutoCompact(settings?.['autoCompact'])));
     });
-    // Opening a session shows the model it last ran on; a later pick of the user stands.
+    // Whatever arrives (list, session, memory, default), the conversation gets its model.
     effect(() => {
-      const sessionId = this.activeSessionId();
-      const session = this.activeSession();
-      const models = this.models();
-      untracked(() => {
-        if (this.restoredModelOf !== sessionId) this.restoredModelOf = null;
-        if (!session || !models.length || this.restoredModelOf === session.sessionId) return;
-        this.restoredModelOf = session.sessionId;
-        const model = models.find(
-          (entry) => entry.providerId === session.provider && entry.id === session.model
-        );
-        if (!model) return;
-        this.showModel(model);
-        if (session.reasoningEffort) this.selectedEffort.set(session.reasoningEffort);
-      });
+      this.models();
+      this.activeSessionId();
+      this.draftSessionId();
+      this.activeSession();
+      this.activeWorkspaceId();
+      this.lastUsed();
+      this.savedDefault();
+      this.sessionsSettled();
+      untracked(() => this.resolveModel());
     });
     effect(() => {
       const workspaceId = this.activeWorkspaceId();
@@ -769,10 +773,103 @@ export class WorkspaceService {
   }
 
   // FUTURE SPLIT -> WorkspaceChatSettingsService: model/effort/approval setters and payload
-  /** The user's model pick; a stored model read later does not replace it. */
+  /** The user's model pick; what is read later does not replace it. */
   selectModel(model: AgentChatModel): void {
-    this.restoredModelOf = this.activeSessionId();
     this.showModel(model);
+    this.keepPick();
+  }
+
+  /** The user chose a provider: go to the last model used of it, or its first one. */
+  selectProvider(providerId: string): void {
+    if (providerId === this.selectedModel()?.providerId) return;
+    const model = modelOfProvider(this.models(), providerId, this.lastUsed().providers[providerId]);
+    if (model) this.selectModel(model);
+  }
+
+  private conversationId(): string | null {
+    return this.activeSessionId() ?? this.draftSessionId();
+  }
+
+  /** Records what the composer shows as the pick of the open conversation. */
+  private keepPick(): void {
+    const conversation = this.conversationId();
+    const model = this.selectedModel();
+    if (!conversation || !model?.providerId) return;
+    this.restoredModelOf = conversation;
+    this.picks.set(conversation, {
+      provider: model.providerId,
+      model: model.id,
+      effort: this.selectedEffort(),
+    });
+  }
+
+  /**
+   * Gives the open conversation its model by the rule of {@link startingModel}; what the user picked
+   * in it counts as the model it used.
+   */
+  private resolveModel(): void {
+    const models = this.models();
+    const conversation = this.conversationId();
+    if (this.restoredModelOf !== conversation) this.restoredModelOf = null;
+    if (!models.length) return;
+    const session = this.activeSession();
+    const stored =
+      session?.provider && session.model
+        ? { provider: session.provider, model: session.model, effort: session.reasoningEffort }
+        : null;
+    const used = (conversation ? this.picks.get(conversation) : undefined) ?? stored;
+    if (!used && !this.sessionsSettled()) return;
+    const workspaceId = this.activeWorkspaceId();
+    const model = startingModel(models, {
+      used,
+      workspace: workspaceId ? this.lastUsed().workspaces[workspaceId] : null,
+      saved: this.savedDefault(),
+    });
+    if (!model) return;
+    const opened = !!used && this.restoredModelOf !== conversation;
+    const selected = this.selectedModel();
+    if (!opened && selected && modelKey(selected) === modelKey(model)) {
+      this.refreshModel(model);
+      return;
+    }
+    this.showModel(model);
+    if (used) this.restoredModelOf = conversation;
+    const effort = used?.effort;
+    if (effort && findModel([model], used) && model.reasoning?.efforts.some((entry) => entry.id === effort)) {
+      this.selectedEffort.set(effort);
+    }
+  }
+
+  /** Takes the fresh entry of the selected model and drops an effort it no longer offers. */
+  private refreshModel(model: AgentChatModel): void {
+    this.selectedModel.set(model);
+    const effort = this.selectedEffort();
+    if (effort && !model.reasoning?.efforts.some((entry) => entry.id === effort)) {
+      this.selectedEffort.set(model.reasoning?.defaultEffort ?? null);
+    }
+    this.fastMode.set(model.supportsFast === true && this.fastMode());
+  }
+
+  /** Mirrors what the server remembers when a message is sent, so a new conversation has it at once. */
+  private rememberModel(selection: AgentChatModelSelection | undefined): void {
+    const sessionId = this.activeSessionId();
+    const provider = selection?.provider;
+    if (!sessionId || !provider) return;
+    const session = this.activeSession();
+    if (session?.origin && session.origin !== 'fork' && session.origin !== 'rewind') return;
+    const { model, reasoningEffort } = selection;
+    const workspaceId = session?.workspaceId ?? this.activeWorkspaceId();
+    this.lastUsed.update((last) => ({
+      workspaces: workspaceId
+        ? { ...last.workspaces, [workspaceId]: { provider, model } }
+        : last.workspaces,
+      providers: { ...last.providers, [provider]: model },
+    }));
+    this.sessions.update((list) =>
+      list.map((entry) =>
+        entry.sessionId === sessionId ? { ...entry, provider, model, reasoningEffort } : entry
+      )
+    );
   }
 
   /** Sets the selected model and resets the effort to the model default. */
@@ -828,8 +925,8 @@ export class WorkspaceService {
 
   /** Sets the selected reasoning effort, or `null` for the provider default. */
   selectEffort(effort: string | null): void {
-    this.restoredModelOf = this.activeSessionId();
     this.selectedEffort.set(effort);
+    this.keepPick();
   }
 
   /**
@@ -976,7 +1073,9 @@ export class WorkspaceService {
     }
     // Only a pending write delays the message.
     if (this.permissionWrite) await this.permissionWrite;
-    await this.chat.send(message, attachments, [], this.modelSelection());
+    const selection = this.modelSelection();
+    this.rememberModel(selection);
+    await this.chat.send(message, attachments, [], selection);
   }
 
   /**
@@ -1106,7 +1205,9 @@ export class WorkspaceService {
     if (!next) return;
     this.queued.set(rest);
     this.persistQueue(this.queuedSessionId ?? this.activeSessionId(), rest);
-    void this.chat.send(next.text, next.attachments, [], next.modelSelection ?? this.modelSelection());
+    const selection = next.modelSelection ?? this.modelSelection();
+    this.rememberModel(selection);
+    void this.chat.send(next.text, next.attachments, [], selection);
   }
 
   private async openSessionInternal(
@@ -1196,25 +1297,43 @@ export class WorkspaceService {
       this.sessions.set(Array.isArray(sessions) ? sessions : []);
     } catch (error) {
       this.loadError.set(errorMessageOf(error));
+    } finally {
+      this.sessionsSettled.set(true);
+    }
+  }
+
+  private async loadLastUsed(): Promise<void> {
+    try {
+      const last = await this.api.lastUsedModels();
+      this.lastUsed.set({ workspaces: last?.workspaces ?? {}, providers: last?.providers ?? {} });
+    } catch {
+      // Without the memory the chat starts from the default.
+    }
+  }
+
+  private async loadSavedDefault(): Promise<void> {
+    try {
+      this.savedDefault.set((await this.providersApi.providerDefault()) ?? null);
+    } catch {
+      // A default that cannot be read is no default.
     }
   }
 
   private async loadModels(): Promise<void> {
     try {
-      const providers = await this.providersApi.aiProviders();
+      const [providers] = await Promise.all([
+        this.providersApi.aiProviders(),
+        this.loadLastUsed(),
+        this.loadSavedDefault(),
+      ]);
       const models = modelsOf(Array.isArray(providers) ? providers : []);
       this.models.set(models);
       this.noProvider.set(models.length === 0);
-      const selected = this.selectedModel();
-      const kept = models.find(
-        (entry) => entry.id === selected?.id && entry.providerId === selected?.providerId
-      );
-      if (!kept) {
-        if (models.length > 0) this.showModel(models[0]);
-        else this.selectedModel.set(null);
-      }
+      if (!models.length) this.selectedModel.set(null);
     } catch {
       // The selector renders the empty list when the provider catalogue is unavailable.
+    } finally {
+      this.resolveModel();
     }
   }
 

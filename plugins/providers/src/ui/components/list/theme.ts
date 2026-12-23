@@ -1,30 +1,39 @@
-/** Class slots of the provider list: only what the settings section and its rows do not give. */
+/**
+ * @module harness-providers/ui/components/list/theme
+ * @description Theme of the providers list.
+ */
+
+/**
+ * @description Class slots of the providers list
+ * @interface IHarnessProvidersListTheme
+ * @property {string} root - the column.
+ * @property {string} tabs - the tab list.
+ * @property {string} tab - one provider.
+ * @property {string} selected - added to the selected one.
+ * @property {string} mark - the image of a known provider.
+ * @property {string} name - its name.
+ * @property {Readonly<Record<string, string>>} dot - the status dot, by status.
+ */
 export interface IHarnessProvidersListTheme {
-  /** Helper of a row: an address has no spaces to break on. */
-  readonly detail: string;
-  /** Badges and buttons of a row. */
-  readonly actions: string;
-  readonly badge: string;
-  readonly success: string;
-  readonly error: string;
-  /** A failure of the section itself, which no row holds: it takes the inset of the rows. */
-  readonly sectionError: string;
-  readonly text: string;
-  readonly pinned: string;
-  readonly footer: string;
+  readonly root: string;
+  readonly tabs: string;
+  readonly tab: string;
+  readonly selected: string;
+  readonly mark: string;
+  readonly name: string;
+  readonly dot: Readonly<Record<"ready" | "missing" | "off", string>>;
 }
 
-/** Tailwind classes of the provider list. */
 export const harnessProvidersListTheme = {
-  detail: "m-0 text-xs [overflow-wrap:anywhere] text-[var(--dcf-harness-fg-muted)]",
-  actions: "flex flex-wrap items-center justify-end gap-2",
-  badge:
-    "rounded-full border border-[var(--dcf-harness-color-border)] px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-[var(--dcf-harness-fg-muted)]",
-  success: "m-0 text-xs text-[var(--dcf-harness-color-text-success)]",
-  error: "m-0 text-xs text-[var(--dcf-harness-color-text-danger)]",
-  sectionError: "m-0 px-6 py-3 text-xs text-[var(--dcf-harness-color-text-danger)]",
-  text: "m-0 text-sm break-words text-[var(--dcf-harness-fg)]",
-  pinned:
-    "mt-3 mb-0 flex max-h-48 list-disc flex-col gap-1 overflow-y-auto pl-5 text-sm",
-  footer: "flex w-full flex-wrap items-center justify-end gap-2",
+  root: "flex min-w-0 flex-col gap-3 text-sm text-[var(--dcf-harness-fg)]",
+  tabs: "flex flex-col gap-1",
+  tab: "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-transparent bg-transparent px-2 py-1.5 text-left hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-logo)]",
+  selected: "border-[var(--dcf-harness-color-border)]! bg-[var(--dcf-harness-interactive-hover)]!",
+  mark: "size-4 shrink-0",
+  name: "min-w-0 flex-1 truncate",
+  dot: {
+    ready: "size-2 shrink-0 rounded-full bg-success-700 dark:bg-success-500",
+    missing: "size-2 shrink-0 rounded-full bg-warning-600 dark:bg-warning-500",
+    off: "size-2 shrink-0 rounded-full bg-gray-500 dark:bg-gray-400",
+  },
 } as const satisfies IHarnessProvidersListTheme;

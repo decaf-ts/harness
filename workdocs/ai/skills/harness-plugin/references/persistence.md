@@ -71,6 +71,8 @@ private repo(): ModelService<SessionQuotes> {
 ## A model the screen draws
 
 - Drawn fields are `@uielement("ngx-decaf-harness-settings-item", { label, type, ... })`: no `@uilayout` grid.
+  `ngx-decaf-crud-field` (label over the field, `ngx-decaf-crud-form`) is right when the approved design of a
+  screen asks for that form, as the providers screen does; the settings pages keep `settings-item`.
 - `@required()` on every field that is always there, the stored-only ones included (`enabled`, `updatedAt`).
   Never `required: true` inside `@uielement`. When in doubt whether it may be blank, ask the owner.
 - One constant holds the default values (`DEFAULT_BROWSER_SETTINGS`, `DEFAULT_CUSTOM_PROVIDER`). The

@@ -235,4 +235,46 @@ describe("the composer's model reaches the turn", () => {
     });
     expect(await session(fork.body.sessionId)).toMatchObject(pick);
   });
+
+  it("remembers the last model by workspace and provider, not by the newest session row", async () => {
+    const workspace = await postJson<Record<string, any>>(
+      `${baseUrl}/workspaces`,
+      { path: workspaceRoot, title: "memory" }
+    );
+    const workspaceId =
+      workspace.body.workspace?.workspaceId ?? workspace.body.workspaceId;
+    expect(workspaceId).toBeTruthy();
+    const open = async (): Promise<string> =>
+      (
+        await postJson<{ sessionId: string }>(`${baseUrl}/sessions`, {
+          workspaceId,
+        })
+      ).body.sessionId;
+    const send = async (id: string, provider: string, model: string) => {
+      const sent = await postJson(`${baseUrl}/sessions/${id}/messages`, {
+        content: "hi",
+        provider,
+        model,
+      });
+      expect(sent.status).toBeLessThan(300);
+    };
+    const [older, newer] = [await open(), await open()];
+
+    await send(older, "custom", "alpha");
+    await send(newer, "deepseek", "deepseek-v4-pro");
+    // Same model again: the session row does not change, the memory must.
+    await send(older, "custom", "alpha");
+
+    const last = await request<Record<string, any>>(
+      `${baseUrl}/sessions/last-used-models`
+    );
+    expect(last.body.workspaces[workspaceId]).toEqual({
+      provider: "custom",
+      model: "alpha",
+    });
+    expect(last.body.providers).toMatchObject({
+      custom: "alpha",
+      deepseek: "deepseek-v4-pro",
+    });
+  });
 });

@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import {
+  ModelService,
   Repository,
   Service,
   service,
@@ -22,6 +23,9 @@ import {
   SessionEvent,
   type SessionStatus,
 } from "../../../shared/session/models";
+import { NotFoundError } from "@decaf-ts/db-decorators";
+import type { ILastUsedModels } from "../../../shared/session/lastUsed";
+import { LastUsedModel } from "../models/LastUsedModel";
 
 /**
  * @description Input accepted by `POST /sessions`
@@ -730,7 +734,7 @@ export class SessionsApiService extends Service {
         : { provider: resolved.provider, model },
       !!picked?.provider
     );
-    const reasoningEffort = this.effortOf(picked, session, selection.provider);
+    const reasoningEffort = this.effortOf(picked, session, selection);
     if (
       selection.provider !== session.provider ||
       selection.model !== session.model ||
@@ -750,6 +754,7 @@ export class SessionsApiService extends Service {
         // a stale routing hint must not fail the turn
       }
     }
+    await this.rememberModel(session, selection, log, ...args);
     this.failures.delete(sessionId);
     const messageId = `user-${randomUUID()}`;
     const message = { id: messageId, content };
@@ -778,16 +783,89 @@ export class SessionsApiService extends Service {
     return { sessionId, accepted: true, queuedAt: Date.now(), messageId };
   }
 
+  private lastUsed?: ModelService<LastUsedModel>;
+
+  private lastUsedRepo(): ModelService<LastUsedModel> {
+    this.lastUsed ??= ModelService.forModel<
+      LastUsedModel,
+      ModelService<LastUsedModel>
+    >(LastUsedModel);
+    return this.lastUsed;
+  }
+
+  /**
+   * @description Remember the model a conversation of the user runs on
+   * @summary Child sessions and schedules are not the user's choice. Best effort: a failure never
+   * fails the turn.
+   * @param {Session} session - the session of the message.
+   * @param {Object} selection - the `{ provider, model }` of the turn.
+   * @param {object} log - the scoped logger.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<void>} resolves once the write was attempted.
+   * @private
+   */
+  private async rememberModel(
+    session: Session,
+    { provider, model }: { provider: string; model: string },
+    log: { warn: (message: string, error?: any) => void },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (session.origin && !["fork", "rewind"].includes(session.origin)) return;
+    const workspaceId = session.workspaceId ?? "";
+    const row = new LastUsedModel({
+      id: `${workspaceId}|${provider}`,
+      workspaceId,
+      provider,
+      model,
+      usedAt: Date.now(),
+    });
+    try {
+      const repo = this.lastUsedRepo();
+      try {
+        await repo.read(row.id, ...args);
+      } catch (error) {
+        if (!(error instanceof NotFoundError)) throw error;
+        await repo.create(row, ...args);
+        return;
+      }
+      await repo.update(row, ...args);
+    } catch (error) {
+      log.warn(`The last used model of "${provider}" was not saved`, error);
+    }
+  }
+
+  /**
+   * @description The models the user used last
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<ILastUsedModels>} the last route of each workspace and the last model of each
+   * provider.
+   * @method
+   * @memberOf SessionsApiService
+   */
+  async lastUsedModels(
+    ...args: MaybeContextualArg<any>
+  ): Promise<ILastUsedModels> {
+    const rows = (
+      (await this.lastUsedRepo().select().execute(...args)) as LastUsedModel[]
+    ).sort((a, b) => a.usedAt - b.usedAt);
+    const last: ILastUsedModels = { workspaces: {}, providers: {} };
+    for (const { workspaceId, provider, model } of rows) {
+      if (workspaceId) last.workspaces[workspaceId] = { provider, model };
+      last.providers[provider] = model;
+    }
+    return last;
+  }
+
   /**
    * @description The reasoning effort of a message
    * @summary A message that picks a provider, model or effort states the effort
    * of the turn (none is the provider's default). One that picks nothing keeps
-   * the session's, while its provider still offers it.
+   * the session's, while its model still offers it.
    * @param {Object | undefined} picked - the choices of the message.
    * @param {Session} session - the session the message goes to.
-   * @param {string} provider - the provider of the turn.
+   * @param {Object} selection - the `{ provider, model }` of the turn.
    * @return {string | undefined} the effort, or undefined for the default.
-   * @throws {HarnessError} `400` for an effort the provider does not offer.
+   * @throws {HarnessError} `400` for an effort the model does not offer.
    * @private
    */
   private effortOf(
@@ -795,9 +873,9 @@ export class SessionsApiService extends Service {
       | { provider?: string; model?: string; reasoningEffort?: string }
       | undefined,
     session: Session,
-    provider: string
+    { provider, model }: { provider: string; model: string }
   ): string | undefined {
-    const offered = this.llm.providerDescriptor(provider)?.efforts ?? [];
+    const offered = this.llm.effortsOf(provider, model);
     const named = picked?.reasoningEffort;
     if (named && !offered.includes(named)) {
       throw new HarnessError(

@@ -35,6 +35,8 @@ const config = {
   resolver: "<rootDir>/jest.decaf-resolver.cjs",
   testEnvironment: "node",
   setupFiles: ["<rootDir>/tests/jest.temp-roots.cjs"],
+  globalSetup: "<rootDir>/tests/jest.home-parent.cjs",
+  globalTeardown: "<rootDir>/tests/jest.home-teardown.cjs",
   // Angular client suites import zone.js, which patches Node globals for the
   // rest of the process. Run them last in every worker so a suite that depends
   // on worker_threads or real child processes never runs after them.
@@ -45,9 +47,13 @@ const config = {
   testPathIgnorePatterns: [
     "/node_modules/",
     "/upstream/",
+    // A worktree kept under `.claude/` repeats every test and package. `<rootDir>` keeps a run
+    // from inside one working: its own root holds `.claude` too.
+    "<rootDir>/.claude/",
     "/src/frontend/src/.*\\.spec\\.ts$",
     "/src/ui/.*\\.spec\\.ts$",
   ],
+  modulePathIgnorePatterns: ["<rootDir>/.claude/"],
   moduleFileExtensions: ["ts", "tsx", "js", "jsx", "json", "node"],
   collectCoverage: false,
   coverageDirectory: "./workdocs/reports/coverage",
