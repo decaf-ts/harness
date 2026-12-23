@@ -58,7 +58,7 @@ retry install/enable blindly.
 | "Do X at boot/session start" | `@flow` + an imperative `ctx.bus`/service registration disposed via `ctx.effect` |
 | "Change colors for the plugin" | `@theme` + one scoped CSS file |
 | "Add translations" | `@locale` + `{lang}.json` files |
-| "Add a provider/model" | `@llmProvider` on a service in `src/backend/` |
+| "Add a provider/model" | a service in `src/backend/` registered with `registerLlmProvider` (`harness-provider`) |
 | "Add a build-time generator/doclet" | `@generator` on a class in `src/shared/` + the `generator` capability |
 | "Click should do X" | `@uion`/`@uionclick` on the model field |
 | "Add a tool/controller" | imperative bundle registration in `src/backend/` |

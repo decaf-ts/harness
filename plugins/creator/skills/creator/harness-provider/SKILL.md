@@ -6,9 +6,8 @@ description: Contribute a native LLM provider, model list, and settings schema t
 # Harness LLM providers
 
 Use this when a request adds or changes a model provider in the running harness.
-`@llmProvider` metadata **is** the registration: export the decorated class from
-the plugin entry; loader v2 scans it, registers the descriptor with
-`LlmSelector`, and publishes it (without the service and without secrets) on
+A provider is a descriptor (`id`, `models`, settings) with a service: register it from the plugin bundle with
+`registerLlmProvider` (section 3). The server publishes the descriptor (without the service and without secrets) on
 `GET /plugins/ui-contributions` -> `llmProviders`.
 
 The core ships only `mock` (and `custom`, the slot of the user's own address). Vendor providers are not built
@@ -21,12 +20,11 @@ what that cannot do.
 ## 1. Import surface
 
 ```ts
-import { llmProvider } from "@decaf-ts/harness";
+import type { BaseLlmService, LlmCore, LlmServiceConfig } from "@decaf-ts/harness/llm"; // types only
 ```
 
-The same package exports `collectLlmProviderContributions`,
-`isLlmProviderDecorated`, and the descriptor/settings types. The decorator is
-the only required import for a metadata/settings contribution.
+`@decaf-ts/harness` also exports the `llmProvider` decorator, which takes the options of section 2 (section 3 says
+when it can be used).
 
 ## 2. Options
 
@@ -90,10 +88,11 @@ export function createNotesLlmService(core: LlmCore): new () => BaseLlmService {
 
 ```ts
 // in register(context) of the bundle
-const { llmCore } = context as { llmCore?: LlmCore };
-if (llmCore && context.registerLlmProvider) {
+// The server context of the harness also carries these two.
+const host = context as unknown as { llmCore?: LlmCore; registerLlmProvider?(contribution: object): () => void };
+if (host.llmCore && host.registerLlmProvider) {
   context.effect(
-    context.registerLlmProvider({
+    host.registerLlmProvider({
       kind: "llm-provider",
       id: NOTES_PROVIDER_ID,
       label: "Notes",
@@ -103,7 +102,7 @@ if (llmCore && context.registerLlmProvider) {
       settings: {
         fields: [{ key: "apiKey", label: "API key", type: "secret", required: true, envVar: "NOTES_LLM_API_KEY" }],
       },
-      service: createNotesLlmService(llmCore),
+      service: createNotesLlmService(host.llmCore),
     })
   );
 }
@@ -119,7 +118,7 @@ A metadata-only contribution is valid for listing models and settings; the provi
 ## 4. Key-sourcing rules
 
 - Schema in code, value in the environment: `settings.fields[].envVar` plus
-  `type: "secret"`. Aliases such as `OPENAI_API_KEY` follow the same rule.
+  `type: "secret"`. A vendor key variable alone lists no provider and is never sent.
 - Precedence is explicit config > environment > settings default; the host
   never writes a key back or logs it. `harness_inspect` redacts secret-shaped
   config values.
