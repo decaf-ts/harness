@@ -46,6 +46,8 @@ export class VoiceService extends Service {
   private limitTimer?: ReturnType<typeof setTimeout>;
   /** Set while `start()` is in flight and a cancel arrived; the start gives the mic back. */
   private cancelRequested = false;
+  /** Set while a stop or a limit end is transcribing and a cancel arrived: the text is lost. */
+  private transcriptionCancelled = false;
   /** Text of a recording ended by the cap, waiting for the stop that comes later. */
   private pendingText: string | null = null;
   /** Cached engine availability and its diagnostic, served by the status route. */
@@ -93,6 +95,7 @@ export class VoiceService extends Service {
     this.phase = "idle";
     this.pendingText = null;
     this.cancelRequested = false;
+    this.transcriptionCancelled = false;
     if (!engine) return;
     if (session) await engine.cancel(session).catch(() => undefined);
     try {
@@ -154,6 +157,7 @@ export class VoiceService extends Service {
     }
     this.phase = "preparing";
     this.cancelRequested = false;
+    this.transcriptionCancelled = false;
     const { log, ctxArgs } = (await this.logCtx(args, "start", true)).for(this.start);
     try {
       const settings = this.settingsService
@@ -219,9 +223,12 @@ export class VoiceService extends Service {
     this.session = undefined;
     this.clearLimitTimer();
     this.phase = "transcribing";
+    this.transcriptionCancelled = false;
     const { log } = (await this.logCtx(args, "stop", true)).for(this.stop);
     try {
-      const text = session ? await engine.stop(session) : "";
+      let text = session ? await engine.stop(session) : "";
+      if (this.transcriptionCancelled) text = "";
+      this.transcriptionCancelled = false;
       this.phase = "idle";
       this.startedAt = 0;
       log.info("Recording stopped", { characters: text.length });
@@ -255,6 +262,13 @@ export class VoiceService extends Service {
       this.cancelRequested = true;
       const { log } = (await this.logCtx(args, "cancel", true)).for(this.cancel);
       log.info("Cancellation requested while the recording is starting");
+      return;
+    }
+    if (this.phase === "transcribing") {
+      // The stop or the limit end loses its text when it lands.
+      this.transcriptionCancelled = true;
+      const { log } = (await this.logCtx(args, "cancel", true)).for(this.cancel);
+      log.info("Cancellation requested while the recording is transcribing");
       return;
     }
     const engine = this.requireEngine();
@@ -371,7 +385,8 @@ export class VoiceService extends Service {
     this.phase = "transcribing";
     try {
       const text = session ? await engine.stop(session) : "";
-      this.pendingText = text;
+      if (this.transcriptionCancelled) this.transcriptionCancelled = false;
+      else this.pendingText = text;
     } finally {
       this.phase = "idle";
     }

@@ -36,8 +36,12 @@ interface FakeEngineKnobs {
   gatePrepare?: TestGate;
   /** Resolved when `start()` is asked, so a test holds the seat mid-flight. */
   gateStart?: TestGate;
+  /** Resolved when `stop()` is asked, so a test holds the transcription mid-flight. */
+  gateStop?: TestGate;
   /** Text answered by `stop()`. */
   text?: string;
+  /** When set, `stop()` rejects with this message. */
+  stopError?: string;
 }
 
 function fakeEngine(knobs: FakeEngineKnobs = {}): { engine: VoiceEngine; log: EngineLog } {
@@ -58,6 +62,8 @@ function fakeEngine(knobs: FakeEngineKnobs = {}): { engine: VoiceEngine; log: En
     },
     stop: async () => {
       log.stopped += 1;
+      if (knobs.gateStop) await knobs.gateStop.promise;
+      if (knobs.stopError) throw new Error(knobs.stopError);
       return knobs.text ?? "spoken words";
     },
     cancel: async () => {
@@ -218,6 +224,34 @@ describe("voice service", () => {
     await expect(starting).rejects.toMatchObject({ code: 499 });
     expect(log.cancelled).toBe(1);
     expect((await voice.status()).phase).toBe("idle");
+  });
+
+  it("a cancel during the transcription of the limit delivers no text", async () => {
+    const gate = testGate();
+    mockNextEngine = fakeEngine({ gateStop: gate });
+    await startSettings();
+    await voice.start();
+    await jest.advanceTimersByTimeAsync(2000);
+    await flushAsync();
+    // The limit end is transcribing; the cancel arrives while it runs.
+    await voice.cancel();
+    gate.resolve();
+    await flushAsync();
+    expect((await voice.status()).hasPendingText).toBe(false);
+    await expect(voice.stop()).rejects.toThrow(/Nothing is recording/);
+  });
+
+  it("a cancel during a stop delivers no text", async () => {
+    const gate = testGate();
+    mockNextEngine = fakeEngine({ gateStop: gate });
+    await startSettings();
+    await voice.start();
+    const stopping = voice.stop();
+    await flushAsync();
+    await voice.cancel();
+    gate.resolve();
+    expect(await stopping).toBe("");
+    expect((await voice.status()).hasPendingText).toBe(false);
   });
 
   it("discards the pending text of a limit end on cancel", async () => {
